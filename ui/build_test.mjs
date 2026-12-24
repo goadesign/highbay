@@ -4264,6 +4264,30 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     next_action: "confirm_check_stopped", unconfirmed_check: lostCheck,
   };
   const heldBrief = { ...checkedCommit.brief, action: "none" };
+  // Both surfaces name the check holding up a new baseline. A confirmation
+  // appears only after Highbay has saved an unconfirmed outcome.
+  for (const [reason, detail] of [
+    [{
+      type: "earlier_check",
+      value: { check: "dependencies", commit: lostCheck.commit, module_path: lostCheck.module_path },
+    }, `Highbay needs to finish the dependency check for ${lostCheck.module_path} at commit ${lostCheck.commit.slice(0, 7)} before you can run baseline tests here.`],
+    [{
+      type: "reading_saved_check", value: {},
+    }, "Highbay is recovering its saved repository check before you can run baseline tests here."],
+  ]) {
+    const waiting = {
+      ...checkedCommit.workspaceAdoption, baseline: undefined,
+      next_action: "wait_for_repository_check",
+      repository_check_wait: { reason, blocked_step: "run_baseline", accepts_requests: true },
+    };
+    const discover = WorkspaceAdoptionCards({ ...homeHeldProps, workspaceAdoption: waiting, migration: undefined });
+    const brief = WorkspaceBriefStage({ ...checkedCommit, brief: heldBrief, workspaceAdoption: waiting, migration: undefined });
+    for (const page of [discover, brief]) {
+      const html = renderToStaticMarkup(page);
+      assert.ok(html.includes(detail), reason.type);
+      assert.doesNotMatch(html, />Test this commit<|>Check commit |Confirm commands stopped|>How to check</, reason.type);
+    }
+  }
   const savedRequest = (migration) => renderToStaticMarkup(WorkspaceBriefStage({
     ...checkedCommit, brief: heldBrief, workspaceAdoption: unconfirmed, migration,
   }));
@@ -4434,6 +4458,44 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     const html = renderToStaticMarkup(WorkspaceAdoptionCards({ ...homeHeldProps, migration: undefined, workspaceAdoption: adoption }));
     for (const pattern of shown) assert.match(html, pattern, name);
     assert.doesNotMatch(html, hidden, name);
+  }
+  const waitOnEarlierCheck = (blockedStep, fields) => stopAdoption("wait_for_repository_check", {
+    ...fields,
+    repository_check_wait: {
+      blocked_step: blockedStep, accepts_requests: blockedStep !== "prepare_dependency_update",
+      reason: {
+        type: "earlier_check",
+        value: { check: "dependencies", commit: lostCheck.commit, module_path: lostCheck.module_path },
+      },
+    },
+  });
+  const blockedChecks = [
+    {
+      adoption: waitOnEarlierCheck("restart_check", testsCheck({ state: "interrupted", failure_reason: "stopped" })),
+      visible: [/Baseline tests<\/strong>[\s\S]*>Stopped</, /before you can restart the stopped check/],
+    },
+    {
+      adoption: waitOnEarlierCheck("fix_tests", testsCheck({ state: "tests_failed" })),
+      visible: [/Tests failed</, /before you can rerun the tests here or start a repair/, />View test results</],
+    },
+    {
+      adoption: waitOnEarlierCheck("prepare_dependency_update", {
+        repository: {
+          ...checkedCommit.workspaceAdoption.repository,
+          dependency_floor_block: { modules: [{ module: "goa.design/goa/v3", resolved_version: "v3.20.0", floor: "v3.21.0" }] },
+        },
+      }),
+      visible: [/The design needs newer dependencies/, /before you can prepare the dependency update/],
+    },
+  ];
+  for (const { adoption, visible } of blockedChecks) {
+    const discover = WorkspaceAdoptionCards({ ...homeHeldProps, workspaceAdoption: adoption, migration: undefined });
+    const brief = WorkspaceBriefStage({ ...checkedCommit, brief: heldBrief, workspaceAdoption: adoption, migration: undefined });
+    for (const page of [discover, brief]) {
+      const html = renderToStaticMarkup(page);
+      for (const pattern of visible) assert.match(html, pattern, adoption.repository_check_wait.blocked_step);
+      assert.doesNotMatch(html, />Restart tests<|>Rerun tests<|>Have Highbay fix tests<|>Prepare dependency update<|>Confirm commands stopped</);
+    }
   }
   // While a migration holds the request, its panel presents the running
   // dependency check and its Stop, once.

@@ -541,7 +541,7 @@ paths:
                                         state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: review_service_imports
+                                    next_action: retry_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
@@ -615,6 +615,15 @@ paths:
                                             count: 3204172623371764624
                                             example_dir: i
                                         source: committed_tree
+                                    repository_check_wait:
+                                        accepts_requests: true
+                                        blocked_step: restart_check
+                                        reason:
+                                            type: earlier_check
+                                            value:
+                                                check: baseline
+                                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                                module_path: Omnis ut et.
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -1599,7 +1608,7 @@ paths:
                                         state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: review_service_imports
+                                    next_action: retry_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
@@ -1673,6 +1682,15 @@ paths:
                                             count: 3204172623371764624
                                             example_dir: i
                                         source: committed_tree
+                                    repository_check_wait:
+                                        accepts_requests: true
+                                        blocked_step: restart_check
+                                        reason:
+                                            type: earlier_check
+                                            value:
+                                                check: baseline
+                                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                                module_path: Omnis ut et.
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -9026,7 +9044,7 @@ paths:
                                         state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: review_service_imports
+                                    next_action: retry_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
@@ -9100,6 +9118,15 @@ paths:
                                             count: 3204172623371764624
                                             example_dir: i
                                         source: committed_tree
+                                    repository_check_wait:
+                                        accepts_requests: true
+                                        blocked_step: restart_check
+                                        reason:
+                                            type: earlier_check
+                                            value:
+                                                check: baseline
+                                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                                module_path: Omnis ut et.
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -14307,7 +14334,7 @@ paths:
                                         state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: review_service_imports
+                                    next_action: retry_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
@@ -14381,6 +14408,15 @@ paths:
                                             count: 3204172623371764624
                                             example_dir: i
                                         source: committed_tree
+                                    repository_check_wait:
+                                        accepts_requests: true
+                                        blocked_step: restart_check
+                                        reason:
+                                            type: earlier_check
+                                            value:
+                                                check: baseline
+                                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                                module_path: Omnis ut et.
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -15194,7 +15230,7 @@ paths:
                                         state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: review_service_imports
+                                    next_action: retry_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
@@ -15268,6 +15304,15 @@ paths:
                                             count: 3204172623371764624
                                             example_dir: i
                                         source: committed_tree
+                                    repository_check_wait:
+                                        accepts_requests: true
+                                        blocked_step: restart_check
+                                        reason:
+                                            type: earlier_check
+                                            value:
+                                                check: baseline
+                                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                                module_path: Omnis ut et.
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -18480,7 +18525,7 @@ paths:
                                         state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: review_service_imports
+                                    next_action: retry_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
@@ -18554,6 +18599,15 @@ paths:
                                             count: 3204172623371764624
                                             example_dir: i
                                         source: committed_tree
+                                    repository_check_wait:
+                                        accepts_requests: true
+                                        blocked_step: restart_check
+                                        reason:
+                                            type: earlier_check
+                                            value:
+                                                check: baseline
+                                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                                module_path: Omnis ut et.
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -33908,7 +33962,7 @@ paths:
                                         state: running
                                     import_check_failure:
                                         message: f
-                                    next_action: review_service_imports
+                                    next_action: retry_service_imports
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         failure_reason: dependency_preparation
@@ -33982,6 +34036,15 @@ paths:
                                             count: 3204172623371764624
                                             example_dir: i
                                         source: committed_tree
+                                    repository_check_wait:
+                                        accepts_requests: true
+                                        blocked_step: restart_check
+                                        reason:
+                                            type: earlier_check
+                                            value:
+                                                check: baseline
+                                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                                module_path: Omnis ut et.
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -36590,7 +36653,7 @@ components:
                         state: running
                     import_check_failure:
                         message: f
-                    next_action: review_service_imports
+                    next_action: retry_service_imports
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         failure_reason: dependency_preparation
@@ -36664,6 +36727,15 @@ components:
                             count: 3204172623371764624
                             example_dir: i
                         source: committed_tree
+                    repository_check_wait:
+                        accepts_requests: true
+                        blocked_step: restart_check
+                        reason:
+                            type: earlier_check
+                            value:
+                                check: baseline
+                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                module_path: Omnis ut et.
                     service_imports:
                         groups:
                             - count: 1240408091808089644
@@ -37569,7 +37641,7 @@ components:
                         state: running
                     import_check_failure:
                         message: f
-                    next_action: review_service_imports
+                    next_action: retry_service_imports
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         failure_reason: dependency_preparation
@@ -37643,6 +37715,15 @@ components:
                             count: 3204172623371764624
                             example_dir: i
                         source: committed_tree
+                    repository_check_wait:
+                        accepts_requests: true
+                        blocked_step: restart_check
+                        reason:
+                            type: earlier_check
+                            value:
+                                check: baseline
+                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                module_path: Omnis ut et.
                     service_imports:
                         groups:
                             - count: 1240408091808089644
@@ -38519,7 +38600,7 @@ components:
                 action:
                     type: string
                     description: The workspace next step from the brief's adoption.
-                    example: review_service_imports
+                    example: retry_service_imports
                     enum:
                         - write_request
                         - resolve_findings
@@ -38532,6 +38613,7 @@ components:
                         - retry_design_dependencies
                         - restart_check
                         - confirm_check_stopped
+                        - wait_for_repository_check
                         - prepare_service_imports
                         - checking_service_imports
                         - retry_service_imports
@@ -38539,7 +38621,7 @@ components:
                         - send_request
             description: The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.
             example:
-                action: review_service_imports
+                action: retry_service_imports
             required:
                 - action
         BrowserLinkResponseBody:
@@ -48040,6 +48122,34 @@ components:
             required:
                 - previous
                 - current
+        EarlierRepositoryCheck:
+            type: object
+            properties:
+                check:
+                    type: string
+                    description: 'The work Highbay must settle: dependencies for the design dependency check or baseline for baseline tests.'
+                    example: baseline
+                    enum:
+                        - dependencies
+                        - baseline
+                commit:
+                    type: string
+                    description: Exact commit read by the earlier check.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                module_path:
+                    type: string
+                    description: Go module read by the earlier check.
+                    example: Omnis ut et.
+            description: Highbay must settle this repository check before starting a check or repair on the selected checkout. Its commands may still run, or its outcome or follow-up may still be pending.
+            example:
+                check: baseline
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                module_path: Omnis ut et.
+            required:
+                - check
+                - commit
+                - module_path
         EarlierRequest:
             type: object
             properties:
@@ -53929,6 +54039,10 @@ components:
             example:
                 cursor: Quo laudantium omnis non quasi iste.
                 op_id: Neque rem quaerat asperiores sequi.
+        ReadingSavedRepositoryCheck:
+            type: object
+            description: Highbay reads and reconciles its saved repository check before it starts a check or repair.
+            example: {}
         ReadyToDraft:
             type: object
             description: The project is already ready for design work. The Architect can draft the first proposal for this brief.
@@ -55046,6 +55160,68 @@ components:
                 - finding_id
                 - outcome
                 - observation
+        RepositoryCheckWait:
+            type: object
+            properties:
+                accepts_requests:
+                    type: boolean
+                    description: Whether the owner can save a request for the checked-out commit while it waits.
+                    example: true
+                blocked_step:
+                    type: string
+                    description: The selected checkout's step whose operation must wait. A stopped check or failed baseline still owns its existing evidence.
+                    example: restart_check
+                    enum:
+                        - run_baseline
+                        - restart_check
+                        - fix_tests
+                        - prepare_dependency_update
+                reason:
+                    type: object
+                    description: What Highbay must settle before the current checkout can start another check or a new repair.
+                    example:
+                        type: earlier_check
+                        value:
+                            check: baseline
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            module_path: Omnis ut et.
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - earlier_check
+                            value:
+                                $ref: '#/components/schemas/EarlierRepositoryCheck'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - reading_saved_check
+                            value:
+                                $ref: '#/components/schemas/ReadingSavedRepositoryCheck'
+                          required:
+                            - type
+                            - value
+            description: The selected checkout offers a check or a new repair once Highbay settles the active repository check. Saved outcomes remain readable.
+            example:
+                accepts_requests: true
+                blocked_step: restart_check
+                reason:
+                    type: earlier_check
+                    value:
+                        check: baseline
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        module_path: Omnis ut et.
+            required:
+                - reason
+                - blocked_step
+                - accepts_requests
         RepositoryDocumentCatalog:
             type: object
             properties:
@@ -82385,8 +82561,8 @@ components:
                     $ref: '#/components/schemas/ServiceImportCheckFailure'
                 next_action:
                     type: string
-                    description: The one next step for this workspace, derived by the server from the inspection and baseline.
-                    example: review_service_imports
+                    description: The one next step for this workspace, derived by the server from the inspection and repository checks.
+                    example: retry_service_imports
                     enum:
                         - write_request
                         - resolve_findings
@@ -82399,6 +82575,7 @@ components:
                         - retry_design_dependencies
                         - restart_check
                         - confirm_check_stopped
+                        - wait_for_repository_check
                         - prepare_service_imports
                         - checking_service_imports
                         - retry_service_imports
@@ -82408,6 +82585,8 @@ components:
                     $ref: '#/components/schemas/BaselineCheck'
                 repository:
                     $ref: '#/components/schemas/RepositoryInspection'
+                repository_check_wait:
+                    $ref: '#/components/schemas/RepositoryCheckWait'
                 service_imports:
                     $ref: '#/components/schemas/ServiceImportReview'
                 unconfirmed_check:
@@ -82428,7 +82607,7 @@ components:
                     state: running
                 import_check_failure:
                     message: f
-                next_action: review_service_imports
+                next_action: retry_service_imports
                 previous_baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     failure_reason: dependency_preparation
@@ -82502,6 +82681,15 @@ components:
                         count: 3204172623371764624
                         example_dir: i
                     source: committed_tree
+                repository_check_wait:
+                    accepts_requests: true
+                    blocked_step: restart_check
+                    reason:
+                        type: earlier_check
+                        value:
+                            check: baseline
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            module_path: Omnis ut et.
                 service_imports:
                     groups:
                         - count: 1240408091808089644
@@ -83470,7 +83658,7 @@ components:
                         state: running
                     import_check_failure:
                         message: f
-                    next_action: review_service_imports
+                    next_action: retry_service_imports
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         failure_reason: dependency_preparation
@@ -83544,6 +83732,15 @@ components:
                             count: 3204172623371764624
                             example_dir: i
                         source: committed_tree
+                    repository_check_wait:
+                        accepts_requests: true
+                        blocked_step: restart_check
+                        reason:
+                            type: earlier_check
+                            value:
+                                check: baseline
+                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                module_path: Omnis ut et.
                     service_imports:
                         groups:
                             - count: 1240408091808089644

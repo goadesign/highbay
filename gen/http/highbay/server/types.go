@@ -17751,9 +17751,10 @@ type WorkspaceAdoptionResponseBody struct {
 	// Earlier failed baseline on the same commit when the owner starts a fresh
 	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *BaselineCheckResponseBody `form:"previous_baseline,omitempty" json:"previous_baseline,omitempty" xml:"previous_baseline,omitempty"`
-	// The design dependency check of the inspected commit. Present exactly when
-	// the next action is checking_design_dependencies or
-	// retry_design_dependencies, or restart_check for a stopped dependency check.
+	// The design dependency check of the inspected commit. Present when its action
+	// is checking_design_dependencies or retry_design_dependencies, or when a
+	// stopped dependency check needs restart_check, including while its restart
+	// must wait.
 	DependencyCheck *DependencyCheckResponseBody `form:"dependency_check,omitempty" json:"dependency_check,omitempty" xml:"dependency_check,omitempty"`
 	// Why the service check stopped. Present when the next action is
 	// retry_service_imports.
@@ -17766,8 +17767,11 @@ type WorkspaceAdoptionResponseBody struct {
 	// earlier commit. Present exactly when the next action is
 	// confirm_check_stopped, whatever commit is checked out.
 	UnconfirmedCheck *UnconfirmedCheckResponseBody `form:"unconfirmed_check,omitempty" json:"unconfirmed_check,omitempty" xml:"unconfirmed_check,omitempty"`
+	// Why Highbay is waiting before it can start a check or repair for this
+	// checkout. Present exactly when the next action is wait_for_repository_check.
+	RepositoryCheckWait *RepositoryCheckWaitResponseBody `form:"repository_check_wait,omitempty" json:"repository_check_wait,omitempty" xml:"repository_check_wait,omitempty"`
 	// The one next step for this workspace, derived by the server from the
-	// inspection and baseline.
+	// inspection and repository checks.
 	NextAction string `form:"next_action" json:"next_action" xml:"next_action"`
 }
 
@@ -17966,6 +17970,37 @@ type UnconfirmedCheckResponseBody struct {
 	// setup refuses a new request, or asks the owner to review service imports
 	// first, which saving a request never answers.
 	AcceptsRequests bool `form:"accepts_requests" json:"accepts_requests" xml:"accepts_requests"`
+}
+
+// RepositoryCheckWaitResponseBody is used to define fields on response body
+// types.
+type RepositoryCheckWaitResponseBody struct {
+	// What Highbay must settle before the current checkout can start another check
+	// or a new repair.
+	Reason RepositoryCheckWaitReasonResponseBody `form:"reason" json:"reason" xml:"reason"`
+	// The selected checkout's step whose operation must wait. A stopped check or
+	// failed baseline still owns its existing evidence.
+	BlockedStep string `form:"blocked_step" json:"blocked_step" xml:"blocked_step"`
+	// Whether the owner can save a request for the checked-out commit while it
+	// waits.
+	AcceptsRequests bool `form:"accepts_requests" json:"accepts_requests" xml:"accepts_requests"`
+}
+
+// EarlierRepositoryCheckResponseBody is used to define fields on response body
+// types.
+type EarlierRepositoryCheckResponseBody struct {
+	// The work Highbay must settle: dependencies for the design dependency check
+	// or baseline for baseline tests.
+	Check string `form:"check" json:"check" xml:"check"`
+	// Exact commit read by the earlier check.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Go module read by the earlier check.
+	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
+}
+
+// ReadingSavedRepositoryCheckResponseBody is used to define fields on response
+// body types.
+type ReadingSavedRepositoryCheckResponseBody struct {
 }
 
 // TestRepairResponseBody is used to define fields on response body types.
@@ -32728,6 +32763,164 @@ func (u *ReportedDesignUpdateObstacleRequestBody) UnmarshalJSON(data []byte) err
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{
 			string(ReportedDesignUpdateObstacleRequestBodyKindOpenedQuestion),
 			string(ReportedDesignUpdateObstacleRequestBodyKindCannotApply),
+		})
+	}
+	return nil
+}
+
+// RepositoryCheckWaitReasonResponseBody holds exactly one of its branch values.
+type RepositoryCheckWaitReasonResponseBody struct {
+	kind              RepositoryCheckWaitReasonResponseBodyKind
+	earlierCheck      *EarlierRepositoryCheckResponseBody
+	readingSavedCheck *ReadingSavedRepositoryCheckResponseBody
+}
+
+// RepositoryCheckWaitReasonResponseBodyKind records which RepositoryCheckWaitReasonResponseBody branch is selected.
+type RepositoryCheckWaitReasonResponseBodyKind string
+
+const (
+	// RepositoryCheckWaitReasonResponseBodyKindEarlierCheck identifies the earlier_check branch.
+	RepositoryCheckWaitReasonResponseBodyKindEarlierCheck RepositoryCheckWaitReasonResponseBodyKind = "earlier_check"
+	// RepositoryCheckWaitReasonResponseBodyKindReadingSavedCheck identifies the reading_saved_check branch.
+	RepositoryCheckWaitReasonResponseBodyKindReadingSavedCheck RepositoryCheckWaitReasonResponseBodyKind = "reading_saved_check"
+)
+
+// Kind returns the selected branch.
+func (u RepositoryCheckWaitReasonResponseBody) Kind() RepositoryCheckWaitReasonResponseBodyKind {
+	return u.kind
+}
+
+// NewRepositoryCheckWaitReasonResponseBodyEarlierCheck constructs RepositoryCheckWaitReasonResponseBody with the earlier_check branch set.
+func NewRepositoryCheckWaitReasonResponseBodyEarlierCheck(v *EarlierRepositoryCheckResponseBody) RepositoryCheckWaitReasonResponseBody {
+	return RepositoryCheckWaitReasonResponseBody{
+		kind:         RepositoryCheckWaitReasonResponseBodyKindEarlierCheck,
+		earlierCheck: v,
+	}
+}
+
+// AsEarlierCheck returns the value when the earlier_check branch is selected.
+func (u RepositoryCheckWaitReasonResponseBody) AsEarlierCheck() (_ *EarlierRepositoryCheckResponseBody, ok bool) {
+	if u.kind != RepositoryCheckWaitReasonResponseBodyKindEarlierCheck {
+		return
+	}
+	return u.earlierCheck, true
+}
+
+// SetEarlierCheck selects the earlier_check branch and stores v.
+func (u *RepositoryCheckWaitReasonResponseBody) SetEarlierCheck(v *EarlierRepositoryCheckResponseBody) {
+	*u = RepositoryCheckWaitReasonResponseBody{
+		kind:         RepositoryCheckWaitReasonResponseBodyKindEarlierCheck,
+		earlierCheck: v,
+	}
+}
+
+// NewRepositoryCheckWaitReasonResponseBodyReadingSavedCheck constructs RepositoryCheckWaitReasonResponseBody with the reading_saved_check branch set.
+func NewRepositoryCheckWaitReasonResponseBodyReadingSavedCheck(v *ReadingSavedRepositoryCheckResponseBody) RepositoryCheckWaitReasonResponseBody {
+	return RepositoryCheckWaitReasonResponseBody{
+		kind:              RepositoryCheckWaitReasonResponseBodyKindReadingSavedCheck,
+		readingSavedCheck: v,
+	}
+}
+
+// AsReadingSavedCheck returns the value when the reading_saved_check branch is selected.
+func (u RepositoryCheckWaitReasonResponseBody) AsReadingSavedCheck() (_ *ReadingSavedRepositoryCheckResponseBody, ok bool) {
+	if u.kind != RepositoryCheckWaitReasonResponseBodyKindReadingSavedCheck {
+		return
+	}
+	return u.readingSavedCheck, true
+}
+
+// SetReadingSavedCheck selects the reading_saved_check branch and stores v.
+func (u *RepositoryCheckWaitReasonResponseBody) SetReadingSavedCheck(v *ReadingSavedRepositoryCheckResponseBody) {
+	*u = RepositoryCheckWaitReasonResponseBody{
+		kind:              RepositoryCheckWaitReasonResponseBodyKindReadingSavedCheck,
+		readingSavedCheck: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepositoryCheckWaitReasonResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepositoryCheckWaitReasonResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepositoryCheckWaitReasonResponseBodyKindEarlierCheck),
+			string(RepositoryCheckWaitReasonResponseBodyKindReadingSavedCheck),
+		})
+	case RepositoryCheckWaitReasonResponseBodyKindEarlierCheck:
+		if u.earlierCheck == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckWaitReasonResponseBody")
+		}
+		return u.earlierCheck, nil
+	case RepositoryCheckWaitReasonResponseBodyKindReadingSavedCheck:
+		if u.readingSavedCheck == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckWaitReasonResponseBody")
+		}
+		return u.readingSavedCheck, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepositoryCheckWaitReasonResponseBodyKindEarlierCheck),
+			string(RepositoryCheckWaitReasonResponseBodyKindReadingSavedCheck),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepositoryCheckWaitReasonResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepositoryCheckWaitReasonResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepositoryCheckWaitReasonResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepositoryCheckWaitReasonResponseBodyKindEarlierCheck):
+		var v *EarlierRepositoryCheckResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetEarlierCheck(v)
+	case string(RepositoryCheckWaitReasonResponseBodyKindReadingSavedCheck):
+		var v *ReadingSavedRepositoryCheckResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReadingSavedCheck(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepositoryCheckWaitReasonResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepositoryCheckWaitReasonResponseBodyKindEarlierCheck),
+			string(RepositoryCheckWaitReasonResponseBodyKindReadingSavedCheck),
 		})
 	}
 	return nil

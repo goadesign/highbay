@@ -10,7 +10,7 @@ import type {
 import {
   adoptionReadinessBadge, baselineRecovery, baselineSummary, canRunFirstBaseline, dependencyCheckFailure, designStartNotice,
   findingBadge, hasServiceCheck, isGoRepositoryClass,
-  heldDesign, repositoryBlockers, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, restartableCheck,
+  heldDesign, repositoryBlockers, repositoryCheckWaitDetail, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, restartableCheck,
   shortCommit, stopHoldsDesign, stoppableCheck,
   type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineOutputState,
   type BoundaryChoice, type BoundaryReview, type OpenCheckOutput, type OpenRequestCheck,
@@ -77,13 +77,14 @@ interface AdoptionPanelProps {
 
 // DependencyUpdate shows the dependency versions that block design evaluation.
 export function DependencyUpdate({
-  block, disabled, starting, error, onPrepare,
+  block, disabled, starting, error, onPrepare, waitDetail,
 }: {
   block: DependencyFloorBlock;
   disabled: boolean;
   starting: boolean;
   error: string | null;
   onPrepare?: () => void;
+  waitDetail?: string;
 }) {
   return (
     <section className="adoption-card" aria-label="Dependency update">
@@ -96,8 +97,7 @@ export function DependencyUpdate({
         ))}
       </ul>
       <p className="adoption-finding-detail">
-        Highbay starts a separate agent with the Architect settings from Models when available.
-        You can review the update before applying it.
+        {waitDetail ?? "Highbay starts a separate agent with the Architect settings from Models when available. You can review the update before applying it."}
       </p>
       {error === null ? null : <p role="alert" className="workspace-error">{error}</p>}
       {onPrepare === undefined ? null : (
@@ -151,7 +151,8 @@ export function AdoptionPanel({
       ? () => onStartRepair(commit) : undefined;
     return (
       <DependencyUpdate block={repository.dependency_floor_block} disabled={disabled}
-        starting={startingRepair} error={repairError} onPrepare={prepare} />
+        starting={startingRepair} error={repairError} onPrepare={prepare}
+        waitDetail={adoption.repository_check_wait === undefined ? undefined : repositoryCheckWaitDetail(adoption.repository_check_wait)} />
     );
   }
   const blockers = repositoryBlockers(adoption);
@@ -177,7 +178,7 @@ export function AdoptionPanel({
     !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design")));
   const summary = showBaseline ? baselineSummary(adoption) : undefined;
   const checkDetails = baselineRecovery(baseline);
-  const incompleteCheck = checkDetails !== undefined && !summary?.stale;
+  const incompleteCheck = next !== "wait_for_repository_check" && checkDetails !== undefined && !summary?.stale;
   const diagnosticExcerpt = incompleteCheck && checkDetails.summary.kind === "diagnostic"
     ? checkDetails.summary.text : undefined;
   const canRunBaseline = showBaseline && currentCommit !== undefined && next === "run_baseline";

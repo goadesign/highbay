@@ -29,6 +29,9 @@ type baselineOutcome struct {
 	FailureReason *genhighbay.BaselineFailureReason `json:"failure_reason,omitempty"`
 }
 
+// baselineCheckBusy explains why a baseline cannot take the repository check slot.
+const baselineCheckBusy = "wait for the repository check shown in Discover before running baseline tests"
+
 // RunBaselineCheck accepts testing of the currently selected Go module and
 // commit. The server owns completion, including saving the final outcome.
 func (c *ControlPlane) RunBaselineCheck(
@@ -117,7 +120,7 @@ func (c *ControlPlane) admitBaselineCheck(
 		return nil, err
 	}
 	state := c.workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline)
-	c.presentUnconfirmedCheck(state, saved)
+	c.presentRepositoryCheck(state, target, saved, c.activeAdoptionBaseline)
 	if entry, stopped := c.stoppedCheckOf(saved, target); stopped && entry.OpID != resume {
 		if ownerAction {
 			return nil, genhighbay.MakeConflict(errors.New("You stopped this commit's check. Restart it from Discover."))
@@ -148,6 +151,9 @@ func (c *ControlPlane) admitBaselineCheck(
 	ready := "run_baseline"
 	if resume != "" {
 		ready = "restart_check"
+	}
+	if state.NextAction == "wait_for_repository_check" {
+		return nil, genhighbay.MakeConflict(errors.New(baselineCheckBusy))
 	}
 	if state.NextAction != genhighbay.WorkspaceNextAction(ready) {
 		return nil, genhighbay.MakeUnprocessable(errors.New("resolve the repository setup shown in Discover before running the baseline check"))
@@ -204,7 +210,7 @@ func (c *ControlPlane) startBaselineCheck(
 ) (*genhighbay.BaselineCheck, error) {
 	target := next.BaselineTarget
 	if c.activeAdoptionBaseline != "" {
-		return nil, genhighbay.MakeConflict(errors.New("another repository check is still running; wait for it to finish"))
+		return nil, genhighbay.MakeConflict(errors.New(baselineCheckBusy))
 	}
 	if err := c.requireCurrentAdoption(ctx, target); err != nil {
 		return nil, err

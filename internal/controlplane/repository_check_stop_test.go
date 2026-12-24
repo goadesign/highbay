@@ -211,6 +211,26 @@ func TestStopBaselineHoldsThatCommitUntilTheOwnerRestartsIt(t *testing.T) {
 	}
 	assert.EqualValues(t, 1, held.started.Load(), "only the owner's restart runs the stopped baseline again")
 
+	originalBranch := adoptionTestGit(t, repo, "symbolic-ref", "--short", "HEAD")
+	adoptionTestGit(t, repo, "switch", "-c", "another-check")
+	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Check another commit")
+	other := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	earlier, err := cp.RunBaselineCheck(owner, &genhighbay.RunBaselineCheckPayload{Commit: other})
+	require.NoError(t, err)
+	held.await(t)
+	adoptionTestGit(t, repo, "switch", originalBranch)
+	waiting := view(t, cp)
+	assert.EqualValues(t, "wait_for_repository_check", waiting.NextAction)
+	require.NotNil(t, waiting.RepositoryCheckWait)
+	assert.Equal(t, "restart_check", waiting.RepositoryCheckWait.BlockedStep)
+	assert.Equal(t, want, waiting.Baseline, "the owner still sees the check they stopped")
+	assertRefusalSays(t, cp.RetryRepositoryCheck(owner, &genhighbay.RetryRepositoryCheckPayload{
+		OpID: accepted.OpID,
+	}), "conflict", "Another repository check is still running")
+	require.NoError(t, cp.StopRepositoryCheck(owner, &genhighbay.StopRepositoryCheckPayload{OpID: earlier.OpID}))
+	settleChecks(t, cp)
+	assert.EqualValues(t, "restart_check", view(t, cp).NextAction)
+
 	require.NoError(t, cp.RetryRepositoryCheck(owner, &genhighbay.RetryRepositoryCheckPayload{OpID: accepted.OpID}))
 	held.await(t)
 	shown := view(t, cp)
@@ -220,7 +240,10 @@ func TestStopBaselineHoldsThatCommitUntilTheOwnerRestartsIt(t *testing.T) {
 	assert.NotEqual(t, accepted.OpID, shown.Baseline.OpID)
 	saved, err := cp.cards.loadAdoption()
 	require.NoError(t, err)
-	assert.Empty(t, saved.Stopped, "the restart clears the stop")
+	assert.Len(t, saved.Stopped, 1, "the restart clears only this checkout's stop")
+	if _, stopped := cp.stoppedCheckOf(saved, saved.BaselineTarget); stopped {
+		t.Error("the restarted checkout still has a stop")
+	}
 
 	// The server accepts a stop while the tests' passing verdict is on its
 	// way, so the stop wins over the pass. The baseline the import review and
@@ -261,7 +284,7 @@ func TestStopBaselineHoldsThatCommitUntilTheOwnerRestartsIt(t *testing.T) {
 		require.True(t, found)
 		assert.Equal(t, "queued", stored.Delivery.State, "%s: the request waits for the restart", server)
 	}
-	assert.EqualValues(t, 2, held.started.Load(), "nothing reran the stopped tests")
+	assert.EqualValues(t, 3, held.started.Load(), "nothing reran the stopped tests")
 }
 
 // TestStoppingCheckStartsNothingAndWakesNoArchitect holds a stopped check
