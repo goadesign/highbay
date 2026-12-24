@@ -946,11 +946,19 @@ const page = await openPage(origin, { link: input.link });
 const agents = await until(() => page.$("#highbay-agents-toggle"),
   "the project channel was unavailable");
 expect(page.sent("GET", "/team/conversation").length === 0, "the closed channel loaded its transcript");
-agents.click();
-await until(() => page.$('#highbay-agents [role="tab"][aria-controls*="channel"]'), "the channel tab did not open");
-page.$('#highbay-agents [role="tab"][aria-controls*="channel"]').dispatchEvent(
-  new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
-);
+const dockTab = (name) => page.$('#highbay-agents [role=tab][aria-controls$="content-' + name + '"]');
+const focusedTab = (name) => {
+  const tab = dockTab(name);
+  return tab && tab === page.doc.activeElement && tab.getAttribute("aria-selected") === "true" && tab;
+};
+async function openChannel(opener) {
+  opener.focus();
+  opener.click();
+  const activity = await until(() => focusedTab("activity"), "opening Agents did not focus Activity");
+  activity.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+  await until(() => focusedTab("channel"), "moving from Activity did not focus and select Project channel");
+}
+await openChannel(agents);
 const messages = () => page.$$(".workspace-messages > li");
 await until(() => messages().length === 20, "opening a long channel did not start with the latest messages");
 expect(messages()[0].textContent.includes("221") && messages().at(-1).textContent.includes("240"), "the latest message window is wrong");
@@ -968,11 +976,8 @@ transcript.dispatchEvent(new page.win.Event("scroll"));
 page.$("#highbay-dock-close").click();
 await until(() => !page.$("#highbay-agents"), "the Agents dock did not close");
 // The Agents box comes back as a new element when the panel closes.
-page.$("#highbay-agents-toggle").click();
-await until(() => page.$('#highbay-agents [role="tab"][aria-controls*="channel"]'), "the channel tab did not open");
-page.$('#highbay-agents [role="tab"][aria-controls*="channel"]').dispatchEvent(
-  new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
-);
+const reopenedAgents = await until(() => page.$("#highbay-agents-toggle"), "the Agents box did not return");
+await openChannel(reopenedAgents);
 await until(() => page.$(".workspace-transcript"), "the Project channel did not reopen");
 transcript = page.$(".workspace-transcript");
 measureTranscript(transcript);
@@ -982,7 +987,6 @@ expect(!page.$('button[aria-label="Switch terminal"]'), "Project channel keeps t
 const conversationReads = () => page.sent("GET", "/team/conversation").length;
 const originalReadCount = conversationReads();
 await control(origin, "act", { key: "role-started" });
-const dockTab = (name) => page.$('#highbay-agents [role=tab][aria-controls$="content-' + name + '"]');
 dockTab("activity").focus();
 await until(() => dockTab("activity").getAttribute("aria-selected") === "true", "Activity did not open");
 const overviewReads = page.sent("GET", "/workspace/overview").length;
