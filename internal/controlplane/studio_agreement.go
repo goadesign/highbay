@@ -275,13 +275,19 @@ func computeAgreementFromWorkflow(
 		})
 	}
 
-	// A review waiver only applies to pending review. A filed defect requires a passed recheck.
+	// A filed defect requires a passed recheck. Name the role that can act
+	// on it now, including when a recheck is already assigned.
+	reviewOwed := workflow != nil && base.owesSkepticReview()
 	for _, finding := range findings {
 		if openDefect(finding) {
+			message := fmt.Sprintf("The Architect needs to fix %q in a revised proposal. The Skeptic then rechecks it before Agreement.", finding.Title)
+			if reviewOwed && base.skepticPass.ReviewID != "" {
+				message = fmt.Sprintf("The Skeptic needs to recheck %q on this proposal before Agreement.", finding.Title)
+			}
 			blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
 				Kind:      "defect",
 				TargetKey: &finding.ID,
-				Message:   fmt.Sprintf("The Skeptic must pass a recheck of %q on this proposal before Agreement. If the defect remains, the Architect must repair it.", finding.Title),
+				Message:   message,
 			})
 		}
 	}
@@ -362,7 +368,7 @@ func computeAgreementFromWorkflow(
 	}
 
 	// 8. The current review is owed (only when nothing else blocks Agreement).
-	if workflow != nil && base.owesSkepticReview() {
+	if reviewOwed {
 		var reviewID *genhighbay.ReviewID
 		if base.skepticPass.ReviewID != "" {
 			reviewID = new(genhighbay.ReviewID(base.skepticPass.ReviewID))

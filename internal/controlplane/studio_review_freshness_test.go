@@ -177,8 +177,8 @@ func TestDefectRepairUsesAcceptedReviewOccurrence(t *testing.T) {
 		Examples: proposal.Examples, Answers: map[string]string{},
 	}
 	_, err = cp.ConfirmIntent(user, confirm)
-	require.ErrorContains(t, err, "must pass a recheck")
-	require.ErrorContains(t, err, "If the defect remains, the Architect must repair it.")
+	require.ErrorContains(t, err, "The Architect needs to fix")
+	require.ErrorContains(t, err, "The Skeptic then rechecks it before Agreement.")
 
 	repaired := choose("On-call responder")
 	require.NoError(t, submit(repaired, "passed"))

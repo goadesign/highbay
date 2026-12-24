@@ -112,7 +112,8 @@ func TestSkepticDefectRecheckBindsCurrentProposal(t *testing.T) {
 		})
 		return err
 	}
-	require.ErrorContains(t, agree(card, true), "must repair")
+	architectNext := "The Architect needs to fix"
+	require.ErrorContains(t, agree(card, true), architectNext)
 	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Empty(t, workspace.Waiting, "the Architect owns the repair")
@@ -164,6 +165,8 @@ func TestSkepticDefectRecheckBindsCurrentProposal(t *testing.T) {
 	require.Len(t, snap.Agreement.Blockers, 1)
 	assert.Equal(t, "defect", snap.Agreement.Blockers[0].Kind)
 	assert.Equal(t, &defect.ID, snap.Agreement.Blockers[0].TargetKey)
+	assert.Contains(t, snap.Agreement.Blockers[0].Message, "The Skeptic needs to recheck")
+	require.ErrorContains(t, agree(latest, true), "The Skeptic needs to recheck")
 
 	recheck := &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: card.ChangeID, ReviewedRevision: first.RequestRevision,
@@ -182,7 +185,7 @@ func TestSkepticDefectRecheckBindsCurrentProposal(t *testing.T) {
 	_, err = submitDesignReviewFixture(t, cp, skeptic, recheck)
 	require.NoError(t, err)
 	require.Len(t, savedSkepticFindings(t, cp, user, card.ChangeID, "")[0].Rechecks, 1)
-	require.ErrorContains(t, agree(latest, true), "must repair")
+	require.ErrorContains(t, agree(latest, true), architectNext)
 
 	secondOp := refresh("4", "# Approval\nCheck expiry again before sending the deploy command.\n")
 	fixed := revise(latest, &secondOp, "Reject expired approvals before sending the command")
