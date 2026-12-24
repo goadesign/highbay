@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"testing"
+
+	"github.com/goadesign/highbay/internal/testmodule"
 )
 
 // testEvaluator is shared by this package's tests, as one owner's evaluator
@@ -13,7 +15,7 @@ var testEvaluator *Evaluator
 
 // TestMain runs the package's tests with testEvaluator and then closes it.
 func TestMain(m *testing.M) {
-	if cache := os.Getenv("HIGHBAY_TEST_BUILD_CACHE"); cache != "" {
+	if cache := testmodule.CompilerCacheSetting(); cache != "" {
 		var err error
 		testEvaluator, err = NewEvaluatorWithCache("", cache)
 		if err != nil {

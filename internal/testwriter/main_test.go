@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/testmodule"
 )
 
 // testEvaluator and testChecker are shared by this package's tests, as one
@@ -41,7 +42,7 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, "create the test folder:", err)
 		os.Exit(1)
 	}
-	cache := os.Getenv("HIGHBAY_TEST_BUILD_CACHE")
+	cache := testmodule.CompilerCacheSetting()
 	if cache == "" {
 		cache = filepath.Join(testDir, "packages")
 	}

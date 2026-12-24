@@ -27,6 +27,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/goadesign/highbay/internal/project"
+	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/uxplayer"
 )
 
@@ -488,7 +489,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 
 	buildCache := os.Getenv("HIGHBAY_UX_BUILD_CACHE")
 	if buildCache == "" {
-		buildCache = os.Getenv("HIGHBAY_TEST_BUILD_CACHE")
+		buildCache = testmodule.CompilerCacheSetting()
 	}
 	if buildCache == "" {
 		buildCache = filepath.Join(t.TempDir(), "go-cache")

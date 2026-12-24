@@ -8,13 +8,25 @@ import (
 	"testing"
 )
 
-// CompilerCache returns CI's explicitly shared absolute compiler cache, or a
-// test-owned cache outside CI. It never selects module storage or source files.
-// Callers testing cache isolation or cleanup must choose their own t.TempDir
-// instead. Runtime libraries do not read this test-only environment contract.
+// CompilerCacheSetting returns the explicit test override, then the absolute
+// cache the Go runner passed to the tests. An empty result leaves cache storage
+// to the fixture owner. A relative explicit override is returned to the
+// caller's existing path validation instead of being replaced by GOCACHE.
+func CompilerCacheSetting() string {
+	if cache := os.Getenv("HIGHBAY_TEST_BUILD_CACHE"); cache != "" {
+		return cache
+	}
+	if cache := os.Getenv("GOCACHE"); filepath.IsAbs(cache) {
+		return cache
+	}
+	return ""
+}
+
+// CompilerCache selects the runner's compiler cache or allocates one for the
+// test. Callers testing isolation or cleanup must supply their own directories.
 func CompilerCache(t testing.TB) string {
 	t.Helper()
-	cache := os.Getenv("HIGHBAY_TEST_BUILD_CACHE")
+	cache := CompilerCacheSetting()
 	if cache == "" {
 		return t.TempDir()
 	}
