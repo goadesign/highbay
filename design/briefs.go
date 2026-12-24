@@ -185,7 +185,7 @@ func briefMethods() {
 		})
 	})
 	Method("start_saved_repository_brief", func() {
-		Description("Start design for a saved request, retry a failed dependency or service check, or choose a newer commit before the first proposal. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.")
+		Description("Start design for a saved request, retry a failed dependency or service check, or choose a different commit before the first proposal. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.")
 		Payload(func() {
 			Attribute("change_id", String, "The saved brief to start.", func() { MinLength(1) })
 			Extend(RepositoryScope)

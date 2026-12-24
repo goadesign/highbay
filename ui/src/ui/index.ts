@@ -31,7 +31,7 @@ export { ModalDialog } from "./dialog";
 export { DetailPane, type DetailPanePlace, type DetailPaneProps } from "./detail-pane";
 export { SourceCode } from "./source-code";
 export { FileComparison, FileVersion } from "./file-text";
-export { FileReviewPager, FileReviewRows, FileReviewVersions } from "./file-review";
+export { FileReviewPager, FileReviewRows, FileReviewVersions, type FileReviewEntry } from "./file-review";
 export { CheckLogText } from "./check-log-text";
 export { TechnicalDetails } from "./technical-details";
 export { patchLines } from "./patch-lines";

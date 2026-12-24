@@ -23,28 +23,20 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const (
-	// repositoryFindingPreviewSize limits the paths in a workspace finding.
-	repositoryFindingPreviewSize = 5
-	// repositoryFindingPageSize limits the paths in a finding's file-list response.
-	repositoryFindingPageSize = 40
-)
+// repositoryFindingPreviewSize limits the paths in a workspace finding.
+const repositoryFindingPreviewSize = 5
 
-// ListRepositoryFindingFiles returns one bounded page of a current finding's
-// paths and their entry kinds. Only the workspace owner can use a selection.
+// ListRepositoryFindingFiles returns one page and exact count of matching paths
+// from a current finding. Only the workspace owner can use a selection.
 func (c *ControlPlane) ListRepositoryFindingFiles(
 	ctx context.Context, p *genhighbay.ListRepositoryFindingFilesPayload,
 ) (*genhighbay.RepositoryFindingFilePage, error) {
 	if err := c.requireAdoptionOwner(ctx); err != nil {
 		return nil, err
 	}
-	var offset int64
-	if p.Cursor != nil {
-		key, next, err := decodeCursor(*p.Cursor)
-		if err != nil || key != string(p.Selection) || next == 0 {
-			return nil, genhighbay.MakeUnprocessable(errors.New("select the next page of this finding's files"))
-		}
-		offset = next
+	search, err := newAdoptionFileSearch("finding\x00"+string(p.Selection), p.Query, p.Cursor)
+	if err != nil {
+		return nil, err
 	}
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
@@ -54,18 +46,24 @@ func (c *ControlPlane) ListRepositoryFindingFiles(
 	if err != nil {
 		return nil, err
 	}
-	if offset >= int64(len(finding.Paths)) {
-		return nil, genhighbay.MakeUnprocessable(errors.New("the cursor is past the end of this finding's files"))
+	paths := make([]repoclass.FindingPath, 0, adoptionFilePageSize)
+	total := 0
+	for _, path := range finding.Paths {
+		if search.matches(path.Path) {
+			total++
+			if search.onPage(total, len(paths)) {
+				paths = append(paths, path)
+			}
+		}
 	}
-	end := min(int(offset)+repositoryFindingPageSize, len(finding.Paths))
-	page := &genhighbay.RepositoryFindingFilePage{
-		Files: repositoryFindingFilePaths(finding.Paths[offset:end]),
-		Total: len(finding.Paths),
+	previous, next, err := search.cursors(total, len(paths))
+	if err != nil {
+		return nil, err
 	}
-	if end < len(finding.Paths) {
-		page.NextCursor = new(encodeCursor(string(p.Selection), int64(end)))
-	}
-	return page, nil
+	return &genhighbay.RepositoryFindingFilePage{
+		Files: repositoryFindingFilePaths(paths), Offset: int(search.offset), Total: total,
+		PreviousCursor: previous, NextCursor: next,
+	}, nil
 }
 
 // GetRepositoryFindingFile returns a named regular file from the version the

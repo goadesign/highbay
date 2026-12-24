@@ -2227,9 +2227,13 @@ type GetBaselineTestSourceResponseBody struct {
 type ListRepositoryFindingFilesResponseBody struct {
 	// Paths in this page, in the same order as the finding preview.
 	Files []*RepositoryFindingPathResponseBody `form:"files" json:"files" xml:"files"`
-	// Number of distinct paths in the selected finding across all pages.
+	// Number of matching paths before this page.
+	Offset int `form:"offset" json:"offset" xml:"offset"`
+	// Number of distinct paths in the finding that match the applied query.
 	Total int `form:"total" json:"total" xml:"total"`
-	// Cursor for the next page of the same finding. Absent after the last page.
+	// Cursor for the preceding page of the same finding and search.
+	PreviousCursor *string `form:"previous_cursor,omitempty" json:"previous_cursor,omitempty" xml:"previous_cursor,omitempty"`
+	// Cursor for the following page of the same finding and search.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
 }
 
@@ -2251,9 +2255,18 @@ type ListServiceImportFilesResponseBody struct {
 	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
 	// The commit that check tested.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
-	// This page's files by rule family.
-	Groups []*ServiceImportFileGroupResponseBody `form:"groups" json:"groups" xml:"groups"`
-	// Cursor for the next page of the same check's files. Absent on the last page.
+	// Matching files on this page.
+	Files []*ServiceImportPathResponseBody `form:"files" json:"files" xml:"files"`
+	// Every rule reported by the check, with unfiltered counts.
+	Rules []*ServiceImportRuleResponseBody `form:"rules" json:"rules" xml:"rules"`
+	// Number of matching files before this page.
+	Offset int `form:"offset" json:"offset" xml:"offset"`
+	// Number of distinct files matching the applied query and rule across the
+	// check.
+	Total int `form:"total" json:"total" xml:"total"`
+	// Cursor for the preceding page of the same check, search and rule.
+	PreviousCursor *string `form:"previous_cursor,omitempty" json:"previous_cursor,omitempty" xml:"previous_cursor,omitempty"`
+	// Cursor for the following page of the same check, search and rule.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
 }
 
@@ -16894,17 +16907,24 @@ type RepositoryFindingPathResponseBody struct {
 type CurrentLocalFileResponseBody struct {
 }
 
-// ServiceImportFileGroupResponseBody is used to define fields on response body
+// ServiceImportPathResponseBody is used to define fields on response body
 // types.
-type ServiceImportFileGroupResponseBody struct {
-	// The rule family these files break.
+type ServiceImportPathResponseBody struct {
+	// The exact module-relative path to pass to get_service_import_file.
+	Path string `form:"path" json:"path" xml:"path"`
+	// Distinct rule families reported for the file.
+	Categories []string `form:"categories" json:"categories" xml:"categories"`
+}
+
+// ServiceImportRuleResponseBody is used to define fields on response body
+// types.
+type ServiceImportRuleResponseBody struct {
+	// The rule this check reported.
 	Category string `form:"category" json:"category" xml:"category"`
 	// The rule family in the owner's words.
 	Policy string `form:"policy" json:"policy" xml:"policy"`
-	// Number of files with findings in this category across every page.
+	// Number of distinct files with findings under this rule.
 	Total int `form:"total" json:"total" xml:"total"`
-	// Module-relative paths of this page's files in the category.
-	Files []string `form:"files" json:"files" xml:"files"`
 }
 
 // ServiceImportFindingResponseBody is used to define fields on response body
@@ -42129,8 +42149,10 @@ func NewGetBaselineTestSourceResponseBody(res *highbay.BaselineTestSource) *GetB
 // service.
 func NewListRepositoryFindingFilesResponseBody(res *highbay.RepositoryFindingFilePage) *ListRepositoryFindingFilesResponseBody {
 	body := &ListRepositoryFindingFilesResponseBody{
-		Total:      res.Total,
-		NextCursor: res.NextCursor,
+		Offset:         res.Offset,
+		Total:          res.Total,
+		PreviousCursor: res.PreviousCursor,
+		NextCursor:     res.NextCursor,
 	}
 	if res.Files != nil {
 		body.Files = make([]*RepositoryFindingPathResponseBody, len(res.Files))
@@ -42199,21 +42221,36 @@ func NewGetRepositoryFindingFileResponseBody(res *highbay.RepositoryFindingFile)
 // result of the "list_service_import_files" endpoint of the "highbay" service.
 func NewListServiceImportFilesResponseBody(res *highbay.ServiceImportFilePage) *ListServiceImportFilesResponseBody {
 	body := &ListServiceImportFilesResponseBody{
-		OpID:       res.OpID,
-		Commit:     string(res.Commit),
-		NextCursor: res.NextCursor,
+		OpID:           res.OpID,
+		Commit:         string(res.Commit),
+		Offset:         res.Offset,
+		Total:          res.Total,
+		PreviousCursor: res.PreviousCursor,
+		NextCursor:     res.NextCursor,
 	}
-	if res.Groups != nil {
-		body.Groups = make([]*ServiceImportFileGroupResponseBody, len(res.Groups))
-		for i, val := range res.Groups {
+	if res.Files != nil {
+		body.Files = make([]*ServiceImportPathResponseBody, len(res.Files))
+		for i, val := range res.Files {
 			if val == nil {
-				body.Groups[i] = nil
+				body.Files[i] = nil
 				continue
 			}
-			body.Groups[i] = marshalHighbayServiceImportFileGroupToServiceImportFileGroupResponseBody(val)
+			body.Files[i] = marshalHighbayServiceImportPathToServiceImportPathResponseBody(val)
 		}
 	} else {
-		body.Groups = []*ServiceImportFileGroupResponseBody{}
+		body.Files = []*ServiceImportPathResponseBody{}
+	}
+	if res.Rules != nil {
+		body.Rules = make([]*ServiceImportRuleResponseBody, len(res.Rules))
+		for i, val := range res.Rules {
+			if val == nil {
+				body.Rules[i] = nil
+				continue
+			}
+			body.Rules[i] = marshalHighbayServiceImportRuleToServiceImportRuleResponseBody(val)
+		}
+	} else {
+		body.Rules = []*ServiceImportRuleResponseBody{}
 	}
 	return body
 }
@@ -56369,9 +56406,10 @@ func NewGetBaselineTestSourcePayload(opID string, package_ string, test string) 
 
 // NewListRepositoryFindingFilesPayload builds a highbay service
 // list_repository_finding_files endpoint payload.
-func NewListRepositoryFindingFilesPayload(selection string, cursor *string) *highbay.ListRepositoryFindingFilesPayload {
+func NewListRepositoryFindingFilesPayload(selection string, query *string, cursor *string) *highbay.ListRepositoryFindingFilesPayload {
 	v := &highbay.ListRepositoryFindingFilesPayload{}
 	v.Selection = highbay.RepositoryFindingFileSelection(selection)
+	v.Query = query
 	v.Cursor = cursor
 
 	return v
@@ -56389,10 +56427,15 @@ func NewGetRepositoryFindingFilePayload(selection string, path string) *highbay.
 
 // NewListServiceImportFilesPayload builds a highbay service
 // list_service_import_files endpoint payload.
-func NewListServiceImportFilesPayload(opID string, commit string, cursor *string) *highbay.ListServiceImportFilesPayload {
+func NewListServiceImportFilesPayload(opID string, commit string, query *string, category *string, cursor *string) *highbay.ListServiceImportFilesPayload {
 	v := &highbay.ListServiceImportFilesPayload{}
 	v.OpID = opID
 	v.Commit = highbay.RepositoryCommit(commit)
+	v.Query = query
+	if category != nil {
+		tmpcategory := highbay.ServiceImportCategory(*category)
+		v.Category = &tmpcategory
+	}
 	v.Cursor = cursor
 
 	return v

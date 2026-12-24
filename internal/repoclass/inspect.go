@@ -790,13 +790,11 @@ func populateFindings(insp *Inspection, idx workspaceIndex, analysis goAnalysisR
 		for _, name := range insp.Module.GoWorkPaths {
 			paths = append(paths, FindingPath{Path: name, Regular: idx.goWorkSet[name]})
 		}
-		title := "Go workspace file present"
 		detail := "Highbay tests this module on its own. Leave these paths out of the first commit. You can keep local copies."
 		if insp.Source == SourceCommittedTree {
-			title = "Committed Go workspace file present"
 			detail = "Highbay tests this module on its own. Stop tracking these files in Git, then commit. You can keep local copies."
 		}
-		addFindingWithPaths(insp, FindingGoWorkPresent, SeverityBlocker, title, detail, paths)
+		addFindingWithPaths(insp, FindingGoWorkPresent, SeverityBlocker, "Go workspace files", detail, paths)
 	}
 	if insp.Module != nil && len(insp.Module.InvalidLocalReplacements) > 0 {
 		addFinding(insp, FindingLocalReplace, SeverityBlocker,

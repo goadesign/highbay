@@ -294,16 +294,19 @@ func ParseEndpoint(
 
 		highbayListRepositoryFindingFilesFlags         = flag.NewFlagSet("list-repository-finding-files", flag.ExitOnError)
 		highbayListRepositoryFindingFilesSelectionFlag = new(cliStringFlag)
+		highbayListRepositoryFindingFilesQueryFlag     = new(cliStringFlag)
 		highbayListRepositoryFindingFilesCursorFlag    = new(cliStringFlag)
 
 		highbayGetRepositoryFindingFileFlags         = flag.NewFlagSet("get-repository-finding-file", flag.ExitOnError)
 		highbayGetRepositoryFindingFileSelectionFlag = new(cliStringFlag)
 		highbayGetRepositoryFindingFilePathFlag      = new(cliStringFlag)
 
-		highbayListServiceImportFilesFlags      = flag.NewFlagSet("list-service-import-files", flag.ExitOnError)
-		highbayListServiceImportFilesOpIDFlag   = new(cliStringFlag)
-		highbayListServiceImportFilesCommitFlag = new(cliStringFlag)
-		highbayListServiceImportFilesCursorFlag = new(cliStringFlag)
+		highbayListServiceImportFilesFlags        = flag.NewFlagSet("list-service-import-files", flag.ExitOnError)
+		highbayListServiceImportFilesOpIDFlag     = new(cliStringFlag)
+		highbayListServiceImportFilesCommitFlag   = new(cliStringFlag)
+		highbayListServiceImportFilesQueryFlag    = new(cliStringFlag)
+		highbayListServiceImportFilesCategoryFlag = new(cliStringFlag)
+		highbayListServiceImportFilesCursorFlag   = new(cliStringFlag)
 
 		highbayGetServiceImportFileFlags      = flag.NewFlagSet("get-service-import-file", flag.ExitOnError)
 		highbayGetServiceImportFileOpIDFlag   = new(cliStringFlag)
@@ -673,11 +676,14 @@ func ParseEndpoint(
 	highbayGetBaselineTestSourceFlags.Var(highbayGetBaselineTestSourcePackageFlag, "package", "")
 	highbayGetBaselineTestSourceFlags.Var(highbayGetBaselineTestSourceTestFlag, "test", "")
 	highbayListRepositoryFindingFilesFlags.Var(highbayListRepositoryFindingFilesSelectionFlag, "selection", "")
+	highbayListRepositoryFindingFilesFlags.Var(highbayListRepositoryFindingFilesQueryFlag, "query", "")
 	highbayListRepositoryFindingFilesFlags.Var(highbayListRepositoryFindingFilesCursorFlag, "cursor", "")
 	highbayGetRepositoryFindingFileFlags.Var(highbayGetRepositoryFindingFileSelectionFlag, "selection", "")
 	highbayGetRepositoryFindingFileFlags.Var(highbayGetRepositoryFindingFilePathFlag, "path", "")
 	highbayListServiceImportFilesFlags.Var(highbayListServiceImportFilesOpIDFlag, "op-id", "")
 	highbayListServiceImportFilesFlags.Var(highbayListServiceImportFilesCommitFlag, "commit", "")
+	highbayListServiceImportFilesFlags.Var(highbayListServiceImportFilesQueryFlag, "query", "")
+	highbayListServiceImportFilesFlags.Var(highbayListServiceImportFilesCategoryFlag, "category", "")
 	highbayListServiceImportFilesFlags.Var(highbayListServiceImportFilesCursorFlag, "cursor", "")
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFileOpIDFlag, "op-id", "")
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFileCommitFlag, "commit", "")
@@ -1698,13 +1704,13 @@ func ParseEndpoint(
 				data, err = highbayc.BuildGetBaselineTestSourcePayload(highbayGetBaselineTestSourceOpIDFlag.value, highbayGetBaselineTestSourcePackageFlag.value, highbayGetBaselineTestSourceTestFlag.value)
 			case "list-repository-finding-files":
 				endpoint = c.ListRepositoryFindingFiles()
-				data, err = highbayc.BuildListRepositoryFindingFilesPayload(highbayListRepositoryFindingFilesSelectionFlag.value, highbayListRepositoryFindingFilesCursorFlag.value)
+				data, err = highbayc.BuildListRepositoryFindingFilesPayload(highbayListRepositoryFindingFilesSelectionFlag.value, highbayListRepositoryFindingFilesQueryFlag.value, highbayListRepositoryFindingFilesCursorFlag.value)
 			case "get-repository-finding-file":
 				endpoint = c.GetRepositoryFindingFile()
 				data, err = highbayc.BuildGetRepositoryFindingFilePayload(highbayGetRepositoryFindingFileSelectionFlag.value, highbayGetRepositoryFindingFilePathFlag.value)
 			case "list-service-import-files":
 				endpoint = c.ListServiceImportFiles()
-				data, err = highbayc.BuildListServiceImportFilesPayload(highbayListServiceImportFilesOpIDFlag.value, highbayListServiceImportFilesCommitFlag.value, highbayListServiceImportFilesCursorFlag.value)
+				data, err = highbayc.BuildListServiceImportFilesPayload(highbayListServiceImportFilesOpIDFlag.value, highbayListServiceImportFilesCommitFlag.value, highbayListServiceImportFilesQueryFlag.value, highbayListServiceImportFilesCategoryFlag.value, highbayListServiceImportFilesCursorFlag.value)
 			case "get-service-import-file":
 				endpoint = c.GetServiceImportFile()
 				data, err = highbayc.BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpIDFlag.value, highbayGetServiceImportFileCommitFlag.value, highbayGetServiceImportFilePathFlag.value)
@@ -2219,14 +2225,14 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    get-baseline-test-source: Open the reported failure location and outer test declaration for one named failure from the original starting check. Only uniquely located text from the tested commit is returned. This read never starts tests or reads a working copy.`)
 	fmt.Fprintln(os.Stderr, `    list-repository-finding-files: List one page of files the current repository finding names, in path order.`)
 	fmt.Fprintln(os.Stderr, `    get-repository-finding-file: Read an exact file named by the current repository finding. Return its text and source, or the reason its text cannot be shown.`)
-	fmt.Fprintln(os.Stderr, `    list-service-import-files: List the files that the service source findings of the current passing baseline check name, grouped by rule family, one bounded page at a time. The project owner opens one with get_service_import_file.`)
+	fmt.Fprintln(os.Stderr, `    list-service-import-files: List one page of distinct matching files named by the current passing baseline check, with all the check's rule counts. The project owner opens a file with get_service_import_file.`)
 	fmt.Fprintln(os.Stderr, `    get-service-import-file: Open one file named by the current baseline check's service source findings. Highbay reads it from the commit that check tested and returns its findings with the text when it fits the inline limit.`)
 	fmt.Fprintln(os.Stderr, `    get-workspace: Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.`)
 	fmt.Fprintln(os.Stderr, `    list-changes: List the owner's saved Change Cards for this project, newest original brief submission first, with ties by change_id. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. A card or pending brief that cannot be read is omitted from changes and designing and named in unreadable_changes instead of failing the list. Agents use it to find a change_id.`)
 	fmt.Fprintln(os.Stderr, `    wait-for-changes: Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, repository setup and baseline results, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, the live target, and the served workspace script. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.`)
 	fmt.Fprintln(os.Stderr, `    submit-brief: Accept a new change from the browser. Highbay saves any supplied role preferences, then the brief and files. It attempts to wake the Architect when repository setup allows design work. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again.`)
 	fmt.Fprintln(os.Stderr, `    start-repository-brief: Save the owner's request for the observed commit and schedule its repository checks. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. The Architect waits for the tests, checks and any required review. Repeating the submission key with the same words, files, commit, and choices returns the saved brief.`)
-	fmt.Fprintln(os.Stderr, `    start-saved-repository-brief: Start design for a saved request, retry a failed dependency or service check, or choose a newer commit before the first proposal. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.`)
+	fmt.Fprintln(os.Stderr, `    start-saved-repository-brief: Start design for a saved request, retry a failed dependency or service check, or choose a different commit before the first proposal. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.`)
 	fmt.Fprintln(os.Stderr, `    recover-brief-submission: Find the brief the browser saved with this draft key. After a lost reply the browser can reopen the accepted change without uploading its files again.`)
 	fmt.Fprintln(os.Stderr, `    read-submitted-brief: Reopen the original brief for a change in the user's workspace. Reading this way does not mark it as opened by the Architect.`)
 	fmt.Fprintln(os.Stderr, `    send-brief-to-architect: Wake the Architect for a change the user already saved, or retry an unconfirmed wake. A request authorized during repository setup must match the current passing commit. The owner can start the saved request again in Discover if the commit changed. A confirmed or active notification for the same scope is reused.`)
@@ -3419,6 +3425,7 @@ func highbayListRepositoryFindingFilesUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay list-repository-finding-files", os.Args[0])
 	fmt.Fprint(os.Stderr, " -selection STRING")
+	fmt.Fprint(os.Stderr, " -query STRING")
 	fmt.Fprint(os.Stderr, " -cursor STRING")
 	fmt.Fprintln(os.Stderr)
 
@@ -3428,11 +3435,12 @@ func highbayListRepositoryFindingFilesUsage() {
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -selection STRING: `)
+	fmt.Fprintln(os.Stderr, `    -query STRING: `)
 	fmt.Fprintln(os.Stderr, `    -cursor STRING: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay list-repository-finding-files --selection \"fd45b58a6c515f037d502879f25d7ae912001c31a06f41000298b54bed8956b3\" --cursor \"e5n\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay list-repository-finding-files --selection \"fd45b58a6c515f037d502879f25d7ae912001c31a06f41000298b54bed8956b3\" --query \"04h\" --cursor \"e5n\"")
 }
 
 func highbayGetRepositoryFindingFileUsage() {
@@ -3460,21 +3468,25 @@ func highbayListServiceImportFilesUsage() {
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay list-service-import-files", os.Args[0])
 	fmt.Fprint(os.Stderr, " -op-id STRING")
 	fmt.Fprint(os.Stderr, " -commit STRING")
+	fmt.Fprint(os.Stderr, " -query STRING")
+	fmt.Fprint(os.Stderr, " -category STRING")
 	fmt.Fprint(os.Stderr, " -cursor STRING")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `List the files that the service source findings of the current passing baseline check name, grouped by rule family, one bounded page at a time. The project owner opens one with get_service_import_file.`)
+	fmt.Fprintln(os.Stderr, `List one page of distinct matching files named by the current passing baseline check, with all the check's rule counts. The project owner opens a file with get_service_import_file.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -op-id STRING: `)
 	fmt.Fprintln(os.Stderr, `    -commit STRING: `)
+	fmt.Fprintln(os.Stderr, `    -query STRING: `)
+	fmt.Fprintln(os.Stderr, `    -category STRING: `)
 	fmt.Fprintln(os.Stderr, `    -cursor STRING: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay list-service-import-files --op-id \"Illo ad ut.\" --commit \"1250e7b3024e2ea7ae684fbe63ebf5c38fce3b0b\" --cursor \"rf8\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay list-service-import-files --op-id \"Illo ad ut.\" --commit \"1250e7b3024e2ea7ae684fbe63ebf5c38fce3b0b\" --query \"l2k\" --category \"direct_pulse\" --cursor \"rf8\"")
 }
 
 func highbayGetServiceImportFileUsage() {
@@ -3594,7 +3606,7 @@ func highbayStartSavedRepositoryBriefUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Start design for a saved request, retry a failed dependency or service check, or choose a newer commit before the first proposal. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.`)
+	fmt.Fprintln(os.Stderr, `Start design for a saved request, retry a failed dependency or service check, or choose a different commit before the first proposal. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)

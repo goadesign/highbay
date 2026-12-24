@@ -72,11 +72,13 @@ observed repository class, module path, commit, and any readiness findings:
 - **Blockers** (such as no initial Git commit, a committed `go.work` or
   `go.work.sum`, or a `replace` directive that points outside the selected Go
   module) take the place of the request form. Discover names what to change.
-  Select a file listed under a finding to read the version from the displayed
-  commit. Discover lists symlinks as plain paths so you can find them without
-  opening their targets. Before the first commit, the pane labels files it
-  reads from the selected folder **Current local file**. Longer lists offer **Show more
-  files**. Commit the fix, then select **Check again**. You can keep an
+  Select an example under a finding to read the version from the displayed
+  commit. For a finding with several paths, select **Review affected paths**.
+  Search the full finding with **Find a path**, or move between pages. Select
+  **Back to affected files** to return from a file to the same row. Discover
+  shows symlinks as paths you can locate without opening their targets. Before
+  the first commit, the pane labels files it reads from the selected folder
+  **Current local file**. Commit the fix, then select **Check again**. You can keep an
   untracked copy of `go.work`. Words you already typed for a request come
   back once the blockers are gone.
 - **Local Go dependencies** can live in the same repository. A root `go.mod`
@@ -227,10 +229,11 @@ observed repository class, module path, commit, and any readiness findings:
 - **Service boundary exceptions:** When the checked code violates a service
   boundary policy, Discover pauses drafting and shows **Service boundary exceptions**
   (**Review boundaries** on a draft, or **Review existing service boundaries** on a saved
-  request). Each policy group lists the files its findings name. Select a file
-  to open it beside the decision: Highbay shows why each finding refuses it and
-  the file as the check read it at that commit, with the line of each refused
-  import highlighted. Select **View check output** to read every
+  request). After the choices, each rule shows an example you can open. Select **Review affected
+  files** to browse all affected files, choose a rule, or search the full
+  selection with **Find a file**. Opening a file shows its findings and the
+  source the check read, with each refused import highlighted. Select **Back to
+  affected files** to resume the same search and page. Select **View check output** to read every
   `Service import` line and the test output the check recorded, or **See which
   policies Highbay enforces** to open
   [Policies Highbay enforces](POLICIES.md#service-imports-and-clients). Choose
@@ -270,7 +273,10 @@ one and select **Check installed agents**.
 
 Open the project name to return to the project list and start another request.
 Open **Your request** to read your original words and files while you follow
-the design. Open **Project channel** to read the agents' messages, pick or
+the design. When a saved request waits for your choice, such as the boundary
+review or where Highbay should start, Discover shows the choice first and
+**Your request** beside it, or below it on a narrow screen, where **Read your
+submitted request** takes you. Open **Project channel** to read the agents' messages, pick or
 mention a recipient with `@`,
 or send a note with `Command+Enter` (`Ctrl+Enter`). From any workspace screen,
 press `Command+J` (`Ctrl+J`) to open quick messaging without opening the full
