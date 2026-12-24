@@ -456,7 +456,7 @@ export function ServiceBoundaryReview({
     <section className="adoption-service adoption-boundary-review" data-embedded="true" aria-label="Service boundary exceptions">
       <div className="adoption-baseline-head">
         {omitHeading ? null : <strong>Service boundary exceptions</strong>}
-        <Badge variant="warning">{total} {total === 1 ? "finding" : "findings"} in commit {shortCommit(baseline.commit)}</Badge>
+        <Badge variant="warning">{total} {total === 1 ? "exception" : "exceptions"} in commit {shortCommit(baseline.commit)}</Badge>
       </div>
       <p className="adoption-baseline-copy">Tests passed.</p>
       <div className="adoption-actions">

@@ -1992,6 +1992,44 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 	held, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, held.Opened, "requiring the person's response ends reminder eligibility")
+
+	// Each new answer returns the held update to the Architect as new work.
+	// Taking it keeps that identity; returning it again replaces it.
+	generations := []string{beforeTake.Unread[pendingIndex].Generation}
+	for _, option := range []genhighbay.DecisionChoiceBranchSelectedOption{
+		"Two-person hardware key quorum", "Record confirmed rollbacks in audit_sink",
+	} {
+		_, err = cp.ChangeDesignAnswer(userCtx, &genhighbay.ChangeDesignAnswerPayload{
+			ChangeID: card.ChangeID, UpdateID: applying.UpdateID, RequestRevision: card.RequestRevision,
+			Answer: &genhighbay.DecisionSubmission{
+				DecisionKey: "rollback_gate", Answer: genhighbay.NewDecisionChoiceSelectedOption(option),
+			},
+		})
+		require.NoError(t, err)
+		returned, err := cp.assignmentGenerations(t.Context())
+		require.NoError(t, err)
+		index := slices.IndexFunc(returned.Unread, func(generation AssignmentGeneration) bool {
+			return generation.ArchitectTask != nil
+		})
+		require.NotEqual(t, -1, index)
+		assert.NotContains(t, generations, returned.Unread[index].Generation, "a returned update is a new notice")
+		generations = append(generations, returned.Unread[index].Generation)
+		assignment, err = cp.TakeDesignUpdate(guideCtx, &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
+		require.NoError(t, err)
+		applying, ok = assignment.Work.AsApplying()
+		require.True(t, ok)
+		retaken, err := cp.assignmentGenerations(t.Context())
+		require.NoError(t, err)
+		require.Len(t, retaken.Opened, 1)
+		assert.Equal(t, returned.Unread[index].Generation, retaken.Opened[0].Generation)
+		_, err = cp.ReportDesignUpdateAttention(guideCtx, &genhighbay.ReportDesignUpdateAttentionPayload{
+			ChangeID: card.ChangeID, UpdateID: applying.UpdateID, RequestRevision: applying.RequestRevision,
+			Attention: genhighbay.NewReportedDesignUpdateObstacleCannotApply(
+				&genhighbay.ReportedDesignUpdateObstacleBranchCannotApply{Reason: "The rollout condition needs a reply."},
+			),
+		})
+		require.NoError(t, err)
+	}
 }
 
 // TestStudioProposalAndRevisionRejectAnalysisAmbiguities proves the documented

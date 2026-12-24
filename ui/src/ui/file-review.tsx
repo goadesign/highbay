@@ -14,6 +14,8 @@ export interface FileReviewEntry {
 }
 
 // FileReviewRows labels consecutive files in the same folder while keeping page order.
+// A grouped path that cannot open shows its name under that folder label, and
+// keeps its full path as text for assistive technology.
 export function FileReviewRows({ label, files, disabled, onOpen }: {
   label: string;
   files: readonly FileReviewEntry[];
@@ -37,7 +39,10 @@ export function FileReviewRows({ label, files, disabled, onOpen }: {
       return <li className="file-review-row" key={file.key}>
         {!sameAsPrevious && sameAsNext
           ? <code className="file-review-parent file-review-folder" aria-hidden="true">{parent}</code> : null}
-        {file.nonRegular ? <code className="file-review-name" data-non-regular>{file.name}</code> : (
+        {file.nonRegular ? <code className="file-review-name" data-non-regular>
+          {sameAsPrevious || sameAsNext
+            ? <><span className="highbay-visually-hidden">{parent}</span>{basename}</> : file.name}
+        </code> : (
           <LinkButton variant="text" data-file-key={file.key} aria-label={`Open ${file.name}`} disabled={disabled}
             onClick={(event) => onOpen(file.key, event.currentTarget)}>{name}</LinkButton>
         )}

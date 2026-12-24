@@ -19,6 +19,7 @@ import (
 // TestMigrationHoldsTheFeatureAndOpensOneMigration follows a browser decision
 // through a real linked repository, the baseline helper, and Architect replay.
 func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
+	t.Parallel()
 
 	daemon := newFakeCheckGo(t)
 
@@ -50,7 +51,7 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	team := &TeamBinding{Owner: "owner", Service: fixture}
 	cp := newControlPlane(t, Options{
 		WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: daemon.checkHelper(t), CheckTimeout: time.Minute,
 	})
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerGuide, CallerID: "architect"})

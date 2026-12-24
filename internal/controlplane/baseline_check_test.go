@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -76,15 +75,10 @@ if [ "$1" = test ]; then echo "start $1 GOPROXY=$GOPROXY" >> %[1]s; else echo "s
 if [ "$1" = %[2]s ]; then sleep %[3]s; echo "done $1" >> %[1]s; fi
 `, quoted, tc.hold, strconv.FormatFloat(tc.delay.Seconds(), 'f', -1, 64))
 			require.NoError(t, os.WriteFile(goCommand, []byte(script), 0o700))
-			helper := testCheckHelper(t)
 			team := testTeamBinding()
 			cp := newControlPlane(t, Options{
 				CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-				CheckHelper: func() *exec.Cmd {
-					cmd := helper()
-					cmd.Env = append(cmd.Env, testGoExecutableEnv+"="+goCommand)
-					return cmd
-				},
+				CheckHelper:  goCheckHelper(t, goCommand),
 				CheckTimeout: limit,
 			})
 			owner := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
@@ -132,12 +126,11 @@ func TestInterruptedBaselineKeepsNamedFailures(t *testing.T) {
 {"Action":"fail","Package":"example.com/shop"}
 `, "", 1
 	})
-	fixtureGo := os.Getenv(testGoExecutableEnv)
 	team := testTeamBinding()
 	owner := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: fake.checkHelper(t), CheckTimeout: time.Minute,
 	}
 	cp := newControlPlane(t, opts)
 	request := &genhighbay.RunBaselineCheckPayload{Commit: commit}
@@ -158,7 +151,7 @@ cat <<'EVENTS'
 EVENTS
 while :; do sleep 1; done
 `), 0o700))
-	t.Setenv(testGoExecutableEnv, heldGo)
+	cp.checkHelper = goCheckHelper(t, heldGo)
 	accepted, err := cp.RerunBaselineCheck(owner, &genhighbay.RerunBaselineCheckPayload{OpID: earlier.OpID})
 	require.NoError(t, err)
 	logPath := filepath.Join(cp.checkWorkDir, accepted.OpID, outputFile)
@@ -170,7 +163,6 @@ while :; do sleep 1; done
 	cp.work.wait(checkWork)
 	require.NoError(t, cp.Close())
 
-	t.Setenv(testGoExecutableEnv, fixtureGo)
 	fake.setOnRun(nil)
 	cp = newControlPlane(t, opts)
 	view, err := cp.GetWorkspace(owner)

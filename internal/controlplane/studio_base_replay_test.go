@@ -88,7 +88,7 @@ func TestStudioDropWhileResolvingDependencies(t *testing.T) {
 		return "", "no staged root module", 1
 	}
 
-	repo, _, cp := newStudioBuildHarness(t)
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) { opts.CheckHelper = daemon.checkHelper(t) })
 	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	files, evaluation, deps, goMod := studioTwoServiceDesign(t)
 	card := confirmStudioChange(t, cp, "chg-drop-update", head, files, goMod, deps, evaluation)
@@ -136,7 +136,7 @@ func TestStudioDropWhileResolvingDependencies(t *testing.T) {
 // TestStudioBaseReplayKeepsCheckedSlice retains the accepted proof on an
 // interrupted check and binds a completed replay to the actual branch tip.
 func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
-	newFakeCheckGo(t)
+	checkGo := newFakeCheckGo(t)
 
 	for _, caseName := range []string{"interrupted check", "already published slice", "Go commands that may still run"} {
 		t.Run(caseName, func(t *testing.T) {
@@ -195,7 +195,7 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 			require.NoError(t, cards.saveOpenBuild(saved))
 			cp := &ControlPlane{
 				cards: cards, activeWorkspaceDir: repo, checkWorkDir: realTempDir(t),
-				checkHelper: testCheckHelper(t), checkTimeout: 30 * time.Second,
+				checkHelper: checkGo.checkHelper(t), checkTimeout: 30 * time.Second,
 				serverCtx: t.Context(),
 			}
 

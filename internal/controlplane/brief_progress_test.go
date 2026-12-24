@@ -77,6 +77,7 @@ func TestCombinedBriefNoticeDeliversFollowup(t *testing.T) {
 // hears about the request once while the test runs, and gets one follow-up
 // exactly when it was told to wait.
 func TestStartedRequestReachesArchitectWhileChecksRun(t *testing.T) {
+	t.Parallel()
 	t.Run("the test passes before the Architect reads", func(t *testing.T) {
 		p := newHeldBaselineProject(t)
 		id := p.start(t, "6f1d9c3e-2a4b-4c5d-8e9f-0a1b2c3d4e5f")
@@ -229,6 +230,7 @@ func TestStartedRequestReachesArchitectWhileChecksRun(t *testing.T) {
 // an early delivery. The choice keeps the original submission and wakes only
 // an Architect who was told to wait, even if the request has to be replayed.
 func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name       string
 		waiting    bool
@@ -432,7 +434,7 @@ func newHeldBaselineProject(t *testing.T) *heldBaselineProject {
 	binding := testTeamBinding()
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: binding, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: goCommands.checkHelper(t), CheckTimeout: time.Minute,
 	}
 	p := &heldBaselineProject{
 		cp: newControlPlane(t, opts), opts: opts, team: binding.Service.(*teamServiceFixture),

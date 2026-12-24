@@ -4720,6 +4720,12 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(reviewHtml, /^<main class="workspace-main" data-layout="split"/);
   assert.match(reviewLead, /<h1>Review existing service boundaries<\/h1>[\s\S]*Read your submitted request[\s\S]*Design is waiting because this commit breaks Highbay’s service boundary rules\.[\s\S]*Review affected files[\s\S]*Keep and start design<\/button><p>Only these exceptions may stay\. Highbay blocks new violations\.<\/p>[\s\S]*Fix imports first<\/button><p>Review a separate migration first\. Your request waits until it merges\.<\/p>[\s\S]*View check output[\s\S]*Examples by policy[\s\S]*services\/orders\/service\.go/);
   assert.doesNotMatch(reviewLead, /Add refund alerts|<strong>Service boundary exceptions<\/strong>/);
+  // The count names the same items the choices keep: exceptions.
+  assert.match(reviewLead, />2 exceptions in commit /);
+  const oneException = renderToStaticMarkup(WorkspaceBriefStage({ ...pending, workspaceAdoption: {
+    ...reviewAdoption, service_imports: { ...reviewAdoption.service_imports, total: 1 },
+  } }));
+  assert.match(oneException, />1 exception in commit /);
   assert.match(reviewHtml.slice(reviewLead.length), /<h2 id="highbay-saved-request"[^>]*>Your request<\/h2><p>Add refund alerts/);
   // A file no service owns leaves only Leave as is, names the file and says
   // what makes a migration possible.
@@ -21535,6 +21541,8 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
     const openablePaths = paths.slice(15, 28);
     const unavailable = Array.from(document.querySelectorAll("[data-non-regular]"));
     assert.deepEqual(unavailable.map((path) => path.textContent), paths.slice(28, 30));
+    assert.deepEqual(unavailable.map((path) => path.lastChild.textContent), ["hand-28.go", "hand-29.go"],
+      "an unavailable path in a folder group shows its name under the folder label");
     assert.deepEqual(unavailable.map((path) => path.nextElementSibling.textContent), ["Unavailable", "Unavailable"]);
     assert.equal(availabilityNotes().length, 1, "the mixed page explains all unavailable paths once");
     assert.deepEqual(pagePaths(), openablePaths, "only the regular paths open");
@@ -21546,7 +21554,7 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
     assert.match(document.querySelector(".dp-body").textContent, /Current local file/);
     assert.equal(document.querySelector(".file-review-list").hidden, true);
     assert.equal(body.scrollTop, 0);
-    await React.act(async () => document.querySelector('button[aria-label="Back to affected files"]').click());
+    await React.act(async () => document.querySelector('button[aria-label="Back to affected paths"]').click());
     assert.equal(document.activeElement === row, true, "Back focuses the original row");
     assert.equal(body.scrollTop, 147);
     assert.deepEqual(pagePaths(), openablePaths);
@@ -21565,7 +21573,7 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
     await React.act(async () => root.render(React.createElement(view.exports.AffectedFilesPane, props)));
     await React.act(async () => fileRows()[2].click());
     assert.match(document.querySelector('.dp-body > .adoption-file-content > [role="alert"]').textContent, /replaced while reading/);
-    await React.act(async () => document.querySelector('button[aria-label="Back to affected files"]').click());
+    await React.act(async () => document.querySelector('button[aria-label="Back to affected paths"]').click());
     assert.deepEqual(pagePaths(), [], "a stale file read invalidates its parent list");
     assert.equal(document.activeElement === button("Check again"), true, "Back focuses the recovery action for the replaced list");
   } finally {

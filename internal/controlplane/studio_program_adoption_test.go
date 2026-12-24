@@ -328,10 +328,11 @@ func saveProgramProposalFixture(
 // TestSelectedProgramReachesBuilderAssignment uses the saved Discover choice
 // through Story refresh, proposal publication, and the first agreeing owner.
 func TestSelectedProgramReachesBuilderAssignment(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("runs the staged Go generator")
 	}
-	newFakeCheckGo(t)
+	checkGo := newFakeCheckGo(t)
 	repo := realTempDir(t)
 	const command = "cmd/ping"
 	const otherCommand = "cmd/report"
@@ -362,7 +363,7 @@ func TestSelectedProgramReachesBuilderAssignment(t *testing.T) {
 	team := testTeamBinding()
 	cp := newControlPlane(t, Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: 2 * time.Minute,
+		CheckHelper: checkGo.checkHelper(t), CheckTimeout: 2 * time.Minute,
 		BuildCacheDir: testmodule.CompilerCache(t), HighbayVersion: testmodule.UXPreviewHighbayVersion,
 	})
 	user, guide := asCaller(team.Owner, CallerUser), asCaller(team.Owner, CallerGuide)

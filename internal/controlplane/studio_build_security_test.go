@@ -170,7 +170,7 @@ func TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate(t *testing.T) {
 		return "", "", 0
 	}
 
-	repo, _, cp := newStudioBuildHarness(t)
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) { opts.CheckHelper = daemon.checkHelper(t) })
 	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	twoFiles, twoEval, twoDeps, goMod := studioTwoServiceDesign(t)
 	card := confirmStudioChange(t, cp, "chg-toctou", head, twoFiles, goMod, twoDeps, twoEval)
@@ -446,7 +446,7 @@ func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
 		return "", "", 0
 	}
 
-	repo, _, cp := newStudioBuildHarness(t)
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) { opts.CheckHelper = daemon.checkHelper(t) })
 
 	// 1. Add an executable script (100755) to repo HEAD before StartBuild, and
 	// verify commitStagedModuleTree preserves both 100755 executable bits and
@@ -701,7 +701,7 @@ func TestStudioSliceGenerateCodeRefreshesExternalMocksOnly(t *testing.T) {
 
 	daemon := newFakeCheckGo(t)
 
-	repo, _, cp := newStudioBuildHarness(t)
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) { opts.CheckHelper = daemon.checkHelper(t) })
 	const platform = "example.com/studiobuild/platform"
 	const platformDir = "services/alpha/platform"
 	const independentDir = "services/alpha/proof"

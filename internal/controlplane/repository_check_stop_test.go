@@ -51,8 +51,9 @@ const stopRefusal = "This check is no longer running"
 // commit clears only its stop, and a page that still shows the replaced
 // stop is refused without clearing the newer one.
 func TestStopDependencyCheckHoldsThatCommitUntilTheOwnerRestartsIt(t *testing.T) {
-	s := newSavedDependencyCheck(t, testCheckHelper(t))
-	held := holdGoCommands(t, "list")
+	checkGo, bin := newFakeEvaluatorGo(t)
+	s := newSavedDependencyCheck(t, checkGo.checkHelper(t))
+	held := holdGoCommands(t, checkGo, bin, "list")
 	stop := func(op string) error {
 		return s.cp.StopRepositoryCheck(s.user, &genhighbay.StopRepositoryCheckPayload{OpID: op})
 	}
@@ -161,6 +162,7 @@ func TestStopDependencyCheckHoldsThatCommitUntilTheOwnerRestartsIt(t *testing.T)
 // A stop the server accepts while that check's tests are passing wins over
 // the pass, with a request saved meanwhile, through another restart.
 func TestStopBaselineHoldsThatCommitUntilTheOwnerRestartsIt(t *testing.T) {
+	t.Parallel()
 	repo := realTempDir(t)
 	writeTree(t, repo, map[string]string{
 		"go.mod":  "module example.com/shop\n\ngo 1.27\n",
@@ -168,11 +170,12 @@ func TestStopBaselineHoldsThatCommitUntilTheOwnerRestartsIt(t *testing.T) {
 	})
 	require.NoError(t, initCommittedFixtureGit(repo))
 	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
-	held := holdFakeGoCommands(t, newFakeCheckGo(t), "mod")
+	checkGo := newFakeCheckGo(t)
+	held := holdFakeGoCommands(t, checkGo, "mod")
 	team := testTeamBinding()
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: checkGo.checkHelper(t), CheckTimeout: time.Minute,
 	}
 	cp := newControlPlane(t, opts)
 	owner := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
@@ -556,6 +559,7 @@ func TestUnconfirmedBaselineWaitsForTheOwner(t *testing.T) {
 // Nothing retries the published save, so the owner's confirmation alone
 // removes the files, frees the slot and offers the tests again.
 func TestKilledBaselineHelperWaitsForTheOwner(t *testing.T) {
+	t.Parallel()
 	repo := realTempDir(t)
 	writeTree(t, repo, map[string]string{
 		"go.mod":  "module example.com/shop\n\ngo 1.27\n",
@@ -567,7 +571,7 @@ func TestKilledBaselineHelperWaitsForTheOwner(t *testing.T) {
 	team := testTeamBinding()
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: checkGo.checkHelper(t), CheckTimeout: time.Minute,
 		// A retry left scheduled would still wait when the checks settle.
 		checkRecoveryRetry: time.Hour,
 	}
@@ -651,11 +655,10 @@ func TestKilledBaselineHelperWaitsForTheOwner(t *testing.T) {
 		*saved.Baseline.Message)
 }
 
-// holdGoCommands installs the controlled Go as the Go a design evaluator
-// runs, holding each command named verb.
-func holdGoCommands(t *testing.T, verb string) *heldGo {
+// holdGoCommands puts checkGo, a newFakeEvaluatorGo whose go is in bin, first
+// on PATH, as the Go a design evaluator runs, holding each command named verb.
+func holdGoCommands(t *testing.T, checkGo *fakeCheckGo, bin, verb string) *heldGo {
 	t.Helper()
-	checkGo, bin := newFakeEvaluatorGo(t)
 	// The fixture's module was resolved with the developer's Go before this.
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return holdFakeGoCommands(t, checkGo, verb)

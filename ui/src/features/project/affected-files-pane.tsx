@@ -123,7 +123,8 @@ export function AffectedFilesPane({ selection, request, disabled, onClose, onRec
   return <DetailPane place="side" title={file === undefined
     ? selection.kind === "finding" ? selection.title : "Affected files"
     : displayFilePath(file)}
-    returnTo={file !== undefined && !direct ? "affected files" : "Discover"}
+    returnTo={file === undefined || direct ? "Discover"
+      : selection.kind === "finding" ? "affected paths" : "affected files"}
     returnFocusTo={selection.opener} bodyRef={body} onClose={onClose}
     back={file === undefined || direct ? undefined : { ref: back, onClick: () => setFile(undefined) }}>
     {direct ? null : <div className="file-review-list" hidden={file !== undefined} aria-busy={loading}>

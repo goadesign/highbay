@@ -101,14 +101,15 @@ func TestCheckHelperFinishesTheOperationWhenItsServerIsKilled(t *testing.T) {
 	self, err := os.Executable()
 	require.NoError(t, err)
 	cards, workspace := filepath.Join(realTempDir(t), "cards"), newShopModule(t, nil)
-	cp := openCheckCP(t, cards, workspace)
+	cp := openCheckCP(t, cards, workspace, checkGo.checkHelper(t))
 	readCheckBuilderFixture(t, cp)
 	require.NoError(t, cp.Close())
 	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitTimeout)
 	defer cancel()
 	reports := checkHelperRaceReports(t)
 	host := exec.CommandContext(ctx, self, "check-host", cards, workspace, checkToolProject)
-	host.Env = append(os.Environ(), "GORACE="+checkRaceOptions(reports), checkHelperExitReportEnv+"="+reports)
+	host.Env = append(os.Environ(), "GORACE="+checkRaceOptions(reports), checkHelperExitReportEnv+"="+reports,
+		testGoExecutableEnv+"="+checkGo.command)
 	var hostLog bytes.Buffer
 	host.Stdout, host.Stderr = &hostLog, &hostLog
 	require.NoError(t, host.Start())
@@ -147,6 +148,7 @@ func TestCheckHelperFinishesTheOperationWhenItsServerIsKilled(t *testing.T) {
 // server dies mid-check, and that it leaves the check's folder idle for the
 // next server to read.
 func TestSavedDependencyCheckStopsGoWhenItsServerIsKilled(t *testing.T) {
+	t.Parallel()
 	checkGo, bin := newFakeEvaluatorGo(t)
 	started, stopped := make(chan struct{}), make(chan struct{})
 	checkGo.setBeforeRun(func(ctx context.Context, verb string) {
@@ -165,7 +167,8 @@ func TestSavedDependencyCheckStopsGoWhenItsServerIsKilled(t *testing.T) {
 	reports := checkHelperRaceReports(t)
 	host := exec.CommandContext(ctx, self, "dependency-check-host", cards, repo)
 	host.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
-		"GORACE="+checkRaceOptions(reports), checkHelperExitReportEnv+"="+reports)
+		"GORACE="+checkRaceOptions(reports), checkHelperExitReportEnv+"="+reports,
+		testGoExecutableEnv+"="+checkGo.command)
 	var hostLog bytes.Buffer
 	host.Stdout, host.Stderr = &hostLog, &hostLog
 	require.NoError(t, host.Start())
@@ -204,7 +207,7 @@ func newFakeEvaluatorGo(t *testing.T) (*fakeCheckGo, string) {
 	goroot, bin, modCache := filepath.Join(realTempDir(t), "goroot"), realTempDir(t), realTempDir(t)
 	// The evaluator runs Go without TMPDIR, which the controlled command needs.
 	script := "#!/bin/sh\nTMPDIR=" + shellQuoteForTest(realTempDir(t)) + " exec " +
-		shellQuoteForTest(os.Getenv(testGoExecutableEnv)) + " \"$@\"\n"
+		shellQuoteForTest(checkGo.command) + " \"$@\"\n"
 	require.NoError(t, os.MkdirAll(filepath.Join(goroot, "bin"), 0o700))
 	for _, dir := range []string{bin, filepath.Join(goroot, "bin")} {
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "go"), []byte(script), 0o700))
@@ -246,7 +249,7 @@ func TestCheckHelperWithoutASpecStartsNoGoCommand(t *testing.T) {
 		{"", "read the check helper spec"},
 		{string(outside), "is not inside the grant"},
 	} {
-		cmd := testCheckHelper(t)()
+		cmd := checkGo.checkHelper(t)()
 		cmd.Stdin = strings.NewReader(tc.input)
 		out, err := cmd.CombinedOutput()
 		require.Error(t, err)
@@ -332,7 +335,7 @@ func TestCheckLaunchFailureUnlocksBeforeAnInheritedDescriptorCloses(t *testing.T
 }
 
 func TestCheckHelperSpansJoinTheServerTrace(t *testing.T) {
-	newFakeCheckGo(t)
+	checkGo := newFakeCheckGo(t)
 	spansFile := filepath.Join(realTempDir(t), "spans.jsonl")
 	t.Setenv(checkHelperSpansEnv, spansFile)
 	exporter := tracetest.NewInMemoryExporter()
@@ -340,7 +343,7 @@ func TestCheckHelperSpansJoinTheServerTrace(t *testing.T) {
 	t.Cleanup(func() { assert.NoError(t, tp.Shutdown(context.Background())) })
 	cp := newControlPlane(t, Options{
 		CardsDir: filepath.Join(realTempDir(t), "cards"), WorkspaceDir: newShopModule(t, nil),
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute, TracerProvider: tp,
+		CheckHelper: checkGo.checkHelper(t), CheckTimeout: time.Minute, TracerProvider: tp,
 	})
 	readCheckBuilderFixture(t, cp)
 	res, err := cp.CheckProject(WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder}))

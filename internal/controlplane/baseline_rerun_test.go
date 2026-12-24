@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -54,7 +55,7 @@ func TestRerunBaselineChecksTheDisplayedFailure(t *testing.T) {
 	user := WithPrincipal(t.Context(), owner)
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: goCommands.checkHelper(t), CheckTimeout: time.Minute,
 	}
 	cp := newControlPlane(t, opts)
 	server := httptest.NewServer(NewHTTPHandler(cp, func(*http.Request) (Principal, error) { return owner, nil }))
@@ -89,7 +90,8 @@ func TestRerunBaselineChecksTheDisplayedFailure(t *testing.T) {
 		insp, earlier, err := cp.inspectAdoption(user)
 		require.NoError(t, err)
 		require.True(t, earlier.Class.IsGoa())
-		held := holdGoCommands(t, "list")
+		checkGo, bin := newFakeEvaluatorGo(t)
+		held := holdGoCommands(t, checkGo, bin, "list")
 		defer held.release()
 		cp.workspaceMu.RLock()
 		cp.mu.Lock()
@@ -262,7 +264,7 @@ func TestRerunBaselineChecksTheDisplayedFailure(t *testing.T) {
 // TestRerunBaselineWaitsForOwnerAfterRestart leaves interrupted work visible
 // even when a queued request would otherwise restart its first baseline.
 func TestRerunBaselineWaitsForOwnerAfterRestart(t *testing.T) {
-	goCommands := newFakeCheckGo(t)
+	t.Parallel()
 	repo := realTempDir(t)
 	writeTree(t, repo, map[string]string{
 		"go.mod":  "module example.com/shop\n\ngo 1.27\n",
@@ -275,7 +277,11 @@ func TestRerunBaselineWaitsForOwnerAfterRestart(t *testing.T) {
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: func() *exec.Cmd {
+			t.Error("a check started before the owner restarted the interrupted baseline")
+			return exec.Command("false")
+		},
+		CheckTimeout: time.Minute,
 	}
 	cp := newControlPlane(t, opts)
 	_, target, err := cp.inspectAdoption(user)
@@ -308,7 +314,6 @@ func TestRerunBaselineWaitsForOwnerAfterRestart(t *testing.T) {
 	assert.Equal(t, started.OpID, view.Adoption.Baseline.OpID)
 	assert.Equal(t, "interrupted", view.Adoption.Baseline.State)
 	assert.Equal(t, failed, view.Adoption.PreviousBaseline)
-	assert.Zero(t, len(goCommands.recorded()))
 	held, err := reopened.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: brief.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, "queued", held.Delivery.State)
@@ -317,6 +322,7 @@ func TestRerunBaselineWaitsForOwnerAfterRestart(t *testing.T) {
 // TestRerunKeepsOlderBaselineEvidence checks that the first failure is still
 // addressable by its original operation after two reruns and a restart.
 func TestRerunKeepsOlderBaselineEvidence(t *testing.T) {
+	t.Parallel()
 	commands := newFakeCheckGo(t)
 	commands.setOnRun(func(command *checkGoCommand) (string, string, int) {
 		if command.Args[0] != "test" {
@@ -343,7 +349,7 @@ func TestRerunKeepsOlderBaselineEvidence(t *testing.T) {
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: commands.checkHelper(t), CheckTimeout: time.Minute,
 	}
 	cp := newControlPlane(t, opts)
 	first, err := cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: commit})
@@ -380,6 +386,7 @@ func TestRerunKeepsOlderBaselineEvidence(t *testing.T) {
 // TestBaselineCheckAfterRemountKeepsFailureEvidence uses the ordinary owner
 // action for a changed physical target with the same committed module.
 func TestBaselineCheckAfterRemountKeepsFailureEvidence(t *testing.T) {
+	t.Parallel()
 	commands := newFakeCheckGo(t)
 	repo := realTempDir(t)
 	const source = "package main\nimport \"testing\"\nfunc TestShop(t *testing.T) {}\n"
@@ -396,7 +403,7 @@ func TestBaselineCheckAfterRemountKeepsFailureEvidence(t *testing.T) {
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team,
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: commands.checkHelper(t), CheckTimeout: time.Minute,
 		ObserveWorkspace: func(ctx context.Context, root string) (WorkspaceObservation, error) {
 			view, err := ObserveLocalWorkspace(ctx, root)
 			view.Inspection.Class = repoclass.ClassGoaOffPath

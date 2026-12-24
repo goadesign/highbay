@@ -28,6 +28,7 @@ const (
 // baseline reports failed tests so the owner can fix them. When Go passes,
 // because the file is excluded from the build, the baseline is not a pass.
 func TestBaselineKeepsGoVerdictForUnparsableServiceFile(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name  string
 		exit  int
@@ -38,12 +39,12 @@ func TestBaselineKeepsGoVerdictForUnparsableServiceFile(t *testing.T) {
 		{name: "tests pass", exit: 0, state: "setup_failed", next: "run_baseline"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			startFakeGoTests(t, "", tc.exit)
+			goTests := startFakeGoTests(t, "", tc.exit)
 			repo := unparsableShopRepository(t)
 			team := testTeamBinding()
 			cp := newControlPlane(t, Options{
 				CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-				CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+				CheckHelper: goTests.checkHelper(t), CheckTimeout: time.Minute,
 			})
 			user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 			commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
@@ -83,7 +84,7 @@ func TestRepairCandidateKeepsGoVerdictForUnparsableServiceFile(t *testing.T) {
 		{name: "tests pass", events: `{"Action":"pass","Package":"example.com/repair"}`, exit: 0, state: "setup_failed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			startFakeGoTests(t, tc.events+"\n", tc.exit)
+			goTests := startFakeGoTests(t, tc.events+"\n", tc.exit)
 			repo := realTempDir(t)
 			writeTree(t, repo, map[string]string{
 				"go.mod":                   "module example.com/repair\n\ngo 1.27\n",
@@ -96,7 +97,7 @@ func TestRepairCandidateKeepsGoVerdictForUnparsableServiceFile(t *testing.T) {
 			team := testTeamBinding()
 			cp := newControlPlane(t, Options{
 				CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-				CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+				CheckHelper: goTests.checkHelper(t), CheckTimeout: time.Minute,
 			})
 			user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 			_, target, err := cp.inspectAdoption(user)
@@ -298,9 +299,9 @@ func TestApprovalCompletesLegacyCandidateImports(t *testing.T) {
 	}
 }
 
-// startFakeGoTests answers every container with success except `go test`,
-// which prints output and exits with exit.
-func startFakeGoTests(t *testing.T, output string, exit int) {
+// startFakeGoTests returns a controlled Go that answers every container with
+// success except `go test`, which prints output and exits with exit.
+func startFakeGoTests(t *testing.T, output string, exit int) *fakeCheckGo {
 	t.Helper()
 
 	daemon := newFakeCheckGo(t)
@@ -311,6 +312,7 @@ func startFakeGoTests(t *testing.T, output string, exit int) {
 		}
 		return output, "", exit
 	})
+	return daemon
 }
 
 // unparsableShopRepository commits a Go module whose generated inventory

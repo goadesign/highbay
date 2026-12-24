@@ -6048,7 +6048,7 @@ async function checkRepositoryFindingInDiscover(tab, input) {
   })()`);
   if (opened.timed_out) throw new Error("the finding did not open exact committed go.work beside the blocked request");
   await captureBriefScreens(tab, input.capture_directory, "adoption-committed-workspace-file");
-  await evaluate(tab, 'document.querySelector(\'.dp button[aria-label="Back to affected files"]\').click(), true');
+  await evaluate(tab, 'document.querySelector(\'.dp button[aria-label="Back to affected paths"]\').click(), true');
   const returned = await until(tab, `document.activeElement === ${fileButton} && !document.querySelector('.source-code')`);
   if (returned.timed_out) throw new Error("Back did not return to the selected finding row");
   await captureBriefScreens(tab, input.capture_directory, "adoption-workspace-file-returned");

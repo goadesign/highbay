@@ -267,7 +267,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	options := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: module, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: daemon.checkHelper(t), CheckTimeout: time.Minute,
 	}
 	cp := newControlPlane(t, options)
 	request := &genhighbay.StartTestRepairPayload{Commit: base}
