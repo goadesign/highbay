@@ -222,10 +222,10 @@ observed repository class, module path, commit, and any readiness findings:
   starting version. From the file list, select **View full diff** to read the
   full saved patch with a heading for each file. Select **Raw** to read the
   loaded patch text.
-  If Highbay cannot verify the saved diff, select **Restore diff** to recreate
-  it from the checked commits and reopen the review. This can happen to a
-  previously readable diff after an upgrade. It also applies to a settled
-  legacy cleanup. Highbay uses the test results it already recorded.
+  When a repair, dependency update, or legacy cleanup review has a missing or
+  unreadable diff, select **Restore diff**. Highbay recreates the comparison
+  from the checked commits and reopens it using the saved test and Story
+  results. If the commits are unavailable, restore access to them and retry.
   If the connection drops during a restore, select **Read saved diff** to check
   whether it finished.
   Approve the fix to fast-forward your local branch. Confirm that you reviewed

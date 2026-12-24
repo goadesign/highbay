@@ -1906,9 +1906,9 @@ match the saved capture ID and read only their portion. Each cursor binds the
 exact commit, check, and capture. Reopen without a cursor after a new check or
 recovery. An earlier cursor returns `unprocessable` (`422`). A repair with no
 candidate returns `not_found` (`404`). A missing patch or one that fails
-verification returns `unavailable` (`503`). Patches saved without the
-integrity header require an explicit restore from the original checked commits,
-even when the previous build could read them.
+verification returns `unavailable` (`503`). Use
+[`recover_repository_diff`](#recover_repository_diff) to recreate the patch
+for the exact check from its recorded commits.
 
 #### `recover_repository_diff`
 
