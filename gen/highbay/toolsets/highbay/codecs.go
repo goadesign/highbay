@@ -10916,12 +10916,12 @@ var confirmIntentPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("examples")},
 		JSONType:    "array",
-		Description: "The complete confirmed example table, including examples you edited or added; may be empty [] on Studio changes whose concrete examples live on evaluated Story flows. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.",
+		Description: "The complete example table. For a Studio change, send the saved revision's exact table, which may be empty when its examples are on Story flows. To change it, request a design change and review the revised proposal before Agreement. For other changes, include any examples you edited or added. Keep an existing example's id and give a new example a unique, non-blank id.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("examples"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "The complete confirmed example table, including examples you edited or added; may be empty [] on Studio changes whose concrete examples live on evaluated Story flows. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.",
+		Description: "The complete example table. For a Studio change, send the saved revision's exact table, which may be empty when its examples are on Story flows. To change it, request a design change and review the revised proposal before Agreement. For other changes, include any examples you edited or added. Keep an existing example's id and give a new example a unique, non-blank id.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("id")},
@@ -10952,6 +10952,11 @@ var confirmIntentPayloadFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("waive_skeptic")},
 		JSONType:    "boolean",
 		Description: "When true, Agree without review waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running; already-landed needs_decision findings are never waived.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("waive_review_id")},
+		JSONType:    "string",
+		Description: "Required with waive_skeptic. The current review_id shown for the proposal when the person chose Agree without review.",
 	},
 }
 var confirmIntentResultFields = []tools.FieldMetadata{
@@ -35191,6 +35196,17 @@ var getSkepticAssignmentResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "The assigned review to open and report against.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("reviewed_revision")},
 		JSONType:    "string",
 		Description: "Exact request_revision to open with get_studio_snapshot and read_design_detail and then submit against.",
@@ -35323,6 +35339,17 @@ var getSkepticAssignmentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("change_id")},
 		JSONType:    "string",
 		Description: "Change Card identifier of the proposal carrying the repairs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "The assigned review to open and report against.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -35496,6 +35523,17 @@ var getSkepticAssignmentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("change_id")},
 		JSONType:    "string",
 		Description: "Change Card identifier of the agreed design.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "The waived review to open and report against, even when another occurrence has the same proposal_revision.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -36683,6 +36721,11 @@ var getStudioSnapshotPayloadFields = []tools.FieldMetadata{
 		JSONType:    "string",
 		Description: "Exact saved revision. Omit to read the latest revision of change_id.",
 	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "The Skeptic's assigned review. Supply its change_id and request_revision to open that occurrence.",
+	},
 }
 var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
@@ -36698,6 +36741,11 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("request_revision")},
 		JSONType:    "string",
 		Description: "Exact saved revision to pass to read_design_detail.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "Assigned review selected by the Skeptic for these evidence reads.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("head_commit")},
@@ -45807,6 +45855,11 @@ var readDesignDetailPayloadFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
 		Description: "Browse a collection or open an item within the exact revision or repository commit returned by the overview.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "The Skeptic's assigned review, used with its exact saved revision to read that occurrence.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("selection")},
@@ -58388,6 +58441,11 @@ var submitDesignReviewPayloadFields = []tools.FieldMetadata{
 		Description: "Reviewed Change Card identifier.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "The review_id from the assignment whose proposal was inspected.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_revision")},
 		JSONType:    "string",
 		Description: "Exact request_revision inspected by the Skeptic.",
@@ -58483,6 +58541,17 @@ var submitDesignReviewResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("change_id")},
 		JSONType:    "string",
 		Description: "Change Card identifier of the proposal to review.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "The assigned review to open and report against.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -58623,6 +58692,17 @@ var submitDesignReviewResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("change_id")},
 		JSONType:    "string",
 		Description: "Change Card identifier of the proposal carrying the repairs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "The assigned review to open and report against.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -58796,6 +58876,17 @@ var submitDesignReviewResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("change_id")},
 		JSONType:    "string",
 		Description: "Change Card identifier of the agreed design.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("review_id")},
+		JSONType:    "string",
+		Description: "The waived review to open and report against, even when another occurrence has the same proposal_revision.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -66082,6 +66173,10 @@ func MarshalConfirmIntentPayload(v *ConfirmIntentPayload) ([]byte, error) {
 		RequestRevision: &in.RequestRevision,
 		WaiveSkeptic:    &in.WaiveSkeptic,
 	}
+	if in.WaiveReviewID != nil {
+		waiveReviewID := toolhttp.ReviewIDTransport(*in.WaiveReviewID)
+		out.WaiveReviewID = &waiveReviewID
+	}
 	out.Answers = make(map[string]string, len(in.Answers))
 	for key, val := range in.Answers {
 		tk := key
@@ -66125,6 +66220,10 @@ func UnmarshalConfirmIntentPayload(data []byte) (*ConfirmIntentPayload, error) {
 	}
 	if in.WaiveSkeptic != nil {
 		out.WaiveSkeptic = *in.WaiveSkeptic
+	}
+	if in.WaiveReviewID != nil {
+		waiveReviewID := ReviewID(*in.WaiveReviewID)
+		out.WaiveReviewID = &waiveReviewID
 	}
 	out.Answers = make(map[string]string, len(in.Answers))
 	for key, val := range in.Answers {
@@ -68515,6 +68614,10 @@ func MarshalGetStudioSnapshotPayload(v *GetStudioSnapshotPayload) ([]byte, error
 		ChangeID:        in.ChangeID,
 		RequestRevision: in.RequestRevision,
 	}
+	if in.ReviewID != nil {
+		reviewID := toolhttp.ReviewIDTransport(*in.ReviewID)
+		out.ReviewID = &reviewID
+	}
 	return json.Marshal(out)
 }
 
@@ -68542,6 +68645,10 @@ func UnmarshalGetStudioSnapshotPayload(data []byte) (*GetStudioSnapshotPayload, 
 		ChangeID:        in.ChangeID,
 		RequestRevision: in.RequestRevision,
 	}
+	if in.ReviewID != nil {
+		reviewID := ReviewID(*in.ReviewID)
+		out.ReviewID = &reviewID
+	}
 	return out, nil
 }
 
@@ -68563,6 +68670,10 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 		ComparedWith:    &in.ComparedWith,
 		HeadVerified:    &in.HeadVerified,
 		Stale:           &in.Stale,
+	}
+	if in.ReviewID != nil {
+		reviewID := toolhttp.ReviewIDTransport(*in.ReviewID)
+		out.ReviewID = &reviewID
 	}
 	if in.HeadCommit != nil {
 		headCommit := toolhttp.RepositoryCommitTransport(*in.HeadCommit)
@@ -68621,6 +68732,10 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 		ComparedWith:    *in.ComparedWith,
 		HeadVerified:    *in.HeadVerified,
 		Stale:           *in.Stale,
+	}
+	if in.ReviewID != nil {
+		reviewID := ReviewID(*in.ReviewID)
+		out.ReviewID = &reviewID
 	}
 	if in.HeadCommit != nil {
 		headCommit := RepositoryCommit(*in.HeadCommit)
@@ -70438,6 +70553,10 @@ func MarshalReadDesignDetailPayload(v *ReadDesignDetailPayload) ([]byte, error) 
 	_ = in
 	var out *toolhttp.ReadDesignDetailPayloadTransport
 	out = &toolhttp.ReadDesignDetailPayloadTransport{}
+	if in.ReviewID != nil {
+		reviewID := toolhttp.ReviewIDTransport(*in.ReviewID)
+		out.ReviewID = &reviewID
+	}
 	var selectionValue toolhttp.DesignEvidenceSelection
 	switch string(in.Selection.Kind()) {
 	case "catalog":
@@ -70504,6 +70623,10 @@ func UnmarshalReadDesignDetailPayload(data []byte) (*ReadDesignDetailPayload, er
 	_ = in
 	var out *ReadDesignDetailPayload
 	out = &ReadDesignDetailPayload{}
+	if in.ReviewID != nil {
+		reviewID := ReviewID(*in.ReviewID)
+		out.ReviewID = &reviewID
+	}
 	switch string(in.Selection.Kind()) {
 	case "catalog":
 		actual, _ := in.Selection.AsCatalog()
@@ -72613,6 +72736,8 @@ func MarshalSubmitDesignReviewPayload(v *SubmitDesignReviewPayload) ([]byte, err
 		ChangeID:         &in.ChangeID,
 		ReviewedRevision: &in.ReviewedRevision,
 	}
+	reviewID := toolhttp.ReviewIDTransport(in.ReviewID)
+	out.ReviewID = &reviewID
 	out.Findings = make([]*toolhttp.ReportedSkepticFindingTransport, len(in.Findings))
 	for i, val := range in.Findings {
 		if val == nil {
@@ -72654,6 +72779,7 @@ func UnmarshalSubmitDesignReviewPayload(data []byte) (*SubmitDesignReviewPayload
 	var out *SubmitDesignReviewPayload
 	out = &SubmitDesignReviewPayload{
 		ChangeID:         *in.ChangeID,
+		ReviewID:         ReviewID(*in.ReviewID),
 		ReviewedRevision: *in.ReviewedRevision,
 	}
 	out.Findings = make([]*ReportedSkepticFinding, len(in.Findings))
@@ -79227,7 +79353,7 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 		case "examples":
 			if err := validateProposeChangeResultRootExamplesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The complete confirmed example table, including examples you edited or added; may be empty [] on Studio changes whose concrete examples live on evaluated Story flows. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.",
+				typed[key], "The complete example table. For a Studio change, send the saved revision's exact table, which may be empty when its examples are on Story flows. To change it, request a design change and review the revised proposal before Agreement. For other changes, include any examples you edited or added. Keep an existing example's id and give a new example a unique, non-blank id.",
 			); err != nil {
 				return err
 			}
@@ -79235,6 +79361,13 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Reviewed CP1 request_revision digest being confirmed.",
+			); err != nil {
+				return err
+			}
+		case "waive_review_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Required with waive_skeptic. The current review_id shown for the proposal when the person chose Agree without review.",
 			); err != nil {
 				return err
 			}
@@ -79251,6 +79384,7 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 				"change_id",
 				"examples",
 				"request_revision",
+				"waive_review_id",
 				"waive_skeptic",
 			})
 		}
@@ -93623,6 +93757,13 @@ func validateGetSkepticAssignmentResultSkepticReviewOwedTransportJSONValue(path 
 			); err != nil {
 				return err
 			}
+		case "review_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The assigned review to open and report against.",
+			); err != nil {
+				return err
+			}
 		case "reviewed_revision":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -93635,6 +93776,7 @@ func validateGetSkepticAssignmentResultSkepticReviewOwedTransportJSONValue(path 
 				"change_id",
 				"original_brief",
 				"remaining_owed",
+				"review_id",
 				"reviewed_revision",
 			})
 		}
@@ -93842,6 +93984,13 @@ func validateGetSkepticAssignmentResultSkepticRecheckOwedTransportJSONValue(path
 			); err != nil {
 				return err
 			}
+		case "review_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The assigned review to open and report against.",
+			); err != nil {
+				return err
+			}
 		case "reviewed_revision":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -93856,6 +94005,7 @@ func validateGetSkepticAssignmentResultSkepticRecheckOwedTransportJSONValue(path
 				"defect_ids",
 				"original_brief",
 				"remaining_owed",
+				"review_id",
 				"reviewed_revision",
 			})
 		}
@@ -93911,12 +94061,20 @@ func validateGetSkepticAssignmentResultSkepticEarlyAgreementOwedTransportJSONVal
 			); err != nil {
 				return err
 			}
+		case "review_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The waived review to open and report against, even when another occurrence has the same proposal_revision.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
 				"original_brief",
 				"proposal_revision",
 				"remaining_owed",
+				"review_id",
 			})
 		}
 	}
@@ -93964,6 +94122,13 @@ func validateSubmitDesignReviewPayloadJSONValue(path string, value any, descript
 			); err != nil {
 				return err
 			}
+		case "review_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The review_id from the assignment whose proposal was inspected.",
+			); err != nil {
+				return err
+			}
 		case "reviewed_revision":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -93976,6 +94141,7 @@ func validateSubmitDesignReviewPayloadJSONValue(path string, value any, descript
 				"change_id",
 				"findings",
 				"rechecks",
+				"review_id",
 				"reviewed_revision",
 			})
 		}
@@ -94237,10 +94403,18 @@ func validateGetStudioSnapshotPayloadJSONValue(path string, value any, descripti
 			); err != nil {
 				return err
 			}
+		case "review_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The Skeptic's assigned review. Supply its change_id and request_revision to open that occurrence.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
 				"request_revision",
+				"review_id",
 			})
 		}
 	}
@@ -94330,6 +94504,13 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
+		case "review_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Assigned review selected by the Skeptic for these evidence reads.",
+			); err != nil {
+				return err
+			}
 		case "sections":
 			if err := validateGetStudioSnapshotResultRootSectionsJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -94369,6 +94550,7 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 				"head_verified",
 				"refresh_state",
 				"request_revision",
+				"review_id",
 				"sections",
 				"skeptic_status",
 				"stale",
@@ -94687,6 +94869,13 @@ func validateReadDesignDetailPayloadJSONValue(path string, value any, descriptio
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "review_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The Skeptic's assigned review, used with its exact saved revision to read that occurrence.",
+			); err != nil {
+				return err
+			}
 		case "selection":
 			if err := validateReadDesignDetailPayloadRootSelectionJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -94703,6 +94892,7 @@ func validateReadDesignDetailPayloadJSONValue(path string, value any, descriptio
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"review_id",
 				"selection",
 				"target",
 			})
@@ -102235,6 +102425,7 @@ func encodeLiveTargetEndedToLiveTargetEndedTransport(v *LiveTargetEnded) *toolht
 func decodeSkepticReviewOwedTransportToSkepticReviewOwed(v *toolhttp.SkepticReviewOwedTransport) *SkepticReviewOwed {
 	res := &SkepticReviewOwed{
 		ChangeID:         *v.ChangeID,
+		ReviewID:         ReviewID(*v.ReviewID),
 		ReviewedRevision: *v.ReviewedRevision,
 		RemainingOwed:    *v.RemainingOwed,
 	}
@@ -102286,6 +102477,7 @@ func decodeNoSavedBriefTransportToNoSavedBrief(v *toolhttp.NoSavedBriefTransport
 func decodeSkepticRecheckOwedTransportToSkepticRecheckOwed(v *toolhttp.SkepticRecheckOwedTransport) *SkepticRecheckOwed {
 	res := &SkepticRecheckOwed{
 		ChangeID:         *v.ChangeID,
+		ReviewID:         ReviewID(*v.ReviewID),
 		ReviewedRevision: *v.ReviewedRevision,
 		RemainingOwed:    *v.RemainingOwed,
 		BasedOn:          *v.BasedOn,
@@ -102301,6 +102493,7 @@ func decodeSkepticRecheckOwedTransportToSkepticRecheckOwed(v *toolhttp.SkepticRe
 func decodeSkepticEarlyAgreementOwedTransportToSkepticEarlyAgreementOwed(v *toolhttp.SkepticEarlyAgreementOwedTransport) *SkepticEarlyAgreementOwed {
 	res := &SkepticEarlyAgreementOwed{
 		ChangeID:         *v.ChangeID,
+		ReviewID:         ReviewID(*v.ReviewID),
 		ProposalRevision: *v.ProposalRevision,
 		RemainingOwed:    *v.RemainingOwed,
 	}
@@ -102319,6 +102512,8 @@ func encodeSkepticReviewOwedToSkepticReviewOwedTransport(v *SkepticReviewOwed) *
 		ReviewedRevision: &v.ReviewedRevision,
 		RemainingOwed:    &v.RemainingOwed,
 	}
+	reviewID := toolhttp.ReviewIDTransport(v.ReviewID)
+	res.ReviewID = &reviewID
 	res.OriginalBrief = encodeOriginalBriefToOriginalBriefTransport(v.OriginalBrief)
 
 	return res
@@ -102373,6 +102568,8 @@ func encodeSkepticRecheckOwedToSkepticRecheckOwedTransport(v *SkepticRecheckOwed
 		RemainingOwed:    &v.RemainingOwed,
 		BasedOn:          &v.BasedOn,
 	}
+	reviewID := toolhttp.ReviewIDTransport(v.ReviewID)
+	res.ReviewID = &reviewID
 	res.DefectIds = make([]*string, len(v.DefectIds))
 	for i, val := range v.DefectIds {
 		var transformed string
@@ -102389,6 +102586,8 @@ func encodeSkepticEarlyAgreementOwedToSkepticEarlyAgreementOwedTransport(v *Skep
 		ProposalRevision: &v.ProposalRevision,
 		RemainingOwed:    &v.RemainingOwed,
 	}
+	reviewID := toolhttp.ReviewIDTransport(v.ReviewID)
+	res.ReviewID = &reviewID
 	res.OriginalBrief = encodeOriginalBriefToOriginalBriefTransport(v.OriginalBrief)
 
 	return res

@@ -692,11 +692,24 @@ When `propose_change` or `revise_change` saves a revision whose complete draft
 awaits review, the control plane asks the project server to ensure the
 Skeptic. The server starts it in its private folder with a coding agent of a different family from the Architect's
 saved choice when one is installed. When both use the same family, or only one
-family is installed, the card's `skeptic_status` reads `same_model_family`;
-when the Skeptic cannot be started, it reads `did_not_run`, so Agreement is
-not blocked by a review that cannot happen. The Skeptic's findings carry over
+family is installed, the card's `skeptic_status` reads `same_model_family`.
+When the Skeptic cannot start, the card reports `did_not_run` and the review
+stays owed. The person can explicitly waive that review when all other
+Agreement checks pass. The Skeptic's findings carry over
 to later revisions by their target key, and a finding whose target changed is
 marked stale.
+
+The Change Card gives each review a durable `review_id` when the proposal
+first owes it. The same ID identifies the Skeptic's assignment, inspection,
+submission, and the person's explicit waiver. The card retains that ID across
+adjacent publications only when their review inputs are equivalent. Selecting
+a Decision that changes the design's effective commitment also starts a new
+review. If the person later agrees to a different proposal, the card moves the
+earlier waiver and its receipt into review history. That record points to the
+saved authored design and evaluation and retains the baseline and choices
+inspected by that review. The previous Agreement remains readable after an
+update. A waiting legacy proposal with no proof of current coverage gets a new
+review when the project reopens.
 
 After the review completes, the control plane reports current, undismissed
 review notes that need decisions and lack a linked Decision as work for the
@@ -815,7 +828,7 @@ the browser's blockers and the overview's `agreement_state`.
 | `evaluation_failed`, `evaluation_not_run` | The draft's evaluation has run and the design compiles |
 | `diagnostic`, `missing_specification` | No blocking diagnostic remains. A required specification finding appears as `missing_specification`. For a `client_package_name` diagnostic, the browser uses wording for the person. |
 | `missing_flow_or_example` | The design has a service and a finished flow. A change to an existing design affects a service, finished flow, or flow example, and each affected service has the [required flow or example coverage](REFERENCE.md#confirm_intent). |
-| `skeptic_running` | The Skeptic finishes; while it is the only blocker, the user may agree without its review (`waive_skeptic`) |
+| `skeptic_running` | The current Skeptic review finishes. While it is the only blocker, the user may agree without it using `waive_skeptic` and the exact `waive_review_id`. |
 
 The control plane reads the exact earlier revisions saved with a proposal to
 evaluate Decisions for the snapshot, Needs you, Agreement, and Story refresh.

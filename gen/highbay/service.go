@@ -97,9 +97,11 @@ type Service interface {
 	// it becomes the confirmed revision in force under a new request_revision with
 	// no approval, and the proposal is gone. While a proposal waits, refining the
 	// confirmed revision is refused: adopt or decline the proposal first.
-	// Otherwise the request names the card's request_revision: changed answers or
-	// examples produce a new request_revision; unchanged ones return the card as
-	// it is, with a saved approval returned in approval only while its
+	// Otherwise the request names the card's request_revision. On Studio changes
+	// the example table must equal the saved table. The user can request a design
+	// change so the guide revises it for review. On other changes, changed answers
+	// or examples produce a new request_revision; unchanged ones return the card
+	// as it is, with a saved approval returned in approval only while its
 	// suite_commit is still the tests' commit chosen for this revision and either
 	// no promotion target is configured or its binary digests still match the
 	// promotion target's current binaries, or in unverified_approval when a
@@ -2792,15 +2794,19 @@ type ConfirmIntentPayload struct {
 	// (send_team_message with a revise_answers context); the user confirms the
 	// revision that implements it.
 	Answers map[string]string
-	// The complete confirmed example table, including examples you edited or
-	// added; may be empty [] on Studio changes whose concrete examples live on
-	// evaluated Story flows. Keep an existing example's id when you edit it, and
-	// give an example you add a new, unique, non-blank id; ids are saved as sent.
+	// The complete example table. For a Studio change, send the saved revision's
+	// exact table, which may be empty when its examples are on Story flows. To
+	// change it, request a design change and review the revised proposal before
+	// Agreement. For other changes, include any examples you edited or added. Keep
+	// an existing example's id and give a new example a unique, non-blank id.
 	Examples []*AcceptanceExample
 	// When true, Agree without review waives an unstarted or still-running Skeptic
 	// pass and records skeptic_status as waived_while_running; already-landed
 	// needs_decision findings are never waived.
 	WaiveSkeptic bool
+	// Required with waive_skeptic. The current review_id shown for the proposal
+	// when the person chose Agree without review.
+	WaiveReviewID *ReviewID
 }
 
 // One question of the change as agreed at the built revision, with the option
@@ -3179,6 +3185,9 @@ type DesignEvidencePage struct {
 // DesignEvidenceQuery is the payload type of the highbay service
 // read_design_detail method.
 type DesignEvidenceQuery struct {
+	// The Skeptic's assigned review, used with its exact saved revision to read
+	// that occurrence.
+	ReviewID *ReviewID
 	// Browse references in a collection or open one reference to read its content.
 	Selection DesignEvidenceSelection
 	// Select one saved request revision or the current committed repository design.
@@ -3231,6 +3240,8 @@ type DesignOverview struct {
 	ChangeID *string
 	// Exact saved revision to pass to read_design_detail.
 	RequestRevision *string
+	// Assigned review selected by the Skeptic for these evidence reads.
+	ReviewID *ReviewID
 	// Exact repository HEAD to pass to read_design_detail when reviewing the
 	// current design.
 	HeadCommit *RepositoryCommit
@@ -3981,6 +3992,9 @@ type GetDesignOverviewPayload struct {
 	ChangeID *string
 	// Exact saved revision. Omit to read the latest revision of change_id.
 	RequestRevision *string
+	// The Skeptic's assigned review. Supply its change_id and request_revision to
+	// open that occurrence.
+	ReviewID *ReviewID
 }
 
 // GetLegacyCleanupDiffPayload is the payload type of the highbay service
@@ -6115,6 +6129,11 @@ type RetryRepositoryCheckPayload struct {
 	OpID string
 }
 
+// Server-issued identity of the independent review assigned for one
+// publication of a design. The same content can be offered for another review
+// later.
+type ReviewID string
+
 // ReviewVerificationPayload is the payload type of the highbay service
 // review_verification method.
 type ReviewVerificationPayload struct {
@@ -6750,6 +6769,9 @@ type SkepticDissentResponse struct {
 type SkepticEarlyAgreementOwed struct {
 	// Change Card identifier of the agreed design.
 	ChangeID string
+	// The waived review to open and report against, even when another occurrence
+	// has the same proposal_revision.
+	ReviewID ReviewID
 	// Exact request_revision of the waived proposal to open with
 	// get_studio_snapshot and read_design_detail.
 	ProposalRevision string
@@ -6833,6 +6855,8 @@ type SkepticRecheckOutcome string
 type SkepticRecheckOwed struct {
 	// Change Card identifier of the proposal carrying the repairs.
 	ChangeID string
+	// The assigned review to open and report against.
+	ReviewID ReviewID
 	// Exact request_revision carrying the repairs, inspected with
 	// get_studio_snapshot and read_design_detail and submitted against.
 	ReviewedRevision string
@@ -6858,6 +6882,8 @@ type SkepticRecheckOwed struct {
 type SkepticReviewOwed struct {
 	// Change Card identifier of the proposal to review.
 	ChangeID string
+	// The assigned review to open and report against.
+	ReviewID ReviewID
 	// Exact request_revision to open with get_studio_snapshot and
 	// read_design_detail and then submit against.
 	ReviewedRevision string
@@ -7280,6 +7306,8 @@ type StudioAgreementReadiness struct {
 	// diagnostic, missing_specification, missing_flow_or_example), and
 	// skeptic_running only when no other blocker exists.
 	Blockers []*StudioAgreementBlocker
+	// Exact review the person can waive when state is skeptic_running.
+	ReviewID *ReviewID
 }
 
 // Domain responsibility Area grouping causal Flow steps, optionally placed
@@ -8119,6 +8147,8 @@ type SubmitDesignChangeRequestPayload struct {
 type SubmitDesignReviewPayload struct {
 	// Reviewed Change Card identifier.
 	ChangeID string
+	// The review_id from the assignment whose proposal was inspected.
+	ReviewID ReviewID
 	// Exact request_revision inspected by the Skeptic.
 	ReviewedRevision string
 	// New findings from this review. Empty if the review found nothing to record.
@@ -15578,15 +15608,19 @@ type jsonConfirmIntentPayloadTransport struct {
 	// (send_team_message with a revise_answers context); the user confirms the
 	// revision that implements it.
 	Answers map[string]string `json:"answers"`
-	// The complete confirmed example table, including examples you edited or
-	// added; may be empty [] on Studio changes whose concrete examples live on
-	// evaluated Story flows. Keep an existing example's id when you edit it, and
-	// give an example you add a new, unique, non-blank id; ids are saved as sent.
+	// The complete example table. For a Studio change, send the saved revision's
+	// exact table, which may be empty when its examples are on Story flows. To
+	// change it, request a design change and review the revised proposal before
+	// Agreement. For other changes, include any examples you edited or added. Keep
+	// an existing example's id and give a new example a unique, non-blank id.
 	Examples []*jsonAcceptanceExampleTransport `json:"examples"`
 	// When true, Agree without review waives an unstarted or still-running Skeptic
 	// pass and records skeptic_status as waived_while_running; already-landed
 	// needs_decision findings are never waived.
 	WaiveSkeptic *bool `json:"waive_skeptic,omitempty"`
+	// Required with waive_skeptic. The current review_id shown for the proposal
+	// when the person chose Agree without review.
+	WaiveReviewID *jsonReviewIDTransport `json:"waive_review_id,omitempty"`
 }
 
 // validatejsonConfirmIntentPayloadTransport checks decoded JSON before it becomes a service value.
@@ -15612,6 +15646,9 @@ func validatejsonConfirmIntentPayloadTransport(value *jsonConfirmIntentPayloadTr
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	if value.WaiveReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.waive_review_id", string(*value.WaiveReviewID), "^review_[a-z2-7]{26}$"))
 	}
 	return err
 }
@@ -16821,6 +16858,9 @@ func validatejsonDesignEvidencePageTransport(value *jsonDesignEvidencePageTransp
 
 // jsonDesignEvidenceQueryTransport stores JSON fields until they have been validated.
 type jsonDesignEvidenceQueryTransport struct {
+	// The Skeptic's assigned review, used with its exact saved revision to read
+	// that occurrence.
+	ReviewID *jsonReviewIDTransport `json:"review_id,omitempty"`
 	// Browse references in a collection or open one reference to read its content.
 	Selection *jsonDesignEvidenceSelectionTransport `json:"selection"`
 	// Select one saved request revision or the current committed repository design.
@@ -16837,6 +16877,9 @@ func validatejsonDesignEvidenceQueryTransport(value *jsonDesignEvidenceQueryTran
 	}
 	if value.Target == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if value.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", string(*value.ReviewID), "^review_[a-z2-7]{26}$"))
 	}
 	if value.Selection != nil {
 
@@ -17023,6 +17066,8 @@ type jsonDesignOverviewTransport struct {
 	ChangeID *string `json:"change_id,omitempty"`
 	// Exact saved revision to pass to read_design_detail.
 	RequestRevision *string `json:"request_revision,omitempty"`
+	// Assigned review selected by the Skeptic for these evidence reads.
+	ReviewID *jsonReviewIDTransport `json:"review_id,omitempty"`
 	// Exact repository HEAD to pass to read_design_detail when reviewing the
 	// current design.
 	HeadCommit *jsonRepositoryCommitTransport `json:"head_commit,omitempty"`
@@ -17081,6 +17126,9 @@ func validatejsonDesignOverviewTransport(value *jsonDesignOverviewTransport) (er
 	}
 	if value.Evidence == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("evidence", "body"))
+	}
+	if value.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", string(*value.ReviewID), "^review_[a-z2-7]{26}$"))
 	}
 	if value.HeadCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", string(*value.HeadCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -24359,6 +24407,15 @@ func validatejsonRetainQuestionAnswerTransport(value *jsonRetainQuestionAnswerTr
 	return err
 }
 
+// jsonReviewIDTransport stores JSON fields until they have been validated.
+type jsonReviewIDTransport string
+
+// validatejsonReviewIDTransport checks decoded JSON before it becomes a service value.
+func validatejsonReviewIDTransport(value jsonReviewIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^review_[a-z2-7]{26}$"))
+	return err
+}
+
 // jsonReviseChangePayloadTransport stores JSON fields until they have been validated.
 type jsonReviseChangePayloadTransport struct {
 	// Change identifier.
@@ -26249,6 +26306,9 @@ func validatejsonSkepticDissentResponseTransport(value *jsonSkepticDissentRespon
 type jsonSkepticEarlyAgreementOwedTransport struct {
 	// Change Card identifier of the agreed design.
 	ChangeID *string `json:"change_id"`
+	// The waived review to open and report against, even when another occurrence
+	// has the same proposal_revision.
+	ReviewID *jsonReviewIDTransport `json:"review_id"`
 	// Exact request_revision of the waived proposal to open with
 	// get_studio_snapshot and read_design_detail.
 	ProposalRevision *string `json:"proposal_revision"`
@@ -26269,6 +26329,9 @@ func validatejsonSkepticEarlyAgreementOwedTransport(value *jsonSkepticEarlyAgree
 	if value.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
+	if value.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", "body"))
+	}
 	if value.ProposalRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_revision", "body"))
 	}
@@ -26277,6 +26340,9 @@ func validatejsonSkepticEarlyAgreementOwedTransport(value *jsonSkepticEarlyAgree
 	}
 	if value.OriginalBrief == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "body"))
+	}
+	if value.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", string(*value.ReviewID), "^review_[a-z2-7]{26}$"))
 	}
 	if value.ProposalRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.proposal_revision", *value.ProposalRevision, "^[0-9a-f]{64}$"))
@@ -26450,6 +26516,8 @@ func validatejsonSkepticRecheckOutcomeTransport(value jsonSkepticRecheckOutcomeT
 type jsonSkepticRecheckOwedTransport struct {
 	// Change Card identifier of the proposal carrying the repairs.
 	ChangeID *string `json:"change_id"`
+	// The assigned review to open and report against.
+	ReviewID *jsonReviewIDTransport `json:"review_id"`
 	// Exact request_revision carrying the repairs, inspected with
 	// get_studio_snapshot and read_design_detail and submitted against.
 	ReviewedRevision *string `json:"reviewed_revision"`
@@ -26476,6 +26544,9 @@ func validatejsonSkepticRecheckOwedTransport(value *jsonSkepticRecheckOwedTransp
 	if value.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
+	if value.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", "body"))
+	}
 	if value.ReviewedRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
 	}
@@ -26490,6 +26561,9 @@ func validatejsonSkepticRecheckOwedTransport(value *jsonSkepticRecheckOwedTransp
 	}
 	if value.OriginalBrief == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "body"))
+	}
+	if value.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", string(*value.ReviewID), "^review_[a-z2-7]{26}$"))
 	}
 	if value.ReviewedRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.reviewed_revision", *value.ReviewedRevision, "^[0-9a-f]{64}$"))
@@ -26561,6 +26635,8 @@ func validatejsonSkepticRecheckTransport(value *jsonSkepticRecheckTransport) (er
 type jsonSkepticReviewOwedTransport struct {
 	// Change Card identifier of the proposal to review.
 	ChangeID *string `json:"change_id"`
+	// The assigned review to open and report against.
+	ReviewID *jsonReviewIDTransport `json:"review_id"`
 	// Exact request_revision to open with get_studio_snapshot and
 	// read_design_detail and then submit against.
 	ReviewedRevision *string `json:"reviewed_revision"`
@@ -26581,6 +26657,9 @@ func validatejsonSkepticReviewOwedTransport(value *jsonSkepticReviewOwedTranspor
 	if value.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
+	if value.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", "body"))
+	}
 	if value.ReviewedRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
 	}
@@ -26589,6 +26668,9 @@ func validatejsonSkepticReviewOwedTransport(value *jsonSkepticReviewOwedTranspor
 	}
 	if value.OriginalBrief == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "body"))
+	}
+	if value.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", string(*value.ReviewID), "^review_[a-z2-7]{26}$"))
 	}
 	if value.ReviewedRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.reviewed_revision", *value.ReviewedRevision, "^[0-9a-f]{64}$"))
@@ -27534,6 +27616,8 @@ type jsonStudioAgreementReadinessTransport struct {
 	// diagnostic, missing_specification, missing_flow_or_example), and
 	// skeptic_running only when no other blocker exists.
 	Blockers []*jsonStudioAgreementBlockerTransport `json:"blockers"`
+	// Exact review the person can waive when state is skeptic_running.
+	ReviewID *jsonReviewIDTransport `json:"review_id,omitempty"`
 }
 
 // validatejsonStudioAgreementReadinessTransport checks decoded JSON before it becomes a service value.
@@ -27558,6 +27642,9 @@ func validatejsonStudioAgreementReadinessTransport(value *jsonStudioAgreementRea
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	if value.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", string(*value.ReviewID), "^review_[a-z2-7]{26}$"))
 	}
 	return err
 }
@@ -30097,6 +30184,8 @@ func validatejsonStudioWireResponseTransport(value *jsonStudioWireResponseTransp
 type jsonSubmitDesignReviewPayloadTransport struct {
 	// Reviewed Change Card identifier.
 	ChangeID *string `json:"change_id"`
+	// The review_id from the assignment whose proposal was inspected.
+	ReviewID *jsonReviewIDTransport `json:"review_id"`
 	// Exact request_revision inspected by the Skeptic.
 	ReviewedRevision *string `json:"reviewed_revision"`
 	// New findings from this review. Empty if the review found nothing to record.
@@ -30114,6 +30203,9 @@ func validatejsonSubmitDesignReviewPayloadTransport(value *jsonSubmitDesignRevie
 	if value.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
+	if value.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", "body"))
+	}
 	if value.ReviewedRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
 	}
@@ -30127,6 +30219,9 @@ func validatejsonSubmitDesignReviewPayloadTransport(value *jsonSubmitDesignRevie
 		if utf8.RuneCountInString(*value.ChangeID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
 		}
+	}
+	if value.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", string(*value.ReviewID), "^review_[a-z2-7]{26}$"))
 	}
 	if value.ReviewedRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.reviewed_revision", *value.ReviewedRevision, "^[0-9a-f]{64}$"))
@@ -41135,6 +41230,9 @@ func validateConfirmIntentPayloadOriginal(value *ConfirmIntentPayload) (err erro
 			}
 		}
 	}
+	if value.WaiveReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.waive_review_id", string(*value.WaiveReviewID), "^review_[a-z2-7]{26}$"))
+	}
 	return err
 }
 
@@ -41527,6 +41625,9 @@ func validateDesignEvidenceQueryOriginal(value *DesignEvidenceQuery) (err error)
 	if value.Target.Kind() == "" {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target", "value"))
 	}
+	if value.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.review_id", string(*value.ReviewID), "^review_[a-z2-7]{26}$"))
+	}
 
 	if err2 := value.Selection.Validate(); err2 != nil {
 		err = goa.MergeErrors(err, err2)
@@ -41630,6 +41731,9 @@ func validateDesignOverviewOriginal(value *DesignOverview) (err error) {
 	}
 	if value.Evidence == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("evidence", "value"))
+	}
+	if value.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.review_id", string(*value.ReviewID), "^review_[a-z2-7]{26}$"))
 	}
 	if value.HeadCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("value.head_commit", string(*value.HeadCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -43327,6 +43431,12 @@ func validateResolvedWorkingCopyIndexOriginal(value *ResolvedWorkingCopyIndex) (
 	return err
 }
 
+// validateReviewIDOriginal checks the original typed value before JSON conversion.
+func validateReviewIDOriginal(value ReviewID) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value", string(value), "^review_[a-z2-7]{26}$"))
+	return err
+}
+
 // validateReviseChangePayloadOriginal checks the original typed value before JSON conversion.
 func validateReviseChangePayloadOriginal(value *ReviseChangePayload) (err error) {
 	if value.Analysis == nil {
@@ -43926,6 +44036,7 @@ func validateSkepticReviewOwedOriginal(value *SkepticReviewOwed) (err error) {
 	if value.OriginalBrief == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "value"))
 	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.review_id", string(value.ReviewID), "^review_[a-z2-7]{26}$"))
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.reviewed_revision", value.ReviewedRevision, "^[0-9a-f]{64}$"))
 	if value.RemainingOwed < 0 {
 		err = goa.MergeErrors(err, goa.InvalidRangeError("value.remaining_owed", value.RemainingOwed, 0, true))
@@ -43946,6 +44057,7 @@ func validateSkepticRecheckOwedOriginal(value *SkepticRecheckOwed) (err error) {
 	if value.OriginalBrief == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "value"))
 	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.review_id", string(value.ReviewID), "^review_[a-z2-7]{26}$"))
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.reviewed_revision", value.ReviewedRevision, "^[0-9a-f]{64}$"))
 	if value.RemainingOwed < 0 {
 		err = goa.MergeErrors(err, goa.InvalidRangeError("value.remaining_owed", value.RemainingOwed, 0, true))
@@ -43964,6 +44076,7 @@ func validateSkepticEarlyAgreementOwedOriginal(value *SkepticEarlyAgreementOwed)
 	if value.OriginalBrief == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "value"))
 	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.review_id", string(value.ReviewID), "^review_[a-z2-7]{26}$"))
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.proposal_revision", value.ProposalRevision, "^[0-9a-f]{64}$"))
 	if value.RemainingOwed < 0 {
 		err = goa.MergeErrors(err, goa.InvalidRangeError("value.remaining_owed", value.RemainingOwed, 0, true))
@@ -44178,6 +44291,9 @@ func validateStudioAgreementReadinessOriginal(value *StudioAgreementReadiness) (
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	if value.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.review_id", string(*value.ReviewID), "^review_[a-z2-7]{26}$"))
 	}
 	return err
 }
@@ -45338,6 +45454,7 @@ func validateSubmitDesignReviewPayloadOriginal(value *SubmitDesignReviewPayload)
 	if utf8.RuneCountInString(value.ChangeID) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
 	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.review_id", string(value.ReviewID), "^review_[a-z2-7]{26}$"))
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.reviewed_revision", value.ReviewedRevision, "^[0-9a-f]{64}$"))
 	for _, e := range value.Findings {
 		if e == nil {
@@ -75682,6 +75799,10 @@ func EncodeConfirmIntentPayload(in *ConfirmIntentPayload) ([]byte, error) {
 			RequestRevision: &in.RequestRevision,
 			WaiveSkeptic:    &in.WaiveSkeptic,
 		}
+		if in.WaiveReviewID != nil {
+			waiveReviewID := jsonReviewIDTransport(*in.WaiveReviewID)
+			body.WaiveReviewID = &waiveReviewID
+		}
 		body.Answers = make(map[string]string, len(in.Answers))
 		for key, val := range in.Answers {
 			tk := key
@@ -75728,6 +75849,10 @@ func ValidateConfirmIntentPayloadValue(in *ConfirmIntentPayload) error {
 			ChangeID:        &in.ChangeID,
 			RequestRevision: &in.RequestRevision,
 			WaiveSkeptic:    &in.WaiveSkeptic,
+		}
+		if in.WaiveReviewID != nil {
+			waiveReviewID := jsonReviewIDTransport(*in.WaiveReviewID)
+			body.WaiveReviewID = &waiveReviewID
 		}
 		body.Answers = make(map[string]string, len(in.Answers))
 		for key, val := range in.Answers {
@@ -75781,6 +75906,10 @@ func DecodeConfirmIntentPayload(data []byte) (out *ConfirmIntentPayload, err err
 		}
 		if body.WaiveSkeptic != nil {
 			out.WaiveSkeptic = *body.WaiveSkeptic
+		}
+		if body.WaiveReviewID != nil {
+			waiveReviewID := ReviewID(*body.WaiveReviewID)
+			out.WaiveReviewID = &waiveReviewID
 		}
 		out.Answers = make(map[string]string, len(body.Answers))
 		for key, val := range body.Answers {
@@ -78768,6 +78897,10 @@ func EncodeDesignEvidenceQuery(in *DesignEvidenceQuery) ([]byte, error) {
 	var body *jsonDesignEvidenceQueryTransport
 	{
 		body = &jsonDesignEvidenceQueryTransport{}
+		if in.ReviewID != nil {
+			reviewID := jsonReviewIDTransport(*in.ReviewID)
+			body.ReviewID = &reviewID
+		}
 		var selectionValue jsonDesignEvidenceSelectionTransport
 		switch string(in.Selection.Kind()) {
 		case "catalog":
@@ -78839,6 +78972,10 @@ func ValidateDesignEvidenceQueryValue(in *DesignEvidenceQuery) error {
 	var body *jsonDesignEvidenceQueryTransport
 	{
 		body = &jsonDesignEvidenceQueryTransport{}
+		if in.ReviewID != nil {
+			reviewID := jsonReviewIDTransport(*in.ReviewID)
+			body.ReviewID = &reviewID
+		}
 		var selectionValue jsonDesignEvidenceSelectionTransport
 		switch string(in.Selection.Kind()) {
 		case "catalog":
@@ -78914,6 +79051,10 @@ func DecodeDesignEvidenceQuery(data []byte) (out *DesignEvidenceQuery, err error
 	}
 	{
 		out = &DesignEvidenceQuery{}
+		if body.ReviewID != nil {
+			reviewID := ReviewID(*body.ReviewID)
+			out.ReviewID = &reviewID
+		}
 		switch string(body.Selection.Kind()) {
 		case "catalog":
 			actual, _ := body.Selection.AsCatalog()
@@ -79316,6 +79457,10 @@ func EncodeDesignOverview(in *DesignOverview) ([]byte, error) {
 			HeadVerified:    &in.HeadVerified,
 			Stale:           &in.Stale,
 		}
+		if in.ReviewID != nil {
+			reviewID := jsonReviewIDTransport(*in.ReviewID)
+			body.ReviewID = &reviewID
+		}
 		if in.HeadCommit != nil {
 			headCommit := jsonRepositoryCommitTransport(*in.HeadCommit)
 			body.HeadCommit = &headCommit
@@ -79378,6 +79523,10 @@ func ValidateDesignOverviewValue(in *DesignOverview) error {
 			ComparedWith:    &in.ComparedWith,
 			HeadVerified:    &in.HeadVerified,
 			Stale:           &in.Stale,
+		}
+		if in.ReviewID != nil {
+			reviewID := jsonReviewIDTransport(*in.ReviewID)
+			body.ReviewID = &reviewID
 		}
 		if in.HeadCommit != nil {
 			headCommit := jsonRepositoryCommitTransport(*in.HeadCommit)
@@ -79445,6 +79594,10 @@ func DecodeDesignOverview(data []byte) (out *DesignOverview, err error) {
 			ComparedWith:    *body.ComparedWith,
 			HeadVerified:    *body.HeadVerified,
 			Stale:           *body.Stale,
+		}
+		if body.ReviewID != nil {
+			reviewID := ReviewID(*body.ReviewID)
+			out.ReviewID = &reviewID
 		}
 		if body.HeadCommit != nil {
 			headCommit := RepositoryCommit(*body.HeadCommit)
@@ -98264,6 +98417,79 @@ func DecodeRetainQuestionAnswer(data []byte) (out *RetainQuestionAnswer, err err
 	return out, nil
 }
 
+// EncodeReviewID turns a service value into JSON using the field names in the Goa design.
+func EncodeReviewID(in ReviewID) ([]byte, error) {
+	if err := checkReviewIDValue(in); err != nil {
+		return nil, fmt.Errorf("encode ReviewID JSON: %w", err)
+	}
+	if err := validateReviewIDOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ReviewID value: %w", err)
+	}
+	var body jsonReviewIDTransport
+	{
+		body = jsonReviewIDTransport(in)
+	}
+	if err := validatejsonReviewIDTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ReviewID JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ReviewID JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateReviewIDValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateReviewIDValue(in ReviewID) error {
+	if err := checkReviewIDValue(in); err != nil {
+		return fmt.Errorf("validate ReviewID value: %w", err)
+	}
+	if err := validateReviewIDOriginal(in); err != nil {
+		return fmt.Errorf("validate ReviewID value: %w", err)
+	}
+
+	var body jsonReviewIDTransport
+	{
+		body = jsonReviewIDTransport(in)
+	}
+	if err := validatejsonReviewIDTransport(body); err != nil {
+		return fmt.Errorf("validate ReviewID value: %w", err)
+	}
+	return nil
+}
+
+// DecodeReviewID checks JSON field names from the Goa design and returns a service value.
+func DecodeReviewID(data []byte) (out ReviewID, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ReviewID JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ReviewID JSON: %w", err)
+	}
+	var body jsonReviewIDTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ReviewID JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ReviewID JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ReviewID JSON after first value: %w", err)
+	}
+	if err := validatejsonReviewIDTransport(body); err != nil {
+		return out, fmt.Errorf("validate ReviewID JSON: %w", err)
+	}
+	{
+		out = ReviewID(body)
+	}
+	return out, nil
+}
+
 // EncodeReviseChangePayload turns a service value into JSON using the field names in the Goa design.
 func EncodeReviseChangePayload(in *ReviseChangePayload) ([]byte, error) {
 	if err := checkReviseChangePayloadValue(in); err != nil {
@@ -103523,6 +103749,8 @@ func EncodeSkepticEarlyAgreementOwed(in *SkepticEarlyAgreementOwed) ([]byte, err
 			ChangeID:         &in.ChangeID,
 			ProposalRevision: &in.ProposalRevision,
 		}
+		reviewID := jsonReviewIDTransport(in.ReviewID)
+		body.ReviewID = &reviewID
 		remainingOwed := skepticAssignmentOutcomeIntTransport(in.RemainingOwed)
 		body.RemainingOwed = &remainingOwed
 		body.OriginalBrief = encodeOriginalBriefToOriginalBriefTransport(in.OriginalBrief)
@@ -103558,6 +103786,8 @@ func ValidateSkepticEarlyAgreementOwedValue(in *SkepticEarlyAgreementOwed) error
 			ChangeID:         &in.ChangeID,
 			ProposalRevision: &in.ProposalRevision,
 		}
+		reviewID := jsonReviewIDTransport(in.ReviewID)
+		body.ReviewID = &reviewID
 		remainingOwed := skepticAssignmentOutcomeIntTransport(in.RemainingOwed)
 		body.RemainingOwed = &remainingOwed
 		body.OriginalBrief = encodeOriginalBriefToOriginalBriefTransport(in.OriginalBrief)
@@ -103595,6 +103825,7 @@ func DecodeSkepticEarlyAgreementOwed(data []byte) (out *SkepticEarlyAgreementOwe
 	{
 		out = &SkepticEarlyAgreementOwed{
 			ChangeID:         *body.ChangeID,
+			ReviewID:         ReviewID(*body.ReviewID),
 			ProposalRevision: *body.ProposalRevision,
 			RemainingOwed:    int(*body.RemainingOwed),
 		}
@@ -104138,6 +104369,8 @@ func EncodeSkepticRecheckOwed(in *SkepticRecheckOwed) ([]byte, error) {
 			ReviewedRevision: &in.ReviewedRevision,
 			BasedOn:          &in.BasedOn,
 		}
+		reviewID := jsonReviewIDTransport(in.ReviewID)
+		body.ReviewID = &reviewID
 		remainingOwed := skepticAssignmentOutcomeIntTransport(in.RemainingOwed)
 		body.RemainingOwed = &remainingOwed
 		body.DefectIds = make([]*string, len(in.DefectIds))
@@ -104180,6 +104413,8 @@ func ValidateSkepticRecheckOwedValue(in *SkepticRecheckOwed) error {
 			ReviewedRevision: &in.ReviewedRevision,
 			BasedOn:          &in.BasedOn,
 		}
+		reviewID := jsonReviewIDTransport(in.ReviewID)
+		body.ReviewID = &reviewID
 		remainingOwed := skepticAssignmentOutcomeIntTransport(in.RemainingOwed)
 		body.RemainingOwed = &remainingOwed
 		body.DefectIds = make([]*string, len(in.DefectIds))
@@ -104223,6 +104458,7 @@ func DecodeSkepticRecheckOwed(data []byte) (out *SkepticRecheckOwed, err error) 
 	{
 		out = &SkepticRecheckOwed{
 			ChangeID:         *body.ChangeID,
+			ReviewID:         ReviewID(*body.ReviewID),
 			ReviewedRevision: *body.ReviewedRevision,
 			RemainingOwed:    int(*body.RemainingOwed),
 			BasedOn:          *body.BasedOn,
@@ -104250,6 +104486,8 @@ func EncodeSkepticReviewOwed(in *SkepticReviewOwed) ([]byte, error) {
 			ChangeID:         &in.ChangeID,
 			ReviewedRevision: &in.ReviewedRevision,
 		}
+		reviewID := jsonReviewIDTransport(in.ReviewID)
+		body.ReviewID = &reviewID
 		remainingOwed := skepticAssignmentOutcomeIntTransport(in.RemainingOwed)
 		body.RemainingOwed = &remainingOwed
 		body.OriginalBrief = encodeOriginalBriefToOriginalBriefTransport(in.OriginalBrief)
@@ -104285,6 +104523,8 @@ func ValidateSkepticReviewOwedValue(in *SkepticReviewOwed) error {
 			ChangeID:         &in.ChangeID,
 			ReviewedRevision: &in.ReviewedRevision,
 		}
+		reviewID := jsonReviewIDTransport(in.ReviewID)
+		body.ReviewID = &reviewID
 		remainingOwed := skepticAssignmentOutcomeIntTransport(in.RemainingOwed)
 		body.RemainingOwed = &remainingOwed
 		body.OriginalBrief = encodeOriginalBriefToOriginalBriefTransport(in.OriginalBrief)
@@ -104322,6 +104562,7 @@ func DecodeSkepticReviewOwed(data []byte) (out *SkepticReviewOwed, err error) {
 	{
 		out = &SkepticReviewOwed{
 			ChangeID:         *body.ChangeID,
+			ReviewID:         ReviewID(*body.ReviewID),
 			ReviewedRevision: *body.ReviewedRevision,
 			RemainingOwed:    int(*body.RemainingOwed),
 		}
@@ -106883,6 +107124,10 @@ func EncodeStudioAgreementReadiness(in *StudioAgreementReadiness) ([]byte, error
 		body = &jsonStudioAgreementReadinessTransport{
 			State: &in.State,
 		}
+		if in.ReviewID != nil {
+			reviewID := jsonReviewIDTransport(*in.ReviewID)
+			body.ReviewID = &reviewID
+		}
 		body.Blockers = make([]*jsonStudioAgreementBlockerTransport, len(in.Blockers))
 		for i, val := range in.Blockers {
 			if val == nil {
@@ -106921,6 +107166,10 @@ func ValidateStudioAgreementReadinessValue(in *StudioAgreementReadiness) error {
 	{
 		body = &jsonStudioAgreementReadinessTransport{
 			State: &in.State,
+		}
+		if in.ReviewID != nil {
+			reviewID := jsonReviewIDTransport(*in.ReviewID)
+			body.ReviewID = &reviewID
 		}
 		body.Blockers = make([]*jsonStudioAgreementBlockerTransport, len(in.Blockers))
 		for i, val := range in.Blockers {
@@ -106964,6 +107213,10 @@ func DecodeStudioAgreementReadiness(data []byte) (out *StudioAgreementReadiness,
 	{
 		out = &StudioAgreementReadiness{
 			State: *body.State,
+		}
+		if body.ReviewID != nil {
+			reviewID := ReviewID(*body.ReviewID)
+			out.ReviewID = &reviewID
 		}
 		out.Blockers = make([]*StudioAgreementBlocker, len(body.Blockers))
 		for i, val := range body.Blockers {
@@ -112650,6 +112903,8 @@ func EncodeSubmitDesignReviewPayload(in *SubmitDesignReviewPayload) ([]byte, err
 			ChangeID:         &in.ChangeID,
 			ReviewedRevision: &in.ReviewedRevision,
 		}
+		reviewID := jsonReviewIDTransport(in.ReviewID)
+		body.ReviewID = &reviewID
 		body.Findings = make([]*jsonReportedSkepticFindingTransport, len(in.Findings))
 		for i, val := range in.Findings {
 			if val == nil {
@@ -112698,6 +112953,8 @@ func ValidateSubmitDesignReviewPayloadValue(in *SubmitDesignReviewPayload) error
 			ChangeID:         &in.ChangeID,
 			ReviewedRevision: &in.ReviewedRevision,
 		}
+		reviewID := jsonReviewIDTransport(in.ReviewID)
+		body.ReviewID = &reviewID
 		body.Findings = make([]*jsonReportedSkepticFindingTransport, len(in.Findings))
 		for i, val := range in.Findings {
 			if val == nil {
@@ -112748,6 +113005,7 @@ func DecodeSubmitDesignReviewPayload(data []byte) (out *SubmitDesignReviewPayloa
 	{
 		out = &SubmitDesignReviewPayload{
 			ChangeID:         *body.ChangeID,
+			ReviewID:         ReviewID(*body.ReviewID),
 			ReviewedRevision: *body.ReviewedRevision,
 		}
 		out.Findings = make([]*ReportedSkepticFinding, len(body.Findings))
@@ -131596,6 +131854,7 @@ func decodeSkepticDissentResponseTransportToSkepticDissentResponse(v *jsonSkepti
 func decodeSkepticEarlyAgreementOwedTransportToSkepticEarlyAgreementOwed(v *jsonSkepticEarlyAgreementOwedTransport) *SkepticEarlyAgreementOwed {
 	res := &SkepticEarlyAgreementOwed{
 		ChangeID:         *v.ChangeID,
+		ReviewID:         ReviewID(*v.ReviewID),
 		ProposalRevision: *v.ProposalRevision,
 		RemainingOwed:    int(*v.RemainingOwed),
 	}
@@ -131639,6 +131898,7 @@ func decodeSkepticNoWorkTransportToSkepticNoWork(v *jsonSkepticNoWorkTransport) 
 func decodeSkepticRecheckOwedTransportToSkepticRecheckOwed(v *jsonSkepticRecheckOwedTransport) *SkepticRecheckOwed {
 	res := &SkepticRecheckOwed{
 		ChangeID:         *v.ChangeID,
+		ReviewID:         ReviewID(*v.ReviewID),
 		ReviewedRevision: *v.ReviewedRevision,
 		RemainingOwed:    int(*v.RemainingOwed),
 		BasedOn:          *v.BasedOn,
@@ -131665,6 +131925,7 @@ func decodeSkepticRecheckTransportToSkepticRecheck(v *jsonSkepticRecheckTranspor
 func decodeSkepticReviewOwedTransportToSkepticReviewOwed(v *jsonSkepticReviewOwedTransport) *SkepticReviewOwed {
 	res := &SkepticReviewOwed{
 		ChangeID:         *v.ChangeID,
+		ReviewID:         ReviewID(*v.ReviewID),
 		ReviewedRevision: *v.ReviewedRevision,
 		RemainingOwed:    int(*v.RemainingOwed),
 	}
@@ -132023,6 +132284,10 @@ func decodeStudioAgreementBlockerTransportToStudioAgreementBlocker(v *jsonStudio
 func decodeStudioAgreementReadinessTransportToStudioAgreementReadiness(v *jsonStudioAgreementReadinessTransport) *StudioAgreementReadiness {
 	res := &StudioAgreementReadiness{
 		State: *v.State,
+	}
+	if v.ReviewID != nil {
+		reviewID := ReviewID(*v.ReviewID)
+		res.ReviewID = &reviewID
 	}
 	res.Blockers = make([]*StudioAgreementBlocker, len(v.Blockers))
 	for i, val := range v.Blockers {
@@ -141313,6 +141578,8 @@ func encodeSkepticEarlyAgreementOwedToSkepticEarlyAgreementOwedTransport(v *Skep
 		ChangeID:         &v.ChangeID,
 		ProposalRevision: &v.ProposalRevision,
 	}
+	reviewID := jsonReviewIDTransport(v.ReviewID)
+	res.ReviewID = &reviewID
 	remainingOwed := skepticAssignmentOutcomeIntTransport(v.RemainingOwed)
 	res.RemainingOwed = &remainingOwed
 	res.OriginalBrief = encodeOriginalBriefToOriginalBriefTransport(v.OriginalBrief)
@@ -141359,6 +141626,8 @@ func encodeSkepticRecheckOwedToSkepticRecheckOwedTransport(v *SkepticRecheckOwed
 		ReviewedRevision: &v.ReviewedRevision,
 		BasedOn:          &v.BasedOn,
 	}
+	reviewID := jsonReviewIDTransport(v.ReviewID)
+	res.ReviewID = &reviewID
 	remainingOwed := skepticAssignmentOutcomeIntTransport(v.RemainingOwed)
 	res.RemainingOwed = &remainingOwed
 	res.DefectIds = make([]*string, len(v.DefectIds))
@@ -141388,6 +141657,8 @@ func encodeSkepticReviewOwedToSkepticReviewOwedTransport(v *SkepticReviewOwed) *
 		ChangeID:         &v.ChangeID,
 		ReviewedRevision: &v.ReviewedRevision,
 	}
+	reviewID := jsonReviewIDTransport(v.ReviewID)
+	res.ReviewID = &reviewID
 	remainingOwed := skepticAssignmentOutcomeIntTransport(v.RemainingOwed)
 	res.RemainingOwed = &remainingOwed
 	res.OriginalBrief = encodeOriginalBriefToOriginalBriefTransport(v.OriginalBrief)
@@ -141873,6 +142144,10 @@ func encodeStudioAgreementBlockerToStudioAgreementBlockerTransport(v *StudioAgre
 func encodeStudioAgreementReadinessToStudioAgreementReadinessTransport(v *StudioAgreementReadiness) *jsonStudioAgreementReadinessTransport {
 	res := &jsonStudioAgreementReadinessTransport{
 		State: &v.State,
+	}
+	if v.ReviewID != nil {
+		reviewID := jsonReviewIDTransport(*v.ReviewID)
+		res.ReviewID = &reviewID
 	}
 	res.Blockers = make([]*jsonStudioAgreementBlockerTransport, len(v.Blockers))
 	for i, val := range v.Blockers {
@@ -164845,7 +165120,7 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 		case "examples":
 			if err := validateConfirmIntentPayloadJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The complete confirmed example table, including examples you edited or added; may be empty [] on Studio changes whose concrete examples live on evaluated Story flows. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.",
+				typed[key], "The complete example table. For a Studio change, send the saved revision's exact table, which may be empty when its examples are on Story flows. To change it, request a design change and review the revised proposal before Agreement. For other changes, include any examples you edited or added. Keep an existing example's id and give a new example a unique, non-blank id.",
 			); err != nil {
 				return err
 			}
@@ -164853,6 +165128,13 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Reviewed CP1 request_revision digest being confirmed.",
+			); err != nil {
+				return err
+			}
+		case "waive_review_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Required with waive_skeptic. The current review_id shown for the proposal when the person chose Agree without review.",
 			); err != nil {
 				return err
 			}
@@ -164869,6 +165151,7 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 				"change_id",
 				"examples",
 				"request_revision",
+				"waive_review_id",
 				"waive_skeptic",
 			})
 		}
@@ -166255,6 +166538,13 @@ func validateDesignEvidenceQueryJSONValue(path string, value any, description st
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "review_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The Skeptic's assigned review, used with its exact saved revision to read that occurrence.",
+			); err != nil {
+				return err
+			}
 		case "selection":
 			if err := validateDesignEvidenceQueryJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -166271,6 +166561,7 @@ func validateDesignEvidenceQueryJSONValue(path string, value any, description st
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"review_id",
 				"selection",
 				"target",
 			})
@@ -166594,6 +166885,13 @@ func validateDesignOverviewJSONValue(path string, value any, description string)
 			); err != nil {
 				return err
 			}
+		case "review_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Assigned review selected by the Skeptic for these evidence reads.",
+			); err != nil {
+				return err
+			}
 		case "sections":
 			if err := validateDesignOverviewJSONValue3(
 				generatedJSONChildPath(path, key, false),
@@ -166633,6 +166931,7 @@ func validateDesignOverviewJSONValue(path string, value any, description string)
 				"head_verified",
 				"refresh_state",
 				"request_revision",
+				"review_id",
 				"sections",
 				"skeptic_status",
 				"stale",
@@ -175986,6 +176285,13 @@ func validateSkepticAssignmentOutcomeJSONValue5(path string, value any, descript
 			); err != nil {
 				return err
 			}
+		case "review_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The assigned review to open and report against.",
+			); err != nil {
+				return err
+			}
 		case "reviewed_revision":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -175998,6 +176304,7 @@ func validateSkepticAssignmentOutcomeJSONValue5(path string, value any, descript
 				"change_id",
 				"original_brief",
 				"remaining_owed",
+				"review_id",
 				"reviewed_revision",
 			})
 		}
@@ -176060,6 +176367,13 @@ func validateSkepticAssignmentOutcomeJSONValue6(path string, value any, descript
 			); err != nil {
 				return err
 			}
+		case "review_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The assigned review to open and report against.",
+			); err != nil {
+				return err
+			}
 		case "reviewed_revision":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -176074,6 +176388,7 @@ func validateSkepticAssignmentOutcomeJSONValue6(path string, value any, descript
 				"defect_ids",
 				"original_brief",
 				"remaining_owed",
+				"review_id",
 				"reviewed_revision",
 			})
 		}
@@ -176153,12 +176468,20 @@ func validateSkepticAssignmentOutcomeJSONValue8(path string, value any, descript
 			); err != nil {
 				return err
 			}
+		case "review_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The waived review to open and report against, even when another occurrence has the same proposal_revision.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
 				"original_brief",
 				"proposal_revision",
 				"remaining_owed",
+				"review_id",
 			})
 		}
 	}
@@ -176790,6 +177113,13 @@ func validateStudioAgreementReadinessJSONValue(path string, value any, descripti
 			); err != nil {
 				return err
 			}
+		case "review_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact review the person can waive when state is skeptic_running.",
+			); err != nil {
+				return err
+			}
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -176800,6 +177130,7 @@ func validateStudioAgreementReadinessJSONValue(path string, value any, descripti
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"blockers",
+				"review_id",
 				"state",
 			})
 		}
@@ -182051,6 +182382,13 @@ func validateSubmitDesignReviewPayloadJSONValue(path string, value any, descript
 			); err != nil {
 				return err
 			}
+		case "review_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The review_id from the assignment whose proposal was inspected.",
+			); err != nil {
+				return err
+			}
 		case "reviewed_revision":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -182063,6 +182401,7 @@ func validateSubmitDesignReviewPayloadJSONValue(path string, value any, descript
 				"change_id",
 				"findings",
 				"rechecks",
+				"review_id",
 				"reviewed_revision",
 			})
 		}
@@ -197539,6 +197878,19 @@ func checkConfirmIntentPayloadConfirmIntentPayloadValue(in *ConfirmIntentPayload
 				return generatedJSONChildPath(generatedJSONChildPath("", "examples", false), strconv.Itoa(index1), true) + suffix, err
 			}
 		}
+		if in.WaiveReviewID != nil {
+			if suffix, err := checkConfirmIntentPayloadReviewIDValue(*in.WaiveReviewID, active); err != nil {
+				return generatedJSONChildPath("", "waive_review_id", false) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkConfirmIntentPayloadReviewIDValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkConfirmIntentPayloadReviewIDValue(in ReviewID, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
 	}
 	return "", nil
 }
@@ -198554,6 +198906,11 @@ func checkDesignEvidenceQueryDesignEvidenceQueryValue(in *DesignEvidenceQuery, a
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
+		if in.ReviewID != nil {
+			if suffix, err := checkConfirmIntentPayloadReviewIDValue(*in.ReviewID, active); err != nil {
+				return generatedJSONChildPath("", "review_id", false) + suffix, err
+			}
+		}
 		if branch1, ok := in.Selection.AsCatalog(); ok {
 			_ = branch1
 			if suffix, err := checkDesignEvidenceCatalogDesignEvidenceCatalogValue(branch1, active); err != nil {
@@ -198726,6 +199083,11 @@ func checkDesignOverviewDesignOverviewValue(in *DesignOverview, active map[any]b
 		if in.RequestRevision != nil {
 			if !utf8.ValidString(string(*in.RequestRevision)) {
 				return generatedJSONChildPath("", "request_revision", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if in.ReviewID != nil {
+			if suffix, err := checkConfirmIntentPayloadReviewIDValue(*in.ReviewID, active); err != nil {
+				return generatedJSONChildPath("", "review_id", false) + suffix, err
 			}
 		}
 		if in.HeadCommit != nil {
@@ -203996,6 +204358,15 @@ func checkRetainQuestionAnswerValue(in *RetainQuestionAnswer) error {
 	return nil
 }
 
+// checkReviewIDValue checks text and cycles before conversion.
+func checkReviewIDValue(in ReviewID) error {
+	active := make(map[any]bool)
+	if suffix, err := checkConfirmIntentPayloadReviewIDValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkReviseChangePayloadValue checks text and cycles before conversion.
 func checkReviseChangePayloadValue(in *ReviseChangePayload) error {
 	if in == nil {
@@ -205470,6 +205841,9 @@ func checkSkepticAssignmentOutcomeSkepticReviewOwedValue(in *SkepticReviewOwed, 
 		if !utf8.ValidString(string(in.ChangeID)) {
 			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
 		}
+		if suffix, err := checkConfirmIntentPayloadReviewIDValue(in.ReviewID, active); err != nil {
+			return generatedJSONChildPath("", "review_id", false) + suffix, err
+		}
 		if !utf8.ValidString(string(in.ReviewedRevision)) {
 			return generatedJSONChildPath("", "reviewed_revision", false), fmt.Errorf("invalid UTF-8")
 		}
@@ -205493,6 +205867,9 @@ func checkSkepticAssignmentOutcomeSkepticRecheckOwedValue(in *SkepticRecheckOwed
 	if in != nil {
 		if !utf8.ValidString(string(in.ChangeID)) {
 			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkConfirmIntentPayloadReviewIDValue(in.ReviewID, active); err != nil {
+			return generatedJSONChildPath("", "review_id", false) + suffix, err
 		}
 		if !utf8.ValidString(string(in.ReviewedRevision)) {
 			return generatedJSONChildPath("", "reviewed_revision", false), fmt.Errorf("invalid UTF-8")
@@ -205527,6 +205904,9 @@ func checkSkepticAssignmentOutcomeSkepticEarlyAgreementOwedValue(in *SkepticEarl
 	if in != nil {
 		if !utf8.ValidString(string(in.ChangeID)) {
 			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkConfirmIntentPayloadReviewIDValue(in.ReviewID, active); err != nil {
+			return generatedJSONChildPath("", "review_id", false) + suffix, err
 		}
 		if !utf8.ValidString(string(in.ProposalRevision)) {
 			return generatedJSONChildPath("", "proposal_revision", false), fmt.Errorf("invalid UTF-8")
@@ -206164,6 +206544,11 @@ func checkStudioAgreementReadinessStudioAgreementReadinessValue(in *StudioAgreem
 			_ = item1
 			if suffix, err := checkStudioAgreementBlockerStudioAgreementBlockerValue(item1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "blockers", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+		if in.ReviewID != nil {
+			if suffix, err := checkConfirmIntentPayloadReviewIDValue(*in.ReviewID, active); err != nil {
+				return generatedJSONChildPath("", "review_id", false) + suffix, err
 			}
 		}
 	}
@@ -208421,6 +208806,9 @@ func checkSubmitDesignReviewPayloadSubmitDesignReviewPayloadValue(in *SubmitDesi
 	if in != nil {
 		if !utf8.ValidString(string(in.ChangeID)) {
 			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkConfirmIntentPayloadReviewIDValue(in.ReviewID, active); err != nil {
+			return generatedJSONChildPath("", "review_id", false) + suffix, err
 		}
 		if !utf8.ValidString(string(in.ReviewedRevision)) {
 			return generatedJSONChildPath("", "reviewed_revision", false), fmt.Errorf("invalid UTF-8")

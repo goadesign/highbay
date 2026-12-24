@@ -430,6 +430,7 @@ export interface ConfirmIntentPayload {
   change_id: string;
   examples: AcceptanceExample[];
   request_revision: string;
+  waive_review_id?: string;
   waive_skeptic?: boolean;
 }
 
@@ -1513,6 +1514,7 @@ export interface StudioAgreementBlocker {
 
 export interface StudioAgreementReadiness {
   blockers: StudioAgreementBlocker[];
+  review_id?: string;
   state: "ready" | "skeptic_running" | "blocked";
 }
 
@@ -6873,6 +6875,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         }
       },
       "request_revision": {
+        "type": "string"
+      },
+      "waive_review_id": {
         "type": "string"
       },
       "waive_skeptic": {
@@ -13498,6 +13503,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/StudioAgreementBlocker"
         }
+      },
+      "review_id": {
+        "type": "string"
       },
       "state": {
         "type": "string",

@@ -10644,6 +10644,7 @@ paths:
                                 - finding_id: jqx
                                   observation: "\U0010092B"
                                   outcome: passed
+                            review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                             reviewed_revision: 994fdf746705645fe42f047bb03e44a33140e381a51f9c9a341962e0210e1e9b
             responses:
                 "200":
@@ -10681,6 +10682,7 @@ paths:
                                             value:
                                                 change_id: Optio consequuntur.
                                     remaining_owed: 2883000478826867055
+                                    review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                                     reviewed_revision: 15e3d592d8f2efbe5f11ade978bdffa1ac9385fda44fdc482a925be46fc00f2d
                                     state: recheck_owed
                 "403":
@@ -16165,7 +16167,7 @@ paths:
             tags:
                 - highbay
             summary: confirm_intent highbay
-            description: 'Confirm or refine a Checkpoint 1 Change Card with the complete ambiguity answers and example table, or adopt the revision the guide proposed beside a confirmed card. Only the user''s browser session calls it, from the views page; the guide revises with revise_change and never confirms. Naming the proposed revision''s request_revision adopts it: its questions are answered, it becomes the confirmed revision in force under a new request_revision with no approval, and the proposal is gone. While a proposal waits, refining the confirmed revision is refused: adopt or decline the proposal first. Otherwise the request names the card''s request_revision: changed answers or examples produce a new request_revision; unchanged ones return the card as it is, with a saved approval returned in approval only while its suite_commit is still the tests'' commit chosen for this revision and either no promotion target is configured or its binary digests still match the promotion target''s current binaries, or in unverified_approval when a promotion target is configured and cannot measure the candidate''s binaries. A decision that no option expresses goes to the guide, which records it with revise_change; the user then confirms the resulting revision. The same holds for an option the draft does not implement: when a question names its draft_option, any other answer is refused until the guide has revised the change so the design, Story, examples and preserved behaviors implement it. Every confirmation drops the answers recorded on the change (draft_answers and pending_answers), including one that changes nothing on an agreed card. The agreement stays available for the owner to add to a build.'
+            description: 'Confirm or refine a Checkpoint 1 Change Card with the complete ambiguity answers and example table, or adopt the revision the guide proposed beside a confirmed card. Only the user''s browser session calls it, from the views page; the guide revises with revise_change and never confirms. Naming the proposed revision''s request_revision adopts it: its questions are answered, it becomes the confirmed revision in force under a new request_revision with no approval, and the proposal is gone. While a proposal waits, refining the confirmed revision is refused: adopt or decline the proposal first. Otherwise the request names the card''s request_revision. On Studio changes the example table must equal the saved table. The user can request a design change so the guide revises it for review. On other changes, changed answers or examples produce a new request_revision; unchanged ones return the card as it is, with a saved approval returned in approval only while its suite_commit is still the tests'' commit chosen for this revision and either no promotion target is configured or its binary digests still match the promotion target''s current binaries, or in unverified_approval when a promotion target is configured and cannot measure the candidate''s binaries. A decision that no option expresses goes to the guide, which records it with revise_change; the user then confirms the resulting revision. The same holds for an option the draft does not implement: when a question names its draft_option, any other answer is refused until the guide has revised the change so the design, Story, examples and preserved behaviors implement it. Every confirmation drops the answers recorded on the change (draft_answers and pending_answers), including one that changes nothing on an agreed card. The agreement stays available for the owner to add to a build.'
             operationId: highbay#confirm_intent
             requestBody:
                 description: Request body for confirm_intent.
@@ -16196,6 +16198,7 @@ paths:
                                   scenario: Ut blanditiis tempora.
                                   verification_kind: deterministic
                             request_revision: Et quod praesentium.
+                            waive_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                             waive_skeptic: false
             responses:
                 "200":
@@ -24042,6 +24045,7 @@ paths:
                                         - kind: defect
                                           message: h
                                           target_key: Eum recusandae cum magnam.
+                                    review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                                     state: blocked
                                 areas:
                                     - container_key: Autem placeat nemo omnis repellendus distinctio.
@@ -46233,7 +46237,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/AcceptanceExample'
-                    description: The complete confirmed example table, including examples you edited or added; may be empty [] on Studio changes whose concrete examples live on evaluated Story flows. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.
+                    description: The complete example table. For a Studio change, send the saved revision's exact table, which may be empty when its examples are on Story flows. To change it, request a design change and review the revised proposal before Agreement. For other changes, include any examples you edited or added. Keep an existing example's id and give a new example a unique, non-blank id.
                     example:
                         - expected_outcome: A maiores impedit odio et nisi.
                           id: Beatae est quisquam sed nisi quia.
@@ -46254,6 +46258,8 @@ components:
                     type: string
                     description: Reviewed CP1 request_revision digest being confirmed.
                     example: Et quod praesentium.
+                waive_review_id:
+                    $ref: '#/components/schemas/ReviewID'
                 waive_skeptic:
                     type: boolean
                     description: When true, Agree without review waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running; already-landed needs_decision findings are never waived.
@@ -46282,6 +46288,7 @@ components:
                       scenario: Ut blanditiis tempora.
                       verification_kind: deterministic
                 request_revision: Et quod praesentium.
+                waive_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                 waive_skeptic: false
             required:
                 - change_id
@@ -56564,6 +56571,11 @@ components:
                 - base_revision
                 - target_revision
                 - idempotency_key
+        ReviewID:
+            type: string
+            description: Server-issued identity of the independent review assigned for one publication of a design. The same content can be offered for another review later.
+            example: review_zzfyiqx5rzacotkkrchx27jrqz
+            pattern: ^review_[a-z2-7]{26}$
         ReviseChangePayload:
             type: object
             properties:
@@ -59393,6 +59405,8 @@ components:
                                 example: 4180670265682325731
                                 format: int64
                                 minimum: 0
+                            review_id:
+                                $ref: '#/components/schemas/ReviewID'
                             reviewed_revision:
                                 type: string
                                 description: Exact request_revision to open with get_studio_snapshot and read_design_detail and then submit against.
@@ -59410,9 +59424,11 @@ components:
                                     value:
                                         change_id: Optio consequuntur.
                             remaining_owed: 4180670265682325731
+                            review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                             reviewed_revision: daa062bc37d3b3c10cfd6751445bb081cf949ede0986a2ca7f3876eeb4b408aa
                           required:
                             - change_id
+                            - review_id
                             - reviewed_revision
                             - remaining_owed
                             - original_brief
@@ -59446,6 +59462,8 @@ components:
                                 example: 7624300515403155780
                                 format: int64
                                 minimum: 0
+                            review_id:
+                                $ref: '#/components/schemas/ReviewID'
                             reviewed_revision:
                                 type: string
                                 description: Exact request_revision carrying the repairs, inspected with get_studio_snapshot and read_design_detail and submitted against.
@@ -59468,9 +59486,11 @@ components:
                                     value:
                                         change_id: Optio consequuntur.
                             remaining_owed: 7624300515403155780
+                            review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                             reviewed_revision: 3e52e3c607314911cf8d4521aef052c535b8b99f4c26cee6f6a1d39bb7fb7487
                           required:
                             - change_id
+                            - review_id
                             - reviewed_revision
                             - defect_ids
                             - remaining_owed
@@ -59496,6 +59516,8 @@ components:
                                 example: 690717971953843229
                                 format: int64
                                 minimum: 0
+                            review_id:
+                                $ref: '#/components/schemas/ReviewID'
                             state:
                                 type: string
                                 enum:
@@ -59509,8 +59531,10 @@ components:
                                         change_id: Optio consequuntur.
                             proposal_revision: bbcb94794b6871c0f7cff34d1920b575188455af22ec2f496809b34d72c15fae
                             remaining_owed: 690717971953843229
+                            review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                           required:
                             - change_id
+                            - review_id
                             - proposal_revision
                             - remaining_owed
                             - original_brief
@@ -62263,6 +62287,8 @@ components:
                         - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
+                review_id:
+                    $ref: '#/components/schemas/ReviewID'
                 state:
                     type: string
                     description: Server verdict on what Agreement actions the person can take.
@@ -62286,6 +62312,7 @@ components:
                     - kind: defect
                       message: h
                       target_key: Eum recusandae cum magnam.
+                review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                 state: blocked
             required:
                 - state
@@ -69995,6 +70022,7 @@ components:
                         - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
+                    review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                     state: blocked
                 areas:
                     - container_key: Autem placeat nemo omnis repellendus distinctio.
@@ -73959,6 +73987,8 @@ components:
                         - finding_id: jqx
                           observation: "\U0010092B"
                           outcome: passed
+                review_id:
+                    $ref: '#/components/schemas/ReviewID'
                 reviewed_revision:
                     type: string
                     description: Exact request_revision inspected by the Skeptic.
@@ -73986,8 +74016,10 @@ components:
                     - finding_id: jqx
                       observation: "\U0010092B"
                       outcome: passed
+                review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                 reviewed_revision: 994fdf746705645fe42f047bb03e44a33140e381a51f9c9a341962e0210e1e9b
             required:
+                - review_id
                 - reviewed_revision
                 - findings
                 - rechecks

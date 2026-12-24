@@ -224,7 +224,7 @@ func TestGetSkepticAssignmentOutcomes(t *testing.T) {
 	assert.Contains(t, outcome.NextActions, genhighbay.SkepticNextAction("get_brief"))
 	assert.Contains(t, outcome.NextActions, genhighbay.SkepticNextAction("submit_design_review"))
 
-	submitted, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+	submitted, err := submitDesignReviewFixture(t, cp, skeptic, &genhighbay.SubmitDesignReviewPayload{
 		ChangeID:         card.ChangeID,
 		ReviewedRevision: card.RequestRevision,
 		Findings: []*genhighbay.ReportedSkepticFinding{{
@@ -271,7 +271,7 @@ func TestGetSkepticAssignmentOutcomes(t *testing.T) {
 	require.NotEmpty(t, assignments.Unread)
 	assert.Equal(t, "skeptic", assignments.Unread[0].Role)
 
-	verdict, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+	verdict, err := submitDesignReviewFixture(t, cp, skeptic, &genhighbay.SubmitDesignReviewPayload{
 		ChangeID:         card.ChangeID,
 		ReviewedRevision: revised.RequestRevision,
 		Findings:         []*genhighbay.ReportedSkepticFinding{},

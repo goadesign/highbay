@@ -433,7 +433,7 @@ func (c *ControlPlane) appendProposalRequests(
 		diagnostics = agreementDesignDiagnostics(baseline, workflow, serviceChanges, diagnostics)
 		readiness := computeAgreementFromWorkflow(
 			revision, workflow, assessment, baseline.workflow, serviceChanges,
-			refreshState, diagnostics, revision.skepticStatus, nil,
+			refreshState, diagnostics, nil,
 		)
 		if readiness.State == "blocked" {
 			return nil

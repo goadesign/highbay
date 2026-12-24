@@ -230,7 +230,7 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 		workflowOf(loadMetadataRecord(t, cp, day2Card.ChangeID).baselineEval), workflowOf(day2Eval),
 	))
 
-	_, err = cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+	_, err = confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        day2Card.ChangeID,
 		RequestRevision: day2Card.RequestRevision,
 		Answers:         map[string]string{},

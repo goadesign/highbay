@@ -77,7 +77,7 @@ func TestStudioSnapshotAndStubRefusals(t *testing.T) {
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "not_found", svcErr.GoaErrorName())
 
-	reviewRes, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+	reviewRes, err := submitDesignReviewFixture(t, cp, skeptic, &genhighbay.SubmitDesignReviewPayload{
 		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         card.ChangeID,
 		ReviewedRevision: card.RequestRevision,
@@ -136,7 +136,7 @@ func TestStudioSnapshotAndStubRefusals(t *testing.T) {
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "no_live_target", svcErr.GoaErrorName())
 
-	_, err = cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+	_, err = confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,
 		Answers:         map[string]string{},

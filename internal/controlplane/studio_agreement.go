@@ -123,7 +123,7 @@ func validateStudioAgreementGate(
 	refreshState, allDiagnostics := effectiveWorkflowRefreshState(workflow, base.designCommit != "", opState, opDiag)
 	allDiagnostics = agreementDesignDiagnostics(baseline, workflow, serviceChanges, allDiagnostics)
 	readiness := computeAgreementFromWorkflow(
-		base, workflow, decisions, baseline.workflow, serviceChanges, refreshState, allDiagnostics, status, nil,
+		base, workflow, decisions, baseline.workflow, serviceChanges, refreshState, allDiagnostics, nil,
 	)
 	switch readiness.State {
 	case "blocked":
@@ -173,7 +173,7 @@ func effectiveWorkflowRefreshState(
 func computeAgreementFromWorkflow(
 	base storedRevision, workflow *evaluationWorkflow, assessment revisionDecisionAssessment,
 	baseline *evaluationWorkflow, serviceChanges []designeval.ServiceChange, refreshState string,
-	allDiagnostics []*genhighbay.StudioDesignDiagnostic, skepticStatus string,
+	allDiagnostics []*genhighbay.StudioDesignDiagnostic,
 	updateBlocker *genhighbay.StudioAgreementBlocker,
 ) *genhighbay.StudioAgreementReadiness {
 	blockers := []*genhighbay.StudioAgreementBlocker{}
@@ -361,14 +361,18 @@ func computeAgreementFromWorkflow(
 		}
 	}
 
-	// 8. Skeptic review running (only when nothing else blocks Agreement).
-	if workflow != nil && (skepticStatus == skepticStatusPending || skepticStatus == skepticStatusRunning) {
+	// 8. The current review is owed (only when nothing else blocks Agreement).
+	if workflow != nil && base.owesSkepticReview() {
+		var reviewID *genhighbay.ReviewID
+		if base.skepticPass.ReviewID != "" {
+			reviewID = new(genhighbay.ReviewID(base.skepticPass.ReviewID))
+		}
 		return &genhighbay.StudioAgreementReadiness{
-			State: "skeptic_running",
+			State: "skeptic_running", ReviewID: reviewID,
 			Blockers: []*genhighbay.StudioAgreementBlocker{
 				{
 					Kind:    "skeptic_running",
-					Message: "Skeptic review is still pending or running; wait for submit_design_review or set waive_skeptic=true (Agree without review)",
+					Message: "The current proposal still needs a Skeptic review. Wait for the review or choose Agree without review when it is offered.",
 				},
 			},
 		}
@@ -619,15 +623,18 @@ func activeWorkspaceProposal(records []storedChangeCard, owner string) (changeRe
 	return changeRevision{ChangeID: active.card.ChangeID, RequestRevision: active.latest().card.RequestRevision}, maxSequence
 }
 
-// nextDraftSeqLocked returns the next monotonic Architect draft sequence number
-// for a 4-layer Studio proposal or revision. Callers hold c.mu.
+// nextDraftSeqLocked orders Studio publications and reviews that start when
+// the person changes a Decision within the same publication. Callers hold c.mu.
 func (c *ControlPlane) nextDraftSeqLocked() uint64 {
 	if c.lastDraftSeq == 0 {
-		if records, err := c.cards.all(); err == nil {
+		if records, _, err := c.cards.scan(); err == nil {
 			for _, rec := range records {
-				c.lastDraftSeq = max(c.lastDraftSeq, rec.draftSeq)
+				c.lastDraftSeq = max(c.lastDraftSeq, rec.draftSeq, rec.skepticPass.DraftSeq, rec.earlyAgreementReview.DraftSeq)
 				if rec.proposed != nil {
-					c.lastDraftSeq = max(c.lastDraftSeq, rec.proposed.draftSeq)
+					c.lastDraftSeq = max(c.lastDraftSeq, rec.proposed.draftSeq, rec.proposed.skepticPass.DraftSeq)
+				}
+				for _, waived := range rec.waivedReviewHistory {
+					c.lastDraftSeq = max(c.lastDraftSeq, waived.DraftSeq)
 				}
 			}
 		}

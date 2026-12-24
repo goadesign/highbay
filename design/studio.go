@@ -489,6 +489,7 @@ var StudioAgreementReadiness = Type("StudioAgreementReadiness", func() {
 	Description("Server-evaluated Agreement readiness for a proposed Studio revision so the browser never duplicates ConfirmIntent's gate rules. Invariant: state is ready iff blockers is empty; state is skeptic_running iff blockers holds a single skeptic_running item; state is blocked iff blockers holds at least one non-skeptic_running item.")
 	Attribute("state", String, "Server verdict on what Agreement actions the person can take.", studioAgreementStates)
 	Attribute("blockers", ArrayOf(StudioAgreementBlocker), "Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_running, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.")
+	Attribute("review_id", ReviewID, "Exact review the person can waive when state is skeptic_running.")
 	Required("state", "blockers")
 })
 
@@ -671,12 +672,13 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 var SubmitDesignReviewPayload = Type("SubmitDesignReviewPayload", func() {
 	Description("Adversarial domain and boundary review submitted by the Skeptic for a specific Change Card revision.")
 	Attribute("change_id", String, "Reviewed Change Card identifier.", func() { MinLength(1) })
+	Attribute("review_id", ReviewID, "The review_id from the assignment whose proposal was inspected.")
 	Attribute("reviewed_revision", String, "Exact request_revision inspected by the Skeptic.", func() {
 		Pattern("^[0-9a-f]{64}$")
 	})
 	Attribute("findings", ArrayOfRequired(ReportedSkepticFinding), "New findings from this review. Empty if the review found nothing to record.")
 	Attribute("rechecks", ArrayOfRequired(ReportedSkepticRecheck), "Results for the defects assigned on this proposal. Empty when no defects were assigned.")
-	Required("change_id", "reviewed_revision", "findings", "rechecks")
+	Required("change_id", "review_id", "reviewed_revision", "findings", "rechecks")
 })
 
 // RecordDissentResponsePayload binds the Architect's reason to one current proposal.
@@ -894,7 +896,7 @@ func studioMethods() {
 	Method("get_skeptic_assignment", func() {
 		Description("Return the Skeptic's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated Skeptic session; it takes no payload. The call returns at once when a review, defect recheck, or waived early-agreement review is owed, and otherwise waits up to about 30 seconds for work to appear before returning the current outcome. The outcome is derived from the saved proposals and submitted reviews alone: reading it marks nothing read, and every owed outcome carries the change, the exact revision to inspect, and how the original request is reached.")
 		Result(SkepticAssignmentOutcome)
-		Tool("get_skeptic_assignment", "Read your current work outcome; it takes no arguments and Highbay derives the work from your session. The result's work says exactly one of: review_owed (open reviewed_revision with get_studio_snapshot, inspect relevant evidence with read_design_detail, then submit_design_review for that revision), recheck_owed (check each repair named in defect_ids on reviewed_revision and submit exactly one passed or failed verdict per defect ID, with any new findings in the same submission), early_agreement_owed (inspect proposal_revision and submit its review with empty rechecks), or no_work. next_actions names the valid next calls; follow it. original_brief says how to reach the original request: saved_brief opens with get_brief, no_saved_brief reads it with get_change.")
+		Tool("get_skeptic_assignment", "Read your current work outcome; it takes no arguments and Highbay derives the work from your session. The result's work says exactly one of: review_owed (open the assigned review_id and reviewed_revision with get_studio_snapshot, inspect relevant evidence with read_design_detail, then submit_design_review with the same review_id and the revision inspected), recheck_owed (check each repair named in defect_ids on reviewed_revision and submit exactly one passed or failed verdict per defect ID, with any new findings in the same submission), early_agreement_owed (inspect the assigned review_id and proposal_revision and submit its review with empty rechecks), or no_work. next_actions names the valid next calls; follow it. original_brief says how to reach the original request: saved_brief opens with get_brief, no_saved_brief reads it with get_change.")
 		HTTP(func() {
 			GET("/assignments/skeptic")
 			Response(StatusOK)
@@ -908,7 +910,7 @@ func studioMethods() {
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "The recheck names an earlier proposal or no review is outstanding for this submission.")
 		Error("unprocessable", ErrorResult, "A finding target or recheck does not match the reviewed proposal or assignment.")
-		Tool("submit_design_review", "Record the review of the exact proposal you inspected. Use reviewed for passed checks, defect for required repairs, dissent for an acceptable design you would change, and needs_decision for choices only the person can make. Supply one result for each assigned defect recheck. It returns your next work outcome: follow its next_actions, and when it names another owed review or recheck, do that work next without waiting for a new notice.")
+		Tool("submit_design_review", "Record the review of the exact proposal you inspected using the assigned review_id. Use reviewed for passed checks, defect for required repairs, dissent for an acceptable design you would change, and needs_decision for choices only the person can make. Supply one result for each assigned defect recheck. It returns your next work outcome: follow its next_actions, and when it names another owed review or recheck, do that work next without waiting for a new notice.")
 		HTTP(func() {
 			POST("/changes/{change_id}/design-review")
 			Response(StatusOK)

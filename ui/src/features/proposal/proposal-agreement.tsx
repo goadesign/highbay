@@ -7,12 +7,15 @@ import {
   EarlierRequestBlockers, earlierRequestConsequence, earlierRequestKinds, type EarlierRequestBlockerIDs,
 } from "./earlier-request-blockers";
 import type { WalkPosition, WorkspaceAddress } from "../../domain/journey";
-import type { ServicePlacement, StudioAgreementReadiness, StudioFlow } from "../../types";
+import type { ServicePlacement, StudioAgreementReadiness, StudioFlow, StudioSnapshot } from "../../types";
 import type { WorkspaceRequest } from "../../workspace-route";
 import { ProgramAdoptionReview } from "./program-adoption-review";
 
 // ProposalAgreementProps ties both agreement choices to the proposal on screen.
 export interface ProposalAgreementProps {
+  reviewID?: StudioAgreementReadiness["review_id"];
+  reviewStatus?: StudioSnapshot["skeptic_status"];
+  reviewRecovery?: { starting: boolean; error?: string; start: () => void };
   state: StudioAgreementReadiness["state"] | undefined;
   disabled: boolean;
   pending?: "saving" | "adding";
@@ -46,7 +49,7 @@ export interface ProposalAgreementProps {
   onRequestUpdate?: () => void;
   holdFirst: boolean;
   onNavigate: (address: WorkspaceAddress) => void;
-  onAgree: (early: boolean) => void;
+  onAgree: (waivedReviewID?: string) => void;
   onHold?: () => void;
   walkAction?: React.ReactNode;
   moreActions?: React.ReactNode;
@@ -62,18 +65,24 @@ export function agreementUnfinishedFlows({ state, blocker, coverage }: ProposalA
 // ProposalAgreement keeps related choices together in both the proposal and the walk.
 export function ProposalAgreement(props: ProposalAgreementProps & { prominent: boolean }) {
   const {
-    state, prominent, disabled, pending, admission, blocker, launchUnavailable, launchChoices, updating, includes, coverage, newServiceCode, waiting,
+    state, reviewID, reviewStatus, reviewRecovery, prominent, disabled, pending, admission, blocker, launchUnavailable, launchChoices, updating, includes, coverage, newServiceCode, waiting,
     holdFirst, onNavigate, onAgree, onHold, onRequestUpdate, walkAction, moreActions, reassurance, request,
   } = props;
   const { flows, changeID, revision, saved, walk } = coverage;
   const ready = state === "ready" && blocker === undefined;
   const reviewing = state === "skeptic_running" && blocker === undefined;
-  const [controls, setControls] = useState({ revision, reviewing, early: false, expanded: false });
+  const reviewNote = reviewing ? (
+    reviewStatus === "running" ? "Review in progress." :
+      reviewStatus === "pending" ? "Review queued." :
+        reviewStatus === "did_not_run" ? "The design review couldn’t start." : undefined
+  ) : ready && (reviewStatus === "reviewed" || reviewStatus === "same_model_family") ? "Review complete." : undefined;
+  const recovery = reviewing && reviewStatus === "did_not_run" ? reviewRecovery : undefined;
+  const [controls, setControls] = useState({ revision, reviewID, reviewing, early: false, expanded: false });
   // A replacement proposal can begin review before the page sees the earlier review end.
-  if (controls.revision !== revision || controls.reviewing !== reviewing) {
-    setControls({ revision, reviewing, early: false, expanded: false });
+  if (controls.revision !== revision || controls.reviewID !== reviewID || controls.reviewing !== reviewing) {
+    setControls({ revision, reviewID, reviewing, early: false, expanded: false });
   }
-  const earlyOpen = reviewing && controls.early;
+  const earlyOpen = reviewing && reviewID !== undefined && controls.reviewID === reviewID && controls.early;
   // filesPane names the one adopted program whose files pane is open, for
   // the revision on screen: opening another program's files replaces it,
   // so Close never reveals an earlier program's pane.
@@ -161,12 +170,12 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
     </Button>
   ) : ready ? <Button variant={preferHold && !prominent ? "ghost" : prominent && !preferHold ? "primary" : "secondary"}
     disabled={pending === undefined && (disabled || launchUnavailable)} aria-disabled={pending !== undefined || undefined}
-    aria-describedby={describesAgree} onClick={() => { if (pending === undefined) onAgree(false); }}>
+    aria-describedby={describesAgree} onClick={() => { if (pending === undefined) onAgree(); }}>
     {pending === "saving" ? "Saving agreement…" : pending === "adding" ? "Adding to build…"
       : updating ? "Agree and update build" : "Agree and build"}
-  </Button> : reviewing ? <Button variant="secondary" disabled={disabled} aria-describedby={describesAgree}
+  </Button> : reviewing && reviewID !== undefined ? <Button variant="secondary" disabled={disabled} aria-describedby={describesAgree}
     onClick={() => setControls({ ...controls, early: true, expanded: false })}>
-    Agree while the Skeptic reviews
+    Agree without review
   </Button> : null;
   const agreementAction = preferHold ? hold : agree;
   const alternateAgreement = preferHold ? agree : hold;
@@ -187,6 +196,15 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
 
   return <div className="proposal-agreement">
     {earlyOpen ? null : coverageNote}
+    {reviewNote === undefined ? null : <p className="proposal-agreement-note" role="status">{reviewNote}</p>}
+    {recovery === undefined ? null : (
+      <>
+        <Button variant="primary" disabled={disabled || recovery.starting} onClick={recovery.start}>
+          {recovery.starting ? "Retrying review…" : "Retry review"}
+        </Button>
+        {recovery.error === undefined ? null : <p className="proposal-agreement-note" role="alert">{recovery.error}</p>}
+      </>
+    )}
     {pending === undefined || ready ? null : <p role="status">{pending === "saving" ? "Saving agreement…" : "Adding to build…"}</p>}
     {reassurance === undefined || (!ready && !reviewing) ? null : (
       <p className="proposal-agreement-note">{reassurance}</p>
@@ -231,13 +249,13 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
       </Ledger>
     )}
     <ModalDialog id="workspace-agree-early" open={earlyOpen}
-      title={updating ? "Update the build before the Skeptic finishes?" : "Start the build before the Skeptic finishes?"}
+      title={updating ? "Update the build without a completed review?" : "Start the build without a completed review?"}
       onClose={closeEarlyAgreement} footer={<>
         <Button variant="secondary" disabled={disabled || launchUnavailable} aria-describedby={describesCoverage}
-          onClick={() => { closeEarlyAgreement(); onAgree(true); }}>{updating ? "Update build" : "Start build"}</Button>
-        <Button variant="primary" onClick={closeEarlyAgreement}>Wait for the Skeptic</Button>
+          onClick={() => { if (earlyOpen) { closeEarlyAgreement(); onAgree(reviewID); } }}>{updating ? "Update build" : "Start build"}</Button>
+        <Button variant="primary" onClick={closeEarlyAgreement}>Back to proposal</Button>
       </>}>
-      <p>Review any findings in Validate before you merge. You can pause the build while it runs.</p>
+      <p>This accepts the proposal now. If the Skeptic reports findings later, you can read them in Validate.</p>
       {earlyOpen ? coverageNote : null}
       {launchChoices}
     </ModalDialog>

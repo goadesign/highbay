@@ -524,19 +524,6 @@ func (c *ControlPlane) saveRevision(
 		}
 	}
 	applyRevisionStudioTransitions(priorRev, &next, refreshed, appliedAnswers, optionDiagnostics)
-	if next.systemEval != nil {
-		reviewable, err := c.studioReviewable(ctx, current, next, current.card.Status == StatusConfirmed)
-		if err != nil {
-			return storedChangeCard{}, fmt.Errorf("determine required service specifications: %w", err)
-		}
-		applySkepticTransition(priorRev, &next, refreshed, reviewable)
-		if reviewable {
-			if revTargets == nil {
-				revTargets = make(map[string]map[string]string, 1)
-			}
-			revTargets[next.card.RequestRevision] = allTargetFingerprints(next.systemEval)
-		}
-	}
 	if restoredAnswer != nil {
 		setRevisionDecision(&next, restoredAnswer, nil)
 	}
@@ -551,6 +538,19 @@ func (c *ControlPlane) saveRevision(
 		}
 		if response, ok := applying.Item.Input.AsResolvePreservedReview(); ok {
 			carried = recordAppliedPreservedReview(carried, rev, applying.Item.UpdateID, response, next.card)
+		}
+	}
+	if next.systemEval != nil {
+		reviewable, err := c.studioReviewable(ctx, current, next, current.card.Status == StatusConfirmed)
+		if err != nil {
+			return storedChangeCard{}, fmt.Errorf("determine required service specifications: %w", err)
+		}
+		c.applySkepticTransition(ctx, current.latest(), &next, reviewable)
+		if reviewable {
+			if revTargets == nil {
+				revTargets = make(map[string]map[string]string, 1)
+			}
+			revTargets[next.card.RequestRevision] = allTargetFingerprints(next.systemEval)
 		}
 	}
 	saved := storedChangeCard{

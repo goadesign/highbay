@@ -566,12 +566,22 @@ func (c *ControlPlane) confirm(
 	if err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)
 	}
+	if p.WaiveSkeptic && (p.WaiveReviewID == nil || string(*p.WaiveReviewID) != base.skepticPass.ReviewID) {
+		return storedChangeCard{}, false, genhighbay.MakeConflict(errors.New(
+			"the requested waiver does not match the proposal's current review. Reopen the proposal before agreeing without review.",
+		))
+	}
 	if err := validateAmbiguityAnswers(existing.Ambiguities, p.Answers); err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)
 	}
 	examples, err := validateConfirmedExamples(p.Examples, workflow != nil)
 	if err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(fmt.Errorf("invalid confirmed examples: %w", err))
+	}
+	if workflow != nil && !slices.EqualFunc(examples, existing.Examples, sameExample) {
+		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New(
+			"the submitted examples differ from the saved Studio design. Request a design change so the Architect can save the examples in a revision for review, then agree to that revision.",
+		))
 	}
 	// Changed answers or examples produce a new revision; an unchanged
 	// submission returns existing below.
@@ -630,7 +640,10 @@ func (c *ControlPlane) confirm(
 		earlyAgreementReview = record.earlyAgreementReview
 	}
 	if effectiveSkepticStatus == skepticStatusWaivedWhileRunning && base.skepticStatus != skepticStatusWaivedWhileRunning {
-		earlyAgreementReview = savedEarlyAgreementReview{ProposalRevision: base.card.RequestRevision}
+		earlyAgreementReview, err = c.cards.waiveSkepticReview(base, baseline, rev)
+		if err != nil {
+			return storedChangeCard{}, false, err
+		}
 	}
 	confirmed.EarlyAgreementReview = earlyAgreementReviewItem(earlyAgreementReview)
 	if rev == existing.RequestRevision && !adopting {
@@ -734,6 +747,7 @@ func (c *ControlPlane) confirm(
 		skepticStatus:        effectiveSkepticStatus,
 		skepticPass:          base.skepticPass,
 		earlyAgreementReview: earlyAgreementReview,
+		waivedReviewHistory:  record.waivedReviewHistory,
 		skepticFindings:      cloneSkepticFindings(base.skepticFindings),
 		decisionAnswers:      confirmedChoices,
 		pendingOptionChecks:  maps.Clone(base.pendingOptionChecks),
@@ -748,7 +762,12 @@ func (c *ControlPlane) confirm(
 		editableDocuments:    record.editableDocuments,
 	}
 	priorAgreement := record.revisionInForce()
-	priorAgreement.skepticFindings = slices.Concat(priorAgreement.skepticFindings, record.earlyAgreementReview.Findings)
+	if prior := record.earlyAgreementReview; prior.ReviewID != "" && prior.ReviewID != earlyAgreementReview.ReviewID {
+		if saved.waivedReviewHistory == nil {
+			saved.waivedReviewHistory = make(map[string]savedEarlyAgreementReview)
+		}
+		saved.waivedReviewHistory[prior.ReviewID] = prior
+	}
 	saved.rememberDesign(priorAgreement)
 	if adopting {
 		saved.rememberDesign(*record.proposed)

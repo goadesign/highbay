@@ -266,7 +266,7 @@ func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
 			})
 			skeptic := asCaller(pageOwner, CallerSkeptic)
 			ps.act("file-late-review", func() {
-				_, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+				_, err := submitDesignReviewFixture(t, cp, skeptic, &genhighbay.SubmitDesignReviewPayload{
 					ChangeID: proposal.ChangeID, ReviewedRevision: proposal.RequestRevision,
 					Findings: nonNilSlice(check.findings), Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 				})

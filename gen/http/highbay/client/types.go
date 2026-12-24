@@ -83,15 +83,19 @@ type ConfirmIntentRequestBody struct {
 	// (send_team_message with a revise_answers context); the user confirms the
 	// revision that implements it.
 	Answers map[string]string `form:"answers" json:"answers" xml:"answers"`
-	// The complete confirmed example table, including examples you edited or
-	// added; may be empty [] on Studio changes whose concrete examples live on
-	// evaluated Story flows. Keep an existing example's id when you edit it, and
-	// give an example you add a new, unique, non-blank id; ids are saved as sent.
+	// The complete example table. For a Studio change, send the saved revision's
+	// exact table, which may be empty when its examples are on Story flows. To
+	// change it, request a design change and review the revised proposal before
+	// Agreement. For other changes, include any examples you edited or added. Keep
+	// an existing example's id and give a new example a unique, non-blank id.
 	Examples []*AcceptanceExampleRequestBody `form:"examples" json:"examples" xml:"examples"`
 	// When true, Agree without review waives an unstarted or still-running Skeptic
 	// pass and records skeptic_status as waived_while_running; already-landed
 	// needs_decision findings are never waived.
 	WaiveSkeptic bool `form:"waive_skeptic" json:"waive_skeptic" xml:"waive_skeptic"`
+	// Required with waive_skeptic. The current review_id shown for the proposal
+	// when the person chose Agree without review.
+	WaiveReviewID *string `form:"waive_review_id,omitempty" json:"waive_review_id,omitempty" xml:"waive_review_id,omitempty"`
 }
 
 // DeclineRevisionRequestBody is the type of the "highbay" service
@@ -652,6 +656,8 @@ type ExportAgreedDesignViewRequestBody struct {
 // SubmitDesignReviewRequestBody is the type of the "highbay" service
 // "submit_design_review" endpoint HTTP request body.
 type SubmitDesignReviewRequestBody struct {
+	// The review_id from the assignment whose proposal was inspected.
+	ReviewID string `form:"review_id" json:"review_id" xml:"review_id"`
 	// Exact request_revision inspected by the Skeptic.
 	ReviewedRevision string `form:"reviewed_revision" json:"reviewed_revision" xml:"reviewed_revision"`
 	// New findings from this review. Empty if the review found nothing to record.
@@ -20160,6 +20166,8 @@ type StudioAgreementReadinessResponseBody struct {
 	// diagnostic, missing_specification, missing_flow_or_example), and
 	// skeptic_running only when no other blocker exists.
 	Blockers []*StudioAgreementBlockerResponseBody `form:"blockers,omitempty" json:"blockers,omitempty" xml:"blockers,omitempty"`
+	// Exact review the person can waive when state is skeptic_running.
+	ReviewID *string `form:"review_id,omitempty" json:"review_id,omitempty" xml:"review_id,omitempty"`
 }
 
 // StudioAgreementBlockerResponseBody is used to define fields on response body
@@ -20704,6 +20712,8 @@ type DecisionAnswerDestinationQueuedResponseBody struct {
 type SkepticReviewOwedResponseBody struct {
 	// Change Card identifier of the proposal to review.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// The assigned review to open and report against.
+	ReviewID *string `form:"review_id,omitempty" json:"review_id,omitempty" xml:"review_id,omitempty"`
 	// Exact request_revision to open with get_studio_snapshot and
 	// read_design_detail and then submit against.
 	ReviewedRevision *string `form:"reviewed_revision,omitempty" json:"reviewed_revision,omitempty" xml:"reviewed_revision,omitempty"`
@@ -20739,6 +20749,8 @@ type NoSavedBriefResponseBody struct {
 type SkepticRecheckOwedResponseBody struct {
 	// Change Card identifier of the proposal carrying the repairs.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// The assigned review to open and report against.
+	ReviewID *string `form:"review_id,omitempty" json:"review_id,omitempty" xml:"review_id,omitempty"`
 	// Exact request_revision carrying the repairs, inspected with
 	// get_studio_snapshot and read_design_detail and submitted against.
 	ReviewedRevision *string `form:"reviewed_revision,omitempty" json:"reviewed_revision,omitempty" xml:"reviewed_revision,omitempty"`
@@ -20762,6 +20774,9 @@ type SkepticRecheckOwedResponseBody struct {
 type SkepticEarlyAgreementOwedResponseBody struct {
 	// Change Card identifier of the agreed design.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// The waived review to open and report against, even when another occurrence
+	// has the same proposal_revision.
+	ReviewID *string `form:"review_id,omitempty" json:"review_id,omitempty" xml:"review_id,omitempty"`
 	// Exact request_revision of the waived proposal to open with
 	// get_studio_snapshot and read_design_detail.
 	ProposalRevision *string `form:"proposal_revision,omitempty" json:"proposal_revision,omitempty" xml:"proposal_revision,omitempty"`
@@ -40674,6 +40689,10 @@ func NewConfirmIntentRequestBody(p *highbay.ConfirmIntentPayload) *ConfirmIntent
 		RequestRevision: p.RequestRevision,
 		WaiveSkeptic:    p.WaiveSkeptic,
 	}
+	if p.WaiveReviewID != nil {
+		waiveReviewID := string(*p.WaiveReviewID)
+		body.WaiveReviewID = &waiveReviewID
+	}
 	if p.Answers != nil {
 		body.Answers = make(map[string]string, len(p.Answers))
 		for key, val := range p.Answers {
@@ -41642,6 +41661,7 @@ func NewExportAgreedDesignViewRequestBody(p *highbay.ExportAgreedDesignViewPaylo
 // payload of the "submit_design_review" endpoint of the "highbay" service.
 func NewSubmitDesignReviewRequestBody(p *highbay.SubmitDesignReviewPayload) *SubmitDesignReviewRequestBody {
 	body := &SubmitDesignReviewRequestBody{
+		ReviewID:         string(p.ReviewID),
 		ReviewedRevision: p.ReviewedRevision,
 	}
 	if p.Findings != nil {
@@ -99858,6 +99878,9 @@ func ValidateStudioAgreementReadinessResponseBody(body *StudioAgreementReadiness
 			}
 		}
 	}
+	if body.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", *body.ReviewID, "^review_[a-z2-7]{26}$"))
+	}
 	return
 }
 
@@ -99881,6 +99904,9 @@ func validateStudioAgreementReadinessResponseBody(body *StudioAgreementReadiness
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	if body.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".review_id", *body.ReviewID, "^review_[a-z2-7]{26}$"))
 	}
 	return
 }
@@ -102177,6 +102203,9 @@ func ValidateSkepticReviewOwedResponseBody(body *SkepticReviewOwedResponseBody) 
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
+	if body.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", "body"))
+	}
 	if body.ReviewedRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
 	}
@@ -102185,6 +102214,9 @@ func ValidateSkepticReviewOwedResponseBody(body *SkepticReviewOwedResponseBody) 
 	}
 	if body.OriginalBrief == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "body"))
+	}
+	if body.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", *body.ReviewID, "^review_[a-z2-7]{26}$"))
 	}
 	if body.ReviewedRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.reviewed_revision", *body.ReviewedRevision, "^[0-9a-f]{64}$"))
@@ -102208,6 +102240,9 @@ func validateSkepticReviewOwedResponseBody(body *SkepticReviewOwedResponseBody, 
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
 	}
+	if body.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", path))
+	}
 	if body.ReviewedRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", path))
 	}
@@ -102216,6 +102251,9 @@ func validateSkepticReviewOwedResponseBody(body *SkepticReviewOwedResponseBody, 
 	}
 	if body.OriginalBrief == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", path))
+	}
+	if body.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".review_id", *body.ReviewID, "^review_[a-z2-7]{26}$"))
 	}
 	if body.ReviewedRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".reviewed_revision", *body.ReviewedRevision, "^[0-9a-f]{64}$"))
@@ -102333,6 +102371,9 @@ func ValidateSkepticRecheckOwedResponseBody(body *SkepticRecheckOwedResponseBody
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
+	if body.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", "body"))
+	}
 	if body.ReviewedRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
 	}
@@ -102347,6 +102388,9 @@ func ValidateSkepticRecheckOwedResponseBody(body *SkepticRecheckOwedResponseBody
 	}
 	if body.OriginalBrief == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "body"))
+	}
+	if body.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", *body.ReviewID, "^review_[a-z2-7]{26}$"))
 	}
 	if body.ReviewedRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.reviewed_revision", *body.ReviewedRevision, "^[0-9a-f]{64}$"))
@@ -102378,6 +102422,9 @@ func validateSkepticRecheckOwedResponseBody(body *SkepticRecheckOwedResponseBody
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
 	}
+	if body.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", path))
+	}
 	if body.ReviewedRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", path))
 	}
@@ -102392,6 +102439,9 @@ func validateSkepticRecheckOwedResponseBody(body *SkepticRecheckOwedResponseBody
 	}
 	if body.OriginalBrief == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", path))
+	}
+	if body.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".review_id", *body.ReviewID, "^review_[a-z2-7]{26}$"))
 	}
 	if body.ReviewedRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".reviewed_revision", *body.ReviewedRevision, "^[0-9a-f]{64}$"))
@@ -102423,6 +102473,9 @@ func ValidateSkepticEarlyAgreementOwedResponseBody(body *SkepticEarlyAgreementOw
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
+	if body.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", "body"))
+	}
 	if body.ProposalRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_revision", "body"))
 	}
@@ -102431,6 +102484,9 @@ func ValidateSkepticEarlyAgreementOwedResponseBody(body *SkepticEarlyAgreementOw
 	}
 	if body.OriginalBrief == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "body"))
+	}
+	if body.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", *body.ReviewID, "^review_[a-z2-7]{26}$"))
 	}
 	if body.ProposalRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.proposal_revision", *body.ProposalRevision, "^[0-9a-f]{64}$"))
@@ -102455,6 +102511,9 @@ func validateSkepticEarlyAgreementOwedResponseBody(body *SkepticEarlyAgreementOw
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
 	}
+	if body.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", path))
+	}
 	if body.ProposalRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_revision", path))
 	}
@@ -102463,6 +102522,9 @@ func validateSkepticEarlyAgreementOwedResponseBody(body *SkepticEarlyAgreementOw
 	}
 	if body.OriginalBrief == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", path))
+	}
+	if body.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".review_id", *body.ReviewID, "^review_[a-z2-7]{26}$"))
 	}
 	if body.ProposalRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".proposal_revision", *body.ProposalRevision, "^[0-9a-f]{64}$"))

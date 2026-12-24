@@ -115,15 +115,15 @@ func assignmentGeneration(identity any) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// appendSkepticAssignment keeps one wake identity for the pass through
-// summary edits and early agreement. A newly assigned pass has a new draft sequence.
+// appendSkepticAssignment announces the same review through summary edits and
+// early Agreement, even when a different review has the same draft sequence.
 func appendSkepticAssignment(
-	unread []AssignmentGeneration, changeID string, draftSeq uint64,
+	unread []AssignmentGeneration, changeID, reviewID string,
 ) ([]AssignmentGeneration, error) {
 	generation, err := assignmentGeneration(struct {
 		Change   string
-		DraftSeq uint64
-	}{Change: changeID, DraftSeq: draftSeq})
+		ReviewID string
+	}{Change: changeID, ReviewID: reviewID})
 	if err != nil {
 		return nil, err
 	}

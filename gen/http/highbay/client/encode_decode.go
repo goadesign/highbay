@@ -31720,6 +31720,10 @@ func unmarshalStudioAgreementReadinessResponseBodyToHighbayStudioAgreementReadin
 	res := &highbay.StudioAgreementReadiness{
 		State: *v.State,
 	}
+	if v.ReviewID != nil {
+		reviewID := highbay.ReviewID(*v.ReviewID)
+		res.ReviewID = &reviewID
+	}
 	res.Blockers = make([]*highbay.StudioAgreementBlocker, len(v.Blockers))
 	for i, val := range v.Blockers {
 		if val == nil {
@@ -32766,6 +32770,7 @@ func unmarshalDecisionAnswerDestinationQueuedResponseBodyToHighbayDecisionAnswer
 func unmarshalSkepticReviewOwedResponseBodyToHighbaySkepticReviewOwed(v *SkepticReviewOwedResponseBody) *highbay.SkepticReviewOwed {
 	res := &highbay.SkepticReviewOwed{
 		ChangeID:         *v.ChangeID,
+		ReviewID:         highbay.ReviewID(*v.ReviewID),
 		ReviewedRevision: *v.ReviewedRevision,
 		RemainingOwed:    *v.RemainingOwed,
 	}
@@ -32830,6 +32835,7 @@ func unmarshalNoSavedBriefResponseBodyToHighbayNoSavedBrief(v *NoSavedBriefRespo
 func unmarshalSkepticRecheckOwedResponseBodyToHighbaySkepticRecheckOwed(v *SkepticRecheckOwedResponseBody) *highbay.SkepticRecheckOwed {
 	res := &highbay.SkepticRecheckOwed{
 		ChangeID:         *v.ChangeID,
+		ReviewID:         highbay.ReviewID(*v.ReviewID),
 		ReviewedRevision: *v.ReviewedRevision,
 		RemainingOwed:    *v.RemainingOwed,
 		BasedOn:          *v.BasedOn,
@@ -32849,6 +32855,7 @@ func unmarshalSkepticRecheckOwedResponseBodyToHighbaySkepticRecheckOwed(v *Skept
 func unmarshalSkepticEarlyAgreementOwedResponseBodyToHighbaySkepticEarlyAgreementOwed(v *SkepticEarlyAgreementOwedResponseBody) *highbay.SkepticEarlyAgreementOwed {
 	res := &highbay.SkepticEarlyAgreementOwed{
 		ChangeID:         *v.ChangeID,
+		ReviewID:         highbay.ReviewID(*v.ReviewID),
 		ProposalRevision: *v.ProposalRevision,
 		RemainingOwed:    *v.RemainingOwed,
 	}

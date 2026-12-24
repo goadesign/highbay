@@ -70,9 +70,11 @@ func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 		ChangeID: "export-agreement", StoryRefreshOpID: &firstOp, Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)
+	firstReview := fixtureReviewID(t, cp, first.ChangeID, first.RequestRevision)
+	require.NotEmpty(t, firstReview)
 	card, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: first.ChangeID, RequestRevision: first.RequestRevision,
-		Answers: map[string]string{}, Examples: first.Examples, WaiveSkeptic: true,
+		Answers: map[string]string{}, Examples: first.Examples, WaiveSkeptic: true, WaiveReviewID: &firstReview,
 	})
 	require.NoError(t, err)
 
@@ -85,9 +87,12 @@ func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotNil(t, next.ProposedRevision)
+	nextReview := fixtureReviewID(t, cp, card.ChangeID, next.ProposedRevision.RequestRevision)
+	require.NotEmpty(t, nextReview)
+	require.NotEqual(t, firstReview, nextReview)
 	newAgreement, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: card.ChangeID, RequestRevision: next.ProposedRevision.RequestRevision,
-		Answers: map[string]string{}, Examples: card.Examples, WaiveSkeptic: true,
+		Answers: map[string]string{}, Examples: card.Examples, WaiveSkeptic: true, WaiveReviewID: &nextReview,
 	})
 	require.NoError(t, err)
 	require.NotEqual(t, card.RequestRevision, newAgreement.RequestRevision)

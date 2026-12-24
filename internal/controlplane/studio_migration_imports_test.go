@@ -210,9 +210,9 @@ func TestMigrationSpecificationFollowsSavedIntent(t *testing.T) {
 		require.NoError(t, err)
 		assert.False(t, owed.SkepticHasWork)
 		assert.Empty(t, owed.Unread)
-		_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{ChangeID: id, ReviewedRevision: revision})
+		_, err = submitDesignReviewFixture(t, cp, skeptic, &genhighbay.SubmitDesignReviewPayload{ChangeID: id, ReviewedRevision: revision})
 		require.ErrorContains(t, err, "not yet eligible for Skeptic review")
-		_, err = cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		_, err = confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
 			ChangeID: id, RequestRevision: revision, Examples: proposal.Examples, WaiveSkeptic: true,
 		})
 		require.ErrorContains(t, err, "beta")
@@ -280,7 +280,7 @@ func TestMigrationSpecificationFollowsSavedIntent(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, id, review.ChangeID)
 	assert.Equal(t, fixed.RequestRevision, review.ReviewedRevision)
-	_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{ChangeID: id, ReviewedRevision: fixed.RequestRevision})
+	_, err = submitDesignReviewFixture(t, cp, skeptic, &genhighbay.SubmitDesignReviewPayload{ChangeID: id, ReviewedRevision: fixed.RequestRevision})
 	require.NoError(t, err)
 	assert.EqualValues(t, 1, launches.Load())
 

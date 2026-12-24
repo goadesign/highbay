@@ -12901,7 +12901,7 @@ test("unread delivery offers recovery on demand for the current idle recipient",
   }
 });
 
-test("early agreement closes when the review finishes or the proposal changes", () => {
+test("early agreement closes when the review finishes or its assignment changes", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = uiRequire("jsdom");
   const React = uiRequire("react");
@@ -12919,20 +12919,20 @@ test("early agreement closes when the review finishes or the proposal changes", 
     { key: "notify", title: "Notify the responder", complete: false, examples: [] },
     { key: "escalate", title: "Escalate an alert", complete: false, examples: [] },
   ];
-  const render = (state, revision, updating = false) => React.act(() => root.render(React.createElement(ProposalAgreement, {
-    state, prominent: true, disabled: false, launchUnavailable: false, updating,
+  const render = ({ state, revision, reviewID, reviewStatus, reviewRecovery, updating = false }) => React.act(() => root.render(React.createElement(ProposalAgreement, {
+    state, reviewID, reviewStatus, reviewRecovery, prominent: true, disabled: false, launchUnavailable: false, updating,
     includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, holdFirst: false,
     coverage: { flows, affectedFlowKeys: new Set(flows.map(({ key }) => key)), changeID: "alerts", revision },
     onNavigate: () => {}, onAgree: () => assert.fail("review transitions must never agree to a proposal"),
   })));
   const dialog = () => host.querySelector("dialog[open]");
   const openEarly = (action) => {
-    const opener = [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree while the Skeptic reviews");
+    const opener = [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree without review");
     assert.ok(opener, "the active review offers early agreement");
     React.act(() => opener.click());
     assert.ok(dialog());
-    assert.match(dialog().textContent, new RegExp(action + " the build before the Skeptic finishes\\?"));
-    assert.equal(dialog().querySelector("[data-primary-action]").textContent, "Wait for the Skeptic");
+    assert.match(dialog().textContent, new RegExp(action + " the build without a completed review\\?"));
+    assert.equal(dialog().querySelector("[data-primary-action]").textContent, "Back to proposal");
     assert.ok([...dialog().querySelectorAll("button")].some((button) => button.textContent === action + " build"));
     React.act(() => dialog().querySelector("[aria-expanded]").click());
   };
@@ -12944,16 +12944,29 @@ test("early agreement closes when the review finishes or the proposal changes", 
   };
 
   try {
-    render("skeptic_running", "revision-one");
+    render({ state: "skeptic_running", revision: "revision-one", reviewID: "first-review", reviewStatus: "pending" });
+    assert.match(host.textContent, /Review queued/);
+    render({ state: "skeptic_running", revision: "revision-one", reviewID: "first-review", reviewStatus: "running" });
+    assert.match(host.textContent, /Review in progress/);
     openEarly("Start");
-    render("ready", "revision-one");
+    render({ state: "ready", revision: "revision-one", reviewStatus: "reviewed" });
     assertClosed();
+    assert.match(host.textContent, /Review complete/);
 
-    render("skeptic_running", "revision-two", true);
+    render({ state: "skeptic_running", revision: "revision-two", reviewID: "second-review", reviewStatus: "running", updating: true });
     assertClosed();
     openEarly("Update");
-    render("skeptic_running", "revision-three");
+    let startCount = 0;
+    render({ state: "skeptic_running", revision: "revision-two", reviewID: "third-review", reviewStatus: "did_not_run", updating: true,
+      reviewRecovery: { starting: false, error: "Choose a supported coding agent.", start: () => { startCount++; } } });
     assertClosed();
+    assert.match(host.textContent, /The design review couldn’t start/);
+    assert.doesNotMatch(host.textContent, /Review complete/);
+    assert.equal(host.querySelector('[role="alert"]').textContent, "Choose a supported coding agent.");
+    const start = [...host.querySelectorAll("button")].find((button) => button.textContent === "Retry review");
+    assert.equal(start.getAttribute("data-primary-action"), "true");
+    React.act(() => start.click());
+    assert.equal(startCount, 1);
   } finally {
     React.act(() => root.unmount());
     window.close();

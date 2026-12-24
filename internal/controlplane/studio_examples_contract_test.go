@@ -101,7 +101,7 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 
 	// 3. Studio confirm_intent rejects nil Examples (matching HTTP/MCP Required)
 	// and accepts explicit empty examples: [] (waiving pending Skeptic).
-	_, err = cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+	_, err = confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        revised.ChangeID,
 		RequestRevision: revised.RequestRevision,
 		Answers:         map[string]string{},
@@ -110,7 +110,7 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 	})
 	require.ErrorContains(t, err, "examples is required")
 
-	confirmed, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+	confirmed, err := confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        revised.ChangeID,
 		RequestRevision: revised.RequestRevision,
 		Answers:         map[string]string{},
@@ -519,7 +519,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 
 	// Confirm, propose a Studio revision adding a Flow Example beside the
 	// confirmed card, and adopt it with empty card-level examples [].
-	confirmed, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+	confirmed, err := confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        toStudio.ChangeID,
 		RequestRevision: toStudio.RequestRevision,
 		Answers:         map[string]string{},
@@ -559,7 +559,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotNil(t, proposedBeside.ProposedRevision)
-	adopted, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+	adopted, err := confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        confirmed.ChangeID,
 		RequestRevision: proposedBeside.ProposedRevision.RequestRevision,
 		Answers:         map[string]string{},
@@ -572,7 +572,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 
 	// Refining an already-confirmed Studio card with empty examples (unchanged
 	// no-op, adding a card example, and clearing it back to []) also succeeds.
-	unchangedConfirm, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+	unchangedConfirm, err := confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        adopted.ChangeID,
 		RequestRevision: adopted.RequestRevision,
 		Answers:         map[string]string{},
@@ -582,7 +582,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, unchangedConfirm.Examples)
 
-	withAddedExample, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+	withAddedExample, err := confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        unchangedConfirm.ChangeID,
 		RequestRevision: unchangedConfirm.RequestRevision,
 		Answers:         map[string]string{},
@@ -598,7 +598,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, withAddedExample.Examples, 1)
 
-	clearedConfirm, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+	clearedConfirm, err := confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        withAddedExample.ChangeID,
 		RequestRevision: withAddedExample.RequestRevision,
 		Answers:         map[string]string{},
@@ -625,7 +625,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	_, err = cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+	_, err = confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        zeroCard.ChangeID,
 		RequestRevision: zeroCard.RequestRevision,
 		Answers:         map[string]string{},

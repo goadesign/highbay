@@ -106740,6 +106740,9 @@ $ref: "#/$defs/AcceptanceExample"
 request_revision: {
 type: "string"
 },
+waive_review_id: {
+type: "string"
+},
 waive_skeptic: {
 type: "boolean"
 }
@@ -113363,6 +113366,9 @@ type: "array",
 items: {
 $ref: "#/$defs/StudioAgreementBlocker"
 }
+},
+review_id: {
+type: "string"
 },
 state: {
 type: "string",
@@ -136973,6 +136979,9 @@ return blocker === void 0 && (state === "ready" || state === "skeptic_running") 
 function ProposalAgreement(props) {
 let {
 state,
+reviewID,
+reviewStatus,
+reviewRecovery,
 prominent,
 disabled,
 pending,
@@ -136994,9 +137003,9 @@ walkAction,
 moreActions,
 reassurance,
 request
-} = props, { flows, changeID, revision, saved, walk } = coverage, ready = state === "ready" && blocker === void 0, reviewing = state === "skeptic_running" && blocker === void 0, [controls, setControls] = (0, import_react75.useState)({ revision, reviewing, early: !1, expanded: !1 });
-(controls.revision !== revision || controls.reviewing !== reviewing) && setControls({ revision, reviewing, early: !1, expanded: !1 });
-let earlyOpen = reviewing && controls.early, [filesPane, setFilesPane] = (0, import_react75.useState)(), blockerID = (0, import_react75.useId)(), coverageID = (0, import_react75.useId)(), flowListID = (0, import_react75.useId)(), earlierIDs = {
+} = props, { flows, changeID, revision, saved, walk } = coverage, ready = state === "ready" && blocker === void 0, reviewing = state === "skeptic_running" && blocker === void 0, reviewNote = reviewing ? reviewStatus === "running" ? "Review in progress." : reviewStatus === "pending" ? "Review queued." : reviewStatus === "did_not_run" ? "The design review couldn\u2019t start." : void 0 : ready && (reviewStatus === "reviewed" || reviewStatus === "same_model_family") ? "Review complete." : void 0, recovery = reviewing && reviewStatus === "did_not_run" ? reviewRecovery : void 0, [controls, setControls] = (0, import_react75.useState)({ revision, reviewID, reviewing, early: !1, expanded: !1 });
+(controls.revision !== revision || controls.reviewID !== reviewID || controls.reviewing !== reviewing) && setControls({ revision, reviewID, reviewing, early: !1, expanded: !1 });
+let earlyOpen = reviewing && reviewID !== void 0 && controls.reviewID === reviewID && controls.early, [filesPane, setFilesPane] = (0, import_react75.useState)(), blockerID = (0, import_react75.useId)(), coverageID = (0, import_react75.useId)(), flowListID = (0, import_react75.useId)(), earlierIDs = {
 consequence: (0, import_react75.useId)(),
 agreeFirst: (0, import_react75.useId)(),
 alreadyAgreed: (0, import_react75.useId)(),
@@ -137072,18 +137081,18 @@ disabled: pending === void 0 && (disabled || launchUnavailable),
 "aria-disabled": pending !== void 0 || void 0,
 "aria-describedby": describesAgree,
 onClick: () => {
-pending === void 0 && onAgree(!1);
+pending === void 0 && onAgree();
 },
 children: pending === "saving" ? "Saving agreement\u2026" : pending === "adding" ? "Adding to build\u2026" : updating ? "Agree and update build" : "Agree and build"
 }
-) : reviewing ? /* @__PURE__ */ (0, import_jsx_runtime108.jsx)(
+) : reviewing && reviewID !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime108.jsx)(
 Button,
 {
 variant: "secondary",
 disabled,
 "aria-describedby": describesAgree,
 onClick: () => setControls({ ...controls, early: !0, expanded: !1 }),
-children: "Agree while the Skeptic reviews"
+children: "Agree without review"
 }
 ) : null, agreementAction = preferHold ? hold : agree, alternateAgreement = preferHold ? agree : hold, walkFirst = !prominent && !preferHold;
 if (admission !== void 0) return /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)("div", { className: "proposal-agreement", ref: feedback, tabIndex: -1, children: [
@@ -137111,6 +137120,11 @@ if (agree === null && walkAction === void 0 && moreActions === void 0 && newServ
 let newServices = newServiceCode.filter((placement) => placement.adopted_command_file_count === void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)("div", { className: "proposal-agreement", children: [
 earlyOpen ? null : coverageNote,
+reviewNote === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { className: "proposal-agreement-note", role: "status", children: reviewNote }),
+recovery === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)(import_jsx_runtime108.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime108.jsx)(Button, { variant: "primary", disabled: disabled || recovery.starting, onClick: recovery.start, children: recovery.starting ? "Retrying review\u2026" : "Retry review" }),
+recovery.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { className: "proposal-agreement-note", role: "alert", children: recovery.error })
+] }),
 pending === void 0 || ready ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { role: "status", children: pending === "saving" ? "Saving agreement\u2026" : "Adding to build\u2026" }),
 reassurance === void 0 || !ready && !reviewing ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { className: "proposal-agreement-note", children: reassurance }),
 ready || reviewing ? earlier : null,
@@ -137161,7 +137175,7 @@ ModalDialog,
 {
 id: "workspace-agree-early",
 open: earlyOpen,
-title: updating ? "Update the build before the Skeptic finishes?" : "Start the build before the Skeptic finishes?",
+title: updating ? "Update the build without a completed review?" : "Start the build without a completed review?",
 onClose: closeEarlyAgreement,
 footer: /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)(import_jsx_runtime108.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime108.jsx)(
@@ -137171,15 +137185,15 @@ variant: "secondary",
 disabled: disabled || launchUnavailable,
 "aria-describedby": describesCoverage,
 onClick: () => {
-closeEarlyAgreement(), onAgree(!0);
+earlyOpen && (closeEarlyAgreement(), onAgree(reviewID));
 },
 children: updating ? "Update build" : "Start build"
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime108.jsx)(Button, { variant: "primary", onClick: closeEarlyAgreement, children: "Wait for the Skeptic" })
+/* @__PURE__ */ (0, import_jsx_runtime108.jsx)(Button, { variant: "primary", onClick: closeEarlyAgreement, children: "Back to proposal" })
 ] }),
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { children: "Review any findings in Validate before you merge. You can pause the build while it runs." }),
+/* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { children: "This accepts the proposal now. If the Skeptic reports findings later, you can read them in Validate." }),
 earlyOpen ? coverageNote : null,
 launchChoices
 ]
@@ -137829,7 +137843,7 @@ let findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement
 renderMessageMarkdown(item.skeptic_view, { softBreak: "space" })
 ] });
 return /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(import_jsx_runtime112.Fragment, { children: [
-findings.length > 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { className: "dp-lead", children: snapshot.skeptic_status === "reviewed" ? "The Skeptic reviewed this proposal and found no issues." : "The Skeptic hasn\u2019t reported on this proposal yet." }),
+findings.length > 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { className: "dp-lead", children: snapshot.skeptic_status === "reviewed" || snapshot.skeptic_status === "same_model_family" ? "The Skeptic reviewed this proposal and found no issues." : "The Skeptic hasn\u2019t reported on this proposal yet." }),
 fixFindings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(import_jsx_runtime112.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("p", { className: "dp-group", children: [
 fixFindings.length,
@@ -140944,12 +140958,19 @@ checking: agentsState.waitingForInstalledChoices,
 error: agentsState.installedChoicesError,
 onRefresh: () => void agents.refreshInstalledChoices()
 }
-), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, agreement = {
+), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, readiness = design.snapshot.agreement, recoveredReview = readiness?.review_id !== void 0 && team.roles.some((role) => role.role === "skeptic" && (role.availability === "running" || role.availability === "connected")), reviewStatus = design.snapshot.skeptic_status === "did_not_run" && recoveredReview ? "pending" : design.snapshot.skeptic_status, startFailure = agentsState.modelActionFailure, agreement = {
 newServiceCode: design.snapshot.new_service_code.map((placement) => ({
 ...placement,
 title: design.snapshot.service_contracts.find((service) => service.service_key === placement.service_key)?.title ?? placement.service_key
 })),
-state: currentDesign ? design.snapshot.agreement?.state : void 0,
+state: currentDesign ? readiness?.state : void 0,
+reviewID: currentDesign ? readiness?.review_id : void 0,
+reviewStatus: currentDesign ? reviewStatus : void 0,
+reviewRecovery: editableFeedback ? {
+starting: agentsState.pendingModelAction?.kind === "start" && agentsState.pendingModelAction.role === "skeptic",
+error: startFailure?.target.kind === "start" && startFailure.target.role === "skeptic" ? startFailure.message : void 0,
+start: () => void agents.startModelRole("skeptic")
+} : void 0,
 disabled: proposalDisabled || Object.values(waiting2).some((requests) => requests.length > 0),
 pending: agreementPhase,
 admission: buildRecovery === void 0 ? void 0 : {
@@ -140977,7 +140998,7 @@ earlierRequestUpdateWords(waiting2.changed)
 request,
 onNavigate,
 holdFirst: targetProgress?.verification?.latest_attempt?.state === "running",
-onAgree: (early) => onAgreeProposal({ ...confirmation, waive_skeptic: early }, addTo, readyPredecessors, pendingPredecessors),
+onAgree: (waivedReviewID) => onAgreeProposal(waivedReviewID === void 0 ? confirmation : { ...confirmation, waive_skeptic: !0, waive_review_id: waivedReviewID }, addTo, readyPredecessors, pendingPredecessors),
 onHold: target === void 0 ? void 0 : () => onAgreeProposal(confirmation, void 0, readyPredecessors, pendingPredecessors)
 };
 if (address.proposal?.design !== void 0)

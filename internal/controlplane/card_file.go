@@ -109,6 +109,7 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 		skepticStatus:            f.SkepticStatus,
 		skepticPass:              f.SkepticPass,
 		earlyAgreementReview:     f.EarlyAgreementReview,
+		waivedReviewHistory:      f.WaivedReviewHistory,
 		skepticFindings:          cloneSkepticFindings(f.SkepticFindings),
 		deferredSkepticFindings:  cloneSkepticFindings(f.DeferredSkepticFindings),
 		decisionAnswers:          cloneDecisionAnswers(f.DecisionAnswers),

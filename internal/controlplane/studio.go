@@ -28,7 +28,9 @@ type (
 	// proposal's content returns. The receipt identifies an accepted report
 	// without storing its evidence a second time.
 	savedSkepticPass struct {
-		// DraftSeq is the Architect draft that triggered this assignment.
+		// ReviewID is assigned once and distinguishes repeated offers of the same revision.
+		ReviewID string `json:"review_id,omitempty"`
+		// DraftSeq orders assignments by the Architect draft that triggered them.
 		DraftSeq uint64 `json:"draft_seq"`
 		// ReportDigest is empty until this assignment's report is accepted.
 		ReportDigest string `json:"report_digest,omitempty"`
@@ -40,6 +42,8 @@ type (
 	studioCardVersionPayload struct {
 		// ChangeID identifies the Change Card.
 		ChangeID string `json:"change_id"`
+		// ReviewID identifies the latest pass, even when its revision and status repeat.
+		ReviewID string `json:"review_id,omitempty"`
 		// SkepticStatus is the Skeptic state on the revision in force.
 		SkepticStatus string `json:"skeptic_status,omitempty"`
 		// SkepticFindings lists Skeptic findings on the revision in force.
@@ -134,8 +138,14 @@ func (c *ControlPlane) saveDecisionChoices(
 	if len(submissions) == 0 {
 		return nil, genhighbay.MakeUnprocessable(errors.New("at least one decision answer is required"))
 	}
+	var launchReview bool
 	c.mu.Lock()
-	defer c.mu.Unlock()
+	defer func() {
+		c.mu.Unlock()
+		if launchReview {
+			c.triggerSkepticIfReady(ctx, principal.ID, changeID)
+		}
+	}()
 	record, err := c.ownedCard(principal, changeID)
 	if err != nil {
 		return nil, err
@@ -205,6 +215,11 @@ func (c *ControlPlane) saveDecisionChoices(
 	if !anyQueued && !anyImmediate {
 		return receipts, nil
 	}
+	newReview := anyImmediate && latest.reviewableForSkeptic() &&
+		!slices.EqualFunc(latest.decisionAnswers, record.latest().decisionAnswers, sameReviewedDecisionAnswer)
+	if newReview {
+		record.setProposalReview(skepticStatusPending, newSkepticPass(c.nextDraftSeqLocked()))
+	}
 	record.deferredProposalRevision = ""
 	if err := c.cards.save(record); err != nil {
 		span := trace.SpanFromContext(ctx)
@@ -212,9 +227,10 @@ func (c *ControlPlane) saveDecisionChoices(
 		span.SetStatus(codes.Error, "save decision answers")
 		return nil, err
 	}
-	if anyQueued {
+	if anyQueued || newReview {
 		notifyAssignmentsChanged(c.cards.assignmentsChanged)
 	}
+	launchReview = newReview
 	return receipts, nil
 }
 
@@ -310,6 +326,17 @@ func (record *storedChangeCard) setProposalDecision(
 	record.verifiedTransitions = revision.verifiedTransitions
 }
 
+// setProposalReview updates the open revision and its public review status together.
+func (record *storedChangeCard) setProposalReview(status string, pass savedSkepticPass) {
+	if proposal := record.proposed; proposal != nil {
+		proposal.skepticPass, proposal.skepticStatus = pass, status
+		proposal.card.SkepticStatus = new(status)
+		return
+	}
+	record.skepticPass, record.skepticStatus = pass, status
+	record.card.SkepticStatus = new(status)
+}
+
 // setRevisionDecision replaces the choice and discards verification of a
 // different commitment or a superseded implementation.
 func setRevisionDecision(
@@ -353,22 +380,55 @@ func (c *ControlPlane) SubmitDesignReview(
 	}
 	latest := record.latest()
 	latestRev := latest.card.RequestRevision
-	current := p.ReviewedRevision == latestRev
 	agreed := record.proposed == nil && record.card.Status == StatusConfirmed
-	if waived := record.earlyAgreementReview; waived.ProposalRevision != "" && p.ReviewedRevision == record.agreedRevision() {
-		return nil, genhighbay.MakeConflict(fmt.Errorf(
-			"read and report the waived review on proposal_revision %q from early_agreement_review",
-			waived.ProposalRevision,
-		))
+	reviewID := string(p.ReviewID)
+	previous := record.designHistory[p.ReviewedRevision].Revision
+	previousPass := previous != nil && previous.SkepticPass.ReviewID == reviewID
+	current := !agreed && latest.skepticPass.ReviewID == reviewID &&
+		(p.ReviewedRevision == latestRev || previousPass)
+	waiver, activeWaiver := record.waivedSkepticReview(reviewID)
+	waived := waiver.ReviewID != "" && waiver.ProposalRevision == p.ReviewedRevision
+	if reviewID != "" && waiver.ReviewID != "" && !waived {
+		return nil, genhighbay.MakeConflict(fmt.Errorf("open proposal_revision %q to report on this waived review", waiver.ProposalRevision))
 	}
-	if len(p.Rechecks) > 0 && (!current || agreed) {
+	if reviewID == "" || (!current && !waived && !previousPass) {
+		return nil, genhighbay.MakeConflict(errors.New("this submission does not name the assigned review. Read get_skeptic_assignment again before submitting."))
+	}
+	submitted, err := skepticReviewDigest(p)
+	if err != nil {
+		return nil, err
+	}
+	var accepted string
+	if current {
+		accepted = latest.skepticPass.ReportDigest
+	} else if !waived {
+		accepted = record.earlierSkepticReceipt(reviewID)
+	}
+	if accepted != "" {
+		if accepted != submitted {
+			return nil, genhighbay.MakeConflict(fmt.Errorf("revision %q does not have a pending review for this submission", p.ReviewedRevision))
+		}
+		return c.currentSkepticOutcomeLocked(principal)
+	}
+	if len(p.Rechecks) > 0 && (!current || p.ReviewedRevision != latestRev) {
 		return nil, genhighbay.MakeConflict(fmt.Errorf(
 			"reviewed revision %q is no longer the proposal on offer; read the current proposal before rechecking",
 			p.ReviewedRevision,
 		))
 	}
 	reviewedTargets, known := record.revisionTargets[p.ReviewedRevision]
-	if current && (latest.systemEval == nil || latest.reviewableForSkeptic()) {
+	if waived && waiver.Evidence != nil {
+		workflow, err := c.cards.readWorkflow(waiver.Evidence.Evaluation.Workflow)
+		if err != nil {
+			return nil, err
+		}
+		eval, err := c.cards.readEvaluation(waiver.Evidence.Evaluation, workflow)
+		if err != nil {
+			return nil, err
+		}
+		reviewedTargets, known = allTargetFingerprints(eval), true
+	}
+	if current && p.ReviewedRevision == latestRev && latest.reviewableForSkeptic() {
 		reviewedTargets, known = allTargetFingerprints(latest.systemEval), true
 	}
 	if !known {
@@ -383,41 +443,22 @@ func (c *ControlPlane) SubmitDesignReview(
 		))
 	}
 
-	submitted, err := skepticReviewDigest(p)
-	if err != nil {
-		return nil, err
+	if waived {
+		return c.submitEarlyAgreementReview(ctx, principal, record, waiver, activeWaiver, p, reviewedTargets, submitted)
 	}
-	if early := record.earlyAgreementReview; early.ProposalRevision == p.ReviewedRevision && len(p.Rechecks) == 0 &&
-		(early.ReportDigest == "" || early.ReportDigest == submitted || !current || latest.skepticStatus == skepticStatusWaivedWhileRunning) {
-		return c.submitEarlyAgreementReview(ctx, principal, record, p, reviewedTargets, submitted, reviewedStatus)
+	if !current && (p.ReviewedRevision == latestRev || !slices.Contains(record.revisionOrder, p.ReviewedRevision)) {
+		return nil, genhighbay.MakeConflict(errors.New("this proposal is no longer on offer for the submitted review. Read get_skeptic_assignment again."))
 	}
 
-	// Retain the exact evidence of the accepted submission. A retry returns
-	// that evidence without creating another finding or recheck.
+	// Retain observations on the current design without dropping the original revision.
 	findings := cloneSkepticFindings(latest.skepticFindings)
 	agreedFindings := len(findings)
 	if agreed {
 		findings = append(findings, cloneSkepticFindings(record.deferredSkepticFindings)...)
 	}
-	status := latest.skepticStatus
-	pass := latest.skepticPass
-	var recorded, matches bool
-	if current && !agreed && pass.DraftSeq != 0 {
-		matches = submitted == pass.ReportDigest
-	} else {
-		recorded, matches = recordedSkepticReview(findings, p)
-	}
-	completed := current && (status == skepticStatusReviewed || status == skepticStatusSameModelFamily)
-	if recorded || completed {
-		if !matches {
-			return nil, genhighbay.MakeConflict(fmt.Errorf("revision %q does not have a pending review for this submission", p.ReviewedRevision))
-		}
-		return c.currentSkepticOutcomeLocked(principal)
-	}
-
 	// Apply the assigned rechecks before appending new findings. A defect
 	// found during this review belongs to the next repair assignment.
-	if current && !agreed {
+	if current {
 		if err := applySkepticRechecks(findings, p); err != nil {
 			return nil, genhighbay.MakeUnprocessable(err)
 		}
@@ -429,20 +470,19 @@ func (c *ControlPlane) SubmitDesignReview(
 	if latest.systemEval != nil {
 		linkSkepticFindingsToDecisions(findings, latest.systemEval.Decisions)
 	}
-	if current && !agreed {
-		status = reviewedStatus
+	if current {
+		pass := latest.skepticPass
 		pass.ReportDigest = submitted
+		record.setProposalReview(reviewedStatus, pass)
+	} else {
+		previous.SkepticPass.ReportDigest = submitted
 	}
 	switch {
 	case agreed:
 		record.deferredSkepticFindings = findings[agreedFindings:]
 	case record.proposed != nil:
-		record.proposed.skepticStatus = status
-		record.proposed.skepticPass = pass
 		record.proposed.skepticFindings = findings
 	default:
-		record.skepticStatus = status
-		record.skepticPass = pass
 		record.skepticFindings = findings
 	}
 	if err := c.cards.save(record); err != nil {
@@ -451,6 +491,19 @@ func (c *ControlPlane) SubmitDesignReview(
 		return nil, err
 	}
 	return c.currentSkepticOutcomeLocked(principal)
+}
+
+// earlierSkepticReceipt finds the receipt of a superseded pass. Adjacent
+// equivalent revisions can name the same review ID in the design history.
+func (record storedChangeCard) earlierSkepticReceipt(reviewID string) string {
+	for _, historical := range record.designHistory {
+		if revision := historical.Revision; revision != nil && revision.SkepticPass.ReviewID == reviewID {
+			if digest := revision.SkepticPass.ReportDigest; digest != "" {
+				return digest
+			}
+		}
+	}
+	return ""
 }
 
 // skepticReviewDigest identifies the evidence accepted for one review pass.
@@ -653,6 +706,7 @@ func applyRevisionStudioTransitions(
 func studioCardVersionDigest(record storedChangeCard) (string, error) {
 	payload := studioCardVersionPayload{
 		ChangeID:                 record.card.ChangeID,
+		ReviewID:                 record.latest().skepticPass.ReviewID,
 		SkepticStatus:            record.skepticStatus,
 		SkepticFindings:          record.skepticFindings,
 		EarlyAgreementReview:     record.earlyAgreementReview,

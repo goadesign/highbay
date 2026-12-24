@@ -453,15 +453,20 @@ recover words you closed without sending. If the current proposal still asks
 the same question, **Send as a new answer** submits those words as a new update.
 If the question changed, you can read and copy your original words.
 
-The Skeptic independently checks the evaluated design for missed outcomes,
+Highbay starts an independent review when the Architect saves a complete
+design. You can keep reading or request a change while it runs. The Skeptic
+checks the evaluated design for missed outcomes,
 failure modes, trust boundaries, and choices that need an answer. The
 **Independent review** summary card reports the review status. Once findings
 are recorded, select the count in the proposal header or focused question,
 such as **1 review finding**, to read them beside the proposal. If the Skeptic
 finds a defect, the Architect repairs it and the Skeptic checks the repair on
-the current proposal.
-You can agree early while the review runs if all other checks pass. A filed
-defect still prevents you from agreeing. When the Skeptic identifies a choice
+the current proposal. If the design review couldn’t start, choose **Retry
+review** on the proposal.
+If the Architect changes what the design does, Highbay starts a review of the
+updated proposal before Agreement. If the review is still owed and the other
+checks pass, choose **Agree without review** to accept the current proposal.
+A filed defect still prevents you from agreeing. When the Skeptic identifies a choice
 only you can make, the Architect links a question for you to answer. After Highbay
 accepts a review or recheck, the Skeptic posts a short outcome in Project
 channel when connected. See [the agreement gate](REFERENCE.md#agreement-gate).

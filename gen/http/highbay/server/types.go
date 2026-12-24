@@ -83,15 +83,19 @@ type ConfirmIntentRequestBody struct {
 	// (send_team_message with a revise_answers context); the user confirms the
 	// revision that implements it.
 	Answers map[string]string `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
-	// The complete confirmed example table, including examples you edited or
-	// added; may be empty [] on Studio changes whose concrete examples live on
-	// evaluated Story flows. Keep an existing example's id when you edit it, and
-	// give an example you add a new, unique, non-blank id; ids are saved as sent.
+	// The complete example table. For a Studio change, send the saved revision's
+	// exact table, which may be empty when its examples are on Story flows. To
+	// change it, request a design change and review the revised proposal before
+	// Agreement. For other changes, include any examples you edited or added. Keep
+	// an existing example's id and give a new example a unique, non-blank id.
 	Examples []*AcceptanceExampleRequestBody `form:"examples,omitempty" json:"examples,omitempty" xml:"examples,omitempty"`
 	// When true, Agree without review waives an unstarted or still-running Skeptic
 	// pass and records skeptic_status as waived_while_running; already-landed
 	// needs_decision findings are never waived.
 	WaiveSkeptic *bool `form:"waive_skeptic,omitempty" json:"waive_skeptic,omitempty" xml:"waive_skeptic,omitempty"`
+	// Required with waive_skeptic. The current review_id shown for the proposal
+	// when the person chose Agree without review.
+	WaiveReviewID *string `form:"waive_review_id,omitempty" json:"waive_review_id,omitempty" xml:"waive_review_id,omitempty"`
 }
 
 // DeclineRevisionRequestBody is the type of the "highbay" service
@@ -652,6 +656,8 @@ type ExportAgreedDesignViewRequestBody struct {
 // SubmitDesignReviewRequestBody is the type of the "highbay" service
 // "submit_design_review" endpoint HTTP request body.
 type SubmitDesignReviewRequestBody struct {
+	// The review_id from the assignment whose proposal was inspected.
+	ReviewID *string `form:"review_id,omitempty" json:"review_id,omitempty" xml:"review_id,omitempty"`
 	// Exact request_revision inspected by the Skeptic.
 	ReviewedRevision *string `form:"reviewed_revision,omitempty" json:"reviewed_revision,omitempty" xml:"reviewed_revision,omitempty"`
 	// New findings from this review. Empty if the review found nothing to record.
@@ -20160,6 +20166,8 @@ type StudioAgreementReadinessResponseBody struct {
 	// diagnostic, missing_specification, missing_flow_or_example), and
 	// skeptic_running only when no other blocker exists.
 	Blockers []*StudioAgreementBlockerResponseBody `form:"blockers" json:"blockers" xml:"blockers"`
+	// Exact review the person can waive when state is skeptic_running.
+	ReviewID *string `form:"review_id,omitempty" json:"review_id,omitempty" xml:"review_id,omitempty"`
 }
 
 // StudioAgreementBlockerResponseBody is used to define fields on response body
@@ -20704,6 +20712,8 @@ type DecisionAnswerDestinationQueuedResponseBody struct {
 type SkepticReviewOwedResponseBody struct {
 	// Change Card identifier of the proposal to review.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// The assigned review to open and report against.
+	ReviewID string `form:"review_id" json:"review_id" xml:"review_id"`
 	// Exact request_revision to open with get_studio_snapshot and
 	// read_design_detail and then submit against.
 	ReviewedRevision string `form:"reviewed_revision" json:"reviewed_revision" xml:"reviewed_revision"`
@@ -20739,6 +20749,8 @@ type NoSavedBriefResponseBody struct {
 type SkepticRecheckOwedResponseBody struct {
 	// Change Card identifier of the proposal carrying the repairs.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// The assigned review to open and report against.
+	ReviewID string `form:"review_id" json:"review_id" xml:"review_id"`
 	// Exact request_revision carrying the repairs, inspected with
 	// get_studio_snapshot and read_design_detail and submitted against.
 	ReviewedRevision string `form:"reviewed_revision" json:"reviewed_revision" xml:"reviewed_revision"`
@@ -20762,6 +20774,9 @@ type SkepticRecheckOwedResponseBody struct {
 type SkepticEarlyAgreementOwedResponseBody struct {
 	// Change Card identifier of the agreed design.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// The waived review to open and report against, even when another occurrence
+	// has the same proposal_revision.
+	ReviewID string `form:"review_id" json:"review_id" xml:"review_id"`
 	// Exact request_revision of the waived proposal to open with
 	// get_studio_snapshot and read_design_detail.
 	ProposalRevision string `form:"proposal_revision" json:"proposal_revision" xml:"proposal_revision"`
@@ -57075,6 +57090,10 @@ func NewConfirmIntentPayload(body *ConfirmIntentRequestBody) *highbay.ConfirmInt
 	if body.WaiveSkeptic != nil {
 		v.WaiveSkeptic = *body.WaiveSkeptic
 	}
+	if body.WaiveReviewID != nil {
+		waiveReviewID := highbay.ReviewID(*body.WaiveReviewID)
+		v.WaiveReviewID = &waiveReviewID
+	}
 	v.Answers = make(map[string]string, len(body.Answers))
 	for key, val := range body.Answers {
 		tk := key
@@ -58609,6 +58628,7 @@ func NewExportAgreedDesignViewPayload(body *ExportAgreedDesignViewRequestBody) *
 // endpoint payload.
 func NewSubmitDesignReviewPayload(body *SubmitDesignReviewRequestBody, changeID string) *highbay.SubmitDesignReviewPayload {
 	v := &highbay.SubmitDesignReviewPayload{
+		ReviewID:         highbay.ReviewID(*body.ReviewID),
 		ReviewedRevision: *body.ReviewedRevision,
 	}
 	v.Findings = make([]*highbay.ReportedSkepticFinding, len(body.Findings))
@@ -58862,6 +58882,9 @@ func ValidateConfirmIntentRequestBody(body *ConfirmIntentRequestBody) (err error
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	if body.WaiveReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.waive_review_id", *body.WaiveReviewID, "^review_[a-z2-7]{26}$"))
 	}
 	return
 }
@@ -60134,6 +60157,9 @@ func ValidateExportAgreedDesignViewRequestBody(body *ExportAgreedDesignViewReque
 // ValidateSubmitDesignReviewRequestBody runs the validations defined on
 // SubmitDesignReviewRequestBody
 func ValidateSubmitDesignReviewRequestBody(body *SubmitDesignReviewRequestBody) (err error) {
+	if body.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", "body"))
+	}
 	if body.ReviewedRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
 	}
@@ -60142,6 +60168,9 @@ func ValidateSubmitDesignReviewRequestBody(body *SubmitDesignReviewRequestBody) 
 	}
 	if body.Rechecks == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
+	}
+	if body.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", *body.ReviewID, "^review_[a-z2-7]{26}$"))
 	}
 	if body.ReviewedRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.reviewed_revision", *body.ReviewedRevision, "^[0-9a-f]{64}$"))

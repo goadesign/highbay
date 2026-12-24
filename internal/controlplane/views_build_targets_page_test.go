@@ -1157,7 +1157,7 @@ func saveBuildPageProposal(t *testing.T, cp *ControlPlane, id, title, key string
 		ChangeID: id, Analysis: analysis, StoryRefreshOpID: &op,
 	})
 	require.NoError(t, err)
-	_, err = cp.SubmitDesignReview(asCaller(pageOwner, CallerSkeptic), &genhighbay.SubmitDesignReviewPayload{
+	_, err = submitDesignReviewFixture(t, cp, asCaller(pageOwner, CallerSkeptic), &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: id, ReviewedRevision: card.RequestRevision,
 		Findings: []*genhighbay.ReportedSkepticFinding{},
 		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
