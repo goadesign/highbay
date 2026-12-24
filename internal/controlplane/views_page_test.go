@@ -682,21 +682,41 @@ if (!input.keep) {
   const original = draftStorage.getItem(key);
   const changed = await openPage(origin, { search: current.win.location.search, storage: draftStorage });
   await until(() => hasDraft(changed), "the original answer did not open before replacing its saved value");
-  const replacement = JSON.stringify({ ...JSON.parse(original), words: "The newer answer from another editor." });
+  const replacementWords = "The newer answer from another editor.";
+  const replacement = JSON.stringify({ ...JSON.parse(original), words: replacementWords });
   changed.win.localStorage.setItem(key, replacement);
-  answerButton(changed, "Discard draft").click();
-  await until(() => changed.text('.unsent-answer [role="alert"]') ===
-    "This draft changed elsewhere. Reopen this proposal to see the newer answer.",
-    "discard did not explain that the draft had changed elsewhere");
-  expect(changed.win.localStorage.getItem(key) === replacement && changed.sent("POST", "/team/messages").length === 0,
-    "an older card deleted the newer draft or sent a message");
-  sendDraft(changed).click();
-  await until(() => changed.sent("POST", postPath).some(({ status }) => status === 201), "the earlier message was not accepted");
-  await until(() => changed.text(draftCard + " .unsent-answer-words") === "The newer answer from another editor.",
-    "the accepted message hid the replacement draft");
-  expect(changed.win.localStorage.getItem(key) === replacement && changed.sent("POST", postPath).length === 1,
-    "the accepted message removed a replacement draft or posted twice");
+  const staleDiscard = answerButton(changed, "Discard draft");
+  staleDiscard.focus();
+  staleDiscard.click();
+  await until(() => changed.text(draftCard + ' [role="status"]') === "The newer draft is still saved.",
+    "discard did not confirm that the newer draft was kept");
+  const earlierProposal = changed.$(draftCard + " a");
+  expect(earlierProposal?.textContent === "Read the earlier proposal" && changed.doc.activeElement === earlierProposal,
+    "discard did not return focus to the earlier proposal link");
+  expect(!changed.$(draftCard + " .unsent-answer-words") && !changed.$(draftCard + ' [role="alert"]') &&
+    !sendDraft(changed) && !answerButton(changed, "Discard draft"), "discard left the old words or actions available");
+  expect(changed.win.localStorage.getItem(key) === replacement && changed.sent("POST", postPath).length === 0,
+    "discard changed the newer draft or sent a message");
+
+  const sending = await openPage(origin, { search: changed.win.location.search, storage: changed.win.localStorage });
   changed.close();
+  await until(() => sending.text(draftCard + " .unsent-answer-words") === replacementWords,
+    "reopening did not show the newer draft");
+  const postKey = "POST " + postPath;
+  await control(origin, "hold", { key: postKey });
+  sendDraft(sending).click();
+  await control(origin, "wait-held", { key: postKey });
+  const latestWords = "The other editor saved again during delivery.";
+  const latest = JSON.stringify({ ...JSON.parse(replacement), words: latestWords });
+  sending.win.localStorage.setItem(key, latest);
+  await control(origin, "release", { key: postKey });
+  await until(() => sending.sent("POST", postPath).some(({ status }) => status === 201), "the in-flight message was not accepted");
+  await until(() => sending.text(draftCard + " .unsent-answer-words") === latestWords,
+    "the accepted message hid the draft saved during delivery");
+  const accepted = sending.sent("POST", postPath);
+  expect(accepted.length === 1 && accepted[0].body.text === replacementWords && sending.win.localStorage.getItem(key) === latest,
+    "delivery changed the newer draft, changed the sent words, or posted twice");
+  sending.close();
 
   const restoreAfterDiscard = denyRemoval(current);
   const discard = answerButton(current, "Discard draft");
