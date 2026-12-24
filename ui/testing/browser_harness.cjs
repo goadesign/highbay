@@ -4732,6 +4732,81 @@ async function checkLoadedBaselineLog(tab, input) {
   } finally {
     await evaluate(tab, `delete navigator.clipboard; delete window.__copiedCheckLog; true`);
   }
+  await checkBaselineLogReadingPlace(tab, output);
+}
+
+// Follow the same text through reflow. A reader who scrolls away from a match
+// keeps their place even when Find still has keyboard focus.
+async function checkBaselineLogReadingPlace(tab, output) {
+  const search = "document.querySelector('[data-baseline-output] input[type=search]')";
+  const frame = `const log = ${output};
+    const pane = log.closest('.dp-body');
+    const bounds = pane.getBoundingClientRect();
+    const searchBar = pane.querySelector('.check-output-search');
+    const top = Math.max(bounds.top, searchBar?.getBoundingClientRect().bottom ?? bounds.top);`;
+  const remember = `(() => {
+    ${frame}
+    const x = log.getBoundingClientRect().left + parseFloat(getComputedStyle(log).paddingLeft) + 1;
+    const caret = document.caretPositionFromPoint(x, top + 5);
+    if (!(caret?.offsetNode instanceof Text) || !log.contains(caret.offsetNode) || caret.offsetNode.length === 0) return false;
+    const line = document.createRange();
+    const offset = Math.min(caret.offset, caret.offsetNode.length - 1);
+    line.setStart(caret.offsetNode, offset);
+    line.setEnd(caret.offsetNode, offset + 1);
+    const text = line.getBoundingClientRect();
+    if (text.bottom <= top || text.top >= bounds.bottom) return false;
+    const previous = window.highbayCheckReadingPlace;
+    const place = { line, inset: text.top - top, focus: document.activeElement,
+      scrollTop: pane.scrollTop, scrollHeight: pane.scrollHeight };
+    window.highbayCheckReadingPlace = place;
+    return previous?.line.startContainer === line.startContainer && previous.line.startOffset === line.startOffset &&
+      previous.scrollTop === place.scrollTop && previous.scrollHeight === place.scrollHeight &&
+      Math.abs(previous.inset - place.inset) < 1;
+  })()`;
+  const sameLine = `(() => {
+    ${frame}
+    const { line, inset, focus } = window.highbayCheckReadingPlace;
+    const text = line.getBoundingClientRect();
+    return log.contains(line.startContainer) && text.bottom > top && text.top < bounds.bottom &&
+      Math.abs(text.top - top - inset) <= 19 && document.activeElement === focus;
+  })()`;
+
+  async function checkWidths(focus, widths, context) {
+    await setViewport(tab, 824, 900);
+    await evaluate(tab, `(() => {
+      ${frame}
+      delete window.highbayCheckReadingPlace;
+      (${focus}).focus({ preventScroll: true });
+      pane.scrollTop = Math.floor((pane.scrollHeight - pane.clientHeight) * 0.6);
+      return true;
+    })()`);
+    if ((await until(tab, remember)).timed_out) {
+      throw new Error("The reading fixture did not reach visible log text " + context);
+    }
+    for (const width of widths) {
+      await setViewport(tab, width, 900, width < 600);
+      if ((await until(tab, sameLine)).timed_out) {
+        const actual = await evaluate(tab, `(() => {
+          ${frame}
+          const { line, inset, focus, scrollTop } = window.highbayCheckReadingPlace;
+          return {
+            beforeScrollTop: scrollTop, scrollTop: pane.scrollTop, logWidth: log.clientWidth, expectedInset: inset,
+            actualInset: line.getBoundingClientRect().top - top, sameFocus: document.activeElement === focus,
+          };
+        })()`);
+        throw new Error(`The visible log line or its focus moved at ${width}px ${context}: ${JSON.stringify(actual)}`);
+      }
+    }
+  }
+
+  try {
+    await checkWidths(search, [823, 600, 824], "after scrolling away from the focused search");
+    await evaluate(tab, `document.querySelector('[data-baseline-output] [aria-label="Close find"]').click(), true`);
+    await checkWidths(output, [823, 390, 824], "with Find closed");
+  } finally {
+    await evaluate(tab, `delete window.highbayCheckReadingPlace; true`);
+    await setViewport(tab, 1440, 900);
+  }
 }
 
 // Verify the source drill-down uses the same pane and restores the exact log

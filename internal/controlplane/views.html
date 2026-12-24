@@ -12571,10 +12571,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     overflow-wrap: anywhere;
     tab-size: 4;
   }
-  .check-output-text[data-check-log-windowed] .check-output-section:not([data-log-near], [data-log-match], [data-log-target]) {
+  .check-output-text[data-check-log-windowed] .check-output-section:not([data-log-near], [data-log-match], [data-log-target], [data-log-reading]) {
     content-visibility: hidden;
   }
-  .check-output-section:is([data-log-near], [data-log-match], [data-log-target]) {
+  .check-output-section:is([data-log-near], [data-log-match], [data-log-target], [data-log-reading]) {
     content-visibility: visible;
   }
   .check-output-section mark {
@@ -94487,31 +94487,46 @@ function parentPath(name = "") {
 return name.slice(0, name.lastIndexOf("/") + 1);
 }
 
-var import_react27 = __toESM(require_react()), import_jsx_runtime49 = __toESM(require_jsx_runtime()), scrollHeightBudget = 16e6;
-function CheckLogText({ pages, match, matchLength, outputRef }) {
-let [columns, setColumns] = (0, import_react27.useState)(24), highlight = (0, import_react27.useRef)(null);
+var import_react27 = __toESM(require_react()), import_jsx_runtime49 = __toESM(require_jsx_runtime()), scrollHeightBudget = 16e6, scrollKeys = /* @__PURE__ */ new Set([" ", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]), scrollInputs = ["wheel", "touchmove", "pointerdown", "keydown"];
+function CheckLogText({ pages, match, matchLength, matchRequest, outputRef, searchBar }) {
+let [size4, setSize2] = (0, import_react27.useState)({ width: 0, height: 0 }), columns = size4.width === 0 ? 24 : Math.max(1, Math.floor((size4.width - 24) / 32)), highlight = (0, import_react27.useRef)(null), revealed = (0, import_react27.useRef)(void 0), reading = (0, import_react27.useRef)(void 0), rememberAfterLayout = (0, import_react27.useRef)(void 0);
 (0, import_react27.useLayoutEffect)(() => {
-let log = outputRef.current;
-if (log === null) return;
+let log = outputRef.current, pane = log?.closest(".dp-body");
+if (log === null || pane == null) return;
 let measure = () => {
-log.clientWidth > 0 && setColumns(Math.max(1, Math.floor((log.clientWidth - 24) / 32)));
+let { clientWidth: width } = log, { clientHeight: height } = pane;
+width > 0 && height > 0 && (setSize2((previous) => previous.width === width && previous.height === height ? previous : { width, height }), rememberAfterLayout.current?.());
 };
 measure();
 let observer = new ResizeObserver(measure);
-return observer.observe(log), () => observer.disconnect();
+return observer.observe(log), observer.observe(pane), () => observer.disconnect();
 }, [outputRef]), (0, import_react27.useLayoutEffect)(() => {
-let marker = highlight.current, pane = outputRef.current?.closest(".dp-body");
-if (marker === null || pane == null) return;
-let reveal = () => marker.scrollIntoView({ block: "center", inline: "nearest" });
-reveal();
-let frame = 0, observer = new ResizeObserver(() => {
-document.activeElement?.closest(".check-output-search") && (cancelAnimationFrame(frame), frame = requestAnimationFrame(reveal));
-});
-return observer.observe(pane), () => {
-observer.disconnect(), cancelAnimationFrame(frame);
+let log = outputRef.current, pane = log?.closest(".dp-body");
+if (log === null || !(pane instanceof HTMLElement) || size4.width === 0) return;
+let marker = highlight.current;
+if (matchRequest !== void 0 && matchRequest !== revealed.current && marker !== null)
+revealed.current = matchRequest, marker.scrollIntoView({ block: "center", inline: "nearest" });
+else {
+let previous = reading.current;
+previous?.place != null && previous.size !== size4 && restoreLogPlace(previous.place, pane, searchBar.current);
+}
+let sameSize = () => log.clientWidth === size4.width && pane.clientHeight === size4.height, remember = () => {
+if (!sameSize()) return;
+let place = readLogPlace(log, pane, searchBar.current, highlight.current);
+reading.current?.place?.section !== place?.section && (reading.current?.place?.section.removeAttribute("data-log-reading"), place?.section.setAttribute("data-log-reading", "")), reading.current = { size: size4, place };
+}, userScroll = (event) => {
+sameSize() || event instanceof KeyboardEvent && (event.target !== log && event.target !== pane || !scrollKeys.has(event.key)) || event instanceof PointerEvent && event.target !== pane || (reading.current?.place?.section.removeAttribute("data-log-reading"), reading.current = void 0);
+}, sectionShown = (event) => {
+"skipped" in event && event.skipped === !1 && remember();
 };
-}, [columns, match, outputRef]);
-let estimates = pages.map(({ text, lines }) => (lines + Math.ceil(text.length / columns)) * 19), windowed = estimates.reduce((sum, size4) => sum + size4, 0) > scrollHeightBudget, heightBudgetPerSection = Math.floor(scrollHeightBudget / pages.length);
+remember(), rememberAfterLayout.current = remember, pane.addEventListener("scroll", remember, { passive: !0 }), log.addEventListener("contentvisibilityautostatechange", sectionShown, !0);
+for (let input2 of scrollInputs) pane.addEventListener(input2, userScroll, { capture: !0, passive: !0 });
+return () => {
+rememberAfterLayout.current = void 0, pane.removeEventListener("scroll", remember), log.removeEventListener("contentvisibilityautostatechange", sectionShown, !0);
+for (let input2 of scrollInputs) pane.removeEventListener(input2, userScroll, !0);
+};
+}, [size4, pages, match, matchRequest, outputRef, searchBar]);
+let estimates = pages.map(({ text, lines }) => (lines + Math.ceil(text.length / columns)) * 19), windowed = estimates.reduce((sum, size5) => sum + size5, 0) > scrollHeightBudget, heightBudgetPerSection = Math.floor(scrollHeightBudget / pages.length);
 (0, import_react27.useLayoutEffect)(() => {
 let log = outputRef.current, root = log?.closest(".dp-body");
 if (!windowed || log == null || root == null) return;
@@ -94557,6 +94572,45 @@ index2
 })
 }
 );
+}
+function readLogPlace(log, pane, search, match) {
+if (pane.scrollTop <= 0) return null;
+let viewport = pane.getBoundingClientRect(), top = logVisibleTop(viewport, search);
+if (match !== null) {
+let section3 = match.closest("pre"), sectionBounds = section3?.getBoundingClientRect();
+if (section3 !== null && sectionBounds !== void 0 && sectionBounds.top < viewport.bottom && sectionBounds.bottom > top) {
+let bounds2 = match.getBoundingClientRect();
+if (bounds2.top >= top && bounds2.bottom <= viewport.bottom) {
+let line2 = document.createRange();
+return line2.selectNodeContents(match), { section: section3, line: line2, inset: bounds2.top - top };
+}
+}
+}
+if (pane.scrollHeight - pane.clientHeight - pane.scrollTop <= 1 && log.lastElementChild instanceof HTMLElement)
+return { section: log.lastElementChild, end: !0 };
+let bounds = log.getBoundingClientRect(), x2 = bounds.left + parseFloat(getComputedStyle(log).paddingLeft) + 1, y2 = Math.max(bounds.top, top) + 5;
+if (y2 >= viewport.bottom) return null;
+let caret = document.caretPositionFromPoint?.(x2, y2), legacyCaret = document.caretPositionFromPoint === void 0 ? document.caretRangeFromPoint?.(x2, y2) : null, node2 = caret?.offsetNode ?? legacyCaret?.startContainer, caretOffset = caret?.offset ?? legacyCaret?.startOffset;
+if (!(node2 instanceof Text) || caretOffset === void 0 || node2.length === 0) return null;
+let section2 = node2.parentElement?.closest("pre");
+if (section2 == null || !log.contains(section2)) return null;
+let line = document.createRange(), offset4 = Math.min(caretOffset, node2.length - 1);
+line.setStart(node2, offset4), line.setEnd(node2, offset4 + 1);
+let text = line.getBoundingClientRect();
+return text.bottom <= top || text.top >= viewport.bottom ? null : { section: section2, line, inset: text.top - top };
+}
+function restoreLogPlace(place, pane, search) {
+if (!place.section.isConnected) return;
+if ("end" in place) {
+pane.scrollTop = pane.scrollHeight;
+return;
+}
+if (place.line.collapsed || !place.section.contains(place.line.commonAncestorContainer)) return;
+let viewport = pane.getBoundingClientRect(), top = logVisibleTop(viewport, search), line = place.line.getBoundingClientRect(), inset = Math.min(place.inset, viewport.bottom - top - line.height);
+pane.scrollTop += line.top - top - inset;
+}
+function logVisibleTop(viewport, search) {
+return Math.max(viewport.top, search?.getBoundingClientRect().bottom ?? viewport.top);
 }
 function readBoundary(event) {
 if (event.shiftKey || event.target !== event.currentTarget || event.key !== "Home" && event.key !== "End") return;
@@ -124254,12 +124308,12 @@ atTest && nextCursor !== void 0 && error62 === null ? /* @__PURE__ */ (0, import
 ] });
 }
 function LoadedOutput({ pages, complete, loading, disabled, onReadFullOutput }) {
-let [findOpen, setFindOpen] = (0, import_react37.useState)(!1), [query, setQuery] = (0, import_react37.useState)(""), [searchFrom, setSearchFrom] = (0, import_react37.useState)({ page: 0, offset: 0 }), [match, setMatch] = (0, import_react37.useState)(), [copyStatus, setCopyStatus] = (0, import_react37.useState)(""), searchInput = (0, import_react37.useRef)(null), focusSearch = (0, import_react37.useRef)(!1), output2 = (0, import_react37.useRef)(null);
+let [findOpen, setFindOpen] = (0, import_react37.useState)(!1), [query, setQuery] = (0, import_react37.useState)(""), [searchFrom, setSearchFrom] = (0, import_react37.useState)({ page: 0, offset: 0 }), [match, setMatch] = (0, import_react37.useState)(), [copyStatus, setCopyStatus] = (0, import_react37.useState)(""), searchInput = (0, import_react37.useRef)(null), searchBar = (0, import_react37.useRef)(null), focusSearch = (0, import_react37.useRef)(!1), output2 = (0, import_react37.useRef)(null);
 (0, import_react37.useEffect)(() => {
 if (query === "" || loading) return;
 let controller = new AbortController();
 return findCheckLogMatch(pages, query, searchFrom, controller.signal).then((found) => {
-controller.signal.aborted || setMatch(found);
+controller.signal.aborted || setMatch(found === null ? null : { ...found, requestedFrom: searchFrom });
 }), () => controller.abort();
 }, [query, pages, searchFrom, loading]);
 function updateQuery(value) {
@@ -124303,7 +124357,7 @@ onReadFullOutput === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.js
 ]
 }
 ) }),
-findOpen ? /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "check-output-search", onKeyDown: (event) => {
+findOpen ? /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "check-output-search", ref: searchBar, onKeyDown: (event) => {
 event.key === "Escape" && (event.stopPropagation(), closeFind());
 }, children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
@@ -124344,7 +124398,9 @@ CheckLogText,
 pages,
 match,
 matchLength: query.length,
-outputRef: output2
+matchRequest: match?.requestedFrom,
+outputRef: output2,
+searchBar
 }
 )
 ] });
@@ -132305,7 +132361,7 @@ reading ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(ModalDialog, { id: label
 );
 }
 
-var import_jsx_runtime93 = __toESM(require_jsx_runtime()), scrollKeys = /* @__PURE__ */ new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "]);
+var import_jsx_runtime93 = __toESM(require_jsx_runtime()), scrollKeys2 = /* @__PURE__ */ new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "]);
 function BriefView({
 brief,
 draftScope,
@@ -132408,7 +132464,7 @@ let cancelOutside = (event) => {
 event.target instanceof Node && !editor.contains(event.target) && intent.abort();
 }, listener = { capture: !0, signal: intent.signal };
 document.addEventListener("focusin", cancelOutside, listener), document.addEventListener("pointerdown", cancelOutside, listener), document.addEventListener("wheel", () => intent.abort(), { ...listener, passive: !0 }), document.addEventListener("keydown", (event) => {
-scrollKeys.has(event.key) && intent.abort();
+scrollKeys2.has(event.key) && intent.abort();
 }, listener);
 let savedID;
 try {
