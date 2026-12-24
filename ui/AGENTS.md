@@ -249,7 +249,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `useOpenListOrder` | Keep visible rows in place while a list is open, append new rows, and start from the current order when it opens again. |
 | `DropdownMenu`, `DropdownItem` | Open a set of actions with keyboard navigation and focus return. |
 | `Dock`, `DockTabActive` | Open the Agents panel below the stage (resizable) or at its right on a wide window, with accessible tabs and portaled menus that close when their anchor becomes inactive. |
-| `claimAgentsSlot`, `agentsWaiting`, `useAgentsWaiting` | Give the place at the stage's right back to the Agents panel when the person asks to see it, and tell whether the open panel waits behind a detail pane, so the Agents box shows it instead of closing it. A side or overlay `DetailPane` takes that place when it opens; the other pane waits hidden with its state, and the Agents panel names a waiting detail so the person can bring it back. |
+| `claimAgentsSlot`, `agentsWaiting`, `useAgentsWaiting`, `waitingDetailReturnFocus` | Give the place at the stage's right back to the Agents panel when the person asks to see it, and tell whether the open panel waits behind a detail pane, so the Agents box shows it instead of closing it. A side or overlay `DetailPane` takes that place when it opens; the other pane waits hidden with its state, and the Agents panel names a waiting detail so the person can bring it back. Closing from Agents returns focus to the same waiting detail when it is still open. |
 | `Popover` | Open a small set of choices beside their action. |
 | `EditorSuggestions` | Position suggestions beside an editor outside scrollable panes and keep focus in the editor. |
 | `AgentChoiceFields`, `LaunchChoicesBox` | Show installed agent capabilities and the choices for a role's next launch. |
@@ -270,13 +270,14 @@ To review the real UI interactively without LLMs or Docker, run:
 | `CopyRecoveryDialog` | On a refused explicit copy, open the exact requested text in a selected read-only field and return focus to the initiating control on close. |
 | `canFocusCopyRecovery` | Let a pending copy refusal open its recovery field only when focus has stayed with the copy action or the page has no newer focus. |
 | `writeClipboardText` | Report whether the clipboard accepted the requested text so the caller can offer manual recovery after a failure. |
-| `DetailPane`, `DetailPanePlace`, `DetailPaneProps` | Open reading detail beside the work (saved answers, independent review, assumptions, design checks, design history, check output) in the rail, side, overlay, or sheet place without hiding or blocking the page. For header navigation, the place decides the desktop close control ("← Back to {returnTo}" for rail/sheet, × named "Close {title}" for side/overlay); `returnTo` is required for every place because the phone sheet's 48 px back button is named from it. The pane owns heading focus on open, Escape to close, and focus return to the opener. A host can set `back` to return to a parent view within the pane and pass `bodyRef` to restore its reading position. A rail pane runs from its host column's left edge and the stage body's top edge to the window's right and bottom edges: the pane records its resting top in `--dp-rest-top` (re-recorded by a `ResizeObserver` on the host column, stage body and design studio header when layout moves it — never on scroll), and CSS moves its top from there flush under the app bar as the window scrolls, so the change head, step bar and tabs stay visible above it at rest. Hosts render it inside the column it replaces (`.dp-slot`), and `returnTo` names that resting column content — the submitted-request card (`.req-card`), the flow context, or the diagram. An overlay pane anchors by layout inside its host stage container (below the Design tabs) at `--dp-overlay-width` (480px); hosts that inset a canvas by the pane read that token. |
+| `DetailPane`, `DetailPanePlace`, `DetailPaneProps` | Open reading detail beside the work (saved answers, independent review, assumptions, design checks, design history, check output) in the rail, side, overlay, or sheet place without hiding or blocking the page. For header navigation, the place decides the desktop close control ("← Back to {returnTo}" for rail/sheet, × named "Close {title}" for side/overlay); `returnTo` is required for every place because the phone sheet's 48 px back button is named from it. The pane owns heading focus on open, Escape while focus is in the pane, and focus return to the opener. A host can set `back` to return to a parent view within the pane and pass `bodyRef` to restore its reading position. A rail pane runs from its host column's left edge and the stage body's top edge to the window's right and bottom edges: the pane records its resting top in `--dp-rest-top` (re-recorded by a `ResizeObserver` on the host column, stage body and design studio header when layout moves it — never on scroll), and CSS moves its top from there flush under the app bar as the window scrolls, so the change head, step bar and tabs stay visible above it at rest. Hosts render it inside the column it replaces (`.dp-slot`), and `returnTo` names that resting column content — the submitted-request card (`.req-card`), the flow context, or the diagram. An overlay pane anchors by layout inside its host stage container (below the Design tabs) at `--dp-overlay-width` (480px); hosts that inset a canvas by the pane read that token. |
 | `SourceCode` | Show source read-only: Go tokens in the theme's source colors, line numbers outside the copied text, long lines wrapped at spaces and after the slashes of quoted paths with a hanging indent, and marked lines. It never scrolls sideways. |
 | `FileVersion`, `FileComparison` | Show one version of a file (its text, no file at the path, or why the text is not shown) and one labelled comparison of two versions (hunks, a metadata-only change, or why there is no text). Every owner file reader renders file contents through these two. |
 | `FileReviewEntry`, `FileReviewRows`, `FileReviewPager` | List one page of files in Discover, Build, Agreement, and Validate. Show non-regular paths as text. Show the caller's accurate range and Previous and Next actions. The caller owns file identity, counting, and returning focus to the selected row. |
 | `FileReviewTabs`, `FileReviewTab` | Render one file version or comparison at a time. The caller supplies each tab's label, identity, and content. |
 | `FileReviewVersions` | Switch between one file's Diff, Before, and After views with keyboard-operable tabs and the shared file renderers. |
-| `CheckLogText` | Show all received check output in one continuous reading region. Defer layout of offscreen sections and highlight matches across section boundaries. |
+| `CheckLogText` | Show received check output in one reading region. Keep the visible text in place through wrapping changes. End in the whole log follows pages already arriving. End inside a named test reaches the last line received for that view. |
+| `preservePaneSource` | Keep the visible source text in place when its scroll area resizes. Call it after restoring a saved position or opening a marked line, and dispose it when the file or excerpt changes. |
 | `TechnicalDetails` | Keep a program's own output for a failure the person did not cause behind a closed toggle, in monospace. Place it after the view's recovery actions; a refusal written for the person stays visible instead. |
 | `tokenizeSource` | Split Go source into lines of comment, string, number, keyword, and identifier tokens with their byte columns. |
 | `patchLines` | Read unified diff text, a whole patch or one file's hunks, into `SourceCode` lines with each line's role. Lines inside a hunk are read by the hunk header's line counts, never by their text, so an added line that reads `+++ b/x` keeps its mark and no hunk line is taken for a file header. |
@@ -304,11 +305,18 @@ To review the real UI interactively without LLMs or Docker, run:
 When Back reopens Design, `returningProposalLink` identifies the case the
 reader left. Select that case before restoring its focus and scroll position.
 
-A `DetailPane` with a reading footer keeps Close at the end of the footer
-while the evidence scrolls. The start holds Back to the immediate parent or a
-root evidence link such as **Full check log**. Back restores the parent's
-reading position and opener. Close returns to the project opener. Other
-reading panes use the place-based header controls described above.
+A `DetailPane` with a reading header keeps Back, Close and any related
+evidence link such as **Full check log** visible while the evidence scrolls.
+Back restores the parent's reading position and opener. Close returns to the
+project opener. A side pane uses a sheet when the window cannot fit the
+480-pixel reader, its 24-pixel gutter, and a 320-pixel workspace. The top
+bar and any available Agents controls stay in reach when a sheet covers
+the stage. On a phone the reader and open Agents panel take turns. All agents
+shows Activity. The named Back control and closing Agents return to the same
+reader and focus its heading. Pass `sourcePositionKey` when the pane body
+scrolls a single source file or comparison whose text should stay in view
+during resizing.
+Keep this key tied to the exact file, version and view.
 
 Run the build to enforce these boundaries and regenerate the embedded page.
 

@@ -568,7 +568,9 @@ rl.once("line", async (line) => {
 	upstream := *vp.handler.Load()
 	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/workspace-file" {
-			if err := os.WriteFile(filepath.Join(repo, "go.work"), []byte("go 1.27\n\nuse .\n"), 0o600); err != nil {
+			workspaceSource := "go 1.27\n\nuse .\n" + strings.Repeat(
+				"// Workspace notes explain which local modules developers use and why this committed workspace is checked.\n", 60)
+			if err := os.WriteFile(filepath.Join(repo, "go.work"), []byte(workspaceSource), 0o600); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}

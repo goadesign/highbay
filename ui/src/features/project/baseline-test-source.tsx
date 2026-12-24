@@ -1,6 +1,6 @@
 // Source from the starting commit, with the recorded failure and test declaration marked.
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
-import { Button, Icon, LinkButton, SourceCode } from "../../ui";
+import { Button, Icon, LinkButton, SourceCode, preservePaneSource } from "../../ui";
 import type { BaselineSourceRead } from "../../domain/adoption";
 import { displayFilePath } from "../../domain/file-paths";
 import type { BaselineSourceLocation, BaselineTestSourceFile } from "../../types";
@@ -62,14 +62,15 @@ function BaselineSourceFile({ file, position }: { file: BaselineTestSourceFile; 
   const canShowExcerpt = primary.line > contextLines + 1 || primary.line + contextLines < rows.length;
 
   useLayoutEffect(() => {
+    const code = content.current?.querySelector("pre");
     if (returnedPosition.current !== undefined) {
-      const code = content.current?.querySelector("pre");
-      if (code !== null && code !== undefined) code.scrollTop = returnedPosition.current.scrollTop;
+      if (code != null) code.scrollTop = returnedPosition.current.scrollTop;
       returnedPosition.current = undefined;
-      return;
+    } else {
+      showSourceLine(content.current, pendingLine.current ?? primary.line);
+      pendingLine.current = undefined;
     }
-    showSourceLine(content.current, pendingLine.current ?? primary.line);
-    pendingLine.current = undefined;
+    if (code != null && typeof ResizeObserver !== "undefined") return preservePaneSource(code);
   }, [file, full, primary.line]);
 
   function showLocation(line: number) {

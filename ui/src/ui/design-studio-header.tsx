@@ -11,6 +11,8 @@ export interface DesignStudioHeaderProps {
   // proposalArrival identifies the exact proposal that the reader explicitly opened.
   proposalArrival?: string;
   activeTab: DesignStudioTab;
+  // activeTabRef lets a reader that follows a tab switch return to the new tab.
+  activeTabRef?: React.Ref<HTMLAnchorElement>;
   showChanges: boolean;
   overviewAddress: WorkspaceAddress;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
@@ -26,6 +28,7 @@ export function DesignStudioHeader({
   title,
   proposalArrival,
   activeTab,
+  activeTabRef,
   showChanges,
   overviewAddress,
   designAddress,
@@ -58,6 +61,7 @@ export function DesignStudioHeader({
         {tabs.map((tab) => (
           <WorkspaceLink
             key={tab.id}
+            ref={tab.id === activeTab ? activeTabRef : undefined}
             address={tab.address}
             onNavigate={onNavigate}
             current={tab.id === activeTab}

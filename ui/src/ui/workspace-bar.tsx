@@ -186,7 +186,8 @@ export function ChangeHeader({ stage, stageAddresses, build, merged = false, onN
   );
 }
 
-export function WorkspaceLink({ address, current, muted, attention, label, title, variant, children, onNavigate, documentLink, proposalLink }: {
+export function WorkspaceLink({ ref, address, current, muted, attention, label, title, variant, children, onNavigate, documentLink, proposalLink }: {
+  ref?: React.Ref<HTMLAnchorElement>;
   address: WorkspaceAddress;
   current?: boolean | "step";
   muted?: boolean;
@@ -201,7 +202,7 @@ export function WorkspaceLink({ address, current, muted, attention, label, title
 }) {
   const waitingLink = address.kind === "build" && address.focus === "waiting-requests";
   return (
-    <a className="workspace-link" href={workspaceURL(address)} data-variant={variant}
+    <a ref={ref} className="workspace-link" href={workspaceURL(address)} data-variant={variant}
       data-document-link={documentLink || undefined}
       data-proposal-link={proposalLink || undefined}
       data-waiting-build-link={waitingLink || undefined}

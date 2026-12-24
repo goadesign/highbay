@@ -153,15 +153,15 @@ function FittedDiagram({
     const pane = stage?.ownerDocument.querySelector<HTMLElement>('.dp[data-place="overlay"]') ?? null;
     if (stage === null || pane === null) return;
     const measure = () => {
-      // A pane waiting behind the docked Agents panel covers nothing, and
-      // the panel narrows the stage instead (right-slot.ts).
-      if (pane.getClientRects().length === 0) {
+      // A hidden review leaves the diagram available. A full-width review
+      // replaces it until the person returns, so there is no part to inset.
+      if (pane.getClientRects().length === 0 || getComputedStyle(pane).visibility !== "visible") {
         setPaneInsetRight(0);
         return;
       }
       const stageRect = stage.getBoundingClientRect();
-      const paneRect = pane.getBoundingClientRect();
-      setPaneInsetRight(Math.min(Math.max(stageRect.right - paneRect.left, 0), stageRect.width));
+      const visibleWidth = pane.getBoundingClientRect().left - stageRect.left;
+      setPaneInsetRight(visibleWidth > 0 && visibleWidth < stageRect.width ? stageRect.width - visibleWidth : 0);
     };
     measure();
     window.addEventListener("resize", measure);

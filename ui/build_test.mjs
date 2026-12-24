@@ -7403,9 +7403,13 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   const ReactMod = localRequire("react");
   const jsxRuntimeMod = localRequire("react/jsx-runtime");
   const capturedQuestionCards = [];
+  const capturedReviewRecords = [];
   const wrapJsx = (fn) => (type, props, key) => {
     if (typeof type === "function" && type.name === "QuestionCard") {
       capturedQuestionCards.push(props);
+    }
+    if (typeof type === "function" && type.name === "ReviewRecordContent") {
+      capturedReviewRecords.push(props);
     }
     return fn(type, props, key);
   };
@@ -7811,16 +7815,18 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.doesNotMatch(restingHtml, /\d+ review findings?/);
   const { WorkspaceDesignTab, workspaceURL } = module.exports;
   const reviewVisits = [];
-  const savedReview = WorkspaceDesignTab({
-    snapshot: mixedReview,
+  capturedReviewRecords.length = 0;
+  const savedReview = renderToStaticMarkup(React.createElement(WorkspaceDesignTab, {
+    snapshot: { ...mixedReview, design_docs: { ...mixedReview.design_docs, source_files: {} } },
     position: { kind: "architecture" },
     subject: { title: "Saved reservation design", changeID: "chg-1", revision: "r1", saved: true },
     reviewOpen: true,
     onToggleReview: () => reviewVisits.push("closed"),
     onNavigate: (address) => reviewVisits.push(workspaceURL(address)),
-  });
-  const overlay = savedReview.props.children.find((child) => child.props.place === "overlay");
-  overlay.props.children.props.onOpenLinkedQuestion("q1");
+  }));
+  assert.match(savedReview, /data-place="overlay"/);
+  assert.equal(capturedReviewRecords.length, 1);
+  capturedReviewRecords[0].onOpenLinkedQuestion("q1");
   assert.equal(reviewVisits[0], "closed");
   const linkedQuestion = new URL(reviewVisits[1], "https://example.test").searchParams;
   assert.equal(linkedQuestion.get("revision"), "r1");
@@ -17001,6 +17007,11 @@ test("Project channel and live workspace rows preserve reading and focus", async
 
     await t.test("DetailPane opens beside the work: heading focus, Escape closes, focus returns to the opener", () => {
       const { DetailPane } = bundleModule("src/ui/detail-pane.tsx", domGlobals);
+      const pressEscape = () => React.act(() => {
+        dom.window.document.activeElement.dispatchEvent(new dom.window.KeyboardEvent("keydown", {
+          key: "Escape", bubbles: true, cancelable: true,
+        }));
+      });
       function Harness({ place }) {
         const [open, setOpen] = React.useState(false);
         return React.createElement("div", {
@@ -17036,18 +17047,19 @@ test("Project channel and live workspace rows preserve reading and focus", async
           `${place} pane close button is named Close + title`);
         assert.ok(pane.querySelector(".dp-expand") === null,
           `${place} pane shows no Expand control without onExpand`);
+        React.act(() => opener.focus());
+        pressEscape();
+        assert.ok(host.querySelector(".dp") === pane,
+          `${place} pane stays open when Escape comes from the work beside it`);
+        React.act(() => heading.focus());
         const modal = dom.window.document.createElement("dialog");
         modal.setAttribute("open", "");
         host.appendChild(modal);
-        React.act(() => {
-          dom.window.document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-        });
+        pressEscape();
         assert.ok(host.querySelector(".dp") !== null,
           `${place} pane stays open while a modal dialog above it owns Escape`);
         modal.remove();
-        React.act(() => {
-          dom.window.document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-        });
+        pressEscape();
         assert.ok(host.querySelector(".dp") === null, `${place} pane Escape closes it`);
         assert.ok(dom.window.document.activeElement === opener,
           `${place} pane closing returns focus to the opener`);
@@ -22864,12 +22876,12 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
 });
 
 test("the Agents panel docks at the right at one window width", () => {
-  // right-slot.ts decides which pane holds the right side from rightDockQuery,
+  // pane-slot.ts decides which pane holds the right side from rightDockQuery,
   // and the panel's stylesheets place the panel there. If the widths drifted,
   // a window between them would hide both panes or show both overlapping.
-  const slot = fs.readFileSync(path.join(dirname, "src/ui/right-slot.ts"), "utf8");
+  const slot = fs.readFileSync(path.join(dirname, "src/ui/pane-slot.ts"), "utf8");
   const width = Number(slot.match(/rightDockQuery = "\(min-width: (\d+)px\)"/)?.[1]);
-  assert.ok(width > 0, "right-slot.ts names the width at which the panel docks at the right");
+  assert.ok(width > 0, "pane-slot.ts names the width at which the panel docks at the right");
   for (const sheet of ["dock.css", "activity-panel.css"]) {
     const source = postcss.parse(fs.readFileSync(path.join(dirname, "src/styles", sheet), "utf8"));
     const widths = [];
@@ -22879,6 +22891,6 @@ test("the Agents panel docks at the right at one window width", () => {
       }
     });
     assert.ok(widths.length > 0 && widths.every((value) => value === width),
-      `${sheet} places the panel at ${widths.join(", ")} px; right-slot.ts at ${width} px`);
+      `${sheet} places the panel at ${widths.join(", ")} px; pane-slot.ts at ${width} px`);
   }
 });

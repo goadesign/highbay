@@ -366,9 +366,11 @@ export function WorkspaceOverlays({
         : undefined}
     />;
   } else if (evidence?.kind === "cleanup_source") {
-    filePane = <DetailPane key={JSON.stringify(evidence.selected)} place="side" title={displayFilePath(evidence.selected.path)}
+    const fileKey = JSON.stringify(evidence.selected);
+    filePane = <DetailPane key={fileKey} place="side" title={displayFilePath(evidence.selected.path)}
       returnTo={finder === undefined ? "cleanup review" : "files"} onClose={backToFiles ?? adoption.closeEvidence}
-      headingRef={cleanupHeading} back={backToFiles === undefined ? undefined : { onClick: backToFiles, ref: cleanupBack }}>
+      headingRef={cleanupHeading} sourcePositionKey={fileKey}
+      back={backToFiles === undefined ? undefined : { onClick: backToFiles, ref: cleanupBack }}>
       <CheckedFileSourceContent read={evidence.source} commit={evidence.baseCommit}
         versionLabel="Migration version before deletion" disabled={disabled} focusOnRemoval={recoverCleanupFocus}
         onReopen={adoption.reopenCheckedReview}

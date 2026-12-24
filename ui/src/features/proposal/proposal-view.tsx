@@ -213,11 +213,19 @@ export function ProposalView({
   // toggles its kind; the rail pane replaces the rail's own content. The
   // review record is not local state: reviewOpen is lifted to the stage body
   // so the same record stays open over Architecture after a tab switch.
-  const [detail, setDetail] = useState<"request" | "answers" | "assumptions" | "checks">();
+  const [openDetail, setDetail] = useState<{
+    kind: "request" | "answers" | "assumptions" | "checks";
+    opener: HTMLButtonElement;
+  }>();
+  const detail = openDetail?.kind;
   const reviewOpener = useRef<HTMLButtonElement>(null);
-  const toggleDetail = (kind: NonNullable<typeof detail>) => {
+  const showDetail = (kind: NonNullable<typeof detail>, opener: HTMLButtonElement) => {
     if (reviewOpen) onToggleReview();
-    setDetail((current) => current === kind ? undefined : kind);
+    setDetail({ kind, opener });
+  };
+  const toggleDetail = (kind: NonNullable<typeof detail>, opener: HTMLButtonElement) => {
+    if (detail === kind) setDetail(undefined);
+    else showDetail(kind, opener);
   };
   // Opening the review record clears the local detail, so closing the
   // review returns to the rail instead of resurrecting the detail that
@@ -248,7 +256,8 @@ export function ProposalView({
   const narrow = useNarrowViewport(keepEditingOnNarrow);
 
   const submittedRequest = (
-    <LinkButton variant="text" aria-pressed={detail === "request"} onClick={() => toggleDetail("request")}>
+    <LinkButton variant="text" aria-pressed={detail === "request"}
+      onClick={(event) => toggleDetail("request", event.currentTarget)}>
       Read your request
     </LinkButton>
   );
@@ -519,14 +528,16 @@ export function ProposalView({
   );
   if (earlier.length > 0 || answered.some((item) => !receiptChoices.has(item.key))) {
     metadataItems.push(
-      <LinkButton key="answers" variant="text" aria-pressed={detail === "answers"} onClick={() => toggleDetail("answers")}>
+      <LinkButton key="answers" variant="text" aria-pressed={detail === "answers"}
+        onClick={(event) => toggleDetail("answers", event.currentTarget)}>
         {earlier.length > 0 ? "Design decisions" : answered.length === 1 ? "1 answer" : `${answered.length} answers`}
       </LinkButton>,
     );
   }
   if (assumptions.length > 0) {
     metadataItems.push(
-      <LinkButton key="assumptions" variant="text" aria-pressed={detail === "assumptions"} onClick={() => toggleDetail("assumptions")}>
+      <LinkButton key="assumptions" variant="text" aria-pressed={detail === "assumptions"}
+        onClick={(event) => toggleDetail("assumptions", event.currentTarget)}>
         {assumptions.length === 1 ? "1 assumption" : `${assumptions.length} assumptions`}
       </LinkButton>,
     );
@@ -548,12 +559,10 @@ export function ProposalView({
 
   // detailPane renders the one open reading detail in the rail place.
   // returnTo names what the rail shows behind the pane: the flow title on
-  // a focused question, "your request" on the overview.
+  // a focused question, "your request" on the overview. Each kind has its
+  // own heading focus and returns to the button that opened it.
   const detailPane = (returnTo: string): React.ReactNode => {
     const closeDetail = () => setDetail(undefined);
-    if (detail === "request" && !reviewOpen) {
-      return <DetailPane place="rail" title="Your request" returnTo={returnTo} onClose={closeDetail}>{original}</DetailPane>;
-    }
     if (reviewOpen) {
       return (
         <DetailPane key="review" place="rail" title="Independent review" returnTo={returnTo}
@@ -563,10 +572,16 @@ export function ProposalView({
         </DetailPane>
       );
     }
-    if (detail === "answers") {
+    if (openDetail === undefined) return null;
+    const { kind, opener } = openDetail;
+    if (kind === "request") {
+      return <DetailPane key={kind} place="rail" title="Your request" returnTo={returnTo}
+        returnFocusTo={opener} onClose={closeDetail}>{original}</DetailPane>;
+    }
+    if (kind === "answers") {
       return (
-        <DetailPane place="rail" title={earlier.length > 0 ? "Design decisions" : "Your answers"}
-          returnTo={returnTo} onClose={closeDetail}>
+        <DetailPane key={kind} place="rail" title={earlier.length > 0 ? "Design decisions" : "Your answers"}
+          returnTo={returnTo} returnFocusTo={opener} onClose={closeDetail}>
           {answered.length === 0 ? null : <p className="dp-lead">Changing an answer updates the proposal.</p>}
           {answered.map((item) => {
             const promise = appliedFinalizedPromise(item);
@@ -601,9 +616,10 @@ export function ProposalView({
         </DetailPane>
       );
     }
-    if (detail === "assumptions") {
+    if (kind === "assumptions") {
       return (
-        <DetailPane place="rail" title="What the Architect assumed" returnTo={returnTo} onClose={closeDetail}>
+        <DetailPane key={kind} place="rail" title="What the Architect assumed" returnTo={returnTo}
+          returnFocusTo={opener} onClose={closeDetail}>
           <p className="dp-lead">
             {assumptions.length === 1 ? "One detail" : `${assumptions.length} details`} your request leaves to common sense. Each is written as what will happen. Change any of them by saying what should happen instead.
           </p>
@@ -629,10 +645,11 @@ export function ProposalView({
         </DetailPane>
       );
     }
-    if (detail === "checks") {
+    if (kind === "checks") {
       const checks = designCheckLines(designChecks, snapshot);
       return (
-        <DetailPane place="rail" title="Design checks" returnTo={returnTo} onClose={closeDetail}>
+        <DetailPane key={kind} place="rail" title="Design checks" returnTo={returnTo}
+          returnFocusTo={opener} onClose={closeDetail}>
           {designChecks.length === 0 ? <p className="dp-lead">The design checks have passed.</p> : (
             <>
               {checks.lead === null ? null : <p className="dp-lead">{checks.lead}</p>}
@@ -729,7 +746,7 @@ export function ProposalView({
     {(missingCarry) => <ProposalAgreement {...agreement} prominent
       blocker={missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." }
         : designChecks.length === 0 ? (evaluationRunning ? { message: checksLabel } : agreement.blocker)
-        : { message: checksLabel, onOpenChecks: () => setDetail("checks") }}
+        : { message: checksLabel, onOpenChecks: (event) => showDetail("checks", event.currentTarget) }}
       reassurance={agreementReassurance}
       walkAction={!readyToWalk ? undefined : (
         <ProposalWalkLink flows={walkFlows} comparison={snapshot.compared_with}
