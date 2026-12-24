@@ -82,7 +82,7 @@ func (ws *workspace) proposeLibraryChange(
 	}
 	proposal, err := invoke[genhighbay.ChangeCard](ctx, ws.guide.ProposeChange(),
 		&genhighbay.ProposeChangePayload{
-			ChangeID: begun.ChangeID, StoryRefreshOpID: draft.OpID,
+			ChangeID: begun.ChangeID, StoryRefreshOpID: draft.OpID, OutcomesRevision: 0,
 			Analysis: &genhighbay.CP1Analysis{
 				Summary: summary, Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
 				Examples:           []*genhighbay.CP1AnalysisExample{},

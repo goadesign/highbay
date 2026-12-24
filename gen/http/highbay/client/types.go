@@ -23,9 +23,9 @@ type ProposeChangeRequestBody struct {
 	// Server-issued identifier of the submitted brief this proposal addresses.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Revision of the scope, outcomes and corrections the Architect used in the
-	// analysis. Use zero for a brief without reported outcomes. Older callers may
-	// omit it for a brief with no accepted corrections.
-	OutcomesRevision *int64 `form:"outcomes_revision,omitempty" json:"outcomes_revision,omitempty" xml:"outcomes_revision,omitempty"`
+	// analysis. Use the saved direction revision from the brief or the result that
+	// saved it. Send zero for a brief without saved direction.
+	OutcomesRevision int64 `form:"outcomes_revision" json:"outcomes_revision" xml:"outcomes_revision"`
 	// op_id of a succeeded refresh_story operation whose evaluated draft this card
 	// adopts: its design, Stories, architecture, go.mod and made-from list.
 	// Required when the project folder holds a go.mod; Highbay reads no file.

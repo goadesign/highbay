@@ -167,7 +167,7 @@ func TestServeProposesWithoutAModelAndConfigureModelSwitchesTheLiveTargetModel(t
 	require.Equal(t, http.StatusCreated, status, string(body))
 	brief, err := genhighbay.DecodeBegunChange(body)
 	require.NoError(t, err)
-	status, body = post("/changes/propose", `{"change_id":"`+brief.ChangeID+`",`+
+	status, body = post("/changes/propose", `{"change_id":"`+brief.ChangeID+`","outcomes_revision":0,`+
 		`"analysis":{"summary":"Give VIP customers instant store credit up to $150.","ambiguities":[],`+
 		`"examples":[{"scenario":"VIP refund under the limit","input_summary":"VIP customer, $120.00 total",`+
 		`"expected_outcome":"Instant store credit, no manager approval","verification_kind":"deterministic"}],`+

@@ -59,7 +59,7 @@ func TestBriefCorrectionReopens(t *testing.T) {
 	require.NotNil(t, brief.actionableCorrection())
 	assert.Equal(t, saved.ID, brief.actionableCorrection().ID)
 	assert.Equal(t, initial.Revision+1, brief.Outcomes.Revision)
-	assertServiceError(t, brief.checkProposalOutcomes(&brief.Outcomes.Revision), "conflict")
+	assertServiceError(t, brief.checkProposalOutcomes(brief.Outcomes.Revision), "conflict")
 	opened, err = cp.GetBrief(architect, &genhighbay.GetBriefPayload{ChangeID: id})
 	require.NoError(t, err)
 	assert.Nil(t, opened.Adoption, "the established project has no adoption result")
@@ -136,14 +136,11 @@ func TestBriefCorrectionReopens(t *testing.T) {
 	assertServiceError(t, err, "conflict")
 
 	proposal := &genhighbay.ProposeChangePayload{
-		ChangeID: id, Analysis: refundAnalysis("Track parcels."), OutcomesRevision: &brief.Outcomes.Revision,
+		ChangeID: id, Analysis: refundAnalysis("Track parcels."), OutcomesRevision: brief.Outcomes.Revision,
 	}
 	_, err = cp.ProposeChange(architect, proposal)
 	assertServiceError(t, err, "conflict")
-	proposal.OutcomesRevision = nil
-	_, err = cp.ProposeChange(architect, proposal)
-	assertServiceError(t, err, "conflict")
-	proposal.OutcomesRevision = &withdrawn.DecidedRevision
+	proposal.OutcomesRevision = withdrawn.DecidedRevision
 	_, err = cp.ProposeChange(architect, proposal)
 	require.NoError(t, err)
 	_, err = cp.submitBriefCorrection(person, id, briefCorrectionSubmission{
