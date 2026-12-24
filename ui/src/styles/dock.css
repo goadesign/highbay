@@ -111,13 +111,10 @@
   }
 
   /* The stage, its container queries and its centring use the width left
-     beside the panel; the top bar keeps the full window width. */
+     beside the panel (frame.css reserves it). */
   #highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden], [data-expanded="true"])) {
     --workspace-dock-w: var(--dock-side-width);
   }
-
-  #highbay-workspace-view { padding-inline-end: var(--workspace-dock-w); }
-  #highbay-workspace-view > .workspace-bar { margin-inline-end: calc(-1 * var(--workspace-dock-w)); }
 
   .ui-dock:is([data-state="open"], [data-state="closing"]):not([data-expanded="true"]) {
     position: fixed;

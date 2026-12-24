@@ -221,7 +221,7 @@ export function MergeReviewPane({
 
   return (
     <DetailPane place="side" title="Review changes" returnTo={selected === undefined ? "Validate" : "files"}
-      onClose={onClose} returnFocusTo={opener} bodyRef={body}
+      onClose={onClose} returnFocusTo={opener} bodyRef={body} sourcePositionKey={selected?.file}
       sub={review === undefined ? undefined : <>
         {earlier ? "Merge the last verified result into " : "Merge into "}
         <code>{review.destination.branch}</code> at <code>{review.destination.head_commit.slice(0, 8)}</code>

@@ -47,12 +47,6 @@
   align-items: start;
 }
 
-@media (901px <= width <= 1150px) {
-  .build-workspace:has(.startup-review [data-detail-pane]) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .build-sidebar {
   display: grid;
   gap: var(--s5);
@@ -517,7 +511,10 @@
   color: var(--faint);
 }
 
-@media (max-width: 860px) {
+/* The list and its detail sit side by side only while the detail keeps
+   280 px beside the 296 px list and its 24 px gap; a narrower stage, on a
+   phone or beside a docked pane, shows them one above the other. */
+@container build (width < 600px) {
   .build-workspace {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s4);

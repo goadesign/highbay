@@ -60,6 +60,8 @@ export function RepairFilePane({ file, source, dependencyUpdate = false, disable
     (omission === "non_text" && comparison?.change !== "modified");
   const versionName = deleted ? "starting version" : dependencyUpdate ? "source in the update" : "source in the fix";
   const openSourceLabel = omission === undefined ? "Open complete file" : `Check ${versionName}`;
+  const { repair_id, candidate_commit, path } = file.selected;
+  const sourcePositionKey = JSON.stringify([repair_id, candidate_commit, path, showingSource]);
 
   useLayoutEffect(() => {
     if (showingSource) {
@@ -78,9 +80,10 @@ export function RepairFilePane({ file, source, dependencyUpdate = false, disable
   }
 
   return (
-    <DetailPane place="side" title={displayFilePath(file.selected.path)}
+    <DetailPane place="side" title={displayFilePath(path)}
       returnTo={showingSource ? "file changes" : onBackToFiles !== undefined ? "files" : dependencyUpdate ? "update review" : "repair review"}
-      bodyRef={body} headingRef={heading} back={showingSource ? { onClick: onBackToComparison, ref: backButton } :
+      bodyRef={body} headingRef={heading} sourcePositionKey={sourcePositionKey}
+      back={showingSource ? { onClick: onBackToComparison, ref: backButton } :
         onBackToFiles === undefined ? undefined : { onClick: onBackToFiles, ref: backButton }} onClose={onClose}>
       {source !== undefined ? (
         <CheckedFileSourceContent read={source} disabled={disabled} focusOnRemoval={recoverFocus} onReopen={onReopen} onRetry={retryFile}
