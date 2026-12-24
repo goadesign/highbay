@@ -1,10 +1,8 @@
-// The owner's actions on one repository check in Discover: Confirm that the
-// commands of a check Highbay lost track of ended, Stop the running check,
-// Restart the stopped one, and the server's answer that stays readable after
-// such an action left the page.
+// The owner's actions on repository and Tester checks, and the server's
+// answer that stays readable after the corresponding control leaves the page.
 import { restartableCheck, stoppableCheck, type CheckAction, type RepositoryCheck } from "./domain/adoption";
 import type { Failure, Outcome } from "./transport";
-import type { WorkspaceAdoption } from "./types";
+import type { TesterCheckRecovery, WorkspaceAdoption } from "./types";
 import type { WorkspaceRequest } from "./workspace-route";
 
 // CheckActionsHost is what the actions need from the page: its requests, the
@@ -18,6 +16,8 @@ export interface CheckActionsHost {
   announceStatus: (text: string) => void;
   // getAdoption reads the loaded workspace's repository setup, if any.
   getAdoption: () => WorkspaceAdoption | undefined;
+  // getTesterCheckRecovery reads the pending confirmation for the Tester copy.
+  getTesterCheckRecovery: () => TesterCheckRecovery | undefined;
 }
 
 // TrackedCheckAction remembers the exact control after the request settles.
@@ -27,10 +27,16 @@ type TrackedCheckAction<Step> = CheckAction<Step> & {
   answerSeq?: number;
 };
 
-// changedCheckStatus announces that the check the page showed was confirmed,
-// stopped, restarted or replaced elsewhere first, or ended on its own, so
-// Discover now shows another step.
-export const changedCheckStatus = "This check changed. Discover shows its current state.";
+// CheckSubject identifies where the owner can find a check after it changes.
+export type CheckSubject = "repository" | "tester";
+
+// changedCheckStatus points the owner to the surface that owns the check
+// when the action shown by the page is no longer available.
+export function changedCheckStatus(subject: CheckSubject): string {
+  return subject === "tester"
+    ? "This test check changed. Check Project or Build for the current state."
+    : "This check changed. Discover shows its current state.";
+}
 
 // serverAnswerAfterChange reports whether a failed Confirm, Stop or Restart
 // whose action the refreshed workspace no longer offers carries the server's
@@ -116,8 +122,8 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
   // reconcile removes an inline reply when the check no longer offers the
   // exact action. An older or failed read can leave a completed action on
   // screen, so this is also where its server answer can become the notice.
-  function reconcile(adoption: WorkspaceAdoption | undefined) {
-    if (confirmation?.pending === null && confirmation.opID !== adoption?.unconfirmed_check?.op_id) {
+  function reconcile(adoption: WorkspaceAdoption | undefined, pendingChecks: readonly (string | undefined)[]) {
+    if (confirmation?.pending === null && !pendingChecks.includes(confirmation.opID)) {
       moveInlineAnswer(confirmation);
       confirmation = undefined;
     }
@@ -133,13 +139,21 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
     return confirmation?.opID === opID ? confirmation : undefined;
   }
 
+  // confirmationSubject binds a reply to the check whose resources it releases.
+  function confirmationSubject(opID: string): CheckSubject | undefined {
+    if (host.getAdoption()?.unconfirmed_check?.op_id === opID) return "repository";
+    if (host.getTesterCheckRecovery?.()?.op_id === opID) return "tester";
+    return undefined;
+  }
+
   // Confirm that the commands of the check Highbay lost track of ended. A
   // different check can be confirmed while this response is still on its way.
   // A refusal shows beside the check while the refreshed workspace still asks
   // to confirm it; once it does not, a declared conflict is announced as a
   // changed check, and any other server answer becomes the check notice.
   async function confirmCheckStopped(opID: string) {
-    if (!host.canAct() || host.getAdoption()?.unconfirmed_check?.op_id !== opID ||
+    const subject = confirmationSubject(opID);
+    if (!host.canAct() || subject === undefined ||
         confirmationFor(opID)?.pending === "confirm") return;
     // The guide's subject ends with this confirmation, so it closes first.
     closeCheckGuide(opID);
@@ -151,15 +165,18 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
     if (confirmation !== action) return;
     // The workspace follow may already have read the change. Otherwise read
     // the saved state before interpreting the reply, even after a refusal.
-    if (host.getAdoption()?.unconfirmed_check?.op_id === opID) await host.refresh();
+    if (confirmationSubject(opID) === subject) await host.refresh();
     if (confirmation !== action) return;
-    const current = host.getAdoption()?.unconfirmed_check?.op_id;
+    const current = subject === "tester"
+      ? host.getTesterCheckRecovery?.()?.op_id : host.getAdoption()?.unconfirmed_check?.op_id;
     confirmation = undefined;
     if (current === opID && !result.ok) confirmation = inlineRefusal(action, result, seq);
     else if (result.ok && (current === undefined || current === opID)) {
-      host.announceStatus("Highbay removed the check’s temporary files.");
+      host.announceStatus(subject === "tester"
+        ? "Commands confirmed stopped. The Tester can submit a fresh report."
+        : "Highbay removed the check’s temporary files.");
     } else if (serverAnswerAfterChange(result)) showNotice(seq, result.message);
-    else host.announceStatus(changedCheckStatus);
+    else host.announceStatus(changedCheckStatus(subject));
     host.render();
   }
 
@@ -199,7 +216,7 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
     if (result.ok) host.announceStatus(step === "stop" ? `Stopping the ${subject}.` : `Restarted the ${subject}.`);
     else if (offered?.opID === check.opID) checkChange = inlineRefusal(action, result, seq);
     else if (serverAnswerAfterChange(result)) showNotice(seq, result.message);
-    else host.announceStatus(changedCheckStatus);
+    else host.announceStatus(changedCheckStatus("repository"));
     host.render();
   }
 
@@ -227,6 +244,7 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
     reset,
     reconcile,
     confirmationFor,
+    confirmationSubject,
     confirmCheckStopped,
     stopCheck: (check: RepositoryCheck) => changeCheck("stop", check),
     restartCheck: (check: RepositoryCheck) => changeCheck("restart", check),

@@ -6686,8 +6686,8 @@ func ValidateEarlierRepositoryCheckTransport(body *EarlierRepositoryCheckTranspo
 		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
 	}
 	if body.Check != nil {
-		if !(*body.Check == "dependencies" || *body.Check == "baseline") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *body.Check, []any{"dependencies", "baseline"}))
+		if !(*body.Check == "dependencies" || *body.Check == "baseline" || *body.Check == "service_imports") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *body.Check, []any{"dependencies", "baseline", "service_imports"}))
 		}
 	}
 	if body.Commit != nil {
@@ -10342,8 +10342,8 @@ func ValidateUnconfirmedCheckTransport(body *UnconfirmedCheckTransport) (err err
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *body.OpID, "^[0-9a-f]{32}$"))
 	}
 	if body.Check != nil {
-		if !(*body.Check == "dependencies" || *body.Check == "baseline") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *body.Check, []any{"dependencies", "baseline"}))
+		if !(*body.Check == "dependencies" || *body.Check == "baseline" || *body.Check == "service_imports") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *body.Check, []any{"dependencies", "baseline", "service_imports"}))
 		}
 	}
 	if body.Commit != nil {
