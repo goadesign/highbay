@@ -114,6 +114,7 @@ func TestStudioBuildCombinesProjectAndDesignChecksums(t *testing.T) {
 // from committed slice proofs, pulls the queued second slice automatically, and
 // assembles highbay/build-<n>.
 func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
+	t.Parallel()
 
 	daemon := newFakeCheckGo(t)
 	var missingHostSum atomic.Bool
@@ -490,6 +491,7 @@ func TestStudioWorkerPlanUsesTheCurrentParallelLimit(t *testing.T) {
 //     DesignDeps-changing manifest edits;
 //   - PendingBaseGen startup crash recovery reconciles highbay/base-<n>-g<k+1>.
 func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
+	t.Parallel()
 
 	var tidyMutate func(workDir string)
 	daemon := newFakeCheckGo(t)

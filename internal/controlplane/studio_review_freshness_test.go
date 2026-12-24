@@ -259,6 +259,7 @@ func TestReopeningLegacyProposalRequiresAProvedReview(t *testing.T) {
 // TestChangedStudioExampleReachesBuildThroughReview exercises the owner-facing
 // refusal and the supported route to a revised, reviewed agreement.
 func TestChangedStudioExampleReachesBuildThroughReview(t *testing.T) {
+	t.Parallel()
 	repo, _, cp := newStudioBuildHarness(t)
 	guide, skeptic, user := asCaller(studioOwner, CallerGuide), asCaller(studioOwner, CallerSkeptic), asCaller(studioOwner, CallerUser)
 	readDraftForTest(t, cp)
