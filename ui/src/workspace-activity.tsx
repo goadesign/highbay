@@ -954,7 +954,10 @@ function describeOperation(
   }[kind];
   const running = kind === "repair_check" ? workspace.test_repair?.running_check
     : kind === "baseline" ? runningCheckFor(workspace.adoption, workspace.adoption?.baseline?.op_id) : undefined;
-  const detail = running === undefined ? operation : `${operation} · ${runningCheckStatus(running, disconnected)}`;
+  // A result Highbay retries to save belongs to a check whose helper returned,
+  // so the row says only that, never that the check still runs.
+  const detail = running === undefined ? operation : running.progress.type === "unsaved"
+    ? runningCheckStatus(running, disconnected) : `${operation} · ${runningCheckStatus(running, disconnected)}`;
   const tone = kind === "verification_passed" ? "done" : "working";
   return {
     runID,

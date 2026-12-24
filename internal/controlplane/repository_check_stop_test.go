@@ -452,21 +452,31 @@ func TestStopDecidesAgainstTheOutcomeInTheSameHold(t *testing.T) {
 // TestUnsavedCheckResultReportsItsRetry covers a check whose helper returned
 // a result Highbay could not save while the check keeps the slot: a baseline
 // verdict waiting for its files, and baseline tests or a dependency check
-// whose Go commands may still run. Discover shows that check as running with an
-// unsaved result, which names only the kind of failure and refreshes when it
-// changes, and Stop refuses it. The retry each one has saves the result, and
-// a save published without its flush shows the result and ends the retry.
+// whose Go commands may still run, each also after the owner's stop. Discover
+// shows that check as running, or stopping after the stop, with an unsaved
+// result, which names only the kind of failure and refreshes when it changes,
+// and Stop refuses it. The retry each one has saves the result, and a save
+// published without its flush shows the saved result, ends the retry and
+// leaves no Stop.
 func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		check   string
 		outcome string
+		// stopped has the owner stop the check before its result's save.
+		stopped bool
 		step    genhighbay.WorkspaceNextAction
 	}{
 		{name: "a verdict whose files remain", check: stoppedBaseline, outcome: "tests_failed", step: "retry_check_cleanup"},
 		{name: "unconfirmed tests", check: stoppedBaseline, outcome: "cleanup_failed", step: "confirm_check_stopped"},
 		{name: "an unconfirmed dependency check", check: stoppedDependencies, outcome: "cleanup_failed",
 			step: "confirm_check_stopped"},
+		{name: "stopped tests whose files remain", check: stoppedBaseline, outcome: "tests_failed", stopped: true,
+			step: "restart_check"},
+		{name: "unconfirmed tests the owner stopped", check: stoppedBaseline, outcome: "cleanup_failed", stopped: true,
+			step: "confirm_check_stopped"},
+		{name: "an unconfirmed dependency check the owner stopped", check: stoppedDependencies, outcome: "cleanup_failed",
+			stopped: true, step: "confirm_check_stopped"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newSavedDependencyCheck(t, testCheckHelper(t))
@@ -514,6 +524,24 @@ func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
 			stop := func() error {
 				return s.cp.StopRepositoryCheck(s.user, &genhighbay.StopRepositoryCheckPayload{OpID: op})
 			}
+			// shownState is the check's state on Discover: stopping after the
+			// owner's stop, otherwise running.
+			shownState := func(shown *genhighbay.WorkspaceAdoption) string {
+				if tc.check == stoppedBaseline {
+					return shown.Baseline.State
+				}
+				return shown.DependencyCheck.State
+			}
+			wantState := "running"
+			if tc.stopped {
+				// A stopping check reports no step, which the stop would
+				// contradict.
+				require.NoError(t, stop())
+				wantState = "stopping"
+				shown := view()
+				assert.Equal(t, wantState, shownState(shown))
+				assert.Nil(t, shown.RunningCheck, "the stopping check reports no step")
+			}
 
 			// A folder at the staging path refuses the save before its rename.
 			staging := filepath.Join(s.cp.cards.dir, adoptionStaging)
@@ -524,7 +552,8 @@ func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
 			require.False(t, savePublished(err))
 			assert.Equal(t, op, s.slot(), "the check keeps the slot for its result")
 			shown := view()
-			require.NotNil(t, shown.RunningCheck, "the check still reads as running")
+			assert.Equal(t, wantState, shownState(shown))
+			require.NotNil(t, shown.RunningCheck, "the check has no saved result yet")
 			assert.Equal(t, op, shown.RunningCheck.OpID)
 			unsaved, ok := shown.RunningCheck.Progress.AsUnsaved()
 			require.True(t, ok, "the check reports its unsaved result")
@@ -566,6 +595,17 @@ func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
 			assert.Nil(t, shown.RunningCheck, "a published save ends the retry")
 			assert.Equal(t, tc.step, shown.NextAction)
 			assertRefusalSays(t, stop(), "conflict", stopRefusal)
+			if tc.stopped && tc.check == stoppedBaseline {
+				// The owner's stop decides a result whose commands ended; one
+				// whose commands may still run waits for the owner instead.
+				saved, err := s.cp.cards.loadAdoption()
+				require.NoError(t, err)
+				want := genhighbay.BaselineFailureReason("stopped")
+				if tc.outcome == "cleanup_failed" {
+					want = "cleanup_failed"
+				}
+				assert.Equal(t, &want, saved.Baseline.FailureReason, "the saved result")
+			}
 		})
 	}
 }

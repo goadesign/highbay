@@ -5022,6 +5022,7 @@ type (
 		// What Highbay observes of the running baseline or design dependency check,
 		// named by its operation ID. Present when that check is shown as running,
 		// including while an earlier helper still holds it or while Highbay retries
+		// saving its result, and when the owner stopped it while Highbay retries
 		// saving its result.
 		RunningCheck *RunningRepositoryCheck
 		// Earlier failed baseline on the same commit when the owner starts a fresh

@@ -5683,7 +5683,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => /^(Test this commit|Run tests now)$/.test(b.textContent.trim()))?.click(), true`);
   try {
     const running = await until(tab,
-      `document.querySelector('.adoption-baseline')?.textContent.includes('These tests show which failures were already present before your change.')`);
+      `document.querySelector('.adoption-baseline')?.textContent.includes('Copying the committed module.')`);
     if (running.timed_out) {
       throw new Error("Standalone baseline check did not show running guidance");
     }

@@ -12154,14 +12154,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-block-start: 0;
     gap: var(--s1) var(--s5);
   }
-  .adoption-card[data-optional-tests] .adoption-baseline-head {
-    justify-content: start;
-  }
-  .adoption-card[data-optional-tests] .adoption-baseline-head > span {
-    color: var(--faint);
-    font-size: 12.5px;
-    font-weight: 500;
-  }
   .adoption-card[data-optional-tests] .adoption-actions > .ui-button {
     min-block-size: 44px;
   }
@@ -122389,6 +122381,10 @@ function runningCheckFor(adoption, opID) {
 let running = adoption?.running_check;
 return running?.op_id === opID ? running : void 0;
 }
+function unsavedCheckResult(adoption) {
+let check2 = adoption.next_action === "wait_for_baseline" ? adoption.baseline : adoption.next_action === "checking_design_dependencies" ? adoption.dependency_check : void 0, progress = runningCheckFor(adoption, check2?.op_id)?.progress;
+return progress?.type === "unsaved" ? progress.value : void 0;
+}
 function stoppableCheck(adoption) {
 switch (adoption?.next_action) {
 case "checking_design_dependencies": {
@@ -122429,7 +122425,7 @@ return progress.value.reason === "no_space" ? "".concat(retry, " The disk that h
 }
 }
 }
-var unobservedCheckDetail = "This server can\u2019t follow or stop it. Discover updates once the check\u2019s files are released.";
+var unobservedCheckDetail = "This server can\u2019t follow or stop it. Discover updates once the check\u2019s files are released.", unsavedResultLabel = "Result not saved";
 function restartableCheck(adoption) {
 return adoption?.next_action === "restart_check" ? checkoutStoppedCheck(adoption) : void 0;
 }
@@ -122490,6 +122486,7 @@ return "Incomplete repository scan";
 }
 }
 function adoptionReadinessBadge(adoption) {
+if (unsavedCheckResult(adoption) !== void 0) return { variant: "warning", label: unsavedResultLabel };
 switch (adoption.next_action) {
 case "resolve_findings":
 return { variant: "destructive", label: "Action needed" };
@@ -122541,7 +122538,7 @@ return "Waiting for cleanup";
 case "rerun_baseline":
 return "Needs fresh check";
 case "wait_for_baseline":
-return adoption.baseline?.state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
+return unsavedCheckResult(adoption) !== void 0 ? "Baseline test result not saved" : adoption.baseline?.state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
 case "wait_for_repository_check":
 return "Waiting for a repository check";
 case "restart_check":
@@ -122683,16 +122680,8 @@ detail: recovery.summary.text,
 stale: !1
 };
 switch (baseline.state) {
-case "running": {
-let running = runningCheckFor(adoption, baseline.op_id);
-return {
-badgeVariant: "accent",
-badgeLabel: "Running",
-heading: "Baseline tests",
-detail: running === void 0 ? "These tests show which failures were already present before your change." : runningCheckStatus(running),
-stale: !1
-};
-}
+case "running":
+return { badgeVariant: "accent", badgeLabel: "Running", heading: "Baseline tests", stale: !1 };
 case "stopping":
 return {
 badgeVariant: "accent",
@@ -125693,7 +125682,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "warning"
 case "stale":
 return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "outline", children: "No recent update" });
 default:
-return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "accent", children: "Running" });
+return running.progress.type === "unsaved" ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "warning", children: unsavedResultLabel }) : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "accent", children: "Running" });
 }
 }
 function RunningCheckNotice({ running, id, outdated, holds, label }) {
@@ -126034,10 +126023,7 @@ requestSaved ? "Your request is saved. " : null,
 "Rerun the tests locally. Commit your fix to test it here. ",
 continuesRequest ?? "Tests must pass before design can continue."
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)(import_jsx_runtime65.Fragment, { children: [
-optionalOpeningTest ? /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("div", { className: "adoption-baseline-head", children: [
-/* @__PURE__ */ (0, import_jsx_runtime65.jsx)("strong", { children: "Existing tests" }),
-/* @__PURE__ */ (0, import_jsx_runtime65.jsx)("span", { children: "Optional" })
-] }) : summary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("div", { className: "adoption-baseline-head", children: [
+optionalOpeningTest ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("div", { className: "adoption-baseline-head", children: /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("strong", { children: "Existing tests" }) }) : summary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("div", { className: "adoption-baseline-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("strong", { children: summary.heading }),
 currentRun ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(RunningCheckBadge, { running: runningCheck }) : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(Badge, { variant: summary.badgeVariant, children: summary.badgeLabel })
 ] }),
@@ -132905,7 +132891,7 @@ repair_check: isRunningOriginalTestProof(workspace.test_repair) ? "Checking the 
 build_setup: "Preparing the build",
 verification_running: "Checking the build",
 verification_passed: "Verification passed"
-}[kind], running = kind === "repair_check" ? workspace.test_repair?.running_check : kind === "baseline" ? runningCheckFor(workspace.adoption, workspace.adoption?.baseline?.op_id) : void 0, detail = running === void 0 ? operation : "".concat(operation, " \xB7 ").concat(runningCheckStatus(running, disconnected));
+}[kind], running = kind === "repair_check" ? workspace.test_repair?.running_check : kind === "baseline" ? runningCheckFor(workspace.adoption, workspace.adoption?.baseline?.op_id) : void 0, detail = running === void 0 ? operation : running.progress.type === "unsaved" ? runningCheckStatus(running, disconnected) : "".concat(operation, " \xB7 ").concat(runningCheckStatus(running, disconnected));
 return {
 runID,
 row: { title: "Highbay", detail, tone: kind === "verification_passed" ? "done" : "working", announcement: detail, action: open2 },

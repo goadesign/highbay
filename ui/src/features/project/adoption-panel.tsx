@@ -386,7 +386,7 @@ export function AdoptionPanel({
           ) : (
             <>
               {optionalOpeningTest ? <div className="adoption-baseline-head">
-                <strong>Existing tests</strong><span>Optional</span>
+                <strong>Existing tests</strong>
               </div> : summary === undefined ? null : (
                 <div className="adoption-baseline-head">
                   <strong>{summary.heading}</strong>

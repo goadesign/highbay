@@ -2258,11 +2258,18 @@ test("Discover views derive manual actions strictly from server brief.action and
     onOpenOutput: () => {},
     onRefresh: () => {},
   };
-  const runningSavedHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, runningSavedProps));
+  // The running baseline carries the step the server observed of it.
+  const runningSavedHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
+    ...runningSavedProps,
+    adoption: {
+      ...runningSavedProps.adoption,
+      running_check: { op_id: runningSavedProps.adoption.baseline.op_id, progress: { type: "preparing", value: { step: "source" } } },
+    },
+  }));
   assert.equal(runningSavedHtml.includes("No serving entry point found"), false, "already-scoped saved request must omit service notice");
   assert.equal(runningSavedHtml.includes("You can write and save your request"), false, "saved request running card must not tell the user to save it again");
   assert.equal(runningSavedHtml.includes("notify the Architect"), false, "saved request running card must stay factual even for standalone checks");
-  assert.match(runningSavedHtml, /These tests show which failures were already present before your change\./);
+  assert.match(runningSavedHtml, /Copying the committed module\./);
   assert.equal(runningSavedHtml.match(/\baaaaaaa\b/g)?.length, 1, "the repository heading already names the commit");
   assert.doesNotMatch(runningSavedHtml, /with your file and network access/);
 
@@ -2325,6 +2332,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick a package or add a service.", files: noFindingFiles }],
     },
     baseline: { op_id: "0123456789abcdef0123456789abcdef", commit: commitA, module_path: "example.com/orders", state: "running" },
+    running_check: { op_id: "0123456789abcdef0123456789abcdef", progress: { type: "preparing", value: { step: "source" } } },
     next_action: "wait_for_baseline",
   };
   const stageProps = {
@@ -2467,7 +2475,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     "WorkspaceStageBody must suppress the no-entrypoint notice when the open saved request already has a service");
   assert.equal(scopedStageHtml.includes("You can write and save your request"), false,
     "A running baseline should not tell the user to save the request again");
-  assert.match(scopedStageHtml, /These tests show which failures were already present before your change\./);
+  assert.match(scopedStageHtml, /Copying the committed module\./);
   assert.ok(scopedStageHtml.includes("cmd/orders"));
 
   const unscopedBlockedHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
@@ -2740,6 +2748,27 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     agents: { state: { agentMessageDrafts: new Map() } }, disconnected: true,
   }));
   assert.match(repairActivity, /Checking the original tests · Running tests: 3 packages finished, 1 failed, when last heard/);
+  // The baseline row says the check runs only while it does: a result Highbay
+  // retries to save, after the owner's stop too, is one sentence of its own.
+  const baselineOp = "5".repeat(32);
+  const baselineActivity = (state, progress) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    showAgents: true, stageAgents: [], working: new Set(),
+    observed: [{ subject: { type: "project", value: {} }, work: [{ actor: { type: "highbay", value: "baseline" } }] }],
+    workspace: {
+      designing: [], merged: [], waiting: [],
+      adoption: { baseline: { op_id: baselineOp, state }, running_check: { op_id: baselineOp, progress } },
+      team: { roles: [], recent_messages: [], channel: "#team" },
+    },
+    address: { kind: "project" }, changes: [], serviceTitles: new Map(),
+    agents: { state: { agentMessageDrafts: new Map() } }, disconnected: false,
+  }));
+  assert.match(baselineActivity("running", { type: "testing", value: { finished: 2, failed: 0 } }),
+    /Checking the repository · Running tests: 2 packages finished\./);
+  for (const state of ["running", "stopping"]) {
+    const saving = baselineActivity(state, { type: "unsaved", value: { reason: "storage" } });
+    assert.match(saving, /Highbay couldn’t save the check result\. It’s trying again\./, state);
+    assert.doesNotMatch(saving, /Checking the repository/, state);
+  }
 
   // One execution has one output action, including when its original coverage is incomplete.
   const unchangedCandidate = {
@@ -4826,18 +4855,22 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const stopAdoption = (next, fields) => ({
     ...checkedCommit.workspaceAdoption, baseline: undefined, next_action: next, ...fields,
   });
+  // As the server sends them: a running check carries what Highbay observes
+  // of it, and a stopping one only a result Highbay retries to save.
+  const observed = (state, progress) => state === "running" || (state === "stopping" && progress.type === "unsaved");
   const dependencyCheck = (state, progress = { type: "preparing", value: { step: "dependencies" } }) => ({
     dependency_check: { op_id: stopOp, commit: migrationCommit, state },
-    running_check: state === "running" ? { op_id: stopOp, progress } : undefined,
+    running_check: observed(state, progress) ? { op_id: stopOp, progress } : undefined,
   });
-  const testsCheck = (fields) => ({
+  const testsCheck = (fields, progress = { type: "preparing", value: { step: "source" } }) => ({
     baseline: { op_id: stopOp, commit: migrationCommit, module_path: checkedCommit.workspaceAdoption.repository.module_path,
       ...fields },
+    running_check: observed(fields.state, progress) ? { op_id: stopOp, progress } : undefined,
   });
   const stopHolds = (subject, pronoun) =>
     `If you stop ${subject}, design for every request saved on this commit waits until you restart ${pronoun}.`;
   const literal = (text) => new RegExp(text.replaceAll(".", "\\."));
-  const testsPurpose = "These tests show which failures were already present before your change.";
+  const testsStep = "Copying the committed module.";
   const dependencyPurpose = "Checking Go dependencies.";
   const unobservedDependency = stopAdoption("checking_design_dependencies", dependencyCheck("running", {
     type: "unobserved", value: {},
@@ -4856,26 +4889,36 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       hidden: />Stop dependency check<|>Restart dependency check</ },
     { name: "a dependency check whose result is unsaved",
       adoption: stopAdoption("checking_design_dependencies", dependencyCheck("running", unsaved("storage"))),
-      shown: [literal(unsavedRetry)],
-      hidden: />Stop dependency check<|>Restart dependency check<|If you stop|Started before|disk that holds|commands (have )?ended/ },
+      shown: [literal(unsavedRetry), />Result not saved</],
+      hidden: />Stop dependency check<|>Restart dependency check<|If you stop|Started before|disk that holds|commands (have )?ended|Checking design dependencies/ },
     { name: "tests whose result is unsaved on a full disk", adoption: stopAdoption("wait_for_baseline", {
       ...testsCheck({ state: "running" }), running_check: { op_id: stopOp, progress: unsaved("no_space") },
     }),
-      shown: [literal(`${unsavedRetry} The disk that holds the project is full: free some space.`)],
-      hidden: />Stop tests<|>Restart tests<|If you stop|Started before|commands (have )?ended/ },
+      shown: [literal(`${unsavedRetry} The disk that holds the project is full: free some space.`), />Result not saved</],
+      hidden: />Stop tests<|>Restart tests<|If you stop|Started before|commands (have )?ended|Checking baseline|>Running</ },
     { name: "a stopping dependency check", adoption: stopAdoption("checking_design_dependencies", dependencyCheck("stopping")),
       shown: [/Stopping dependency check/, /Design for requests saved on this commit waits until you restart the dependency check\./],
       hidden: /Stop dependency check<|Restart|Highbay is stopping/ },
+    // A stopping check whose result Highbay retries to save says only that:
+    // no stop label, no hold sentence, and no step or Stop.
+    { name: "a stopping dependency check whose result is unsaved",
+      adoption: stopAdoption("checking_design_dependencies", dependencyCheck("stopping", unsaved("storage"))),
+      shown: [literal(unsavedRetry), />Result not saved</],
+      hidden: /Stopping dependency check|waits until you restart|Checking design dependencies|>Stop dependency check<|>Restart dependency check<|Started before|commands (have )?ended/ },
     { name: "a stopped dependency check", adoption: stopAdoption("restart_check", dependencyCheck("stopped")),
       shown: [/Dependency check stopped/, /Design for requests saved on this commit waits until you restart the dependency check\./,
         />Restart dependency check</],
       hidden: /Retry dependency check|Test this commit|Stop dependency check<|Restart tests/ },
     { name: "running tests", adoption: stopAdoption("wait_for_baseline", testsCheck({ state: "running" })),
-      shown: [literal(`${testsPurpose} ${stopHolds("the tests", "them")}`), />Stop tests</],
+      shown: [literal(testsStep), literal(stopHolds("the tests", "them")), />Stop tests</],
       hidden: /Restart|Stop dependency check|View check/ },
     { name: "stopping tests", adoption: stopAdoption("wait_for_baseline", testsCheck({ state: "stopping" })),
       shown: [/Design for requests saved on this commit waits until you restart the tests\./],
       hidden: /Stop tests<|Restart|View check|Highbay is stopping/ },
+    { name: "stopping tests whose result is unsaved",
+      adoption: stopAdoption("wait_for_baseline", testsCheck({ state: "stopping" }, unsaved("no_space"))),
+      shown: [literal(`${unsavedRetry} The disk that holds the project is full: free some space.`), />Result not saved</],
+      hidden: /Stopping tests|>Stopping<|waits until you restart|Checking baseline|>Stop tests<|>Restart tests<|Started before|commands (have )?ended/ },
     { name: "stopped tests", adoption: stopAdoption("restart_check",
       testsCheck({ state: "interrupted", failure_reason: "stopped", message: "You stopped this baseline check." })),
       shown: [/Tests stopped/, /Design for requests saved on this commit waits until you restart the tests\./, />Restart tests</],
@@ -4977,9 +5020,11 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const dependencyWait = "Design for your request waits until you restart the dependency check.";
   for (const [name, adoption, state, sentences, action] of [
     ["running tests", stopAdoption("wait_for_baseline", testsCheck({ state: "running" })), "Running",
-      [testsPurpose, stopHolds("the tests", "them")], "Stop tests"],
+      [testsStep, stopHolds("the tests", "them")], "Stop tests"],
     ["stopping tests", stopAdoption("wait_for_baseline", testsCheck({ state: "stopping" })), "Stopping",
       [testsWait], undefined],
+    ["stopping tests whose result is unsaved", stopAdoption("wait_for_baseline", testsCheck({ state: "stopping" }, unsaved("storage"))),
+      "Result not saved", [unsavedRetry], undefined],
     ["stopped tests", stopAdoption("restart_check", testsCheck({ state: "interrupted", failure_reason: "stopped" })),
       "Tests stopped", [testsWait], "Restart tests"],
     ["a running dependency check", stopAdoption("checking_design_dependencies", dependencyCheck("running")),

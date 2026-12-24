@@ -3,13 +3,14 @@
 // reads as quiet, a late answer as late, and a lost connection as lost. Only
 // these parts subscribe to the contact, so its updates render nothing else.
 import React from "react";
-import { runningCheckStatus, unobservedCheckDetail } from "../../domain/adoption";
+import { runningCheckStatus, unobservedCheckDetail, unsavedResultLabel } from "../../domain/adoption";
 import type { RunningRepositoryCheck } from "../../types";
 import { Badge } from "../../ui";
 import { contactTime, useServerContact, type ServerContact } from "../../server-contact";
 
 // RunningCheckBadge labels the running check by the page's contact with
-// Highbay: Highbay can still be running it after contact is lost.
+// Highbay: Highbay can still be running it after contact is lost. A check
+// whose result Highbay retries to save is labeled for that, not as running.
 export function RunningCheckBadge({ running }: { running: RunningRepositoryCheck }) {
   switch (checkContact(useServerContact(), running)?.state) {
     case "reconnecting":
@@ -17,7 +18,9 @@ export function RunningCheckBadge({ running }: { running: RunningRepositoryCheck
     case "stale":
       return <Badge variant="outline">No recent update</Badge>;
     default:
-      return <Badge variant="accent">Running</Badge>;
+      return running.progress.type === "unsaved"
+        ? <Badge variant="warning">{unsavedResultLabel}</Badge>
+        : <Badge variant="accent">Running</Badge>;
   }
 }
 

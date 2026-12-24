@@ -1,7 +1,7 @@
 // Pure presentation helpers for first-use existing-repository Discover state.
 import type {
   BaselineCheck, BaselineTestFailure, BaselineTestFailurePage, BaselineTestSource, BriefDelivery, RepositoryFinding, RepositoryInspection, RepositoryMigration,
-  RunningRepositoryCheck, ServiceImportReview, TestRepair, WorkspaceAdoption, WorkspaceChange,
+  RunningRepositoryCheck, ServiceImportReview, TestRepair, UnsavedRepositoryCheck, WorkspaceAdoption, WorkspaceChange,
 } from "../types";
 import { migrationRowLabel } from "./migration";
 import type { CheckLogSection } from "./check-log";
@@ -340,6 +340,17 @@ export function runningCheckFor(adoption: WorkspaceAdoption | undefined, opID: s
   return running?.op_id === opID ? running : undefined;
 }
 
+// unsavedCheckResult returns why Highbay couldn't save the result of the
+// check the workspace waits for, while it retries the save. That check's
+// helper returned, so no view says it still runs, and only its saved result
+// says whether its Go commands ended.
+function unsavedCheckResult(adoption: WorkspaceAdoption): UnsavedRepositoryCheck | undefined {
+  const check = adoption.next_action === "wait_for_baseline" ? adoption.baseline
+    : adoption.next_action === "checking_design_dependencies" ? adoption.dependency_check : undefined;
+  const progress = runningCheckFor(adoption, check?.op_id)?.progress;
+  return progress?.type === "unsaved" ? progress.value : undefined;
+}
+
 // stoppableCheck returns the check the owner can stop now, while Highbay
 // still runs it. Every view that offers Stop asks this function, so the button
 // appears only beside the running check and never outlives the server's stop
@@ -402,6 +413,10 @@ export function runningCheckStatus({ progress }: RunningRepositoryCheck, lastHea
 // unobservedCheckDetail explains a running check no runner of this server
 // follows, which Stop cannot reach.
 export const unobservedCheckDetail = "This server can’t follow or stop it. Discover updates once the check’s files are released.";
+
+// unsavedResultLabel names a check whose result Highbay retries to save, on
+// the setup badge and on the check's own badge alike.
+export const unsavedResultLabel = "Result not saved";
 
 // restartableCheck returns the check the owner stopped on the checked-out
 // commit, which only its restart starts again.
@@ -499,6 +514,7 @@ export function repositoryClassLabel(cls: RepositoryInspection["class"]): string
 
 // adoptionReadinessBadge summarizes the overall setup state for the card header.
 export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: AdoptionBadgeVariant; label: string } {
+  if (unsavedCheckResult(adoption) !== undefined) return { variant: "warning", label: unsavedResultLabel };
   switch (adoption.next_action) {
     case "resolve_findings":
       return { variant: "destructive", label: "Action needed" };
@@ -555,7 +571,8 @@ export function repositorySetupHeading(adoption: WorkspaceAdoption | undefined):
     case "retry_check_cleanup": return "Waiting for cleanup";
     case "rerun_baseline": return "Needs fresh check";
     case "wait_for_baseline":
-      return adoption.baseline?.state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
+      return unsavedCheckResult(adoption) !== undefined ? "Baseline test result not saved"
+        : adoption.baseline?.state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
     case "wait_for_repository_check": return "Waiting for a repository check";
     case "restart_check":
       return restartableCheck(adoption)?.check === "dependencies" ? "Dependency check stopped" : "Baseline tests stopped";
@@ -770,18 +787,10 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
     };
   }
   switch (baseline.state) {
-    case "running": {
-      const running = runningCheckFor(adoption, baseline.op_id);
-      return {
-        badgeVariant: "accent",
-        badgeLabel: "Running",
-        heading: "Baseline tests",
-        detail: running === undefined
-          ? "These tests show which failures were already present before your change."
-          : runningCheckStatus(running),
-        stale: false,
-      };
-    }
+    case "running":
+      // Its running_check, which the server attaches to every running
+      // baseline, supplies the card's words.
+      return { badgeVariant: "accent", badgeLabel: "Running", heading: "Baseline tests", stale: false };
     case "stopping":
       return {
         badgeVariant: "accent",

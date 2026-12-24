@@ -377,6 +377,20 @@ func (c *ControlPlane) runningCheckProgress(opID string) genhighbay.RepositoryCh
 	return genhighbay.NewRepositoryCheckProgressUnobserved(&genhighbay.UnobservedRepositoryCheck{})
 }
 
+// stoppingCheckProgress is what the workspace reports of opID, a check the
+// owner stopped that keeps the slot until its result is saved: only that
+// Highbay retries saving that result, and nil otherwise. Its last step would
+// contradict the stop. The caller holds mu.
+func (c *ControlPlane) stoppingCheckProgress(opID string) *genhighbay.RunningRepositoryCheck {
+	observed := c.runningCheck.Load()
+	if observed == nil || observed.opID != opID || observed.unsaved == nil {
+		return nil
+	}
+	return &genhighbay.RunningRepositoryCheck{
+		OpID: opID, Progress: genhighbay.NewRepositoryCheckProgressUnsaved(observed.unsaved),
+	}
+}
+
 // checkSaveFailure names what kept a save of a check's result from
 // succeeding: a full disk or quota, which freeing space fixes, or any other
 // storage failure.

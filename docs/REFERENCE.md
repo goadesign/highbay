@@ -2514,7 +2514,8 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 `test_repair`, `migration`, and `current_design_source`.
 
 While a baseline or design dependency check runs, `adoption.running_check` names its `op_id` and
-what Highbay observed of it in `progress`:
+what Highbay observed of it in `progress`. A check the owner stopped, shown
+as `stopping`, carries it only while its progress is `unsaved`:
 
 - `preparing`, with `step` `source` while Highbay copies the committed
   module and `modules` while Go downloads its modules. A design dependency
@@ -2534,7 +2535,8 @@ what Highbay observed of it in `progress`:
 Highbay keeps this progress in memory and never saves it. A change in it
 changes the workspace version, so an open
 [`wait_for_changes`](#wait_for_changes) returns. The field is absent once
-the check stops reporting as running.
+the check stops reporting as running, except for a stopped check's
+`unsaved` result.
 
 While this server checks a Test Repair, `test_repair.running_check` follows
 the candidate's operation, then the original tests' operation if they need

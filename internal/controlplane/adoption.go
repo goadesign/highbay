@@ -483,6 +483,7 @@ func (c *ControlPlane) designReadiness(
 		state.NextAction = "restart_check"
 		if entry.OpID == active {
 			check.State, state.NextAction = "stopping", "checking_design_dependencies"
+			state.RunningCheck = c.stoppingCheckProgress(entry.OpID)
 		}
 		state.DependencyCheck = check
 		return state
@@ -712,10 +713,13 @@ func (c *ControlPlane) workspaceAdoption(
 	}
 	// A baseline shown as running holds the slot: any other saved running
 	// check was replaced above by its interrupted or stopping form.
-	if baseline != nil && baseline.State == "running" && baseline.OpID == active {
+	switch {
+	case baseline != nil && baseline.State == "running" && baseline.OpID == active:
 		state.RunningCheck = &genhighbay.RunningRepositoryCheck{
 			OpID: baseline.OpID, Progress: c.runningCheckProgress(baseline.OpID),
 		}
+	case baseline != nil && baseline.State == "stopping":
+		state.RunningCheck = c.stoppingCheckProgress(baseline.OpID)
 	}
 	if saved.PreviousBaseline != nil && c.sameAdoptionWorkspace(saved.BaselineTarget, target) {
 		state.PreviousBaseline = saved.PreviousBaseline
