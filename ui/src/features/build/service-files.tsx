@@ -251,7 +251,8 @@ export function ServiceFilesPane({
           <LinkButton variant="text" disabled={busy} onClick={refresh}>Refresh</LinkButton>
         </>}
       </>}
-      headingRef={heading} bodyRef={body} back={showingFile ? { onClick: backToFiles, ref: back } : undefined}
+      headingRef={heading} bodyRef={body} sourcePositionKey={selected}
+      back={showingFile ? { onClick: backToFiles, ref: back } : undefined}
       returnFocusTo={returnFocusTo} onClose={onClose}>
       {showingFile ? null : earlierNote}
       {missingPath === undefined ? null : (

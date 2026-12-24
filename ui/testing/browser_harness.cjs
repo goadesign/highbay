@@ -2391,15 +2391,34 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await wait(`${currentText} === '@@ -1 +1 @@\\n-7\\n+8\\n'`,
     "The checked file did not show its saved comparison");
   await captureBriefScreens(tab, input.capture_directory, "build-checked-file-diff");
+  const rateTable = "RATE-LINE  zone 7   cents 988   tracked shipment\n".repeat(169);
   for (const [name, text] of [["Before", "7\n"], ["After", "8\n"]]) {
     await setViewport(tab, 1440, 900);
     const version = `${tabs}.find(tab => tab.textContent.trim() === ${JSON.stringify(name)})`;
     await evaluate(tab, `(${version}).focus()`);
     await pressEnter(tab);
     await wait(`(${version})?.getAttribute("aria-selected") === "true" &&
-      ${currentText} === ${JSON.stringify(text)}`, "The checked file did not show its saved " + name + " contents");
+      ${currentText} === ${JSON.stringify(text + rateTable)}`, "The checked file did not show its saved " + name + " contents");
     await captureBriefScreens(tab, input.capture_directory, "build-checked-file-" + name.toLowerCase());
   }
+  await setViewport(tab, 824, 900);
+  const checkedLine = `document.querySelector('.dp [role="tabpanel"]:not([hidden]) [data-line="87"]')`;
+  await evaluate(tab, `(() => {
+    const line = ${checkedLine};
+    const pane = line.closest('.dp-body');
+    pane.scrollTop += line.getBoundingClientRect().top - pane.getBoundingClientRect().top - 35;
+  })()`);
+  const checkedLineVisible = `(() => {
+    const line = ${checkedLine};
+    const bounds = line.getBoundingClientRect();
+    const pane = line.closest('.dp-body').getBoundingClientRect();
+    return bounds.top >= pane.top && bounds.bottom <= pane.bottom &&
+      document.activeElement === ${tabs}.find(tab => tab.textContent.trim() === 'After');
+  })()`;
+  await wait(checkedLineVisible, "The checked file did not start at line 87 with After focused");
+  await evaluate(tab, `new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))`);
+  await setViewport(tab, 823, 900);
+  await wait(checkedLineVisible, "Resizing the checked file hid line 87 or moved focus away from After");
   const reads = checkedReads().slice(beforeCheck).map(request => new URL(request.url));
   if (reads.length !== 2 || reads[1].searchParams.get("commit") !== input.checked_copy_commit) {
     throw new Error("Build did not request the selected file from the exact checked commit");

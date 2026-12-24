@@ -1,21 +1,14 @@
 // Render one continuous log while skipping the layout of offscreen sections.
 import React, { useLayoutEffect, useRef, useState } from "react";
 import type { CheckLogMatch, CheckLogSection } from "../domain/check-log";
+import { readingScrollInputs, readingScrollKeys, restoreTextPlace, textAtPoint, type TextPlace } from "./pane-text-reading";
 
 // Reserve half of Chromium's measured 33.55M CSS-pixel range for visible
 // wrapped text, the pane around it, and scroll anchoring adjustments.
 const scrollHeightBudget = 16_000_000;
 
-// These inputs let the reader take over while the viewport is reflowing.
-const scrollKeys = new Set([" ", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]);
-const scrollInputs = ["wheel", "touchmove", "pointerdown", "keydown"];
-
 // LogPlace holds one still-laid-out section and a single text fragment in it.
-type LogPlace = {
-  section: HTMLElement;
-  line: Range;
-  inset: number;
-} | {
+type LogPlace = (TextPlace & { section: HTMLElement }) | {
   section: HTMLElement;
   end: true;
 };
@@ -102,7 +95,7 @@ export function CheckLogText({ pages, match, matchLength, matchRequest, outputRe
     };
     const userScroll = (event: Event) => {
       if (event instanceof KeyboardEvent &&
-          ((event.target !== log && event.target !== pane) || !scrollKeys.has(event.key))) return;
+          ((event.target !== log && event.target !== pane) || !readingScrollKeys.has(event.key))) return;
       if (event instanceof PointerEvent && event.target !== pane) return;
       endRequested.current = false;
       if (sameSize()) return;
@@ -117,12 +110,12 @@ export function CheckLogText({ pages, match, matchLength, matchRequest, outputRe
     rememberAfterLayout.current = remember;
     pane.addEventListener("scroll", remember, { passive: true });
     log.addEventListener("contentvisibilityautostatechange", sectionShown, true);
-    for (const input of scrollInputs) pane.addEventListener(input, userScroll, { capture: true, passive: true });
+    for (const input of readingScrollInputs) pane.addEventListener(input, userScroll, { capture: true, passive: true });
     return () => {
       rememberAfterLayout.current = undefined;
       pane.removeEventListener("scroll", remember);
       log.removeEventListener("contentvisibilityautostatechange", sectionShown, true);
-      for (const input of scrollInputs) pane.removeEventListener(input, userScroll, true);
+      for (const input of readingScrollInputs) pane.removeEventListener(input, userScroll, true);
     };
   }, [size, pages, match, matchRequest, outputRef, searchBar, readingFullLog]);
 
@@ -215,21 +208,11 @@ function readLogPlace(
   const bounds = log.getBoundingClientRect();
   const x = bounds.left + parseFloat(getComputedStyle(log).paddingLeft) + 1;
   const y = Math.max(bounds.top, top) + 5;
-  if (y >= viewport.bottom) return null;
-  const caret = document.caretPositionFromPoint?.(x, y);
-  const legacyCaret = document.caretPositionFromPoint === undefined ? document.caretRangeFromPoint?.(x, y) : null;
-  const node = caret?.offsetNode ?? legacyCaret?.startContainer;
-  const caretOffset = caret?.offset ?? legacyCaret?.startOffset;
-  if (!(node instanceof Text) || caretOffset === undefined || node.length === 0) return null;
-  const section = node.parentElement?.closest("pre");
+  const place = textAtPoint(x, y, top, viewport.bottom);
+  if (place === null) return null;
+  const section = place.line.startContainer.parentElement?.closest("pre");
   if (section == null || !log.contains(section)) return null;
-  const line = document.createRange();
-  const offset = Math.min(caretOffset, node.length - 1);
-  line.setStart(node, offset);
-  line.setEnd(node, offset + 1);
-  const text = line.getBoundingClientRect();
-  if (text.bottom <= top || text.top >= viewport.bottom) return null;
-  return { section, line, inset: text.top - top };
+  return { section, ...place };
 }
 
 // restoreLogPlace shifts only the reading region, using the single section
@@ -243,9 +226,7 @@ function restoreLogPlace(place: LogPlace, pane: HTMLElement, search: HTMLDivElem
   if (place.line.collapsed || !place.section.contains(place.line.commonAncestorContainer)) return;
   const viewport = pane.getBoundingClientRect();
   const top = logVisibleTop(viewport, search);
-  const line = place.line.getBoundingClientRect();
-  const inset = Math.min(place.inset, viewport.bottom - top - line.height);
-  pane.scrollTop += line.top - top - inset;
+  restoreTextPlace(place, pane, top, viewport.bottom);
 }
 
 // logVisibleTop excludes the sticky Find bar from the log's reading area.

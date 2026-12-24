@@ -59,7 +59,8 @@ export function RepairFilePane({ file, source, disabled, onClose, onReopen,
 
   return (
     <DetailPane place="side" title={displayFilePath(file.selected.path)} returnTo={showingSource ? "file changes" : "repair review"}
-      bodyRef={body} back={showingSource ? { onClick: onBackToComparison, ref: backButton } : undefined} onClose={onClose}>
+      bodyRef={body} sourcePositionKey={`${showingSource ? "source" : "comparison"}:${file.selected.path}`}
+      back={showingSource ? { onClick: onBackToComparison, ref: backButton } : undefined} onClose={onClose}>
       {source !== undefined ? (
         <CheckedFileSourceContent read={source} disabled={disabled} onReopen={onReopen} onOpenSavedDiff={onOpenSavedDiff}
           commit={deleted ? comparison?.base_commit : comparison?.candidate_commit}

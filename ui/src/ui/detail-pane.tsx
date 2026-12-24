@@ -28,6 +28,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { restoreDialogReturnFocus } from "./dialog";
 import { Icon } from "./icon";
+import { preservePaneSource } from "./pane-text-reading";
 import { Button } from "./primitives";
 import { closeDetailSlot, openDetailSlot, retitleDetailSlot } from "./right-slot";
 
@@ -66,6 +67,8 @@ const narrowestStage = 320;
 //     navigation removes the control that previously held focus.
 //   - bodyRef: lets a host preserve the pane body's reading position when
 //     it swaps between related views inside the same pane.
+//   - sourcePositionKey: keeps the reading position through a resize while
+//     this source or comparison is open. Changing it starts a new reading place.
 //   - readingFooter: gives long evidence a persistent navigation bar. On
 //     the root view, leading holds the route to related evidence, if any.
 //     A nested view uses Back in that position instead.
@@ -81,6 +84,7 @@ export interface DetailPaneProps {
   back?: { onClick: () => void; ref: React.Ref<HTMLButtonElement> };
   headingRef?: React.RefObject<HTMLHeadingElement | null>;
   bodyRef?: React.Ref<HTMLDivElement>;
+  sourcePositionKey?: string;
   readingFooter?: { leading?: React.ReactNode };
   children: React.ReactNode;
 }
@@ -91,7 +95,7 @@ export interface DetailPaneProps {
 // from the rail's left edge to the window's right edge and bottom.
 export function DetailPane({
   place, title, returnTo, sub, onExpand, onCollapse, onClose, returnFocusTo, back,
-  headingRef: hostHeading, bodyRef, readingFooter, children,
+  headingRef: hostHeading, bodyRef, sourcePositionKey, readingFooter, children,
 }: DetailPaneProps) {
   const asideRef = useRef<HTMLElement | null>(null);
   const ownHeading = useRef<HTMLHeadingElement | null>(null);
@@ -112,6 +116,12 @@ export function DetailPane({
   // focus leaving it just as it does for the other header controls.
   const expand = coversStage ? undefined : onExpand;
   const collapse = place === "sheet" && !sideFits ? undefined : onCollapse;
+
+  useLayoutEffect(() => {
+    if (sourcePositionKey === undefined || typeof ResizeObserver === "undefined") return;
+    const body = asideRef.current?.querySelector<HTMLElement>(":scope > .dp-body");
+    if (body != null) return preservePaneSource(body);
+  }, [sourcePositionKey]);
 
   // Record the opener before a side or overlay pane takes the right slot,
   // which can hide the Agents panel the opener sits in. Closing gives the

@@ -94084,6 +94084,45 @@ step.key
 }
 
 var import_react25 = __toESM(require_react());
+
+var readingScrollKeys = /* @__PURE__ */ new Set([" ", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]), readingScrollInputs = ["wheel", "touchmove", "pointerdown", "keydown"];
+function textAtPoint(x2, y2, top, bottom) {
+if (y2 >= bottom) return null;
+let caret = document.caretPositionFromPoint?.(x2, y2), legacyCaret = document.caretPositionFromPoint === void 0 ? document.caretRangeFromPoint?.(x2, y2) : null, node2 = caret?.offsetNode ?? legacyCaret?.startContainer, caretOffset = caret?.offset ?? legacyCaret?.startOffset;
+if (!(node2 instanceof Text) || caretOffset === void 0 || node2.length === 0) return null;
+let line = document.createRange(), offset4 = Math.min(caretOffset, node2.length - 1);
+line.setStart(node2, offset4), line.setEnd(node2, offset4 + 1);
+let text = line.getBoundingClientRect();
+return text.bottom <= top || text.top >= bottom ? null : { line, inset: text.top - top };
+}
+function restoreTextPlace(place, pane, top, bottom) {
+let line = place.line.getBoundingClientRect(), inset = Math.min(place.inset, bottom - top - line.height);
+pane.scrollTop += line.top - top - inset;
+}
+function preservePaneSource(pane) {
+let reading = null, sameSize = (place) => place.width === place.source.clientWidth && place.height === pane.clientHeight, sourceContains = (place) => pane.contains(place.source) && place.source.clientWidth > 0 && !place.line.collapsed && place.source.contains(place.line.commonAncestorContainer), remember = () => {
+if (reading !== null && sourceContains(reading) && !sameSize(reading) || (reading = null, pane.scrollTop <= 0)) return;
+let viewport = pane.getBoundingClientRect(), x2 = viewport.left + pane.clientWidth / 2, place = textAtPoint(x2, viewport.top + 5, viewport.top, viewport.bottom);
+if (place === null) return;
+let source = place.line.startContainer.parentElement?.closest("pre.source-code");
+!(source instanceof HTMLElement) || !pane.contains(source) || (reading = { ...place, source, width: source.clientWidth, height: pane.clientHeight });
+}, resized = () => {
+if (reading !== null && sourceContains(reading) && !sameSize(reading)) {
+let { top, bottom } = pane.getBoundingClientRect();
+restoreTextPlace(reading, pane, top, bottom), reading = null;
+}
+remember();
+}, userScroll = (event) => {
+event instanceof KeyboardEvent && (!readingScrollKeys.has(event.key) || !(event.target === pane || event.target instanceof Element && event.target.closest("pre.source-code") !== null)) || event instanceof PointerEvent && event.target !== pane || reading !== null && !sameSize(reading) && (reading = null);
+}, observer = new ResizeObserver(resized);
+observer.observe(pane), pane.addEventListener("scroll", remember, { passive: !0 });
+for (let input2 of readingScrollInputs) pane.addEventListener(input2, userScroll, { capture: !0, passive: !0 });
+return remember(), () => {
+observer.disconnect(), pane.removeEventListener("scroll", remember);
+for (let input2 of readingScrollInputs) pane.removeEventListener(input2, userScroll, !0);
+};
+}
+
 var import_jsx_runtime45 = __toESM(require_jsx_runtime()), narrowestStage = 320;
 function DetailPane({
 place,
@@ -94097,6 +94136,7 @@ returnFocusTo,
 back,
 headingRef: hostHeading,
 bodyRef,
+sourcePositionKey,
 readingFooter,
 children
 }) {
@@ -94104,6 +94144,10 @@ let asideRef = (0, import_react25.useRef)(null), ownHeading = (0, import_react25
 onCloseRef.current = onClose;
 let slotRef = (0, import_react25.useRef)(null), remainingHeading = (0, import_react25.useRef)(void 0), headingID2 = "dp-h-" + import_react25.default.useId().replace(/[^a-zA-Z0-9]/g, ""), sharesRightSlot = place === "side" || place === "overlay", sideFits = (0, import_react25.useSyncExternalStore)(subscribeToUsableWidth, sideFitsBesideStage, () => !0), shown2 = place === "side" && !sideFits ? "sheet" : place, expand = shown2 !== place ? void 0 : onExpand, collapse = place === "sheet" && !sideFits ? void 0 : onCollapse;
 return (0, import_react25.useLayoutEffect)(() => {
+if (sourcePositionKey === void 0 || typeof ResizeObserver > "u") return;
+let body = asideRef.current?.querySelector(":scope > .dp-body");
+if (body != null) return preservePaneSource(body);
+}, [sourcePositionKey]), (0, import_react25.useLayoutEffect)(() => {
 let aside = asideRef.current, active = document.activeElement;
 openerRef.current = returnFocusTo ?? (active instanceof HTMLElement && aside !== null && !aside.contains(active) ? active : null);
 }, []), (0, import_react25.useLayoutEffect)(() => {
@@ -94505,7 +94549,8 @@ function parentPath(name = "") {
 return name.slice(0, name.lastIndexOf("/") + 1);
 }
 
-var import_react27 = __toESM(require_react()), import_jsx_runtime49 = __toESM(require_jsx_runtime()), scrollHeightBudget = 16e6, scrollKeys = /* @__PURE__ */ new Set([" ", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]), scrollInputs = ["wheel", "touchmove", "pointerdown", "keydown"];
+var import_react27 = __toESM(require_react());
+var import_jsx_runtime49 = __toESM(require_jsx_runtime()), scrollHeightBudget = 16e6;
 function CheckLogText({ pages, match, matchLength, matchRequest, outputRef, searchBar, readingFullLog }) {
 let [size4, setSize2] = (0, import_react27.useState)({ width: 0, height: 0 }), columns = size4.width === 0 ? 24 : Math.max(1, Math.floor((size4.width - 24) / 32)), highlight = (0, import_react27.useRef)(null), revealed = (0, import_react27.useRef)(void 0), reading = (0, import_react27.useRef)(void 0), rememberAfterLayout = (0, import_react27.useRef)(void 0), endRequested = (0, import_react27.useRef)(!1);
 (0, import_react27.useLayoutEffect)(() => {
@@ -94537,15 +94582,15 @@ if (!sameSize()) return;
 let place = readLogPlace(log, pane, searchBar.current, highlight.current);
 reading.current?.place?.section !== place?.section && (reading.current?.place?.section.removeAttribute("data-log-reading"), place?.section.setAttribute("data-log-reading", "")), reading.current = { size: size4, place };
 }, userScroll = (event) => {
-event instanceof KeyboardEvent && (event.target !== log && event.target !== pane || !scrollKeys.has(event.key)) || event instanceof PointerEvent && event.target !== pane || (endRequested.current = !1, !sameSize() && (reading.current?.place?.section.removeAttribute("data-log-reading"), reading.current = void 0));
+event instanceof KeyboardEvent && (event.target !== log && event.target !== pane || !readingScrollKeys.has(event.key)) || event instanceof PointerEvent && event.target !== pane || (endRequested.current = !1, !sameSize() && (reading.current?.place?.section.removeAttribute("data-log-reading"), reading.current = void 0));
 }, sectionShown = (event) => {
 "skipped" in event && event.skipped === !1 && remember();
 };
 remember(), rememberAfterLayout.current = remember, pane.addEventListener("scroll", remember, { passive: !0 }), log.addEventListener("contentvisibilityautostatechange", sectionShown, !0);
-for (let input2 of scrollInputs) pane.addEventListener(input2, userScroll, { capture: !0, passive: !0 });
+for (let input2 of readingScrollInputs) pane.addEventListener(input2, userScroll, { capture: !0, passive: !0 });
 return () => {
 rememberAfterLayout.current = void 0, pane.removeEventListener("scroll", remember), log.removeEventListener("contentvisibilityautostatechange", sectionShown, !0);
-for (let input2 of scrollInputs) pane.removeEventListener(input2, userScroll, !0);
+for (let input2 of readingScrollInputs) pane.removeEventListener(input2, userScroll, !0);
 };
 }, [size4, pages, match, matchRequest, outputRef, searchBar, readingFullLog]);
 let estimates = pages.map(({ text, lines }) => (lines + Math.ceil(text.length / columns)) * 19), windowed = estimates.reduce((sum, size5) => sum + size5, 0) > scrollHeightBudget, heightBudgetPerSection = Math.floor(scrollHeightBudget / pages.length);
@@ -94617,23 +94662,17 @@ let section3 = match.closest("pre"), sectionBounds = section3?.getBoundingClient
 if (section3 !== null && sectionBounds !== void 0 && sectionBounds.top < viewport.bottom && sectionBounds.bottom > top) {
 let bounds2 = match.getBoundingClientRect();
 if (bounds2.top >= top && bounds2.bottom <= viewport.bottom) {
-let line2 = document.createRange();
-return line2.selectNodeContents(match), { section: section3, line: line2, inset: bounds2.top - top };
+let line = document.createRange();
+return line.selectNodeContents(match), { section: section3, line, inset: bounds2.top - top };
 }
 }
 }
 if (pane.scrollHeight - pane.clientHeight - pane.scrollTop <= 1 && log.lastElementChild instanceof HTMLElement)
 return { section: log.lastElementChild, end: !0 };
-let bounds = log.getBoundingClientRect(), x2 = bounds.left + parseFloat(getComputedStyle(log).paddingLeft) + 1, y2 = Math.max(bounds.top, top) + 5;
-if (y2 >= viewport.bottom) return null;
-let caret = document.caretPositionFromPoint?.(x2, y2), legacyCaret = document.caretPositionFromPoint === void 0 ? document.caretRangeFromPoint?.(x2, y2) : null, node2 = caret?.offsetNode ?? legacyCaret?.startContainer, caretOffset = caret?.offset ?? legacyCaret?.startOffset;
-if (!(node2 instanceof Text) || caretOffset === void 0 || node2.length === 0) return null;
-let section2 = node2.parentElement?.closest("pre");
-if (section2 == null || !log.contains(section2)) return null;
-let line = document.createRange(), offset4 = Math.min(caretOffset, node2.length - 1);
-line.setStart(node2, offset4), line.setEnd(node2, offset4 + 1);
-let text = line.getBoundingClientRect();
-return text.bottom <= top || text.top >= viewport.bottom ? null : { section: section2, line, inset: text.top - top };
+let bounds = log.getBoundingClientRect(), x2 = bounds.left + parseFloat(getComputedStyle(log).paddingLeft) + 1, y2 = Math.max(bounds.top, top) + 5, place = textAtPoint(x2, y2, top, viewport.bottom);
+if (place === null) return null;
+let section2 = place.line.startContainer.parentElement?.closest("pre");
+return section2 == null || !log.contains(section2) ? null : { section: section2, ...place };
 }
 function restoreLogPlace(place, pane, search) {
 if (!place.section.isConnected) return;
@@ -94642,8 +94681,8 @@ pane.scrollTop = pane.scrollHeight;
 return;
 }
 if (place.line.collapsed || !place.section.contains(place.line.commonAncestorContainer)) return;
-let viewport = pane.getBoundingClientRect(), top = logVisibleTop(viewport, search), line = place.line.getBoundingClientRect(), inset = Math.min(place.inset, viewport.bottom - top - line.height);
-pane.scrollTop += line.top - top - inset;
+let viewport = pane.getBoundingClientRect(), top = logVisibleTop(viewport, search);
+restoreTextPlace(place, pane, top, viewport.bottom);
 }
 function logVisibleTop(viewport, search) {
 return Math.max(viewport.top, search?.getBoundingClientRect().bottom ?? viewport.top);
@@ -128691,6 +128730,7 @@ place: "side",
 title: displayFilePath(file2.selected.path),
 returnTo: showingSource ? "file changes" : "repair review",
 bodyRef: body,
+sourcePositionKey: "".concat(showingSource ? "source" : "comparison", ":").concat(file2.selected.path),
 back: showingSource ? { onClick: onBackToComparison, ref: backButton } : void 0,
 onClose,
 children: source !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(
@@ -132478,7 +132518,7 @@ reading ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(ModalDialog, { id: label
 );
 }
 
-var import_jsx_runtime93 = __toESM(require_jsx_runtime()), scrollKeys2 = /* @__PURE__ */ new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "]);
+var import_jsx_runtime93 = __toESM(require_jsx_runtime()), scrollKeys = /* @__PURE__ */ new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "]);
 function BriefView({
 brief,
 draftScope,
@@ -132581,7 +132621,7 @@ let cancelOutside = (event) => {
 event.target instanceof Node && !editor.contains(event.target) && intent.abort();
 }, listener = { capture: !0, signal: intent.signal };
 document.addEventListener("focusin", cancelOutside, listener), document.addEventListener("pointerdown", cancelOutside, listener), document.addEventListener("wheel", () => intent.abort(), { ...listener, passive: !0 }), document.addEventListener("keydown", (event) => {
-scrollKeys2.has(event.key) && intent.abort();
+scrollKeys.has(event.key) && intent.abort();
 }, listener);
 let savedID;
 try {
@@ -132981,6 +133021,7 @@ refresh === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(impor
 ] }),
 headingRef: heading,
 bodyRef: body,
+sourcePositionKey: selected,
 back: showingFile ? { onClick: backToFiles, ref: back } : void 0,
 returnFocusTo,
 onClose,
@@ -138915,6 +138956,7 @@ returnTo: selected === void 0 ? "Validate" : "files",
 onClose,
 returnFocusTo: opener,
 bodyRef: body,
+sourcePositionKey: selected?.file,
 sub: review === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime114.jsxs)(import_jsx_runtime114.Fragment, { children: [
 earlier ? "Merge the last verified result into " : "Merge into ",
 /* @__PURE__ */ (0, import_jsx_runtime114.jsx)("code", { children: review.destination.branch }),
