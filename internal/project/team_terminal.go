@@ -6,7 +6,9 @@ package project
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -88,8 +90,8 @@ func (s *Server) CreateTerminalTicket(
 // or the terminal's stream closes. A terminal the user attached (lacking
 // labelManaged) is always observed passively so the browser never resizes or
 // sends keystrokes into the user's own session. An unusable ticket is
-// unprocessable; a role without a live terminal is terminal_unavailable. Both
-// are answered before the connection is upgraded.
+// unprocessable; a role with no live terminal, or with more than one, is
+// terminal_unavailable. Both are answered before the connection is upgraded.
 func (s *Server) AttachTerminal(
 	ctx context.Context, p *genhighbay.AttachRoleTerminalPayload, viewer genhighbay.AttachRoleTerminalServerStream,
 ) error {
@@ -274,8 +276,13 @@ func (s *Server) resolveTicketTerminal(ctx context.Context, grant terminalTicket
 	return s.liveWorkerTerminal(ctx, roles[at])
 }
 
-// liveWorkerTerminal asks herdr-core for the role's live terminal. It matches
-// repair and labeled Builder terminals by their exact Chorus handles.
+// liveWorkerTerminal asks herdr-core for the role's one live terminal. It
+// matches repair and labeled Builder terminals by their exact Chorus handles.
+// Any program can label a terminal in Herdr, so more than one live terminal
+// can carry the agent's labels; Highbay then opens none of them, because it
+// cannot tell which one is the agent's. Ticket minting and attachment both
+// call it, so Highbay also refuses an attach when a second matching terminal
+// appeared after the ticket was minted.
 func (s *Server) liveWorkerTerminal(ctx context.Context, role teamRole) (hc.Terminal, error) {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
@@ -285,12 +292,39 @@ func (s *Server) liveWorkerTerminal(ctx context.Context, role teamRole) (hc.Term
 	if err != nil {
 		return hc.Terminal{}, terminalUnavailable()
 	}
+	var live []hc.Terminal
 	for _, terminal := range terminals {
 		if terminal.State == hc.StateLive {
-			return terminal, nil
+			live = append(live, terminal)
 		}
 	}
-	return hc.Terminal{}, terminalUnavailable()
+	switch len(live) {
+	case 0:
+		return hc.Terminal{}, terminalUnavailable()
+	case 1:
+		return live[0], nil
+	default:
+		return hc.Terminal{}, ambiguousTerminal(live)
+	}
+}
+
+// ambiguousTerminal is the page's answer when more than one live terminal
+// carries the agent's labels. It names the first terminals by their Herdr
+// addresses, which include the machine for a remote terminal, so the person
+// can find them; the count of the rest keeps the message short.
+func ambiguousTerminal(terminals []hc.Terminal) error {
+	const shown = 3
+	addresses := make([]string, 0, min(len(terminals), shown))
+	for _, terminal := range terminals[:min(len(terminals), shown)] {
+		addresses = append(addresses, terminal.Address)
+	}
+	list := strings.Join(addresses, ", ")
+	if rest := len(terminals) - len(addresses); rest > 0 {
+		list += fmt.Sprintf(" and %d more", rest)
+	}
+	return genhighbay.MakeTerminalUnavailable(fmt.Errorf(
+		"More than one terminal matches this agent (%s). Check the agent labels in Herdr, then try again.", list,
+	))
 }
 
 // add records an unused ticket and returns when it expires. Expired tickets

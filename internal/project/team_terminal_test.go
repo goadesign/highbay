@@ -5,6 +5,7 @@ package project
 import (
 	"context"
 	"errors"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -119,6 +120,16 @@ func TestAuthenticateTerminalUpgrade(t *testing.T) {
 // terminalTestPayload selects the registered handle used by the team fixtures.
 func terminalTestPayload(state *State, role string) *genhighbay.CreateTerminalTicketPayload {
 	return &genhighbay.CreateTerminalTicketPayload{Role: role, AgentHandle: teamName(role, state.Record.ID)}
+}
+
+// addLabeledLike adds a terminal at address, in state, carrying the labels of
+// the terminal at from, as another program can label a terminal in Herdr.
+func addLabeledLike(t *testing.T, fakes *teamFakes, from, address, state string) {
+	t.Helper()
+	terminal, found := fakes.core.record(from)
+	require.True(t, found, "no terminal %s to copy labels from", from)
+	terminal.Address, terminal.State, terminal.Labels = address, state, maps.Clone(terminal.Labels)
+	fakes.core.add(terminal)
 }
 
 // TestAttachTerminal follows both interactive and passive viewers: the ticket,
@@ -264,6 +275,26 @@ func TestAttachTerminal(t *testing.T) {
 		assert.Empty(t, stream.focus, "browser sent focus change into user-attached terminal")
 		stream.mu.Unlock()
 	})
+
+	t.Run("an ended terminal with the agent's labels leaves the live one to open", func(t *testing.T) {
+		server, fakes := teamServer(t)
+		buildTeam(t, server)
+		ctx := userContext(server.state)
+		_, err := server.StartAgents(ctx, nil)
+		require.NoError(t, err)
+		addLabeledLike(t, fakes, "t1", "studio/t7", hc.StateFinished)
+
+		ticket, err := server.CreateTerminalTicket(ctx, terminalTestPayload(server.state, "builder"))
+		require.NoError(t, err)
+		done := make(chan error, 1)
+		go func() {
+			done <- server.AttachTerminal(ctx, &genhighbay.AttachRoleTerminalPayload{Role: "builder", Ticket: ticket.Ticket, Cols: 80, Rows: 24}, newFakeViewer())
+		}()
+		fakes.core.stream.events <- hc.TerminalClosed{Reason: hc.CloseReason{Reason: "exited"}}
+		require.NoError(t, <-done)
+		require.Len(t, fakes.core.attaches, 1)
+		assert.Equal(t, "t1", fakes.core.attaches[0].Terminal)
+	})
 }
 
 // TestAttachTerminalEnds covers the other ways a stream ends.
@@ -328,6 +359,21 @@ func TestTerminalRefusals(t *testing.T) {
 		assert.Equal(t, "terminal_unavailable", errorName(err))
 	})
 
+	t.Run("a ticket while several live terminals carry the agent's labels", func(t *testing.T) {
+		server, fakes := teamServer(t)
+		buildTeam(t, server)
+		_, err := server.StartAgents(userContext(server.state), nil)
+		require.NoError(t, err)
+		addLabeledLike(t, fakes, "t1", "laptop/t9", hc.StateLive)
+		addLabeledLike(t, fakes, "t1", "studio/t2", hc.StateLive)
+		addLabeledLike(t, fakes, "t1", "studio/t4", hc.StateLive)
+		addLabeledLike(t, fakes, "t1", "studio/t3", hc.StateFinished)
+		_, err = server.CreateTerminalTicket(userContext(server.state), terminalTestPayload(server.state, "builder"))
+		assert.Equal(t, "terminal_unavailable", errorName(err))
+		assert.EqualError(t, err, "More than one terminal matches this agent (laptop/t9, studio/t2, studio/t4 and 1 more). "+
+			"Check the agent labels in Herdr, then try again.")
+	})
+
 	started := func(t *testing.T) (*Server, *teamFakes, string) {
 		server, fakes := teamServer(t)
 		buildTeam(t, server)
@@ -377,6 +423,19 @@ func TestTerminalRefusals(t *testing.T) {
 				_, err := fakes.core.Kill(t.Context(), "t1")
 				require.NoError(t, err)
 				observeCore(t, server, fakes)
+			},
+			want: "terminal_unavailable",
+		},
+		{
+			name: "another live terminal carries the agent's labels after the ticket was minted",
+			payload: func(ticket string) *genhighbay.AttachRoleTerminalPayload {
+				return &genhighbay.AttachRoleTerminalPayload{Role: "builder", Ticket: ticket}
+			},
+			arrange: func(_ *Server, fakes *teamFakes) {
+				// It lists after t1, so the changed-address check alone would let
+				// the attach through; a wrongly opened stream ends at once.
+				addLabeledLike(t, fakes, "t1", "workshop/t7", hc.StateLive)
+				fakes.core.stream.events <- hc.TerminalClosed{}
 			},
 			want: "terminal_unavailable",
 		},

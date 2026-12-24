@@ -734,7 +734,7 @@ func teamMethods() {
 			Required("role", "agent_handle")
 		})
 		Result(TerminalTicketResult)
-		Error("terminal_unavailable", ErrorResult, "The requested role has no live herdr-core terminal to attach.")
+		Error("terminal_unavailable", ErrorResult, "The requested role has no live herdr-core terminal to attach, or more than one live terminal carries the agent's labels.")
 		HTTP(func() {
 			POST("/team/roles/{role}/terminal-ticket")
 			Param("agent_handle")
@@ -756,7 +756,7 @@ func teamMethods() {
 		})
 		StreamingPayload(TerminalClientFrame)
 		StreamingResult(TerminalServerFrame)
-		Error("terminal_unavailable", ErrorResult, "The requested role has no live herdr-core terminal to attach.")
+		Error("terminal_unavailable", ErrorResult, "The requested role has no live herdr-core terminal to attach, or more than one live terminal carries the agent's labels.")
 		Error("unprocessable", ErrorResult, "The supplied terminal ticket is expired, invalid, or already consumed.")
 		HTTP(func() {
 			GET("/team/roles/{role}/terminal")
