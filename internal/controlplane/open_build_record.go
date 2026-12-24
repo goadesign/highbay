@@ -659,10 +659,14 @@ func (build finishedBuild) mergedTarget() *buildTarget {
 	return nil
 }
 
-// observedBuildMerge carries the exact run proven by an external Git merge.
+// observedBuildMerge carries the exact run proven by an external Git merge of
+// the started build, or nil when there is no started build or it did not land.
 // Only a merge Highbay writes records its exact branch and commit.
-func observedBuildMerge(taking genhighbay.BuildDisposition) *buildMerge {
-	merged, ok := taking.AsMerged()
+func observedBuildMerge(started *genhighbay.StartedBuild) *buildMerge {
+	if started == nil {
+		return nil
+	}
+	merged, ok := started.Taking.AsMerged()
 	if !ok {
 		return nil
 	}

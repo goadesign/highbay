@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhttpclient "github.com/goadesign/highbay/gen/http/highbay/client"
+	"github.com/goadesign/highbay/internal/designeval"
 	goahttp "goa.design/goa/v3/http"
 	goa "goa.design/goa/v3/pkg"
 )
@@ -124,6 +126,47 @@ func TestWorkspaceDeliversDistinctRequests(t *testing.T) {
 		assert.Equal(t, handle, question.Handle)
 		assert.Equal(t, &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: seq, SentAtMs: 1700000000000}, question.Message)
 	}
+
+	// The project status names the proposal's open questions ahead of the
+	// failed Architect, the repair agent's permission request and its
+	// questions to the owner.
+	attention := func(msg string) string {
+		t.Helper()
+		status, err := cp.ProjectStatus(t.Context())
+		require.NoError(t, err, msg)
+		return status.Attention
+	}
+	assert.Equal(t, "Answer the proposal’s questions.", attention("open questions"))
+	// Answers in the owner's own words wait on the Architect, so the
+	// proposal asks nothing and the status names the repair agent's request.
+	record := loadMetadataRecord(t, cp, proposal.ChangeID)
+	record.answers = &answerDraft{baseRevision: proposal.RequestRevision, answers: map[string]string{
+		proposal.Ambiguities[0].ID: "Whatever finance approves.",
+		proposal.Ambiguities[1].ID: "Whoever finance names.",
+	}}
+	saveMetadataRecord(t, cp, record)
+	assert.Equal(t, "The Test repair agent needs your attention.", attention("answers for the Architect"))
+	// When the earlier design the proposal builds on cannot be read, Needs you
+	// lists none of its questions, and the status still answers, so the
+	// project can still be managed and stopped.
+	record.answers = nil
+	record.card.BasedOn = []*genhighbay.ChangeRevision{{ChangeID: "removed", RequestRevision: strings.Repeat("e", 64)}}
+	record.systemEval = &designeval.SystemEvaluation{Outcome: designeval.OutcomeSucceeded}
+	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designCommit)
+	require.NoError(t, err)
+	saveMetadataRecord(t, cp, record)
+	unavailable, err := client.GetWorkspace(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, unavailable.Unreadable, "the card itself still reads")
+	assert.True(t, slices.ContainsFunc(unavailable.Designing, func(row *genhighbay.WorkspaceChange) bool {
+		return row.ChangeID == proposal.ChangeID
+	}), "the proposal stays in Work")
+	assert.Len(t, unavailable.Waiting, 4, "the agent requests and owner questions stay")
+	for _, item := range unavailable.Waiting {
+		_, isQuestion := item.Request.AsQuestion()
+		assert.False(t, isQuestion)
+	}
+	assert.Equal(t, "The Test repair agent needs your attention.", attention("unreadable earlier design"))
 }
 
 // TestDismissPersonQuestionAdvancesWorkspaceVersionAndForwardsOwner checks that
@@ -506,6 +549,86 @@ func TestWorkspaceReportsCardWithMissingOriginalBrief(t *testing.T) {
 	assert.Empty(t, list.Changes, "the only card is unreadable, so the list is empty rather than refused")
 	require.Len(t, list.UnreadableChanges, 1)
 	assert.Equal(t, card.ChangeID, derefStr(list.UnreadableChanges[0].ChangeID))
+	status, err := cp.ProjectStatus(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, card.ChangeID, status.ChangeID, "the status still names the saved change")
+	assert.Empty(t, status.Attention, "the workspace cannot open the proposal, so the status asks for no review")
+
+	// A queued Design update makes the failed Architect owe work only on a
+	// card the workspace shows. The unreadable card is saved last, so the
+	// status still selects it and names its stage, but none of its steps.
+	for _, tc := range []struct {
+		name               string
+		queuedOnUnreadable bool
+		want               string
+	}{
+		{name: "update queued on the unreadable card", queuedOnUnreadable: true},
+		{name: "update queued on a readable card", want: "The Architect session failed."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			const owner = "alice"
+			cp := newControlPlane(t, Options{Team: &TeamBinding{Owner: owner, Service: &teamServiceFixture{
+				snapshot: genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
+					{Role: "guide", Handle: "architect", Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},
+				}},
+			}}})
+			guide := WithPrincipal(t.Context(), Principal{ID: owner, CallerID: "architect", Kind: CallerGuide})
+			user := WithPrincipal(t.Context(), Principal{ID: owner, CallerID: "browser", Kind: CallerUser})
+			agree := func(changeID, words string, queued bool) *genhighbay.ChangeCard {
+				card := mustPropose(t, cp, guide, changeID, words, refundAnalysis(words))
+				agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+					ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+					Answers: map[string]string{}, Examples: card.Examples,
+				})
+				require.NoError(t, err)
+				if queued {
+					cp.mu.Lock()
+					defer cp.mu.Unlock()
+					record, found, err := cp.cards.load(changeID)
+					require.NoError(t, err)
+					require.True(t, found)
+					record.designUpdates = []savedDesignUpdate{{
+						RetryKey: "retry-upd-1",
+						Item: genhighbay.DesignUpdate{
+							UpdateID: "upd-1", Source: "document",
+							Base: &genhighbay.DesignTextOrigin{
+								From: genhighbay.NewDesignTextSourceUpdate(&genhighbay.DesignTextSourceBranchUpdate{UpdateID: "upd-0"}),
+							},
+							Input:  genhighbay.NewDesignUpdateEditUndo(&genhighbay.DesignUpdateEditBranchUndo{TargetUpdateID: "upd-0"}),
+							Status: genhighbay.NewDesignUpdateStatePending(&genhighbay.DesignUpdatePending{}),
+						},
+					}}
+					require.NoError(t, cp.cards.save(record))
+				}
+				return agreed
+			}
+			agree("refunds", "Cap refunds.", !tc.queuedOnUnreadable)
+			unreadable := agree("credits", "Issue credits.", tc.queuedOnUnreadable)
+			require.NoError(t, os.Remove(filepath.Join(cp.cards.dir, briefsDirectory, briefDirectoryName(unreadable.ChangeID), briefManifest)))
+
+			view, err := cp.GetWorkspace(user)
+			require.NoError(t, err)
+			require.Len(t, view.Unreadable, 1)
+			assert.Equal(t, unreadable.ChangeID, derefStr(view.Unreadable[0].ChangeID))
+			var recovery []string
+			for _, item := range view.Waiting {
+				if request, ok := item.Request.AsAgent(); ok && request.Role == "guide" {
+					recovery = append(recovery, request.Kind)
+				}
+			}
+			status, err := cp.ProjectStatus(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, unreadable.ChangeID, status.ChangeID, "the status selects the most recently saved card")
+			assert.Equal(t, "build", status.Stage, "an unreadable card keeps its stage")
+			if tc.want == "" {
+				assert.Empty(t, recovery, "Needs you offers no Architect recovery")
+			} else {
+				assert.Equal(t, []string{"error"}, recovery, "Needs you offers the Architect's recovery")
+			}
+			assert.Equal(t, tc.want, status.Attention, "the status offers the recovery Needs you offers")
+		})
+	}
 }
 
 // TestWorkspaceKeepsOpenBuildReplacementProposalsInDesigning verifies that a
