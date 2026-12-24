@@ -92,6 +92,38 @@ var DesignAnswer = Type("DesignAnswer", func() {
 	Required("decision_key", "answer", "selection", "seen_revision")
 })
 
+// AcceptedDecisionAnswer identifies the choice shown by one answer receipt.
+var AcceptedDecisionAnswer = Type("AcceptedDecisionAnswer", func() {
+	Description("The exact choice the owner reads before replacing an answer in a Design update.")
+	Attribute("seen_revision", String, "Proposal the owner read when this choice was accepted.", func() {
+		Pattern("^[0-9a-f]{64}$")
+	})
+	OneOf("choice", "The accepted option, words, or response for the addressed Decision.", func() {
+		TypeName("AcceptedDecisionChoice")
+		Attribute("selected_option", String, "Exact accepted option label.", func() { Pattern(nonBlank) })
+		Attribute("custom_answer", String, "Exact accepted words.", func() { Pattern(nonBlank) })
+		Attribute("commitment_action", String, "Whether the owner kept or removed the earlier Story commitment.", func() {
+			Enum("keep", "remove")
+		})
+		Attribute("question_action", String, "Whether the owner kept or removed the earlier Change Card answer.", func() {
+			Enum("keep", "remove")
+		})
+		Attribute("question_answer", String, "Exact replacement words accepted for an earlier Change Card question.", func() {
+			Pattern(nonBlank)
+		})
+	})
+	Required("seen_revision", "choice")
+})
+
+// AnswerChangeConflict shows the accepted choice when the owner's edit is stale.
+var AnswerChangeConflict = Type("AnswerChangeConflict", func() {
+	Description("The addressed answer changed after the owner opened its receipt. The update keeps its current choice.")
+	Attribute("name", String, "Error name.", func() { Meta("struct:error:name") })
+	Attribute("message", String, "Why the replacement was refused and what to review before trying again.")
+	Attribute("current_answer", AcceptedDecisionAnswer, "Accepted choice now saved for the addressed Decision.")
+	Required("name", "message", "current_answer")
+})
+
 // RetainQuestionAnswer asks the Architect to restore the earlier answer.
 var RetainQuestionAnswer = Type("RetainQuestionAnswer", func() {
 	Description("Restore the earlier answer on its saved question ID.")

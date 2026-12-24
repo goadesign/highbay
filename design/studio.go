@@ -846,22 +846,25 @@ func studioMethods() {
 	})
 
 	Method("change_design_answer", func() {
-		Description("Replace one accepted answer in its exact Design update on the proposal the person read. Keep the update ID and the other choices in order. After the person declines a proposal, return the update to the Architect once all remaining choices have been reviewed on the current design. A correction to an answer the Architect reported as blocked resumes the assignment. If the Architect is applying the update or already applied it, return a refusal without changing it.")
+		Description("Replace one accepted answer in its exact Design update on the proposal the person read if the choice still matches the receipt they opened. Keep the update ID and the other choices in order. Repeating an identical accepted replacement on the current proposal returns the saved update. After the person declines a proposal, return the update to the Architect once all remaining choices have been reviewed on the current design. A correction to an answer the Architect reported as blocked resumes the assignment.")
 		Payload(func() {
 			designUpdateIdentity()
 			Attribute("request_revision", String, "Exact proposal revision the person saw when changing the answer.", func() {
 				Pattern("^[0-9a-f]{64}$")
 			})
+			Attribute("previous_answer", AcceptedDecisionAnswer, "Exact accepted choice the person saw on the addressed Decision's receipt before editing.")
 			Attribute("answer", DecisionSubmission, "The decision already in the update and its replacement choice.")
-			Required("change_id", "update_id", "request_revision", "answer")
+			Required("change_id", "update_id", "request_revision", "previous_answer", "answer")
 		})
 		Result(DesignUpdate)
 		designUpdateWriteErrors()
-		Error("answer_update_started", ErrorResult, "The Architect is applying the addressed update or already applied it. No changes were saved.")
+		Error("answer_changed", AnswerChangeConflict, "The addressed answer changed. Review its current choice before replacing it.")
+		Error("answer_update_started", ErrorResult, "The Architect is applying the addressed update or already applied it. Submit a different answer as a new Design update.")
 		HTTP(func() {
 			POST("/changes/{change_id}/design-updates/{update_id}/answer")
 			Response(StatusOK)
 			designUpdateErrorResponses()
+			Response("answer_changed", StatusConflict)
 			Response("answer_update_started", StatusConflict)
 		})
 	})

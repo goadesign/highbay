@@ -2754,7 +2754,7 @@ paths:
             tags:
                 - highbay
             summary: change_design_answer highbay
-            description: Replace one accepted answer in its exact Design update on the proposal the person read. Keep the update ID and the other choices in order. After the person declines a proposal, return the update to the Architect once all remaining choices have been reviewed on the current design. A correction to an answer the Architect reported as blocked resumes the assignment. If the Architect is applying the update or already applied it, return a refusal without changing it.
+            description: Replace one accepted answer in its exact Design update on the proposal the person read if the choice still matches the receipt they opened. Keep the update ID and the other choices in order. Repeating an identical accepted replacement on the current proposal returns the saved update. After the person declines a proposal, return the update to the Architect once all remaining choices have been reviewed on the current design. A correction to an answer the Architect reported as blocked resumes the assignment.
             operationId: highbay#change_design_answer
             parameters:
                 - name: change_id
@@ -2776,6 +2776,7 @@ paths:
                     $ref: '#/definitions/HighbayChangeDesignAnswerRequestBody'
                     required:
                         - request_revision
+                        - previous_answer
                         - answer
             responses:
                 "200":
@@ -2817,7 +2818,9 @@ paths:
                     description: |-
                         conflict: The saved revision, update state, or retry key does not permit the requested write.
 
-                        answer_update_started: The Architect is applying the addressed update or already applied it. No changes were saved.
+                        answer_changed: The addressed answer changed. Review its current choice before replacing it.
+
+                        answer_update_started: The Architect is applying the addressed update or already applied it. Submit a different answer as a new Design update.
                     schema:
                         $ref: '#/definitions/HighbayChangeDesignAnswerConflictResponseBody'
                     examples:
@@ -11503,6 +11506,95 @@ definitions:
             - input_summary
             - expected_outcome
             - verification_kind
+    AcceptedDecisionAnswer:
+        title: AcceptedDecisionAnswer
+        type: object
+        properties:
+            choice:
+                type: object
+                description: The accepted option, words, or response for the addressed Decision.
+                example:
+                    type: custom_answer
+                    value: "\U000CD6A4"
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - selected_option
+                        value:
+                            type: string
+                            pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - custom_answer
+                        value:
+                            type: string
+                            pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - commitment_action
+                        value:
+                            type: string
+                            enum:
+                                - keep
+                                - remove
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - question_action
+                        value:
+                            type: string
+                            enum:
+                                - keep
+                                - remove
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - question_answer
+                        value:
+                            type: string
+                            pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                      required:
+                        - type
+                        - value
+            seen_revision:
+                type: string
+                description: Proposal the owner read when this choice was accepted.
+                example: 02f5283726324aae0cdf9f6408182209aee43b3346f31e424a5f00c5d2ebd78d
+                pattern: ^[0-9a-f]{64}$
+        description: The exact choice the owner reads before replacing an answer in a Design update.
+        example:
+            choice:
+                type: custom_answer
+                value: "\U000CD6A4"
+            seen_revision: 02f5283726324aae0cdf9f6408182209aee43b3346f31e424a5f00c5d2ebd78d
+        required:
+            - seen_revision
+            - choice
     AgentBuildReportSubject:
         title: AgentBuildReportSubject
         type: object
@@ -12143,6 +12235,33 @@ definitions:
             - id
             - question
             - options
+    AnswerChangeConflict:
+        title: AnswerChangeConflict
+        type: object
+        properties:
+            current_answer:
+                $ref: '#/definitions/AcceptedDecisionAnswer'
+            message:
+                type: string
+                description: Why the replacement was refused and what to review before trying again.
+                example: Dolor facere et at et et.
+            name:
+                type: string
+                description: Error name.
+                example: Molestiae incidunt tempora et.
+        description: The addressed answer changed after the owner opened its receipt. The update keeps its current choice.
+        example:
+            current_answer:
+                choice:
+                    type: custom_answer
+                    value: "\U000CD6A4"
+                seen_revision: 02f5283726324aae0cdf9f6408182209aee43b3346f31e424a5f00c5d2ebd78d
+            message: Dolor facere et at et et.
+            name: Molestiae incidunt tempora et.
+        required:
+            - name
+            - message
+            - current_answer
     ApplyUpdateResult:
         title: ApplyUpdateResult
         type: object
@@ -27505,6 +27624,8 @@ definitions:
         properties:
             answer:
                 $ref: '#/definitions/DecisionSubmission'
+            previous_answer:
+                $ref: '#/definitions/AcceptedDecisionAnswer'
             request_revision:
                 type: string
                 description: Exact proposal revision the person saw when changing the answer.
@@ -27517,9 +27638,15 @@ definitions:
                     value:
                         action: accept
                 decision_key: "55"
+            previous_answer:
+                choice:
+                    type: custom_answer
+                    value: "\U000CD6A4"
+                seen_revision: 02f5283726324aae0cdf9f6408182209aee43b3346f31e424a5f00c5d2ebd78d
             request_revision: c0bd58bc39bf650e1f15d065cbc8ddf5a792dae1ecd43f76067a29ebe0418b1e
         required:
             - request_revision
+            - previous_answer
             - answer
     HighbayChangeDesignAnswerUnprocessableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'

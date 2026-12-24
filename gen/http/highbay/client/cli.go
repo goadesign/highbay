@@ -4683,12 +4683,20 @@ func BuildChangeDesignAnswerPayload(highbayChangeDesignAnswerBody *string, highb
 		}
 		err = json.Unmarshal([]byte(*highbayChangeDesignAnswerBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"answer\": {\n         \"answer\": {\n            \"type\": \"resolve_example\",\n            \"value\": {\n               \"action\": \"accept\"\n            }\n         },\n         \"decision_key\": \"55\"\n      },\n      \"request_revision\": \"c0bd58bc39bf650e1f15d065cbc8ddf5a792dae1ecd43f76067a29ebe0418b1e\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"answer\": {\n         \"answer\": {\n            \"type\": \"resolve_example\",\n            \"value\": {\n               \"action\": \"accept\"\n            }\n         },\n         \"decision_key\": \"55\"\n      },\n      \"previous_answer\": {\n         \"choice\": {\n            \"type\": \"custom_answer\",\n            \"value\": \"\U000cd6a4\"\n         },\n         \"seen_revision\": \"02f5283726324aae0cdf9f6408182209aee43b3346f31e424a5f00c5d2ebd78d\"\n      },\n      \"request_revision\": \"c0bd58bc39bf650e1f15d065cbc8ddf5a792dae1ecd43f76067a29ebe0418b1e\"\n   }'")
+		}
+		if body.PreviousAnswer == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("previous_answer", "body"))
 		}
 		if body.Answer == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", body.RequestRevision, "^[0-9a-f]{64}$"))
+		if body.PreviousAnswer != nil {
+			if err2 := validateAcceptedDecisionAnswerRequestBody(body.PreviousAnswer, "body.previous_answer"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 		if body.Answer != nil {
 			if err2 := validateDecisionSubmissionRequestBody(body.Answer, "body.answer"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
@@ -4726,6 +4734,9 @@ func BuildChangeDesignAnswerPayload(highbayChangeDesignAnswerBody *string, highb
 	}
 	v := &highbay.ChangeDesignAnswerPayload{
 		RequestRevision: body.RequestRevision,
+	}
+	if body.PreviousAnswer != nil {
+		v.PreviousAnswer = marshalAcceptedDecisionAnswerRequestBodyToHighbayAcceptedDecisionAnswer(body.PreviousAnswer)
 	}
 	if body.Answer != nil {
 		v.Answer = marshalDecisionSubmissionRequestBodyToHighbayDecisionSubmission(body.Answer)

@@ -906,12 +906,12 @@ type Service interface {
 	// or the exact Design update that owns the remaining work.
 	AnswerDecisions(context.Context, *AnswerDecisionsPayload) (res *AnswerDecisionsResult, err error)
 	// Replace one accepted answer in its exact Design update on the proposal the
-	// person read. Keep the update ID and the other choices in order. After the
+	// person read if the choice still matches the receipt they opened. Keep the
+	// update ID and the other choices in order. Repeating an identical accepted
+	// replacement on the current proposal returns the saved update. After the
 	// person declines a proposal, return the update to the Architect once all
 	// remaining choices have been reviewed on the current design. A correction to
-	// an answer the Architect reported as blocked resumes the assignment. If the
-	// Architect is applying the update or already applied it, return a refusal
-	// without changing it.
+	// an answer the Architect reported as blocked resumes the assignment.
 	ChangeDesignAnswer(context.Context, *ChangeDesignAnswerPayload) (res *DesignUpdate, err error)
 	// Render one diagram from the owner's exact agreed revision, including an
 	// earlier agreement. Spatial views use the saved arrangement and flow views
@@ -1069,6 +1069,30 @@ type AcceptanceExample struct {
 	// Evaluator check classification (deterministic or model_judged).
 	VerificationKind string
 }
+
+// The exact choice the owner reads before replacing an answer in a Design
+// update.
+type AcceptedDecisionAnswer struct {
+	// Proposal the owner read when this choice was accepted.
+	SeenRevision string
+	// The accepted option, words, or response for the addressed Decision.
+	Choice AcceptedDecisionChoice
+}
+
+// Whether the owner kept or removed the earlier Story commitment.
+type AcceptedDecisionChoiceBranchCommitmentAction string
+
+// Exact accepted words.
+type AcceptedDecisionChoiceBranchCustomAnswer string
+
+// Whether the owner kept or removed the earlier Change Card answer.
+type AcceptedDecisionChoiceBranchQuestionAction string
+
+// Exact replacement words accepted for an earlier Change Card question.
+type AcceptedDecisionChoiceBranchQuestionAnswer string
+
+// Exact accepted option label.
+type AcceptedDecisionChoiceBranchSelectedOption string
 
 // The owner saw an open build and chose to add work to it.
 type ActiveBuildStateBranchCurrentTarget struct {
@@ -1231,6 +1255,17 @@ type AmbiguityQuestion struct {
 	// user who asks for more information than the question and options give.
 	// Absent when the guide sent none.
 	Explanation *string `json:"explanation,omitempty"`
+}
+
+// The addressed answer changed after the owner opened its receipt. The update
+// keeps its current choice.
+type AnswerChangeConflict struct {
+	// Error name.
+	Name string
+	// Why the replacement was refused and what to review before trying again.
+	Message string
+	// Accepted choice now saved for the addressed Decision.
+	CurrentAnswer *AcceptedDecisionAnswer
 }
 
 // AnswerDecisionsPayload is the payload type of the highbay service
@@ -2560,6 +2595,9 @@ type ChangeDesignAnswerPayload struct {
 	UpdateID string
 	// Exact proposal revision the person saw when changing the answer.
 	RequestRevision string
+	// Exact accepted choice the person saw on the addressed Decision's receipt
+	// before editing.
+	PreviousAnswer *AcceptedDecisionAnswer
 	// The decision already in the update and its replacement choice.
 	Answer *DecisionSubmission
 }
@@ -9987,6 +10025,23 @@ type WriteBaselineLayoutResult struct {
 }
 
 // Error returns an error description.
+func (e *AnswerChangeConflict) Error() string {
+	return "The addressed answer changed after the owner opened its receipt. The update keeps its current choice."
+}
+
+// ErrorName returns the error name.
+//
+// Deprecated: Use GoaErrorName - https://github.com/goadesign/goa/issues/3105
+func (e *AnswerChangeConflict) ErrorName() string {
+	return e.GoaErrorName()
+}
+
+// GoaErrorName returns the error name.
+func (e *AnswerChangeConflict) GoaErrorName() string {
+	return e.Name
+}
+
+// Error returns an error description.
 func (e *BuildTargetChanged) Error() string {
 	return "The target the owner saw differs from the newest accepted target. The refusal includes that target and its exact agreements when a build is still open."
 }
@@ -10882,6 +10937,109 @@ func validatejsonAcceptanceExampleTransport(value *jsonAcceptanceExampleTranspor
 	return err
 }
 
+// jsonAcceptedDecisionAnswerTransport stores JSON fields until they have been validated.
+type jsonAcceptedDecisionAnswerTransport struct {
+	// Proposal the owner read when this choice was accepted.
+	SeenRevision *string `json:"seen_revision"`
+	// The accepted option, words, or response for the addressed Decision.
+	Choice *jsonAcceptedDecisionChoiceTransport `json:"choice"`
+}
+
+// validatejsonAcceptedDecisionAnswerTransport checks decoded JSON before it becomes a service value.
+func validatejsonAcceptedDecisionAnswerTransport(value *jsonAcceptedDecisionAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SeenRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("seen_revision", "body"))
+	}
+	if value.Choice == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("choice", "body"))
+	}
+	if value.SeenRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.seen_revision", *value.SeenRevision, "^[0-9a-f]{64}$"))
+	}
+	if value.Choice != nil {
+
+		if err2 := value.Choice.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Choice.Kind()) {
+			case "selected_option":
+				actual, _ := value.Choice.AsSelectedOption()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.choice.value", string(actual), "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+			case "custom_answer":
+				actual, _ := value.Choice.AsCustomAnswer()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.choice.value", string(actual), "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+			case "commitment_action":
+				actual, _ := value.Choice.AsCommitmentAction()
+				if !(string(actual) == "keep" || string(actual) == "remove") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.choice.value", string(actual), []any{"keep", "remove"}))
+				}
+			case "question_action":
+				actual, _ := value.Choice.AsQuestionAction()
+				if !(string(actual) == "keep" || string(actual) == "remove") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.choice.value", string(actual), []any{"keep", "remove"}))
+				}
+			case "question_answer":
+				actual, _ := value.Choice.AsQuestionAnswer()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.choice.value", string(actual), "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+			}
+		}
+
+	}
+	return err
+}
+
+// jsonAcceptedDecisionChoiceBranchCommitmentActionTransport stores JSON fields until they have been validated.
+type jsonAcceptedDecisionChoiceBranchCommitmentActionTransport string
+
+// validatejsonAcceptedDecisionChoiceBranchCommitmentActionTransport checks decoded JSON before it becomes a service value.
+func validatejsonAcceptedDecisionChoiceBranchCommitmentActionTransport(value jsonAcceptedDecisionChoiceBranchCommitmentActionTransport) (err error) {
+	if !(string(value) == "keep" || string(value) == "remove") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"keep", "remove"}))
+	}
+	return err
+}
+
+// jsonAcceptedDecisionChoiceBranchCustomAnswerTransport stores JSON fields until they have been validated.
+type jsonAcceptedDecisionChoiceBranchCustomAnswerTransport string
+
+// validatejsonAcceptedDecisionChoiceBranchCustomAnswerTransport checks decoded JSON before it becomes a service value.
+func validatejsonAcceptedDecisionChoiceBranchCustomAnswerTransport(value jsonAcceptedDecisionChoiceBranchCustomAnswerTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	return err
+}
+
+// jsonAcceptedDecisionChoiceBranchQuestionActionTransport stores JSON fields until they have been validated.
+type jsonAcceptedDecisionChoiceBranchQuestionActionTransport string
+
+// validatejsonAcceptedDecisionChoiceBranchQuestionActionTransport checks decoded JSON before it becomes a service value.
+func validatejsonAcceptedDecisionChoiceBranchQuestionActionTransport(value jsonAcceptedDecisionChoiceBranchQuestionActionTransport) (err error) {
+	if !(string(value) == "keep" || string(value) == "remove") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"keep", "remove"}))
+	}
+	return err
+}
+
+// jsonAcceptedDecisionChoiceBranchQuestionAnswerTransport stores JSON fields until they have been validated.
+type jsonAcceptedDecisionChoiceBranchQuestionAnswerTransport string
+
+// validatejsonAcceptedDecisionChoiceBranchQuestionAnswerTransport checks decoded JSON before it becomes a service value.
+func validatejsonAcceptedDecisionChoiceBranchQuestionAnswerTransport(value jsonAcceptedDecisionChoiceBranchQuestionAnswerTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	return err
+}
+
+// jsonAcceptedDecisionChoiceBranchSelectedOptionTransport stores JSON fields until they have been validated.
+type jsonAcceptedDecisionChoiceBranchSelectedOptionTransport string
+
+// validatejsonAcceptedDecisionChoiceBranchSelectedOptionTransport checks decoded JSON before it becomes a service value.
+func validatejsonAcceptedDecisionChoiceBranchSelectedOptionTransport(value jsonAcceptedDecisionChoiceBranchSelectedOptionTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	return err
+}
+
 // jsonAgentBuildReportSubjectTransport stores JSON fields until they have been validated.
 type jsonAgentBuildReportSubjectTransport struct {
 	// Exact build target the report describes.
@@ -11282,6 +11440,38 @@ func validatejsonAmbiguityQuestionTransport(value *jsonAmbiguityQuestionTranspor
 	}
 	if value.Options == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
+	}
+	return err
+}
+
+// jsonAnswerChangeConflictTransport stores JSON fields until they have been validated.
+type jsonAnswerChangeConflictTransport struct {
+	// Error name.
+	Name *string `json:"name"`
+	// Why the replacement was refused and what to review before trying again.
+	Message *string `json:"message"`
+	// Accepted choice now saved for the addressed Decision.
+	CurrentAnswer *jsonAcceptedDecisionAnswerTransport `json:"current_answer"`
+}
+
+// validatejsonAnswerChangeConflictTransport checks decoded JSON before it becomes a service value.
+func validatejsonAnswerChangeConflictTransport(value *jsonAnswerChangeConflictTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.CurrentAnswer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("current_answer", "body"))
+	}
+	if value.CurrentAnswer != nil {
+		if err2 := validatejsonAcceptedDecisionAnswerTransport(value.CurrentAnswer); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -36701,6 +36891,42 @@ func validateAcceptanceExampleOriginal(value *AcceptanceExample) (err error) {
 	return err
 }
 
+// validateAcceptedDecisionAnswerOriginal checks the original typed value before JSON conversion.
+func validateAcceptedDecisionAnswerOriginal(value *AcceptedDecisionAnswer) (err error) {
+	if value.Choice.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("choice", "value"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.seen_revision", value.SeenRevision, "^[0-9a-f]{64}$"))
+
+	if err2 := value.Choice.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Choice.Kind()) {
+		case "selected_option":
+			actual, _ := value.Choice.AsSelectedOption()
+			err = goa.MergeErrors(err, goa.ValidatePattern("value.choice.value", string(actual), "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		case "custom_answer":
+			actual, _ := value.Choice.AsCustomAnswer()
+			err = goa.MergeErrors(err, goa.ValidatePattern("value.choice.value", string(actual), "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		case "commitment_action":
+			actual, _ := value.Choice.AsCommitmentAction()
+			if !(string(actual) == "keep" || string(actual) == "remove") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.choice.value", string(actual), []any{"keep", "remove"}))
+			}
+		case "question_action":
+			actual, _ := value.Choice.AsQuestionAction()
+			if !(string(actual) == "keep" || string(actual) == "remove") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.choice.value", string(actual), []any{"keep", "remove"}))
+			}
+		case "question_answer":
+			actual, _ := value.Choice.AsQuestionAnswer()
+			err = goa.MergeErrors(err, goa.ValidatePattern("value.choice.value", string(actual), "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		}
+	}
+
+	return err
+}
+
 // validateAgentBuildReportSubjectOriginal checks the original typed value before JSON conversion.
 func validateAgentBuildReportSubjectOriginal(value *AgentBuildReportSubject) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.target_id", string(value.TargetID), "^[0-9a-f]{32}$"))
@@ -37039,6 +37265,19 @@ func validateQuestionEditBranchRemoveOriginal(value *QuestionEditBranchRemove) (
 func validateAmbiguityQuestionOriginal(value *AmbiguityQuestion) (err error) {
 	if value.Options == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("options", "value"))
+	}
+	return err
+}
+
+// validateAnswerChangeConflictOriginal checks the original typed value before JSON conversion.
+func validateAnswerChangeConflictOriginal(value *AnswerChangeConflict) (err error) {
+	if value.CurrentAnswer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("current_answer", "value"))
+	}
+	if value.CurrentAnswer != nil {
+		if err2 := validateAcceptedDecisionAnswerOriginal(value.CurrentAnswer); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -47317,6 +47556,251 @@ func validateWorkspaceOverviewOriginal(value *WorkspaceOverview) (err error) {
 		}
 	}
 	return err
+}
+
+// jsonAcceptedDecisionChoiceTransport stores exactly one selected Goa OneOf branch.
+type jsonAcceptedDecisionChoiceTransport struct {
+	kind             jsonAcceptedDecisionChoiceTransportKind
+	SelectedOption   jsonAcceptedDecisionChoiceBranchSelectedOptionTransport
+	CustomAnswer     jsonAcceptedDecisionChoiceBranchCustomAnswerTransport
+	CommitmentAction jsonAcceptedDecisionChoiceBranchCommitmentActionTransport
+	QuestionAction   jsonAcceptedDecisionChoiceBranchQuestionActionTransport
+	QuestionAnswer   jsonAcceptedDecisionChoiceBranchQuestionAnswerTransport
+}
+
+// jsonAcceptedDecisionChoiceTransportKind identifies the selected branch of jsonAcceptedDecisionChoiceTransport.
+type jsonAcceptedDecisionChoiceTransportKind string
+
+const (
+	jsonAcceptedDecisionChoiceTransportKindSelectedOption   jsonAcceptedDecisionChoiceTransportKind = "selected_option"
+	jsonAcceptedDecisionChoiceTransportKindCustomAnswer     jsonAcceptedDecisionChoiceTransportKind = "custom_answer"
+	jsonAcceptedDecisionChoiceTransportKindCommitmentAction jsonAcceptedDecisionChoiceTransportKind = "commitment_action"
+	jsonAcceptedDecisionChoiceTransportKindQuestionAction   jsonAcceptedDecisionChoiceTransportKind = "question_action"
+	jsonAcceptedDecisionChoiceTransportKindQuestionAnswer   jsonAcceptedDecisionChoiceTransportKind = "question_answer"
+)
+
+// Kind returns the selected branch.
+func (u jsonAcceptedDecisionChoiceTransport) Kind() jsonAcceptedDecisionChoiceTransportKind {
+	return u.kind
+}
+
+// newjsonAcceptedDecisionChoiceTransportSelectedOption creates jsonAcceptedDecisionChoiceTransport with its selected_option branch selected.
+func newjsonAcceptedDecisionChoiceTransportSelectedOption(value jsonAcceptedDecisionChoiceBranchSelectedOptionTransport) jsonAcceptedDecisionChoiceTransport {
+	return jsonAcceptedDecisionChoiceTransport{kind: jsonAcceptedDecisionChoiceTransportKindSelectedOption, SelectedOption: value}
+}
+
+// AsSelectedOption returns the selected_option branch when it is selected.
+func (u jsonAcceptedDecisionChoiceTransport) AsSelectedOption() (_ jsonAcceptedDecisionChoiceBranchSelectedOptionTransport, ok bool) {
+	if u.kind != jsonAcceptedDecisionChoiceTransportKindSelectedOption {
+		return
+	}
+	return u.SelectedOption, true
+}
+
+// SetSelectedOption selects the selected_option branch.
+func (u *jsonAcceptedDecisionChoiceTransport) SetSelectedOption(value jsonAcceptedDecisionChoiceBranchSelectedOptionTransport) {
+	u.kind = jsonAcceptedDecisionChoiceTransportKindSelectedOption
+	u.SelectedOption = value
+}
+
+// newjsonAcceptedDecisionChoiceTransportCustomAnswer creates jsonAcceptedDecisionChoiceTransport with its custom_answer branch selected.
+func newjsonAcceptedDecisionChoiceTransportCustomAnswer(value jsonAcceptedDecisionChoiceBranchCustomAnswerTransport) jsonAcceptedDecisionChoiceTransport {
+	return jsonAcceptedDecisionChoiceTransport{kind: jsonAcceptedDecisionChoiceTransportKindCustomAnswer, CustomAnswer: value}
+}
+
+// AsCustomAnswer returns the custom_answer branch when it is selected.
+func (u jsonAcceptedDecisionChoiceTransport) AsCustomAnswer() (_ jsonAcceptedDecisionChoiceBranchCustomAnswerTransport, ok bool) {
+	if u.kind != jsonAcceptedDecisionChoiceTransportKindCustomAnswer {
+		return
+	}
+	return u.CustomAnswer, true
+}
+
+// SetCustomAnswer selects the custom_answer branch.
+func (u *jsonAcceptedDecisionChoiceTransport) SetCustomAnswer(value jsonAcceptedDecisionChoiceBranchCustomAnswerTransport) {
+	u.kind = jsonAcceptedDecisionChoiceTransportKindCustomAnswer
+	u.CustomAnswer = value
+}
+
+// newjsonAcceptedDecisionChoiceTransportCommitmentAction creates jsonAcceptedDecisionChoiceTransport with its commitment_action branch selected.
+func newjsonAcceptedDecisionChoiceTransportCommitmentAction(value jsonAcceptedDecisionChoiceBranchCommitmentActionTransport) jsonAcceptedDecisionChoiceTransport {
+	return jsonAcceptedDecisionChoiceTransport{kind: jsonAcceptedDecisionChoiceTransportKindCommitmentAction, CommitmentAction: value}
+}
+
+// AsCommitmentAction returns the commitment_action branch when it is selected.
+func (u jsonAcceptedDecisionChoiceTransport) AsCommitmentAction() (_ jsonAcceptedDecisionChoiceBranchCommitmentActionTransport, ok bool) {
+	if u.kind != jsonAcceptedDecisionChoiceTransportKindCommitmentAction {
+		return
+	}
+	return u.CommitmentAction, true
+}
+
+// SetCommitmentAction selects the commitment_action branch.
+func (u *jsonAcceptedDecisionChoiceTransport) SetCommitmentAction(value jsonAcceptedDecisionChoiceBranchCommitmentActionTransport) {
+	u.kind = jsonAcceptedDecisionChoiceTransportKindCommitmentAction
+	u.CommitmentAction = value
+}
+
+// newjsonAcceptedDecisionChoiceTransportQuestionAction creates jsonAcceptedDecisionChoiceTransport with its question_action branch selected.
+func newjsonAcceptedDecisionChoiceTransportQuestionAction(value jsonAcceptedDecisionChoiceBranchQuestionActionTransport) jsonAcceptedDecisionChoiceTransport {
+	return jsonAcceptedDecisionChoiceTransport{kind: jsonAcceptedDecisionChoiceTransportKindQuestionAction, QuestionAction: value}
+}
+
+// AsQuestionAction returns the question_action branch when it is selected.
+func (u jsonAcceptedDecisionChoiceTransport) AsQuestionAction() (_ jsonAcceptedDecisionChoiceBranchQuestionActionTransport, ok bool) {
+	if u.kind != jsonAcceptedDecisionChoiceTransportKindQuestionAction {
+		return
+	}
+	return u.QuestionAction, true
+}
+
+// SetQuestionAction selects the question_action branch.
+func (u *jsonAcceptedDecisionChoiceTransport) SetQuestionAction(value jsonAcceptedDecisionChoiceBranchQuestionActionTransport) {
+	u.kind = jsonAcceptedDecisionChoiceTransportKindQuestionAction
+	u.QuestionAction = value
+}
+
+// newjsonAcceptedDecisionChoiceTransportQuestionAnswer creates jsonAcceptedDecisionChoiceTransport with its question_answer branch selected.
+func newjsonAcceptedDecisionChoiceTransportQuestionAnswer(value jsonAcceptedDecisionChoiceBranchQuestionAnswerTransport) jsonAcceptedDecisionChoiceTransport {
+	return jsonAcceptedDecisionChoiceTransport{kind: jsonAcceptedDecisionChoiceTransportKindQuestionAnswer, QuestionAnswer: value}
+}
+
+// AsQuestionAnswer returns the question_answer branch when it is selected.
+func (u jsonAcceptedDecisionChoiceTransport) AsQuestionAnswer() (_ jsonAcceptedDecisionChoiceBranchQuestionAnswerTransport, ok bool) {
+	if u.kind != jsonAcceptedDecisionChoiceTransportKindQuestionAnswer {
+		return
+	}
+	return u.QuestionAnswer, true
+}
+
+// SetQuestionAnswer selects the question_answer branch.
+func (u *jsonAcceptedDecisionChoiceTransport) SetQuestionAnswer(value jsonAcceptedDecisionChoiceBranchQuestionAnswerTransport) {
+	u.kind = jsonAcceptedDecisionChoiceTransportKindQuestionAnswer
+	u.QuestionAnswer = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonAcceptedDecisionChoiceTransport) Validate() error {
+	switch u.kind {
+	case jsonAcceptedDecisionChoiceTransportKindSelectedOption:
+		return nil
+	case jsonAcceptedDecisionChoiceTransportKindCustomAnswer:
+		return nil
+	case jsonAcceptedDecisionChoiceTransportKindCommitmentAction:
+		return nil
+	case jsonAcceptedDecisionChoiceTransportKindQuestionAction:
+		return nil
+	case jsonAcceptedDecisionChoiceTransportKindQuestionAnswer:
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonAcceptedDecisionChoiceTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonAcceptedDecisionChoiceTransportKindSelectedOption), string(jsonAcceptedDecisionChoiceTransportKindCustomAnswer), string(jsonAcceptedDecisionChoiceTransportKindCommitmentAction), string(jsonAcceptedDecisionChoiceTransportKindQuestionAction), string(jsonAcceptedDecisionChoiceTransportKindQuestionAnswer)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonAcceptedDecisionChoiceTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonAcceptedDecisionChoiceTransportKindSelectedOption:
+		value = u.SelectedOption
+	case jsonAcceptedDecisionChoiceTransportKindCustomAnswer:
+		value = u.CustomAnswer
+	case jsonAcceptedDecisionChoiceTransportKindCommitmentAction:
+		value = u.CommitmentAction
+	case jsonAcceptedDecisionChoiceTransportKindQuestionAction:
+		value = u.QuestionAction
+	case jsonAcceptedDecisionChoiceTransportKindQuestionAnswer:
+		value = u.QuestionAnswer
+	default:
+		return nil, fmt.Errorf("unexpected jsonAcceptedDecisionChoiceTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonAcceptedDecisionChoiceTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonAcceptedDecisionChoiceTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonAcceptedDecisionChoiceTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonAcceptedDecisionChoiceTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonAcceptedDecisionChoiceTransportKindSelectedOption):
+		var value jsonAcceptedDecisionChoiceBranchSelectedOptionTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonAcceptedDecisionChoiceTransportKindSelectedOption
+		u.SelectedOption = value
+	case string(jsonAcceptedDecisionChoiceTransportKindCustomAnswer):
+		var value jsonAcceptedDecisionChoiceBranchCustomAnswerTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonAcceptedDecisionChoiceTransportKindCustomAnswer
+		u.CustomAnswer = value
+	case string(jsonAcceptedDecisionChoiceTransportKindCommitmentAction):
+		var value jsonAcceptedDecisionChoiceBranchCommitmentActionTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonAcceptedDecisionChoiceTransportKindCommitmentAction
+		u.CommitmentAction = value
+	case string(jsonAcceptedDecisionChoiceTransportKindQuestionAction):
+		var value jsonAcceptedDecisionChoiceBranchQuestionActionTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonAcceptedDecisionChoiceTransportKindQuestionAction
+		u.QuestionAction = value
+	case string(jsonAcceptedDecisionChoiceTransportKindQuestionAnswer):
+		var value jsonAcceptedDecisionChoiceBranchQuestionAnswerTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonAcceptedDecisionChoiceTransportKindQuestionAnswer
+		u.QuestionAnswer = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonAcceptedDecisionChoiceTransportKindSelectedOption), string(jsonAcceptedDecisionChoiceTransportKindCustomAnswer), string(jsonAcceptedDecisionChoiceTransportKindCommitmentAction), string(jsonAcceptedDecisionChoiceTransportKindQuestionAction), string(jsonAcceptedDecisionChoiceTransportKindQuestionAnswer)})
+	}
+	return u.Validate()
 }
 
 // jsonAcceptedTestSnapshotTransport stores exactly one selected Goa OneOf branch.
@@ -63358,6 +63842,204 @@ func DecodeAcceptanceExample(data []byte) (out *AcceptanceExample, err error) {
 	return out, nil
 }
 
+// EncodeAcceptedDecisionAnswer turns a service value into JSON using the field names in the Goa design.
+func EncodeAcceptedDecisionAnswer(in *AcceptedDecisionAnswer) ([]byte, error) {
+	if err := checkAcceptedDecisionAnswerValue(in); err != nil {
+		return nil, fmt.Errorf("encode AcceptedDecisionAnswer JSON: %w", err)
+	}
+	if err := validateAcceptedDecisionAnswerOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate AcceptedDecisionAnswer value: %w", err)
+	}
+	var body *jsonAcceptedDecisionAnswerTransport
+	{
+		body = &jsonAcceptedDecisionAnswerTransport{
+			SeenRevision: &in.SeenRevision,
+		}
+		var choiceValue jsonAcceptedDecisionChoiceTransport
+		switch string(in.Choice.Kind()) {
+		case "selected_option":
+			actual, _ := in.Choice.AsSelectedOption()
+			obj := jsonAcceptedDecisionChoiceBranchSelectedOptionTransport(actual)
+
+			u := choiceValue
+			u.SetSelectedOption((jsonAcceptedDecisionChoiceBranchSelectedOptionTransport)(obj))
+			choiceValue = u
+		case "custom_answer":
+			actual, _ := in.Choice.AsCustomAnswer()
+			obj := jsonAcceptedDecisionChoiceBranchCustomAnswerTransport(actual)
+
+			u := choiceValue
+			u.SetCustomAnswer((jsonAcceptedDecisionChoiceBranchCustomAnswerTransport)(obj))
+			choiceValue = u
+		case "commitment_action":
+			actual, _ := in.Choice.AsCommitmentAction()
+			obj := jsonAcceptedDecisionChoiceBranchCommitmentActionTransport(actual)
+
+			u := choiceValue
+			u.SetCommitmentAction((jsonAcceptedDecisionChoiceBranchCommitmentActionTransport)(obj))
+			choiceValue = u
+		case "question_action":
+			actual, _ := in.Choice.AsQuestionAction()
+			obj := jsonAcceptedDecisionChoiceBranchQuestionActionTransport(actual)
+
+			u := choiceValue
+			u.SetQuestionAction((jsonAcceptedDecisionChoiceBranchQuestionActionTransport)(obj))
+			choiceValue = u
+		case "question_answer":
+			actual, _ := in.Choice.AsQuestionAnswer()
+			obj := jsonAcceptedDecisionChoiceBranchQuestionAnswerTransport(actual)
+
+			u := choiceValue
+			u.SetQuestionAnswer((jsonAcceptedDecisionChoiceBranchQuestionAnswerTransport)(obj))
+			choiceValue = u
+		}
+		body.Choice = &choiceValue
+	}
+	if err := validatejsonAcceptedDecisionAnswerTransport(body); err != nil {
+		return nil, fmt.Errorf("validate AcceptedDecisionAnswer JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode AcceptedDecisionAnswer JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateAcceptedDecisionAnswerValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateAcceptedDecisionAnswerValue(in *AcceptedDecisionAnswer) error {
+	if err := checkAcceptedDecisionAnswerValue(in); err != nil {
+		return fmt.Errorf("validate AcceptedDecisionAnswer value: %w", err)
+	}
+	if err := validateAcceptedDecisionAnswerOriginal(in); err != nil {
+		return fmt.Errorf("validate AcceptedDecisionAnswer value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "AcceptedDecisionAnswer")
+	}
+
+	var body *jsonAcceptedDecisionAnswerTransport
+	{
+		body = &jsonAcceptedDecisionAnswerTransport{
+			SeenRevision: &in.SeenRevision,
+		}
+		var choiceValue jsonAcceptedDecisionChoiceTransport
+		switch string(in.Choice.Kind()) {
+		case "selected_option":
+			actual, _ := in.Choice.AsSelectedOption()
+			obj := jsonAcceptedDecisionChoiceBranchSelectedOptionTransport(actual)
+
+			u := choiceValue
+			u.SetSelectedOption((jsonAcceptedDecisionChoiceBranchSelectedOptionTransport)(obj))
+			choiceValue = u
+		case "custom_answer":
+			actual, _ := in.Choice.AsCustomAnswer()
+			obj := jsonAcceptedDecisionChoiceBranchCustomAnswerTransport(actual)
+
+			u := choiceValue
+			u.SetCustomAnswer((jsonAcceptedDecisionChoiceBranchCustomAnswerTransport)(obj))
+			choiceValue = u
+		case "commitment_action":
+			actual, _ := in.Choice.AsCommitmentAction()
+			obj := jsonAcceptedDecisionChoiceBranchCommitmentActionTransport(actual)
+
+			u := choiceValue
+			u.SetCommitmentAction((jsonAcceptedDecisionChoiceBranchCommitmentActionTransport)(obj))
+			choiceValue = u
+		case "question_action":
+			actual, _ := in.Choice.AsQuestionAction()
+			obj := jsonAcceptedDecisionChoiceBranchQuestionActionTransport(actual)
+
+			u := choiceValue
+			u.SetQuestionAction((jsonAcceptedDecisionChoiceBranchQuestionActionTransport)(obj))
+			choiceValue = u
+		case "question_answer":
+			actual, _ := in.Choice.AsQuestionAnswer()
+			obj := jsonAcceptedDecisionChoiceBranchQuestionAnswerTransport(actual)
+
+			u := choiceValue
+			u.SetQuestionAnswer((jsonAcceptedDecisionChoiceBranchQuestionAnswerTransport)(obj))
+			choiceValue = u
+		}
+		body.Choice = &choiceValue
+	}
+	if err := validatejsonAcceptedDecisionAnswerTransport(body); err != nil {
+		return fmt.Errorf("validate AcceptedDecisionAnswer value: %w", err)
+	}
+	return nil
+}
+
+// DecodeAcceptedDecisionAnswer checks JSON field names from the Goa design and returns a service value.
+func DecodeAcceptedDecisionAnswer(data []byte) (out *AcceptedDecisionAnswer, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode AcceptedDecisionAnswer JSON: %w", err)
+	}
+	if err := validateAcceptedDecisionAnswerJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode AcceptedDecisionAnswer JSON: %w", err)
+	}
+	var body *jsonAcceptedDecisionAnswerTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode AcceptedDecisionAnswer JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode AcceptedDecisionAnswer JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode AcceptedDecisionAnswer JSON after first value: %w", err)
+	}
+	if err := validatejsonAcceptedDecisionAnswerTransport(body); err != nil {
+		return out, fmt.Errorf("validate AcceptedDecisionAnswer JSON: %w", err)
+	}
+	{
+		out = &AcceptedDecisionAnswer{
+			SeenRevision: *body.SeenRevision,
+		}
+		switch string(body.Choice.Kind()) {
+		case "selected_option":
+			actual, _ := body.Choice.AsSelectedOption()
+			obj := AcceptedDecisionChoiceBranchSelectedOption(actual)
+
+			u := out.Choice
+			u.SetSelectedOption((AcceptedDecisionChoiceBranchSelectedOption)(obj))
+			out.Choice = u
+		case "custom_answer":
+			actual, _ := body.Choice.AsCustomAnswer()
+			obj := AcceptedDecisionChoiceBranchCustomAnswer(actual)
+
+			u := out.Choice
+			u.SetCustomAnswer((AcceptedDecisionChoiceBranchCustomAnswer)(obj))
+			out.Choice = u
+		case "commitment_action":
+			actual, _ := body.Choice.AsCommitmentAction()
+			obj := AcceptedDecisionChoiceBranchCommitmentAction(actual)
+
+			u := out.Choice
+			u.SetCommitmentAction((AcceptedDecisionChoiceBranchCommitmentAction)(obj))
+			out.Choice = u
+		case "question_action":
+			actual, _ := body.Choice.AsQuestionAction()
+			obj := AcceptedDecisionChoiceBranchQuestionAction(actual)
+
+			u := out.Choice
+			u.SetQuestionAction((AcceptedDecisionChoiceBranchQuestionAction)(obj))
+			out.Choice = u
+		case "question_answer":
+			actual, _ := body.Choice.AsQuestionAnswer()
+			obj := AcceptedDecisionChoiceBranchQuestionAnswer(actual)
+
+			u := out.Choice
+			u.SetQuestionAnswer((AcceptedDecisionChoiceBranchQuestionAnswer)(obj))
+			out.Choice = u
+		}
+	}
+	return out, nil
+}
+
 // EncodeAgentBuildReportSubject turns a service value into JSON using the field names in the Goa design.
 func EncodeAgentBuildReportSubject(in *AgentBuildReportSubject) ([]byte, error) {
 	if err := checkAgentBuildReportSubjectValue(in); err != nil {
@@ -64415,6 +65097,95 @@ func DecodeAmbiguityQuestion(data []byte) (out *AmbiguityQuestion, err error) {
 		for i, val := range body.Options {
 			out.Options[i] = val
 		}
+	}
+	return out, nil
+}
+
+// EncodeAnswerChangeConflict turns a service value into JSON using the field names in the Goa design.
+func EncodeAnswerChangeConflict(in *AnswerChangeConflict) ([]byte, error) {
+	if err := checkAnswerChangeConflictValue(in); err != nil {
+		return nil, fmt.Errorf("encode AnswerChangeConflict JSON: %w", err)
+	}
+	if err := validateAnswerChangeConflictOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate AnswerChangeConflict value: %w", err)
+	}
+	var body *jsonAnswerChangeConflictTransport
+	{
+		body = &jsonAnswerChangeConflictTransport{
+			Name:    &in.Name,
+			Message: &in.Message,
+		}
+		body.CurrentAnswer = encodeAcceptedDecisionAnswerToAcceptedDecisionAnswerTransport(in.CurrentAnswer)
+	}
+	if err := validatejsonAnswerChangeConflictTransport(body); err != nil {
+		return nil, fmt.Errorf("validate AnswerChangeConflict JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode AnswerChangeConflict JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateAnswerChangeConflictValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateAnswerChangeConflictValue(in *AnswerChangeConflict) error {
+	if err := checkAnswerChangeConflictValue(in); err != nil {
+		return fmt.Errorf("validate AnswerChangeConflict value: %w", err)
+	}
+	if err := validateAnswerChangeConflictOriginal(in); err != nil {
+		return fmt.Errorf("validate AnswerChangeConflict value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "AnswerChangeConflict")
+	}
+
+	var body *jsonAnswerChangeConflictTransport
+	{
+		body = &jsonAnswerChangeConflictTransport{
+			Name:    &in.Name,
+			Message: &in.Message,
+		}
+		body.CurrentAnswer = encodeAcceptedDecisionAnswerToAcceptedDecisionAnswerTransport(in.CurrentAnswer)
+	}
+	if err := validatejsonAnswerChangeConflictTransport(body); err != nil {
+		return fmt.Errorf("validate AnswerChangeConflict value: %w", err)
+	}
+	return nil
+}
+
+// DecodeAnswerChangeConflict checks JSON field names from the Goa design and returns a service value.
+func DecodeAnswerChangeConflict(data []byte) (out *AnswerChangeConflict, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode AnswerChangeConflict JSON: %w", err)
+	}
+	if err := validateAnswerChangeConflictJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode AnswerChangeConflict JSON: %w", err)
+	}
+	var body *jsonAnswerChangeConflictTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode AnswerChangeConflict JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode AnswerChangeConflict JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode AnswerChangeConflict JSON after first value: %w", err)
+	}
+	if err := validatejsonAnswerChangeConflictTransport(body); err != nil {
+		return out, fmt.Errorf("validate AnswerChangeConflict JSON: %w", err)
+	}
+	{
+		out = &AnswerChangeConflict{
+			Name:    *body.Name,
+			Message: *body.Message,
+		}
+		out.CurrentAnswer = decodeAcceptedDecisionAnswerTransportToAcceptedDecisionAnswer(body.CurrentAnswer)
 	}
 	return out, nil
 }
@@ -127546,6 +128317,51 @@ func decodeAcceptanceExampleTransportToAcceptanceExample(v *jsonAcceptanceExampl
 	return res
 }
 
+func decodeAcceptedDecisionAnswerTransportToAcceptedDecisionAnswer(v *jsonAcceptedDecisionAnswerTransport) *AcceptedDecisionAnswer {
+	res := &AcceptedDecisionAnswer{
+		SeenRevision: *v.SeenRevision,
+	}
+	switch string(v.Choice.Kind()) {
+	case "selected_option":
+		actual, _ := v.Choice.AsSelectedOption()
+		obj := AcceptedDecisionChoiceBranchSelectedOption(actual)
+
+		u := res.Choice
+		u.SetSelectedOption((AcceptedDecisionChoiceBranchSelectedOption)(obj))
+		res.Choice = u
+	case "custom_answer":
+		actual, _ := v.Choice.AsCustomAnswer()
+		obj := AcceptedDecisionChoiceBranchCustomAnswer(actual)
+
+		u := res.Choice
+		u.SetCustomAnswer((AcceptedDecisionChoiceBranchCustomAnswer)(obj))
+		res.Choice = u
+	case "commitment_action":
+		actual, _ := v.Choice.AsCommitmentAction()
+		obj := AcceptedDecisionChoiceBranchCommitmentAction(actual)
+
+		u := res.Choice
+		u.SetCommitmentAction((AcceptedDecisionChoiceBranchCommitmentAction)(obj))
+		res.Choice = u
+	case "question_action":
+		actual, _ := v.Choice.AsQuestionAction()
+		obj := AcceptedDecisionChoiceBranchQuestionAction(actual)
+
+		u := res.Choice
+		u.SetQuestionAction((AcceptedDecisionChoiceBranchQuestionAction)(obj))
+		res.Choice = u
+	case "question_answer":
+		actual, _ := v.Choice.AsQuestionAnswer()
+		obj := AcceptedDecisionChoiceBranchQuestionAnswer(actual)
+
+		u := res.Choice
+		u.SetQuestionAnswer((AcceptedDecisionChoiceBranchQuestionAnswer)(obj))
+		res.Choice = u
+	}
+
+	return res
+}
+
 func decodeAgentBuildReportSubjectTransportToAgentBuildReportSubject(v *jsonAgentBuildReportSubjectTransport) *AgentBuildReportSubject {
 	res := &AgentBuildReportSubject{
 		TargetID:   BuildTargetID(*v.TargetID),
@@ -135202,6 +136018,53 @@ func encodeAcceptanceExampleToAcceptanceExampleTransport3(v *AcceptanceExample) 
 		ExpectedOutcome:  &v.ExpectedOutcome,
 		VerificationKind: &v.VerificationKind,
 	}
+
+	return res
+}
+
+func encodeAcceptedDecisionAnswerToAcceptedDecisionAnswerTransport(v *AcceptedDecisionAnswer) *jsonAcceptedDecisionAnswerTransport {
+	res := &jsonAcceptedDecisionAnswerTransport{
+		SeenRevision: &v.SeenRevision,
+	}
+	var choiceValue jsonAcceptedDecisionChoiceTransport
+	switch string(v.Choice.Kind()) {
+	case "selected_option":
+		actual, _ := v.Choice.AsSelectedOption()
+		obj := jsonAcceptedDecisionChoiceBranchSelectedOptionTransport(actual)
+
+		u := choiceValue
+		u.SetSelectedOption((jsonAcceptedDecisionChoiceBranchSelectedOptionTransport)(obj))
+		choiceValue = u
+	case "custom_answer":
+		actual, _ := v.Choice.AsCustomAnswer()
+		obj := jsonAcceptedDecisionChoiceBranchCustomAnswerTransport(actual)
+
+		u := choiceValue
+		u.SetCustomAnswer((jsonAcceptedDecisionChoiceBranchCustomAnswerTransport)(obj))
+		choiceValue = u
+	case "commitment_action":
+		actual, _ := v.Choice.AsCommitmentAction()
+		obj := jsonAcceptedDecisionChoiceBranchCommitmentActionTransport(actual)
+
+		u := choiceValue
+		u.SetCommitmentAction((jsonAcceptedDecisionChoiceBranchCommitmentActionTransport)(obj))
+		choiceValue = u
+	case "question_action":
+		actual, _ := v.Choice.AsQuestionAction()
+		obj := jsonAcceptedDecisionChoiceBranchQuestionActionTransport(actual)
+
+		u := choiceValue
+		u.SetQuestionAction((jsonAcceptedDecisionChoiceBranchQuestionActionTransport)(obj))
+		choiceValue = u
+	case "question_answer":
+		actual, _ := v.Choice.AsQuestionAnswer()
+		obj := jsonAcceptedDecisionChoiceBranchQuestionAnswerTransport(actual)
+
+		u := choiceValue
+		u.SetQuestionAnswer((jsonAcceptedDecisionChoiceBranchQuestionAnswerTransport)(obj))
+		choiceValue = u
+	}
+	res.Choice = &choiceValue
 
 	return res
 }
@@ -146561,6 +147424,92 @@ func validateAcceptanceExampleJSONValue2(path string, value any, description str
 	return nil
 }
 
+// validateAcceptedDecisionAnswerJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAcceptedDecisionAnswerJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "choice":
+			if err := validateAcceptedDecisionAnswerJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The accepted option, words, or response for the addressed Decision.",
+			); err != nil {
+				return err
+			}
+		case "seen_revision":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Proposal the owner read when this choice was accepted.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"choice",
+				"seen_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateAcceptedDecisionAnswerJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAcceptedDecisionAnswerJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "selected_option":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Exact accepted option label.")
+	case "custom_answer":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Exact accepted words.")
+	case "commitment_action":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Whether the owner kept or removed the earlier Story commitment.")
+	case "question_action":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Whether the owner kept or removed the earlier Change Card answer.")
+	case "question_answer":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Exact replacement words accepted for an earlier Change Card question.")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
 // validateAgentBuildReportSubjectJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateAgentBuildReportSubjectJSONValue(path string, value any, description string) error {
 	field := path
@@ -147875,6 +148824,58 @@ func validateAmbiguityQuestionJSONValue2(path string, value any, description str
 			item, description,
 		); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// validateAnswerChangeConflictJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAnswerChangeConflictJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "current_answer":
+			if err := validateAcceptedDecisionAnswerJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Accepted choice now saved for the addressed Decision.",
+			); err != nil {
+				return err
+			}
+		case "message":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Why the replacement was refused and what to review before trying again.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Error name.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"current_answer",
+				"message",
+				"name",
+			})
 		}
 	}
 	return nil
@@ -188958,6 +189959,106 @@ func checkAcceptanceExampleAcceptanceExampleValue(in *AcceptanceExample, active 
 	return "", nil
 }
 
+// checkAcceptedDecisionAnswerValue checks text and cycles before conversion.
+func checkAcceptedDecisionAnswerValue(in *AcceptedDecisionAnswer) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkAcceptedDecisionAnswerAcceptedDecisionAnswerValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkAcceptedDecisionAnswerAcceptedDecisionAnswerValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkAcceptedDecisionAnswerAcceptedDecisionAnswerValue(in *AcceptedDecisionAnswer, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.SeenRevision)) {
+			return generatedJSONChildPath("", "seen_revision", false), fmt.Errorf("invalid UTF-8")
+		}
+		if branch1, ok := in.Choice.AsSelectedOption(); ok {
+			_ = branch1
+			if suffix, err := checkAcceptedDecisionAnswerAcceptedDecisionChoiceSelectedOptionValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "choice", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Choice.AsCustomAnswer(); ok {
+			_ = branch1
+			if suffix, err := checkAcceptedDecisionAnswerAcceptedDecisionChoiceCustomAnswerValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "choice", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Choice.AsCommitmentAction(); ok {
+			_ = branch1
+			if suffix, err := checkAcceptedDecisionAnswerAcceptedDecisionChoiceCommitmentActionValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "choice", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Choice.AsQuestionAction(); ok {
+			_ = branch1
+			if suffix, err := checkAcceptedDecisionAnswerAcceptedDecisionChoiceQuestionActionValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "choice", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Choice.AsQuestionAnswer(); ok {
+			_ = branch1
+			if suffix, err := checkAcceptedDecisionAnswerAcceptedDecisionChoiceQuestionAnswerValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "choice", false), "value", false) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkAcceptedDecisionAnswerAcceptedDecisionChoiceSelectedOptionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkAcceptedDecisionAnswerAcceptedDecisionChoiceSelectedOptionValue(in AcceptedDecisionChoiceBranchSelectedOption, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkAcceptedDecisionAnswerAcceptedDecisionChoiceCustomAnswerValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkAcceptedDecisionAnswerAcceptedDecisionChoiceCustomAnswerValue(in AcceptedDecisionChoiceBranchCustomAnswer, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkAcceptedDecisionAnswerAcceptedDecisionChoiceCommitmentActionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkAcceptedDecisionAnswerAcceptedDecisionChoiceCommitmentActionValue(in AcceptedDecisionChoiceBranchCommitmentAction, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkAcceptedDecisionAnswerAcceptedDecisionChoiceQuestionActionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkAcceptedDecisionAnswerAcceptedDecisionChoiceQuestionActionValue(in AcceptedDecisionChoiceBranchQuestionAction, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkAcceptedDecisionAnswerAcceptedDecisionChoiceQuestionAnswerValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkAcceptedDecisionAnswerAcceptedDecisionChoiceQuestionAnswerValue(in AcceptedDecisionChoiceBranchQuestionAnswer, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
 // checkAgentBuildReportSubjectValue checks text and cycles before conversion.
 func checkAgentBuildReportSubjectValue(in *AgentBuildReportSubject) error {
 	if in == nil {
@@ -189649,6 +190750,42 @@ func checkAmbiguityQuestionAmbiguityQuestionValue(in *AmbiguityQuestion, active 
 			if !utf8.ValidString(string(*in.Explanation)) {
 				return generatedJSONChildPath("", "explanation", false), fmt.Errorf("invalid UTF-8")
 			}
+		}
+	}
+	return "", nil
+}
+
+// checkAnswerChangeConflictValue checks text and cycles before conversion.
+func checkAnswerChangeConflictValue(in *AnswerChangeConflict) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkAnswerChangeConflictAnswerChangeConflictValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkAnswerChangeConflictAnswerChangeConflictValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkAnswerChangeConflictAnswerChangeConflictValue(in *AnswerChangeConflict, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Name)) {
+			return generatedJSONChildPath("", "name", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Message)) {
+			return generatedJSONChildPath("", "message", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkAcceptedDecisionAnswerAcceptedDecisionAnswerValue(in.CurrentAnswer, active); err != nil {
+			return generatedJSONChildPath("", "current_answer", false) + suffix, err
 		}
 	}
 	return "", nil

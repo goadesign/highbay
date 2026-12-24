@@ -389,6 +389,7 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	assert.Equal(t, first.RequestRevision, work.RequestRevision)
 	changeAnswer := &genhighbay.ChangeDesignAnswerPayload{
 		ChangeID: agreed.ChangeID, UpdateID: queued.UpdateID, RequestRevision: first.RequestRevision,
+		PreviousAnswer: new(acceptedOrdinaryAnswer(choice.Choices[0])),
 		Answer: &genhighbay.DecisionSubmission{
 			DecisionKey: decision, Answer: genhighbay.NewDecisionChoiceCustomAnswer("Send it downstairs."),
 		},
@@ -508,6 +509,10 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 
 	changed, err := cp.ChangeDesignAnswer(user, &genhighbay.ChangeDesignAnswerPayload{
 		ChangeID: agreed.ChangeID, UpdateID: waiting.UpdateID, RequestRevision: applied.RequestRevision,
+		PreviousAnswer: &genhighbay.AcceptedDecisionAnswer{
+			SeenRevision: applied.RequestRevision,
+			Choice:       genhighbay.NewAcceptedDecisionChoiceCustomAnswer(reply),
+		},
 		Answer: &genhighbay.DecisionSubmission{
 			DecisionKey: decision, Answer: genhighbay.NewDecisionChoiceCustomAnswer("Notify the requester only."),
 		},
@@ -1288,19 +1293,27 @@ func testDeclineTakenAnswer(
 	window, ok := accepted.Receipts[1].Destination.AsQueued()
 	require.True(t, ok)
 	require.Equal(t, queued.UpdateID, window.UpdateID)
-	replace := func(revision, key, label string) (*genhighbay.DesignUpdate, error) {
+	replace := func(revision string, prior *genhighbay.DesignAnswer, label string) (*genhighbay.DesignUpdate, error) {
 		return cp.ChangeDesignAnswer(owner, &genhighbay.ChangeDesignAnswerPayload{
 			ChangeID: card.ChangeID, UpdateID: queued.UpdateID, RequestRevision: revision,
-			Answer: &genhighbay.DecisionSubmission{DecisionKey: key, Answer: genhighbay.NewDecisionChoiceSelectedOption(genhighbay.DecisionChoiceBranchSelectedOption(label))},
+			PreviousAnswer: new(acceptedOrdinaryAnswer(prior)),
+			Answer: &genhighbay.DecisionSubmission{
+				DecisionKey: prior.DecisionKey,
+				Answer:      genhighbay.NewDecisionChoiceSelectedOption(genhighbay.DecisionChoiceBranchSelectedOption(label)),
+			},
 		})
 	}
 	takenLabel, takenReceipt := noticeLabel, alternateReceipt
 	if editNewer {
-		_, err = replace(proposal, noticeKey, newerLabel)
+		_, err = replace(proposal, &genhighbay.DesignAnswer{
+			DecisionKey: noticeKey, Answer: noticeLabel, Selection: "selected_option", SeenRevision: agreed.RequestRevision,
+		}, newerLabel)
 		require.NoError(t, err)
 		takenLabel = newerLabel
 		if !retireReply {
-			_, err = replace(proposal, receiptKey, newerReceipt)
+			_, err = replace(proposal, &genhighbay.DesignAnswer{
+				DecisionKey: receiptKey, Answer: alternateReceipt, Selection: "selected_option", SeenRevision: agreed.RequestRevision,
+			}, newerReceipt)
 			require.NoError(t, err)
 			takenReceipt = newerReceipt
 		}
@@ -1387,7 +1400,7 @@ func testDeclineTakenAnswer(
 		assert.Equal(t, 1, declined.DesignUpdates.AttentionCount)
 		_, err = cp.AnswerDecisions(owner, reply)
 		assertRefused(t, err, "conflict")
-		_, err = replace(agreed.RequestRevision, dashboardKey, dashboardWords)
+		_, err = replace(agreed.RequestRevision, archived.Choices[0], dashboardWords)
 		assertRefused(t, err, "not_found")
 	}
 	assert.Equal(t, agreedReview, fixtureReviewID(t, cp, card.ChangeID, agreed.RequestRevision))
@@ -1444,13 +1457,12 @@ func testDeclineTakenAnswer(
 		})
 		assertRefused(t, err, "conflict")
 		if len(corrections) != 0 {
-			keys := []string{noticeKey, windowKey, receiptKey}
 			labels := []string{noticeLabel, laterWindow, alternateReceipt}
 			last := corrections[len(corrections)-1]
 			partial := row
 			if !retireReply {
 				first := corrections[0]
-				partial, err = replace(agreed.RequestRevision, keys[first], labels[first])
+				partial, err = replace(agreed.RequestRevision, answers.Choices[first], labels[first])
 				require.NoError(t, err)
 				assert.Equal(t, row.UpdateID, partial.UpdateID)
 				waiting, ok := partial.Status.AsNeedsAttention()
@@ -1467,7 +1479,7 @@ func testDeclineTakenAnswer(
 
 			require.NoError(t, cp.Close())
 			cp = pageControlPlane(t, opts)
-			_, err = replace(proposal, keys[last], labels[last])
+			_, err = replace(proposal, answers.Choices[last], labels[last])
 			assertRefused(t, err, "conflict")
 			reopened, err := cp.GetChange(owner, read)
 			require.NoError(t, err)
@@ -1476,7 +1488,24 @@ func testDeclineTakenAnswer(
 			assert.Equal(t, partial, reopened.DesignUpdates.Items[0])
 			assert.Equal(t, declined.DesignUpdates.Items[1:], reopened.DesignUpdates.Items[1:])
 			assertOwnerAction(true)
-			corrected, err := replace(agreed.RequestRevision, keys[last], labels[last])
+			if !retireReply {
+				first := corrections[0]
+				stale := answers.Choices[first]
+				_, err = replace(agreed.RequestRevision, stale, stale.Answer)
+				var conflict *genhighbay.AnswerChangeConflict
+				require.ErrorAs(t, err, &conflict)
+				assert.Equal(t, "answer_changed", conflict.Name)
+				assert.Equal(t, &genhighbay.AcceptedDecisionAnswer{
+					SeenRevision: agreed.RequestRevision,
+					Choice: genhighbay.NewAcceptedDecisionChoiceSelectedOption(
+						genhighbay.AcceptedDecisionChoiceBranchSelectedOption(labels[first]),
+					),
+				}, conflict.CurrentAnswer)
+				afterConflict, err := cp.GetChange(owner, read)
+				require.NoError(t, err)
+				assert.Equal(t, reopened.DesignUpdates, afterConflict.DesignUpdates)
+			}
+			corrected, err := replace(agreed.RequestRevision, answers.Choices[last], labels[last])
 			require.NoError(t, err)
 			require.Equal(t, genhighbay.DesignUpdateStateKindPending, corrected.Status.Kind())
 			correctedAnswers, ok := corrected.Input.AsAnswer()
@@ -1487,6 +1516,12 @@ func testDeclineTakenAnswer(
 				assert.Equal(t, agreed.RequestRevision, correctedAnswers.Choices[index].SeenRevision)
 			}
 			assert.Equal(t, answers.Choices[1], correctedAnswers.Choices[1])
+			// The earlier tab can retry its accepted write after the sibling
+			// correction becomes ready, using the original receipt it read.
+			first := corrections[0]
+			replayed, err := replace(agreed.RequestRevision, answers.Choices[first], labels[first])
+			require.NoError(t, err)
+			assert.Equal(t, corrected, replayed)
 		} else {
 			cancelled, err := cp.CancelDesignUpdate(owner, &genhighbay.CancelDesignUpdatePayload{
 				ChangeID: card.ChangeID, UpdateID: queued.UpdateID,
@@ -1583,6 +1618,10 @@ func TestSelectedDraftAnswerKeepsItsAssignment(t *testing.T) {
 	require.Equal(t, queued.UpdateID, second.UpdateID)
 	_, err = cp.ChangeDesignAnswer(owner, &genhighbay.ChangeDesignAnswerPayload{
 		ChangeID: card.ChangeID, UpdateID: queued.UpdateID, RequestRevision: card.RequestRevision,
+		PreviousAnswer: &genhighbay.AcceptedDecisionAnswer{
+			SeenRevision: card.RequestRevision,
+			Choice:       genhighbay.NewAcceptedDecisionChoiceSelectedOption("Three full days"),
+		},
 		Answer: &genhighbay.DecisionSubmission{DecisionKey: windowKey, Answer: genhighbay.NewDecisionChoiceSelectedOption(windowLabel)},
 	})
 	require.NoError(t, err)

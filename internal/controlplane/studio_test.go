@@ -202,22 +202,24 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 	require.Len(t, receipt.Receipts, 1)
 	queued, ok := receipt.Receipts[0].Destination.AsQueued()
 	require.True(t, ok)
-	changeSaved := func(answer genhighbay.DecisionChoice) *genhighbay.DesignUpdate {
+	changeSaved := func(prior genhighbay.AcceptedDecisionAnswer, answer genhighbay.DecisionChoice) *genhighbay.DesignUpdate {
 		t.Helper()
 		update, err := cp.ChangeDesignAnswer(user, &genhighbay.ChangeDesignAnswerPayload{
 			ChangeID: changed.ChangeID, RequestRevision: changed.RequestRevision, UpdateID: queued.UpdateID,
-			Answer: &genhighbay.DecisionSubmission{DecisionKey: decisionKey, Answer: answer},
+			PreviousAnswer: &prior,
+			Answer:         &genhighbay.DecisionSubmission{DecisionKey: decisionKey, Answer: answer},
 		})
 		require.NoError(t, err)
 		assert.Equal(t, queued.UpdateID, update.UpdateID)
 		return update
 	}
-	replaced := changeSaved(genhighbay.NewDecisionChoiceSelectedOption(selected))
+	replaced := changeSaved(acceptedCommitmentAction(changed.RequestRevision, "keep"),
+		genhighbay.NewDecisionChoiceSelectedOption(selected))
 	newChoice, ok := replaced.Input.AsAnswer()
 	require.True(t, ok)
 	require.Len(t, newChoice.Choices, 1)
 	assert.Equal(t, selected, newChoice.Choices[0].Answer)
-	retainedUpdate := changeSaved(genhighbay.NewDecisionChoiceResolveRemoval(
+	retainedUpdate := changeSaved(acceptedOrdinaryAnswer(newChoice.Choices[0]), genhighbay.NewDecisionChoiceResolveRemoval(
 		&genhighbay.DecisionChoiceBranchResolveRemoval{Action: "keep"},
 	))
 	oldChoice, ok := retainedUpdate.Input.AsResolveRemoval()
@@ -287,6 +289,7 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 				edited = respond(card, "remove")
 				corrected, err := cp.ChangeDesignAnswer(user, &genhighbay.ChangeDesignAnswerPayload{
 					ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, UpdateID: edited,
+					PreviousAnswer: new(acceptedCommitmentAction(card.RequestRevision, "remove")),
 					Answer: &genhighbay.DecisionSubmission{
 						DecisionKey: decisionKey,
 						Answer: genhighbay.NewDecisionChoiceResolveRemoval(&genhighbay.DecisionChoiceBranchResolveRemoval{
@@ -2011,16 +2014,24 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 	// Each new answer returns the held update to the Architect as new work.
 	// Taking it keeps that identity; returning it again replaces it.
 	generations := []string{beforeTake.Unread[pendingIndex].Generation}
+	priorAnswer := genhighbay.AcceptedDecisionAnswer{
+		SeenRevision: card.RequestRevision,
+		Choice:       genhighbay.NewAcceptedDecisionChoiceSelectedOption("Record confirmed rollbacks in audit_sink"),
+	}
 	for _, option := range []genhighbay.DecisionChoiceBranchSelectedOption{
 		"Two-person hardware key quorum", "Record confirmed rollbacks in audit_sink",
 	} {
 		_, err = cp.ChangeDesignAnswer(userCtx, &genhighbay.ChangeDesignAnswerPayload{
 			ChangeID: card.ChangeID, UpdateID: applying.UpdateID, RequestRevision: card.RequestRevision,
+			PreviousAnswer: &priorAnswer,
 			Answer: &genhighbay.DecisionSubmission{
 				DecisionKey: "rollback_gate", Answer: genhighbay.NewDecisionChoiceSelectedOption(option),
 			},
 		})
 		require.NoError(t, err)
+		priorAnswer.Choice = genhighbay.NewAcceptedDecisionChoiceSelectedOption(
+			genhighbay.AcceptedDecisionChoiceBranchSelectedOption(option),
+		)
 		returned, err := cp.assignmentGenerations(t.Context())
 		require.NoError(t, err)
 		index := slices.IndexFunc(returned.Unread, func(generation AssignmentGeneration) bool {
@@ -2058,6 +2069,7 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 	require.NotEqual(t, card.RequestRevision, current.RequestRevision)
 	corrected, err := cp.ChangeDesignAnswer(userCtx, &genhighbay.ChangeDesignAnswerPayload{
 		ChangeID: card.ChangeID, UpdateID: applying.UpdateID, RequestRevision: current.RequestRevision,
+		PreviousAnswer: &priorAnswer,
 		Answer: &genhighbay.DecisionSubmission{
 			DecisionKey: "rollback_gate",
 			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Two-person hardware key quorum"),

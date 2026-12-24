@@ -14614,6 +14614,19 @@ func EncodeChangeDesignAnswerError(encoder func(context.Context, http.ResponseWr
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
+		case "answer_changed":
+			var res *highbay.AnswerChangeConflict
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewChangeDesignAnswerAnswerChangedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
 		case "unprocessable":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -26553,6 +26566,104 @@ func marshalHighbayDecisionAnswerReceiptToDecisionAnswerReceiptResponseBody(v *h
 func marshalHighbayDecisionAnswerDestinationQueuedToDecisionAnswerDestinationQueuedResponseBody(v *highbay.DecisionAnswerDestinationBranchQueued) *DecisionAnswerDestinationQueuedResponseBody {
 	res := &DecisionAnswerDestinationQueuedResponseBody{
 		UpdateID: v.UpdateID,
+	}
+
+	return res
+}
+
+// unmarshalAcceptedDecisionAnswerRequestBodyToHighbayAcceptedDecisionAnswer
+// builds a value of type *highbay.AcceptedDecisionAnswer from a value of type
+// *AcceptedDecisionAnswerRequestBody.
+func unmarshalAcceptedDecisionAnswerRequestBodyToHighbayAcceptedDecisionAnswer(v *AcceptedDecisionAnswerRequestBody) *highbay.AcceptedDecisionAnswer {
+	res := &highbay.AcceptedDecisionAnswer{
+		SeenRevision: *v.SeenRevision,
+	}
+	switch string(v.Choice.Kind()) {
+	case "selected_option":
+		actual, _ := v.Choice.AsSelectedOption()
+		obj := highbay.AcceptedDecisionChoiceBranchSelectedOption(actual)
+
+		u := res.Choice
+		u.SetSelectedOption((highbay.AcceptedDecisionChoiceBranchSelectedOption)(obj))
+		res.Choice = u
+	case "custom_answer":
+		actual, _ := v.Choice.AsCustomAnswer()
+		obj := highbay.AcceptedDecisionChoiceBranchCustomAnswer(actual)
+
+		u := res.Choice
+		u.SetCustomAnswer((highbay.AcceptedDecisionChoiceBranchCustomAnswer)(obj))
+		res.Choice = u
+	case "commitment_action":
+		actual, _ := v.Choice.AsCommitmentAction()
+		obj := highbay.AcceptedDecisionChoiceBranchCommitmentAction(actual)
+
+		u := res.Choice
+		u.SetCommitmentAction((highbay.AcceptedDecisionChoiceBranchCommitmentAction)(obj))
+		res.Choice = u
+	case "question_action":
+		actual, _ := v.Choice.AsQuestionAction()
+		obj := highbay.AcceptedDecisionChoiceBranchQuestionAction(actual)
+
+		u := res.Choice
+		u.SetQuestionAction((highbay.AcceptedDecisionChoiceBranchQuestionAction)(obj))
+		res.Choice = u
+	case "question_answer":
+		actual, _ := v.Choice.AsQuestionAnswer()
+		obj := highbay.AcceptedDecisionChoiceBranchQuestionAnswer(actual)
+
+		u := res.Choice
+		u.SetQuestionAnswer((highbay.AcceptedDecisionChoiceBranchQuestionAnswer)(obj))
+		res.Choice = u
+	}
+
+	return res
+}
+
+// marshalHighbayAcceptedDecisionAnswerToAcceptedDecisionAnswerResponseBody
+// builds a value of type *AcceptedDecisionAnswerResponseBody from a value of
+// type *highbay.AcceptedDecisionAnswer.
+func marshalHighbayAcceptedDecisionAnswerToAcceptedDecisionAnswerResponseBody(v *highbay.AcceptedDecisionAnswer) *AcceptedDecisionAnswerResponseBody {
+	res := &AcceptedDecisionAnswerResponseBody{
+		SeenRevision: v.SeenRevision,
+	}
+	if v.Choice.Kind() != "" {
+		switch string(v.Choice.Kind()) {
+		case "selected_option":
+			actual, _ := v.Choice.AsSelectedOption()
+			obj := string(actual)
+
+			u := res.Choice
+			u.SetSelectedOption((string)(obj))
+			res.Choice = u
+		case "custom_answer":
+			actual, _ := v.Choice.AsCustomAnswer()
+			obj := string(actual)
+
+			u := res.Choice
+			u.SetCustomAnswer((string)(obj))
+			res.Choice = u
+		case "commitment_action":
+			actual, _ := v.Choice.AsCommitmentAction()
+			obj := string(actual)
+
+			u := res.Choice
+			u.SetCommitmentAction((string)(obj))
+			res.Choice = u
+		case "question_action":
+			actual, _ := v.Choice.AsQuestionAction()
+			obj := string(actual)
+
+			u := res.Choice
+			u.SetQuestionAction((string)(obj))
+			res.Choice = u
+		case "question_answer":
+			actual, _ := v.Choice.AsQuestionAnswer()
+			obj := string(actual)
+
+			u := res.Choice
+			u.SetQuestionAnswer((string)(obj))
+			res.Choice = u
+		}
 	}
 
 	return res

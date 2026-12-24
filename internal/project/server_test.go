@@ -753,7 +753,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"get_studio_source_index", "POST", "/studio/source-index", fmt.Sprintf(`{"target":{"type":"head_commit","value":%q}}`, commit)},
 		{"export_agreed_design_view", "POST", "/studio/diagram/export", fmt.Sprintf(`{"change_id":"change","request_revision":%q,"view_key":"containers","presentation":"spatial"}`, revision)},
 		{"answer_decisions", "POST", "/changes/change/decisions/answers", fmt.Sprintf(`{"request_revision":%q,"answers":[{"decision_key":"dec","answer":{"type":"selected_option","value":"opt"}}]}`, revision)},
-		{"change_design_answer", "POST", "/changes/change/design-updates/update-1/answer", fmt.Sprintf(`{"request_revision":%q,"answer":{"decision_key":"dec","answer":{"type":"selected_option","value":"opt"}}}`, revision)},
+		{"change_design_answer", "POST", "/changes/change/design-updates/update-1/answer", fmt.Sprintf(`{"request_revision":%q,"previous_answer":{"seen_revision":%q,"choice":{"type":"selected_option","value":"old"}},"answer":{"decision_key":"dec","answer":{"type":"selected_option","value":"opt"}}}`, revision, revision)},
 		{"submit_design_update", "POST", "/changes/change/design-updates", fmt.Sprintf(`{"base":{"from":{"kind":"revision","request_revision":%q}},"path":"docs/design/shop.md","markdown":"refused-value","idempotency_key":"edit"}`, revision)},
 		{"submit_design_change_request", "POST", "/changes/change/design-change-requests", fmt.Sprintf(`{"request_revision":%q,"subject":{"target":{"kind":"scope"}},"text":"Revise this proposal.","idempotency_key":"request"}`, revision)},
 		{"open_design_document", "POST", "/changes/change/design-document/open", fmt.Sprintf(`{"request_revision":%q,"path":"docs/design/shop.md"}`, revision)},

@@ -103,31 +103,31 @@ func (c *ControlPlane) SubmitDesignChangeRequest(
 func (c *ControlPlane) CancelDesignUpdate(
 	ctx context.Context, p *genhighbay.CancelDesignUpdatePayload,
 ) (*genhighbay.DesignUpdate, error) {
-	return c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, _ storedChangeCard) error {
+	return c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, _ storedChangeCard) (bool, error) {
 		switch update.Item.Status.Kind() {
 		case genhighbay.DesignUpdateStateKindPending:
 			update.Item.Status = genhighbay.NewDesignUpdateStateCancelled(&genhighbay.DesignUpdateCancelled{})
 		case genhighbay.DesignUpdateStateKindApplying:
 			if update.Item.Input.Kind() != genhighbay.DesignUpdateEditKindChangeRequest {
-				return genhighbay.MakeConflict(errors.New("only a Design update waiting to proceed can be cancelled"))
+				return false, genhighbay.MakeConflict(errors.New("only a Design update waiting to proceed can be cancelled"))
 			}
 			update.Item.Status = genhighbay.NewDesignUpdateStateCancelled(&genhighbay.DesignUpdateCancelled{})
 		case genhighbay.DesignUpdateStateKindNeedsAttention:
 			waiting, _ := update.Item.Status.AsNeedsAttention()
 			if waiting.Attention.Kind() == genhighbay.DesignUpdateObstacleKindConflict {
-				return genhighbay.MakeConflict(errors.New("resolve the overlapping edit to finish this Design update"))
+				return false, genhighbay.MakeConflict(errors.New("resolve the overlapping edit to finish this Design update"))
 			}
 			update.Item.Status = genhighbay.NewDesignUpdateStateCancelled(&genhighbay.DesignUpdateCancelled{})
 		case genhighbay.DesignUpdateStateKindCancelled:
 		case genhighbay.DesignUpdateStateKindApplied:
 			if update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest {
-				return genhighbay.MakeConflict(errors.New("the Architect already included this request in a saved proposal"))
+				return false, genhighbay.MakeConflict(errors.New("the Architect already included this request in a saved proposal"))
 			}
-			return genhighbay.MakeConflict(errors.New("only a Design update waiting to proceed can be cancelled"))
+			return false, genhighbay.MakeConflict(errors.New("only a Design update waiting to proceed can be cancelled"))
 		default:
-			return genhighbay.MakeConflict(errors.New("only a Design update waiting to proceed can be cancelled"))
+			return false, genhighbay.MakeConflict(errors.New("only a Design update waiting to proceed can be cancelled"))
 		}
-		return nil
+		return true, nil
 	})
 }
 
@@ -136,13 +136,13 @@ func (c *ControlPlane) CancelDesignUpdate(
 func (c *ControlPlane) ResolveDesignUpdate(
 	ctx context.Context, p *genhighbay.ResolveDesignUpdatePayload,
 ) (*genhighbay.DesignUpdate, error) {
-	return c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, record storedChangeCard) error {
+	return c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, record storedChangeCard) (bool, error) {
 		attention, ok := update.Item.Status.AsNeedsAttention()
 		if !ok || attention.Attention.Kind() != genhighbay.DesignUpdateObstacleKindConflict {
-			return genhighbay.MakeConflict(errors.New("this Design update has no overlapping edit to resolve"))
+			return false, genhighbay.MakeConflict(errors.New("this Design update has no overlapping edit to resolve"))
 		}
 		if update.ResolveAgainst != record.latest().card.RequestRevision {
-			return genhighbay.MakeConflict(errors.New("the proposal changed since this conflict was prepared; reopen the Design update"))
+			return false, genhighbay.MakeConflict(errors.New("the proposal changed since this conflict was prepared; reopen the Design update"))
 		}
 		switch p.Resolution {
 		case "use_user_edit":
@@ -151,9 +151,9 @@ func (c *ControlPlane) ResolveDesignUpdate(
 			update.Item.Status = genhighbay.NewDesignUpdateStateNotApplied(&genhighbay.DesignUpdateNotApplied{})
 			update.ResolveAgainst = ""
 		default:
-			return genhighbay.MakeUnprocessable(errors.New("choose use_user_edit or keep_architect_version"))
+			return false, genhighbay.MakeUnprocessable(errors.New("choose use_user_edit or keep_architect_version"))
 		}
-		return nil
+		return true, nil
 	})
 }
 
@@ -291,9 +291,11 @@ func (c *ControlPlane) addDesignUpdate(
 	return &item, true, nil
 }
 
-// transitionDesignUpdate saves the owner's state transition on a named row.
+// transitionDesignUpdate saves the owner's change under the card lock. A
+// callback reporting an unchanged update returns its receipt without a write.
 func (c *ControlPlane) transitionDesignUpdate(
-	ctx context.Context, changeID, updateID string, change func(*savedDesignUpdate, storedChangeCard) error,
+	ctx context.Context, changeID, updateID string,
+	change func(*savedDesignUpdate, storedChangeCard) (bool, error),
 ) (*genhighbay.DesignUpdate, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
@@ -310,8 +312,12 @@ func (c *ControlPlane) transitionDesignUpdate(
 		return nil, genhighbay.MakeNotFound(errors.New("the Design update does not exist on this change"))
 	}
 	wasApplying := update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplying
-	if err := change(update, record); err != nil {
+	changed, err := change(update, record)
+	if err != nil {
 		return nil, err
+	}
+	if !changed {
+		return &update.Item, nil
 	}
 	if err := c.cards.save(record); err != nil {
 		return nil, err
@@ -439,73 +445,107 @@ func (record storedChangeCard) designUpdateAgreementBlocker() *genhighbay.Studio
 	}
 }
 
-// ChangeDesignAnswer replaces the addressed choice without moving its update.
-// The Architect's claim and this write use the same lock.
+// ChangeDesignAnswer replaces the choice the owner read without moving its
+// update. A different choice saved since then is returned to the owner. The
+// Architect's claim and this write use the same lock.
 func (c *ControlPlane) ChangeDesignAnswer(
 	ctx context.Context, p *genhighbay.ChangeDesignAnswerPayload,
 ) (*genhighbay.DesignUpdate, error) {
-	if p.Answer == nil {
-		return nil, genhighbay.MakeUnprocessable(errors.New("decision answer entry is required"))
+	if p.Answer == nil || p.PreviousAnswer == nil {
+		return nil, genhighbay.MakeUnprocessable(errors.New("the previous answer and its requested replacement are required"))
 	}
-	return c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, record storedChangeCard) error {
+	return c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, record storedChangeCard) (bool, error) {
 		latest := record.latest()
+		key := p.Answer.DecisionKey
 		reply := update.Item.Reply
-		changingReply := reply != nil && reply.DecisionKey == p.Answer.DecisionKey
+		changingReply := reply != nil && reply.DecisionKey == key
 		removal, isRemoval := update.Item.Input.AsResolveRemoval()
-		changingRemoval := isRemoval && removal.DecisionKey == p.Answer.DecisionKey
+		changingRemoval := !changingReply && isRemoval && removal.DecisionKey == key
 		question, isQuestion := update.Item.Input.AsResolveQuestionAnswer()
-		changingQuestion := isQuestion && question.Previous.QuestionID == p.Answer.DecisionKey
-		input, position := designAnswerPosition(update, p.Answer.DecisionKey)
-		if !changingRemoval && !changingQuestion && !changingReply && position < 0 {
-			return genhighbay.MakeNotFound(errors.New("that update does not hold this answer"))
+		changingQuestion := !changingReply && isQuestion && question.Previous.QuestionID == key
+		input, position := designAnswerPosition(update, key)
+		var current genhighbay.AcceptedDecisionAnswer
+		switch {
+		case changingReply:
+			current = acceptedOrdinaryAnswer(reply)
+		case changingRemoval:
+			base, _ := update.Item.Base.From.AsRevision()
+			current = acceptedCommitmentAction(base.RequestRevision, removal.Action)
+		case changingQuestion:
+			base, _ := update.Item.Base.From.AsRevision()
+			current = acceptedQuestionResponse(base.RequestRevision, question.Response)
+		case position >= 0:
+			current = acceptedOrdinaryAnswer(input.Choices[position])
+		default:
+			return false, genhighbay.MakeNotFound(errors.New("that update does not hold this answer"))
 		}
 
 		status := update.Item.Status.Kind()
+		started := status == genhighbay.DesignUpdateStateKindApplying || status == genhighbay.DesignUpdateStateKindApplied
 		switch status {
 		case genhighbay.DesignUpdateStateKindApplying, genhighbay.DesignUpdateStateKindApplied:
-			return genhighbay.MakeAnswerUpdateStarted(errors.New("the Architect already took these answers"))
 		case genhighbay.DesignUpdateStateKindNeedsAttention:
 			waiting, _ := update.Item.Status.AsNeedsAttention()
 			if waiting.Attention.Kind() != genhighbay.DesignUpdateObstacleKindCannotApply {
-				return genhighbay.MakeConflict(errors.New("resolve the requested question or document edit first"))
+				return false, genhighbay.MakeConflict(errors.New("resolve the requested question or document edit first"))
 			}
 		case genhighbay.DesignUpdateStateKindPending:
 		default:
-			return genhighbay.MakeConflict(errors.New("this Design update is no longer pending"))
+			return false, genhighbay.MakeConflict(errors.New("this Design update is no longer pending"))
 		}
 		if latest.card.RequestRevision != p.RequestRevision {
-			return genhighbay.MakeConflict(errors.New("the proposal changed; review the current design before changing an answer"))
+			if started {
+				return false, genhighbay.MakeAnswerUpdateStarted(errors.New("the Architect already took these answers"))
+			}
+			return false, genhighbay.MakeConflict(errors.New("the proposal changed; review the current design before changing an answer"))
 		}
 		assessment, err := c.assessRevisionDecisions(record, latest)
 		if err != nil {
-			return err
+			return false, err
 		}
 		answer, err := prepareDecisionSubmission(record, latest, assessment, p.Answer)
 		if err != nil {
-			return err
+			return false, err
 		}
-		standing := assessment.standing[p.Answer.DecisionKey]
 		// An earlier choice has its own update, so replacing its response
 		// cannot change another answer saved from the same proposal.
-		singleEarlierChoice := standing.Kind() == genhighbay.DecisionStandingKindChangedCommitment &&
+		singleEarlierChoice := assessment.standing[key].Kind() == genhighbay.DecisionStandingKindChangedCommitment &&
 			position >= 0 && len(input.Choices) == 1 && reply == nil
-		if nextRemoval, resolved := answer.edit.AsResolveRemoval(); resolved && (changingRemoval || singleEarlierChoice) {
-			update.Item.Input = genhighbay.NewDesignUpdateEditResolveRemoval(nextRemoval)
-			update.Item.Base = designRevisionBase(p.RequestRevision)
-		} else if nextQuestion, resolved := answer.edit.AsResolveQuestionAnswer(); resolved && changingQuestion {
-			update.Item.Input = genhighbay.NewDesignUpdateEditResolveQuestionAnswer(nextQuestion)
-			update.Item.Base = designRevisionBase(p.RequestRevision)
-		} else if answer.edit.Kind() == genhighbay.DesignUpdateEditKindAnswer && changingRemoval {
+		nextRemoval, resolvedRemoval := answer.edit.AsResolveRemoval()
+		nextQuestion, resolvedQuestion := answer.edit.AsResolveQuestionAnswer()
+		nextChoice, answered := answer.edit.AsAnswer()
+		var replacement genhighbay.AcceptedDecisionAnswer
+		switch {
+		case resolvedRemoval && (changingRemoval || singleEarlierChoice):
+			replacement = acceptedCommitmentAction(p.RequestRevision, nextRemoval.Action)
+		case resolvedQuestion && changingQuestion:
+			replacement = acceptedQuestionResponse(p.RequestRevision, nextQuestion.Response)
+		case answered && !changingQuestion:
+			replacement = acceptedOrdinaryAnswer(nextChoice.Choices[0])
+		default:
+			return false, genhighbay.MakeUnprocessable(errors.New("choose the response shown for this Decision"))
+		}
+		if replacement == current {
+			return false, nil
+		}
+		if started {
+			return false, genhighbay.MakeAnswerUpdateStarted(errors.New("the Architect already took these answers"))
+		}
+		if current != *p.PreviousAnswer {
+			return false, &genhighbay.AnswerChangeConflict{
+				Name: "answer_changed", Message: "This answer changed. Review the saved answer before replacing it.",
+				CurrentAnswer: &current,
+			}
+		}
+
+		switch {
+		case resolvedRemoval || resolvedQuestion || changingRemoval:
 			update.Item.Input = answer.edit
 			update.Item.Base = designRevisionBase(p.RequestRevision)
-		} else if nextChoice, answered := answer.edit.AsAnswer(); answered && !changingQuestion {
-			if changingReply {
-				update.Item.Reply = nextChoice.Choices[0]
-			} else {
-				input.Choices[position] = nextChoice.Choices[0]
-			}
-		} else {
-			return genhighbay.MakeUnprocessable(errors.New("choose the response shown for this Decision"))
+		case changingReply:
+			update.Item.Reply = nextChoice.Choices[0]
+		default:
+			input.Choices[position] = nextChoice.Choices[0]
 		}
 		if status == genhighbay.DesignUpdateStateKindNeedsAttention {
 			// Decline releases the old answer assignment. An Architect's own
@@ -516,8 +556,53 @@ func (c *ControlPlane) ChangeDesignAnswer(
 				update.returnToQueue()
 			}
 		}
-		return nil
+		return true, nil
 	})
+}
+
+// acceptedOrdinaryAnswer preserves both the words and how the owner chose them.
+func acceptedOrdinaryAnswer(answer *genhighbay.DesignAnswer) genhighbay.AcceptedDecisionAnswer {
+	var choice genhighbay.AcceptedDecisionChoice
+	if answer.Selection == "selected_option" {
+		choice = genhighbay.NewAcceptedDecisionChoiceSelectedOption(
+			genhighbay.AcceptedDecisionChoiceBranchSelectedOption(answer.Answer),
+		)
+	} else {
+		choice = genhighbay.NewAcceptedDecisionChoiceCustomAnswer(
+			genhighbay.AcceptedDecisionChoiceBranchCustomAnswer(answer.Answer),
+		)
+	}
+	return genhighbay.AcceptedDecisionAnswer{SeenRevision: answer.SeenRevision, Choice: choice}
+}
+
+// acceptedCommitmentAction keeps the exact response to an earlier Story choice.
+func acceptedCommitmentAction(revision, action string) genhighbay.AcceptedDecisionAnswer {
+	return genhighbay.AcceptedDecisionAnswer{
+		SeenRevision: revision,
+		Choice: genhighbay.NewAcceptedDecisionChoiceCommitmentAction(
+			genhighbay.AcceptedDecisionChoiceBranchCommitmentAction(action),
+		),
+	}
+}
+
+// acceptedQuestionResponse keeps the exact response to an earlier Card question.
+func acceptedQuestionResponse(
+	revision string, response genhighbay.QuestionAnswerResponse,
+) genhighbay.AcceptedDecisionAnswer {
+	if answer, ok := response.AsChoose(); ok {
+		return genhighbay.AcceptedDecisionAnswer{
+			SeenRevision: revision,
+			Choice: genhighbay.NewAcceptedDecisionChoiceQuestionAnswer(
+				genhighbay.AcceptedDecisionChoiceBranchQuestionAnswer(answer.Answer),
+			),
+		}
+	}
+	return genhighbay.AcceptedDecisionAnswer{
+		SeenRevision: revision,
+		Choice: genhighbay.NewAcceptedDecisionChoiceQuestionAction(
+			genhighbay.AcceptedDecisionChoiceBranchQuestionAction(response.Kind()),
+		),
+	}
 }
 
 // acceptEarlierChoice saves one response to a changed or removed earlier

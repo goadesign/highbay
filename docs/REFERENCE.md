@@ -3210,17 +3210,23 @@ Architect.
 #### `change_design_answer`
 
 `POST /changes/{change_id}/design-updates/{update_id}/answer`, the user only.
-Pass the revision on screen and an `answer` naming an existing decision in the
-update with its replacement choice. Highbay returns the update with the same
-ID and the replacement in its original position. After a decline, the update
-names the choices that still need review and returns to the Architect only
-after the person has reviewed each one. A correction to an answer the
+Pass the revision on screen, the `previous_answer` shown in the receipt, and
+an `answer` naming the Decision and its replacement. The previous answer
+includes the revision on which that choice was saved and the exact option,
+words or response. Highbay compares that choice as it writes. It returns the
+same update ID and keeps the replacement in the answer's original position.
+Repeating an identical accepted replacement on the current proposal returns
+the saved update. A change to another Decision leaves this choice editable.
+
+After a decline, the update returns to the Architect once the person has
+reviewed each choice that still needs review. A correction to an answer the
 Architect reported as blocked makes the update available again.
 
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | The card, update, or decision was not found in the addressed record. |
 | `forbidden` (`403`) | The card belongs to another owner. |
+| `answer_changed` (`409`) | A different choice has been saved for this Decision. The response includes `current_answer` so the person can review it before trying again. |
 | `answer_update_started` (`409`) | The Architect is applying the update or has applied it. The person can submit a new answer to the current proposal. |
 | `conflict` (`409`) | The proposal changed, the update ended, or it is waiting for a question or a document conflict to be resolved. |
 | `unprocessable` (`422`) | The replacement option or custom answer is invalid for this proposal. |

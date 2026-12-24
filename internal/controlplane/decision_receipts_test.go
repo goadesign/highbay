@@ -53,6 +53,10 @@ func TestPendingDecisionAnswersKeepTheirUpdate(t *testing.T) {
 	assert.Equal(t, updateID, submit("rollback_gate", words))
 	changed, err := cp.ChangeDesignAnswer(user, &genhighbay.ChangeDesignAnswerPayload{
 		ChangeID: card.ChangeID, UpdateID: updateID, RequestRevision: card.RequestRevision,
+		PreviousAnswer: &genhighbay.AcceptedDecisionAnswer{
+			SeenRevision: card.RequestRevision,
+			Choice:       genhighbay.NewAcceptedDecisionChoiceCustomAnswer("Send timeline changes once per minute."),
+		},
 		Answer: &genhighbay.DecisionSubmission{
 			DecisionKey: "keep_sse_timeline",
 			Answer:      genhighbay.NewDecisionChoiceCustomAnswer("Send timeline changes on demand."),

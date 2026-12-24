@@ -15,6 +15,272 @@ import (
 	goa "goa.design/goa/v3/pkg"
 )
 
+// AcceptedDecisionChoice holds exactly one of its branch values.
+type AcceptedDecisionChoice struct {
+	kind             AcceptedDecisionChoiceKind
+	selectedOption   AcceptedDecisionChoiceBranchSelectedOption
+	customAnswer     AcceptedDecisionChoiceBranchCustomAnswer
+	commitmentAction AcceptedDecisionChoiceBranchCommitmentAction
+	questionAction   AcceptedDecisionChoiceBranchQuestionAction
+	questionAnswer   AcceptedDecisionChoiceBranchQuestionAnswer
+}
+
+// AcceptedDecisionChoiceKind records which AcceptedDecisionChoice branch is selected.
+type AcceptedDecisionChoiceKind string
+
+const (
+	// AcceptedDecisionChoiceKindSelectedOption identifies the selected_option branch.
+	AcceptedDecisionChoiceKindSelectedOption AcceptedDecisionChoiceKind = "selected_option"
+	// AcceptedDecisionChoiceKindCustomAnswer identifies the custom_answer branch.
+	AcceptedDecisionChoiceKindCustomAnswer AcceptedDecisionChoiceKind = "custom_answer"
+	// AcceptedDecisionChoiceKindCommitmentAction identifies the commitment_action branch.
+	AcceptedDecisionChoiceKindCommitmentAction AcceptedDecisionChoiceKind = "commitment_action"
+	// AcceptedDecisionChoiceKindQuestionAction identifies the question_action branch.
+	AcceptedDecisionChoiceKindQuestionAction AcceptedDecisionChoiceKind = "question_action"
+	// AcceptedDecisionChoiceKindQuestionAnswer identifies the question_answer branch.
+	AcceptedDecisionChoiceKindQuestionAnswer AcceptedDecisionChoiceKind = "question_answer"
+)
+
+// Kind returns the selected branch.
+func (u AcceptedDecisionChoice) Kind() AcceptedDecisionChoiceKind {
+	return u.kind
+}
+
+// NewAcceptedDecisionChoiceSelectedOption constructs AcceptedDecisionChoice with the selected_option branch set.
+func NewAcceptedDecisionChoiceSelectedOption(v AcceptedDecisionChoiceBranchSelectedOption) AcceptedDecisionChoice {
+	return AcceptedDecisionChoice{
+		kind:           AcceptedDecisionChoiceKindSelectedOption,
+		selectedOption: v,
+	}
+}
+
+// AsSelectedOption returns the value when the selected_option branch is selected.
+func (u AcceptedDecisionChoice) AsSelectedOption() (_ AcceptedDecisionChoiceBranchSelectedOption, ok bool) {
+	if u.kind != AcceptedDecisionChoiceKindSelectedOption {
+		return
+	}
+	return u.selectedOption, true
+}
+
+// SetSelectedOption selects the selected_option branch and stores v.
+func (u *AcceptedDecisionChoice) SetSelectedOption(v AcceptedDecisionChoiceBranchSelectedOption) {
+	*u = AcceptedDecisionChoice{
+		kind:           AcceptedDecisionChoiceKindSelectedOption,
+		selectedOption: v,
+	}
+}
+
+// NewAcceptedDecisionChoiceCustomAnswer constructs AcceptedDecisionChoice with the custom_answer branch set.
+func NewAcceptedDecisionChoiceCustomAnswer(v AcceptedDecisionChoiceBranchCustomAnswer) AcceptedDecisionChoice {
+	return AcceptedDecisionChoice{
+		kind:         AcceptedDecisionChoiceKindCustomAnswer,
+		customAnswer: v,
+	}
+}
+
+// AsCustomAnswer returns the value when the custom_answer branch is selected.
+func (u AcceptedDecisionChoice) AsCustomAnswer() (_ AcceptedDecisionChoiceBranchCustomAnswer, ok bool) {
+	if u.kind != AcceptedDecisionChoiceKindCustomAnswer {
+		return
+	}
+	return u.customAnswer, true
+}
+
+// SetCustomAnswer selects the custom_answer branch and stores v.
+func (u *AcceptedDecisionChoice) SetCustomAnswer(v AcceptedDecisionChoiceBranchCustomAnswer) {
+	*u = AcceptedDecisionChoice{
+		kind:         AcceptedDecisionChoiceKindCustomAnswer,
+		customAnswer: v,
+	}
+}
+
+// NewAcceptedDecisionChoiceCommitmentAction constructs AcceptedDecisionChoice with the commitment_action branch set.
+func NewAcceptedDecisionChoiceCommitmentAction(v AcceptedDecisionChoiceBranchCommitmentAction) AcceptedDecisionChoice {
+	return AcceptedDecisionChoice{
+		kind:             AcceptedDecisionChoiceKindCommitmentAction,
+		commitmentAction: v,
+	}
+}
+
+// AsCommitmentAction returns the value when the commitment_action branch is selected.
+func (u AcceptedDecisionChoice) AsCommitmentAction() (_ AcceptedDecisionChoiceBranchCommitmentAction, ok bool) {
+	if u.kind != AcceptedDecisionChoiceKindCommitmentAction {
+		return
+	}
+	return u.commitmentAction, true
+}
+
+// SetCommitmentAction selects the commitment_action branch and stores v.
+func (u *AcceptedDecisionChoice) SetCommitmentAction(v AcceptedDecisionChoiceBranchCommitmentAction) {
+	*u = AcceptedDecisionChoice{
+		kind:             AcceptedDecisionChoiceKindCommitmentAction,
+		commitmentAction: v,
+	}
+}
+
+// NewAcceptedDecisionChoiceQuestionAction constructs AcceptedDecisionChoice with the question_action branch set.
+func NewAcceptedDecisionChoiceQuestionAction(v AcceptedDecisionChoiceBranchQuestionAction) AcceptedDecisionChoice {
+	return AcceptedDecisionChoice{
+		kind:           AcceptedDecisionChoiceKindQuestionAction,
+		questionAction: v,
+	}
+}
+
+// AsQuestionAction returns the value when the question_action branch is selected.
+func (u AcceptedDecisionChoice) AsQuestionAction() (_ AcceptedDecisionChoiceBranchQuestionAction, ok bool) {
+	if u.kind != AcceptedDecisionChoiceKindQuestionAction {
+		return
+	}
+	return u.questionAction, true
+}
+
+// SetQuestionAction selects the question_action branch and stores v.
+func (u *AcceptedDecisionChoice) SetQuestionAction(v AcceptedDecisionChoiceBranchQuestionAction) {
+	*u = AcceptedDecisionChoice{
+		kind:           AcceptedDecisionChoiceKindQuestionAction,
+		questionAction: v,
+	}
+}
+
+// NewAcceptedDecisionChoiceQuestionAnswer constructs AcceptedDecisionChoice with the question_answer branch set.
+func NewAcceptedDecisionChoiceQuestionAnswer(v AcceptedDecisionChoiceBranchQuestionAnswer) AcceptedDecisionChoice {
+	return AcceptedDecisionChoice{
+		kind:           AcceptedDecisionChoiceKindQuestionAnswer,
+		questionAnswer: v,
+	}
+}
+
+// AsQuestionAnswer returns the value when the question_answer branch is selected.
+func (u AcceptedDecisionChoice) AsQuestionAnswer() (_ AcceptedDecisionChoiceBranchQuestionAnswer, ok bool) {
+	if u.kind != AcceptedDecisionChoiceKindQuestionAnswer {
+		return
+	}
+	return u.questionAnswer, true
+}
+
+// SetQuestionAnswer selects the question_answer branch and stores v.
+func (u *AcceptedDecisionChoice) SetQuestionAnswer(v AcceptedDecisionChoiceBranchQuestionAnswer) {
+	*u = AcceptedDecisionChoice{
+		kind:           AcceptedDecisionChoiceKindQuestionAnswer,
+		questionAnswer: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AcceptedDecisionChoice) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AcceptedDecisionChoice) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AcceptedDecisionChoiceKindSelectedOption),
+			string(AcceptedDecisionChoiceKindCustomAnswer),
+			string(AcceptedDecisionChoiceKindCommitmentAction),
+			string(AcceptedDecisionChoiceKindQuestionAction),
+			string(AcceptedDecisionChoiceKindQuestionAnswer),
+		})
+	case AcceptedDecisionChoiceKindSelectedOption:
+		return u.selectedOption, nil
+	case AcceptedDecisionChoiceKindCustomAnswer:
+		return u.customAnswer, nil
+	case AcceptedDecisionChoiceKindCommitmentAction:
+		return u.commitmentAction, nil
+	case AcceptedDecisionChoiceKindQuestionAction:
+		return u.questionAction, nil
+	case AcceptedDecisionChoiceKindQuestionAnswer:
+		return u.questionAnswer, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AcceptedDecisionChoiceKindSelectedOption),
+			string(AcceptedDecisionChoiceKindCustomAnswer),
+			string(AcceptedDecisionChoiceKindCommitmentAction),
+			string(AcceptedDecisionChoiceKindQuestionAction),
+			string(AcceptedDecisionChoiceKindQuestionAnswer),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AcceptedDecisionChoice) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AcceptedDecisionChoice) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AcceptedDecisionChoice")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AcceptedDecisionChoiceKindSelectedOption):
+		var v AcceptedDecisionChoiceBranchSelectedOption
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSelectedOption(v)
+	case string(AcceptedDecisionChoiceKindCustomAnswer):
+		var v AcceptedDecisionChoiceBranchCustomAnswer
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCustomAnswer(v)
+	case string(AcceptedDecisionChoiceKindCommitmentAction):
+		var v AcceptedDecisionChoiceBranchCommitmentAction
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCommitmentAction(v)
+	case string(AcceptedDecisionChoiceKindQuestionAction):
+		var v AcceptedDecisionChoiceBranchQuestionAction
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetQuestionAction(v)
+	case string(AcceptedDecisionChoiceKindQuestionAnswer):
+		var v AcceptedDecisionChoiceBranchQuestionAnswer
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetQuestionAnswer(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AcceptedDecisionChoice")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AcceptedDecisionChoiceKindSelectedOption),
+			string(AcceptedDecisionChoiceKindCustomAnswer),
+			string(AcceptedDecisionChoiceKindCommitmentAction),
+			string(AcceptedDecisionChoiceKindQuestionAction),
+			string(AcceptedDecisionChoiceKindQuestionAnswer),
+		})
+	}
+	return nil
+}
+
 // AcceptedTestSnapshot holds exactly one of its branch values.
 type AcceptedTestSnapshot struct {
 	kind           AcceptedTestSnapshotKind
