@@ -109,6 +109,10 @@
   transition: opacity var(--dur-medium) var(--ease-standard);
 }
 
+.project-composer-card:has([data-repository-discover]) {
+  padding-block-start: 0;
+}
+
 @starting-style {
   .project-composer-card { opacity: 0; }
 }

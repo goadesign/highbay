@@ -99,6 +99,9 @@ type Server struct {
 	AddressBriefCorrection        http.Handler
 	SubmitBriefCorrection         http.Handler
 	WithdrawBriefCorrection       http.Handler
+	StartRepositoryMigration      http.Handler
+	StopRepositoryMigration       http.Handler
+	ResumeRepositoryMigration     http.Handler
 	BeginMigrationChange          http.Handler
 	SkipLegacyCleanup             http.Handler
 	StartLegacyCleanup            http.Handler
@@ -280,9 +283,12 @@ func New(
 			{"AddressBriefCorrection", "PUT", "/changes/briefs/{change_id}/correction-response"},
 			{"SubmitBriefCorrection", "POST", "/changes/briefs/{change_id}/corrections"},
 			{"WithdrawBriefCorrection", "DELETE", "/changes/briefs/{change_id}/corrections/{correction_id}"},
+			{"StartRepositoryMigration", "POST", "/workspace/adoption/migrations"},
+			{"StopRepositoryMigration", "DELETE", "/workspace/adoption/migrations/{change_id}"},
+			{"ResumeRepositoryMigration", "POST", "/workspace/adoption/migrations/{change_id}/resume"},
 			{"BeginMigrationChange", "POST", "/changes/migration"},
-			{"SkipLegacyCleanup", "POST", "/workspace/adoption/migrations/{feature_change_id}/skip-cleanup"},
-			{"StartLegacyCleanup", "POST", "/workspace/adoption/migrations/{feature_change_id}/cleanup"},
+			{"SkipLegacyCleanup", "POST", "/workspace/adoption/migrations/{migration_change_id}/skip-cleanup"},
+			{"StartLegacyCleanup", "POST", "/workspace/adoption/migrations/{migration_change_id}/cleanup"},
 			{"ApproveLegacyCleanup", "POST", "/workspace/adoption/cleanups/{cleanup_id}/approve"},
 			{"DiscardLegacyCleanup", "POST", "/workspace/adoption/cleanups/{cleanup_id}/discard"},
 			{"GetLegacyCleanupDiff", "GET", "/workspace/adoption/cleanups/{cleanup_id}/diff"},
@@ -428,6 +434,9 @@ func New(
 		AddressBriefCorrection:        NewAddressBriefCorrectionHandler(e.AddressBriefCorrection, mux, decoder, encoder, errhandler, formatter),
 		SubmitBriefCorrection:         NewSubmitBriefCorrectionHandler(e.SubmitBriefCorrection, mux, decoder, encoder, errhandler, formatter),
 		WithdrawBriefCorrection:       NewWithdrawBriefCorrectionHandler(e.WithdrawBriefCorrection, mux, decoder, encoder, errhandler, formatter),
+		StartRepositoryMigration:      NewStartRepositoryMigrationHandler(e.StartRepositoryMigration, mux, decoder, encoder, errhandler, formatter),
+		StopRepositoryMigration:       NewStopRepositoryMigrationHandler(e.StopRepositoryMigration, mux, decoder, encoder, errhandler, formatter),
+		ResumeRepositoryMigration:     NewResumeRepositoryMigrationHandler(e.ResumeRepositoryMigration, mux, decoder, encoder, errhandler, formatter),
 		BeginMigrationChange:          NewBeginMigrationChangeHandler(e.BeginMigrationChange, mux, decoder, encoder, errhandler, formatter),
 		SkipLegacyCleanup:             NewSkipLegacyCleanupHandler(e.SkipLegacyCleanup, mux, decoder, encoder, errhandler, formatter),
 		StartLegacyCleanup:            NewStartLegacyCleanupHandler(e.StartLegacyCleanup, mux, decoder, encoder, errhandler, formatter),
@@ -583,6 +592,9 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.AddressBriefCorrection = m(s.AddressBriefCorrection)
 	s.SubmitBriefCorrection = m(s.SubmitBriefCorrection)
 	s.WithdrawBriefCorrection = m(s.WithdrawBriefCorrection)
+	s.StartRepositoryMigration = m(s.StartRepositoryMigration)
+	s.StopRepositoryMigration = m(s.StopRepositoryMigration)
+	s.ResumeRepositoryMigration = m(s.ResumeRepositoryMigration)
 	s.BeginMigrationChange = m(s.BeginMigrationChange)
 	s.SkipLegacyCleanup = m(s.SkipLegacyCleanup)
 	s.StartLegacyCleanup = m(s.StartLegacyCleanup)
@@ -737,6 +749,9 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountAddressBriefCorrectionHandler(mux, h.AddressBriefCorrection)
 	MountSubmitBriefCorrectionHandler(mux, h.SubmitBriefCorrection)
 	MountWithdrawBriefCorrectionHandler(mux, h.WithdrawBriefCorrection)
+	MountStartRepositoryMigrationHandler(mux, h.StartRepositoryMigration)
+	MountStopRepositoryMigrationHandler(mux, h.StopRepositoryMigration)
+	MountResumeRepositoryMigrationHandler(mux, h.ResumeRepositoryMigration)
 	MountBeginMigrationChangeHandler(mux, h.BeginMigrationChange)
 	MountSkipLegacyCleanupHandler(mux, h.SkipLegacyCleanup)
 	MountStartLegacyCleanupHandler(mux, h.StartLegacyCleanup)
@@ -4967,6 +4982,168 @@ func NewWithdrawBriefCorrectionHandler(
 	})
 }
 
+// MountStartRepositoryMigrationHandler configures the mux to serve the
+// "highbay" service "start_repository_migration" endpoint.
+func MountStartRepositoryMigrationHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/adoption/migrations", f)
+}
+
+// NewStartRepositoryMigrationHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service "start_repository_migration"
+// endpoint.
+func NewStartRepositoryMigrationHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeStartRepositoryMigrationRequest(mux, decoder)
+		encodeResponse = EncodeStartRepositoryMigrationResponse(encoder)
+		encodeError    = EncodeStartRepositoryMigrationError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "start_repository_migration")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountStopRepositoryMigrationHandler configures the mux to serve the
+// "highbay" service "stop_repository_migration" endpoint.
+func MountStopRepositoryMigrationHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("DELETE", "/workspace/adoption/migrations/{change_id}", f)
+}
+
+// NewStopRepositoryMigrationHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service "stop_repository_migration"
+// endpoint.
+func NewStopRepositoryMigrationHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeStopRepositoryMigrationRequest(mux, decoder)
+		encodeResponse = EncodeStopRepositoryMigrationResponse(encoder)
+		encodeError    = EncodeStopRepositoryMigrationError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "stop_repository_migration")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountResumeRepositoryMigrationHandler configures the mux to serve the
+// "highbay" service "resume_repository_migration" endpoint.
+func MountResumeRepositoryMigrationHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/adoption/migrations/{change_id}/resume", f)
+}
+
+// NewResumeRepositoryMigrationHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service "resume_repository_migration"
+// endpoint.
+func NewResumeRepositoryMigrationHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeResumeRepositoryMigrationRequest(mux, decoder)
+		encodeResponse = EncodeResumeRepositoryMigrationResponse(encoder)
+		encodeError    = EncodeResumeRepositoryMigrationError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "resume_repository_migration")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
 // MountBeginMigrationChangeHandler configures the mux to serve the "highbay"
 // service "begin_migration_change" endpoint.
 func MountBeginMigrationChangeHandler(mux goahttp.Muxer, h http.Handler) {
@@ -5029,7 +5206,7 @@ func MountSkipLegacyCleanupHandler(mux goahttp.Muxer, h http.Handler) {
 			h.ServeHTTP(w, r)
 		}
 	}
-	mux.Handle("POST", "/workspace/adoption/migrations/{feature_change_id}/skip-cleanup", f)
+	mux.Handle("POST", "/workspace/adoption/migrations/{migration_change_id}/skip-cleanup", f)
 }
 
 // NewSkipLegacyCleanupHandler creates a HTTP handler which loads the HTTP
@@ -5082,7 +5259,7 @@ func MountStartLegacyCleanupHandler(mux goahttp.Muxer, h http.Handler) {
 			h.ServeHTTP(w, r)
 		}
 	}
-	mux.Handle("POST", "/workspace/adoption/migrations/{feature_change_id}/cleanup", f)
+	mux.Handle("POST", "/workspace/adoption/migrations/{migration_change_id}/cleanup", f)
 }
 
 // NewStartLegacyCleanupHandler creates a HTTP handler which loads the HTTP

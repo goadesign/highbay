@@ -94,7 +94,7 @@ func (c *ControlPlane) SendBriefToArchitect(
 	if briefNeedsMigration(brief) {
 		c.workspaceMu.RLock()
 		defer c.workspaceMu.RUnlock()
-		return c.deliverMigrationNotice(ctx, brief.ChangeID, true)
+		return c.deliverMigrationNotice(ctx, migrationChangeID(brief), true)
 	}
 	if brief.Delivery != nil && brief.Delivery.Migration != nil {
 		return c.deliverMigratedFeature(ctx, brief, true)
@@ -641,7 +641,7 @@ func (c *ControlPlane) briefResponse(
 			migration *genhighbay.RepositoryMigration
 		)
 		if briefNeedsMigration(brief) {
-			migration, err = c.readRepositoryMigrationProgress(ctx, brief)
+			migration, err = c.readRepositoryMigrationProgress(ctx, migrationChangeID(brief))
 		}
 		if err == nil && (migration == nil || migration.State == "waiting_for_baseline") {
 			adoption, err = readiness()

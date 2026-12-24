@@ -115,6 +115,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   let sourceRead: AbortController | undefined;
   const state = {
     baseline: actionState<"start">(),
+    migration: actionState<"start" | "stop" | "resume">(),
     repair: actionState<"start" | "approve" | "discard">(),
     confirmedRepairKey: null as string | null,
     cleanup: actionState<"start" | "skip" | "approve" | "discard">(),
@@ -134,6 +135,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     reportSeq += 1;
     clearEvidence();
     state.baseline = actionState();
+    state.migration = actionState();
     checks.reset();
     state.repair = actionState();
     state.confirmedRepairKey = null;
@@ -183,7 +185,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   // A write may have succeeded even when its reply was lost. Read the saved
   // workspace before allowing another action, without repeating the write.
   // Replacing action state on sign-in makes old requests stop at either await.
-  async function runAction<Result, Group extends "baseline" | "repair" | "cleanup">(
+  async function runAction<Result, Group extends "baseline" | "repair" | "cleanup" | "migration">(
     group: Group,
     step: NonNullable<(typeof state)[Group]["pending"]>,
     request: () => Promise<Outcome<Result>>,
@@ -635,14 +637,29 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     host.render();
   }
 
-  function startLegacyCleanup(featureChangeID: string) {
-    return runAction("cleanup", "start", () => host.request("start_legacy_cleanup", { feature_change_id: featureChangeID }),
+  function startMigration(payload: Operations["start_repository_migration"]["request"]) {
+    return runAction("migration", "start", () => host.request("start_repository_migration", payload),
+      (migration) => migration.state === "stopped" ? "This migration was stopped." : "Migration saved.");
+  }
+
+  function stopMigration(changeID: string) {
+    return runAction("migration", "stop", () => host.request("stop_repository_migration", { change_id: changeID }),
+      () => "Migration stopped.");
+  }
+
+  function resumeMigration(changeID: string) {
+    return runAction("migration", "resume", () => host.request("resume_repository_migration", { change_id: changeID }),
+      () => "Migration status updated.");
+  }
+
+  function startLegacyCleanup(migrationChangeID: string) {
+    return runAction("cleanup", "start", () => host.request("start_legacy_cleanup", { migration_change_id: migrationChangeID }),
       () => "Legacy cleanup started.");
   }
 
-  function skipLegacyCleanup(featureChangeID: string) {
-    return runAction("cleanup", "skip", () => host.request("skip_legacy_cleanup", { feature_change_id: featureChangeID }),
-      () => "Kept legacy code. Your saved feature is ready to start.");
+  function skipLegacyCleanup(migrationChangeID: string) {
+    return runAction("cleanup", "skip", () => host.request("skip_legacy_cleanup", { migration_change_id: migrationChangeID }),
+      (migration) => migration.feature_change_id === undefined ? "Legacy code kept." : "Legacy code kept. Your saved feature is ready to start.");
   }
 
   async function approveLegacyCleanup(cleanupID: string, candidateCommit: string, checkOpID: string) {
@@ -723,6 +740,9 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     followAddress,
     runBaseline,
     rerunBaseline,
+    startMigration,
+    stopMigration,
+    resumeMigration,
     beginCheckAction: checks.beginAction,
     confirmationFor: checks.confirmationFor,
     confirmCheckStopped: checks.confirmCheckStopped,

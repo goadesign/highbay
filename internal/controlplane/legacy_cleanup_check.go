@@ -15,8 +15,8 @@ import (
 
 // checkLegacyCandidate checks the frozen commit without building anything
 // from the worker's mutable checkout. The two checks have distinct owners.
-func (c *ControlPlane) checkLegacyCandidate(ctx context.Context, feature briefRecord, original verifyrun.Request) {
-	migration := *feature.Delivery.Migration
+func (c *ControlPlane) checkLegacyCandidate(ctx context.Context, start migrationAuthorization, original verifyrun.Request) {
+	migration := *start.binding
 	cleanup := *migration.Cleanup
 	commit := string(cleanup.Candidate.Commit)
 	opID := cleanup.Candidate.ModuleCheck.OpID
@@ -34,7 +34,7 @@ func (c *ControlPlane) checkLegacyCandidate(ctx context.Context, feature briefRe
 	// candidate even while the server stops. Only a check the stop ended
 	// leaves the cleanup interrupted.
 	if report.State != "passed" {
-		c.updateLegacyCleanup(feature, "checking", func(current *legacyCleanupRecord) {
+		c.updateLegacyCleanup(start, "checking", func(current *legacyCleanupRecord) {
 			current.State = "working"
 			if stopping && report.State == "interrupted" {
 				current.State = "interrupted"
@@ -49,13 +49,13 @@ func (c *ControlPlane) checkLegacyCandidate(ctx context.Context, feature briefRe
 		return
 	}
 	runID := verifyrun.NewRunID()
-	if !c.updateLegacyCleanup(feature, "checking", func(current *legacyCleanupRecord) {
+	if !c.updateLegacyCleanup(start, "checking", func(current *legacyCleanupRecord) {
 		current.Candidate.ModuleCheck = report
 		current.Candidate.StoryRunID = &runID
 	}) {
 		return
 	}
-	c.updateLegacyCleanup(feature, "checking", func(current *legacyCleanupRecord) {
+	c.updateLegacyCleanup(start, "checking", func(current *legacyCleanupRecord) {
 		if ctx.Err() != nil {
 			return
 		}

@@ -4996,7 +4996,7 @@ paths:
             tags:
                 - highbay
             summary: begin_migration_change highbay
-            description: Open the separate change for the owner's saved migrate-first decision. Highbay binds it to the selected repository and existing behavior. Repeating the request returns the same migration change.
+            description: Frame the exact migration the owner authorized. Highbay checks its identity and starting commit, then saves the Architect's description of existing behavior. Repeating the request returns the same migration change.
             operationId: highbay#begin_migration_change
             parameters:
                 - name: begin_migration_change_request_body
@@ -5006,6 +5006,8 @@ paths:
                     $ref: '#/definitions/HighbayBeginMigrationChangeRequestBody'
                     required:
                         - brief
+                        - change_id
+                        - starting_commit
             responses:
                 "201":
                     description: Created response.
@@ -5026,7 +5028,7 @@ paths:
                             temporary: false
                             timeout: false
                 "404":
-                    description: 'not_found: The project has no saved migrate-first decision.'
+                    description: 'not_found: The project has no migration with this identity.'
                     schema:
                         $ref: '#/definitions/HighbayBeginMigrationChangeNotFoundResponseBody'
                     examples:
@@ -5038,7 +5040,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: The project records more than one migration or the selected branch moved.'
+                    description: 'conflict: The migration''s authorized commit or checkout changed.'
                     schema:
                         $ref: '#/definitions/HighbayBeginMigrationChangeConflictResponseBody'
                     examples:
@@ -9662,7 +9664,229 @@ paths:
                             timeout: false
             schemes:
                 - http
-    /workspace/adoption/migrations/{feature_change_id}/cleanup:
+    /workspace/adoption/migrations:
+        post:
+            tags:
+                - highbay
+            summary: start_repository_migration highbay
+            description: Accept the owner's decision to plan a standalone Golden Path migration on the observed commit. Highbay saves the authorization and schedules its repository checks. Repeating the same submission returns the saved migration, including if the owner stopped it.
+            operationId: highbay#start_repository_migration
+            parameters:
+                - name: start_repository_migration_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayStartRepositoryMigrationRequestBody'
+                    required:
+                        - submission_key
+                        - branch
+                        - commit
+            responses:
+                "202":
+                    description: Accepted response.
+                    schema:
+                        $ref: '#/definitions/RepositoryMigration'
+                        required:
+                            - migration_change_id
+                            - starting_commit
+                            - target_branch
+                            - checkout_commit
+                            - state
+                            - can_stop
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayStartRepositoryMigrationForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The checkout moved, a migration is already active, or the submission key saved different input.'
+                    schema:
+                        $ref: '#/definitions/HighbayStartRepositoryMigrationConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The current repository, service choice, or review does not allow a migration.'
+                    schema:
+                        $ref: '#/definitions/HighbayStartRepositoryMigrationUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: The project server is shutting down.'
+                    schema:
+                        $ref: '#/definitions/HighbayStartRepositoryMigrationUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/adoption/migrations/{change_id}:
+        delete:
+            tags:
+                - highbay
+            summary: stop_repository_migration highbay
+            description: Withdraw a standalone migration before the Architect frames it. Highbay keeps any existing repository check evidence and stops advancing this migration. Repeating the stop returns its saved stopped state.
+            operationId: highbay#stop_repository_migration
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Identity of the standalone migration to stop.
+                  required: true
+                  type: string
+                  minLength: 1
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/RepositoryMigration'
+                        required:
+                            - migration_change_id
+                            - starting_commit
+                            - target_branch
+                            - checkout_commit
+                            - state
+                            - can_stop
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayStopRepositoryMigrationForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The owner has no standalone migration with this identity.'
+                    schema:
+                        $ref: '#/definitions/HighbayStopRepositoryMigrationNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The Architect is being notified now or already framed the migration.'
+                    schema:
+                        $ref: '#/definitions/HighbayStopRepositoryMigrationConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/adoption/migrations/{change_id}/resume:
+        post:
+            tags:
+                - highbay
+            summary: resume_repository_migration highbay
+            description: Continue an accepted migration on its original checkout. Highbay retries a failed design check for a standalone migration or retries an unconfirmed Architect notification.
+            operationId: highbay#resume_repository_migration
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Identity of the migration to resume.
+                  required: true
+                  type: string
+                  minLength: 1
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayResumeRepositoryMigrationForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The owner has no migration with this identity.'
+                    schema:
+                        $ref: '#/definitions/HighbayResumeRepositoryMigrationNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The migration stopped or the checkout moved.'
+                    schema:
+                        $ref: '#/definitions/HighbayResumeRepositoryMigrationConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The migration''s checks or the Architect''s launch options prevent retrying now.'
+                    schema:
+                        $ref: '#/definitions/HighbayResumeRepositoryMigrationUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'team_unavailable: Highbay could not deliver the notice to the Architect.'
+                    schema:
+                        $ref: '#/definitions/HighbayResumeRepositoryMigrationTeamUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: team_unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/adoption/migrations/{migration_change_id}/cleanup:
         post:
             tags:
                 - highbay
@@ -9670,9 +9894,9 @@ paths:
             description: Prepare an isolated cleanup of superseded files from before the verified migration. Repeat to resume the same attempt when its worker stops.
             operationId: highbay#start_legacy_cleanup
             parameters:
-                - name: feature_change_id
+                - name: migration_change_id
                   in: path
-                  description: The feature waiting for this migration's cleanup.
+                  description: The migration whose legacy files the owner wants to review.
                   required: true
                   type: string
                   minLength: 1
@@ -9701,7 +9925,7 @@ paths:
                             temporary: false
                             timeout: false
                 "404":
-                    description: 'not_found: There is no saved migration for that feature.'
+                    description: 'not_found: The owner has no migration with this identity.'
                     schema:
                         $ref: '#/definitions/HighbayStartLegacyCleanupNotFoundResponseBody'
                     examples:
@@ -9738,17 +9962,17 @@ paths:
                             timeout: false
             schemes:
                 - http
-    /workspace/adoption/migrations/{feature_change_id}/skip-cleanup:
+    /workspace/adoption/migrations/{migration_change_id}/skip-cleanup:
         post:
             tags:
                 - highbay
             summary: skip_legacy_cleanup highbay
-            description: Keep the remaining legacy files after the migration reaches its original branch. Highbay records the owner's decision so the same saved feature can start on that commit.
+            description: Keep the remaining legacy files after the migration reaches its original branch. Highbay records the cleanup decision. A feature accepted with the migration can then start on that commit.
             operationId: highbay#skip_legacy_cleanup
             parameters:
-                - name: feature_change_id
+                - name: migration_change_id
                   in: path
-                  description: The saved feature waiting for the migration.
+                  description: The migration whose cleanup the owner is settling.
                   required: true
                   type: string
                   minLength: 1
@@ -9758,11 +9982,12 @@ paths:
                     schema:
                         $ref: '#/definitions/RepositoryMigration'
                         required:
-                            - feature_change_id
+                            - migration_change_id
                             - starting_commit
                             - target_branch
                             - checkout_commit
                             - state
+                            - can_stop
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -9776,7 +10001,7 @@ paths:
                             temporary: false
                             timeout: false
                 "404":
-                    description: 'not_found: The saved feature has no migration.'
+                    description: 'not_found: The owner has no migration with this identity.'
                     schema:
                         $ref: '#/definitions/HighbaySkipLegacyCleanupNotFoundResponseBody'
                     examples:
@@ -12388,6 +12613,7 @@ definitions:
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: passed
                 repository:
+                    branch: Laborum deleniti natus.
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     dependency_floor_block:
@@ -13308,6 +13534,7 @@ definitions:
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: passed
                 repository:
+                    branch: Laborum deleniti natus.
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     dependency_floor_block:
@@ -13687,7 +13914,7 @@ definitions:
         properties:
             commit:
                 type: string
-                description: Commit shown in Discover when the owner requests design.
+                description: Commit shown in Discover when the owner requests design or a migration.
                 example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             kept_service_imports:
@@ -20019,6 +20246,8 @@ definitions:
                 type: string
                 description: What init_project is doing now, as a short sentence for the user, such as "Resolving the service's Go modules"; absent when no initialization is running. A first initialization downloads Go modules and can take a few minutes. version changes with it, so wait_for_changes reports each phase.
                 example: Veniam nesciunt cum dolorem accusantium eum.
+            migration_to_frame:
+                $ref: '#/definitions/MigrationAssignment'
             open_build:
                 $ref: '#/definitions/OpenBuildSummary'
             target_branch:
@@ -20172,6 +20401,9 @@ definitions:
                   summary: Et cupiditate.
             draft_state: story_failed
             initializing_phase: Veniam nesciunt cum dolorem accusantium eum.
+            migration_to_frame:
+                change_id: rz9
+                starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             open_build:
                 change_id: Labore rem voluptatem fugiat.
                 request_revision: Velit perspiciatis non repellat cupiditate corporis sit.
@@ -27259,10 +27491,24 @@ definitions:
                 description: Describe the existing behavior this migration must preserve.
                 example: "\U00033967"
                 pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+            change_id:
+                type: string
+                description: Stable identifier of the migration, available before its behavior is framed.
+                example: zb
+                minLength: 1
+            starting_commit:
+                type: string
+                description: The checked commit from which the owner authorized this migration.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
         example:
             brief: "\U00033967"
+            change_id: zb
+            starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
         required:
             - brief
+            - change_id
+            - starting_commit
     HighbayBeginMigrationChangeUnprocessableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -43932,6 +44178,221 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayResumeRepositoryMigrationConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayResumeRepositoryMigrationForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayResumeRepositoryMigrationNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayResumeRepositoryMigrationTeamUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayResumeRepositoryMigrationUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayRetryRepositoryCheckConflictResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -46934,7 +47395,7 @@ definitions:
                 pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
             commit:
                 type: string
-                description: Commit shown in Discover when the owner requests design.
+                description: Commit shown in Discover when the owner requests design or a migration.
                 example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             import_check_op_id:
@@ -47151,6 +47612,243 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayStartRepositoryMigrationConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStartRepositoryMigrationForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStartRepositoryMigrationRequestBody:
+        title: HighbayStartRepositoryMigrationRequestBody
+        type: object
+        properties:
+            branch:
+                type: string
+                description: The checked-out local branch the owner selected in Discover.
+                example: "\U000BBD11"
+                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+            commit:
+                type: string
+                description: Commit shown in Discover when the owner requests design or a migration.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            import_check_op_id:
+                type: string
+                description: Passing rerun shown with the service import findings, when the owner needs to review one.
+                example: 0b6453fe64f10dee6a03298931c05276
+                pattern: ^[0-9a-f]{32}$
+            service:
+                type: object
+                description: Adopt an existing process or add a new service.
+                example:
+                    type: new_service
+                    value: {}
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - existing
+                        value:
+                            $ref: '#/definitions/ExistingService'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - new_service
+                        value:
+                            $ref: '#/definitions/NewService'
+                      required:
+                        - type
+                        - value
+            submission_key:
+                type: string
+                description: The browser's UUID for this standalone migration submission.
+                example: 4d133e8d-6168-4823-9610-1c07791b36ee
+                format: uuid
+        example:
+            branch: "\U000BBD11"
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            import_check_op_id: 0b6453fe64f10dee6a03298931c05276
+            service:
+                type: new_service
+                value: {}
+            submission_key: 4d133e8d-6168-4823-9610-1c07791b36ee
+        required:
+            - submission_key
+            - branch
+            - commit
+    HighbayStartRepositoryMigrationUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStartRepositoryMigrationUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayStartSavedRepositoryBriefConflictResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -47286,7 +47984,7 @@ definitions:
         properties:
             commit:
                 type: string
-                description: Commit shown in Discover when the owner requests design.
+                description: Commit shown in Discover when the owner requests design or a migration.
                 example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             import_check_op_id:
@@ -48244,6 +48942,135 @@ definitions:
             message: parameter 'p' must be an integer
             name: bad_request
             temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStopRepositoryMigrationConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStopRepositoryMigrationForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStopRepositoryMigrationNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
             timeout: false
         required:
             - name
@@ -52712,6 +53539,27 @@ definitions:
             - summary
             - target_id
             - run_id
+    MigrationAssignment:
+        title: MigrationAssignment
+        type: object
+        properties:
+            change_id:
+                type: string
+                description: Stable identifier of the migration, available before its behavior is framed.
+                example: rz9
+                minLength: 1
+            starting_commit:
+                type: string
+                description: The checked commit from which the owner authorized this migration.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+        description: The owner-authorized migration and its checked starting commit. The Architect uses both to frame the migration, so an older notice cannot start a different or restarted migration.
+        example:
+            change_id: rz9
+            starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+        required:
+            - change_id
+            - starting_commit
     MigrationAvailable:
         title: MigrationAvailable
         type: object
@@ -58631,6 +59479,10 @@ definitions:
         title: RepositoryInspection
         type: object
         properties:
+            branch:
+                type: string
+                description: Checked-out local branch, absent when the repository has no branch at the inspected commit.
+                example: Laborum deleniti natus.
             class:
                 type: string
                 description: Kind of workspace Highbay observed.
@@ -58725,6 +59577,7 @@ definitions:
                     - working_tree
         description: Repository facts Highbay read from the workspace before making any adoption decision.
         example:
+            branch: Laborum deleniti natus.
             class: not_go
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             dependency_floor_block:
@@ -58800,6 +59653,10 @@ definitions:
         title: RepositoryMigration
         type: object
         properties:
+            can_stop:
+                type: boolean
+                description: The owner can withdraw this standalone migration before framing or notification begins.
+                example: true
             checkout_commit:
                 type: string
                 description: Commit the migration currently expects on the target branch. When the branch or commit changed, return to this commit to continue the saved request.
@@ -58809,7 +59666,7 @@ definitions:
                 $ref: '#/definitions/LegacyCleanup'
             feature_change_id:
                 type: string
-                description: The original feature whose words and files remain saved.
+                description: The original feature whose words and files remain saved, present only when the owner accepted the migration with a feature.
                 example: Et dolorem.
             feature_commit:
                 type: string
@@ -58818,7 +59675,7 @@ definitions:
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             migration_change_id:
                 type: string
-                description: The separate change that adopts the existing behavior once the Architect frames it.
+                description: Stable identity of the migration, including before the Architect frames its existing behavior.
                 example: Consectetur consectetur sit vel voluptas.
             migration_commit:
                 type: string
@@ -58833,7 +59690,7 @@ definitions:
             state:
                 type: string
                 description: Outstanding migration work before the saved feature can start. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.
-                example: checkout_changed
+                example: original_folder_required
                 enum:
                     - waiting_for_baseline
                     - waiting_for_architect
@@ -58846,12 +59703,14 @@ definitions:
                     - checkout_changed
                     - original_folder_required
                     - ready
+                    - stopped
             target_branch:
                 type: string
                 description: The original local branch the owner selected for migration.
                 example: Id id a.
-        description: A saved decision to migrate existing behavior before designing a specific feature.
+        description: A saved decision to move existing behavior onto the Golden Path, either on its own or before a saved feature.
         example:
+            can_stop: true
             checkout_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             cleanup:
                 approval:
@@ -58892,21 +59751,22 @@ definitions:
             migration_change_id: Consectetur consectetur sit vel voluptas.
             migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-            state: checkout_changed
+            state: original_folder_required
             target_branch: Id id a.
         required:
-            - feature_change_id
+            - migration_change_id
             - starting_commit
             - target_branch
             - checkout_commit
             - state
+            - can_stop
     RepositoryScope:
         title: RepositoryScope
         type: object
         properties:
             commit:
                 type: string
-                description: Commit shown in Discover when the owner requests design.
+                description: Commit shown in Discover when the owner requests design or a migration.
                 example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             service:
@@ -84880,6 +85740,7 @@ definitions:
                 op_id: Perferendis iste suscipit error et magni tenetur.
                 state: passed
             repository:
+                branch: Laborum deleniti natus.
                 class: not_go
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 dependency_floor_block:
@@ -85941,6 +86802,7 @@ definitions:
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: passed
                 repository:
+                    branch: Laborum deleniti natus.
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     dependency_floor_block:
@@ -86147,6 +87009,7 @@ definitions:
                   summary: z1
                   target_id: 592dfbd056af2253afdd30b581624d0a
             migration:
+                can_stop: true
                 checkout_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 cleanup:
                     approval:
@@ -86187,7 +87050,7 @@ definitions:
                 migration_change_id: Consectetur consectetur sit vel voluptas.
                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                state: checkout_changed
+                state: original_folder_required
                 target_branch: Id id a.
             open_build:
                 change_id: Velit autem assumenda minima odit omnis sint.

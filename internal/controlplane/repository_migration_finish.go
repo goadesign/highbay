@@ -35,8 +35,8 @@ type legacyCleanupRecord struct {
 	KeptNotice string `json:"kept_notice,omitempty"`
 }
 
-// SkipLegacyCleanup leaves the verified migration in place and preserves the
-// queued feature for an explicit Start on its exact branch and commit.
+// SkipLegacyCleanup leaves the verified migration in place and settles cleanup.
+// When a feature was accepted with the migration it can then start explicitly.
 func (c *ControlPlane) SkipLegacyCleanup(
 	ctx context.Context, p *genhighbay.SkipLegacyCleanupPayload,
 ) (*genhighbay.RepositoryMigration, error) {
@@ -47,16 +47,16 @@ func (c *ControlPlane) SkipLegacyCleanup(
 	defer c.workspaceMu.Unlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	feature, err := c.loadMigrationFeature(p.FeatureChangeID)
+	start, err := c.loadMigrationAuthorization(p.MigrationChangeID)
 	if err != nil {
 		return nil, err
 	}
-	migration := feature.Delivery.Migration
+	migration := start.binding
 	if migration.Cleanup == nil || !migration.Cleanup.settled() {
 		if migration.Cleanup != nil && migration.Cleanup.State != "discarded" {
 			return nil, genhighbay.MakeConflict(errors.New("discard the isolated cleanup before skipping it"))
 		}
-		merge, _, err := c.migrationLanding(feature)
+		merge, _, err := c.migrationLanding(start)
 		if err != nil {
 			return nil, err
 		}
@@ -65,7 +65,7 @@ func (c *ControlPlane) SkipLegacyCleanup(
 			return nil, err
 		}
 		migration.Cleanup = &legacyCleanupRecord{State: "skipped", Commit: commit}
-		if err := c.cards.replaceBriefManifest(feature); err != nil {
+		if err := start.save(c.cards); err != nil {
 			return nil, err
 		}
 	}
@@ -73,28 +73,16 @@ func (c *ControlPlane) SkipLegacyCleanup(
 	if migration.Cleanup.State == "skipped" {
 		landed = migration.Cleanup.Commit
 	}
-	return c.landedMigrationView(ctx, feature, landed), nil
-}
-
-// loadMigrationFeature reads the owner's saved decision under the card lock.
-func (c *ControlPlane) loadMigrationFeature(changeID string) (briefRecord, error) {
-	feature, found, err := c.cards.loadBrief(changeID)
-	if err != nil {
-		return briefRecord{}, err
-	}
-	if !found || feature.Owner != c.team.Owner || feature.Delivery == nil || feature.Delivery.Migration == nil {
-		return briefRecord{}, genhighbay.MakeNotFound(errors.New("there is no migration for that saved feature"))
-	}
-	return feature, nil
+	return c.landedMigrationView(ctx, start, landed), nil
 }
 
 // migrationLanding locates the owner's recorded merge and its approved
 // verification run. The caller holds the card lock, and no latest run can
 // substitute for the one named in the merge.
-func (c *ControlPlane) migrationLanding(feature briefRecord) (
+func (c *ControlPlane) migrationLanding(start migrationAuthorization) (
 	buildMerge, verifyrun.Request, error,
 ) {
-	merge, agreement, err := c.migrationMerge(feature)
+	merge, agreement, err := c.migrationMerge(start)
 	if err != nil {
 		return buildMerge{}, verifyrun.Request{}, err
 	}
@@ -105,8 +93,8 @@ func (c *ControlPlane) migrationLanding(feature briefRecord) (
 	if err != nil {
 		return buildMerge{}, verifyrun.Request{}, err
 	}
-	if request.Owner != feature.Owner || request.ReplaysRunID != "" || request.StoryContext.State != verifyrun.StoryRecorded ||
-		request.StoryContext.TargetID != merge.TargetID || request.Plan.CandidateRepo != feature.Delivery.Migration.Repo ||
+	if request.Owner != c.team.Owner || request.ReplaysRunID != "" || request.StoryContext.State != verifyrun.StoryRecorded ||
+		request.StoryContext.TargetID != merge.TargetID || request.Plan.CandidateRepo != start.binding.Repo ||
 		!slices.ContainsFunc(request.StoryContext.Agreements, func(checked verifyrun.AgreementEvidence) bool {
 			return checked.ChangeID == agreement.ChangeID && checked.RequestRevision == agreement.RequestRevision
 		}) ||
@@ -118,8 +106,7 @@ func (c *ControlPlane) migrationLanding(feature briefRecord) (
 
 // migrationMerge reads the exact merge receipt for the separate migration.
 // An agreement on another branch has not landed on the owner's starting ref.
-func (c *ControlPlane) migrationMerge(feature briefRecord) (*buildMerge, buildAgreement, error) {
-	changeID := migrationChangeID(feature)
+func (c *ControlPlane) migrationMerge(start migrationAuthorization) (*buildMerge, buildAgreement, error) {
 	builds, err := c.cards.loadProjectBuilds()
 	if err != nil {
 		return nil, buildAgreement{}, err
@@ -134,7 +121,7 @@ func (c *ControlPlane) migrationMerge(feature briefRecord) (*buildMerge, buildAg
 			continue
 		}
 		index := slices.IndexFunc(target.Agreements, func(agreement buildAgreement) bool {
-			return agreement.ChangeID == changeID
+			return agreement.ChangeID == start.changeID
 		})
 		if index < 0 {
 			continue
@@ -145,7 +132,7 @@ func (c *ControlPlane) migrationMerge(feature briefRecord) (*buildMerge, buildAg
 		merge = build.Merge
 		agreement = target.Agreements[index]
 	}
-	branch := strings.TrimPrefix(feature.Delivery.Migration.Ref, "refs/heads/")
+	branch := strings.TrimPrefix(start.binding.Ref, "refs/heads/")
 	if merge == nil || merge.Landing == nil || merge.Landing.Branch != branch {
 		return nil, buildAgreement{}, nil
 	}

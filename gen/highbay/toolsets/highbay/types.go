@@ -207,6 +207,10 @@ type (
 	BeginMigrationChangePayload = struct {
 		// Describe the existing behavior this migration must preserve.
 		Brief string
+		// Stable identifier of the migration, available before its behavior is framed.
+		ChangeID string
+		// The checked commit from which the owner authorized this migration.
+		StartingCommit RepositoryCommit
 	}
 	// BeginMigrationChangeResult defines the JSON result for the highbay.begin_migration_change tool.
 	BeginMigrationChangeResult = struct {
@@ -1047,6 +1051,10 @@ type (
 		Changes []*ChangeSummary
 		// Saved briefs without a Change Card, most recently submitted first.
 		Designing []*DesigningChange
+		// For the Architect, the accepted migration ready to frame on its checked
+		// starting commit. Absent before its checks pass or after the Architect frames
+		// it.
+		MigrationToFrame *MigrationAssignment
 		// Saved Change Cards and pending briefs that could not be read and are omitted
 		// from changes and designing. Each entry carries the change_id established
 		// from its matching brief or, when the card itself read but its original brief
@@ -2112,13 +2120,13 @@ type (
 		KeptServiceImports *int
 		// Notification progress. Retry means the server could not confirm delivery.
 		State string
-		// Commit shown in Discover when the owner requests design.
-		Commit RepositoryCommit
 		// For review_service_imports choose leave_as_is, or migrate_first when
 		// service_imports.migration is available. Omit after review of this commit.
 		// Without a review choose adopt_with_request or migrate_first outside Golden
 		// Path and omit for Golden Path.
 		Strategy *RepositoryStrategy
+		// Commit shown in Discover when the owner requests design or a migration.
+		Commit RepositoryCommit
 		// Adopt an existing process or add a new service.
 		Service AdoptionService
 	}
@@ -3268,6 +3276,13 @@ type (
 		// Exact branch and resulting commit when Highbay recorded the integration.
 		Landing *BranchCommit
 	}
+	// MigrationAssignment is a nested type used by the generated JSON contract.
+	MigrationAssignment = struct {
+		// Stable identifier of the migration, available before its behavior is framed.
+		ChangeID string
+		// The checked commit from which the owner authorized this migration.
+		StartingCommit RepositoryCommit
+	}
 	// MigrationAvailable is a nested type used by the generated JSON contract.
 	MigrationAvailable = struct {
 	}
@@ -3814,16 +3829,19 @@ type (
 		// Selected versions that block design evaluation, when a committed Go module
 		// has them.
 		DependencyFloorBlock *DependencyFloorBlock
+		// Checked-out local branch, absent when the repository has no branch at the
+		// inspected commit.
+		Branch *string
 	}
 	// RepositoryScope is a nested type used by the generated JSON contract.
 	RepositoryScope = struct {
-		// Commit shown in Discover when the owner requests design.
-		Commit RepositoryCommit
 		// For review_service_imports choose leave_as_is, or migrate_first when
 		// service_imports.migration is available. Omit after review of this commit.
 		// Without a review choose adopt_with_request or migrate_first outside Golden
 		// Path and omit for Golden Path.
 		Strategy *RepositoryStrategy
+		// Commit shown in Discover when the owner requests design or a migration.
+		Commit RepositoryCommit
 		// Adopt an existing process or add a new service.
 		Service AdoptionService
 	}

@@ -51,7 +51,7 @@ const (
 	ArchitectBriefReady ArchitectTaskKind = "brief-ready"
 	// ArchitectDesignUpdate is the next eligible update on a saved change.
 	ArchitectDesignUpdate ArchitectTaskKind = "design-update"
-	// ArchitectMigration opens the separate migration for an authorized feature.
+	// ArchitectMigration frames an owner-authorized repository migration.
 	ArchitectMigration ArchitectTaskKind = "migration"
 )
 
@@ -80,16 +80,6 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 	if task, err := architectBriefTask(briefs.pending, readAdoption); err != nil || task.Kind != "" {
 		return task, err
 	}
-	var migration briefRecord
-	for _, brief := range briefs.pending {
-		if !briefNeedsMigration(brief) {
-			continue
-		}
-		saved := brief.Delivery.Migration
-		if migration.ChangeID == "" && saved != nil && saved.Notice != "queued" {
-			migration = brief
-		}
-	}
 	var task ArchitectTask
 	var oldestUpdate time.Time
 	for _, card := range cards {
@@ -113,14 +103,22 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 	if task.Kind != "" {
 		return task, nil
 	}
-	if migration.ChangeID == "" {
+	starts, err := c.migrationAuthorizationsFor(briefs.pending)
+	if err != nil {
+		return ArchitectTask{}, err
+	}
+	migration, err := activeMigration(starts)
+	if err != nil || migration.binding == nil {
+		return ArchitectTask{}, err
+	}
+	if migration.binding.Notice == "queued" || migration.feature != nil && !briefNeedsMigration(*migration.feature) {
 		return ArchitectTask{}, nil
 	}
 	adoption, err := readAdoption()
 	if err != nil || !adoptionReady(adoption) {
 		return ArchitectTask{}, err
 	}
-	_, started, err := c.cards.loadBrief(migrationChangeID(migration))
+	_, started, err := c.cards.loadBrief(migration.changeID)
 	if err != nil || started {
 		return ArchitectTask{}, err
 	}
@@ -136,15 +134,14 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 	if err != nil {
 		return ArchitectTask{}, err
 	}
-	if _, err := c.migrationReady(ctx, *migration.Delivery, inspection, target, saved); err != nil {
+	if _, err := c.migrationReady(ctx, migration, inspection, target, saved); err != nil {
 		if expectedRequestRefusal(err) {
 			return ArchitectTask{}, nil
 		}
 		return ArchitectTask{}, err
 	}
 	return ArchitectTask{
-		Kind: ArchitectMigration, ChangeID: migration.ChangeID,
-		StartingCommit: migration.Delivery.Migration.Target.Commit,
+		Kind: ArchitectMigration, ChangeID: migration.changeID, StartingCommit: migration.binding.Target.Commit,
 	}, nil
 }
 

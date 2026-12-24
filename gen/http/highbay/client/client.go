@@ -336,6 +336,18 @@ type Client struct {
 	// withdraw_brief_correction endpoint.
 	WithdrawBriefCorrectionDoer goahttp.Doer
 
+	// StartRepositoryMigration Doer is the HTTP client used to make requests to
+	// the start_repository_migration endpoint.
+	StartRepositoryMigrationDoer goahttp.Doer
+
+	// StopRepositoryMigration Doer is the HTTP client used to make requests to the
+	// stop_repository_migration endpoint.
+	StopRepositoryMigrationDoer goahttp.Doer
+
+	// ResumeRepositoryMigration Doer is the HTTP client used to make requests to
+	// the resume_repository_migration endpoint.
+	ResumeRepositoryMigrationDoer goahttp.Doer
+
 	// BeginMigrationChange Doer is the HTTP client used to make requests to the
 	// begin_migration_change endpoint.
 	BeginMigrationChangeDoer goahttp.Doer
@@ -718,6 +730,9 @@ func NewClient(
 		AddressBriefCorrectionDoer:        doer,
 		SubmitBriefCorrectionDoer:         doer,
 		WithdrawBriefCorrectionDoer:       doer,
+		StartRepositoryMigrationDoer:      doer,
+		StopRepositoryMigrationDoer:       doer,
+		ResumeRepositoryMigrationDoer:     doer,
 		BeginMigrationChangeDoer:          doer,
 		SkipLegacyCleanupDoer:             doer,
 		StartLegacyCleanupDoer:            doer,
@@ -2582,6 +2597,68 @@ func (c *Client) WithdrawBriefCorrection() goa.Endpoint {
 		resp, err := c.WithdrawBriefCorrectionDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "withdraw_brief_correction", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// StartRepositoryMigration returns an endpoint that makes HTTP requests to the
+// highbay service start_repository_migration server.
+func (c *Client) StartRepositoryMigration() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeStartRepositoryMigrationRequest(c.encoder)
+		decodeResponse = DecodeStartRepositoryMigrationResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildStartRepositoryMigrationRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.StartRepositoryMigrationDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "start_repository_migration", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// StopRepositoryMigration returns an endpoint that makes HTTP requests to the
+// highbay service stop_repository_migration server.
+func (c *Client) StopRepositoryMigration() goa.Endpoint {
+	var (
+		decodeResponse = DecodeStopRepositoryMigrationResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildStopRepositoryMigrationRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.StopRepositoryMigrationDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "stop_repository_migration", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ResumeRepositoryMigration returns an endpoint that makes HTTP requests to
+// the highbay service resume_repository_migration server.
+func (c *Client) ResumeRepositoryMigration() goa.Endpoint {
+	var (
+		decodeResponse = DecodeResumeRepositoryMigrationResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildResumeRepositoryMigrationRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ResumeRepositoryMigrationDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "resume_repository_migration", err)
 		}
 		return decodeResponse(resp)
 	}

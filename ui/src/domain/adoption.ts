@@ -742,9 +742,9 @@ export function deliveryRowLabel(
     if (needsServiceChoice(adoption)) return "Choose service";
     return "Ready to start";
   }
-  const setupHeading = change.delivery === undefined ? undefined : repositorySetupHeading(adoption);
+  const setupHeading = repositorySetupHeading(adoption);
   if (change.state === "reading" && setupHeading === undefined) return "Being drafted";
-  if (change.delivery === undefined) return "Starting the Architect";
+  if (change.delivery === undefined) return repairRowLabel(testRepair) ?? setupHeading ?? "Starting the Architect";
   if (change.action === "retry") return "Needs retry";
   if (setupHeading !== undefined || change.delivery.state === "queued") {
     return repairRowLabel(testRepair) ?? setupHeading ?? "Waiting for baseline";

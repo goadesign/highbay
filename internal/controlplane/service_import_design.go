@@ -66,17 +66,23 @@ func (c *ControlPlane) acceptDesignCheckRetry(delivery *briefDelivery) error {
 	if delivery == nil || delivery.DesignTarget == nil {
 		return nil
 	}
+	return c.clearDesignCheckFailure(*delivery.DesignTarget)
+}
+
+// clearDesignCheckFailure releases the failed check of an authorized target
+// for another attempt. The caller holds the card lock.
+func (c *ControlPlane) clearDesignCheckFailure(target adoptionTarget) error {
 	saved, err := c.cards.loadAdoption()
 	if err != nil {
 		return err
 	}
 	changed := false
-	if result := c.adoptionDependencyResult(saved, *delivery.DesignTarget); result != nil && result.retriedByPerson() {
+	if result := c.adoptionDependencyResult(saved, target); result != nil && result.retriedByPerson() {
 		saved.Dependencies = nil
 		changed = true
 	}
 	if saved.needsDesignCheck() && saved.ImportCheckFailure != nil &&
-		c.sameAdoptionTarget(saved.BaselineTarget, *delivery.DesignTarget) &&
+		c.sameAdoptionTarget(saved.BaselineTarget, target) &&
 		c.activeAdoptionBaseline != saved.Baseline.OpID {
 		saved.ImportCheckFailure = nil
 		changed = true
