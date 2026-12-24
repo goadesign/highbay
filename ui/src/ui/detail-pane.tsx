@@ -255,7 +255,7 @@ export function DetailPane({
   }, [place]);
 
   return (
-    <aside ref={asideRef} className="dp" data-place={shown} data-detail-pane=""
+    <aside ref={asideRef} className="dp" data-place={shown} data-detail-pane="" tabIndex={-1}
       data-reading-header={readingHeader === undefined ? undefined : true}
       data-has-parent={back === undefined ? undefined : true} aria-labelledby={headingID}
       onKeyDown={(event) => {

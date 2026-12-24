@@ -855,6 +855,23 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       if (!checksPaneText.includes("Highbay hasn't checked the design yet.")) {
         throw new Error("detail-checks: the pane did not show the person's sentence for the unevaluated design");
       }
+      const blankPoint = await evaluate(geometryTab, `(() => {
+        const body = document.querySelector('.dp-body');
+        const rect = body.getBoundingClientRect();
+        const x = rect.left + rect.width * 0.6;
+        for (const inset of [0.85, 0.7, 0.6]) {
+          const y = rect.top + rect.height * inset;
+          if (document.elementFromPoint(x, y) === body) return { x, y };
+        }
+        return null;
+      })()`);
+      if (blankPoint === null) throw new Error(name + ": the short checks pane offered no blank space to click");
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        await geometryTab.dt.send("Input.dispatchMouseEvent", { ...blankPoint, type, button: "left", clickCount: 1 }, geometryTab.sessionId);
+      }
+      if ((await until(geometryTab, "document.activeElement.closest('.dp') !== null")).timed_out) {
+        throw new Error(name + ": clicking blank space in Design checks moved focus outside the pane");
+      }
       await geometryTab.dt.send("Input.dispatchKeyEvent", {
         type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
       }, geometryTab.sessionId);
