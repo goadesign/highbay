@@ -10,53 +10,83 @@ import (
 	"strings"
 	"testing"
 
-	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
 // TestExportAgreedDesignViewUsesSavedDesignInARealBrowser opens an archived agreement after
 // an outside layout save and a later agreement. It checks the archived spatial
 // layout and the evaluated flow's sequence.
 func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
-	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
-		opts.CheckHelper = nil
-	})
+	repo := realTempDir(t)
+	require.NoError(t, initCommittedFixtureGit(repo))
+	cp := newControlPlane(t, Options{WorkspaceDir: repo})
+	owner := cp.team.Owner
+	user := asCaller(owner, CallerUser)
+	guide := asCaller(owner, CallerGuide)
 	const spatial = "containers"
-	const originalFlow = "Ping first service"
-	const laterFlow = "Record who sent the ping"
+	const originalFlow = "Send alerts to the incident lead"
+	const laterFlow = "Record the alert before rollback"
 	const layout = `{"containers":{
-		"alpha":{"x":500,"y":600},
-		"caller":{"x":2500,"y":600},
-		"e-call_ping_edge":[{"x":1500,"y":200}]
+		"intake":{"x":500,"y":600},
+		"commander":{"x":2500,"y":600},
+		"e-alert_handoff":[{"x":1500,"y":620}]
 	}}`
+	const model = `{
+		"name":"Incident Platform",
+		"model":{"softwareSystems":[{"id":"incidents","name":"Incident Platform","containers":[
+			{"id":"intake","key":"intake","name":"Intake","relationships":[
+				{"id":"alert_handoff","key":"alert_handoff","sourceId":"intake","destinationId":"commander","description":"Sends an alert"}
+			]},
+			{"id":"commander","key":"commander","name":"Commander"}
+		]}]},
+		"views":{"containerViews":[{"key":"containers","softwareSystemId":"incidents",
+			"elements":[{"id":"intake"},{"id":"commander"}],"relationships":[{"id":"alert_handoff"}]}]}
+	}`
+	// Only the compiler output is seeded. The project saves and archives both
+	// agreements through the same operations it uses for an evaluated draft.
+	seed := func(title, opID string) string {
+		evaluation := baseStudioSystemEval()
+		evaluation.ModelJSON = model
+		evaluation.Decisions = nil
+		flow := evaluation.Flows[0]
+		flow.Title = title
+		evaluation.TraceTicks = []*genhighbay.TraceTick{{
+			FlowKey: flow.Key,
+			Steps: []*genhighbay.TraceStepCue{{
+				StepKey: flow.Steps[0].Key, C4EdgeKeys: []string{"alert_handoff"},
+			}},
+		}}
+		return seedStudioRefreshOp(t, cp, owner, opID, title, evaluation)
+	}
+
 	layoutPath := filepath.Join(repo, diagramLayoutPath)
 	require.NoError(t, os.MkdirAll(filepath.Dir(layoutPath), 0o700))
 	require.NoError(t, os.WriteFile(layoutPath, []byte(layout), 0o600))
-	const document = "docs/design/notes.md"
-	files, evaluation, dependencies, module := studioTwoServiceDesign(t)
-	files[document] = "# Ping notes\n\nRecord the ping.\n"
-	card := confirmStudioChange(t, cp, "export-agreement", productionBuildGit(t, repo, "rev-parse", "HEAD"), files, module, dependencies, evaluation)
+	firstOp := seed(originalFlow, strings.Repeat("a", 32))
+	first, err := proposeWithBriefFixture(t, cp, guide, "Track incident alerts.", &genhighbay.ProposeChangePayload{
+		ChangeID: "export-agreement", StoryRefreshOpID: &firstOp, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	card, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: first.ChangeID, RequestRevision: first.RequestRevision,
+		Answers: map[string]string{}, Examples: first.Examples, WaiveSkeptic: true,
+	})
+	require.NoError(t, err)
+
 	newLayout := strings.Replace(layout, `"x":500`, `"x":900`, 1)
 	require.NoError(t, os.WriteFile(layoutPath, []byte(newLayout), 0o600))
-	user := asCaller(studioOwner, CallerUser)
-	guide := asCaller(studioOwner, CallerGuide)
-	_, err := cp.SubmitDesignUpdate(user, &genhighbay.SubmitDesignUpdatePayload{
-		ChangeID: card.ChangeID, Base: designRevisionBase(card.RequestRevision), Path: document,
-		Markdown: "# Ping notes\n\nRecord the ping and who sent it.\n", IdempotencyKey: "new-ping-design",
+	nextOp := seed(laterFlow, strings.Repeat("b", 32))
+	next, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
+		RevisionNote: laterFlow, StoryRefreshOpID: &nextOp, Analysis: studioCP1RevisionAnalysis(card.Examples),
 	})
 	require.NoError(t, err)
-	assignment, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
-	work, ok := assignment.Work.AsApplying()
-	require.True(t, ok)
-	next := applyAssignedDesignFixture(t, cp, repo, card, work, func(files map[string]string) {
-		const flows = "design/stories/flows.go"
-		files[flows] = strings.Replace(files[flows], originalFlow, laterFlow, 1)
-		files[flows] = strings.Replace(files[flows], `Expect("Alpha recorded item")`, `Expect("Alpha records who sent the ping")`, 1)
-	})
+	require.NotNil(t, next.ProposedRevision)
 	newAgreement, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-		ChangeID: card.ChangeID, RequestRevision: next.RequestRevision,
+		ChangeID: card.ChangeID, RequestRevision: next.ProposedRevision.RequestRevision,
 		Answers: map[string]string{}, Examples: card.Examples, WaiveSkeptic: true,
 	})
 	require.NoError(t, err)
@@ -87,11 +117,11 @@ func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 			Layout map[string]json.RawMessage `json:"layout"`
 		}
 		require.NoError(t, json.Unmarshal([]byte(raw), &diagram))
-		assert.JSONEq(t, `{"x":500,"y":600}`, string(diagram.Layout["alpha"]))
+		assert.JSONEq(t, `{"x":500,"y":600}`, string(diagram.Layout["intake"]))
 		var route []struct{ X, Y float64 }
-		require.NoError(t, json.Unmarshal(diagram.Layout["e-call_ping_edge"], &route))
+		require.NoError(t, json.Unmarshal(diagram.Layout["e-alert_handoff"], &route))
 		require.NotEmpty(t, route)
-		assert.Equal(t, struct{ X, Y float64 }{X: 1500, Y: 200}, route[0])
+		assert.Equal(t, struct{ X, Y float64 }{X: 1500, Y: 620}, route[0])
 	})
 
 	t.Run("sequence", func(t *testing.T) {
