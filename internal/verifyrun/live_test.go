@@ -62,15 +62,20 @@ const (
 	// and the suite always report, by names and booleans only, which
 	// provider variables they see (writeSettingsReport).
 	liveFakeEnv = "VERIFYRUN_TEST_LIVE"
+	// livePrepareStoppedEnv names the file preparation writes after it has
+	// received cancellation, outside the directory Stop removes.
+	livePrepareStoppedEnv = "VERIFYRUN_TEST_LIVE_PREPARE_STOPPED"
 	// liveHostReady is printed by the fake host once its live target was ready, and
 	// liveHostEnded once the target reported that it ended.
 	liveHostReady = "host-ready"
 	liveHostEnded = "host-ended"
 )
 
-// fakePrepare stands in for verify.Prepare: it returns this test binary as the
+// fakePrepare stands in for verify.PrepareLive: it returns this test binary as the
 // suite, which then acts as fakeSuiteLive.
-func fakePrepare(ctx context.Context, _ verify.Plan) (verify.Prepared, error) {
+func fakePrepare(
+	ctx context.Context, _ verify.Plan, _ verify.DownloadRunner,
+) (verify.Prepared, error) {
 	if err := writeSettingsReport(filepath.Join(os.TempDir(), "prepare-report"), os.Environ()); err != nil {
 		return verify.Prepared{}, err
 	}
@@ -90,6 +95,11 @@ func fakePrepare(ctx context.Context, _ verify.Plan) (verify.Prepared, error) {
 		}
 		fmt.Fprintln(os.Stderr, "preparing: downloading modules")
 		<-ctx.Done()
+		if path := os.Getenv(livePrepareStoppedEnv); path != "" {
+			if err := os.WriteFile(path, []byte("preparation stopped\n"), 0o600); err != nil {
+				return verify.Prepared{}, err
+			}
+		}
 		return verify.Prepared{}, ctx.Err()
 	}
 	self, err := os.Executable()
@@ -547,6 +557,8 @@ func TestStartLiveStopsAStartThatIsCanceled(t *testing.T) {
 	for _, mode := range []string{"prepare-hangs", "suite-hangs"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Setenv(liveFakeEnv, mode)
+			prepareStopped := filepath.Join(t.TempDir(), "prepare-stopped")
+			t.Setenv(livePrepareStoppedEnv, prepareStopped)
 			root := t.TempDir()
 			self, err := os.Executable()
 			require.NoError(t, err)
@@ -563,6 +575,9 @@ func TestStartLiveStopsAStartThatIsCanceled(t *testing.T) {
 			require.ErrorIs(t, err, context.Canceled)
 			requireGroupGone(t, pgid)
 			assert.NoDirExists(t, dir)
+			if mode == "prepare-hangs" {
+				assert.FileExists(t, prepareStopped, "preparation got to handle cancellation before the group was killed")
+			}
 		})
 	}
 }

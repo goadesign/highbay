@@ -244,7 +244,7 @@ func TestPrepareBuildFetchesModulesWhateverGitEnvironmentItInherits(t *testing.T
 	t.Setenv("GIT_ALLOW_PROTOCOL", "https:file")
 	pointGitAt(t, decoy)
 
-	r := &runner{evidenceDir: t.TempDir()}
+	r := &runner{evidenceDir: t.TempDir(), download: runDownload}
 	toolchain, err := r.prepareBuild(t.Context(), "candidate", moduleDir, t.TempDir())
 	require.NoError(t, err, "the dependency is fetched with the user's Git settings")
 	assert.Equal(t, modCache, toolchain.modCache)

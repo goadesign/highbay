@@ -1293,8 +1293,9 @@ import, from a different module, or when a module that both load has a
 different version, replacement or archive checksum. For example, a test
 module that selects a newer `example.com/lib` from which `lib/feature` moved
 to its own module is refused, even though `example.com/lib` itself provides
-none of the loaded packages there. A test module that does not require the
-project loads none of the design's packages, so nothing is compared.
+none of the loaded packages there. A test module that loads none of the
+design's packages has nothing to compare. A test module that imports one of
+them must require the project and replace it with the local copy.
 
 For project-owned commands, the Tester cites the files that define how to
 start the service and proposed dependencies. The owner approves that setup in
@@ -1354,6 +1355,13 @@ test program, and candidate programs run as ordinary processes with the
 user's file and network access in the run's process group. A process that
 starts its own session leaves that group.
 
+On cancellation or timeout, the supervisor signals the executor. During
+`go mod download`, the executor signals its own group so Git can remove its
+fetch locks before the supervisor drains the group. Once the suite starts,
+the suite receives the stop signal and gets time to save a partial report.
+The supervisor enforces the same hard deadline in both cases. Closing the
+control pipe when the supervisor dies still ends the whole group immediately.
+
 The generated `eval/gen/topology/cluster_gen.go` starts each scenario's own
 copies of the system's service programs, its fakes of external systems and
 its declared dependencies. `verify/suite` starts the native servers a run
@@ -1375,6 +1383,11 @@ The control plane runs at most one live target for an owned, confirmed change. `
 `internal/verifyrun` owns the live executor's process group and temporary directory under the Change Card folder. For written tests with a direct provider, `LaunchLive` passes the held settings over standard input rather than in the executor's starting environment. After preparation, the executor constructs the provider and serves a loopback model gateway; the accepted test program gets the gateway address and target key, without provider settings. The SDK constructor belongs to the command composition root, while `internal/verifyrun` owns gateway and process lifetime. A chosen gateway passes through, and evaluators in stored verification settings keep their existing provider-settings path. Gateway answers preserve structured model error types with server-authored messages instead of provider error text; the pinned Anthropic SDK's API-key precedence remains unchanged. See [model provider settings](REFERENCE.md#model-provider-settings) for that setting's limits.
 
 Highbay sends prompt drafts to a running target with a key minted for it. An unexpected executor ending unbinds drafts and stops the entire group. Only after confirmed cleanup does the control plane retain one in-memory `ended` value containing the commit, ready time, observed-end time and fixed recovery message, without the process, key, provider settings or draft map. Failed cleanup keeps the target owned and `not_confirmed_stopped`. Explicit successful Stop or an accepted replacement clears the observation, and restarting the server loses it. Closing the control plane stops the target and gateway; an open model stream never delays that cleanup.
+
+Stopping a live target during preparation lets its executor stop a Git
+download before closing the control pipe. A ready target still stops
+immediately. If the parent dies, the pipe closes and the executor kills its
+group immediately.
 
 The project composition root supplies one required `BuildCacheDir` in
 `controlplane.Options` whenever either test source is configured. The
@@ -1478,9 +1491,10 @@ check log. See [Test source](REFERENCE.md#get_baseline_test_source).
 The helper uses the developer's Go module and build caches. Module
 preparation can read the account's configured proxy and authentication
 settings, including a [local Go module proxy](REFERENCE.md#local-go-proxy).
-Module preparation and the design evaluator keep Git's module fetches packed.
-This prevents an interrupted transfer from exposing individual objects to the
-next Go command. Git can leave temporary files (see
+Module preparation, design evaluation, Studio's full candidate import check,
+and verification and live preparation keep Git's Go module fetches packed.
+This prevents an interrupted transfer from exposing incomplete sets of objects
+to the next Go command. Git can leave temporary files (see
 [`check_project`](REFERENCE.md#check_project)).
 Tests and inventory reuse prepared modules with module fetching disabled.
 

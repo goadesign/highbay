@@ -395,6 +395,36 @@ func TestStudioSuiteModuleCompatibilityUsesOwnDownloads(t *testing.T) {
 	}
 }
 
+// TestStudioDesignLoadStaysOfflineForPrivateModules loads a design whose
+// dependency is missing from the module cache while the operator's GOPRIVATE
+// names it. Under GOPROXY=off alone, Go would still fetch that module directly
+// with Git, so the load must refuse it without running Git. It changes PATH
+// and GOPRIVATE, so it runs alone.
+func TestStudioDesignLoadStaysOfflineForPrivateModules(t *testing.T) {
+	stub := t.TempDir()
+	calls := filepath.Join(stub, "calls")
+	studioVerifyWriteFile(t, stub, "git", "#!/bin/sh\necho \"$*\" >> '"+calls+"'\nexit 1\n")
+	require.NoError(t, os.Chmod(filepath.Join(stub, "git"), 0o700))
+	goroot, err := exec.CommandContext(t.Context(), "go", "env", "GOROOT").Output()
+	require.NoError(t, err)
+	t.Setenv("PATH", stub+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("GOPRIVATE", "example.invalid")
+	const sum = "h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+	parent := t.TempDir()
+	studioVerifyWriteFile(t, parent, "go.mod",
+		"module example.com/app\n\ngo 1.24\n\nrequire example.invalid/dep.git v1.0.0\n")
+	studioVerifyWriteFile(t, parent, "go.sum",
+		"example.invalid/dep.git v1.0.0 "+sum+"\nexample.invalid/dep.git v1.0.0/go.mod "+sum+"\n")
+	studioVerifyWriteFile(t, parent, "design/design.go", "package design\n\nimport _ \"example.invalid/dep.git/p\"\n")
+
+	tc := buildToolchain{goroot: strings.TrimSpace(string(goroot)), modCache: t.TempDir()}
+	_, err = loadStudioDesignPackages(t.Context(), tc, parent, []string{"./design/..."})
+	var exitErr *exec.ExitError
+	require.ErrorAs(t, err, &exitErr)
+	assert.Contains(t, string(exitErr.Stderr), "module lookup disabled by GOPROXY=off")
+	assert.NoFileExists(t, calls)
+}
+
 // TestCompareStudioDesignLoadsAcrossBuildConstraints covers loads that one
 // toolchain cannot produce: base and suite toolchains whose build constraints
 // load different packages from one module. That module's version must still

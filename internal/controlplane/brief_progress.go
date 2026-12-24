@@ -202,7 +202,10 @@ func (c *ControlPlane) deliverRepositoryBrief(
 	if !claim.first {
 		task.Kind = ArchitectBriefReady
 	}
-	wakeErr := c.notifyArchitect(ctx, task, adoption)
+	// A running first-brief prompt cannot also deliver a newly owed follow-up.
+	wakeErr := c.notifyArchitect(ctx, ArchitectNotice{
+		Task: task, FreshDelivery: explicit || claim.first && claim.followup,
+	}, adoption)
 	return errors.Join(wakeErr, c.finishBriefNotice(changeID, commit, claim, wakeErr))
 }
 
@@ -254,7 +257,9 @@ func (c *ControlPlane) deliverEarly(ctx context.Context, changeID string) {
 	if !claimed {
 		return
 	}
-	wakeErr := c.notifyArchitect(ctx, ArchitectTask{Kind: ArchitectBrief, ChangeID: changeID}, nil)
+	wakeErr := c.notifyArchitect(ctx, ArchitectNotice{
+		Task: ArchitectTask{Kind: ArchitectBrief, ChangeID: changeID},
+	}, nil)
 	if err := c.finishBriefNotice(changeID, commit, briefNotice{first: true}, wakeErr); err != nil {
 		otel.Handle(err)
 	}

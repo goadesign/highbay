@@ -19,7 +19,9 @@
 package gitenv
 
 import (
+	"math"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -54,13 +56,32 @@ func WithoutRedirects(environ []string, also ...string) []string {
 	return kept
 }
 
-// WithPackedFetches asks Git children of Go module downloads to store
-// incoming objects as a pack. A stopped fetch can leave a temporary pack.
-// The caller supplies an explicit environment with no Git runtime config.
+// WithPackedFetches makes Git children of a Go dependency download store
+// incoming objects as a pack. This entry follows the user's numbered entries
+// and takes precedence over their fetch.unpackLimit and config files. Git's
+// explicit command-line options still take precedence. A stopped fetch can
+// leave a temporary pack. Invalid runtime config is left for Git to reject.
 func WithPackedFetches(env []string) []string {
-	return append(env,
-		"GIT_CONFIG_COUNT=1",
-		"GIT_CONFIG_KEY_0=fetch.unpackLimit",
-		"GIT_CONFIG_VALUE_0=1",
-	)
+	var count string
+	for _, entry := range env {
+		if value, ok := strings.CutPrefix(entry, "GIT_CONFIG_COUNT="); ok {
+			count = value
+		}
+	}
+	var n int64
+	if count != "" {
+		var err error
+		// Git reads a decimal count as an unsigned C integer, allows
+		// leading whitespace and a sign, and rejects counts above INT_MAX.
+		n, err = strconv.ParseInt(strings.TrimLeft(count, " \t\n\r\v\f"), 10, 32)
+		if err != nil || n < 0 || n == math.MaxInt32 {
+			return env
+		}
+	}
+	index := strconv.FormatInt(n, 10)
+	return slices.Concat(env, []string{
+		"GIT_CONFIG_COUNT=" + strconv.FormatInt(n+1, 10),
+		"GIT_CONFIG_KEY_" + index + "=fetch.unpackLimit",
+		"GIT_CONFIG_VALUE_" + index + "=1",
+	})
 }

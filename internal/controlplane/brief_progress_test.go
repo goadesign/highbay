@@ -35,6 +35,42 @@ type (
 	}
 )
 
+// TestCombinedBriefNoticeDeliversFollowup covers a saved request that owes
+// both notices. An existing first instruction can only have carried the
+// initial request, so the single delivery must cover the new readiness too.
+func TestCombinedBriefNoticeDeliversFollowup(t *testing.T) {
+	t.Parallel()
+	const commit genhighbay.RepositoryCommit = "1111111111111111111111111111111111111111"
+	const changeID = "request-with-two-notices"
+	team := testTeamBinding()
+	release := make(chan struct{})
+	close(release)
+	fixture := &repositoryBriefTeam{
+		teamServiceFixture: team.Service.(*teamServiceFixture),
+		started:            make(chan ArchitectNotice, 2), release: release,
+	}
+	team.Service = fixture
+	cp := newControlPlane(t, Options{Team: team})
+	delivery := queuedRepositoryDelivery(commit,
+		genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}))
+	delivery.Resume = "owed"
+	require.NoError(t, cp.cards.saveBrief(briefRecord{
+		ChangeID: changeID, Owner: team.Owner, SubmissionKey: changeID, Brief: "Add a health page.",
+		SubmittedAt: time.Now().UTC(), Attachments: []briefAttachment{}, Delivery: delivery,
+	}, nil))
+
+	require.NoError(t, cp.deliverRepositoryBrief(t.Context(), changeID, commit, nil, false))
+	require.Len(t, fixture.started, 1)
+	assert.Equal(t, ArchitectNotice{
+		Task: ArchitectTask{Kind: ArchitectBrief, ChangeID: changeID}, FreshDelivery: true,
+	}, <-fixture.started)
+	saved, found, err := cp.cards.loadBrief(changeID)
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, "sent", saved.Delivery.State)
+	assert.Empty(t, saved.Delivery.Resume)
+}
+
 // TestStartedRequestReachesArchitectWhileChecksRun follows requests the owner
 // starts while Highbay's baseline test runs, through each order of the
 // Architect's read, its outcome report and the passing test. The Architect

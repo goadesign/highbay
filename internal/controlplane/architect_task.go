@@ -25,6 +25,15 @@ type (
 	}
 	// ArchitectTaskKind names the owner operation the Architect can start.
 	ArchitectTaskKind string
+
+	// ArchitectNotice asks the team to deliver a saved task.
+	ArchitectNotice struct {
+		// Task identifies the saved work the Architect should open.
+		Task ArchitectTask
+		// FreshDelivery requires a new delivery of this notice. An
+		// equivalent delivery may otherwise satisfy the request.
+		FreshDelivery bool
+	}
 )
 
 const (

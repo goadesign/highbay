@@ -365,8 +365,12 @@ func studioAuthoredDesignPatterns(stagedParentDir string) ([]string, error) {
 
 // studioGoListEnv builds a workspace-disabled, offline Go environment for
 // read-only package loads using tc's resolved toolchain and module cache.
+// GOPROXY=off alone still lets Go fetch a module that the operator's
+// GOPRIVATE or GONOPROXY names directly with Git, so GONOPROXY=none sends
+// every module to the disabled proxy.
 func studioGoListEnv(tc buildToolchain) []string {
-	env := gitenv.WithoutRedirects(os.Environ(), "GOROOT", "GOMODCACHE", "GOPROXY", "GOENV", "GOWORK", "GOFLAGS", "GOTOOLCHAIN", "CGO_ENABLED")
+	env := gitenv.WithoutRedirects(os.Environ(),
+		"GOROOT", "GOMODCACHE", "GOPROXY", "GONOPROXY", "GOENV", "GOWORK", "GOFLAGS", "GOTOOLCHAIN", "CGO_ENABLED")
 	return append(env,
 		"GOROOT="+tc.goroot,
 		"GOMODCACHE="+tc.modCache,
@@ -376,6 +380,7 @@ func studioGoListEnv(tc buildToolchain) []string {
 		"CGO_ENABLED=0",
 		"GOFLAGS=-mod=readonly",
 		"GOPROXY=off",
+		"GONOPROXY=none",
 	)
 }
 
@@ -477,8 +482,13 @@ func checkStudioSuiteModuleCompatibility(
 //     two toolchains' build constraints make it provide different packages.
 //
 // The parent is the base's main module and the suite's local replacement, so
-// its own version information is not compared. A suite that does not require
-// the parent loads none of the design packages, so nothing is compared.
+// its own version information is not compared. A suite that loads none of the
+// design packages has nothing to compare. Not requiring the parent does not
+// prove that: a dependency can add the parent to the suite's build list at a
+// published version, and the patterns then load its design packages there.
+// The parent's version is exempt, so that load passes; a suite that imports a
+// design package must require the parent, and validateStudioSuiteManifest
+// then requires the local replacement.
 func compareStudioDesignLoads(base, suite studioDesignLoad) error {
 	for _, importPath := range slices.Sorted(maps.Keys(base.providers)) {
 		got, ok := suite.providers[importPath]

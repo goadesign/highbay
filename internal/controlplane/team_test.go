@@ -245,26 +245,24 @@ func (f *teamServiceFixture) SendVerificationReply(
 }
 
 // WakeArchitect records an attempt to deliver a saved brief task to the
-// fixture's Architect: "wake:<change>" for a first notice and
-// "wake-<kind>:<change>" for any other task.
+// fixture's Architect: "wake:<change>" for a first notice,
+// "wake-migration" for a migration, or "wake-<kind>:<change>".
 func (f *teamServiceFixture) WakeArchitect(
-	_ context.Context, task ArchitectTask, _ *genhighbay.WorkspaceAdoption,
+	_ context.Context, notice ArchitectNotice, _ *genhighbay.WorkspaceAdoption,
 ) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	call := "wake:" + task.ChangeID
-	if task.Kind != ArchitectBrief {
+	task := notice.Task
+	var call string
+	switch task.Kind {
+	case ArchitectBrief:
+		call = "wake:" + task.ChangeID
+	case ArchitectMigration:
+		call = "wake-migration"
+	default:
 		call = "wake-" + string(task.Kind) + ":" + task.ChangeID
 	}
 	f.calls = append(f.calls, call)
-	return f.wakeErr
-}
-
-// WakeRepositoryMigration records a migration-only notice.
-func (f *teamServiceFixture) WakeRepositoryMigration(context.Context, string, genhighbay.RepositoryCommit) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.calls = append(f.calls, "wake-migration")
 	return f.wakeErr
 }
 

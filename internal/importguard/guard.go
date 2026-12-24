@@ -16,6 +16,8 @@ import (
 	"strings"
 
 	"golang.org/x/tools/go/packages"
+
+	"github.com/goadesign/highbay/internal/gitenv"
 )
 
 type (
@@ -50,7 +52,7 @@ type (
 func Check(
 	ctx context.Context, dir string, inventory Inventory, replacements []ReplacementPackage, known []SourceIssue,
 ) ([]Finding, error) {
-	return checkPackages(ctx, dir, os.Environ(), inventory, "", replacements, known)
+	return checkPackages(ctx, dir, gitenv.WithPackedFetches(os.Environ()), inventory, "", replacements, known)
 }
 
 // CheckService enforces all Studio source import boundaries across services/

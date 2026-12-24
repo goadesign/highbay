@@ -174,9 +174,11 @@ func (f *fakeTarget) APIKeyAuth(ctx context.Context, key string, _ *security.API
 
 // fakeLivePrepare normally returns this test binary as the suite. The process
 // diagnostic fixture uses the real preparation owner to reach its live consumer.
-func fakeLivePrepare(ctx context.Context, plan verify.Plan) (verify.Prepared, error) {
+func fakeLivePrepare(
+	ctx context.Context, plan verify.Plan, download verify.DownloadRunner,
+) (verify.Prepared, error) {
 	if os.Getenv(liveTargetModeEnv) == "process-diagnostics" {
-		return verify.Prepare(ctx, plan, os.Args[4])
+		return verify.PrepareLive(ctx, plan, os.Args[4], download)
 	}
 	if os.Getenv(liveTargetModeEnv) == "prepare-hangs" {
 		fmt.Fprintln(os.Stderr, "preparing: downloading modules")

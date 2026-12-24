@@ -3830,13 +3830,15 @@ or a separate copy when the original tests need a separate run.
 Checks and dependency updates share the developer's configured Go module
 and build caches. Dependency preparation can fetch modules. When Go fetches a
 module with Git, as it does for a private module or with `GOPROXY=direct`,
-dependency preparation and design evaluation set `fetch.unpackLimit=1` for
-that Git command only, so Git stores the received objects as one pack. This
-prevents an interrupted transfer from exposing individual objects to the next
-Go command, which would otherwise read them as the downloaded module. Git can
-leave temporary files in the module cache, such as a partial `tmp_pack_*`. This
-does not repair a module cache entry that an earlier interrupted download left
-incomplete. Tests reuse the
+dependency preparation, design evaluation, Studio's full candidate import
+check, and verification and live preparation set `fetch.unpackLimit=1` for
+those Git commands. Git stores the received objects as a pack so an interrupted
+transfer cannot expose some of the objects as a downloaded module. The setting
+takes precedence over Git config files and earlier numbered runtime settings
+for `fetch.unpackLimit`. An explicit Git `-c` setting still takes precedence.
+Git can leave a partial `tmp_pack_*`, or a lock if the supervisor dies during
+the fetch. An already incomplete module cache entry requires separate repair.
+Tests reuse the
 prepared modules and use an operation-specific home and temporary directory
 for Go and test commands. Highbay uses a short physical execution path on
 the same filesystem as its project data when the system temporary folder

@@ -354,7 +354,7 @@ func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane
 		}
 		if work.ArchitectTask != nil && work.Unread() && !s.team.observed.notifiedOf(work) {
 			started := s.now()
-			seq, err := s.wakeArchitect(ctx, *work.ArchitectTask, nil)
+			seq, err := s.wakeArchitect(ctx, controlplane.ArchitectNotice{Task: *work.ArchitectTask}, nil)
 			if err != nil {
 				if ctx.Err() == nil {
 					teamOutage(ctx, "highbay.team.design_update_notice", "team", err)

@@ -3,8 +3,12 @@ package project
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -75,7 +79,9 @@ func TestArchitectFirstAssignedTurn(t *testing.T) {
 	const listChanges = `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_changes","arguments":{}}}`
 	assert.Contains(t, frame(listChanges, launch), `"structuredContent"`, "an unrelated tool call preceded the brief")
 
-	require.NoError(t, server.WakeArchitect(ctx, controlplane.ArchitectTask{Kind: controlplane.ArchitectBrief, ChangeID: "change-1"}, nil))
+	require.NoError(t, server.WakeArchitect(ctx, controlplane.ArchitectNotice{
+		Task: controlplane.ArchitectTask{Kind: controlplane.ArchitectBrief, ChangeID: "change-1"},
+	}, nil))
 	finishTurn(1, "done")
 	finishTurn(2, "blocked")
 	assert.False(t, warning(), "an old completion or a permission pause should not ask for restart")
@@ -180,9 +186,11 @@ func TestWakeArchitect(t *testing.T) {
 		name     string
 		attached bool
 		running  bool
+		retry    bool
 		starts   int
 	}{
 		{name: "managed Architect starts when missing", starts: 1},
+		{name: "a cold retry delivers in the first instruction", retry: true, starts: 1},
 		{name: "running Architect receives the notice", running: true, starts: 1},
 		{name: "attached Architect receives the notice", attached: true},
 	} {
@@ -200,7 +208,10 @@ func TestWakeArchitect(t *testing.T) {
 				observeChorus(t, server, fakes)
 			}
 
-			require.NoError(t, server.WakeArchitect(userContext(server.state), controlplane.ArchitectTask{Kind: controlplane.ArchitectBrief, ChangeID: "change-1"}, nil))
+			require.NoError(t, server.WakeArchitect(userContext(server.state), controlplane.ArchitectNotice{
+				Task:          controlplane.ArchitectTask{Kind: controlplane.ArchitectBrief, ChangeID: "change-1"},
+				FreshDelivery: test.retry,
+			}, nil))
 			require.Len(t, fakes.core.runs, test.starts)
 			posts := fakes.chorus.posted()
 			if !test.attached && !test.running {
@@ -225,28 +236,129 @@ func TestWakeArchitectAfterFirstTurn(t *testing.T) {
 	server, fakes := teamServer(t)
 	ctx := userContext(server.state)
 	first := controlplane.ArchitectTask{Kind: controlplane.ArchitectBrief, ChangeID: "change-1"}
-	require.NoError(t, server.WakeArchitect(ctx, first, nil))
+	require.NoError(t, server.WakeArchitect(ctx, controlplane.ArchitectNotice{Task: first}, nil))
 	require.Len(t, fakes.core.runs, 1)
 	terminal, found := fakes.core.record("t1")
 	require.True(t, found)
 	terminal.Status, terminal.Reported = &hc.Status{State: "working"}, true
 	fakes.core.add(terminal)
 	observeCore(t, server, fakes)
-	require.NoError(t, server.WakeArchitect(ctx, first, nil))
+	require.NoError(t, server.WakeArchitect(ctx, controlplane.ArchitectNotice{Task: first}, nil))
 	assert.Empty(t, fakes.chorus.posted(), "the running first turn already carries the launch task")
 
 	ready := first
 	ready.Kind = controlplane.ArchitectBriefReady
-	require.NoError(t, server.WakeArchitect(ctx, ready, nil))
+	require.NoError(t, server.WakeArchitect(ctx, controlplane.ArchitectNotice{Task: ready}, nil))
 	terminal.Turn, terminal.Status = 1, &hc.Status{State: "done"}
 	fakes.core.add(terminal)
 	observeCore(t, server, fakes)
-	require.NoError(t, server.WakeArchitect(ctx, first, nil))
+	require.NoError(t, server.WakeArchitect(ctx, controlplane.ArchitectNotice{Task: first}, nil))
 	posts := fakes.chorus.posted()
 	require.Len(t, posts, 2)
 	assert.Contains(t, posts[0].Text, "The repository checks for change `change-1` passed.")
 	assert.Contains(t, posts[1].Text, "Call get_brief for change `change-1`.")
 	assert.Len(t, fakes.core.runs, 1, "both tasks reach the existing terminal")
+}
+
+// TestRetryArchitectDuringFirstTurn follows an undelivered notice through
+// the saved request, a replacement's first task, and the owner's Send/Retry.
+func TestRetryArchitectDuringFirstTurn(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		strategy genhighbay.RepositoryStrategy
+		notice   string
+	}{
+		{name: "send an existing project brief", notice: "Call get_brief"},
+		{name: "retry a repository brief", strategy: "adopt_with_request", notice: "Call get_brief"},
+		{name: "retry a repository migration", strategy: "migrate_first", notice: "call begin_migration_change"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server, fakes := teamServer(t)
+			t.Cleanup(func() { require.NoError(t, server.Close()) })
+			state := server.state
+			workspace := state.Record.Directory
+			opts := controlplane.Options{WorkspaceDir: workspace}
+			var commit genhighbay.RepositoryCommit
+			if test.strategy != "" {
+				resetTestGit(t, workspace, "init", "--quiet", "--initial-branch=main")
+				require.NoError(t, os.WriteFile(filepath.Join(workspace, "go.mod"),
+					[]byte("module example.com/service\n\ngo 1.27\n"), 0o600))
+				require.NoError(t, os.WriteFile(filepath.Join(workspace, "main.go"),
+					[]byte("package main\nfunc main() {}\n"), 0o600))
+				resetTestGit(t, workspace, "add", "--", "go.mod", "main.go")
+				resetTestGit(t, workspace, "commit", "--quiet", "-m", "Existing Go service")
+				commit = genhighbay.RepositoryCommit(resetTestGit(t, workspace, "rev-parse", "HEAD"))
+				opts.ObserveWorkspace = controlplane.ObserveLocalWorkspace
+				opts.CheckTimeout = 15 * time.Second
+				opts.CheckHelper = func() *exec.Cmd {
+					return exec.Command("/bin/sh", "-c", `
+IFS= read -r spec
+case "$spec" in
+    *'"tool":"run_baseline_check"'*) printf '%s\n' '{"baseline":{"state":"passed","message":"Baseline tests passed."}}' ;;
+    *'"tool":"check_module_floors"'*) printf '%s\n' '{"module_floors":{"state":"passed"}}' ;;
+    *) exit 1 ;;
+esac`)
+				}
+			}
+			opts.CardsDir = state.CardsDir()
+			opts.Team = &controlplane.TeamBinding{Owner: state.Record.Owner, Service: server}
+			cp, err := newControlPlaneFixture(opts)
+			require.NoError(t, err)
+			t.Cleanup(func() { require.NoError(t, cp.Close()) })
+			server.BindArchitectTaskReader(cp.NextArchitectTask)
+
+			owner := userContext(state)
+			start := &genhighbay.StartTeamRolePayload{Role: "guide"}
+			require.NoError(t, server.StartRole(owner, start))
+			fakes.chorus.interceptPosts(func(_ context.Context, post *genchorus.PostMessagePayload) error {
+				if strings.Contains(post.Text, test.notice) {
+					return errors.New("Chorus could not store the notice")
+				}
+				return nil
+			})
+			const key = "ed29bde1-6540-4e91-b861-ba7ce8a623ba"
+			const brief = "Add a health page."
+			var saved *genhighbay.SubmittedBrief
+			if test.strategy == "" {
+				saved, err = cp.SubmitBrief(owner, &genhighbay.SubmitBriefPayload{SubmissionKey: key, Brief: brief})
+			} else {
+				saved, err = cp.StartRepositoryBrief(owner, &genhighbay.StartRepositoryBriefPayload{
+					SubmissionKey: key, Brief: brief, Commit: commit, Strategy: &test.strategy,
+					Service: genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
+				})
+			}
+			require.NoError(t, err)
+			read := &genhighbay.ReadSubmittedBriefPayload{ChangeID: saved.ChangeID}
+			if test.strategy != "" {
+				require.EventuallyWithT(t, func(collect *assert.CollectT) {
+					fresh, err := cp.ReadSubmittedBrief(owner, read)
+					if assert.NoError(collect, err) {
+						assert.Equal(collect, genhighbay.BriefAction("retry"), fresh.Action)
+					}
+				}, 5*time.Second, 20*time.Millisecond)
+			}
+			require.Empty(t, fakes.chorus.posted())
+			fakes.chorus.interceptPosts(nil)
+
+			terminal, found := fakes.core.record("t1")
+			require.True(t, found)
+			terminal.State, terminal.ExitCode = hc.StateFinished, new(int32(2))
+			fakes.core.add(terminal)
+			require.NoError(t, server.StartRole(owner, start))
+			require.Len(t, fakes.core.runs, 2)
+			replacement, found := fakes.core.record("t2")
+			require.True(t, found)
+			require.Zero(t, replacement.Turn)
+			require.Contains(t, replacement.Argv[len(replacement.Argv)-1], test.notice)
+			require.Empty(t, fakes.chorus.posted())
+
+			require.NoError(t, cp.SendBriefToArchitect(owner, &genhighbay.SendBriefToArchitectPayload{ChangeID: saved.ChangeID}))
+			posts := fakes.chorus.posted()
+			require.Len(t, posts, 1, "the running replacement must receive the owner's explicit notice")
+			assert.Contains(t, posts[0].Text, test.notice)
+			assert.Len(t, fakes.core.runs, 2, "the explicit notice reaches the running replacement")
+		})
+	}
 }
 
 // TestReplaceArchitectRecoversUnopenedBrief proves the replacement receives
@@ -256,7 +368,7 @@ func TestReplaceArchitectRecoversUnopenedBrief(t *testing.T) {
 	ctx := userContext(server.state)
 	task := controlplane.ArchitectTask{Kind: controlplane.ArchitectBrief, ChangeID: "change-1"}
 	server.BindArchitectTaskReader(func(context.Context) (controlplane.ArchitectTask, error) { return task, nil })
-	require.NoError(t, server.WakeArchitect(ctx, task, nil))
+	require.NoError(t, server.WakeArchitect(ctx, controlplane.ArchitectNotice{Task: task}, nil))
 	record, _ := server.currentTeam()
 	guide := teamRole{Role: "guide", Handle: teamName("guide", record.ID)}
 
@@ -278,7 +390,7 @@ func TestReplaceArchitectRecoversUnopenedBrief(t *testing.T) {
 	assert.Empty(t, fakes.chorus.posted(), "replacement recovers the saved request without another notice")
 
 	// An initial wake delayed behind Start must recognize the same request.
-	require.NoError(t, server.WakeArchitect(ctx, task, nil))
+	require.NoError(t, server.WakeArchitect(ctx, controlplane.ArchitectNotice{Task: task}, nil))
 	assert.Empty(t, fakes.chorus.posted(), "the replacement already carries this exact brief")
 
 	task = controlplane.ArchitectTask{}
@@ -297,17 +409,12 @@ func TestReplaceArchitectRecoversOtherSavedTasks(t *testing.T) {
 	for _, test := range []struct {
 		name string
 		task controlplane.ArchitectTask
-		wake func(context.Context, *Server, controlplane.ArchitectTask) error
 		want string
 	}{
 		{
 			name: "design update",
 			task: controlplane.ArchitectTask{
 				Kind: controlplane.ArchitectDesignUpdate, ChangeID: "change-update", UpdateID: "update-1",
-			},
-			wake: func(ctx context.Context, server *Server, task controlplane.ArchitectTask) error {
-				_, err := server.wakeArchitect(ctx, task, nil)
-				return err
 			},
 			want: "Call take_design_update for change `change-update`.",
 		},
@@ -316,9 +423,6 @@ func TestReplaceArchitectRecoversOtherSavedTasks(t *testing.T) {
 			task: controlplane.ArchitectTask{
 				Kind: controlplane.ArchitectMigration, ChangeID: "feature", StartingCommit: genhighbay.RepositoryCommit(strings.Repeat("a", 40)),
 			},
-			wake: func(ctx context.Context, server *Server, task controlplane.ArchitectTask) error {
-				return server.WakeRepositoryMigration(ctx, task.ChangeID, task.StartingCommit)
-			},
 			want: "call begin_migration_change",
 		},
 	} {
@@ -326,7 +430,8 @@ func TestReplaceArchitectRecoversOtherSavedTasks(t *testing.T) {
 			server, fakes := teamServer(t)
 			ctx := userContext(server.state)
 			server.BindArchitectTaskReader(func(context.Context) (controlplane.ArchitectTask, error) { return test.task, nil })
-			require.NoError(t, test.wake(ctx, server, test.task))
+			notice := controlplane.ArchitectNotice{Task: test.task}
+			require.NoError(t, server.WakeArchitect(ctx, notice, nil))
 			require.Len(t, fakes.core.runs, 1)
 			argv := fakes.core.runs[0].Argv
 			assert.Contains(t, argv[len(argv)-1], test.want)
@@ -342,7 +447,7 @@ func TestReplaceArchitectRecoversOtherSavedTasks(t *testing.T) {
 			argv = fakes.core.runs[1].Argv
 			assert.Contains(t, argv[len(argv)-1], test.want)
 			assert.Equal(t, fakes.core.runs[0].Labels[labelLaunchTask], fakes.core.runs[1].Labels[labelLaunchTask])
-			require.NoError(t, test.wake(ctx, server, test.task))
+			require.NoError(t, server.WakeArchitect(ctx, notice, nil))
 			assert.Empty(t, fakes.chorus.posted(), "the replacement already carries that exact task")
 
 			// A wake after the replacement's first turn, such as the owner's
@@ -352,7 +457,7 @@ func TestReplaceArchitectRecoversOtherSavedTasks(t *testing.T) {
 			terminal.Turn, terminal.Status, terminal.Reported = 1, &hc.Status{State: "done"}, true
 			fakes.core.add(terminal)
 			observeCore(t, server, fakes)
-			require.NoError(t, test.wake(ctx, server, test.task))
+			require.NoError(t, server.WakeArchitect(ctx, notice, nil))
 			posts := fakes.chorus.posted()
 			require.Len(t, posts, 1)
 			assert.Contains(t, posts[0].Text, test.want)
@@ -368,8 +473,8 @@ func TestArchitectLaunchNotifiesDistinctDesignUpdate(t *testing.T) {
 	server.BindArchitectTaskReader(func(context.Context) (controlplane.ArchitectTask, error) {
 		return controlplane.ArchitectTask{Kind: controlplane.ArchitectBrief, ChangeID: "change-brief"}, nil
 	})
-	_, err := server.wakeArchitect(userContext(server.state), controlplane.ArchitectTask{
-		Kind: controlplane.ArchitectDesignUpdate, ChangeID: "change-update", UpdateID: "update-1",
+	_, err := server.wakeArchitect(userContext(server.state), controlplane.ArchitectNotice{
+		Task: controlplane.ArchitectTask{Kind: controlplane.ArchitectDesignUpdate, ChangeID: "change-update", UpdateID: "update-1"},
 	}, nil)
 	require.NoError(t, err)
 	require.Len(t, fakes.core.runs, 1)
