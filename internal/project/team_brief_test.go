@@ -262,10 +262,18 @@ func TestWakeArchitectAfterFirstTurn(t *testing.T) {
 	// A Design update that returned to the queue is a new task. A launch that
 	// carried an earlier delivery of it, or a delivery whose saved return a
 	// rollback cleared, cannot stand in for the return; a launch carrying the
-	// return covers exactly that return.
+	// return covers exactly that return. A launch carrying the person's
+	// correction covers that correction, not a later one on the same request.
+	// A readiness launch covers no notice, since a request can owe readiness
+	// again during that first turn.
 	initial := controlplane.ArchitectTask{Kind: controlplane.ArchitectDesignUpdate, ChangeID: "change-2", UpdateID: "update-1"}
 	returned, again := initial, initial
 	returned.ReturnID, again.ReturnID = "return-1", "return-2"
+	correction := controlplane.ArchitectTask{
+		Kind: controlplane.ArchitectBriefCorrection, ChangeID: "change-3", CorrectionID: "correction-1",
+	}
+	replacement := correction
+	replacement.CorrectionID = "correction-2"
 	for _, test := range []struct {
 		launch          controlplane.ArchitectTask
 		label           string
@@ -279,6 +287,11 @@ func TestWakeArchitectAfterFirstTurn(t *testing.T) {
 			launch: returned, label: "design-update:change-2:update-1:return-1",
 			carried: []controlplane.ArchitectTask{returned}, posted: []controlplane.ArchitectTask{initial, again},
 		},
+		{
+			launch: correction, label: "brief-correction:change-3:correction-1",
+			carried: []controlplane.ArchitectTask{correction}, posted: []controlplane.ArchitectTask{replacement},
+		},
+		{launch: ready, label: "brief-ready:change-1", posted: []controlplane.ArchitectTask{ready}},
 	} {
 		server, fakes := teamServer(t)
 		ctx := userContext(server.state)
@@ -302,9 +315,10 @@ func TestWakeArchitectAfterFirstTurn(t *testing.T) {
 	}
 }
 
-// TestDesignUpdateLaunchLabelsRejectOtherForms reads a Design update label
-// String could not have written as no task, so it matches no notice.
-func TestDesignUpdateLaunchLabelsRejectOtherForms(t *testing.T) {
+// TestLaunchLabelsRejectOtherForms reads a Design update or correction label
+// String could not have written as no task, so it matches no notice. Both
+// kinds share the field checks; only a Design update has a third field.
+func TestLaunchLabelsRejectOtherForms(t *testing.T) {
 	t.Parallel()
 	for _, label := range []string{
 		"design-update:change-1",
@@ -312,6 +326,7 @@ func TestDesignUpdateLaunchLabelsRejectOtherForms(t *testing.T) {
 		"design-update:change-1:update-1:",
 		"design-update:change-1::return-1",
 		"design-update:change-1:update-1:return-1:more",
+		"brief-correction:change-1:correction-1:return-1",
 	} {
 		assert.Equal(t, launchTaskKey{}, parseLaunchTaskKey(label), label)
 	}
