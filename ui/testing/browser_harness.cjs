@@ -2110,6 +2110,15 @@ async function runWorkingCopyReviewScenario(dt, input) {
     document.querySelector('[data-copy-review-check]')?.dataset.primaryAction === 'true' &&
     Array.from(document.querySelectorAll('main button')).filter(button => button.textContent.trim() === 'Review files').length === 1`,
     "The warning duplicated the service’s file route or lost its recheck");
+  const savedPaths = `document.querySelector('[data-copy-review] [aria-label="Files from the last check"]')`;
+  const checkAgain = `document.querySelector('[data-copy-review-check]')`;
+  const checkout = `document.querySelector('[data-copy-review] [aria-controls][aria-expanded]')`;
+  const checkoutDetails = `document.getElementById((${checkout})?.getAttribute('aria-controls'))`;
+  await wait(`Boolean((${checkAgain})?.compareDocumentPosition(${savedPaths}) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+    Boolean((${savedPaths})?.compareDocumentPosition(${checkout}) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+    (${checkoutDetails})?.hidden && (${checkout})?.textContent.trim() === 'Folder and branches' &&
+    !document.querySelector('[data-copy-review]').innerText.includes(${JSON.stringify(input.checkout_folder)})`,
+    "The recheck must precede the saved paths and closed checkout details");
   await captureBriefScreens(tab, input.capture_directory, "build-working-copy-review", async () => {
     const fits = await evaluate(tab, `(() => {
       const warning = document.querySelector('[data-copy-review]');
@@ -2117,11 +2126,81 @@ async function runWorkingCopyReviewScenario(dt, input) {
     })()`);
     if (!fits) throw new Error("The saved checkout or working folder overflows the warning");
   });
+  const stageScroll = `(document.body.scrollHeight > document.body.clientHeight + 1 ? document.body : document.scrollingElement)`;
+  const scrollToEnd = `(${stageScroll}).scrollTop = (${stageScroll}).scrollHeight, true`;
+  await setViewport(tab, 390, 844, true);
+  await evaluate(tab, scrollToEnd);
+  await wait(`(() => {
+    const action = ${checkAgain};
+    const rect = action.getBoundingClientRect();
+    const agents = document.getElementById('highbay-agents-toggle').getBoundingClientRect();
+    const scroll = ${stageScroll};
+    return scroll.scrollTop > 0 && scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop < 2 &&
+      rect.top >= 0 && rect.bottom <= agents.top &&
+      action.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+  })()`, "Recheck is not reachable above Agents at the end of the phone scroll");
+  await captureBriefScreens(tab, input.capture_directory, "build-working-copy-recheck-reachable", async () => {
+    await evaluate(tab, scrollToEnd);
+  });
   await setViewport(tab, 1440, 900);
+  await evaluate(tab, `(${stageScroll}).scrollTop = 0, true`);
+  await evaluate(tab, `(${checkout}).focus()`);
+  await pressEnter(tab);
+  const clipboardPayloads = [input.checkout_folder, input.checkout_branch, input.build_branch];
+  await wait(`!(${checkoutDetails})?.hidden && ${JSON.stringify(clipboardPayloads)}
+    .every(value => (${checkoutDetails}).textContent.includes(value))`, "Checkout details did not show all exact values");
+  await captureBriefScreens(tab, input.capture_directory, "build-working-copy-checkout-details");
+  await setViewport(tab, 1440, 900);
+  // Use a controlled clipboard in the fixture, keeping the real keyboard and focus behavior.
+  await evaluate(tab, `Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+    writeText: async value => {
+      (window.highbayCopiedCheckout ??= []).push(value);
+      if (window.highbayDenyCheckoutCopy) throw new Error('fixture clipboard denial');
+    },
+  } }), true`);
+  const copyAction = (name) => `Array.from((${checkoutDetails}).querySelectorAll('button'))
+    .find(button => button.textContent.trim() === ${JSON.stringify(name)})`;
+  for (const [index, label] of ["Copy folder", "Copy checked-out branch", "Copy Build branch"].entries()) {
+    const action = copyAction(label);
+    await evaluate(tab, `(${action}).focus()`);
+    await pressEnter(tab);
+    await wait(`window.highbayCopiedCheckout?.[${index}] === ${JSON.stringify(clipboardPayloads[index])} &&
+      document.activeElement === (${action})`, "Copy did not preserve the exact checkout value and its focus");
+  }
+  const copyFolder = copyAction("Copy folder");
+  await evaluate(tab, `window.highbayDenyCheckoutCopy = true, (${copyFolder}).focus()`);
+  await pressEnter(tab);
+  const manual = `document.querySelector('dialog[open] textarea[aria-label="Working copy folder"]')`;
+  await wait(`(${manual})?.value === ${JSON.stringify(input.checkout_folder)} && document.activeElement === (${manual})`,
+    "Denied copy did not offer the exact folder for manual copying");
+  await setViewport(tab, 390, 844, true);
+  await wait(`(() => {
+    const close = document.querySelector('dialog[open] button[aria-label="Close Copy checkout value"]');
+    if (!close) return false;
+    const text = document.createRange();
+    text.selectNodeContents(close);
+    return text.getClientRects().length === 1;
+  })()`, "The manual-copy Close label wrapped on the phone");
+  await captureBriefScreens(tab, input.capture_directory, "build-working-copy-clipboard-recovery");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  await wait(`!(${manual}) && document.activeElement === (${copyFolder})`, "Closing copy recovery did not return to Copy folder");
+  await evaluate(tab, `delete navigator.clipboard, (${checkout}).focus()`);
+  await pressEnter(tab);
+  await wait(`(${checkoutDetails})?.hidden && document.activeElement === (${checkout})`, "Closing checkout details moved focus");
+
   await evaluate(tab, `(${browse}).focus(), (${browse}).click()`);
   const row = `Array.from(document.querySelectorAll('.dp li button')).find(button => button.textContent.trim() === 'rate.txt')`;
   await wait(`new Set(Array.from(document.querySelectorAll('.dp li button'), (button) => button.getAttribute('aria-label'))).size === 20 &&
     Boolean(${row})`, "The live list did not show all affected paths apart");
+  await setViewport(tab, 824, 900);
+  await wait(`(() => {
+    const action = ${checkAgain};
+    if (!action?.checkVisibility({ visibilityProperty: true })) return false;
+    const text = document.createRange();
+    text.selectNodeContents(action);
+    return action.textContent.trim() === 'Check again' && text.getClientRects().length === 1;
+  })()`, "Check again did not fit on one line beside the open file list at 824px");
   await captureBriefScreens(tab, input.capture_directory, "build-working-copy-files");
   await setViewport(tab, 1440, 900);
   // A tab name and a typed backslash-t name stay two rows; each opens its own file.
@@ -2174,7 +2253,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
 
   await setViewport(tab, 390, 844, true);
   const lastCheck = name => `Array.from(document.querySelectorAll('[data-copy-review] [aria-label="Files from the last check"] button'))
-    .find(button => button.textContent.trim() === ${JSON.stringify(name)})`;
+    .find(button => button.getAttribute('aria-label') === ${JSON.stringify("Open " + name)})`;
   const gone = lastCheck("prior/notes.txt");
   const saved = lastCheck("rate.txt");
   const backToBuild = `document.querySelector('.dp-head button[aria-label="Back to Build"]')`;

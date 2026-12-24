@@ -21747,24 +21747,43 @@ test("file path labels keep look-alike names apart in every Build and Discover l
   const texts = (root, selector) => Array.from(root.querySelectorAll(selector), (node) => node.textContent);
 
   // Build: the last check's files, a service's conflicts, and startup sources.
-  const buildHtml = renderToStaticMarkup(React.createElement(labels.BuildView, {
-    heading: "Building", phase: "implementing", preparationSteps: [], services: [], included: [], waiting: [],
+  const review = {
+    id: "review-1", folder: ".highbay/build/orders", checkout: { kind: "on_branch", name: "highbay/build-1/orders" },
+    commit: "f".repeat(40), expected_branch: "highbay/build-1/orders", expected_base: "d".repeat(40),
+    path_count: 7, paths: [plain, trailing], observed_at: "2026-12-22T10:00:00Z",
+  };
+  const buildForReview = (saved, additional = []) => JSDOM.fragment(renderToStaticMarkup(React.createElement(labels.BuildView, {
+    heading: "Building", phase: "implementing", preparationSteps: [],
+    services: [{ id: "orders", title: "Orders", detail: "Building", state: "active", checked: false, active: true, conflicts: [] }],
+    included: [], waiting: [],
     proposals: [], busy: false, onNavigate: () => {},
     copyReviews: {
-      requests: [{
-        review: {
-          id: "review-1", folder: ".highbay/build/orders", checkout: { kind: "on_branch", name: "highbay/build-1/orders" },
-          commit: "f".repeat(40), expected_branch: "highbay/build-1/orders", expected_base: "d".repeat(40),
-          path_count: 2, paths: [plain, trailing], observed_at: "2026-12-22T10:00:00Z",
-        },
-        serviceKey: "orders",
-      }],
+      requests: [{ review: saved, serviceKey: "orders" }, ...additional],
       recheck: () => {},
     },
     onReviewFiles: () => {},
-  }));
-  const build = JSDOM.fragment(buildHtml);
-  assert.deepEqual(texts(build, '[aria-label="Files from the last check"] button'), [plainLabel, trailingLabel]);
+  })));
+  const build = buildForReview(review);
+  const paths = '[aria-label="Files from the last check"]';
+  assert.ok(build.querySelector("[data-copy-review-check]").compareDocumentPosition(build.querySelector(paths)) &
+    dom.window.Node.DOCUMENT_POSITION_FOLLOWING, "the recheck stays above the list of saved paths");
+  assert.deepEqual(Array.from(build.querySelectorAll(`${paths} button`), (node) => node.getAttribute("aria-label")),
+    [`Open ${plainLabel}`, `Open ${trailingLabel}`]);
+  assert.equal(build.querySelector("[data-copy-review-heading]").textContent, "Review the working copy",
+    "an already-correct checkout does not claim a blocked switch");
+  assert.match(build.querySelector("[data-copy-review]").textContent, /2 of 7 paths from the last check/);
+  const empty = buildForReview({ ...review, paths: [], path_count: 0, checkout: { kind: "on_branch", name: "topic" } });
+  assert.equal(empty.querySelector("[data-copy-review-heading]").textContent, "Review the working copy",
+    "an empty check does not claim a blocked switch");
+  const hiddenBranch = buildForReview({ ...review, checkout: { kind: "on_branch", name: "a name that is not shown" } });
+  assert.match(hiddenBranch.querySelector("[data-copy-review]").textContent, /The checked-out branch name is unavailable/);
+  assert.equal(texts(hiddenBranch, "[data-copy-review] button").includes("Copy checked-out branch"), false);
+  assert.equal(texts(hiddenBranch, "[data-copy-review] button").includes("Copy commit"), true);
+  const twoCopies = buildForReview(review, [{ review: { ...review, id: "review-2" }, serviceKey: "shipments" }]);
+  assert.deepEqual(Array.from(twoCopies.querySelectorAll("[data-copy-review-check]"), (node) =>
+    [node.textContent, node.getAttribute("aria-label")]), [
+    ["Check again", "Check again for Orders Builder"], ["Check again", "Check again for Shipments Builder"],
+  ]);
   const conflicts = JSDOM.fragment(renderToStaticMarkup(React.createElement(labels.BuildDetailPane, {
     selectedRow: { kind: "service", key: "service:orders", status: "active", pulse: false }, phase: "implementing",
     services: [{
@@ -21932,6 +21951,7 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
     { builder: "builder", committed: { state: { type: "compared", value: {} } }, files: [
       row("a.go", "M", " ", "M"), row("b.go", "A", " ", " "), row("c.go", " ", "?", "?"),
       row("d.go", " ", "D", " "), row("e.go", " ", "U", "U"), row("f.go", " ", "A", "M"),
+      row("g.go", "M", " ", "D"), row("h.go", " ", "A", "A"), row("i.go", " ", "D", "D"),
     ] },
     { builder: "builder-2", committed: { state: { type: "other_branch", value: { name: "topic" } } }, files: [
       row("c.go", " ", "?", "?"),
@@ -21977,7 +21997,7 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
       ...listing, branch: "highbay/build-1/orders", base: "d".repeat(40), head: "f".repeat(40),
       files: later ? [row("g.go", " ", "?", "?")] : listing.files,
       next_cursor: first || later ? undefined : "next",
-      read_at: "2026-12-22T10:00:00Z", revision: "e".repeat(64), total: first ? 6 : 2, last_check_matches: [],
+      read_at: "2026-12-22T10:00:00Z", revision: "e".repeat(64), total: first ? listing.files.length : 2, last_check_matches: [],
     } };
   };
   // Build passes the same saved selection until the person opens the files again.
@@ -22009,8 +22029,9 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
     assert.deepEqual(requests.map(({ operation, payload }) => [operation, payload.service_key]),
       [["list_build_working_copy_files", "orders"]]);
     assert.deepEqual(texts(".file-review-kind"), [
-      "Committed: Modified · Uncommitted: Modified", "Committed: Added", "Uncommitted: Added",
-      "Uncommitted: Deleted", "Merge conflict", "Uncommitted: Added",
+      "Modified · committed, Modified · unstaged", "Added · committed", "Untracked",
+      "Deleted · staged", "Merge conflict", "Added · staged, Modified · unstaged",
+      "Modified · committed, Deleted · unstaged", "Merge conflict", "Merge conflict",
     ]);
     assert.deepEqual(texts(".build-copy-note"), [], "a compared listing needs no explanation");
     assert.match(document.querySelector(".dp-sub").textContent, /^Read at .+ · Refresh$/);

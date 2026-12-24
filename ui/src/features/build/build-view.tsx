@@ -2,10 +2,8 @@
 // a stable left stage list (Prepare, Services, Acceptance tests, Verify) paired with a
 // calm right detail pane that keeps failed
 // verification reasons visible through repair, and shows an in-place completion hero.
-import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { shortCommit } from "../../domain/adoption";
-import { displayFilePath } from "../../domain/file-paths";
 import type { BuildAddress, WorkspaceAddress } from "../../domain/journey";
 import { serviceBuilderTitle } from "../../domain/roles";
 import { compareStartup } from "../../domain/service-startup";
@@ -14,11 +12,12 @@ import type {
   TeamRoleState, WorkspaceAgentActivity,
 } from "../../types";
 import {
-  BuildDetailPane, BuildStatusMark, type BuildFlowLabel, type BuildServiceDetailRow, type BuildWorkerActions,
+  BuildDetailPane, BuilderCopyReview, BuildStatusMark,
+  type BuildFlowLabel, type BuildServiceDetailRow, type BuildWorkerActions, type WorkingCopyReview,
 } from "./build-detail";
 import type { VerificationReplyActions } from "./verification-failure-reply";
 import {
-  buildVerifySummary, buildWorkerStep, buildWorkerSummary, defaultSelectedBuildRow,
+  buildVerifySummary, buildWorkerStep, buildWorkerSummary, defaultSelectedBuildRow, serviceFilesSource,
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus,
 } from "./build-model";
 import { focusLeftPage, setAsideFocusTarget, useBuildRowFocus } from "./build-row-focus";
@@ -76,8 +75,6 @@ export interface PausableBuild {
   title: string;
   pause: () => void;
 }
-
-type WorkingCopyReview = Extract<BuildWorkerBlocker["blocker"], { kind: "working_copy_review" }>;
 
 // BuildWaitingAction adds the whole ready group to the current build.
 export interface BuildWaitingAction {
@@ -379,6 +376,19 @@ export function BuildView({
   testFeedback, notice, checkNotice, testerRecovery, onRetryRead, recovery, controls, busy,
 }: BuildViewProps) {
   const [checkingCopy, setCheckingCopy] = useState<WorkingCopyReview["id"]>();
+  const removedFocusedCheck = useRef<{ visible: boolean }>(undefined);
+  // React detaches the ref before removing the button. Only a check the
+  // person still focused can return focus to the service heading.
+  const trackCheckingButton = useCallback((button: HTMLButtonElement | null) => {
+    if (button === null) return;
+    return () => {
+      if (document.activeElement !== button) return;
+      const bounds = button.getBoundingClientRect();
+      removedFocusedCheck.current = {
+        visible: button.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)),
+      };
+    };
+  }, []);
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
   const [buildToRebuild, setBuildToRebuild] = useState<BuildRebuild & { title: string }>();
   // manualSelection is the row the person chose; focusPinned is the row
@@ -545,10 +555,10 @@ export function BuildView({
   useLayoutEffect(() => {
     const detail = detailRef.current;
     if (!busy && checkingCopy !== undefined) {
-      if (document.activeElement === document.body) {
-        const checked = detail?.querySelector<HTMLElement>(`[data-copy-review="${checkingCopy}"] [data-copy-review-check]`);
-        const destination = checked ?? detail?.querySelector<HTMLElement>("h2");
-        if (checked === null) destination?.scrollIntoView?.({ block: "nearest" });
+      const removed = removedFocusedCheck.current;
+      if (removed !== undefined && focusLeftPage()) {
+        const destination = detail?.querySelector<HTMLElement>("h2");
+        if (removed.visible) destination?.scrollIntoView?.({ block: "nearest" });
         destination?.focus({ preventScroll: true });
       }
       setCheckingCopy(undefined);
@@ -792,43 +802,27 @@ export function BuildView({
               rowFocus.select(key);
             }}
           />
-          {copyReviews?.requests.map(({ review, role, serviceKey }) => (
-            <Alert key={review.id} variant="warning" data-copy-review={review.id}>
-              <h3 className="build-copy-review-title" data-copy-review-heading="" tabIndex={-1}>
-                {review.path_count > 0 && (review.checkout.kind === "detached" || review.checkout.name !== review.expected_branch)
-                  ? "Uncommitted changes block the branch switch" : "Review the working copy"}
-              </h3>
-              <div className="build-copy-evidence">
-                <p>
-                  {selectedRow?.key === `service:${serviceKey}` ? "Last check in "
-                    : `Last check of the ${serviceBuilderTitle(serviceKey, serviceTitles, singleServiceKey)}’s copy in `}
-                  <code>{displayFilePath(review.folder)}</code>
-                  {review.checkout.kind === "on_branch" ? <> on <code>{review.checkout.name}</code></>
-                    : <> at commit <code>{shortCommit(review.commit)}</code></>}
-                  {" "}found {review.path_count} {review.path_count === 1 ? "file" : "files"}.
-                </p>
-                {review.path_count === 0 ? null : (
-                  <p>
-                    {review.checkout.kind === "detached"
-                      ? "Create a branch and commit, or stash the changes, including new files. Then check again to resume."
-                      : "Commit or stash the changes, including new files, then check again to resume."}
-                  </p>
-                )}
-              </div>
-              <div className="workspace-actions">
-                <Button variant="primary" disabled={busy || offline} aria-busy={checkingCopy === review.id || undefined}
-                  data-copy-review-check="" onClick={() => {
-                    setCheckingCopy(review.id);
-                    copyReviews.recheck(review.id);
-                  }}>
-                  {checkingCopy === review.id ? "Checking the copy…" : "Check the copy again"}
-                </Button>
-                {onReviewFiles === undefined || review.paths.length > 0 || selectedRow?.key === `service:${serviceKey}` ? null : (
-                  <Button variant="secondary" disabled={busy || offline}
-                    onClick={(event) => onReviewFiles(serviceKey, undefined, event.currentTarget)}>
-                    Browse current files
-                  </Button>
-                )}
+          {copyReviews?.requests.map(({ review, role, serviceKey }) => {
+            const selectedService = selectedRow?.key === `service:${serviceKey}`;
+            const service = services.find(({ id }) => id === serviceKey);
+            const source = service === undefined ? undefined : serviceFilesSource(service);
+            const canOpenPath = source?.type === "working_copy";
+            const builder = serviceBuilderTitle(serviceKey, serviceTitles, singleServiceKey);
+            return <BuilderCopyReview key={review.id} review={review}
+              builder={selectedService ? undefined : builder}
+              checkFor={copyReviews.requests.length > 1 ? builder : undefined}
+              busy={busy || offline} checking={checkingCopy === review.id}
+              checkRef={checkingCopy === review.id ? trackCheckingButton : undefined} onCheck={() => {
+                removedFocusedCheck.current = undefined;
+                setCheckingCopy(review.id);
+                copyReviews.recheck(review.id);
+              }}
+              onOpenPath={onReviewFiles === undefined || !canOpenPath ? undefined
+                : (path, opener) => onReviewFiles(serviceKey, path, opener)}
+              onBrowse={onReviewFiles === undefined || selectedService || source === undefined ||
+                (canOpenPath && review.paths.length > 0) ? undefined
+                : (opener) => onReviewFiles(serviceKey, undefined, opener)}
+              actions={<>
                 {role === undefined || workerActions === undefined ? null : (
                   <Button variant="secondary" disabled={busy || offline} onClick={() => workerActions.message(role)}>Message Builder</Button>
                 )}
@@ -837,22 +831,8 @@ export function BuildView({
                     {workerActions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal"}
                   </Button>
                 )}
-              </div>
-              {review.paths.length === 0 ? null : <ul className="build-conflicts" aria-label="Files from the last check">
-                {review.paths.map((path, index) => (
-                  <li key={index}>
-                    {onReviewFiles === undefined ? <code>{displayFilePath(path)}</code> : (
-                      <LinkButton variant="text" disabled={busy || offline}
-                        onClick={(event) => onReviewFiles(serviceKey, path, event.currentTarget)}>
-                        <code>{displayFilePath(path)}</code>
-                      </LinkButton>
-                    )}
-                  </li>
-                ))}
-                {review.path_count > review.paths.length ? <li>and {review.path_count - review.paths.length} more</li> : null}
-              </ul>}
-            </Alert>
-          ))}
+              </>} />;
+          })}
           {recovery === undefined ? null : (
             <Alert variant="warning" role="alert">
               <p>{recovery.reason}</p>
