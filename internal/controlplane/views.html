@@ -46854,7 +46854,7 @@ pane.scrollTop += line.top - top - inset;
 }
 function preservePaneSource(pane) {
 let reading = null, sameSize = (place) => place.width === place.source.clientWidth && place.height === pane.clientHeight, sourceContains = (place) => pane.contains(place.source) && place.source.clientWidth > 0 && !place.line.collapsed && place.source.contains(place.line.commonAncestorContainer), remember = () => {
-if (reading !== null && sourceContains(reading) && !sameSize(reading) || (reading = null, pane.scrollTop <= 0)) return;
+if (reading !== null && sourceContains(reading) && (!sameSize(reading) || getComputedStyle(pane).visibility !== "visible") || (reading = null, pane.scrollTop <= 0)) return;
 let viewport = pane.getBoundingClientRect(), x2 = viewport.left + pane.clientWidth / 2, place = textAtPoint(x2, viewport.top + 5, viewport.top, viewport.bottom);
 if (place === null) return;
 let source = place.line.startContainer.parentElement?.closest("pre.source-code");
@@ -46862,7 +46862,7 @@ let source = place.line.startContainer.parentElement?.closest("pre.source-code")
 }, resized = () => {
 if (reading !== null && sourceContains(reading) && !sameSize(reading)) {
 let { top, bottom } = pane.getBoundingClientRect();
-restoreTextPlace(reading, pane, top, bottom), reading = null;
+restoreTextPlace(reading, pane, top, bottom), reading.width = reading.source.clientWidth, reading.height = pane.clientHeight;
 }
 remember();
 }, userScroll = (event) => {

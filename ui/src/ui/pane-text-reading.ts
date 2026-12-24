@@ -49,7 +49,9 @@ export function preservePaneSource(pane: HTMLElement): () => void {
     !place.line.collapsed && place.source.contains(place.line.commonAncestorContainer);
   const remember = () => {
     // A native clamp can dispatch scroll before ResizeObserver restores the fragment.
-    if (reading !== null && sourceContains(reading) && !sameSize(reading)) return;
+    // A terminal can cover the pane without removing the measured text.
+    if (reading !== null && sourceContains(reading) &&
+        (!sameSize(reading) || getComputedStyle(pane).visibility !== "visible")) return;
     reading = null;
     if (pane.scrollTop <= 0) return;
     const viewport = pane.getBoundingClientRect();
@@ -64,7 +66,8 @@ export function preservePaneSource(pane: HTMLElement): () => void {
     if (reading !== null && sourceContains(reading) && !sameSize(reading)) {
       const { top, bottom } = pane.getBoundingClientRect();
       restoreTextPlace(reading, pane, top, bottom);
-      reading = null;
+      reading.width = reading.source.clientWidth;
+      reading.height = pane.clientHeight;
     }
     remember();
   };

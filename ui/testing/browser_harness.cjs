@@ -4785,13 +4785,17 @@ async function activateLogControl(tab, control) {
 // rows, that Ctrl+Shift+Escape leaves the terminal for All agents, and that
 // Tab and Shift+Tab reach only what is in view: the panel and the top bar.
 // The terminal itself takes Tab as input, so the forward walk ends there.
-async function checkExpandedTerminalKeyboard(tab, escape) {
-  const screen = await evaluate(tab, `(() => {
+async function checkExpandedTerminalKeyboard(tab, escape, captureQuickMessage) {
+  const screen = `(() => {
     const rect = document.querySelector("#highbay-agents .workspace-terminal .xterm-screen")?.getBoundingClientRect();
     return { bottom: rect === undefined ? null : Math.round(rect.bottom), height: innerHeight };
+  })()`;
+  const fitted = await until(tab, `(() => {
+    const bounds = ${screen};
+    return bounds.bottom !== null && bounds.bottom <= bounds.height;
   })()`);
-  if (screen.bottom === null || screen.bottom > screen.height) {
-    throw new Error(`The expanded terminal's last rows were outside the window: ${JSON.stringify(screen)}`);
+  if (fitted.timed_out) {
+    throw new Error(`The expanded terminal's last rows were outside the window: ${JSON.stringify(await evaluate(tab, screen))}`);
   }
   const terminalInput = `document.querySelector('#highbay-agents .workspace-terminal .xterm-helper-textarea')`;
   await evaluate(tab, `(${terminalInput}).focus(), true`);
@@ -4844,6 +4848,7 @@ async function checkExpandedTerminalKeyboard(tab, escape) {
   if ((await until(tab, shown)).timed_out) {
     throw new Error("The quick message opened hidden behind the expanded terminal");
   }
+  await captureQuickMessage?.();
   await quickMessage();
   if ((await until(tab, `document.querySelector(".quick-message-popover") === null`)).timed_out) {
     throw new Error("Ctrl+J did not close the quick message it opened over the expanded terminal");
@@ -7119,14 +7124,30 @@ async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
     throw new Error("The starting test did not show the checked source excerpt.");
   }
   await activateLogControl(tab, fullFile);
-  const openFile = await until(tab, `(() => {
+  const scrolled = await until(tab, `(() => {
     const source = ${source};
     if (!source?.textContent.includes('{60, 7, 67},') || source.scrollHeight <= source.clientHeight) return false;
-    source.scrollTop = Math.min(90, source.scrollHeight - source.clientHeight);
-    window.__coveredStartingFile = { reader: ${reader}, source, text: source.textContent, top: source.scrollTop };
+    const row = Array.from(source.querySelectorAll('[data-line]')).find((line) =>
+      line.textContent.includes('Compare the same saved inputs'));
+    source.scrollIntoView({ block: 'end', behavior: 'instant' });
+    source.scrollTop += row.getBoundingClientRect().top - source.getBoundingClientRect().top;
     return source.scrollTop > 0;
   })()`);
-  if (openFile.timed_out) throw new Error("The checked file did not open at a readable scroll position.");
+  if (scrolled.timed_out) throw new Error("The checked file did not open at a readable scroll position.");
+  const noted = await until(tab, `(() => {
+    const source = ${source};
+    const viewport = source.getBoundingClientRect();
+    const caret = document.caretPositionFromPoint(viewport.left + source.clientWidth / 2, viewport.top + 5);
+    if (!(caret?.offsetNode instanceof Text) || !source.contains(caret.offsetNode) || !caret.offsetNode.length) return false;
+    const offset = Math.min(caret.offset, caret.offsetNode.length - 1);
+    const line = document.createRange();
+    line.setStart(caret.offsetNode, offset);
+    line.setEnd(caret.offsetNode, offset + 1);
+    const bounds = line.getBoundingClientRect();
+    window.__coveredStartingFile = { reader: ${reader}, source, text: source.textContent, line, inset: bounds.top - viewport.top };
+    return bounds.bottom > viewport.top && bounds.top < viewport.bottom;
+  })()`);
+  if (noted.timed_out) throw new Error("The checked file did not expose an exact reading position.");
 
   const agents = `document.querySelector('#highbay-agents-toggle')`;
   if ((await until(tab, `Boolean((${agents})?.checkVisibility())`)).timed_out) {
@@ -7139,9 +7160,24 @@ async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
   if ((await until(tab, `Boolean(${terminalAction})`)).timed_out) throw new Error("Activity did not offer the repair terminal.");
   await activateLogControl(tab, terminalAction);
   const liveTerminal = `document.querySelector('#highbay-agents[data-terminal][data-state="open"] .xterm-helper-textarea')`;
+  const state = `(() => {
+    const saved = window.__coveredStartingFile;
+    const current = ${source};
+    const line = saved.line.getBoundingClientRect();
+    const box = current?.getBoundingClientRect();
+    const body = current?.closest('.dp-body').getBoundingClientRect();
+    const visibleCharacter = box && body && line.top >= Math.max(box.top, body.top) - 2 &&
+      line.bottom <= Math.min(box.bottom, body.bottom) + 1;
+    return { sameReader: saved.reader === (${reader}), sameSource: saved.source === current,
+      sameText: saved.text === current?.textContent, sameCharacter: current?.contains(saved.line.startContainer),
+      startingInset: saved.inset, inset: line.top - box?.top, visibleCharacter, top: current?.scrollTop, width: current?.clientWidth,
+      focus: document.activeElement?.id || document.activeElement?.tagName,
+      visibility: current && getComputedStyle(current).visibility };
+  })()`;
   if ((await until(tab, `Boolean(${liveTerminal}) && (${reader})?.checkVisibility({ visibilityProperty: true })`)).timed_out) {
     throw new Error("The terminal did not open below the checked source on desktop.");
   }
+  const besideTerminal = await evaluate(tab, state);
 
   await setViewport(tab, 390, 844, true);
   if ((await until(tab, `Boolean(${liveTerminal}) && document.querySelector('#highbay-agents').offsetHeight >= innerHeight * 0.95`)).timed_out) {
@@ -7151,21 +7187,32 @@ async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
   if (await evaluate(tab, `(${reader})?.checkVisibility({ visibilityProperty: true })`)) {
     throw new Error("The full-screen phone terminal left the nested checked source visible.");
   }
-  await checkExpandedTerminalKeyboard(tab, { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, modifiers: 10 });
+  const behindTerminal = await evaluate(tab, state);
+  await checkExpandedTerminalKeyboard(tab, { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, modifiers: 10 },
+    () => capture("repair-terminal-quick-message-390x844"));
 
   await activateLogControl(tab, `document.querySelector('#highbay-terminal-back')`);
-  if ((await until(tab, `!(${liveTerminal}) && (${reader})?.checkVisibility({ visibilityProperty: true })`)).timed_out) {
-    throw new Error("Leaving the terminal did not reveal the same reader on the phone.");
+  if ((await until(tab, `!(${liveTerminal}) && (${reader})?.checkVisibility({ visibilityProperty: true }) &&
+    document.activeElement?.closest('#highbay-agents') && document.activeElement.checkVisibility({ visibilityProperty: true })`)).timed_out) {
+    throw new Error("Leaving the terminal did not reveal the reader and return focus to Agents.");
   }
+  const afterTerminal = await evaluate(tab, state);
+  const atReadingPlace = `(() => {
+    const current = ${state};
+    return current.sameReader && current.sameSource && current.sameText && current.sameCharacter && current.visibleCharacter &&
+      current.visibility === 'visible' && Math.abs(current.inset - current.startingInset) <= 1;
+  })()`;
+  const phone = await until(tab, atReadingPlace);
+  if (!phone.timed_out) await capture("repair-terminal-return-390x844");
   await setViewport(tab, 1280, 820);
   await activateLogControl(tab, `document.querySelector('#highbay-dock-close')`);
-  const returned = await until(tab, `(() => {
-    const saved = window.__coveredStartingFile;
-    return document.querySelector('#highbay-agents[data-state="open"]') === null &&
-      saved.reader === (${reader}) && saved.source === (${source}) &&
-      saved.source.textContent === saved.text && Math.abs(saved.source.scrollTop - saved.top) < 1;
-  })()`);
-  if (returned.timed_out) throw new Error("Returning from the phone terminal lost the checked source or its reading position.");
+  const desktop = await until(tab, `${atReadingPlace} && document.activeElement?.id === 'highbay-agents-toggle' &&
+    !document.querySelector('#highbay-agents[data-state="open"]')`);
+  if (phone.timed_out || desktop.timed_out) {
+    const afterResize = await evaluate(tab, state);
+    throw new Error("Returning from the phone terminal lost the checked source or its reading position: " +
+      JSON.stringify({ besideTerminal, behindTerminal, afterTerminal, afterResize }));
+  }
   await capture("repair-terminal-return-1280x820");
   await evaluate(tab, "delete window.__coveredStartingFile, true");
   await activateLogControl(tab, `(${reader}).querySelector('.dp-close')`);
