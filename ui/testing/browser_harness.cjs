@@ -5097,6 +5097,8 @@ async function checkWrappedFailureName(tab) {
 
 // A docked Discover reader uses its own space and keeps focus through the sheet breakpoint.
 async function checkDiscoverReaderFit(tab, selector) {
+  await evaluate(tab, `Promise.all(document.querySelector(${JSON.stringify(selector)})
+    .getAnimations().map(animation => animation.finished)).then(() => true)`);
   for (const [width, height] of [[1280, 820], [1920, 1080], [820, 900], [601, 844], [600, 844], [390, 844]]) {
     await setViewport(tab, width, height, width <= 390);
     const edges = await evaluate(tab, `(() => {
