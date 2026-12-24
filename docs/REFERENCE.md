@@ -3329,7 +3329,10 @@ The result is the next work outcome described above.
   `failed`) and an `observation`. For a `recheck_owed` outcome, return exactly
   one item for each ID in `defect_ids`. For a `review_owed` or
   `early_agreement_owed` outcome, review the full proposal with an empty
-  `rechecks` array.
+  `rechecks` array. Highbay records the assigned `review_id` on each accepted
+  recheck. For a saved recheck without an ID, Highbay can establish the same
+  proof when the saved observations and verdicts match the accepted report
+  for that review.
 
 | Finding kind | Who acts |
 | --- | --- |
@@ -3338,9 +3341,10 @@ The result is the next work outcome described above.
 | `dissent` | The Architect may record why the proposal keeps its design. The finding does not block Agreement. |
 | `needs_decision` | The Architect links a Decision with `AddressesFinding("<id>")`. The person answers it before Agreement. |
 
-A complete draft can start a full review. When a revised draft changes authored
-design files and has open defects, the Skeptic owes a `recheck_owed` outcome
-for it. That includes changes confined to `docs/design/`. Retrying the same
+A complete draft can start a full review. A draft can need a new review after
+an authored design change, including in `docs/design/`, or a change to an
+effective Decision choice. If the proposed design still has open defects,
+the new assignment includes a `recheck_owed` outcome. Retrying the same
 review returns the saved result with the current work outcome. A stale recheck
 or a submission that does not name an assigned review returns `conflict`
 (`409`). An unknown target, missing recheck, or unexpected recheck returns
@@ -3354,8 +3358,10 @@ late review. A report with zero findings still records completion. Retrying
 the same late report returns the saved evidence. A different report on the
 already completed review returns `conflict` (`409`).
 When another draft was agreed instead, the result stays with its original
-waived review. Highbay also carries the findings into the next proposal. That
-proposal still needs its own review, even when its revision digest repeats.
+waived review. A defect that still applies appears in the current Agreement
+with the original reviewed proposal. The Architect can repair it in the next
+proposal, and declining that repair proposal leaves the earlier defect open.
+The new proposal still needs its own review when its review inputs change.
 
 #### `record_dissent_response`
 

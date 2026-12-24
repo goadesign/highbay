@@ -828,7 +828,14 @@ the browser's blockers and the overview's `agreement_state`.
 | `evaluation_failed`, `evaluation_not_run` | The draft's evaluation has run and the design compiles |
 | `diagnostic`, `missing_specification` | No blocking diagnostic remains. A required specification finding appears as `missing_specification`. For a `client_package_name` diagnostic, the browser uses wording for the person. |
 | `missing_flow_or_example` | The design has a service and a finished flow. A change to an existing design affects a service, finished flow, or flow example, and each affected service has the [required flow or example coverage](REFERENCE.md#confirm_intent). |
+| `defect` | The Architect repairs the open defect and the Skeptic passes its recheck on the proposed design. |
 | `skeptic_running` | The current Skeptic review finishes. While it is the only blocker, the user may agree without it using `waive_skeptic` and the exact `waive_review_id`. |
+
+The Change Card records the assigned review ID when it accepts a defect
+recheck. It uses that proof for Agreement, the Skeptic's assignments, and the
+Build's waiting fix. An adopted repair still applies when the finding's target
+is unchanged. An older recheck without its own ID can establish proof when
+its saved observations and verdicts match the accepted report of that review.
 
 The control plane reads the exact earlier revisions saved with a proposal to
 evaluate Decisions for the snapshot, Needs you, Agreement, and Story refresh.
@@ -1363,8 +1370,11 @@ At acceptance, the control plane copies the open build's agreed Story and build
 identity into the immutable request owned by `internal/verifyrun`. This evidence
 survives later revisions and builds; runs without recorded context never borrow
 the current Story. The user-only `review_verification` read returns that snapshot
-and an approval observation without changing workflow state. Its required-test
-mapping comes from `designeval.StoryScenarios`, the same owner used by generation;
+and an approval observation without changing workflow state. It reads each
+Agreement named in the run from the Change Card to show its waived review
+receipt and any applicable open defects. The merge document uses the same
+defect selection. The run review's required-test mapping comes from
+`designeval.StoryScenarios`, the same owner used by generation;
 operator-evaluator mapping remains explicitly unknown. The read and
 `approve_merge` share `readApprovalInputs`, `checkApprovalReport` and
 `recheckApproval`; the write holds the final lock through persistence. A readable
