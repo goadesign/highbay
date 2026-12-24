@@ -124023,7 +124023,7 @@ repository.dirty && !(committedGo && failedCheck) ? /* @__PURE__ */ (0, import_j
 ] })
 ] }),
 firstCommitTest ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("div", { className: "adoption-actions", children: baselineAction }) : null,
-showBaseline && !showReview && !servicePending && !dependencyRestart || requestSaved && headBadge.label === "Ready" ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(Badge, { variant: headBadge.variant, children: headBadge.label })
+showBaseline && !showReview && !servicePending && !dependencyRestart || requestSaved && headBadge.label === "Ready" || inFeatureBrief && servicePending && openRequest !== "waits" ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(Badge, { variant: headBadge.variant, children: headBadge.label })
 ] }),
 compactRecovery ? null : repositoryFindings,
 showHomeServiceFailure ? /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "adoption-baseline", "aria-label": retryDependencies ? "Design dependency check" : "Service boundary check", children: [

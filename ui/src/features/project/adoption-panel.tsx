@@ -56,7 +56,8 @@ interface AdoptionPanelProps {
   serviceCheckAction?: ServiceCheckActionState;
   outputOpen?: boolean;
   placement?: "above" | "below";
-  // inFeatureBrief places the panel under a saved request's own page heading.
+  // inFeatureBrief places the panel under a saved request's own page heading. Unless the request
+  // only waits, that heading names a service-side check holding it, so the panel omits its badge.
   inFeatureBrief?: boolean;
   // openRequest says how the checkout's check bears on the saved request open
   // on the page. When the request waits on it, the request names the same
@@ -294,7 +295,7 @@ export function AdoptionPanel({
         </div>
         {firstCommitTest ? <div className="adoption-actions">{baselineAction}</div> : null}
         {(showBaseline && !showReview && !servicePending && !dependencyRestart) ||
-          (requestSaved && headBadge.label === "Ready")
+          (requestSaved && headBadge.label === "Ready") || (inFeatureBrief && servicePending && openRequest !== "waits")
           ? null : <Badge variant={headBadge.variant}>{headBadge.label}</Badge>}
       </header>}
       {compactRecovery ? null : repositoryFindings}

@@ -4092,6 +4092,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(retryMarkup, /locally to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*>Check again</);
   assert.match(retryMarkup, />View baseline test output</);
   assert.doesNotMatch(retryMarkup, />View check output<|Design my change|Send to Architect/);
+  // The heading names the failed check, so the repository card doesn't repeat it as a badge.
+  assert.deepEqual(retryMarkup.match(/>Service boundary check failed</g), [">Service boundary check failed<"]);
+  assert.match(retryMarkup, /<h1[^>]*>Service boundary check failed<\/h1>/);
   retry.props.onStartSaved();
   assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "adopt_with_request"]);
 
@@ -4215,6 +4218,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     },
   }));
   assert.match(dependencyRetry, /role="alert"[^>]*>Could not resolve the design dependencies\.</);
+  // The heading names the failed check, so the repository card doesn't repeat it as a badge.
+  assert.deepEqual(dependencyRetry.match(/>Dependency check failed</g), [">Dependency check failed<"]);
+  assert.match(dependencyRetry, /<h1[^>]*>Dependency check failed<\/h1>/);
   assert.match(dependencyRetry, /checks the committed Go dependencies\. It runs any needed repository tests and Goa design checks locally\.[\s\S]*>Retry dependency check</);
   assert.doesNotMatch(dependencyRetry, />Test this commit</);
 
