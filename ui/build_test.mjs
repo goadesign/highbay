@@ -5717,7 +5717,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const recoveredHome = homeWith({
     ...blockedHomeAdoption, repository: { ...blockedHomeAdoption.repository, findings: [] }, next_action: "run_baseline",
   });
-  assert.match(recoveredHome, /Request a change[\s\S]*Plan a Goa design/);
+  assert.match(recoveredHome, /Plan a Goa design[\s\S]*Request a change/);
   assert.doesNotMatch(recoveredHome, /Start designing|layout move|Review file moves/);
 
   // ProjectHome suppresses the no_serving_entrypoint prompt once the held migration

@@ -134511,7 +134511,7 @@ layoutChoice && review === void 0 ? compare : null
 view === "start" ? /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("section", { className: "discover-choices", "aria-label": "Choose how to start", children: [
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("h1", { children: review === void 0 ? layoutHeading : "Review existing imports" }),
 review === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("p", { className: "discover-finding", children: [
-plain ? "Highbay uses a Goa design to generate API code. Start with a change request, or plan the Goa design on its own." : /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)(import_jsx_runtime95.Fragment, { children: [
+plain ? "Highbay uses a Goa design to generate API code." : /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)(import_jsx_runtime95.Fragment, { children: [
 "Highbay groups each service\u2019s Goa design with its code.",
 example === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)(import_jsx_runtime95.Fragment, { children: [
 " In ",
@@ -134531,14 +134531,6 @@ review.findings.total === 1 ? "import" : "imports",
 " across service boundaries."
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("div", { className: "discover-goals", children: [
-/* @__PURE__ */ (0, import_jsx_runtime95.jsxs)(Button, { ref: featureButton, variant: "secondary", onClick: () => show("feature"), children: [
-/* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("strong", { children: [
-featureLabel,
-" ",
-/* @__PURE__ */ (0, import_jsx_runtime95.jsx)(Icon, { name: "arrow" })
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime95.jsx)("span", { children: featureDetail })
-] }),
 canOfferMigration ? /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)(Button, { ref: migrationButton, variant: "secondary", onClick: () => show("migration"), children: [
 /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("strong", { children: [
 migrationLabel,
@@ -134546,7 +134538,15 @@ migrationLabel,
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(Icon, { name: "arrow" })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("span", { children: migrationDetail })
-] }) : null
+] }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime95.jsxs)(Button, { ref: featureButton, variant: "secondary", onClick: () => show("feature"), children: [
+/* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("strong", { children: [
+featureLabel,
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime95.jsx)(Icon, { name: "arrow" })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime95.jsx)("span", { children: featureDetail })
+] })
 ] })
 ] }) : view === "feature" ? renderComposer(review?.baseline.op_id) : /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("section", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("h1", { tabIndex: -1, children: review === void 0 ? migrationLabel : "Plan service import fixes" }),
@@ -134627,7 +134627,7 @@ projectName,
 "/",
 outside.example_dir === "." ? "" : "\n\u2514\u2500\u2500 ".concat(outside.example_dir, "/")
 ] }) }),
-/* @__PURE__ */ (0, import_jsx_runtime95.jsx)("p", { children: "Include the layout move with a feature, or migrate first so layout moves stay separate from behavior changes." })
+/* @__PURE__ */ (0, import_jsx_runtime95.jsx)("p", { children: "Migrate first so layout moves stay separate from behavior changes, or include the layout move with a feature." })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("section", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("h3", { children: "Highbay layout (Golden Path)" }),
