@@ -73,9 +73,10 @@ function LoadedOutput({ pages, complete, loading, disabled, onReadFullOutput }: 
   const [findOpen, setFindOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [searchFrom, setSearchFrom] = useState<CheckLogMatch>({ page: 0, offset: 0 });
-  const [match, setMatch] = useState<CheckLogMatch | null>();
+  const [match, setMatch] = useState<(CheckLogMatch & { requestedFrom: CheckLogMatch }) | null>();
   const [copyStatus, setCopyStatus] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
+  const searchBar = useRef<HTMLDivElement>(null);
   const focusSearch = useRef(false);
   const output = useRef<HTMLDivElement>(null);
 
@@ -84,7 +85,7 @@ function LoadedOutput({ pages, complete, loading, disabled, onReadFullOutput }: 
     const controller = new AbortController();
     void findCheckLogMatch(pages, query, searchFrom, controller.signal).then((found) => {
       if (controller.signal.aborted) return;
-      setMatch(found);
+      setMatch(found === null ? null : { ...found, requestedFrom: searchFrom });
     });
     return () => controller.abort();
   }, [query, pages, searchFrom, loading]);
@@ -134,7 +135,7 @@ function LoadedOutput({ pages, complete, loading, disabled, onReadFullOutput }: 
         </DropdownMenu>
       </div>
       {findOpen ? (
-        <div className="check-output-search" onKeyDown={(event) => {
+        <div className="check-output-search" ref={searchBar} onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.stopPropagation();
             closeFind();
@@ -160,8 +161,8 @@ function LoadedOutput({ pages, complete, loading, disabled, onReadFullOutput }: 
         <p role="status" className="adoption-output-meta">No match in {complete ? "saved" : "loaded"} output.</p>
       ) : null}
       {copyStatus === "" ? null : <p role="status" className="adoption-output-meta">{copyStatus}</p>}
-      <CheckLogText pages={pages} match={match} matchLength={query.length}
-        outputRef={output} />
+      <CheckLogText pages={pages} match={match} matchLength={query.length} matchRequest={match?.requestedFrom}
+        outputRef={output} searchBar={searchBar} />
     </>
   );
 }

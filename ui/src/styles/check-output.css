@@ -121,11 +121,11 @@
   tab-size: 4;
 }
 
-.check-output-text[data-check-log-windowed] .check-output-section:not([data-log-near], [data-log-match], [data-log-target]) {
+.check-output-text[data-check-log-windowed] .check-output-section:not([data-log-near], [data-log-match], [data-log-target], [data-log-reading]) {
   content-visibility: hidden;
 }
 
-.check-output-section:is([data-log-near], [data-log-match], [data-log-target]) {
+.check-output-section:is([data-log-near], [data-log-match], [data-log-target], [data-log-reading]) {
   content-visibility: visible;
 }
 
