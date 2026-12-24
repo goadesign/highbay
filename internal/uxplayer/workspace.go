@@ -47,6 +47,8 @@ type (
 		user        *genhighbayhttp.Client
 		guide       *genhighbayhttp.Client
 		guideHandle string
+		// suiteVersion pins the runtime used by this fixture across server restarts.
+		suiteVersion string
 		// guideQuestion is the exact channel entry a browser reply should address.
 		guideQuestion int
 		listener      net.Listener
@@ -78,6 +80,10 @@ func (p *Player) openWorkspace(ctx context.Context, name string) (_ *workspace, 
 	if !ok {
 		return nil, fmt.Errorf("unknown scenario %q", name)
 	}
+	suiteVersion, err := definition.readSuiteVersion(p.config.Source)
+	if err != nil {
+		return nil, err
+	}
 	root, err := os.MkdirTemp(p.config.Root, "scenario-")
 	if err != nil {
 		return nil, err
@@ -90,7 +96,7 @@ func (p *Player) openWorkspace(ctx context.Context, name string) (_ *workspace, 
 	if err := os.Mkdir(operator, 0o700); err != nil {
 		return nil, err
 	}
-	if err := prepareRepository(ctx, p.config.Source, dir, name, p.config.BuildCache, definition); err != nil {
+	if err := prepareRepository(ctx, p.config.Source, dir, name, p.config.BuildCache, suiteVersion, definition); err != nil {
 		return nil, fmt.Errorf("prepare fixture: %w", err)
 	}
 	state, err := project.Discover(operator, dir)
@@ -108,7 +114,7 @@ func (p *Player) openWorkspace(ctx context.Context, name string) (_ *workspace, 
 	}
 	ws := &workspace{
 		dir: dir, state: state, owner: owner, team: teamfixture.New(),
-		run: scenarioRun{name: name, steps: definition.steps},
+		run: scenarioRun{name: name, steps: definition.steps}, suiteVersion: suiteVersion,
 	}
 	if err := p.startWorkspace(ws); err != nil {
 		return nil, err
@@ -136,7 +142,7 @@ func (p *Player) startWorkspace(ws *workspace) (err error) {
 	opts := controlplane.Options{
 		CardsDir: ws.state.CardsDir(), WorkspaceDir: ws.dir,
 		ObserveWorkspace:  controlplane.ObserveLocalWorkspace,
-		HighbayVersion:    scenarios[ws.run.name].suiteVersion,
+		HighbayVersion:    ws.suiteVersion,
 		Team:              &controlplane.TeamBinding{Owner: ws.owner, Service: server},
 		OperationObserver: server.BeginOperation,
 		CheckHelper:       checkCommand(p.config.Executable),

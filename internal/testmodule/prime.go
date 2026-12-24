@@ -81,11 +81,12 @@ func PrimeCache() (err error) {
 			return fmt.Errorf("download %s: %w", rel, err)
 		}
 	}
-	// Download the modules listed by the Incidents seed's complete go.mod.
-	// Downloading the entire graph would add sums for unused modules to the fixture.
-	const incidentsSeed = "internal/designeval/testdata/incidents_v2"
-	if err := runGoMod(filepath.Join(root, incidentsSeed), "", "mod", "download"); err != nil {
-		return fmt.Errorf("download %s: %w", incidentsSeed, err)
+	// These fixtures have complete manifests for the packages their callers
+	// load. Downloading the entire graph would add unused sums to those fixtures.
+	for _, rel := range []string{"internal/designeval/testdata/incidents_v2", adoptedSuiteRuntimeFixture} {
+		if err := runGoMod(filepath.Join(root, filepath.FromSlash(rel)), "", "mod", "download"); err != nil {
+			return fmt.Errorf("download %s: %w", rel, err)
+		}
 	}
 	profiles, err := PrimeProfiles()
 	if err != nil {
@@ -143,25 +144,18 @@ func PrimeProfiles() ([]PrimeProfile, error) {
 	if err != nil {
 		return nil, err
 	}
+	modelPlugin, err := ModelPluginFixture()
+	if err != nil {
+		return nil, err
+	}
+	// Resolve checksums into the primer's cache using the fixture's actual
+	// requirements and sources. The binding test uses the committed sums.
+	delete(modelPlugin, "go.sum")
 
 	profiles := []PrimeProfile{
 		{
-			Name: "legacy-model-plugin",
-			Files: map[string]string{
-				"go.mod": "module example.com/store\n\ngo 1.27\n\nrequire (\n" +
-					"\tgoa.design/goa-ai " + goaAIVer + "\n" +
-					"\tgoa.design/goa/v3 " + goaVer + "\n" +
-					"\tgoa.design/model " + modelVer + "\n" +
-					"\tgoa.design/plugins/v3 " + ModelPluginVersion + "\n" +
-					"\tgithub.com/kr/text " + KRTextVersion + "\n)\n",
-				"design/design.go": blankImports(
-					"goa.design/goa-ai/dsl",
-					"goa.design/goa/v3/dsl",
-					"goa.design/model/dsl",
-					"goa.design/model/mdl",
-					"goa.design/plugins/v3/model/dsl",
-				),
-			},
+			Name:  "legacy-model-plugin",
+			Files: modelPlugin,
 		},
 		{
 			Name: "current-core-and-starter",

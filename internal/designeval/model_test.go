@@ -22,71 +22,8 @@ func TestEvaluateModelPluginBindings(t *testing.T) {
 		t.Skip("compiles the target and its Model plugin")
 	}
 	const modelPath = "diagram/architecture/model.go"
-	files := testmodule.Tidy(t, map[string]string{
-		"go.mod": fmt.Sprintf(`module example.com/store
-
-go 1.27
-
-require (
-	goa.design/goa-ai %s
-	goa.design/goa/v3 %s
-	goa.design/model %s
-	goa.design/plugins/v3 %s
-	github.com/kr/text %s
-)
-`, testmodule.HighbayVersion(t, harnessGoaAIModule), testmodule.HighbayVersion(t, harnessGoaModule),
-			testmodule.HighbayVersion(t, harnessModelModule),
-			testmodule.ModelPluginVersion, testmodule.KRTextVersion),
-		"design/design.go": `package design
-
-import (
-	_ "example.com/store/services/orders/design"
-	. "goa.design/goa/v3/dsl"
-	plugin "goa.design/plugins/v3/model/dsl"
-)
-
-var _ = API("store", func() {
-	plugin.Model("example.com/store/diagram/architecture", "Store")
-})
-
-var _ = Service("orders", func() {
-	plugin.ModelContainer("Order API")
-})
-`,
-		"services/orders/design/design.go": `package design
-
-import (
-	ai "goa.design/goa-ai/dsl"
-	. "goa.design/goa/v3/dsl"
-)
-
-var _ = Service("orders", func() {
-	ai.Agent("order_summary", "Summarizes orders", func() {})
-
-	Method("get_order", func() {
-		Result(String)
-		HTTP(func() {
-			GET("/orders")
-			Response(StatusOK)
-		})
-	})
-})
-`,
-		modelPath: `package architecture
-
-import . "goa.design/model/dsl"
-
-var _ = Design("Architecture", func() {
-	SoftwareSystem("Store", func() {
-		Container("Order API", func() { Key("orders_http") })
-		Container("Order Worker", func() { Key("orders_worker") })
-	})
-	SoftwareSystem("Regional Store", func() {
-		Container("Order API", func() { Key("regional_orders") })
-	})
-})
-`,
-	})
+	files, err := testmodule.ModelPluginFixture()
+	require.NoError(t, err)
 	manifests := map[string]string{"go.mod": files["go.mod"], "go.sum": files["go.sum"]}
 	authored := maps.Clone(files)
 	delete(authored, "go.mod")
