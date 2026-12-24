@@ -358,33 +358,59 @@ func TestAReportDuringRecordWaitsAndKeepsItsNumber(t *testing.T) {
 
 // TestAVerdictThatCannotBeSavedIsJudgedAgain makes the save of a verdict
 // fail once, by putting a folder where the card store writes its staging
-// file: the build stays reported, and the checker judges it again by itself
-// after its retry delay, with no other report, and saves that verdict. The
-// report's own wake is spent on the first judgment, so only the retry can
-// wake the checker again.
+// file. Only the retry timer wakes the checker again. Storage is restored
+// before the retry saves a new operation for the same report.
 func TestAVerdictThatCannotBeSavedIsJudgedAgain(t *testing.T) {
 	t.Parallel()
+	const judgmentSpan = "highbay.controlplane.check_reported_tests"
+	hold := &spanHold{name: judgmentSpan, started: make(chan struct{}), release: make(chan struct{})}
+	defer hold.releaseOnce()
+	exporter := tracetest.NewInMemoryExporter()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(hold), sdktrace.WithSyncer(exporter))
+	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
 	checking, release := make(chan int, 2), make(chan struct{}, 2)
+	defer close(release)
 	tests := &standInCopy{check: func(_ context.Context, call int) (testwriter.Verdict, error) {
 		checking <- call
 		<-release
 		return testwriter.Verdict{}, nil
 	}}
-	cp, revision := newReportFixture(t, Options{}, tests)
+	cp, revision := newReportFixture(t, Options{TracerProvider: provider}, tests)
 	readBothAssignments(t, cp)
 	cp.reports.retry = 200 * time.Millisecond
 	reportTests(t, cp, revision)
 	require.Equal(t, 1, receive(t, checking))
 	staging := filepath.Join(cp.cards.dir, openBuildStagingFile)
 	require.NoError(t, os.Mkdir(staging, 0o700))
+	hold.armed.Store(true)
 	release <- struct{}{}
-	require.Equal(t, 2, receive(t, checking), "the checker judges the build again by itself")
+	receive(t, hold.started)
+	require.Equal(t, 1, tests.checked(), "the retry has reached the point before saving admission")
+	first, err := cp.cards.loadProjectBuilds()
+	require.NoError(t, err)
+	require.NotNil(t, first.TesterCheck)
 	assert.Equal(t, genhighbay.WrittenTestProgressKindReported, mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg").TestWriter.Tests.Kind(),
 		"the first verdict was not saved")
 	require.NoError(t, os.Remove(staging))
+	hold.releaseOnce()
+	require.Equal(t, 2, receive(t, checking), "the checker judges the build again by itself")
+	second, err := cp.cards.loadProjectBuilds()
+	require.NoError(t, err)
+	require.NotNil(t, second.TesterCheck)
+	assert.Equal(t, first.TesterCheck.Report, second.TesterCheck.Report)
+	assert.NotEqual(t, first.TesterCheck.ID, second.TesterCheck.ID)
 	release <- struct{}{}
 	build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 	assert.Equal(t, 1, build.TestWriter.Report, "no other report was needed")
+
+	waitForTesterJudgments(t, exporter, 2)
+	judgments := slices.DeleteFunc(exporter.GetSpans(), func(span tracetest.SpanStub) bool {
+		return span.Name != judgmentSpan
+	})
+	require.Len(t, judgments, 2)
+	assert.Equal(t, codes.Error, judgments[0].Status.Code)
+	assert.Equal(t, "save verdict", judgments[0].Status.Description)
+	assert.NotEqual(t, codes.Error, judgments[1].Status.Code)
 }
 
 // TestRetriesAfterAFailedSaveAreBounded breaks storage after a check starts.
