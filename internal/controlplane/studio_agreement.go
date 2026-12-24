@@ -281,7 +281,7 @@ func computeAgreementFromWorkflow(
 			blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
 				Kind:      "defect",
 				TargetKey: &finding.ID,
-				Message:   fmt.Sprintf("The Architect must repair %q and the Skeptic must pass its recheck before Agreement.", finding.Title),
+				Message:   fmt.Sprintf("The Skeptic must pass a recheck of %q on this proposal before Agreement. If the defect remains, the Architect must repair it.", finding.Title),
 			})
 		}
 	}

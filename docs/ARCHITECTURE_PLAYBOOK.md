@@ -834,8 +834,11 @@ the browser's blockers and the overview's `agreement_state`.
 The Change Card records the assigned review ID when it accepts a defect
 recheck. It uses that proof for Agreement, the Skeptic's assignments, and the
 Build's waiting fix. An adopted repair still applies when the finding's target
-is unchanged. An older recheck without its own ID can establish proof when
-its saved observations and verdicts match the accepted report of that review.
+is unchanged. For an in-progress project with a pass and recheck without
+review IDs, the saved assigning draft sequence identifies the pass. When an
+Agreement carries that pass from a proposal, the saved pass records must
+match. The findings and rechecks must reproduce the accepted report before
+the repair counts as proved.
 
 The control plane reads the exact earlier revisions saved with a proposal to
 evaluate Decisions for the snapshot, Needs you, Agreement, and Story refresh.

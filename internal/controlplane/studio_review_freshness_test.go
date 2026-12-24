@@ -161,15 +161,6 @@ func TestDefectRepairUsesAcceptedReviewOccurrence(t *testing.T) {
 	require.NoError(t, submit(first, "passed"))
 	firstSaved := loadMetadataRecord(t, cp, proposal.ChangeID)
 	require.True(t, firstSaved.hasPassedDefectRecheck(firstSaved.latest(), first.DefectIds[0]))
-	legacy := firstSaved.latest()
-	legacy.skepticFindings = cloneSkepticFindings(legacy.skepticFindings)
-	legacy.skepticFindings[0].Rechecks[0].ReviewID = nil
-	// This receipt's original observation used the same request revision on
-	// an earlier pass. That mixed history cannot prove a particular old check.
-	require.False(t, firstSaved.hasPassedDefectRecheck(legacy, first.DefectIds[0]))
-	legacy.skepticFindings[0].ReviewedRevision = strings.Repeat("d", 64)
-	require.True(t, firstSaved.hasPassedDefectRecheck(legacy, first.DefectIds[0]))
-
 	reopened := choose("All responders")
 	require.NotEqual(t, first.ReviewID, reopened.ReviewID)
 	require.Equal(t, first.DefectIds, reopened.DefectIds)
@@ -186,12 +177,22 @@ func TestDefectRepairUsesAcceptedReviewOccurrence(t *testing.T) {
 		Examples: proposal.Examples, Answers: map[string]string{},
 	}
 	_, err = cp.ConfirmIntent(user, confirm)
-	require.ErrorContains(t, err, "must repair")
+	require.ErrorContains(t, err, "must pass a recheck")
+	require.ErrorContains(t, err, "If the defect remains, the Architect must repair it.")
 
 	repaired := choose("On-call responder")
 	require.NoError(t, submit(repaired, "passed"))
 	agreed, err := cp.ConfirmIntent(user, confirm)
 	require.NoError(t, err)
+	read, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
+	require.NoError(t, err)
+	require.Len(t, read.SkepticFindings, 1)
+	require.False(t, openDefect(read.SkepticFindings[0]))
+	checks := read.SkepticFindings[0].Rechecks
+	require.NotEmpty(t, checks)
+	require.Equal(t, &repaired.ReviewID, checks[len(checks)-1].ReviewID)
+	saved := loadMetadataRecord(t, cp, agreed.ChangeID)
+	require.False(t, architectOwesCardWork([]storedChangeCard{saved}), "the adopted repair owes no Architect work")
 	next, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
 		RevisionNote: "Clarify the receipt request.", Analysis: studioCP1RevisionAnalysis(agreed.Examples),
@@ -203,6 +204,12 @@ func TestDefectRepairUsesAcceptedReviewOccurrence(t *testing.T) {
 	fresh, ok := assignment.Work.AsReviewOwed()
 	require.True(t, ok, "the already adopted repair remains valid while the unrelated proposal is reviewed")
 	require.Equal(t, next.ProposedRevision.RequestRevision, fresh.ReviewedRevision)
+	snapshot, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &agreed.ChangeID, RequestRevision: &fresh.ReviewedRevision,
+	})
+	require.NoError(t, err)
+	require.Len(t, snapshot.SkepticFindings, 1)
+	require.False(t, openDefect(snapshot.SkepticFindings[0]))
 }
 
 // TestReopeningLegacyProposalRequiresAProvedReview keeps its findings while

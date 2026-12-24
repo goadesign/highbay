@@ -2882,7 +2882,7 @@ for a proposal in `agreement_state`. The state is `ready`,
 | `review_note` | A `needs_decision` review note whose target did not change since the review has no settled Decision addressing it. | `Skeptic finding "<id>" (<title>) requires a decision before Agreement. Ask the Architect to link a Decision, then answer it.` |
 | `evaluation_failed` | The design evaluation failed. | `system design evaluation failed: …` |
 | `evaluation_not_run` | The draft has not been evaluated yet, or its evaluation is running. | `system design has not been evaluated yet; run refresh_story …` or `system design evaluation is currently running; wait for it to finish …` |
-| `defect` | The Architect owes a repair and the Skeptic owes a passed recheck. An open defect keeps the proposal out of **Needs you** while any unanswered questions stay visible. | `The Architect must repair "<title>" and the Skeptic must pass its recheck before Agreement.` |
+| `defect` | The proposal needs a passed recheck. The Architect repairs the defect if it remains. The proposal stays out of **Needs you** while any unanswered questions stay visible. | `The Skeptic must pass a recheck of "<title>" on this proposal before Agreement. If the defect remains, the Architect must repair it.` |
 | `diagnostic` | The evaluation reported a diagnostic other than `missing_service_doc`. An `unresolved_key` or `missing_c4_edge` on an unfinished flow does not block. | `system design still has unresolved diagnostic [<code>]: <message>; ask your Architect to resolve it and revise the change before confirming Agreement` |
 | `missing_specification` | An affected service is missing its required specification or `@service` anchor, or the required overview is missing or empty. See the [design document policy](POLICIES.md#agreeing-to-a-design). | The diagnostic's own message, such as `service "intake" has no specification file at docs/design/intake.md` |
 | `missing_flow_or_example` | The system declares no Goa service or has no finished flow. With a baseline, a proposal must change a service, a finished flow, or an example on a finished flow. Affected services need coverage as described below. | `at least one Goa service contract must be declared before confirming Agreement`, `at least one Studio Flow must reach a complete outcome before confirming Agreement`, or a message naming the service |
@@ -3330,9 +3330,11 @@ The result is the next work outcome described above.
   one item for each ID in `defect_ids`. For a `review_owed` or
   `early_agreement_owed` outcome, review the full proposal with an empty
   `rechecks` array. Highbay records the assigned `review_id` on each accepted
-  recheck. For a saved recheck without an ID, Highbay can establish the same
-  proof when the saved observations and verdicts match the accepted report
-  for that review.
+  recheck. For work already in progress with neither ID recorded, Highbay
+  uses the saved assignment sequence and verifies the accepted report against
+  its saved evidence. An Agreement retains the repairs that this evidence
+  proves. If Highbay cannot prove a passed recheck, the finding stays open
+  until the Skeptic verifies it on a current proposal.
 
 | Finding kind | Who acts |
 | --- | --- |
@@ -3343,8 +3345,10 @@ The result is the next work outcome described above.
 
 A complete draft can start a full review. A draft can need a new review after
 an authored design change, including in `docs/design/`, or a change to an
-effective Decision choice. If the proposed design still has open defects,
-the new assignment includes a `recheck_owed` outcome. Retrying the same
+effective Decision choice. A repair that passed on an earlier proposal can
+require a recheck before Agreement so the Skeptic verifies it still works in
+the updated design. When the draft owes rechecks, the assignment returns
+`recheck_owed`. Retrying the same
 review returns the saved result with the current work outcome. A stale recheck
 or a submission that does not name an assigned review returns `conflict`
 (`409`). An unknown target, missing recheck, or unexpected recheck returns

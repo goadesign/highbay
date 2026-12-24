@@ -464,9 +464,11 @@ finds a defect, the Architect repairs it and the Skeptic checks the repair on
 the current proposal. If the design review couldn’t start, choose **Retry
 review** on the proposal.
 If the Architect changes what the design does, Highbay starts a review of the
-updated proposal before Agreement. If the review is still owed and the other
-checks pass, choose **Agree without review** to accept the current proposal.
-A filed defect still prevents you from agreeing. When the Skeptic identifies a choice
+updated proposal before Agreement. The Skeptic may need to recheck a repair
+that passed on an earlier proposal to verify it still works in the updated
+design. If the review is still owed and the other checks pass, choose **Agree
+without review** to accept the current proposal. A defect that still needs a
+passed recheck prevents you from agreeing. When the Skeptic identifies a choice
 only you can make, the Architect links a question for you to answer. After Highbay
 accepts a review or recheck, the Skeptic posts a short outcome in Project
 channel when connected. See [the agreement gate](REFERENCE.md#agreement-gate).

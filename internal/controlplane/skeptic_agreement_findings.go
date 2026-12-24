@@ -95,22 +95,26 @@ func (record storedChangeCard) recheckBelongsToPass(
 	return record.savedRecheckMatchesPass(revision.skepticPass, revision.card.RequestRevision, revision.skepticFindings, findingID, check)
 }
 
-// savedRecheckMatchesPass uses the identity recorded at acceptance. For a
-// legacy check it proves the original report from the saved evidence and the
-// accepted report digest, so reusing a request digest alone proves nothing.
+// savedRecheckMatchesPass uses the identity recorded at acceptance. Older
+// passes used the assigning draft sequence. Prove an older check from the
+// evidence in that pass's accepted report, including when Agreement carried
+// the pass from an archived proposal.
 func (record storedChangeCard) savedRecheckMatchesPass(
 	pass savedSkepticPass, selected string, findings []*genhighbay.SkepticFinding,
 	findingID string, check *genhighbay.SkepticRecheck,
 ) bool {
-	if pass.ReviewID == "" || pass.ReportDigest == "" {
+	if pass.ReportDigest == "" {
 		return false
 	}
-	if check.ReviewID != nil {
-		return string(*check.ReviewID) == pass.ReviewID
+	if pass.ReviewID != "" {
+		return check.ReviewID != nil && string(*check.ReviewID) == pass.ReviewID
+	}
+	if check.ReviewID != nil || pass.DraftSeq == 0 {
+		return false
 	}
 	if check.ReviewedRevision != selected {
 		prior := record.designHistory[check.ReviewedRevision].Revision
-		if prior == nil || prior.SkepticPass.ReviewID != pass.ReviewID || prior.SkepticPass.ReportDigest != pass.ReportDigest {
+		if prior == nil || prior.SkepticPass != pass {
 			return false
 		}
 		findings = prior.SkepticFindings
