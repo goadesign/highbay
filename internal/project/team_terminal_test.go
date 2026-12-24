@@ -282,7 +282,7 @@ func TestAttachTerminal(t *testing.T) {
 		ctx := userContext(server.state)
 		_, err := server.StartAgents(ctx, nil)
 		require.NoError(t, err)
-		addLabeledLike(t, fakes, "t1", "studio/t7", hc.StateFinished)
+		addLabeledLike(t, fakes, "t1", "t97", hc.StateFinished)
 
 		ticket, err := server.CreateTerminalTicket(ctx, terminalTestPayload(server.state, "builder"))
 		require.NoError(t, err)
@@ -364,13 +364,13 @@ func TestTerminalRefusals(t *testing.T) {
 		buildTeam(t, server)
 		_, err := server.StartAgents(userContext(server.state), nil)
 		require.NoError(t, err)
-		addLabeledLike(t, fakes, "t1", "laptop/t9", hc.StateLive)
-		addLabeledLike(t, fakes, "t1", "studio/t2", hc.StateLive)
-		addLabeledLike(t, fakes, "t1", "studio/t4", hc.StateLive)
-		addLabeledLike(t, fakes, "t1", "studio/t3", hc.StateFinished)
+		addLabeledLike(t, fakes, "t1", "t91", hc.StateLive)
+		addLabeledLike(t, fakes, "t1", "t92", hc.StateLive)
+		addLabeledLike(t, fakes, "t1", "t93", hc.StateLive)
+		addLabeledLike(t, fakes, "t1", "t94", hc.StateFinished)
 		_, err = server.CreateTerminalTicket(userContext(server.state), terminalTestPayload(server.state, "builder"))
 		assert.Equal(t, "terminal_unavailable", errorName(err))
-		assert.EqualError(t, err, "More than one terminal matches this agent (laptop/t9, studio/t2, studio/t4 and 1 more). "+
+		assert.EqualError(t, err, "More than one terminal matches this agent (t1, t91, t92 and 1 more). "+
 			"Check the agent labels in Herdr, then try again.")
 	})
 
@@ -434,7 +434,7 @@ func TestTerminalRefusals(t *testing.T) {
 			arrange: func(_ *Server, fakes *teamFakes) {
 				// It lists after t1, so the changed-address check alone would let
 				// the attach through; a wrongly opened stream ends at once.
-				addLabeledLike(t, fakes, "t1", "workshop/t7", hc.StateLive)
+				addLabeledLike(t, fakes, "t1", "t97", hc.StateLive)
 				fakes.core.stream.events <- hc.TerminalClosed{}
 			},
 			want: "terminal_unavailable",

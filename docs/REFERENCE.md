@@ -5798,8 +5798,11 @@ The browser sends input bytes, resizes, focus events, and credit. The
 stream returns output bytes, resizes, and the reason when it closes.
 Replenishing credit after rendering returns rendered bytes to the
 256 KiB output window. A missing terminal returns `409`, and so does more
-than one live terminal labeled for the agent: Highbay opens none of them and
-names their Herdr addresses. Invalid, expired, or reused tickets return `422`.
+than one live terminal on this machine labeled for the agent: Highbay opens
+none of them, names up to three of their Herdr addresses, and says how many
+more there are. Terminals on machines added with
+`hc machine add` never count, whatever their labels. Invalid, expired, or
+reused tickets return `422`.
 
 ### Role controls
 
@@ -6053,7 +6056,14 @@ to `attach_guide` without `program_id` is refused as
 invalid; it comes from a connection that began before an update (see
 [`highbay update`](#highbay-update)). Highbay matches a
 live local terminal to the project and registers `has_terminal: true`
-when it can label that terminal. The result also includes `team` and the
+when it can label that terminal. A terminal on a machine added with
+`hc machine add` never matches. Earlier Highbay versions could save one when
+its process ID matched one of the session's processes. Highbay now treats
+that saved terminal as no terminal, and records no end for it, because it
+cannot tell whether that process ended. Activity shows the session's new
+reports as not current until the session attaches again. To attach it
+again, restart that coding session in the project folder: its new
+`highbay stdio` process sends a new `program_id`. The result also includes `team` and the
 Architect's `handle`. A coding session registered without a matching terminal
 uses its original client for terminal input.
 
