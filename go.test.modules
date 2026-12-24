@@ -19,7 +19,6 @@ internal/testmodule/testdata/goa-design-minimum
 internal/testmodule/testdata/goa-goaai-dsl
 internal/testmodule/testdata/goa-model-design
 internal/testmodule/testdata/legacy-model-plugin
-internal/testmodule/testdata/legacy-tidy
 internal/testmodule/testdata/studio-build-design
 internal/testwriter/testdata/studio-writer
 internal/testwriter/testdata/studio-writer/eval

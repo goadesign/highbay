@@ -781,12 +781,14 @@ func prepareStarterEvalModule(t *testing.T) starterEvalFixture {
 	require.NoError(t, err)
 	// The eval package compiles the base's Go contracts, without building
 	// the candidate commands or importing implementation packages.
+	generatedContracts := make(map[string]string)
 	for name, content := range contracts {
 		if strings.HasPrefix(name, "gen/") && strings.HasSuffix(name, ".go") {
-			parent[name] = string(content)
+			generatedContracts[name] = string(content)
 		}
 	}
-	require.NoError(t, stageSnapshot(parentDir, parent))
+	require.NoError(t, stageSnapshot(parentDir, generatedContracts))
+	maps.Copy(parent, generatedContracts)
 
 	fullTree := renderStarterFixture(t, templates, "eval", replacer, func(name string) bool {
 		return name == "go.mod" || strings.HasSuffix(name, ".go")
