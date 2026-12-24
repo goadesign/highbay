@@ -2095,7 +2095,8 @@ async function assertDesignNoticeInset(tab, selector) {
 async function runWorkingCopyReviewScenario(dt, input) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
-  await navigate(tab, input.origin + "/views?view=build#link=" + input.link);
+  // A Build of one change opens on that change's address, as after Start.
+  await navigate(tab, input.origin + "/views?change=" + encodeURIComponent(input.change) + "#link=" + input.link);
   const browse = `Array.from(document.querySelectorAll('main button'))
     .find(button => button.textContent.trim() === 'Review files')`;
   const wait = async (condition, message) => {
@@ -2314,6 +2315,75 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
   await wait(`!document.querySelector('.dp') && document.activeElement === (${browse})`,
     "Closing files after the next target did not return to Review files");
+
+  // With the service's files open, the owner adds a ready change from Build.
+  // The added change becomes the build's design source and the page moves
+  // from the change's address to the Build address; the files and the
+  // selected row stay, now as the service's earlier files.
+  const earlierFiles = `Array.from(document.querySelectorAll('.dp .build-copy-note'))
+    .some(note => note.textContent.startsWith('These files are from an earlier state of this service.'))`;
+  const shipmentsSelected = `(${serviceTab})?.getAttribute('aria-selected') === 'true'`;
+  const included = (title) => `Array.from(document.querySelectorAll('main li'))
+    .some(item => item.textContent.includes(${JSON.stringify(title)}) && Boolean(item.querySelector('[aria-label="Actions for ' + ${JSON.stringify(title)} + '"]')))`;
+  if (await evaluate(tab, `location.search`) !== "?change=" + encodeURIComponent(input.change)) {
+    throw new Error("The one-change build did not stay on its change address");
+  }
+  await evaluate(tab, `(${browse}).focus(), (${browse}).click()`);
+  await wait(`Boolean(${row}) && ${shipmentsSelected}`, "Review files did not open the current checked files");
+  const offered = await fetch(input.origin + "/__test/act", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "offer-addition" }),
+  });
+  if (!offered.ok) throw new Error("Could not make the fixture's second change ready");
+  const ready = await fetch(input.origin + "/__test/reply", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      key: "GET /change-updates", status: 200, body: { version: "addition-ready" },
+    }),
+  });
+  if (!ready.ok) throw new Error("Could not publish the fixture's ready change");
+  const add = `Array.from(document.querySelectorAll('main button')).find(button => button.textContent.trim() === 'Add to this build now')`;
+  await wait(`Boolean(${add})`, "Build did not offer the ready change");
+  await evaluate(tab, `(${add}).click()`);
+  await wait(`location.search === '?view=build' && ${included("Hold refunds for returns")}`,
+    "Add did not move the page to the Build address with both changes");
+  await wait(`Boolean(document.querySelector('.dp')) && ${earlierFiles} && ${shipmentsSelected}`,
+    "Adding a change closed the service's files or its selected row");
+
+  // Setting the added change aside makes the first change the design source
+  // again. The files and the selected row still stay.
+  const actions = `document.querySelector('[aria-label="Actions for Hold refunds for returns"]')`;
+  await evaluate(tab, `(${actions}).focus()`);
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40,
+  }, tab.sessionId);
+  await wait(`document.activeElement?.getAttribute('role') === 'menuitem' && document.activeElement.textContent.trim() === 'Set aside'`,
+    "The added change's actions did not offer Set aside");
+  await pressEnter(tab);
+  const confirmSetAside = `Array.from(document.querySelectorAll('#build-set-aside[open] button')).find(button => button.textContent.trim() === 'Set aside')`;
+  await wait(`Boolean(${confirmSetAside}) && !document.querySelector('#build-set-aside').inert`, "Set aside did not ask to confirm");
+  await evaluate(tab, `(${confirmSetAside}).click()`);
+  await wait(`!(${included("Hold refunds for returns")}) && !document.querySelector('#build-set-aside[open]')`,
+    "Set aside did not remove the added change from the build");
+  await wait(`Boolean(document.querySelector('.dp')) && ${earlierFiles} && ${shipmentsSelected}`,
+    "Setting the added change aside closed the service's files or its selected row");
+
+  // A new numbered build replaces this one while focus is in the files. The
+  // files belong to the earlier build and close; the new build's heading
+  // takes focus. The set-aside dialog returns focus after it closes, so the
+  // files take focus once that has settled.
+  await wait(`document.activeElement === (${nextSource}) || ((${nextSource}).focus(), false)`,
+    "Focus did not move into the service's files");
+  const rebuilt = await fetch(input.origin + "/__test/act", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "new-build" }),
+  });
+  if (!rebuilt.ok) throw new Error("Could not start the fixture's new build");
+  const published = await fetch(input.origin + "/__test/reply", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      key: "GET /change-updates", status: 200, body: { version: "new-build" },
+    }),
+  });
+  if (!published.ok) throw new Error("Could not publish the fixture's new build");
+  await wait(`!document.querySelector('.dp') && document.activeElement === document.querySelector('main h1')`,
+    "A new build kept the earlier build's files or did not give its heading focus");
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 

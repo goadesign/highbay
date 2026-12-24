@@ -8,7 +8,7 @@ import type { AffectedFilesSelection } from "./features/project/affected-files-p
 import { appendCheckOutput } from "./domain/check-log";
 import type { CleanupStoryReportState } from "./domain/migration";
 import type { CheckedFileSourceRead, RepairDiffState, RepairFileState, ReviewedFile } from "./domain/test-repair";
-import { openBuildKey, type ServiceFilesSource } from "./features/build/build-model";
+import type { ServiceFilesSource } from "./features/build/build-model";
 import type { Outcome } from "./transport";
 import type {
   BaselineTestFailure, CheckedFileSource, GetLegacyCleanupFileSourceRequest,
@@ -55,8 +55,10 @@ export type Evidence =
   | { kind: "affected_files"; selection: AffectedFilesSelection }
   | { kind: "repair_file"; file: RepairFileState; source?: CheckedFileSourceRead }
   | { kind: "cleanup_source"; selected: GetLegacyCleanupFileSourceRequest; baseCommit: string; source: CheckedFileSourceRead }
-  // service_files belongs to the build it was opened in (openBuildKey), so a
-  // successor target of that build keeps it as earlier evidence.
+  // service_files belongs to the numbered Build it was opened in: build is
+  // that Build's exact started_at text, which only a new numbered Build
+  // changes. A successor target of that Build (a dependency update, or a
+  // change added or set aside) keeps it as earlier evidence.
   | { kind: "service_files"; selection: ServiceFilesSelection; build: string; opener?: HTMLElement }
   // check_guide is How to check for the unconfirmed check opID.
   | { kind: "check_guide"; opID: string; subject: CheckSubject };
@@ -401,13 +403,13 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     });
   }
 
-  // reconcileOpenBuild closes a Build files pane once the workspace reports a
-  // different build or none: a rebuild, a new check, a merge or a dropped
-  // build. A successor target of the same build keeps it.
+  // reconcileOpenBuild closes a Build files pane once the workspace reports
+  // another numbered Build or none: a rebuild, a new check, a merge or a
+  // dropped build. A successor target of the same Build keeps it.
   function reconcileOpenBuild(openBuild: WorkspaceOpenBuild | undefined) {
     const evidence = state.evidence;
     if (evidence?.kind !== "service_files") return;
-    if (openBuild === undefined || openBuildKey(openBuild) !== evidence.build) clearEvidence();
+    if (openBuild === undefined || openBuild.started_at !== evidence.build) clearEvidence();
   }
 
   // reconcileAffectedFiles closes the pane when a scan or baseline check
@@ -545,9 +547,13 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   }
 
   // followAddress closes the side place when the workspace moves to another
-  // address: what it shows belongs to the page it was opened on.
-  function followAddress(from: string, to: string) {
-    if (from !== to) clearEvidence();
+  // address: what it shows belongs to the page it was opened on. A Build files
+  // pane belongs to the open Build instead, so it stays while the new address
+  // still shows that Build (showsOpenBuild), as when adding a change moves a
+  // one-change Build to the Build address; reconcileOpenBuild ends it.
+  function followAddress(from: string, to: string, toShowsOpenBuild: boolean) {
+    if (from === to || state.evidence?.kind === "service_files" && toShowsOpenBuild) return;
+    clearEvidence();
   }
 
   // Read source for a recorded test without moving the saved output cursor.

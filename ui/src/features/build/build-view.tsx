@@ -21,7 +21,7 @@ import {
   buildVerifySummary, buildWorkerStep, buildWorkerSummary, defaultSelectedBuildRow,
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus,
 } from "./build-model";
-import { useBuildRowFocus } from "./build-row-focus";
+import { focusLeftPage, useBuildRowFocus } from "./build-row-focus";
 import {
   Alert, Badge, BuildScopeCard, Button, DropdownItem, DropdownMenu, Icon, LinkButton, ModalDialog,
   StageLead, WorkspaceLink, WorkspaceStage,
@@ -88,8 +88,10 @@ export interface BuildWaitingAction {
 
 interface BuildViewProps {
   targetID?: string;
-  // build is the open build (openBuildKey); the row the person selects belongs to it.
-  build?: string;
+  // replacedBuild says this Build replaced the one shown before it: a new
+  // numbered Build. The stage keys BuildView by its Build, so what the person
+  // selected, focused or opened here never carries into another Build.
+  replacedBuild?: boolean;
   heading: string;
   phase?: BuildTargetProgress["phase"];
   paused?: boolean;
@@ -367,7 +369,7 @@ export function PauseBuildDialog({ build, busy, onClose }: {
 
 // BuildView renders the fixed-geometry List-Detail Build workspace.
 export function BuildView({
-  targetID, build, heading, phase = "implementing", paused = false, preparationSteps = [], loadingSlices = false,
+  targetID, replacedBuild = false, heading, phase = "implementing", paused = false, preparationSteps = [], loadingSlices = false,
   services, testerStatus, testerRole, testerActivity, testerReport, testerBlocker,
   verification, verificationReplies, autoVerifyFailure, serviceStartup, buildFocus,
   included, waiting, proposals, discarded, onNavigate,
@@ -379,8 +381,10 @@ export function BuildView({
   const [checkingCopy, setCheckingCopy] = useState<WorkingCopyReview["id"]>();
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
   const [buildToRebuild, setBuildToRebuild] = useState<BuildRebuild & { title: string }>();
-  const [manualSelection, setManualSelection] = useState<{ build?: string; key: string } | null>(null);
-  const [focusPinned, setFocusPinned] = useState<{ build?: string; key: string } | null>(null);
+  // manualSelection is the row the person chose; focusPinned is the row
+  // whose detail they moved focus into.
+  const [manualSelection, setManualSelection] = useState<string>();
+  const [focusPinned, setFocusPinned] = useState<string>();
   const detailRef = useRef<HTMLElement | null>(null);
   const detailRequested = useRef(false);
   const focusedDestination = useRef<BuildAddress["focus"]>(undefined);
@@ -408,9 +412,9 @@ export function BuildView({
   });
 
   useEffect(() => {
-    if (focusPinned === null || detailRef.current === null || typeof document === "undefined") return;
+    if (focusPinned === undefined || detailRef.current === null || typeof document === "undefined") return;
     if (!detailRef.current.contains(document.activeElement)) {
-      setFocusPinned(null);
+      setFocusPinned(undefined);
     }
   });
 
@@ -494,14 +498,12 @@ export function BuildView({
     });
   }
 
-  const stickyKey = manualSelection !== null && manualSelection.build === build ? manualSelection.key : undefined;
-  const focusKey = focusPinned !== null && focusPinned.build === build ? focusPinned.key : undefined;
   const requestedReview = copyReviews?.requests.find(({ handle }) => handle === activityFocusHandle);
   const recoveryService = activityFocusHandle === undefined ? undefined : services.find(service =>
     service.activity?.handle === activityFocusHandle || service.id === requestedReview?.serviceKey);
   const recoveryKey = recoveryService !== undefined ? `service:${recoveryService.id}`
     : activityFocusHandle !== undefined && testerActivity?.handle === activityFocusHandle ? "tests" : undefined;
-  const pinnedKey = recoveryKey ?? stickyKey ?? focusKey ?? (testerRecovery === undefined ? undefined : "tests");
+  const pinnedKey = recoveryKey ?? manualSelection ?? focusPinned ?? (testerRecovery === undefined ? undefined : "tests");
   const activeKey = rows.some((row) => row.key === pinnedKey)
     ? pinnedKey : defaultSelectedBuildRow(rows, phase);
   const selectedRow = rows.find((row) => row.key === activeKey);
@@ -530,7 +532,7 @@ export function BuildView({
     }
     if (focusedDestination.current === focus) return;
     if (selectedRow?.kind !== "verify" && rows.some((row) => row.kind === "verify")) {
-      setManualSelection({ build, key: "verify" });
+      setManualSelection("verify");
       return;
     }
     const heading = detailRef.current?.querySelector<HTMLElement>("[data-service-startup-review]");
@@ -565,18 +567,25 @@ export function BuildView({
     }
     destination?.focus({ preventScroll: true });
     if (recoveryKey !== undefined) {
-      if (stickyKey !== recoveryKey) setManualSelection({ build, key: recoveryKey });
+      if (manualSelection !== recoveryKey) setManualSelection(recoveryKey);
     }
     if (recoveryKey !== undefined || requestedReview !== undefined) onActivityFocused?.();
   });
 
+  // A new numbered Build replaced the one on screen: its heading takes the
+  // focus the earlier Build's controls lost when they left the page. Focus
+  // the person or a closing pane already moved elsewhere stays.
+  useEffect(() => {
+    if (replacedBuild && focusLeftPage()) buildHeading.current?.focus({ preventScroll: true });
+  }, []);
+
   const rowFocus = useBuildRowFocus({
-    build, loadingSlices, rowKeys: rows.map(({ key }) => key), selectedKey: selectedRow?.key,
-    filesService: files?.serviceKey, onSelect: (key) => { setFocusPinned(null); setManualSelection({ build, key }); },
+    loadingSlices, rowKeys: rows.map(({ key }) => key), selectedKey: selectedRow?.key,
+    filesService: files?.serviceKey, onSelect: (key) => { setFocusPinned(undefined); setManualSelection(key); },
   });
 
   return <>
-    <WorkspaceStage layout="wide" view="build" motionKey={stickyKey}>
+    <WorkspaceStage layout="wide" view="build" motionKey={manualSelection}>
       <header className="build-stage-header">
         <div className="build-stage-title">
           <h1 ref={buildHeading} tabIndex={-1}>{heading}</h1>
@@ -730,13 +739,13 @@ export function BuildView({
           data-settled={selectedRow?.settled ? "true" : undefined}
           onFocusCapture={() => {
             if (selectedRow !== undefined) {
-              setFocusPinned({ build, key: selectedRow.key });
+              setFocusPinned(selectedRow.key);
             }
           }}
           onBlurCapture={(event) => {
             const next = event.relatedTarget;
             if (!(next instanceof Node) || !event.currentTarget.contains(next)) {
-              setFocusPinned(null);
+              setFocusPinned(undefined);
             }
           }}
         >

@@ -1,9 +1,10 @@
 // Build row focus owns keyboard focus on Build's row tabs. The arrow, Home
 // and End keys move focus and the selection between rows. A later target of
-// the same build mounts the rows again: a dependency update, or a change
+// the same Build mounts the rows again: a dependency update, or a change
 // added or set aside. The owner's focused row then gets focus back, and
 // closing the files pane after the update replaced its opener returns focus
-// to that service's row.
+// to that service's row. The stage mounts one BuildView per numbered Build,
+// so nothing recorded here outlives its Build.
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 
 // BuildRowFocus is what each row tab reports, and the owner's row choice.
@@ -23,14 +24,12 @@ export interface BuildRowFocus {
 
 // useBuildRowFocus runs after BuildView's own focus effects, so focus they
 // move (an open file, a form, a new choice) is never taken back.
-//   - build: the open build (openBuildKey); a return never crosses builds.
 //   - loadingSlices: the rows wait for the current target's services.
 //   - rowKeys: the rows in list order.
 //   - selectedKey: the selected row, the replacement for a row that left.
 //   - filesService: the service whose files pane is open, if any.
 //   - onSelect: saves the owner's row choice.
-export function useBuildRowFocus({ build, loadingSlices, rowKeys, selectedKey, filesService, onSelect }: {
-  build: string | undefined;
+export function useBuildRowFocus({ loadingSlices, rowKeys, selectedKey, filesService, onSelect }: {
   loadingSlices: boolean;
   rowKeys: readonly string[];
   selectedKey: string | undefined;
@@ -39,11 +38,10 @@ export function useBuildRowFocus({ build, loadingSlices, rowKeys, selectedKey, f
 }): BuildRowFocus {
   // tabs holds the mounted row tabs by row key.
   const tabs = useRef<Record<string, HTMLButtonElement | null>>({});
-  // focusedTab is the row tab holding keyboard focus, in the build where it
-  // was focused. When a later target removes it, displacedRow keeps that row
-  // until it returns in the same build.
-  const focusedTab = useRef<{ build?: string; key: string; tab: HTMLElement } | null>(null);
-  const displacedRow = useRef<{ build?: string; key: string } | null>(null);
+  // focusedTab is the row tab holding keyboard focus. When a later target
+  // removes it, displacedRow keeps that row until it returns.
+  const focusedTab = useRef<{ key: string; tab: HTMLElement } | null>(null);
+  const displacedRow = useRef<string | null>(null);
   // openFiles is the service whose files pane was open at the last render.
   const openFiles = useRef<string | undefined>(undefined);
 
@@ -61,12 +59,12 @@ export function useBuildRowFocus({ build, loadingSlices, rowKeys, selectedKey, f
     const focused = focusedTab.current;
     if (focused !== null && !focused.tab.isConnected) {
       focusedTab.current = null;
-      if (focusLeftPage()) displacedRow.current = { build: focused.build, key: focused.key };
+      if (focusLeftPage()) displacedRow.current = focused.key;
     }
     const displaced = displacedRow.current;
     if (displaced === null || loadingSlices) return;
     displacedRow.current = null;
-    if (displaced.build === build) focusRow(displaced.key);
+    focusRow(displaced);
   });
   useEffect(() => {
     const keepFocus = () => { displacedRow.current = null; };
@@ -88,7 +86,7 @@ export function useBuildRowFocus({ build, loadingSlices, rowKeys, selectedKey, f
   };
   return {
     tabRef: (key) => (tab) => { tabs.current[key] = tab; },
-    focused: (key, tab) => { focusedTab.current = { build, key, tab }; },
+    focused: (key, tab) => { focusedTab.current = { key, tab }; },
     blurred: (tab) => {
       // A tab the page removed stays recorded for its return.
       queueMicrotask(() => {
@@ -113,6 +111,6 @@ export function useBuildRowFocus({ build, loadingSlices, rowKeys, selectedKey, f
 
 // focusLeftPage reports that no control holds keyboard focus, as after the
 // page removed the focused control.
-function focusLeftPage(): boolean {
+export function focusLeftPage(): boolean {
   return document.activeElement === null || document.activeElement === document.body;
 }

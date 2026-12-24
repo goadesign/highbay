@@ -1,13 +1,13 @@
 // WorkspaceBuildStage binds the active build target, per-service Builder roles,
 // Tester progress, server worker blockers, and persistent verification attempts
 // into the List-Detail BuildView.
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { changeRevisionKey, type BuildAddress, type DesignPosition, type WorkspaceAddress } from "./domain/journey";
 import { serviceBuilderTitle } from "./domain/roles";
 import type { BuildFlowLabel } from "./features/build/build-detail";
 import {
   activeAutoVerifyFailure, buildPreparationSteps,
-  buildWorkerName, isStartableBlocker, openBuildKey, serviceFilesSource, type buildStageWork,
+  buildWorkerName, isStartableBlocker, serviceFilesSource, type buildStageWork,
 } from "./features/build/build-model";
 import {
   AgreedBuildDesign, BuildTestFindings, BuildView, type BuildAgreementRow, type BuildWaitingAction,
@@ -65,6 +65,19 @@ export function WorkspaceBuildStage({
 }: WorkspaceBuildStageProps) {
   const team = workspace.team;
   const openBuild = workspace.open_build;
+  // build is the open numbered Build's exact started_at text, which only a
+  // new numbered Build changes (a successor target keeps it). BuildView is
+  // keyed by it, so the row the person selected, the focus they left there
+  // and the controls that opened a pane end with their Build.
+  const build = openBuild?.started_at;
+  // shownBuild is the last Build this stage showed. When a new numbered Build
+  // replaces it, the new Build's heading takes the focus the earlier Build's
+  // controls lost.
+  const shownBuild = useRef(build);
+  const replacedBuild = build !== undefined && shownBuild.current !== undefined && shownBuild.current !== build;
+  useEffect(() => {
+    if (build !== undefined) shownBuild.current = build;
+  });
   const targetProgress = openBuild?.target_progress;
   const testerCheck = workspace.tester_check_recovery;
   const testerRecovery = testerCheck === undefined ? undefined : (
@@ -78,8 +91,9 @@ export function WorkspaceBuildStage({
     if (pendingAgreements.length > 0) {
       return (
         <BuildView
+          key={build}
+          replacedBuild={replacedBuild}
           targetID={openBuild?.change_id}
-          build={openBuild === undefined ? undefined : openBuildKey(openBuild)}
           heading="Preparing the build"
           phase="preparing"
           services={[]}
@@ -193,10 +207,9 @@ export function WorkspaceBuildStage({
   const {
     currentDetails, testerStatus, testerRole, testerActivity, testerReport, testerBlocker, services: stageServices,
   } = work;
-  // The files pane keeps what the person opened for the whole build. A check
-  // or a successor target of the same build leaves it as earlier evidence,
+  // The files pane keeps what the person opened for the whole Build. A check
+  // or a successor target of the same Build leaves it as earlier evidence,
   // and only the person opens the current source.
-  const build = openBuildKey(openBuild);
   const evidence = adoption.state.evidence;
   const filesEvidence = evidence?.kind === "service_files" ? evidence : undefined;
   const filesSelection = filesEvidence?.selection;
@@ -218,7 +231,8 @@ export function WorkspaceBuildStage({
         serviceLeft={servicesKnown && filesService === undefined}
         returnFocusTo={filesEvidence?.opener}
         onOpenSource={(source) => adoption.openServiceFiles(
-          { target_id: activeTarget.id, service_key: filesSelection.service_key, source }, build, filesEvidence?.opener,
+          { target_id: activeTarget.id, service_key: filesSelection.service_key, source }, openBuild.started_at,
+          filesEvidence?.opener,
         )}
         request={request} onClose={adoption.closeEvidence} />,
   };
@@ -278,8 +292,9 @@ export function WorkspaceBuildStage({
 
   return (
     <BuildView
+      key={build}
+      replacedBuild={replacedBuild}
       targetID={activeTarget.id}
-      build={build}
       heading={heading}
       phase={phase}
       paused={paused}
@@ -344,7 +359,7 @@ export function WorkspaceBuildStage({
         adoption.openServiceFiles({
           target_id: activeTarget.id, service_key: serviceKey,
           source: source.type === "working_copy" ? { ...source, lastCheckPath } : source,
-        }, build, opener);
+        }, openBuild.started_at, opener);
       }}
       copyReviews={{
         requests: copyReviews,
