@@ -310,7 +310,7 @@ func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
 			runPageScript(t, ps, map[string]any{
 				"change": agreed.ChangeID, "want": check.want, "nextRevision": nextRevision, "agreedRevision": agreed.RequestRevision,
 				"agreedSummary": agreed.Summary, "nextTitle": nextTitle,
-				"nextReady": check.name == "dissent", "requiredFix": check.name == "finding",
+				"nextReady": len(check.findings) > 0, "requiredFix": check.name == "finding",
 			}, `
 let page = await openPage(origin, { link: input.link });
 const review = () => page.$('section[aria-labelledby="independent-review-title"]');
