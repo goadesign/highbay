@@ -29,7 +29,8 @@ type savedDesignUpdate struct {
 	Item genhighbay.DesignUpdate `json:"item"`
 	// RetryKey identifies repeated submissions of the same input.
 	RetryKey string `json:"retry_key"`
-	// AppliedFrom identifies the proposal before this update changed it.
+	// AppliedFrom identifies the revision the Architect took. It names
+	// the earlier design for applied updates and the last claim for blocked updates.
 	AppliedFrom string `json:"applied_from,omitempty"`
 	// ResolveAgainst records the proposal the user saw when choosing their edit.
 	ResolveAgainst string `json:"resolve_against,omitempty"`
@@ -507,6 +508,12 @@ func (c *ControlPlane) ChangeDesignAnswer(
 			return genhighbay.MakeUnprocessable(errors.New("choose the response shown for this Decision"))
 		}
 		if status == genhighbay.DesignUpdateStateKindNeedsAttention {
+			if update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindAnswer &&
+				update.AppliedFrom != "" && update.AppliedFrom != p.RequestRevision &&
+				!update.answersSeenOn(p.RequestRevision) {
+				return genhighbay.MakeConflict(errors.New(
+					"This update still contains answers from another proposal. Cancel it in Design updates and submit your choices on the current design."))
+			}
 			update.returnToQueue()
 		}
 		return nil

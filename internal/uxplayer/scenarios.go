@@ -135,7 +135,7 @@ var scenarios = map[string]scenarioDefinition{
 			{name: "architect-revised-proposal", run: reviseProposalBeforeAnswers},
 			{name: "answers-taken", run: takeAnswerFlow},
 			{name: "answers-applied", run: publishAnswerFlow},
-			{name: "answers-finalized", run: finalizeAnswerFlow},
+			{name: "reservation-history-question", run: proposeReservationHistory},
 		},
 	},
 }

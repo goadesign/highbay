@@ -98,8 +98,10 @@ func (c *ControlPlane) ReviseChange(
 	var prepared, preparedBaseline preparedDesignCommit
 	if p.StoryRefreshOpID != nil {
 		target := designUpdateRefreshTarget{}
+		refreshTool := "refresh_story"
 		if applying != nil && applying.Item.Input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest {
 			target = designUpdateRefreshTarget{changeID: p.ChangeID, updateID: applying.Item.UpdateID, revision: p.RequestRevision}
+			refreshTool = "refresh_design_update"
 		}
 		snapshot, err = c.adoptStoryRefreshFrom(principal, *p.StoryRefreshOpID, target)
 		if err != nil {
@@ -107,6 +109,11 @@ func (c *ControlPlane) ReviseChange(
 		}
 		if target.updateID != "" {
 			if err := c.requireChangedDesignRequestSource(ctx, latest.designCommit, snapshot); err != nil {
+				return nil, err
+			}
+		}
+		if applying != nil && snapshot.systemEval != nil {
+			if err := record.requireFinalizedDraftSelections(*applying, snapshot.systemEval.Decisions, refreshTool); err != nil {
 				return nil, err
 			}
 		}
@@ -680,14 +687,21 @@ func (c *ControlPlane) declineRevision(
 			}
 			continue
 		}
-		if !cardOnlyDesignUpdate(update.Item.Input.Kind()) {
+		kind := update.Item.Input.Kind()
+		answerOnDeclined := kind == genhighbay.DesignUpdateEditKindAnswer && update.AppliedFrom == declinedRev
+		if !cardOnlyDesignUpdate(kind) && !answerOnDeclined {
 			continue
 		}
 		switch update.Item.Status.Kind() {
 		case genhighbay.DesignUpdateStateKindPending, genhighbay.DesignUpdateStateKindApplying,
 			genhighbay.DesignUpdateStateKindNeedsAttention:
-			update.Item.Status = genhighbay.NewDesignUpdateStateCancelled(&genhighbay.DesignUpdateCancelled{})
-			retired = append(retired, update)
+			previous := *update
+			if answerOnDeclined {
+				update.retireDeclinedAnswer(declinedRev, record.card.RequestRevision)
+			} else {
+				update.Item.Status = genhighbay.NewDesignUpdateStateCancelled(&genhighbay.DesignUpdateCancelled{})
+			}
+			retired = append(retired, &previous)
 		}
 	}
 	if declinedRev != record.card.RequestRevision && declinedRev != record.earlyAgreementReview.ProposalRevision {

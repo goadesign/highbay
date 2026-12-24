@@ -73,9 +73,9 @@ var DesignUpdateNotApplied = Type("DesignUpdateNotApplied", func() {
 	Description("The person kept the Architect's version and ended the update.")
 })
 
-// DesignUpdateCancelled indicates that the person withdrew an unresolved update.
+// DesignUpdateCancelled indicates that a saved update ended without a revision.
 var DesignUpdateCancelled = Type("DesignUpdateCancelled", func() {
-	Description("The person cancelled the pending update or withdrew a change request before it produced a revision.")
+	Description("The update ended before producing a revision because the person cancelled it, withdrew their request, or declined the proposal it answered.")
 })
 
 // DesignAnswer holds the exact choice accepted for a Decision.

@@ -3233,11 +3233,14 @@ opens a fresh copy after accepting newer words.
 
 Highbay announces the first pending update on each change. Taking it keeps
 the same work owed until the Architect applies it or asks the person for
-input. When the person responds to an update that waits for them, or
-declines the proposal that applied it, the update returns to the Architect
-and Highbay announces it again as new work. The
-[team reminder rules](#team-supervision) apply before and after the
-Architect takes the update.
+input. When the person responds to an update that waits for them, Highbay
+announces the work again. If the person declines a proposal while the
+Architect is applying its answers, History keeps the words they submitted.
+An update that answers only the declined proposal ends there. If all the
+answers were given on the design the person kept, Highbay assigns them again.
+When an update contains answers from different proposals, History identifies
+the choices to review. The [team reminder rules](#team-supervision) apply before
+and after the Architect takes the update.
 
 The Architect calls `take_design_update` and receives the prepared source,
 accepted input and the exact assignment: the update's `update_id`, the
@@ -3257,6 +3260,12 @@ blocks the edit, `report_design_update_attention` keeps that update at the
 head of the queue until the person responds or cancels it, storing the
 decision's `question_id` and plain-English `prompt` (or the constraint's
 `reason`) on the saved update row.
+
+If the person picked an exploratory option and the evaluated design still
+offers that same exploratory choice, `revise_change` identifies the choices
+the Architect must finalize before publishing the answers. The draft files
+and the assignment stay available for the Architect to finish the work. A
+separate document edit can still publish through its own Design update.
 
 An owner can use `submit_design_change_request` to ask the Architect to change
 the scope, a flow, a step, or an example in an exact saved proposal. The

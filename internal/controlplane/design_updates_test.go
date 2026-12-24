@@ -1121,6 +1121,378 @@ var _ = Story("starter", func() {
 	assert.NoError(t, checkDesignBase(t.Context(), repo, c1, followRec.madeFrom))
 }
 
+// TestDecliningProposalRetiresItsTakenAnswer follows the exact choices and
+// their receipt through declining a proposal that the Architect was editing.
+func TestDecliningProposalRetiresItsTakenAnswer(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name      string
+		wantState genhighbay.DesignUpdateStateKind
+		editNewer bool
+		correct   bool
+	}{
+		{name: "choices on the declined proposal", wantState: genhighbay.DesignUpdateStateKindCancelled},
+		{name: "choices on the restored agreement", wantState: genhighbay.DesignUpdateStateKindPending},
+		{name: "mixed choices corrected", wantState: genhighbay.DesignUpdateStateKindNeedsAttention, editNewer: true, correct: true},
+		{name: "mixed choices cancelled", wantState: genhighbay.DesignUpdateStateKindNeedsAttention, editNewer: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			testDeclineTakenAnswer(t, tc.wantState, tc.editNewer, tc.correct)
+		})
+	}
+}
+
+// testDeclineTakenAnswer uses the same Decision keys in the confirmed and
+// proposed revisions. The saved scope of each choice determines its outcome.
+func testDeclineTakenAnswer(
+	t *testing.T, wantState genhighbay.DesignUpdateStateKind, editNewer, correct bool,
+) {
+	t.Helper()
+	const document = "docs/design/notes.md"
+	const original = "# Notes\n\nSave the delivery receipt.\n"
+	const edited = "# Notes\n\nKeep the delivery receipt with the order.\n"
+	const noticeKey = "delivery_notice"
+	const earlierLabel = "Email"
+	const earlierPromise = "The service sends email after delivery."
+	const noticeLabel = "Explore a dashboard notice"
+	const newerLabel = "Explore a banner"
+	const windowKey = "delivery_window"
+	const earlierWindow = "The same day"
+	const laterWindow = "The next day"
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}}})
+	owner := asCaller(studioOwner, CallerUser)
+	guide := asCaller(studioOwner, CallerGuide)
+	// Both revisions offer the Decision that the person already agreed.
+	evaluate := func() *designeval.SystemEvaluation {
+		result := baseStudioSystemEval()
+		flow := result.Flows[0].Key
+		result.Decisions = []*genhighbay.StudioDecision{
+			{Key: noticeKey, FlowKey: flow, Prompt: "Where should the notice appear?", Options: []*genhighbay.StudioDecisionOption{
+				{Label: earlierLabel, Commitment: new(earlierPromise), NoStructuralChange: true},
+				{Label: noticeLabel, Draft: true}, {Label: newerLabel, Draft: true},
+			}},
+			{Key: windowKey, FlowKey: flow, Prompt: "When does delivery happen?", Options: []*genhighbay.StudioDecisionOption{
+				{Label: earlierWindow, Commitment: new("The order arrives the same day."), NoStructuralChange: true},
+				{Label: laterWindow, Draft: true},
+			}},
+		}
+		return result
+	}
+	// Submit two answers together so one replacement can produce mixed scopes.
+	answerAt := func(changeID, revision, notice, window string) *genhighbay.AnswerDecisionsResult {
+		answer, err := cp.AnswerDecisions(owner, &genhighbay.AnswerDecisionsPayload{
+			ChangeID: changeID, RequestRevision: revision,
+			Answers: []*genhighbay.DecisionSubmission{
+				{DecisionKey: noticeKey, Answer: genhighbay.NewDecisionChoiceSelectedOption(genhighbay.DecisionChoiceBranchSelectedOption(notice))},
+				{DecisionKey: windowKey, Answer: genhighbay.NewDecisionChoiceSelectedOption(genhighbay.DecisionChoiceBranchSelectedOption(window))},
+			},
+		})
+		require.NoError(t, err)
+		return answer
+	}
+	firstOp := seedStudioAuthoredRefreshOp(t, cp, studioOwner, strings.Repeat("1", 32), "agreed", evaluate(),
+		map[string]string{document: original})
+	card, err := proposeWithBriefFixture(t, cp, guide, "Record deliveries.", &genhighbay.ProposeChangePayload{
+		ChangeID: "record-deliveries", StoryRefreshOpID: &firstOp, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	answerAt(card.ChangeID, card.RequestRevision, earlierLabel, earlierWindow)
+	agreedReview := fixtureReviewID(t, cp, card.ChangeID, card.RequestRevision)
+	require.NotEmpty(t, agreedReview)
+	agreed, err := cp.ConfirmIntent(owner, &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		Answers: map[string]string{}, Examples: card.Examples, WaiveSkeptic: true, WaiveReviewID: &agreedReview,
+	})
+	require.NoError(t, err)
+	var accepted *genhighbay.AnswerDecisionsResult
+	if wantState != genhighbay.DesignUpdateStateKindCancelled {
+		accepted = answerAt(card.ChangeID, agreed.RequestRevision, noticeLabel, laterWindow)
+	}
+	proposalOp := seedStudioAuthoredRefreshOp(t, cp, studioOwner, strings.Repeat("2", 32), "notice", evaluate(),
+		map[string]string{document: original, "docs/design/proposal.md": "# Delivery notices\n"})
+	proposed, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
+		RevisionNote: "Explore a delivery notice.", StoryRefreshOpID: &proposalOp,
+		Analysis: studioCP1RevisionAnalysis(agreed.Examples),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, proposed.ProposedRevision)
+	proposal := proposed.ProposedRevision.RequestRevision
+	if wantState == genhighbay.DesignUpdateStateKindCancelled {
+		accepted = answerAt(card.ChangeID, proposal, noticeLabel, laterWindow)
+	}
+	require.Len(t, accepted.Receipts, 2)
+	queued, ok := accepted.Receipts[0].Destination.AsQueued()
+	require.True(t, ok)
+	window, ok := accepted.Receipts[1].Destination.AsQueued()
+	require.True(t, ok)
+	require.Equal(t, queued.UpdateID, window.UpdateID)
+	replace := &genhighbay.ChangeDesignAnswerPayload{
+		ChangeID: card.ChangeID, UpdateID: queued.UpdateID, RequestRevision: proposal,
+		Answer: &genhighbay.DecisionSubmission{DecisionKey: noticeKey, Answer: genhighbay.NewDecisionChoiceSelectedOption(newerLabel)},
+	}
+	takenLabel := noticeLabel
+	if editNewer {
+		_, err = cp.ChangeDesignAnswer(owner, replace)
+		require.NoError(t, err)
+		takenLabel = newerLabel
+	}
+	take := &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID}
+	assignment, err := cp.TakeDesignUpdate(guide, take)
+	require.NoError(t, err)
+	taken, ok := assignment.Work.AsApplying()
+	require.True(t, ok)
+	require.Equal(t, queued.UpdateID, taken.UpdateID)
+	edit, err := cp.SubmitDesignUpdate(owner, &genhighbay.SubmitDesignUpdatePayload{
+		ChangeID: card.ChangeID, Base: designRevisionBase(agreed.RequestRevision),
+		Path: document, Markdown: edited, IdempotencyKey: "receipt-wording",
+	})
+	require.NoError(t, err)
+
+	decline := &genhighbay.DeclineRevisionPayload{ChangeID: card.ChangeID, RequestRevision: proposal}
+	_, err = cp.DeclineRevision(owner, decline)
+	require.NoError(t, err)
+	_, err = cp.DeclineRevision(owner, decline)
+	assertRefused(t, err, "conflict")
+	read := &genhighbay.GetChangePayload{ChangeID: card.ChangeID}
+	declined, err := cp.GetChange(owner, read)
+	require.NoError(t, err)
+	assert.Equal(t, agreed.RequestRevision, declined.RequestRevision)
+	assert.Nil(t, declined.ProposedRevision)
+	require.NotNil(t, declined.DesignUpdates)
+	require.Len(t, declined.DesignUpdates.Items, 2)
+	row := declined.DesignUpdates.Items[0]
+	assert.Equal(t, queued.UpdateID, row.UpdateID)
+	require.Equal(t, wantState, row.Status.Kind())
+	answers, ok := row.Input.AsAnswer()
+	require.True(t, ok)
+	require.Len(t, answers.Choices, 2)
+	assert.Equal(t, takenLabel, answers.Choices[0].Answer)
+	assert.Equal(t, laterWindow, answers.Choices[1].Answer)
+	assert.NoDirExists(t, taken.InputDirectory)
+	assert.Equal(t, edit, declined.DesignUpdates.Items[1])
+	assert.Equal(t, agreedReview, fixtureReviewID(t, cp, card.ChangeID, agreed.RequestRevision))
+	restored, err := cp.GetStudioSnapshot(owner, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
+	require.NoError(t, err)
+	notice := findAnswerByKey(restored.DecisionAnswers, noticeKey)
+	require.NotNil(t, notice)
+	assert.Equal(t, new(earlierPromise), notice.Commitment)
+	oldPublication := &genhighbay.ReviseChangePayload{
+		ChangeID: card.ChangeID, RequestRevision: proposal, Prompt: card.Prompt, RevisionNote: "Apply the notice answer.",
+		DesignUpdateID: &taken.UpdateID, StoryRefreshOpID: &proposalOp, Analysis: studioCP1RevisionAnalysis(card.Examples),
+	}
+	_, err = cp.ReviseChange(guide, oldPublication)
+	assertRefused(t, err, "conflict")
+	oldPublication.RequestRevision = agreed.RequestRevision
+	_, err = cp.ReviseChange(guide, oldPublication)
+	assertRefused(t, err, "conflict")
+
+	// Mixed scopes need an owner action before any of the choices can apply.
+	if wantState == genhighbay.DesignUpdateStateKindNeedsAttention {
+		waiting, ok := row.Status.AsNeedsAttention()
+		require.True(t, ok)
+		obstacle, ok := waiting.Attention.AsCannotApply()
+		require.True(t, ok)
+		assert.Contains(t, obstacle.Reason, newerLabel)
+		assert.NotContains(t, obstacle.Reason, laterWindow)
+		assignment, err = cp.TakeDesignUpdate(guide, take)
+		require.NoError(t, err)
+		assert.Equal(t, genhighbay.DesignUpdateWorkKindWaiting, assignment.Work.Kind())
+		_, err = cp.ResolveDesignUpdate(owner, &genhighbay.ResolveDesignUpdatePayload{
+			ChangeID: card.ChangeID, UpdateID: queued.UpdateID, Resolution: "use_user_edit",
+		})
+		assertRefused(t, err, "conflict")
+		replace.RequestRevision = agreed.RequestRevision
+		other := *replace
+		other.Answer = &genhighbay.DecisionSubmission{DecisionKey: windowKey, Answer: genhighbay.NewDecisionChoiceSelectedOption(laterWindow)}
+		_, err = cp.ChangeDesignAnswer(owner, &other)
+		require.ErrorContains(t, err, "still contains answers from another proposal")
+		if correct {
+			replace.Answer.Answer = genhighbay.NewDecisionChoiceSelectedOption(noticeLabel)
+			corrected, err := cp.ChangeDesignAnswer(owner, replace)
+			require.NoError(t, err)
+			require.Equal(t, genhighbay.DesignUpdateStateKindPending, corrected.Status.Kind())
+			correctedAnswers, ok := corrected.Input.AsAnswer()
+			require.True(t, ok)
+			assert.Equal(t, noticeLabel, correctedAnswers.Choices[0].Answer)
+			assert.Equal(t, agreed.RequestRevision, correctedAnswers.Choices[0].SeenRevision)
+			assert.Equal(t, answers.Choices[1], correctedAnswers.Choices[1])
+		} else {
+			cancelled, err := cp.CancelDesignUpdate(owner, &genhighbay.CancelDesignUpdatePayload{
+				ChangeID: card.ChangeID, UpdateID: queued.UpdateID,
+			})
+			require.NoError(t, err)
+			assert.Equal(t, row.Input, cancelled.Input)
+			assert.Equal(t, genhighbay.DesignUpdateStateKindCancelled, cancelled.Status.Kind())
+		}
+	}
+
+	assignment, err = cp.TakeDesignUpdate(guide, take)
+	require.NoError(t, err, "the declined proposal does not strand later edits")
+	next, ok := assignment.Work.AsApplying()
+	require.True(t, ok)
+	assert.Equal(t, agreed.RequestRevision, next.RequestRevision)
+	if wantState == genhighbay.DesignUpdateStateKindPending || correct {
+		assert.Equal(t, queued.UpdateID, next.UpdateID)
+		assert.NotEqual(t, taken.InputDirectory, next.InputDirectory)
+		return
+	}
+	assert.Equal(t, edit.UpdateID, next.UpdateID)
+	words, err := os.ReadFile(filepath.Join(next.InputDirectory, document))
+	require.NoError(t, err)
+	assert.Equal(t, edited, string(words))
+}
+
+// TestSelectedDraftAnswerKeepsItsAssignment exercises an answer batch whose
+// draft is edited before every selected exploratory option has a promise.
+func TestSelectedDraftAnswerKeepsItsAssignment(t *testing.T) {
+	t.Parallel()
+	const document = "docs/design/notes.md"
+	const original = "# Notes\n\nSend a notice when a hold expires.\n"
+	const edited = "# Notes\n\nNotify the member after one day.\n"
+	const windowKey = "hold_window"
+	const windowLabel = "One full day"
+	const noticeKey = "notice_recipient"
+	const noticeLabel = "The library member"
+	const noticeCommitment = "The library notifies the member when their hold expires."
+	opts := Options{CardsDir: t.TempDir(), WorkspaceDir: realTempDir(t),
+		Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}}}
+	cp := pageControlPlane(t, opts)
+	owner := asCaller(studioOwner, CallerUser)
+	guide := asCaller(studioOwner, CallerGuide)
+	// Each draft keeps the same Decisions while the two selected options are finalized.
+	evaluateOptions := func(windowFinal, noticeFinal bool) *designeval.SystemEvaluation {
+		evaluation := baseStudioSystemEval()
+		window := &genhighbay.StudioDecisionOption{Label: windowLabel, Draft: !windowFinal}
+		if windowFinal {
+			window.Commitment = new("The hold expires after one day.")
+			window.NoStructuralChange = true
+		}
+		notice := &genhighbay.StudioDecisionOption{Label: noticeLabel, Draft: !noticeFinal}
+		if noticeFinal {
+			notice.Commitment = new(noticeCommitment)
+			notice.NoStructuralChange = true
+		}
+		flow := evaluation.Flows[0].Key
+		evaluation.Decisions = []*genhighbay.StudioDecision{
+			{Key: windowKey, FlowKey: flow, Prompt: "How long does the hold last?", Options: []*genhighbay.StudioDecisionOption{
+				window, {Label: "Three full days", Draft: true},
+			}},
+			{Key: noticeKey, FlowKey: flow, Prompt: "Who gets the expiry notice?", Options: []*genhighbay.StudioDecisionOption{
+				notice, {Label: "The pickup desk", Commitment: new("The pickup desk gets a notice when a hold expires."), NoStructuralChange: true},
+			}},
+		}
+		return evaluation
+	}
+	files := studioTwoServiceModule(t)
+	files[document] = original
+	firstOp := seedStudioAuthoredRefreshOp(t, cp, studioOwner, strings.Repeat("1", 32), "original",
+		evaluateOptions(false, false), files)
+	card, err := proposeWithBriefFixture(t, cp, guide, "Explain how library holds expire.", &genhighbay.ProposeChangePayload{
+		ChangeID: "library-holds", StoryRefreshOpID: &firstOp, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	initialReview := fixtureReviewID(t, cp, card.ChangeID, card.RequestRevision)
+	require.NotEmpty(t, initialReview)
+	receipts, err := cp.AnswerDecisions(owner, &genhighbay.AnswerDecisionsPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{
+			{DecisionKey: windowKey, Answer: genhighbay.NewDecisionChoiceSelectedOption("Three full days")},
+			{DecisionKey: noticeKey, Answer: genhighbay.NewDecisionChoiceSelectedOption(noticeLabel)},
+		},
+	})
+	require.NoError(t, err)
+	require.Len(t, receipts.Receipts, 2)
+	queued, ok := receipts.Receipts[0].Destination.AsQueued()
+	require.True(t, ok)
+	second, ok := receipts.Receipts[1].Destination.AsQueued()
+	require.True(t, ok)
+	require.Equal(t, queued.UpdateID, second.UpdateID)
+	_, err = cp.ChangeDesignAnswer(owner, &genhighbay.ChangeDesignAnswerPayload{
+		ChangeID: card.ChangeID, UpdateID: queued.UpdateID, RequestRevision: card.RequestRevision,
+		Answer: &genhighbay.DecisionSubmission{DecisionKey: windowKey, Answer: genhighbay.NewDecisionChoiceSelectedOption(windowLabel)},
+	})
+	require.NoError(t, err)
+	take := &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID}
+	assignment, err := cp.TakeDesignUpdate(guide, take)
+	require.NoError(t, err)
+	taken, ok := assignment.Work.AsApplying()
+	require.True(t, ok)
+	require.Equal(t, queued.UpdateID, taken.UpdateID)
+
+	files[document] = edited
+	draftFolder := filepath.Join(opts.WorkspaceDir, draftFolderName)
+	writeWorkspaceFiles(t, draftFolder, files)
+	op := seedStudioAuthoredRefreshOp(t, cp, studioOwner, strings.Repeat("2", 32), "partial",
+		evaluateOptions(true, false), files)
+	revision := &genhighbay.ReviseChangePayload{
+		ChangeID: card.ChangeID, RequestRevision: taken.RequestRevision, Prompt: card.Prompt,
+		RevisionNote: "Document the expiry notice.", StoryRefreshOpID: &op,
+		DesignUpdateID: &taken.UpdateID, Analysis: studioCP1RevisionAnalysis(card.Examples),
+	}
+	_, err = cp.ReviseChange(guide, revision)
+	require.ErrorContains(t, err, noticeKey)
+	assert.ErrorContains(t, err, noticeLabel)
+	assert.NotContains(t, err.Error(), windowKey, "the replacement option is already finalized")
+	read := &genhighbay.GetChangePayload{ChangeID: card.ChangeID}
+	saved, err := cp.GetChange(owner, read)
+	require.NoError(t, err)
+	assert.Equal(t, card.RequestRevision, saved.RequestRevision)
+	require.NotNil(t, saved.DesignUpdates)
+	require.Len(t, saved.DesignUpdates.Items, 1)
+	assert.Equal(t, genhighbay.DesignUpdateStateKindApplying, saved.DesignUpdates.Items[0].Status.Kind())
+	assert.Equal(t, original, readDesignUpdateDocument(t, cp, card.ChangeID, card.RequestRevision, document))
+	assert.Equal(t, initialReview, fixtureReviewID(t, cp, card.ChangeID, card.RequestRevision),
+		"refusing the unfinished answer keeps the current review")
+
+	require.NoError(t, cp.Close())
+	reopened := pageControlPlane(t, opts)
+	retaken, err := reopened.TakeDesignUpdate(guide, take)
+	require.NoError(t, err)
+	resumed, ok := retaken.Work.AsApplying()
+	require.True(t, ok)
+	assert.Equal(t, taken, resumed)
+	words, err := os.ReadFile(filepath.Join(draftFolder, document))
+	require.NoError(t, err)
+	assert.Equal(t, edited, string(words))
+	op = seedStudioAuthoredRefreshOp(t, reopened, studioOwner, strings.Repeat("3", 32), "finalized",
+		evaluateOptions(true, true), files)
+	finalized, err := reopened.ReviseChange(guide, revision)
+	require.NoError(t, err)
+	finalReview := fixtureReviewID(t, reopened, card.ChangeID, finalized.RequestRevision)
+	require.NotEmpty(t, finalReview)
+	assert.NotEqual(t, initialReview, finalReview, "the finalized Design choices require their own review")
+	_, err = reopened.ReviseChange(guide, revision)
+	assertRefused(t, err, "conflict")
+	saved, err = reopened.GetChange(owner, read)
+	require.NoError(t, err)
+	require.NotNil(t, saved.DesignUpdates)
+	require.Len(t, saved.DesignUpdates.Items, 1)
+	applied, ok := saved.DesignUpdates.Items[0].Status.AsApplied()
+	require.True(t, ok)
+	assert.Equal(t, finalized.RequestRevision, applied.RequestRevision)
+	assert.Equal(t, edited, readDesignUpdateDocument(t, reopened, card.ChangeID, finalized.RequestRevision, document))
+	snapshot, err := reopened.GetStudioSnapshot(owner, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
+	require.NoError(t, err)
+	notice := findAnswerByKey(snapshot.DecisionAnswers, noticeKey)
+	require.NotNil(t, notice)
+	assert.Nil(t, notice.Commitment)
+	confirm := &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: finalized.RequestRevision,
+		Answers: map[string]string{}, Examples: finalized.Examples, WaiveSkeptic: true, WaiveReviewID: &initialReview,
+	}
+	_, err = reopened.ConfirmIntent(owner, confirm)
+	assertRefused(t, err, "conflict")
+	confirm.WaiveReviewID = &finalReview
+	agreed, err := reopened.ConfirmIntent(owner, confirm)
+	require.NoError(t, err)
+	snapshot, err = reopened.GetStudioSnapshot(owner, &genhighbay.GetStudioSnapshotPayload{ChangeID: &agreed.ChangeID})
+	require.NoError(t, err)
+	notice = findAnswerByKey(snapshot.DecisionAnswers, noticeKey)
+	require.NotNil(t, notice)
+	assert.Equal(t, new(noticeCommitment), notice.Commitment)
+}
+
 // TestOwnWordsDecisionTransitionGuards exercises the two applyRevisionStudioTransitions
 // guards on queued own-words answers: (1) a revision whose options are all still
 // exploratory DraftOptions keeps the answer in pending_architect, and (2) an applied

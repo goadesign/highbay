@@ -3368,8 +3368,8 @@ type DesignUpdateAttention struct {
 	Attention DesignUpdateObstacle
 }
 
-// The person cancelled the pending update or withdrew a change request before
-// it produced a revision.
+// The update ended before producing a revision because the person cancelled
+// it, withdrew their request, or declined the proposal it answered.
 type DesignUpdateCancelled struct {
 }
 

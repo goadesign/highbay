@@ -5043,8 +5043,8 @@ async function checkMobileBuildHeader(tab, themes) {
   await evaluate(tab, 'document.querySelector("[data-build-stage=verify]").click()');
 }
 
-// checkDesignCheckOffStage finalizes the answers while no Architect card is on
-// the stage. While Highbay checks the draft, the collapsed row names the
+// checkDesignCheckOffStage adds a question while no Architect card is on the
+// stage. While Highbay checks the draft, the collapsed row names the
 // check's stage, not the waiting Architect, and drops it once the check ends.
 async function checkDesignCheckOffStage(tab, origin, captureDir) {
   const summary = 'document.querySelector(".workspace-activity-panel .activity-panel-line")?.textContent';
@@ -7891,6 +7891,34 @@ async function exerciseAnswerReceipt(tab, viewports, themes) {
   return before;
 }
 
+// checkAppliedReceiptBack follows a separate question after the live
+// proposal checks, then returns to the saved answers without sending a choice.
+async function checkAppliedReceiptBack(tab, receiptAddress, showsApplied, captureDir) {
+  const sent = tab.decisionAnswerRequests;
+  await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle")?.click()');
+  const questions = `Array.from(document.querySelectorAll("#highbay-needs-you-tray a"))`;
+  const historyQuestion = `(${questions}).find(link => new URL(link.href).searchParams.get("decision") === "history_visibility")`;
+  if ((await until(tab, `Boolean(${historyQuestion})`)).timed_out) {
+    throw new Error("answer-receipt: Needs you did not show the new reservation history question");
+  }
+  if (await evaluate(tab, `(${questions}).some(link => ["hold_window", "expiry_notice"]
+    .includes(new URL(link.href).searchParams.get("decision")))`)) {
+    throw new Error("answer-receipt: Needs you reopened an answer that the Architect finalized");
+  }
+  await evaluate(tab, `(${historyQuestion}).click()`);
+  if ((await until(tab, `new URL(location.href).searchParams.get("decision") === "history_visibility" &&
+    document.querySelector(".ui-question-card h2")?.textContent.includes("expired hold in reservation history")`)).timed_out) {
+    throw new Error("answer-receipt: Needs you did not open the exact new question");
+  }
+  if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", "new-question-from-needs-you.png"));
+  await evaluate(tab, "history.back()");
+  if ((await until(tab, `location.href === ${JSON.stringify(receiptAddress)} && ${showsApplied}`)).timed_out ||
+      tab.decisionAnswerRequests !== sent) {
+    throw new Error("answer-receipt: Back must keep the original receipt without sending an answer");
+  }
+  if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", "applied-receipt-after-back.png"));
+}
+
 // Follow repository references from a saved proposal and return to both the
 // nested link and the original paragraph in the same proposal version.
 async function readSavedProposalReferences(tab, inspection, viewports, themes, captureDir) {
@@ -9219,9 +9247,12 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         new URL(link.href).searchParams.get("file") === "docs/design/reservation-holds.md")`;
     const applied = await until(tab, showsApplied);
     if (applied.timed_out) throw new Error("answer-receipt: the exact update did not show its applied design link");
+    // Measure the live proposal, then restore desktop so the receipt's
+    // document link is visible alongside both answered questions.
     const [receipt, details] = await elementAnchors(tab, viewports, themes, ".answer-receipt", ".walk-foot");
     sameAnchors(answerBefore, receipt, "The question");
     sameAnchors(answerDetailsBefore, details, "Design details");
+    await setViewportAndTheme(tab, primaryVP, primaryTheme);
     const activityWasOpen = await evaluate(tab, `Boolean(document.querySelector('#highbay-agents[data-state=open][data-tab=activity]'))`);
     await setQuestionActivity(tab, true);
     const simultaneous = await evaluate(tab, `(() => {
@@ -9249,6 +9280,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       if (visit === "reload") await navigate(tab, originalURL);
       const closedDraft = await until(tab, `${showsApplied} && ${openDraft} !== null && ${dialog} === null`);
       if (closedDraft.timed_out) throw new Error(`answer-receipt: the saved draft must stay closed after ${visit}`);
+      if (visit === "reload") await checkAppliedReceiptBack(tab, originalURL, showsApplied, captureDir);
       await evaluate(tab, `${openDraft}.click()`);
       const draft = await until(tab, `${dialog}?.querySelector("textarea")?.value === ${JSON.stringify(originalWords)} &&
         ${dialog}?.querySelector(".highbay-modal-footer button")?.innerText === "Send as a new answer"`);
