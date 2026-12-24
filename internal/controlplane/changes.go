@@ -256,8 +256,7 @@ func (c *ControlPlane) readProjectChanges(
 		span.SetStatus(codes.Error, "read submitted briefs")
 		return nil, errors.New("list changes: saved briefs could not be read")
 	}
-	// A card is created from its owner's brief. Losing that brief makes the
-	// record unreadable for this list, just like damage to the card itself.
+	// A card whose original brief cannot be read is unreadable for this list.
 	submissions := make(briefSubmissionTimes, len(records)+len(briefs.pending))
 	for _, brief := range briefs.pending {
 		submissions[brief.ChangeID] = brief.SubmittedAt
@@ -267,10 +266,7 @@ func (c *ControlPlane) readProjectChanges(
 			return true
 		}
 		id := record.card.ChangeID
-		brief, found, err := c.cards.loadBrief(id)
-		if err == nil && (!found || brief.Owner != owner) {
-			err = errors.New("the Change Card has no original brief for its owner")
-		}
+		brief, err := c.cards.originalBrief(record)
 		if err != nil {
 			unreadable = append(unreadable, unreadableChangeFile{
 				name:     filepath.Base(c.cards.path(id)),

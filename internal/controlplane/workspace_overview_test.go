@@ -549,6 +549,10 @@ func TestWorkspaceReportsCardWithMissingOriginalBrief(t *testing.T) {
 	assert.Empty(t, list.Changes, "the only card is unreadable, so the list is empty rather than refused")
 	require.Len(t, list.UnreadableChanges, 1)
 	assert.Equal(t, card.ChangeID, derefStr(list.UnreadableChanges[0].ChangeID))
+	status, err := cp.ProjectStatus(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, card.ChangeID, status.ChangeID, "the status still names the saved change")
+	assert.Empty(t, status.Attention, "the workspace cannot open the proposal, so the status asks for no review")
 }
 
 // TestWorkspaceKeepsOpenBuildReplacementProposalsInDesigning verifies that a

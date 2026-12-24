@@ -244,6 +244,7 @@ func saveStatusProposal(t *testing.T, cp *ControlPlane, owner, id string) *genhi
 	var err error
 	card.RequestRevision, err = computeCanonicalRevision(card, owner, "")
 	require.NoError(t, err)
+	saveBriefFixture(t, cp, owner, id, card.Prompt)
 	saveMetadataRecord(t, cp, storedChangeCard{card: card, owner: owner})
 	return card
 }

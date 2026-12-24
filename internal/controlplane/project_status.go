@@ -18,11 +18,14 @@ import (
 )
 
 // projectStatusSelection holds the selected card, its build placement, and
-// the work roles owe at the same read of project state. records are the
-// scanned cards, which tell whether the card holds the active proposal.
+// the work roles owe at the same read of project state. readable are the
+// owner's cards whose original brief can be read, the cards GetWorkspace
+// shows. They are read only when the selected card has a Design update
+// awaiting the owner or a proposal waiting for confirmation, and the status
+// names such a request only for a card among them.
 type projectStatusSelection struct {
 	record   storedChangeCard
-	records  []storedChangeCard
+	readable []storedChangeCard
 	build    *buildFile
 	merged   bool
 	setAside bool
@@ -61,7 +64,7 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 	if record := selected.record; record.card != nil {
 		status.ChangeID = record.card.ChangeID
 		status.ChangeTitle = record.card.Summary
-		if attention := c.projectStatusProposalAttention(ctx, selected); attention != "" {
+		if attention := c.projectStatusCardAttention(ctx, selected); attention != "" {
 			status.Attention = attention
 		}
 	}
@@ -137,7 +140,7 @@ func (c *ControlPlane) projectStatusCard() (projectStatusSelection, error) {
 	if err != nil {
 		return projectStatusSelection{}, err
 	}
-	selected := projectStatusSelection{records: records, work: roleAttentionContext{
+	selected := projectStatusSelection{work: roleAttentionContext{
 		architectOwesWork: architectOwesWork(briefs.pending, ownedRecords),
 	}}
 	if build := state.Current; build != nil {
@@ -174,6 +177,16 @@ func (c *ControlPlane) projectStatusCard() (projectStatusSelection, error) {
 		}
 	}
 	if record := selected.record; record.card != nil {
+		// Only a card that can ask its owner something needs the brief reads.
+		latest := record.latest().card
+		if len(record.designUpdatesAwaitingOwner()) > 0 ||
+			latest.Status == StatusNeedsConfirmation && !record.proposalDeferred() {
+			for _, owned := range ownedRecords {
+				if _, err := c.cards.originalBrief(owned); err == nil {
+					selected.readable = append(selected.readable, owned)
+				}
+			}
+		}
 		revision := record.agreedRevision()
 		selected.setAside = slices.Contains(state.SetAside, buildAgreement{
 			ChangeID: record.card.ChangeID, RequestRevision: revision,
@@ -186,22 +199,31 @@ func (c *ControlPlane) projectStatusCard() (projectStatusSelection, error) {
 	return selected, nil
 }
 
-// projectStatusProposalAttention names what the selected card's proposal asks
-// of the owner, from the proposalRequest that GetWorkspace lists in Needs you
-// and ready proposals. A deferred proposal waits on its Work row and asks
-// nothing, nor does one blocked on the team's work. A failed agreement read is
-// recorded on ctx's span, and questions found before it are still named, as
-// Needs you lists them.
-func (c *ControlPlane) projectStatusProposalAttention(
+// projectStatusCardAttention names what the selected card asks of its owner
+// in Needs you: first a Design update awaiting the owner's decision, then its
+// proposal's questions or agreement from the proposalRequest GetWorkspace
+// lists. A card GetWorkspace cannot show asks nothing. A deferred proposal
+// waits on its Work row and asks nothing, nor does one blocked on the team's
+// work. A failed agreement read is recorded on ctx's span, and questions found
+// before it are still named, as Needs you lists them.
+func (c *ControlPlane) projectStatusCardAttention(
 	ctx context.Context, selected projectStatusSelection,
 ) string {
 	record := selected.record
+	if !slices.ContainsFunc(selected.readable, func(readable storedChangeCard) bool {
+		return readable.card.ChangeID == record.card.ChangeID
+	}) {
+		return ""
+	}
+	if len(record.designUpdatesAwaitingOwner()) > 0 {
+		return "A design update needs your decision."
+	}
 	if record.latest().card.Status != StatusNeedsConfirmation || record.proposalDeferred() {
 		return ""
 	}
 	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
 	storyState, _ := c.storyOpStateAt(record.owner, wsDir, wsDev, wsIno)
-	request, err := c.proposalRequest(ctx, selected.records, storyState, record)
+	request, err := c.proposalRequest(ctx, selected.readable, storyState, record)
 	if err != nil {
 		span := trace.SpanFromContext(ctx)
 		span.RecordError(err)

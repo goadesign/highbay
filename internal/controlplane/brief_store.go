@@ -135,6 +135,18 @@ func (s *cardStore) loadBrief(changeID string) (briefRecord, bool, error) {
 	return s.loadBriefDirectory(briefDirectoryName(changeID))
 }
 
+// originalBrief loads the brief the record's owner submitted to create its
+// card. ListChanges, GetWorkspace and ProjectStatus treat a card whose brief
+// is missing, damaged or saved by another owner as unreadable, like damage
+// to the card itself.
+func (s *cardStore) originalBrief(record storedChangeCard) (briefRecord, error) {
+	brief, found, err := s.loadBrief(record.card.ChangeID)
+	if err == nil && (!found || brief.Owner != record.owner) {
+		err = errors.New("the Change Card has no original brief for its owner")
+	}
+	return brief, err
+}
+
 // loadBriefDirectory verifies both the saved contents and their identifying directory.
 func (s *cardStore) loadBriefDirectory(name string) (briefRecord, bool, error) {
 	data, err := os.ReadFile(filepath.Join(s.dir, briefsDirectory, name, briefManifest))

@@ -448,6 +448,9 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 		QuestionID: decision,
 		Prompt:     "Where should we send a receipt?",
 	}, openedQuestion)
+	status, err := cp.ProjectStatus(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, "A design update needs your decision.", status.Attention, "the status names the reopened Decision Needs you lists")
 
 	const reply = "Also notify the requester's supervisor."
 	answer.RequestRevision = applied.RequestRevision
@@ -462,6 +465,9 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	work, ok = assignment.Work.AsApplying()
 	require.True(t, ok)
 	assert.Equal(t, waiting.UpdateID, work.UpdateID)
+	status, err = cp.ProjectStatus(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, status.Attention, "the resumed update waits on the Architect")
 	acceptedInput, err := os.ReadFile(work.AcceptedInputPath)
 	require.NoError(t, err)
 	assert.Contains(t, string(acceptedInput), reply)
@@ -477,6 +483,18 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	)
 	_, err = cp.ReportDesignUpdateAttention(guide, pause)
 	require.NoError(t, err)
+	postponed, err := cp.DeferProposal(user, &genhighbay.ChangeRevision{
+		ChangeID: agreed.ChangeID, RequestRevision: applied.RequestRevision,
+	})
+	require.NoError(t, err)
+	assert.True(t, slices.ContainsFunc(postponed.Waiting, func(item *genhighbay.WorkspaceAttention) bool {
+		update, ok := item.Request.AsDesignUpdate()
+		return ok && update.UpdateID == waiting.UpdateID
+	}), "Needs you keeps the update while the review is postponed")
+	status, err = cp.ProjectStatus(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, "A design update needs your decision.", status.Attention,
+		"an update that cannot apply asks the owner even while the review is postponed")
 	const newWords = "Use the requester’s account."
 	answer.Answers[0].Answer = genhighbay.NewDecisionChoiceCustomAnswer(newWords)
 	later, err := cp.AnswerDecisions(user, answer)
@@ -509,6 +527,9 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	require.Len(t, saved.DesignUpdates.Items, 4)
 	assert.Equal(t, laterDestination.UpdateID, saved.DesignUpdates.Items[3].UpdateID)
 	assert.Equal(t, genhighbay.DesignUpdateStateKindPending, saved.DesignUpdates.Items[3].Status.Kind())
+	status, err = cp.ProjectStatus(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, status.Attention, "applying and queued updates wait on the Architect")
 }
 
 // TestOwnWordsDecisionHandoffAndStarterBaselineReadiness proves that a blank

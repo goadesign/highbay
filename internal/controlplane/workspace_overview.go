@@ -145,14 +145,11 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 	for _, record := range state.records {
 		card := record.card
 		latest := record.latest().card
-		for _, update := range record.designUpdates {
-			if update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindNeedsAttention {
-				continue
-			}
+		for _, updateID := range record.designUpdatesAwaitingOwner() {
 			overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 				Request: genhighbay.NewWorkspaceRequestDesignUpdate(&genhighbay.WorkspaceDesignUpdate{
 					ChangeID: card.ChangeID, RequestRevision: latest.RequestRevision,
-					Summary: latest.Summary, UpdateID: update.Item.UpdateID,
+					Summary: latest.Summary, UpdateID: updateID,
 				}),
 			})
 		}
@@ -304,6 +301,21 @@ func (state *projectChanges) workspacePassingBuild() *genhighbay.BuildPassed {
 	return passed
 }
 
+// designUpdatesAwaitingOwner lists the IDs of the card's Design updates that
+// stopped for the owner's decision: a conflict, a reopened Decision, or an
+// edit the Architect cannot apply. Needs you lists each one, even while the
+// proposal's review is postponed, and ProjectStatus names them before the
+// proposal. A pending or applying update waits on the Architect instead.
+func (r storedChangeCard) designUpdatesAwaitingOwner() []string {
+	var ids []string
+	for _, update := range r.designUpdates {
+		if update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindNeedsAttention {
+			ids = append(ids, update.Item.UpdateID)
+		}
+	}
+	return ids
+}
+
 // appendProposalRequests records the proposal's answerable questions in Needs
 // you or, when deferred, on the Work row. It invites review when agreement
 // checks allow it.
@@ -344,11 +356,12 @@ func (c *ControlPlane) appendProposalRequests(
 
 // proposalRequest derives what record's latest revision, a proposal waiting
 // for confirmation, asks of its owner now. GetWorkspace lists the result in
-// Needs you and ready proposals, and ProjectStatus names it, so the two never
-// disagree. records are the scanned cards and storyState is the owner's
-// current Story evaluation state, which only the owner's active proposal
-// reads. When an agreement read fails, the questions found before it come
-// back with the error. The caller must not hold c.mu.
+// Needs you and ready proposals, and ProjectStatus names it. records are the
+// owner's cards whose original brief can be read, the cards GetWorkspace
+// shows, and storyState is the owner's current Story evaluation state, which
+// only the owner's active proposal among them reads. When an agreement read
+// fails, the questions found before it come back with the error. The caller
+// must not hold c.mu.
 func (c *ControlPlane) proposalRequest(
 	ctx context.Context, records []storedChangeCard, storyState string, record storedChangeCard,
 ) (proposalRequest, error) {
