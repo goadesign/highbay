@@ -1,14 +1,12 @@
 // Shared route, build-target, stage, draft-storage, and scroll-boundary rules for /views.
-import type { QuestionDraft } from "./ui";
-import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
+import { saveStoredValue, storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
 import type { CorrectionTarget, CorrectionVersion, DiscoverCorrectionTarget } from "./domain/corrections";
 import type { SubjectReadError } from "./domain/subject-read";
 import { changeRevisionKey, isProposalOverview, workspaceURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import { retryableRead, type Failure } from "./transport";
-import { isAcceptedDecisionAnswer, isAnswerChangeConflict, isDecisionSubmission } from "./types";
 import type {
-  AcceptedDecisionAnswer, AnswerChangeConflict, BuildAgreement, BuildVerificationList, ChangeBuild, ChangeCard, ChangeRevision, DecisionSubmission, DesignUpdate,
+  BuildAgreement, BuildVerificationList, ChangeBuild, ChangeCard, ChangeRevision, DecisionSubmission, DesignUpdate,
   OperationName, Operations, ProposedRevision, StudioSnapshot, SubmittedBrief, TeamSnapshot,
   TestFindings, VerificationReviewResult, WorkspaceOverview,
 } from "./types";
@@ -205,144 +203,6 @@ export function reviewableUpdateAnswers(
   return new Set(Array.from(savedUpdateAnswers(update), ({ decision_key }) => decision_key).filter((key) => keys.has(key)));
 }
 
-// proposalDecisionStorageKey ties unfinished answers to one exact change,
-// revision, decision, and the addressed update when changing a saved answer.
-export function proposalDecisionStorageKey(
-  draftScope: string,
-  changeID: string,
-  revision: string | undefined,
-  decisionKey: string,
-  updateID?: string,
-): string {
-  const parts = [changeID, revision, decisionKey];
-  if (updateID !== undefined) parts.push(updateID);
-  return draftKey(draftScope, "proposal-answer:") + JSON.stringify(parts);
-}
-
-// proposalAnswerKey ties unfinished answers to the exact question the person saw.
-export function proposalAnswerKey(draftScope: string, address: WorkspaceAddress): string | null {
-  if (address.kind !== "change" || address.proposal?.decision === undefined) return null;
-  return proposalDecisionStorageKey(draftScope, address.id, address.proposal.revision, address.proposal.decision);
-}
-
-// readProposalRevisionDrafts scans stored unfinished answers for (changeID, revision)
-// so inline DecisionStepper drafts survive background revisions and reload recovery.
-export function readProposalRevisionDrafts(
-  draftScope: string,
-  changeID: string,
-  revision: string | undefined,
-  updateID?: string,
-): ProposalAnswerDraft[] {
-  return revision === undefined ? [] : readProposalDrafts(draftScope, changeID, revision)
-    .filter((draft) => draft.updateID === undefined || draft.updateID === updateID);
-}
-
-// ProposalAnswerDraft keeps the question a person was answering with the draft's storage identity.
-export interface ProposalAnswerDraft extends StoredProposalAnswer {
-  key: string;
-  revision: string;
-  decisionKey: string;
-  updateID?: string;
-}
-
-// StoredProposalAnswer retains the exact value the reader was shown or saved.
-export interface StoredProposalAnswer extends QuestionDraft {
-  question?: string;
-  stored?: string;
-  // The attempted submission and its comparison survive a refresh.
-  attempt?: DecisionSubmission;
-  previous?: AcceptedDecisionAnswer;
-  conflict?: AnswerChangeConflict;
-  // earlier stays with an in-memory edit until it can replace the earlier draft.
-  earlier?: SubmittedAnswerDraft;
-}
-
-// SubmittedAnswerDraft identifies the value before the person acted on it.
-export type SubmittedAnswerDraft = Pick<ProposalAnswerDraft, "key" | "stored">;
-
-// saveProposalAnswer updates the draft the person saw. If another tab has
-// saved a different value, the new words stay in this editor. Moving an
-// earlier draft requires a free destination and a successful write.
-export function saveProposalAnswer(
-  { key, stored: shown }: SubmittedAnswerDraft,
-  answer: QuestionDraft & Pick<StoredProposalAnswer, "attempt" | "previous" | "conflict">,
-  question?: string, earlier?: SubmittedAnswerDraft,
-): StoredProposalAnswer {
-  const { choice, words, attempt, previous, conflict } = answer;
-  const draft = { choice, words, question, attempt, previous, conflict };
-  if (words === "" && attempt === undefined) {
-    if (earlier === undefined) clearProposalAnswer({ key, stored: shown });
-    else clearProposalAnswer(earlier);
-    return draft;
-  }
-  const current = storedValue(key);
-  if (current !== (shown ?? null) || (earlier !== undefined && current !== null)) {
-    return { ...draft, earlier };
-  }
-  const stored = JSON.stringify(draft);
-  if (!saveStoredValue(key, stored)) {
-    return { ...draft, earlier };
-  }
-  if (earlier !== undefined) clearProposalAnswer(earlier);
-  return { ...draft, stored };
-}
-
-// hasProposalAnswerDraft includes an attempted option as well as typed words.
-export function hasProposalAnswerDraft(draft: StoredProposalAnswer): boolean {
-  return draft.choice !== "" || draft.words !== "" || draft.attempt !== undefined;
-}
-
-// clearProposalAnswer clears the acted-on value if it still matches the editor.
-export function clearProposalAnswer({ key, stored }: SubmittedAnswerDraft) {
-  if (stored !== undefined && storedValue(key) === stored) saveStoredValue(key, null);
-}
-
-// readProposalDrafts verifies cached question addresses before exposing their words.
-export function readProposalDrafts(draftScope: string, changeID: string, revision?: string): ProposalAnswerDraft[] {
-  const scope = revision === undefined ? [changeID] : [changeID, revision];
-  const answers = draftKey(draftScope, "proposal-answer:");
-  const prefix = answers + JSON.stringify(scope).slice(0, -1) + ",";
-  const found: ProposalAnswerDraft[] = [];
-  try {
-    const storage = window.localStorage;
-    for (let i = 0; i < storage.length; i++) {
-      const key = storage.key(i);
-      if (key === null || !key.startsWith(prefix)) continue;
-      const parts: unknown = JSON.parse(key.slice(answers.length));
-      if (!Array.isArray(parts) || (parts.length !== 3 && parts.length !== 4) ||
-        typeof parts[1] !== "string" || typeof parts[2] !== "string" ||
-        (parts.length === 4 && typeof parts[3] !== "string")) continue;
-      const draft = readProposalAnswer(key);
-      if (hasProposalAnswerDraft(draft)) {
-        found.push({
-          ...draft, key, revision: parts[1], decisionKey: parts[2],
-          updateID: typeof parts[3] === "string" ? parts[3] : undefined,
-        });
-      }
-    }
-  } catch {
-    // Storage access is optional.
-  }
-  return found;
-}
-
-// hasUnsentProposalDraft reports whether the focused question or any inline
-// stepper question on the viewed proposal revision holds an unsaved draft.
-export function hasUnsentProposalDraft(
-  draftScope: string,
-  address: WorkspaceAddress,
-  inMemoryDraft: { key: string; value: StoredProposalAnswer } | null,
-): boolean {
-  const key = proposalAnswerKey(draftScope, address);
-  if (key !== null) {
-    const draft = inMemoryDraft?.key === key ? inMemoryDraft.value : readProposalAnswer(key);
-    if (hasProposalAnswerDraft(draft)) return true;
-  }
-  return address.kind === "change" && address.proposal !== undefined &&
-    readProposalRevisionDrafts(draftScope, address.id, address.proposal.revision,
-      address.proposal.receipt?.kind === "update" ? address.proposal.receipt.updateID : undefined).length > 0;
-}
-
 // reviseAnswersMessage asks the Architect to implement the person's answer to
 // a Change Card question. The answers carry the exact answer the server
 // records and quotes. Only words the person typed become the message text,
@@ -375,37 +235,6 @@ export function confirmationFor(
     answers: revision.draft_answers ?? {},
     examples: revision.examples,
   };
-}
-
-// readProposalAnswer validates the browser's saved draft before using it in the question.
-export function readProposalAnswer(key: string | null): StoredProposalAnswer {
-  const stored = key === null ? null : storedValue(key);
-  if (stored !== null) {
-    try {
-      const draft: unknown = JSON.parse(stored);
-      if (
-        draft !== null &&
-        typeof draft === "object" &&
-        "choice" in draft &&
-        "words" in draft &&
-        typeof draft.choice === "string" &&
-        typeof draft.words === "string"
-      ) {
-        return {
-          choice: draft.choice, words: draft.words,
-          question: "question" in draft && typeof draft.question === "string" ? draft.question : undefined,
-          attempt: "attempt" in draft && isDecisionSubmission(draft.attempt) ? draft.attempt : undefined,
-          previous: "previous" in draft && isAcceptedDecisionAnswer(draft.previous) ? draft.previous : undefined,
-          conflict: "conflict" in draft && isAnswerChangeConflict(draft.conflict) && draft.conflict.name === "answer_changed"
-            ? draft.conflict : undefined,
-          stored,
-        };
-      }
-    } catch {
-      // An incomplete browser draft cannot supply an answer.
-    }
-  }
-  return { choice: "", words: "", stored: stored ?? undefined };
 }
 
 // verdictAt selects the exact waiting run and agreement without displacing a newer proposal.

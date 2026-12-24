@@ -204,7 +204,10 @@ The team of coding agents that builds it runs on two more:
   starts the agent's next turn depends on its coding client.
 - **[Herdr Core](https://herdr.dev/core/)** owns interactive terminals. The
   server asks its `hc` API to start an agent, and the browser connects through
-  Highbay to see and interact with its terminal.
+  Highbay to see and interact with its terminal. The server starts, shows,
+  labels, opens, and ends only terminals on its own machine. Terminals on
+  machines added with `hc machine add` are left alone, even when they carry
+  the project's labels.
 
 ---
 
@@ -1539,6 +1542,16 @@ recovery finishes. An unrelated process that inherits a copy during startup
 cannot extend that lock after ownership ends. If the server stops first,
 the helper holds its copy while it stops the Go commands and finishes the
 saved output. It removes scratch after confirming the processes stopped.
+If that removal fails once the check's result is ready, the helper sends the
+result with the failure. After the helper exits, the server's recovery removes
+the files the helper left only once it verifies that the folder at the recorded
+name is still the one the operation's receipt records and that its owner record
+names the operation. A folder that lost its owner record is removed only while
+it is empty: recovery never removes files from it or writes an owner record
+into it. When that removal succeeds, the result stands and the failure goes on
+the trace. When the recovery finds no receipt or no folder at the recorded
+name, cannot verify the folder, or cannot remove it, the check reports the
+failure instead of its result.
 For the design dependency check, the helper marks the operation directory
 before Go starts and unlinks that marker first when it cleans up. A restarted
 server that finds the directory unlocked with its marker cannot confirm that

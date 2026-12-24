@@ -114,7 +114,8 @@ func TestAModuleOnlyAtTheLayoutsPathGetsNoProgram(t *testing.T) {
 		module[p] = string(b)
 	}
 	dir := t.TempDir()
-	require.NoError(t, stageSnapshot(dir, testmodule.Tidy(t, module)))
+	require.NoError(t, stageSnapshot(dir, module))
+	resolveGeneratedFixturePackages(t, dir, GoEnv(), "./...")
 	build := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-buildvcs=false", "-mod=readonly", "./...")
 	build.Dir = dir
 	build.Env = append(os.Environ(), "CGO_ENABLED=0", "GOWORK=off", "GOTOOLCHAIN=local")

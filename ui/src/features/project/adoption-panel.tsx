@@ -706,10 +706,9 @@ interface LogReturn {
   test?: TestEvidencePosition;
 }
 
-// BaselineOutputPane displays bounded pages of captured baseline check
-// output in a detail pane docked beside the Work column (which slides by
-// transform, never resized; see detail-pane.css). Expand widens the pane to
-// the full sheet place for long logs; Collapse returns it to the side.
+// BaselineOutputPane lets the owner read the saved test results, output and
+// checked source beside Work. Expand opens the full-width sheet for longer
+// evidence and Collapse returns the reader to the side.
 export function BaselineOutputPane({
   output, opener, baselineEvidence, disabled, onClose, onLoadMore, onLoadFailures, onOpenFailure, onReadFullOutput,
   onReturnToResults, onReadSource,

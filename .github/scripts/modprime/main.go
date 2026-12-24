@@ -13,9 +13,20 @@ import (
 	"github.com/goadesign/highbay/internal/testmodule"
 )
 
-// main primes the active toolchain's module cache and exits non-zero on error.
+// main prepares the full compiler archive or just the modules for one root
+// test profile.
 func main() {
-	if err := testmodule.PrimeCache(); err != nil {
+	var err error
+	switch {
+	case len(os.Args) == 1:
+		err = testmodule.PrimeCache()
+	case len(os.Args) == 3 && os.Args[1] == "root":
+		err = testmodule.PrimeRootTestModules(os.Args[2])
+	default:
+		fmt.Fprintln(os.Stderr, "usage: modprime [root declared|controlplane|project]")
+		os.Exit(2)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "modprime:", err)
 		os.Exit(1)
 	}

@@ -62,15 +62,13 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 	}
 	const metricsPath = "services/alerts/clients/metrics/client.go"
 	authored := maps.Clone(fixture.design)
-	authored[metricsPath] = fixture.metricsClient
-	module := testmodule.ModuleSeed(t, "example.com/design", "", authored)
+	module := testmodule.Module(t, "example.com/design", "", authored)
 	if fixture.poolDesign != "" {
-		const story = "github.com/goadesign/highbay/story"
-		module["go.mod"] += "\nrequire " + story + " " + testmodule.HighbayVersion(t, story) + "\n"
+		pool := testmodule.FixtureManifests(t, "../../cmd/highbay/testdata/studio-gen")
+		pool = testmodule.Replace(t, pool, "go.mod", "module example.com/incidents\n", "module example.com/design\n")
+		maps.Copy(module, pool)
 		module["design/pool.go"] = fixture.poolDesign
 	}
-	module = testmodule.Tidy(t, module)
-	delete(module, metricsPath)
 	manifests := map[string]string{"go.mod": module["go.mod"], "go.sum": module["go.sum"]}
 	delete(module, "go.mod")
 	delete(module, "go.sum")
@@ -103,11 +101,12 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 		"acceptance/hooks.go": fixture.hooks,
 	}))
 	binary := filepath.Join(dir, "evaluator")
-	tidyEnv := append(GoEnv(), "GOWORK=off", "GOCACHE="+testmodule.CompilerCache(t))
+	fixtureEnv := append(GoEnv(), "GOCACHE="+testmodule.CompilerCache(t))
+	buildEnv := append(slices.Clone(fixtureEnv), "GOPROXY=off")
 	build := exec.CommandContext(t.Context(), "go", "build", "-mod=readonly", "-o", binary, "./gen/cmd/design-evals")
 	build.Dir = dir
-	build.Env = append(slices.Clone(tidyEnv), "GOPROXY=off")
-	tidyC4Fixture(t, dir, tidyEnv)
+	build.Env = buildEnv
+	resolveGeneratedFixturePackages(t, dir, fixtureEnv, "./gen/cmd/design-evals")
 	out, err := build.CombinedOutput()
 	require.NoError(t, err, "%s", out)
 	describe := exec.CommandContext(t.Context(), binary, "--describe")
@@ -137,7 +136,8 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 	t.Cleanup(func() { assert.NoError(t, project.Close()) })
 	_, err = genpublish.Publish(t.Context(), project, candidateCode)
 	require.NoError(t, err)
-	tidyC4Fixture(t, stagedSystem, tidyEnv)
+	resolveGeneratedFixturePackages(t, stagedSystem, fixtureEnv,
+		"./services/intake/cmd/intake", "./services/alerts/cmd/alerts")
 	// Compile the shared dependency graph once for both commands.
 	candidateBuild := exec.CommandContext(t.Context(), "go", "build", "-mod=readonly", "-o", dir,
 		"./services/intake/cmd/intake", "./services/alerts/cmd/alerts")
@@ -165,14 +165,18 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 	})
 }
 
-// tidyC4Fixture prepares only the private test module. Builds thereafter use
-// the same manifest restrictions as verification of a candidate.
-func tidyC4Fixture(t *testing.T, dir string, env []string) {
+// resolveGeneratedFixturePackages records dependencies of the staged packages
+// with the test runner's download settings. Baseline supplies the declared
+// archives and disables downloads before running tests. The subsequent build
+// uses readonly module mode.
+func resolveGeneratedFixturePackages(t *testing.T, dir string, env []string, packages ...string) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "go", "mod", "tidy")
+	args := append([]string{"list", "-mod=mod", "-deps", "-test"}, packages...)
+	cmd := exec.CommandContext(t.Context(), "go", args...)
 	cmd.Dir, cmd.Env = dir, env
-	out, err := cmd.CombinedOutput()
-	require.NoError(t, err, "%s", out)
+	var diagnostics bytes.Buffer
+	cmd.Stderr = &diagnostics
+	require.NoError(t, cmd.Run(), "%s", diagnostics.String())
 }
 
 // assertGeneratedC4Live waits for the ready line from the real evaluator,

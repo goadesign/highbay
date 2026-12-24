@@ -19,6 +19,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/repoclass"
 )
 
@@ -734,6 +735,45 @@ func TestDependencyCheckReadsOnlyTheVerifiedRepository(t *testing.T) {
 	err := s.cp.openCheckedRepository(op, replaced, s.target)
 	require.NoError(t, op.closeLive())
 	assert.ErrorIs(t, err, ErrWorkspaceReplaced)
+}
+
+// TestDependencyCheckResultStandsOnceItsFilesAreRecovered runs the
+// dependency check through the check helper when the helper cannot remove
+// the check's files after its result is ready. The helper sends the result
+// with that failure, the project server's recovery removes the folder it
+// verifies, and the result stands.
+func TestDependencyCheckResultStandsOnceItsFilesAreRecovered(t *testing.T) {
+	checkGo, bin := newFakeEvaluatorGo(t)
+	start := checkGo.checkHelper(t)
+	s := newSavedDependencyCheck(t, func() *exec.Cmd {
+		cmd := start()
+		cmd.Env = append(cmd.Env, checkHelperScratchFaultEnv+"="+checkScratchFaultFilesLeft)
+		return cmd
+	})
+	// The check claims a short temporary folder only where the host has one
+	// on the data volume; without it there is no folder for recovery to find.
+	probe := &checkOperation{id: newOperationID()}
+	probe.dir = filepath.Join(s.cp.checkWorkDir, probe.id)
+	require.NoError(t, os.MkdirAll(s.cp.checkWorkDir, 0o700))
+	lock, err := lockNewOperationDir(probe.dir)
+	require.NoError(t, err)
+	require.NoError(t, probe.prepareScratch(lock, ""))
+	claimed := probe.scratchDir != ""
+	require.NoError(t, discardUnstartedCheck(lock))
+	if !claimed {
+		t.Skip("the test host has no short executable directory on the data volume")
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	outcome, unconfirmed, err := s.cp.runModuleFloorsHelper(t.Context(), s.insp, s.pending)
+	require.NoError(t, err)
+	assert.False(t, unconfirmed)
+	require.NotNil(t, outcome)
+	assert.Equal(t, "unresolved", outcome.State, "the controlled Go cannot list the module graph")
+	parent, err := abspath.Eval(tempLinkRoot)
+	require.NoError(t, err)
+	assert.NoDirExists(t, filepath.Join(parent, checkScratchLeaf(s.pending.OpID)), "recovery removed the recorded folder")
+	assert.NoFileExists(t, filepath.Join(s.dir, checkScratchFile))
 }
 
 // newSavedDependencyCheck starts a project server with helper as its check

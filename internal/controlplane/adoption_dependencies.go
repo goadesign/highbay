@@ -675,7 +675,10 @@ func (op *checkOperation) checkModuleFloors(ctx context.Context, commit string) 
 	if cause := context.Cause(ctx); cause != nil {
 		return nil, op.finish(errors.Join(fmt.Errorf("the dependency check stopped before it finished: %w", cause), closeErr))
 	}
-	if err := op.finish(closeErr); err != nil {
+	if closeErr != nil {
+		return nil, op.finish(closeErr)
+	}
+	if err := op.complete(); err != nil {
 		return nil, err
 	}
 	switch {

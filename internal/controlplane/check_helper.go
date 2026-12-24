@@ -42,7 +42,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
-	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/importguard"
 )
 
@@ -133,6 +132,11 @@ type (
 		ModuleFloors *moduleFloorsOutcome `json:"module_floors,omitempty"`
 		// Error is the operation's caller-facing error.
 		Error *checkHelperError `json:"error,omitempty"`
+		// CleanupError says why the helper could not remove the operation's
+		// files after its result was ready. It accompanies a result, never
+		// an error, and leaves that result as it is: serve keeps it once its
+		// own recovery has removed the files.
+		CleanupError string `json:"cleanup_error,omitempty"`
 	}
 
 	// checkHelperError is a caller-facing error carried from the helper to
@@ -253,7 +257,9 @@ func RunCheckHelper(
 		// The operation's end stopped the read only if the resolver's error
 		// carries the cause it ended with; a genuine failure never does.
 		canceled := errors.Is(err, context.Cause(prepare))
-		cleanupErr := errors.Join(op.closeLive(), removeOperationScratch(dir))
+		closeErr := op.closeLive()
+		_, scratchErr := removeOperationScratch(dir)
+		cleanupErr := errors.Join(closeErr, scratchErr)
 		if canceled {
 			err = errors.Join(
 				fmt.Errorf("check was canceled while reading the local Go settings: %w", context.Cause(prepare)),
@@ -284,6 +290,14 @@ func RunCheckHelper(
 	// evidence while the helper traces the error that ended it.
 	if err != nil && result.Baseline == nil && (result.Repair == nil || result.Repair.State != "interrupted") {
 		result = checkHelperResult{Error: newCheckHelperError(err)}
+	}
+	// A ready result whose files remain goes to serve with that failure,
+	// which serve's recovery decides.
+	if op.cleanupErr != nil {
+		span.RecordError(fmt.Errorf("remove the check's files: %w", op.cleanupErr))
+		if result.Error == nil {
+			result.CleanupError = op.cleanupErr.Error()
+		}
 	}
 	if cause := context.Cause(ctx); cause != nil {
 		span.AddEvent("operation_canceled", trace.WithAttributes(attribute.String("highbay.check.reason", cause.Error())))
@@ -335,7 +349,8 @@ func releaseCheckLock(lock *os.File) error {
 // discardUnstartedCheck removes staged files before releasing a lock that
 // was never handed to a running helper.
 func discardUnstartedCheck(lock *os.File) error {
-	return errors.Join(removeOperationScratch(lock), releaseCheckLock(lock))
+	_, err := removeOperationScratch(lock)
+	return errors.Join(err, releaseCheckLock(lock))
 }
 
 // dupDirectory returns a close-on-exec duplicate of the held directory fd,
@@ -443,6 +458,10 @@ func decodeCheckHelperResult(raw []byte, tool string) (checkHelperResult, error)
 	if r.OriginalTestProof != nil && r.Repair == nil {
 		return checkHelperResult{}, errors.New("a shared original test proof requires a candidate repair result")
 	}
+	if r.CleanupError != "" && (r.Error != nil ||
+		r.Check == nil && r.Baseline == nil && r.Repair == nil && r.Update == nil && r.ModuleFloors == nil) {
+		return checkHelperResult{}, errors.New("the check helper reported a cleanup failure without a result")
+	}
 	if r.Baseline != nil {
 		validState := false
 		switch r.Baseline.State {
@@ -509,44 +528,6 @@ func newCheckHelperError(err error) *checkHelperError {
 		e.Name, e.Timeout, e.Temporary, e.Fault = serviceErr.Name, serviceErr.Timeout, serviceErr.Temporary, serviceErr.Fault
 	}
 	return e
-}
-
-// stageModuleManifest copies the root and replacement manifests into dstDir
-// so the dependency download uses a writable module without source code.
-func stageModuleManifest(ctx context.Context, srcDir, dstDir string) (retErr error) {
-	root, err := os.OpenRoot(srcDir)
-	if err != nil {
-		return err
-	}
-	defer func() { retErr = errors.Join(retErr, root.Close()) }()
-	if err := os.MkdirAll(dstDir, 0o700); err != nil {
-		return fmt.Errorf("create manifest staging directory: %w", err)
-	}
-	var goMod string
-	for _, name := range []string{"go.mod", "go.sum"} {
-		src := filepath.Join(srcDir, name)
-		info, err := os.Lstat(src)
-		if errors.Is(err, os.ErrNotExist) && name == "go.sum" {
-			continue
-		}
-		if err != nil {
-			return fmt.Errorf("stat %s for dependency download: %w", name, err)
-		}
-		if !info.Mode().IsRegular() {
-			return fmt.Errorf("%s is not a regular file", name)
-		}
-		raw, err := os.ReadFile(src)
-		if err != nil {
-			return fmt.Errorf("read %s for dependency download: %w", name, err)
-		}
-		if err := os.WriteFile(filepath.Join(dstDir, name), raw, 0o600); err != nil {
-			return fmt.Errorf("stage %s for dependency download: %w", name, err)
-		}
-		if name == "go.mod" {
-			goMod = string(raw)
-		}
-	}
-	return designeval.StageContractPackageInputs(ctx, dstDir, nil, map[string]string{"go.mod": goMod}, designeval.SourceFromRoot(root))
 }
 
 // runCheckHelper runs tool for the open build's builder copy. The workspace
@@ -865,7 +846,7 @@ func (c *ControlPlane) startCheckHelper(
 	// the server's staged source. Recover this operation alone when idle.
 	// A folder still in use tells the caller the operation's Go commands
 	// may be running: the helper kept their files or ended without saying.
-	inUse, recoveryErr := recoverHeldCheck(lock)
+	inUse, recovered, recoveryErr := recoverHeldCheck(lock)
 	op.keepScratch = inUse
 	closeErr = errors.Join(closeErr, releaseCheckLock(lock))
 	result, err := decodeCheckHelperResult(stdout.Bytes(), spec.Tool)
@@ -901,6 +882,16 @@ func (c *ControlPlane) startCheckHelper(
 	}
 	if recoveryErr != nil {
 		return checkHelperResult{}, fmt.Errorf("recover check %s after the helper exited: %w", spec.OpID, recoveryErr)
+	}
+	// A helper whose result was ready but whose files remained left them to
+	// the recovery above. Its result stands only if that recovery removed
+	// them; otherwise the files the helper could not remove are still there.
+	if result.CleanupError != "" {
+		cleanupErr := fmt.Errorf("check %s could not remove its files: %s", spec.OpID, result.CleanupError)
+		if !recovered {
+			return checkHelperResult{}, cleanupErr
+		}
+		trace.SpanFromContext(ctx).RecordError(cleanupErr)
 	}
 	return result, nil
 }
@@ -943,30 +934,4 @@ func (e *checkHelperError) err() error {
 		return errors.New(e.Message)
 	}
 	return goa.NewServiceError(errors.New(e.Message), e.Name, e.Timeout, e.Temporary, e.Fault)
-}
-
-// downloadModuleManifest prepares dependency inputs without loading Go source,
-// so a broken test can still reach the test runner and report a build failure.
-func (op *checkOperation) downloadModuleManifest(
-	ctx context.Context, mod string,
-) (moduleOutcome, bool, error) {
-	work, err := op.stageCheckModuleManifest(ctx, mod)
-	if err != nil {
-		return moduleOutcome{}, false, err
-	}
-	return op.runGoAt(ctx, mod, "download", work, "mod", "download")
-}
-
-// stageCheckModuleManifest writes the manifests a Go download can update
-// without changing the sealed source the offline checks use.
-func (op *checkOperation) stageCheckModuleManifest(ctx context.Context, mod string) (string, error) {
-	work, err := os.MkdirTemp(op.workPath("."), "manifest-")
-	if err != nil {
-		return "", err
-	}
-	src := filepath.Join(op.workPath("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
-	if err := stageModuleManifest(ctx, src, work); err != nil {
-		return "", err
-	}
-	return work, nil
 }

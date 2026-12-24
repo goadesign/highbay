@@ -383,6 +383,14 @@ func TestStartAgentsReplacesWhatIsLeftOfARole(t *testing.T) {
 	fakes.core.add(hc.Terminal{
 		Address: "attached", State: hc.StateLive, Labels: labels("test_writer", false), Foreground: &hc.Foreground{Argv: []string{"-zsh"}},
 	})
+	// A copy of the project on a machine this core added labels its own
+	// terminals the same way.
+	fakes.core.add(hc.Terminal{
+		Address: "studio/t1", State: hc.StateLive, Labels: labels("builder", true), Foreground: &hc.Foreground{Argv: []string{"-zsh"}},
+	})
+	fakes.core.add(hc.Terminal{
+		Address: "studio/t2", State: hc.StateLive, Labels: labels("test_writer", false), Foreground: &hc.Foreground{Argv: []string{"-zsh"}},
+	})
 
 	_, err := server.StartAgents(userContext(server.state), nil)
 	require.NoError(t, err)
@@ -392,6 +400,9 @@ func TestStartAgentsReplacesWhatIsLeftOfARole(t *testing.T) {
 	require.True(t, found, "a terminal the user attached keeps running")
 	assert.Equal(t, hc.StateLive, attached.State)
 	assert.Empty(t, attached.Labels, "it no longer stands for the role")
+	remote, found := fakes.core.record("studio/t2")
+	require.True(t, found)
+	assert.Equal(t, labels("test_writer", false), remote.Labels, "another machine's terminal keeps its labels")
 	assert.Len(t, fakes.core.runs, 2)
 }
 
@@ -687,6 +698,17 @@ func TestAttachGuide(t *testing.T) {
 				return []hc.Terminal{{Address: "t3", State: hc.StateLive, PID: 400, Cwd: directory, Foreground: &hc.Foreground{PID: 401, Cwd: directory}}}
 			},
 			payload: genproject.AttachGuidePayload{ProgramID: attachingProgram, AncestorPids: []int{402, 401}},
+			labeled: "t3",
+		},
+		{
+			name: "a terminal on another machine has the session's process ID too",
+			terminals: func(directory string) []hc.Terminal {
+				return []hc.Terminal{
+					{Address: "t3", State: hc.StateLive, PID: 400, Cwd: directory},
+					{Address: "studio/t3", State: hc.StateLive, PID: 400, Cwd: directory},
+				}
+			},
+			payload: genproject.AttachGuidePayload{ProgramID: attachingProgram, AncestorPids: []int{402, 401, 400}},
 			labeled: "t3",
 		},
 		{
@@ -998,6 +1020,36 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	server.reconcileObservedManagedTerminals(t.Context(), fakes.core, snapshot, record.ID)
 	assert.Empty(t, server.state.Record.Agents[handle].Terminal,
 		"a live terminal that no longer belongs to the managed guide loses its saved address")
+
+	// An attach could save a terminal on a machine this core added. That
+	// address binds nothing here, and its absence proves no end.
+	require.NoError(t, server.state.bindAgentSession(handle, "studio/t3"))
+	_, roles := server.currentTeam()
+	guide, found := guideRole(roles)
+	require.True(t, found)
+	assert.False(t, guide.HasManagedBinding, "a terminal on another machine is not this server's")
+	server.reconcileObservedManagedTerminals(t.Context(), fakes.core, snapshot, record.ID)
+	_, roles = server.currentTeam()
+	guide, found = guideRole(roles)
+	require.True(t, found)
+	assert.False(t, guide.ManagedStopped, "nothing on this machine ended")
+
+	// While herdr-core cannot be reached, only a binding on this machine
+	// keeps a session outside Herdr from attaching as the Architect.
+	fakes.core.mu.Lock()
+	fakes.core.dialErr = errors.New("hc is not installed")
+	fakes.core.mu.Unlock()
+	fakes.core.drop()
+	outside := &genproject.AttachGuidePayload{ProgramID: attachingProgram, Client: new("codex")}
+	_, err = server.AttachGuide(teamContext(server.state), outside)
+	require.NoError(t, err, "a terminal on another machine does not block the attach")
+	assert.Empty(t, server.state.Record.Agents[handle].Terminal, "the attach replaces its address")
+	require.NoError(t, server.state.bindAgentSession(handle, "t8"))
+	_, err = server.AttachGuide(teamContext(server.state), outside)
+	var unavailable *genproject.TeamUnavailable
+	require.ErrorAs(t, err, &unavailable, "a binding on this machine survives a failed Core inspection")
+	assert.Equal(t, "hc", unavailable.Cause)
+	assert.Equal(t, "t8", server.state.Record.Agents[handle].Terminal)
 
 	// The discoverable record still stores only the managed guide binding.
 	assert.NoError(t, validateAgent(handle, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "t-12"}))

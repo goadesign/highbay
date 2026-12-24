@@ -262,7 +262,7 @@ interface QuestionCardProps {
     submit: () => void;
   };
   draft: QuestionDraft;
-  draftSaveFailed: boolean;
+  draftSaveNotice?: string;
   disabled: boolean;
   impactSummary?: React.ReactNode;
   onDraft: (draft: QuestionDraft) => void;
@@ -281,7 +281,7 @@ export interface QuestionDraft {
 // A card that posts its answers says so before its options.
 export function QuestionCard({
   question, explanation, progress, headerAction, options, answer, answerNotice, submissionNotice, channelNotify, answerField, edit,
-  draft, draftSaveFailed, disabled,
+  draft, draftSaveNotice, disabled,
   impactSummary, onDraft, onAnswer, onSkip, onBack,
 }: QuestionCardProps) {
   const id = useId();
@@ -361,10 +361,13 @@ export function QuestionCard({
         {impactSummary}
         <div className="ui-question-foot">
           <Textarea ref={answerField} aria-label="Your answer" placeholder="Answer in your own words" rows={1}
-            aria-describedby={[audienceID, draftSaveFailed ? `${id}-save-warning` : undefined]
+            aria-describedby={[audienceID, draftSaveNotice === undefined ? undefined : `${id}-save-warning`]
               .filter((value) => value !== undefined).join(" ") || undefined}
             value={draft.words} readOnly={disabled}
-            onChange={(event) => onDraft({ choice: "custom", words: event.currentTarget.value })}
+            onChange={(event) => {
+              const words = event.currentTarget.value;
+              onDraft({ choice: words === "" ? "" : "custom", words });
+            }}
             onKeyDown={(event) => {
               if (!event.nativeEvent.isComposing && (event.metaKey || event.ctrlKey) && event.key === "Enter") {
                 event.preventDefault();
@@ -375,9 +378,7 @@ export function QuestionCard({
             aria-describedby={audienceID}>Send</Button> : null}
         </div>
         {edit?.actions}
-        {draftSaveFailed ? <p id={`${id}-save-warning`} className="workspace-error" role="alert">
-          Your changes couldn’t be saved. Copy your answer before leaving this page.
-        </p> : null}
+        {draftSaveNotice === undefined ? null : <p id={`${id}-save-warning`} className="workspace-error" role="alert">{draftSaveNotice}</p>}
       </div>
       {onSkip === undefined && onBack === undefined ? null : (
         <div className="ui-question-skip">

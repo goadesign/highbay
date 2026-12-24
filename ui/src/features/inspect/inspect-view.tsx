@@ -46,6 +46,7 @@ interface InspectViewProps {
   historical?: boolean;
   exportAgreed?: AgreedDiagramExport;
   reviewOpen?: boolean;
+  activeTabRef?: React.Ref<HTMLAnchorElement>;
 }
 
 interface LayoutEditor {
@@ -65,7 +66,8 @@ const changeLabels: Record<StudioChange["change"], { label: string; variant: "su
 
 // InspectView keeps project links and proposal links tied to their separate evaluated designs.
 export function InspectView({ snapshot, request, onRefresh, position, subject, openDecisionKeys, layout, onNavigate, onQuestion,
-  documentEditing, documentHistory, notice, designNotices, historical, exportAgreed, onResolveLanding, reviewOpen }: InspectViewProps) {
+  documentEditing, documentHistory, notice, designNotices, historical, exportAgreed, onResolveLanding, reviewOpen,
+  activeTabRef }: InspectViewProps) {
   const saved = historical ? true : subject?.saved;
   // resolved is the tab the reader sees: the addressed tab, or for the
   // landing the first tab with content in tab order.
@@ -143,6 +145,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
         <DesignStudioHeader
           title={subject.title}
           activeTab={resolved.kind}
+          activeTabRef={activeTabRef}
           showChanges={hasDesignComparison(snapshot)}
           overviewAddress={overviewAddress}
           designAddress={address}

@@ -15,12 +15,15 @@ package testmodule
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/goadesign/highbay/internal/abspath"
+	"golang.org/x/mod/modfile"
 )
 
 type (
@@ -52,15 +55,19 @@ type (
 	}
 )
 
-// fixedFixtureDirs lists the committed test module profiles that offline
-// evaluator and Story tests load with GOPROXY=off.
-var fixedFixtureDirs = []string{
-	".",
-	"internal/testmodule/testdata/goa-goaai-dsl",
-	"internal/testmodule/testdata/goa-goaai-evaluator",
-	"internal/project/testdata/story-fixture",
-	"internal/project/testdata/story-evaluator",
-}
+var (
+	// controlplaneFixtureDirs holds the complete Goa and Goa-AI graphs the
+	// controlplane compiler tests load.
+	controlplaneFixtureDirs = []string{
+		"internal/testmodule/testdata/goa-goaai-dsl",
+		"internal/testmodule/testdata/goa-goaai-evaluator",
+	}
+	// projectFixtureDirs holds the complete Story compiler graphs.
+	projectFixtureDirs = []string{
+		"internal/project/testdata/story-fixture",
+		"internal/project/testdata/story-evaluator",
+	}
+)
 
 // PrimeCache downloads the committed test module profiles, runs go mod tidy in
 // temporary directories without go.sum for every synthetic test module profile
@@ -72,20 +79,10 @@ func PrimeCache() (err error) {
 	if err != nil {
 		return err
 	}
-	for _, rel := range fixedFixtureDirs {
-		args := []string{"mod", "download"}
-		if rel != "." {
-			args = append(args, "all")
-		}
-		if err := runGoMod(filepath.Join(root, filepath.FromSlash(rel)), "", args...); err != nil {
-			return fmt.Errorf("download %s: %w", rel, err)
-		}
-	}
-	// Download the modules listed by the Incidents seed's complete go.mod.
-	// Downloading the entire graph would add sums for unused modules to the fixture.
-	const incidentsSeed = "internal/designeval/testdata/incidents_v2"
-	if err := runGoMod(filepath.Join(root, incidentsSeed), "", "mod", "download"); err != nil {
-		return fmt.Errorf("download %s: %w", incidentsSeed, err)
+
+	fullGraphs := slices.Concat(controlplaneFixtureDirs, projectFixtureDirs)
+	if err := primeFixtureArchives(root, true, fullGraphs); err != nil {
+		return err
 	}
 	profiles, err := PrimeProfiles()
 	if err != nil {
@@ -124,6 +121,100 @@ func PrimeCache() (err error) {
 	return nil
 }
 
+// PrimeRootTestModules downloads the fixture archives needed by one group
+// of root CI jobs when the exact module archive is missing.
+func PrimeRootTestModules(profile string) error {
+	root, err := repoRoot()
+	if err != nil {
+		return err
+	}
+	switch profile {
+	case "declared":
+		return primeFixtureArchives(root, true, nil)
+	case "controlplane":
+		return primeFixtureArchives(root, true, controlplaneFixtureDirs)
+	case "project":
+		return primeFixtureArchives(root, false, projectFixtureDirs)
+	default:
+		return fmt.Errorf("unknown root test module profile %q", profile)
+	}
+}
+
+// primeFixtureArchives keeps local replacements at their repository-relative
+// paths and gives Go private copies of the checksum files it updates.
+func primeFixtureArchives(root string, includeDeclared bool, fullGraphs []string) (retErr error) {
+	source, err := os.OpenRoot(root)
+	if err != nil {
+		return fmt.Errorf("open the fixture checkout: %w", err)
+	}
+	defer func() { retErr = errors.Join(retErr, source.Close()) }()
+
+	var declared []string
+	if includeDeclared {
+		declaration, err := source.ReadFile("go.test.modules")
+		if err != nil {
+			return fmt.Errorf("read go.test.modules: %w", err)
+		}
+		for line := range strings.SplitSeq(string(declaration), "\n") {
+			dir := strings.TrimSuffix(line, "\r")
+			if dir == "" {
+				continue
+			}
+			if dir == "." || !fs.ValidPath(dir) || strings.ContainsAny(dir, `\:`) {
+				return fmt.Errorf("go.test.modules contains an invalid directory %q", dir)
+			}
+			if !slices.Contains(fullGraphs, dir) {
+				declared = append(declared, dir)
+			}
+		}
+	}
+	stage, err := os.MkdirTemp("", "highbay-ci-test-modules-*")
+	if err != nil {
+		return fmt.Errorf("create declared module staging directory: %w", err)
+	}
+	defer func() { retErr = errors.Join(retErr, os.RemoveAll(stage)) }()
+	for _, dir := range slices.Concat([]string{"."}, fullGraphs, declared) {
+		stagedModule := filepath.Join(stage, filepath.FromSlash(dir))
+		if err := os.MkdirAll(stagedModule, 0o700); err != nil {
+			return fmt.Errorf("stage fixture directory %s: %w", dir, err)
+		}
+		for _, name := range []string{"go.mod", "go.sum"} {
+			rel := filepath.Join(filepath.FromSlash(dir), name)
+			contents, err := source.ReadFile(rel)
+			if name == "go.sum" && errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return fmt.Errorf("read fixture manifest %s: %w", rel, err)
+			}
+			if name == "go.mod" {
+				if err := checkFixtureReplacementPaths(dir, rel, contents); err != nil {
+					return err
+				}
+			}
+			if err := os.WriteFile(filepath.Join(stagedModule, name), contents, 0o600); err != nil {
+				return fmt.Errorf("stage fixture manifest %s: %w", rel, err)
+			}
+		}
+	}
+	if len(fullGraphs) != 0 {
+		if err := runGoMod(stage, "", "mod", "download"); err != nil {
+			return fmt.Errorf("download root module: %w", err)
+		}
+	}
+	for _, dir := range fullGraphs {
+		if err := runGoMod(filepath.Join(stage, filepath.FromSlash(dir)), "", "mod", "download", "all"); err != nil {
+			return fmt.Errorf("download complete fixture graph %s: %w", dir, err)
+		}
+	}
+	for _, dir := range declared {
+		if err := runGoMod(filepath.Join(stage, filepath.FromSlash(dir)), "", "mod", "download"); err != nil {
+			return fmt.Errorf("download declared fixture %s: %w", dir, err)
+		}
+	}
+	return nil
+}
+
 // PrimeProfiles returns the synthetic module definitions covering every
 // pinned test module version and package import closure used across the suite.
 func PrimeProfiles() ([]PrimeProfile, error) {
@@ -143,25 +234,18 @@ func PrimeProfiles() ([]PrimeProfile, error) {
 	if err != nil {
 		return nil, err
 	}
+	modelPlugin, err := ModelPluginFixture()
+	if err != nil {
+		return nil, err
+	}
+	// Resolve checksums into the primer's cache using the fixture's actual
+	// requirements and sources. The binding test uses the committed sums.
+	delete(modelPlugin, "go.sum")
 
 	profiles := []PrimeProfile{
 		{
-			Name: "legacy-model-plugin",
-			Files: map[string]string{
-				"go.mod": "module example.com/store\n\ngo 1.27\n\nrequire (\n" +
-					"\tgoa.design/goa-ai " + goaAIVer + "\n" +
-					"\tgoa.design/goa/v3 " + goaVer + "\n" +
-					"\tgoa.design/model " + modelVer + "\n" +
-					"\tgoa.design/plugins/v3 " + ModelPluginVersion + "\n" +
-					"\tgithub.com/kr/text " + KRTextVersion + "\n)\n",
-				"design/design.go": blankImports(
-					"goa.design/goa-ai/dsl",
-					"goa.design/goa/v3/dsl",
-					"goa.design/model/dsl",
-					"goa.design/model/mdl",
-					"goa.design/plugins/v3/model/dsl",
-				),
-			},
+			Name:  "legacy-model-plugin",
+			Files: modelPlugin,
 		},
 		{
 			Name: "current-core-and-starter",
@@ -473,6 +557,27 @@ func goEnvValue(name string) (string, error) {
 		return "", fmt.Errorf("go env %s: %w\n%s", name, err, out)
 	}
 	return strings.TrimSpace(string(out)), nil
+}
+
+// checkFixtureReplacementPaths keeps Go's manifest reads inside the mirror,
+// including for a child fixture that legitimately replaces its parent with "..".
+func checkFixtureReplacementPaths(dir, manifest string, contents []byte) error {
+	mod, err := modfile.Parse(manifest, contents, nil)
+	if err != nil {
+		return err
+	}
+	for _, replacement := range mod.Replace {
+		if replacement.New.Version != "" {
+			continue
+		}
+		name := replacement.New.Path
+		if filepath.IsAbs(name) || strings.ContainsAny(name, `\:`) ||
+			!filepath.IsLocal(filepath.Join(dir, name)) {
+			return fmt.Errorf("%s replaces %s with %q outside the fixture mirror",
+				manifest, replacement.Old.Path, name)
+		}
+	}
+	return nil
 }
 
 // runGoMod runs a go command in dir with GOWORK=off, GOTOOLCHAIN=local, and

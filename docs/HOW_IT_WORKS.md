@@ -458,13 +458,20 @@ editing, compare both answers and choose **Keep saved answer** or
 question was answered, use **Review saved answer** to compare it with yours.
 If the Architect has already taken the answer, Highbay asks whether you want
 to send another answer after that work.
+In **Activity**, select **Review answers** beside a waiting update to reopen
+its receipt.
+
+Closing an editor keeps your unsent words or choice. Select **Unsent change ·
+Open** to resume the draft, or select **Discard draft** inside the editor to
+remove it.
+
 After the Architect applies the answer, open the changes from its receipt.
 For example, **View 3 changes** opens links to three places in the saved
-design. You can also open the full result in **History**. Use
-**Unsent change · Open** to recover words you closed without sending.
-If the current proposal still asks
-the same question, **Send as a new answer** submits those words as a new update.
+design. You can also open the full result in **History**.
+If the current proposal still asks the same question, **Send as a new answer**
+submits the draft as a new update.
 If the question changed, you can read and copy your original words.
+If Highbay couldn't check the current proposal, select **Check proposal** to retry.
 
 Highbay starts an independent review when the Architect saves a complete
 design. You can keep reading or request a change while it runs. The Skeptic
@@ -545,10 +552,15 @@ checks. If the choice changes, you choose again.
 Open a question from **Needs you** to jump straight to it in the
 proposal it came from. If the proposal changes while you are answering,
 open the latest proposal to continue the question with your unsent answer.
-If the Architect removed the question, Highbay shows it with your draft.
-Use **Send to Architect** to post both to Project channel, or **Discard** to
-remove the draft. The post quotes the question and includes the address of
-the proposal you answered, so only mentions in words you typed notify agents.
+If the Architect removed the question, Highbay shows it with your saved draft.
+Use **Send as a new message** to post your answer to the Architect in Project
+channel, or **Discard draft** to remove the draft. The post quotes the question
+and links to the proposal you answered. Highbay notifies the Architect and
+anyone you mention in your answer, then opens the confirmed post in Project
+channel.
+If the browser cannot clear the draft after a confirmed send, the page shows
+the result and offers **Discard draft** again. Check Project channel before
+sending again if delivery was unconfirmed or the draft reappears after reopening.
 **Skip for now** leaves the question open. **Not now** keeps the whole
 proposal for later and removes its questions from **Needs you**. Open the
 **Kept for later** row in Work to answer the remaining questions. Answering

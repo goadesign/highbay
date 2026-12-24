@@ -2,6 +2,7 @@
 package designeval
 
 import (
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -22,7 +23,7 @@ func TestGenerateC4HTTPClient(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the target's Go compiler and code generator")
 	}
-	files := testmodule.ModuleSeed(t, "example.com/studio", "", map[string]string{
+	files := map[string]string{
 		"design/design.go": `package design
 import (
 	_ "example.com/studio/diagram/model"
@@ -107,16 +108,10 @@ var _ = Design("Studio", func() {
 	})
 })
 `,
-	})
-	const instrumentation = "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
-	const redis = "github.com/redis/go-redis/v9"
-	files["go.mod"] = strings.TrimSpace(files["go.mod"]) + "\n"
-	for _, module := range []string{instrumentation, redis} {
-		files["go.mod"] += "require " + module + " " + testmodule.HighbayVersion(t, module) + "\n"
 	}
-	files["runtime_deps.go"] = "package deps\nimport (\n_ \"" + instrumentation + "\"\n_ \"" + redis + "\"\n)\n"
-	files = testmodule.Tidy(t, files)
-	delete(files, "runtime_deps.go")
+	// The generated HTTP service and the edited client below use the
+	// fixture's committed instrumentation and Redis dependencies.
+	maps.Copy(files, testmodule.FixtureManifests(t, "testdata/c4-http-client"))
 	output, err := testEvaluator.Generate(t.Context(), ModuleSnapshot{Files: files})
 	require.NoError(t, err)
 	const client = "services/gateway/clients/correlator/client_gen.go"

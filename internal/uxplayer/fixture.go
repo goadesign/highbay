@@ -14,6 +14,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
+	"github.com/goadesign/highbay/internal/testmodule"
 	"golang.org/x/mod/modfile"
 )
 
@@ -27,7 +28,12 @@ var fixtureServices = []string{"catalog", "loans", "notices"}
 // error prevents publication of an incomplete archive.
 func PrepareVerificationFixture(ctx context.Context, source, dir, cache string) (err error) {
 	const name = "verify-repair-recovery"
-	if _, err := writeFixture(ctx, source, dir, name, cache, scenarios[name]); err != nil {
+	definition := scenarios[name]
+	suiteVersion, err := definition.readSuiteVersion(source)
+	if err != nil {
+		return err
+	}
+	if _, err := writeFixture(ctx, source, dir, name, cache, suiteVersion, definition); err != nil {
 		return err
 	}
 
@@ -63,11 +69,24 @@ func PrepareVerificationFixture(ctx context.Context, source, dir, cache string) 
 	return err
 }
 
+// readSuiteVersion selects the published runtime for a scenario's existing
+// test module. Scenarios without a test module need no runtime version.
+func (definition scenarioDefinition) readSuiteVersion(source string) (string, error) {
+	if !definition.includeSuite {
+		return "", nil
+	}
+	version, err := testmodule.AdoptedSuiteRuntimeVersion(source)
+	if err != nil {
+		return "", fmt.Errorf("read fixture test module version: %w", err)
+	}
+	return version, nil
+}
+
 // prepareRepository creates a committed fixture with its own Git identity.
 func prepareRepository(
-	ctx context.Context, source, dir, scenario, cache string, definition scenarioDefinition,
+	ctx context.Context, source, dir, scenario, cache, suiteVersion string, definition scenarioDefinition,
 ) error {
-	paths, err := writeFixture(ctx, source, dir, scenario, cache, definition)
+	paths, err := writeFixture(ctx, source, dir, scenario, cache, suiteVersion, definition)
 	if err != nil {
 		return err
 	}
@@ -88,7 +107,7 @@ func prepareRepository(
 // writeFixture resolves the scenario's modules and returns the files the
 // player commits when it opens a workspace.
 func writeFixture(
-	ctx context.Context, source, dir, scenario, cache string, definition scenarioDefinition,
+	ctx context.Context, source, dir, scenario, cache, suiteVersion string, definition scenarioDefinition,
 ) ([]string, error) {
 	files := map[string]string{"README.md": "# Library\n\nA scripted review project.\n"}
 	designFixture := scenario != "identity-wake-spoof" && scenario != reopenArchitectScenario
@@ -128,9 +147,9 @@ func main() {
 	build := definition.buildServices
 	// The answer flow uses an existing suite, so drafting does not resolve
 	// a new test module or download a Highbay runtime during the interaction.
-	hasSuite := definition.suiteVersion != ""
+	hasSuite := suiteVersion != ""
 	if hasSuite {
-		files["eval/go.mod"] = suiteManifest(files["go.mod"], definition.suiteVersion)
+		files["eval/go.mod"] = suiteManifest(files["go.mod"], suiteVersion)
 		files["eval/design/design.go"] = suiteDesign
 	}
 	if build {
@@ -154,7 +173,7 @@ func main() {
 		}
 	}
 	if build {
-		if err := generateFixtureServices(ctx, dir, cache, definition.suiteVersion); err != nil {
+		if err := generateFixtureServices(ctx, dir, cache, suiteVersion); err != nil {
 			return nil, err
 		}
 		suite := filepath.Join(dir, "eval")

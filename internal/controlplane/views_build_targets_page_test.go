@@ -677,6 +677,17 @@ expect(reopened.text(".ui-question-current").includes("Original payment"),
 expect(reopened.win.localStorage.getItem(key) === sibling, "reopening changed the sibling tab's unsent draft");
 expect(reopened.sent("POST", "/changes/" + input.change + "/decisions/answers").length === 0 &&
   reopened.sent("POST", "/team/messages").length === 0, "reopening sent the sibling draft");
+reopened.win.localStorage.removeItem(key);
+const renewedWords = "Ask the customer to choose after confirming their address.";
+reopened.type(reopened.$(".ui-question-card textarea"), renewedWords);
+await until(() => JSON.parse(reopened.win.localStorage.getItem(key))?.words === renewedWords,
+  "a deliberate edit did not save after the other tab cleared the old draft");
+const refreshed = await openPage(origin, { search: proposal, storage: reopened.win.localStorage });
+await until(() => refreshed.$(".ui-question-card textarea")?.value === renewedWords,
+  "refresh lost the deliberate new edit");
+expect(refreshed.sent("POST", "/changes/" + input.change + "/decisions/answers").length === 0 &&
+  refreshed.sent("POST", "/team/messages").length === 0, "reloading sent the new draft");
+refreshed.close();
 reopened.close();
 page.close();
 `)

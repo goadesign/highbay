@@ -121,7 +121,6 @@ func TestBuildAdoptedAgentWorkerKeepsItsCommand(t *testing.T) {
 		t.Skip("runs the staged Go generator")
 	}
 	repo := t.TempDir()
-	goMod, _ := studioManifests(t)
 	const worker = "cmd/report-worker"
 	const implementation = "services/reports"
 	const ledgerCommand = "cmd/ledger"
@@ -171,12 +170,8 @@ var _ = Design("Reports", "Report worker.", func() {
 `,
 		"docs/design/index.md": "# Reports\n\n@service:reports summarizes reports.\n@service:ledger records entries.\n",
 	}
-	authored["go.mod"] = goMod + "\nrequire goa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n"
-	tidied := testmodule.Tidy(t, authored)
-	delete(authored, "go.mod")
-	manifests := map[string]string{"go.mod": tidied["go.mod"], "go.sum": tidied["go.sum"]}
-	files := maps.Clone(authored)
-	maps.Copy(files, manifests)
+	files := testmodule.Module(t, "example.com/studiobuild", "", authored)
+	manifests := map[string]string{"go.mod": files["go.mod"], "go.sum": files["go.sum"]}
 	files[worker+"/main.go"] = `package main
 import (
 	"example.com/studiobuild/gen/reports/agents/summarizer"
@@ -364,12 +359,14 @@ type Service = beta.Service
 func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	t.Parallel()
 	checkGo := newFakeCheckGo(t)
+	runtimeVersion, err := testmodule.AdoptedSuiteRuntimeVersion(filepath.Join("..", ".."))
+	require.NoError(t, err)
 
 	repo, cp, files, _, _ := adoptedStudioBuildProject(t, func(opts *Options) {
 		opts.CheckHelper = checkGo.checkHelper(t)
 		opts.Verification = nil
 		opts.ObserveWorkspace = ObserveLocalWorkspace
-		opts.HighbayVersion = testmodule.UXPreviewHighbayVersion
+		opts.HighbayVersion = runtimeVersion
 	})
 	productionBuildGit(t, repo, "rm", "-r", "--", "eval")
 	productionBuildGit(t, repo, "commit", "-m", "Adopt the system before adding a test module")
@@ -409,6 +406,7 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	seedModule, err := os.ReadFile(filepath.Join(draft.DraftFolder, "eval", "go.mod"))
 	require.NoError(t, err)
 	assert.Contains(t, string(seedModule), "module example.com/studiobuild/eval")
+	assert.Contains(t, string(seedModule), "github.com/goadesign/highbay "+runtimeVersion)
 	assert.NoDirExists(t, filepath.Join(repo, "eval"))
 	assert.Equal(t, base, productionBuildGit(t, repo, "rev-parse", "HEAD"))
 	const spec = "docs/design/alpha.md"
@@ -427,7 +425,7 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 			}
 		}, 90*time.Second, 100*time.Millisecond)
 	}
-	require.Equal(t, "succeeded", refresh.State, "%+v", refresh.Diagnostics)
+	require.Equal(t, "succeeded", refresh.State, "%s %+v", derefStr(refresh.Diagnostic), refresh.Diagnostics)
 	proposed, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
 		ChangeID: brief.ChangeID, StoryRefreshOpID: refresh.OpID,
 		Analysis: &genhighbay.CP1Analysis{
@@ -485,6 +483,7 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, resolved["eval/go.mod"], string(published))
 	assert.Contains(t, string(published), "module example.com/studiobuild/eval")
+	assert.Contains(t, string(published), "github.com/goadesign/highbay "+runtimeVersion)
 	assert.NoDirExists(t, filepath.Join(repo, "eval"))
 
 	// Submitting the startup proposal releases the ordinary test assignment

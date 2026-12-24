@@ -7377,7 +7377,8 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   const entry = `
     export { DesignDiagram } from "./src/ui/design-diagram.tsx";
     export { TerminalPane } from "./src/ui/terminal.tsx";
-    export { ProposalView, nextUnansweredDecisionKey } from "./src/features/proposal/proposal-view.tsx";
+    export { ProposalView } from "./src/features/proposal/proposal-view.tsx";
+    export { nextUnansweredDecisionKey } from "./src/features/proposal/decision-stepper.tsx";
     export { ContractsView } from "./src/features/inspect/contracts-view.tsx";
     export { agreementBlockerPersonText } from "./src/domain/roles.ts";
     export { AnswerReceipt, receiptChoiceSelected } from "./src/features/proposal/answer-receipt.tsx";
@@ -7403,8 +7404,9 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   const ReactMod = localRequire("react");
   const jsxRuntimeMod = localRequire("react/jsx-runtime");
   const capturedQuestionCards = [];
+  const capturedReviewRecords = [];
   const draftValues = new Map();
-  const window = { localStorage: {
+  const window = { requestAnimationFrame: () => {}, localStorage: {
     get length() { return draftValues.size; },
     key: (index) => [...draftValues.keys()][index] ?? null,
     getItem: (key) => draftValues.get(key) ?? null,
@@ -7414,6 +7416,9 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   const wrapJsx = (fn) => (type, props, key) => {
     if (typeof type === "function" && type.name === "QuestionCard") {
       capturedQuestionCards.push(props);
+    }
+    if (typeof type === "function" && type.name === "ReviewRecordContent") {
+      capturedReviewRecords.push(props);
     }
     return fn(type, props, key);
   };
@@ -7446,6 +7451,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     exports: module.exports,
     require: testRequire,
     window,
+    document: { activeElement: null },
     console,
     URL,
     URLSearchParams,
@@ -7820,16 +7826,18 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.doesNotMatch(restingHtml, /\d+ review findings?/);
   const { WorkspaceDesignTab, workspaceURL } = module.exports;
   const reviewVisits = [];
-  const savedReview = WorkspaceDesignTab({
-    snapshot: mixedReview,
+  capturedReviewRecords.length = 0;
+  const savedReview = renderToStaticMarkup(React.createElement(WorkspaceDesignTab, {
+    snapshot: { ...mixedReview, design_docs: { ...mixedReview.design_docs, source_files: {} } },
     position: { kind: "architecture" },
     subject: { title: "Saved reservation design", changeID: "chg-1", revision: "r1", saved: true },
     reviewOpen: true,
     onToggleReview: () => reviewVisits.push("closed"),
     onNavigate: (address) => reviewVisits.push(workspaceURL(address)),
-  });
-  const overlay = savedReview.props.children.find((child) => child.props.place === "overlay");
-  overlay.props.children.props.onOpenLinkedQuestion("q1");
+  }));
+  assert.match(savedReview, /data-place="overlay"/);
+  assert.equal(capturedReviewRecords.length, 1);
+  capturedReviewRecords[0].onOpenLinkedQuestion("q1");
   assert.equal(reviewVisits[0], "closed");
   const linkedQuestion = new URL(reviewVisits[1], "https://example.test").searchParams;
   assert.equal(linkedQuestion.get("revision"), "r1");
@@ -8063,7 +8071,8 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   }));
   assert.ok(conflictHtml.includes("This question was already answered"));
   assert.ok(conflictHtml.includes("The next day") && conflictHtml.includes("Your answer"));
-  const reviewSavedAnswer = React.Children.toArray(capturedQuestionCards[0].submissionNotice.props.children)[0];
+  const refusalActions = React.Children.toArray(capturedQuestionCards[0].submissionNotice.props.children)[0];
+  const [reviewSavedAnswer, discardRefusedAnswer] = React.Children.toArray(refusalActions.props.children);
   const otherDraft = JSON.stringify({ choice: "custom", words: "Another tab's draft" });
   draftValues.set(openedAnswerKey, otherDraft);
   reviewSavedAnswer.props.onClick();
@@ -8077,6 +8086,13 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.deepEqual(movedDraft.attempt, attemptedAnswer);
   assert.deepEqual(movedDraft.previous, conflict.current_answer);
   assert.equal(draftValues.has(secondAttempt.key), false);
+  draftValues.set(secondAttempt.key, otherDraft);
+  discardRefusedAnswer.props.onClick();
+  assert.equal(draftValues.get(secondAttempt.key), otherDraft, "discarding the displayed attempt leaves a newer draft alone");
+  draftValues.set(secondAttempt.key, refusedDraft);
+  discardRefusedAnswer.props.onClick();
+  assert.equal(draftValues.has(secondAttempt.key), false, "discard removes the exact displayed attempt");
+  assert.equal(visited.length, 1, "discard does not open the saved answer");
 
   // 3c. WorkspaceStageBody routes afterAnswer to the next unanswered decision when present, and back to overview when undefined.
   const noop = () => {};
@@ -9424,28 +9440,285 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
 test("answer draft writes preserve another tab's newer value", () => {
   const stored = new Map();
-  const { proposalDecisionStorageKey, readProposalAnswer, saveProposalAnswer, clearProposalAnswer } =
-    bundleChannelModule("src/workspace-route.ts", stored);
+  const { proposalDecisionStorageKey, readProposalAnswer, editProposalAnswer, clearProposalAnswer } =
+    bundleChannelModule("src/domain/proposal-answer-storage.ts", stored);
   const key = proposalDecisionStorageKey("project", "change", "revision", "question", "update");
   stored.set(key, JSON.stringify({ choice: "custom", words: "First tab's words" }));
   const shown = { key, stored: readProposalAnswer(key).stored };
   const sibling = JSON.stringify({ choice: "custom", words: "Newer words from the second tab" });
   stored.set(key, sibling);
 
-  const submitted = saveProposalAnswer(shown, {
+  const submitted = editProposalAnswer(shown, {
     choice: "custom", words: "First tab's words",
     attempt: { decision_key: "question", answer: { type: "custom_answer", value: "First tab's words" } },
   });
   assert.equal(submitted.attempt.answer.value, "First tab's words");
+  assert.equal(submitted.saveProblem, "changed");
   clearProposalAnswer({ key, stored: submitted.stored });
   assert.equal(stored.get(key), sibling, "submitting a stale attempt keeps the sibling draft");
-  saveProposalAnswer(shown, { choice: "", words: "" });
+  editProposalAnswer(shown, { choice: "", words: "" });
   assert.equal(stored.get(key), sibling, "clearing from a stale editor keeps the sibling draft");
 
   const opened = { key, stored: readProposalAnswer(key).stored };
-  const revised = saveProposalAnswer(opened, { choice: "custom", words: "Edit of the reopened draft" });
+  const revised = editProposalAnswer(opened, { choice: "custom", words: "Edit of the reopened draft" });
   assert.equal(stored.get(key), revised.stored, "the reopened editor can replace the value it read");
   assert.equal(readProposalAnswer(key).words, "Edit of the reopened draft");
+});
+
+test("a deliberate answer edit can fill an emptied slot, but a late refusal cannot", () => {
+  const stored = new Map();
+  const { editProposalAnswer, readProposalAnswer, saveProposalAnswerComparison, proposalAnswerSaveNotice } =
+    bundleChannelModule("src/domain/proposal-answer-storage.ts", stored);
+  const key = "proposal-answer";
+  const seen = { key, stored: undefined };
+  const question = "When should we send the notice?";
+  const selected = { choice: "", words: "", attempt: { decision_key: "when",
+    answer: { type: "selected_option", value: "The next business day" } } };
+  const conflict = { name: "answer_changed", message: "Review the saved answer.",
+    update_id: "earlier-update", decision_key: "when",
+    current_answer: { seen_revision: "revision", choice: { type: "selected_option", value: "Immediately" } },
+  };
+  const original = editProposalAnswer(seen, { choice: "custom", words: "Before noon" }, question);
+  const shown = { key, stored: original.stored };
+  const sibling = editProposalAnswer(shown, { choice: "custom", words: "At the end of the day" }, question);
+  const blocked = editProposalAnswer(shown, selected, question);
+  assert.equal(blocked.stored, undefined);
+  assert.match(proposalAnswerSaveNotice(blocked, "page", false), /Your choice resets if you leave/);
+  editProposalAnswer({ key, stored: sibling.stored }, { choice: "", words: "" });
+  assert.equal(saveProposalAnswerComparison(key, blocked, conflict).saveProblem, "changed");
+  assert.equal(stored.has(key), false, "an unrecorded attempt cannot recreate a draft on refusal");
+
+  const deliberate = editProposalAnswer(shown, selected, question);
+  assert.equal(deliberate.saveProblem, undefined);
+  assert.equal(readProposalAnswer(key).attempt.answer.value, "The next business day");
+  const compared = saveProposalAnswerComparison(key, deliberate, conflict);
+  assert.equal(compared.saveProblem, undefined);
+  assert.equal(readProposalAnswer(key).conflict.current_answer.choice.value, "Immediately");
+  editProposalAnswer({ key, stored: compared.stored }, { choice: "", words: "" });
+  assert.equal(saveProposalAnswerComparison(key, compared, conflict).saveProblem, "changed");
+  assert.equal(stored.has(key), false, "a late refusal cannot restore a discarded recorded comparison");
+});
+
+test("unreadable answer draft storage is not an empty slot", () => {
+  const stored = new Map();
+  stored.get = () => { throw new Error("Browser blocked draft storage"); };
+  const { editProposalAnswer, proposalAnswerSaveNotice } =
+    bundleChannelModule("src/domain/proposal-answer-storage.ts", stored);
+  const result = editProposalAnswer({ key: "proposal-answer" }, { choice: "custom", words: "Send it at noon." });
+  assert.equal(result.words, "Send it at noon.");
+  assert.equal(result.saveProblem, "storage");
+  assert.equal(stored.size, 0);
+  assert.equal(proposalAnswerSaveNotice(result, "dialog", true),
+    "This browser couldn’t save this draft. Copy your text before closing.");
+});
+
+test("an answer draft notice advises copying only words visible in the editor", () => {
+  const { proposalAnswerSaveNotice } = bundleChannelModule("src/domain/proposal-answer-storage.ts");
+  const draft = { choice: "custom", words: "Words hidden by the selected option.", saveProblem: "changed",
+    attempt: { decision_key: "when", answer: { type: "selected_option", value: "Tomorrow" } } };
+  assert.equal(proposalAnswerSaveNotice(draft, "page", false),
+    "This draft changed elsewhere and isn’t saved here. Your choice resets if you leave this page.");
+  assert.equal(proposalAnswerSaveNotice(draft, "dialog", false),
+    "This draft changed elsewhere and isn’t saved here. Your choice resets if you close this dialog.");
+  assert.equal(proposalAnswerSaveNotice(draft, "page", true),
+    "This draft changed elsewhere and isn’t saved here. Copy your text before leaving this page.");
+});
+
+test("a failed answer draft clear warns about saved words returning", () => {
+  const stored = new Map();
+  const { editProposalAnswer, hasProposalAnswerDraft, proposalAnswerEditTarget, proposalAnswerSaveNotice, readProposalAnswer } =
+    bundleChannelModule("src/domain/proposal-answer-storage.ts", stored);
+  const key = "proposal-answer";
+  const empty = { choice: "", words: "" };
+  const original = editProposalAnswer({ key }, { choice: "custom", words: "Send at noon." });
+  stored.delete = () => { throw new Error("Browser blocked draft removal"); };
+
+  const refused = editProposalAnswer(proposalAnswerEditTarget(key, original), empty);
+  assert.equal(refused.words, "");
+  assert.equal(hasProposalAnswerDraft(refused), false);
+  assert.equal(hasProposalAnswerDraft({ choice: "custom", words: "" }), false, "an empty legacy text field is not a selected option");
+  assert.equal(proposalAnswerSaveNotice(refused, "page", false),
+    "This browser couldn’t clear this draft. Your earlier draft may return when you reopen this page.");
+  assert.equal(proposalAnswerSaveNotice(refused, "dialog", false),
+    "This browser couldn’t clear this draft. Your earlier draft may return when you reopen this dialog.");
+  const visibleChoice = { ...refused, attempt: { decision_key: "when", answer: { type: "selected_option", value: "Tomorrow" } } };
+  assert.equal(proposalAnswerSaveNotice(visibleChoice, "page", false),
+    "This browser couldn’t discard your draft.");
+  assert.equal(readProposalAnswer(key).words, original.words);
+
+  const read = stored.get;
+  stored.get = () => { throw new Error("Browser blocked draft reads"); };
+  const alreadyEmpty = editProposalAnswer({ key: "empty-question" }, empty);
+  assert.equal(alreadyEmpty.saveProblem, undefined);
+  assert.equal(proposalAnswerSaveNotice(alreadyEmpty, "page", false), undefined);
+  stored.get = read;
+  stored.delete = Map.prototype.delete;
+  const retried = editProposalAnswer(proposalAnswerEditTarget(key, refused), empty);
+  assert.equal(proposalAnswerSaveNotice(retried, "page", false), undefined);
+  assert.equal(readProposalAnswer(key).words, "");
+});
+
+test("discard targets the last observed answer after a refused write or clear", () => {
+  const stored = new Map();
+  const { clearProposalAnswer, editProposalAnswer, proposalAnswerDiscardTarget, readProposalAnswer } =
+    bundleChannelModule("src/domain/proposal-answer-storage.ts", stored);
+  const key = "proposal-answer";
+  const words = (text) => ({ choice: "custom", words: text });
+  const empty = { choice: "", words: "" };
+  const initial = editProposalAnswer({ key }, words("The first text."));
+  stored.set = () => { throw new Error("Browser denied writing"); };
+  const failedWrite = editProposalAnswer({ key, stored: initial.stored }, words("My attempted edit."));
+  assert.equal(failedWrite.saveProblem, "storage");
+  stored.set = Map.prototype.set;
+  assert.equal(clearProposalAnswer(proposalAnswerDiscardTarget(key, failedWrite)), "cleared");
+  assert.equal(readProposalAnswer(key).words, "", "discard removes the exact earlier saved words after a failed write");
+
+  const previous = editProposalAnswer({ key }, words("A draft to clear."));
+  stored.delete = () => { throw new Error("Browser denied removal"); };
+  const failedClear = editProposalAnswer({ key, stored: previous.stored }, empty);
+  assert.equal(failedClear.saveProblem, "clear_storage");
+  stored.delete = Map.prototype.delete;
+  assert.equal(clearProposalAnswer(proposalAnswerDiscardTarget(key, failedClear)), "cleared");
+  assert.equal(readProposalAnswer(key).words, "", "discard retries removal even once the field is empty");
+
+  const shown = editProposalAnswer({ key }, words("The text the editor opened."));
+  const newer = editProposalAnswer({ key, stored: shown.stored }, words("Newer words from a different tab."));
+  const stale = editProposalAnswer({ key, stored: shown.stored }, words("An unsaved edit on the old text."));
+  assert.equal(clearProposalAnswer(proposalAnswerDiscardTarget(key, stale)), "changed");
+  assert.equal(readProposalAnswer(key).stored, newer.stored, "discard cannot remove a replacement saved by another tab");
+});
+
+test("discard restores focus to the live proposal question or its heading", () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const { JSDOM } = require("jsdom");
+  const { window } = new JSDOM(`<main data-view="proposal">
+    <header class="design-studio-lead"><h1 tabindex="-1">Proposal</h1></header>
+    <section data-activity-question="question">
+      <button id="discard">Discard draft</button><button class="ui-question-pick">An answer</button>
+    </section>
+  </main>`);
+  const { document } = window;
+  let frame;
+  window.requestAnimationFrame = (callback) => { frame = callback; };
+  try {
+    const { focusQuestionAfterDiscard } = bundleChannelModule("src/features/proposal/decision-stepper.tsx", new Map(), { window, document });
+    const question = document.querySelector("[data-activity-question]");
+    const discard = document.querySelector("#discard");
+    discard.focus();
+    focusQuestionAfterDiscard("question", discard);
+    discard.remove();
+    frame();
+    assert.equal(document.activeElement, question.querySelector(".ui-question-pick"),
+      "the focused-question page has no overview reading marker");
+
+    const stage = question.closest("main");
+    stage.dataset.proposalReading = "revision";
+    question.prepend(discard);
+    discard.focus();
+    focusQuestionAfterDiscard("question", discard);
+    question.remove();
+    frame();
+    assert.equal(document.activeElement, stage.querySelector("h1"), "the last discarded question leaves focus at the proposal");
+  } finally {
+    window.close();
+  }
+});
+
+test("an occupied saved answer gives one History recovery message and allows an explicit retry", async () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
+  const document = window.document;
+  window.HTMLCanvasElement.prototype.getContext = () => null;
+  const runtime = { window, document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const root = createRoot(document.getElementById("root"));
+  try {
+    const { AnswerReceipt } = bundleChannelModule("src/features/proposal/answer-receipt.tsx", new Map(), runtime);
+    const { proposalDecisionStorageKey } = bundleChannelModule("src/domain/proposal-answer-storage.ts", new Map(), runtime);
+    const address = (update) => proposalDecisionStorageKey("project", "change", "revision", "when", update);
+    const prompt = "When should the notice go out?";
+    const current = { seen_revision: "revision", choice: { type: "selected_option", value: "Immediately" } };
+    const draft = {
+      choice: "custom", words: "Earlier words for the notice.", question: prompt,
+      attempt: { decision_key: "when", answer: { type: "selected_option", value: "Tomorrow" } },
+      conflict: { name: "answer_changed", message: "Review the saved answer.", update_id: "waiting",
+        decision_key: "when", current_answer: current },
+    };
+    const storage = window.localStorage;
+    storage.setItem(address("applied"), JSON.stringify(draft));
+    storage.setItem(address("waiting"), JSON.stringify({ choice: "custom", words: "Another draft." }));
+    const visited = [];
+    const click = async (text) => {
+      const button = Array.from(document.querySelectorAll("button")).find((item) => item.textContent.trim() === text);
+      assert.ok(button, text);
+      await React.act(() => button.click());
+    };
+    const props = {
+      draftScope: "project", draftRevision: "revision", changeID: "change", compact: false, disabled: false,
+      update: { update_id: "applied", accepted_at: "2026-12-24T17:00:00Z",
+        status: { state: "applied", request_revision: "revision", changes: [] } },
+      choices: [{ key: "when", question: prompt, answer: "Earlier", seenRevision: "revision", updateID: "applied" }],
+      onChange() {}, onNavigate: (next) => visited.push(next),
+      draftActions: {
+        readCurrent: async () => ({ ok: true, result: { request_revision: "revision", decisions: [{ key: "when", prompt }] } }),
+        send: async () => assert.fail("reviewing an existing answer must never send an answer"),
+      },
+    };
+    const renderReceipt = () => React.act(() => root.render(React.createElement(AnswerReceipt, props)));
+    await renderReceipt();
+    await click("Unsent change · Open");
+    await click("Close");
+    assert.equal(JSON.parse(storage.getItem(address("applied"))).words, draft.words, "closing keeps the staged choice and words");
+    await click("Unsent change · Open");
+    storage.setItem(address("applied"), JSON.stringify({ choice: "custom", words: "Newer draft from another tab." }));
+    await click("Discard draft");
+    assert.equal(JSON.parse(storage.getItem(address("applied"))).words, "Newer draft from another tab.");
+    assert.equal(JSON.parse(storage.getItem(address("waiting"))).words, "Another draft.");
+    storage.setItem(address("applied"), JSON.stringify(draft));
+    await renderReceipt();
+    await click("Unsent change · Open");
+    await click("Review saved answer");
+    const dialog = document.querySelector("dialog");
+    assert.match(dialog.querySelector(".answer-conflict").textContent, /Immediately/);
+    assert.equal(dialog.querySelector("textarea"), null);
+    assert.deepEqual(Array.from(dialog.querySelectorAll(".workspace-error"), (element) => element.textContent.trim()),
+      ["The saved answer already has a draft. Your choice stays saved here."]);
+    assert.equal(JSON.parse(storage.getItem(address("applied"))).words, draft.words);
+    assert.equal(JSON.parse(storage.getItem(address("waiting"))).words, "Another draft.");
+    assert.equal(visited.length, 0);
+    storage.removeItem(address("waiting"));
+    await click("Review saved answer");
+    assert.equal(visited[0]?.proposal.receipt.updateID, "waiting");
+    assert.equal(storage.getItem(address("applied")), null);
+    assert.deepEqual(JSON.parse(storage.getItem(address("waiting"))).attempt, draft.attempt);
+  } finally {
+    await React.act(() => root.unmount());
+    Object.assign(globalThis, previous);
+    window.close();
+  }
+});
+
+test("a storage refusal keeps the last observed draft for an explicit retry only", () => {
+  const stored = new Map();
+  const { editProposalAnswer, proposalAnswerEditTarget, saveProposalAnswerComparison } =
+    bundleChannelModule("src/domain/proposal-answer-storage.ts", stored);
+  const key = "proposal-answer";
+  const original = editProposalAnswer({ key }, { choice: "custom", words: "At noon." });
+  stored.set = () => { throw new Error("Browser blocked draft storage"); };
+  const denied = editProposalAnswer(proposalAnswerEditTarget(key, original),
+    { choice: "custom", words: "Tomorrow." });
+  assert.equal(denied.saveProblem, "storage");
+  assert.equal(denied.stored, undefined);
+  stored.set = Map.prototype.set;
+  assert.equal(saveProposalAnswerComparison(key, denied, undefined).saveProblem, "storage");
+  assert.equal(stored.get(key), original.stored);
+  const retried = editProposalAnswer(proposalAnswerEditTarget(key, denied), { choice: "custom", words: "Tomorrow at noon." });
+  assert.equal(retried.saveProblem, undefined);
+  assert.equal(stored.get(key), retried.stored);
 });
 
 test("Project channel shortcuts preserve the draft until the person chooses where it goes", async (t) => {
@@ -10736,7 +11009,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     export { RowRequest } from "./src/ui/design-review.tsx";
     export { DecisionImpactRail, DecisionStepper } from "./src/features/proposal/decision-stepper.tsx";
     export { ProposalView } from "./src/features/proposal/proposal-view.tsx";
-    export { proposalDecisionStorageKey } from "./src/workspace-route.ts";
+    export { proposalDecisionStorageKey } from "./src/domain/proposal-answer-storage.ts";
     export { default as React } from "react";
     export { renderToStaticMarkup } from "react-dom/server";
   `;
@@ -17162,6 +17435,11 @@ test("Project channel and live workspace rows preserve reading and focus", async
 
     await t.test("DetailPane opens beside the work: heading focus, Escape closes, focus returns to the opener", () => {
       const { DetailPane } = bundleModule("src/ui/detail-pane.tsx", domGlobals);
+      const pressEscape = () => React.act(() => {
+        dom.window.document.activeElement.dispatchEvent(new dom.window.KeyboardEvent("keydown", {
+          key: "Escape", bubbles: true, cancelable: true,
+        }));
+      });
       function Harness({ place }) {
         const [open, setOpen] = React.useState(false);
         return React.createElement("div", {
@@ -17197,18 +17475,19 @@ test("Project channel and live workspace rows preserve reading and focus", async
           `${place} pane close button is named Close + title`);
         assert.ok(pane.querySelector(".dp-expand") === null,
           `${place} pane shows no Expand control without onExpand`);
+        React.act(() => opener.focus());
+        pressEscape();
+        assert.ok(host.querySelector(".dp") === pane,
+          `${place} pane stays open when Escape comes from the work beside it`);
+        React.act(() => heading.focus());
         const modal = dom.window.document.createElement("dialog");
         modal.setAttribute("open", "");
         host.appendChild(modal);
-        React.act(() => {
-          dom.window.document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-        });
+        pressEscape();
         assert.ok(host.querySelector(".dp") !== null,
           `${place} pane stays open while a modal dialog above it owns Escape`);
         modal.remove();
-        React.act(() => {
-          dom.window.document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-        });
+        pressEscape();
         assert.ok(host.querySelector(".dp") === null, `${place} pane Escape closes it`);
         assert.ok(dom.window.document.activeElement === opener,
           `${place} pane closing returns focus to the opener`);
@@ -23025,12 +23304,12 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
 });
 
 test("the Agents panel docks at the right at one window width", () => {
-  // right-slot.ts decides which pane holds the right side from rightDockQuery,
+  // pane-slot.ts decides which pane holds the right side from rightDockQuery,
   // and the panel's stylesheets place the panel there. If the widths drifted,
   // a window between them would hide both panes or show both overlapping.
-  const slot = fs.readFileSync(path.join(dirname, "src/ui/right-slot.ts"), "utf8");
+  const slot = fs.readFileSync(path.join(dirname, "src/ui/pane-slot.ts"), "utf8");
   const width = Number(slot.match(/rightDockQuery = "\(min-width: (\d+)px\)"/)?.[1]);
-  assert.ok(width > 0, "right-slot.ts names the width at which the panel docks at the right");
+  assert.ok(width > 0, "pane-slot.ts names the width at which the panel docks at the right");
   for (const sheet of ["dock.css", "activity-panel.css"]) {
     const source = postcss.parse(fs.readFileSync(path.join(dirname, "src/styles", sheet), "utf8"));
     const widths = [];
@@ -23040,6 +23319,6 @@ test("the Agents panel docks at the right at one window width", () => {
       }
     });
     assert.ok(widths.length > 0 && widths.every((value) => value === width),
-      `${sheet} places the panel at ${widths.join(", ")} px; right-slot.ts at ${width} px`);
+      `${sheet} places the panel at ${widths.join(", ")} px; pane-slot.ts at ${width} px`);
   }
 });

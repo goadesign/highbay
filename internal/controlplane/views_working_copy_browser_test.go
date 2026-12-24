@@ -220,8 +220,10 @@ func (fixture checkedWorkingCopyPageFixture) GetServiceCommitFile(
 	detail := &genhighbay.FileChangeDetail{
 		Before: &genhighbay.FileText{}, After: &genhighbay.FileText{}, Patch: &genhighbay.FilePatch{},
 	}
-	detail.Before.Content.SetText("7\n")
-	detail.After.Content.SetText("8\n")
+	// The unchanged rows wrap when the checked file moves into a docked pane.
+	rows := strings.Repeat("RATE-LINE  zone 7   cents 988   tracked shipment\n", 169)
+	detail.Before.Content.SetText(genhighbay.FileTextContentBranchText("7\n" + rows))
+	detail.After.Content.SetText(genhighbay.FileTextContentBranchText("8\n" + rows))
 	detail.Patch.Content.SetPatch("@@ -1 +1 @@\n-7\n+8\n")
 	return detail, nil
 }

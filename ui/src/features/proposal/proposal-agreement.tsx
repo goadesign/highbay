@@ -1,13 +1,14 @@
 // Agreement always refers to the proposal the person is reading.
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
-import { Alert, Button, Ledger, LedgerRow, LinkButton, ModalDialog, WorkspaceLink } from "../../ui";
+import { Alert, Button, DesignCheckLocation, DetailPane, Ledger, LedgerRow, LinkButton, ModalDialog, WorkspaceLink, type DocumentEdits } from "../../ui";
+import { designCheckLines } from "../../domain/design-path";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import type { EarlierRequestLink, EarlierRequestStates } from "../../domain/earlier-requests";
 import {
   EarlierRequestBlockers, earlierRequestConsequence, earlierRequestKinds, type EarlierRequestBlockerIDs,
 } from "./earlier-request-blockers";
-import type { WalkPosition, WorkspaceAddress } from "../../domain/journey";
-import type { ServicePlacement, StudioAgreementReadiness, StudioFlow, StudioSnapshot } from "../../types";
+import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
+import type { ServicePlacement, StudioAgreementBlocker, StudioAgreementReadiness, StudioFlow, StudioSnapshot } from "../../types";
 import type { WorkspaceRequest } from "../../workspace-route";
 import { ProgramAdoptionReview } from "./program-adoption-review";
 
@@ -28,7 +29,7 @@ export interface ProposalAgreementProps {
     onRetry?: () => void;
     onAskArchitect?: () => void;
   };
-  blocker?: { message: string; onOpenChecks?: () => void };
+  blocker?: { message: string; onOpenChecks?: React.MouseEventHandler<HTMLButtonElement> };
   launchUnavailable: boolean;
   launchChoices: React.ReactNode;
   updating: boolean;
@@ -260,4 +261,37 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
       {launchChoices}
     </ModalDialog>
   </div>;
+}
+
+// ProposalDesignChecks shows the checks behind Agreement and returns focus to the opening control.
+export function ProposalDesignChecks({
+  blockers, snapshot, documentEdits, address, onNavigate, returnTo, returnFocusTo, onClose,
+}: {
+  blockers: readonly StudioAgreementBlocker[];
+  snapshot: StudioSnapshot;
+  documentEdits?: DocumentEdits;
+  address: (position: DesignPosition) => WorkspaceAddress;
+  onNavigate: (address: WorkspaceAddress) => void;
+  returnTo: string;
+  returnFocusTo?: HTMLElement;
+  onClose: () => void;
+}) {
+  const checks = designCheckLines(blockers, snapshot);
+  return (
+    <DetailPane place="rail" title="Design checks" returnTo={returnTo} returnFocusTo={returnFocusTo} onClose={onClose}>
+      {blockers.length === 0 ? <p className="dp-lead">The design checks have passed.</p> : (
+        <>
+          {checks.lead === null ? null : <p className="dp-lead">{checks.lead}</p>}
+          {checks.lines.map((row, index) => (
+            <article className="dp-entry" key={`${index}-${row.fact}`}>
+              <p>{row.fact}{row.source === null ? null : (
+                <DesignCheckLocation file={row.source.file} line={row.source.line} snapshot={snapshot}
+                  edits={documentEdits} address={address} onNavigate={onNavigate} />
+              )}</p>
+            </article>
+          ))}
+        </>
+      )}
+    </DetailPane>
+  );
 }

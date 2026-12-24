@@ -132,7 +132,8 @@ open(example());
 await until(() => page.$(".source-code") && !page.$("[data-baseline-output] .dp"),
   "opening a file did not replace the check output");
 expect(panes().length === 1, "two evidence panes are open");
-page.doc.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+await until(() => panes()[0]?.contains(page.doc.activeElement), "focus did not enter the checked file pane");
+page.doc.activeElement.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
 await until(() => panes().length === 0, "Escape did not close the file");
 expect(page.doc.activeElement === example(), "Escape did not return focus to the example");
 

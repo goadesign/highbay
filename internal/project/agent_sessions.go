@@ -316,8 +316,18 @@ func validManagedProgramID(program string) bool {
 }
 
 // managedTerminalLocked reads the one file that owns this role's live address.
+// The guide's address is the terminal that started it or that its session
+// attached from. An attach could once save a terminal on another machine
+// that Herdr Core added, when that terminal shared a process ID with the
+// session. Such an address never identifies a session this machine runs, so
+// it binds nothing. That says nothing about whether the remote process
+// ended, so no end is recorded for it, and the session's next attach
+// replaces it. A worker's address comes only from its launch on this machine.
 func (s *State) managedTerminalLocked(handle string, agent agentRecord) string {
 	if agent.Role == "guide" {
+		if !hc.IsLocal(agent.Terminal) {
+			return ""
+		}
 		return agent.Terminal
 	}
 	session := s.sessions[handle]

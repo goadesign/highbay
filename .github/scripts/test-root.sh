@@ -144,13 +144,27 @@ check_shards() {
   done
 }
 
+# Match compiler input preparation to the package groups that use it.
+if [ "$#" -eq 2 ] && [ "$1" = --prepare-fixtures ]; then
+  case "$2" in
+    pages) exit 0 ;;
+    controlplane-*) profile=controlplane ;;
+    other-concurrency) profile=project ;;
+    compiler-first|testwriter-remaining|designeval-services|designeval|cli|other-plain)
+      profile=declared
+      ;;
+    *) echo "Unknown root group: $2" >&2; exit 1 ;;
+  esac
+  GOWORK=off exec go run -mod=readonly ./.github/scripts/modprime root "$profile"
+fi
+
 if [ "$#" -eq 2 ] && [ "$1" = --check-shards ]; then
   select_group "$2"
   check_shards "${packages[@]}"
   exit
 fi
 if [ "$#" -ne 1 ]; then
-  echo 'usage: test-root.sh group | --check-shards [group]' >&2
+  echo 'usage: test-root.sh group | --prepare-fixtures group | --check-shards [group]' >&2
   exit 1
 fi
 if [ "$1" = --check-shards ]; then

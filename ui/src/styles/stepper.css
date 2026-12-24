@@ -256,6 +256,19 @@
   background: var(--accent-soft);
 }
 
+.answer-receipt-draft-body {
+  display: grid;
+  gap: var(--s3);
+}
+
+.answer-receipt-draft-body > .ui-textarea:read-only {
+  background: var(--surface-2);
+}
+
+.answer-receipt-draft-body > .workspace-error > p + p {
+  margin-block-start: var(--s2);
+}
+
 .answer-conflict {
   display: grid;
   gap: var(--s3);
@@ -280,6 +293,18 @@
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+#workspace-receipt-unsent-change .highbay-modal-footer {
+  flex-wrap: wrap;
+}
+
+.answer-conflict > .workspace-actions > .ui-button,
+#workspace-receipt-unsent-change .highbay-modal-footer > .ui-button {
+  flex: 0 0 auto;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  padding-block: var(--s2);
 }
 
 .answer-receipt-result[data-outcome="applied"] > strong::before {

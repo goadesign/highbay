@@ -109,7 +109,7 @@ func (runtime projectRuntime) stopState(ctx context.Context, state *project.Stat
 func projectAgentTerminals(terminals []hc.Terminal, projectID string) []hc.Terminal {
 	var owned []hc.Terminal
 	for _, term := range terminals {
-		if isLocalHerdrTerminal(term.Address) && managedAgentProject(term) == projectID {
+		if hc.IsLocal(term.Address) && managedAgentProject(term) == projectID {
 			owned = append(owned, term)
 		}
 	}

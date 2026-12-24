@@ -5827,8 +5827,12 @@ and focus frames and processes only flow-control credit frames.
 The browser sends input bytes, resizes, focus events, and credit. The
 stream returns output bytes, resizes, and the reason when it closes.
 Replenishing credit after rendering returns rendered bytes to the
-256 KiB output window. Missing terminals return `409` and invalid,
-expired, or reused tickets return `422`.
+256 KiB output window. A missing terminal returns `409`, and so does more
+than one live terminal on this machine labeled for the agent: Highbay opens
+none of them, names up to three of their Herdr addresses, and says how many
+more there are. Terminals on machines added with
+`hc machine add` never count, whatever their labels. Invalid, expired, or
+reused tickets return `422`.
 
 ### Role controls
 
@@ -6082,7 +6086,14 @@ to `attach_guide` without `program_id` is refused as
 invalid; it comes from a connection that began before an update (see
 [`highbay update`](#highbay-update)). Highbay matches a
 live local terminal to the project and registers `has_terminal: true`
-when it can label that terminal. The result also includes `team` and the
+when it can label that terminal. A terminal on a machine added with
+`hc machine add` never matches. Earlier Highbay versions could save one when
+its process ID matched one of the session's processes. Highbay now treats
+that saved terminal as no terminal, and records no end for it, because it
+cannot tell whether that process ended. Activity shows the session's new
+reports as not current until the session attaches again. To attach it
+again, restart that coding session in the project folder: its new
+`highbay stdio` process sends a new `program_id`. The result also includes `team` and the
 Architect's `handle`. A coding session registered without a matching terminal
 uses its original client for terminal input.
 
@@ -6508,6 +6519,32 @@ services and release them after execution.
 
 ### Committed test module profiles
 
+The root `go.test.modules` lists the fixture modules Highbay prepares before
+an offline baseline run. When a test adds a package to a separate module,
+refresh that fixture's `go.mod` and `go.sum` from the packages the test builds
+or runs and add its directory to the declaration if needed. For example,
+the C4 client fixture declares Redis because the test compiles a mock using
+`redis.Options`. To check the fixture, prepare the declared modules in an
+empty module cache, then run the test with `GOPROXY=off`.
+
+CI reads the same declaration when it builds a module archive. Root test
+groups that use declared fixtures and the protobuf integration suite also
+read it when the exact archive is unavailable. Go uses private manifest
+copies during downloads, so preparation leaves the checkout clean.
+
+After changing a root dependency, run the fixture version check to identify
+the affected manifests.
+
+```sh
+go test -run '^TestCommittedFixtureVersions$' ./.github/scripts/modprime </dev/null
+```
+
+For each reported fixture, stage its test sources with the fixture's initial
+requirements in a disposable module. Apply the root versions reported by the
+check, keep the historical versions listed in the test, and run
+`GOWORK=off go mod tidy` there. Commit the resulting `go.mod` and `go.sum`,
+then run the version check and the affected offline tests.
+
 CI downloads the root module requirements and these committed profiles before
 running their respective full-suite partitions:
 
@@ -6524,6 +6561,10 @@ running their respective full-suite partitions:
   test.
 - `internal/testmodule/testdata/goa-goaai-evaluator` pins the evaluator graph
   for that target and replaces it with the adjacent target profile.
+- `internal/testmodule/testdata/legacy-model-plugin` exercises Model bindings
+  with Highbay's current Goa, Goa-AI, and Model requirements. Update those
+  three requirements and refresh the fixture's checksums when the root versions
+  change. Keep `goa.design/plugins/v3` at `v3.36.0` for the legacy plugin case.
 
 Each test copies its target into a private workspace, checks the design and
 module list with fetching disabled, and runs the real evaluator. Missing inputs

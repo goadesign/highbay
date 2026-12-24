@@ -355,7 +355,19 @@ func TestViewsPageCarriesAnswerWhenReviewingRevision(t *testing.T) {
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			t.Parallel()
-			cp := pageControlPlane(t, Options{})
+			team := &teamServiceFixture{}
+			team.conversation.Messages = []*genhighbay.TeamMessage{fixtureTeamMessage("A different saved message.")}
+			team.send = func(_ context.Context, p *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error) {
+				team.mu.Lock()
+				defer team.mu.Unlock()
+				message := fixtureTeamMessage(p.Text)
+				message.Seq = len(team.conversation.Messages) + 1
+				message.ID = fmt.Sprintf("%s:%d", message.Target, message.Seq)
+				message.SentAtMs = int64(message.Seq)
+				team.conversation.Messages = append(team.conversation.Messages, message)
+				return message, nil
+			}
+			cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
 			guide := asCaller(pageOwner, CallerGuide)
 			const question = "When should customers receive delivery updates?"
 			evaluation := baseStudioSystemEval()
@@ -441,17 +453,17 @@ const current = input.fromWork
   : page;
 if (!input.fromWork) review.click();
 await until(() => current.text("main h1") === "Notify after the package leaves the depot", "the new proposal did not open");
+const draftCard = 'main section[aria-label="Saved answer draft"]';
 const hasDraft = (tab) => input.keep ? tab.$('.ui-question-card textarea')?.value === (input.hasNewDraft ? newerWords : words)
-  : tab.$('main section[aria-label="Unsent answer"]')?.textContent.includes(input.question) &&
-    tab.text('main section[aria-label="Unsent answer"] figcaption') === "Your answer" &&
-    tab.text('main section[aria-label="Unsent answer"] .unsent-answer-words') === words;
+  : tab.$(draftCard)?.textContent.includes(input.question) &&
+    tab.text(draftCard + " figcaption") === "Your answer" && tab.text(draftCard + " .unsent-answer-words") === words;
 expect(hasDraft(current), "the new proposal hid the unsent answer");
 expect(current.$('#proposal-update-status')?.textContent === "",
   "opening the new proposal kept the announcement that it had arrived");
 expect(JSON.parse(current.win.localStorage.getItem(draftKey(input.revision)))?.words === words,
   "reading another proposal moved the original draft");
 if (input.hasNewDraft) {
-  const prior = current.$('section[aria-label="Unsent answer"] a');
+  const prior = current.$(draftCard + " a");
   expect(prior && new URL(prior.href).searchParams.get("revision") === input.revision,
     "a current draft hid the link to the original proposal");
 }
@@ -477,7 +489,8 @@ if (input.keep && !input.fromWork) {
     const warning = inputField(tab)?.getAttribute("aria-describedby");
     return warning && tab.win.document.getElementById(warning)?.textContent.trim();
   };
-  const copyWarning = "Your changes couldn’t be saved. Copy your answer before leaving this page.";
+  const storageWarning = "This browser couldn’t save this draft. Copy your text before leaving this page.";
+  const changedWarning = "This draft changed elsewhere and isn’t saved here. Copy your text before leaving this page.";
   expect(!saveWarning(reopened), "reading a saved draft showed a save warning");
   const openLatest = () => openPage(origin, { search: current.win.location.search, storage: current.win.localStorage });
   const prototype = Object.getPrototypeOf(reopened.win.localStorage);
@@ -488,7 +501,7 @@ if (input.keep && !input.fromWork) {
   };
   reopened.type(inputField(reopened), edited);
   await until(() => inputField(reopened)?.value === edited, "a refused save lost the in-memory edit");
-  expect(saveWarning(reopened) === copyWarning, "a refused write did not tell the person to copy the edit");
+  expect(saveWarning(reopened) === storageWarning, "a refused write did not tell the person to copy the edit");
   expect(savedWords(reopened, previousKey) === words && savedWords(reopened, latestKey) === undefined,
     "a failed move cleared the only saved draft");
   prototype.setItem = write;
@@ -496,13 +509,13 @@ if (input.keep && !input.fromWork) {
   await until(() => savedWords(reopened, latestKey) === retry, "the retry did not save the carried edit");
   await until(() => !saveWarning(reopened), "saving the edit left the warning beside it");
   expect(savedWords(reopened, previousKey) === undefined &&
-    !reopened.$('main section[aria-label="Unsent answer"]'), "the edit left an earlier copy of the draft");
+    !reopened.$(draftCard), "the edit left an earlier copy of the draft");
 
   const racing = await openLatest();
   await until(() => hasDraft(racing), "the concurrent editor did not show the carried answer");
   racing.win.localStorage.setItem(latestKey, JSON.stringify({ choice: "custom", words: newerWords, question: input.question }));
   racing.type(inputField(racing), edited);
-  await until(() => saveWarning(racing) === copyWarning, "a competing draft did not raise the save warning");
+  await until(() => saveWarning(racing) === changedWarning, "a competing draft did not raise the save warning");
   expect(savedWords(racing, latestKey) === newerWords && savedWords(racing, previousKey) === words,
     "taking over a carried draft overwrote another tab's new draft");
   racing.win.localStorage.removeItem(latestKey);
@@ -517,7 +530,7 @@ if (input.keep && !input.fromWork) {
   await until(() => hasDraft(clearing), "the editor did not show the carried answer before clearing");
   clearing.win.localStorage.setItem(latestKey, JSON.stringify({ choice: "custom", words: newerWords, question: input.question }));
   clearing.type(inputField(clearing), edited);
-  await until(() => saveWarning(clearing) === copyWarning, "a blocked carried edit did not show its save warning");
+  await until(() => saveWarning(clearing) === changedWarning, "a blocked carried edit did not show its save warning");
   clearing.type(inputField(clearing), "");
   await until(() => !saveWarning(clearing), "clearing the unsaved edit left the warning beside it");
   expect(savedWords(clearing, previousKey) === undefined && savedWords(clearing, latestKey) === newerWords,
@@ -529,7 +542,7 @@ if (input.keep && !input.fromWork) {
   const later = await openPage(origin, { search: "?change=" + input.change, storage: reopened.win.localStorage });
   await until(() => later.text("main h1") === "Make delivery updates clearer",
     "the next proposal did not open");
-  expect(inputField(later)?.value === retry && !later.$('main section[aria-label="Unsent answer"]'),
+  expect(inputField(later)?.value === retry && !later.$(draftCard),
     "another publication lost or split the edited draft");
   const latestRead = later.sent("GET", "/changes/" + input.change).filter(({ status }) => status === 200).at(-1);
   const laterRevision = JSON.parse(latestRead.answer).request_revision;
@@ -550,7 +563,7 @@ if (input.keep && !input.fromWork) {
   const answered = await openPage(origin, { search: "?change=" + input.change, storage: focused.win.localStorage });
   await until(() => answered.text("main h1") === "Make delivery updates clearer", "the answered proposal did not reopen");
   expect(savedWords(answered, draftKey(laterRevision)) === undefined &&
-    !answered.$('main section[aria-label="Unsent answer"]'), "submission left a recovery copy of the edited answer");
+    !answered.$(draftCard), "submission left a recovery copy of the edited answer");
   answered.close();
   focused.close();
   later.close();
@@ -577,16 +590,61 @@ if (input.fromWork && !input.hasNewDraft) {
 if (!input.keep) {
   if (!input.changed) expect(current.$$(".proposal-agreement").length === 1 && current.$(".proposal-decision .proposal-agreement") !== null,
     "the proposal did not keep its agreement action in the leading decision");
-  const answerButton = (tab, label) => tab.$$('main section[aria-label="Unsent answer"] button')
+  const answerButton = (tab, label) => tab.$$(draftCard + " button")
     .find((button) => button.textContent === label);
-  expect(reopened.text('main section[aria-label="Unsent answer"] .ui-channel-audience') ===
+  const sendDraft = (tab) => tab.$$(draftCard + " button[aria-describedby]").find((button) =>
+    tab.doc.getElementById(button.getAttribute("aria-describedby"))?.classList.contains("ui-channel-audience"));
+  expect(reopened.text(draftCard + " .ui-channel-audience") ===
     "Notify Architect and anyone you @mention. Everyone in Project channel can read your message.",
     "the unsent answer did not say who reads and is notified by the post");
-  expect(reopened.doc.getElementById(answerButton(reopened, "Send to Architect").getAttribute("aria-describedby"))
-    ?.classList.contains("ui-channel-audience"), "the unsent answer's send button was not described by its audience");
-  answerButton(reopened, "Send to Architect").click();
-  await until(() => !hasDraft(reopened), "posting the message did not clear the submitted draft");
+  expect(sendDraft(reopened), "the draft's send button was not described by its audience");
+  const key = draftKey(input.revision);
+  const postPath = "/team/messages";
+  if (input.changed) {
+    const uncertain = await openPage(origin, { search: current.win.location.search, storage: current.win.localStorage });
+    await until(() => hasDraft(uncertain), "the saved draft did not reopen for the delivery check");
+    const saved = uncertain.win.localStorage.getItem(key);
+    const message = "Highbay could not confirm that your message was posted. Check Project channel before sending again.";
+    await control(origin, "reply", { key: "POST " + postPath, status: 502,
+      body: { name: "delivery_unknown", id: "draft-delivery", message, fault: false, temporary: false, timeout: false } });
+    sendDraft(uncertain).click();
+    await until(() => uncertain.text(draftCard + ' [role="alert"]') === message,
+      "unknown delivery did not tell the person to check Project channel");
+    expect(hasDraft(uncertain) && uncertain.win.localStorage.getItem(key) === saved &&
+      uncertain.sent("POST", postPath).length === 1 && answerButton(uncertain, "Discard draft") &&
+      sendDraft(uncertain)?.textContent === "Send as a new message",
+      "unknown delivery discarded the draft or sent it again");
+    uncertain.close();
+  }
+  const denyRemoval = (tab) => {
+    const storage = tab.win.Storage.prototype;
+    const removeItem = storage.removeItem;
+    storage.removeItem = function (target) {
+      if (target === key) throw new tab.win.DOMException("Draft removal is blocked", "SecurityError");
+      return removeItem.call(this, target);
+    };
+    return () => { storage.removeItem = removeItem; };
+  };
+  const restoreAfterSend = denyRemoval(reopened);
+  try {
+    sendDraft(reopened).click();
+    await until(() => reopened.text('.unsent-answer [role="status"]') ===
+      "Sent to the Architect. This browser couldn’t clear the draft, so it may reappear when you reopen this proposal.",
+      "the accepted message did not keep its sent status after a storage failure");
+    expect(hasDraft(reopened) && !sendDraft(reopened) && !reopened.$(draftCard + " .ui-channel-audience"),
+      "the accepted message lost its local draft or still showed sending controls or guidance");
+    const localCopy = await openPage(origin, { search: reopened.win.location.search, storage: reopened.win.localStorage });
+    await until(() => hasDraft(localCopy), "reopening before retry did not recover the local copy as a draft");
+    expect(localCopy.sent("POST", "/team/messages").length === 0, "reopening posted the draft automatically");
+    localCopy.close();
+  } finally {
+    restoreAfterSend();
+  }
   const [sent] = reopened.sent("POST", "/team/messages");
+  const delivery = JSON.parse(sent.answer);
+  const posted = await until(() => reopened.doc.getElementById("channel-message-" + delivery.id),
+    "Project channel did not show the exact accepted message");
+  await until(() => reopened.doc.activeElement === posted, "the accepted message did not receive focus");
   // The Architect's question travels as the quoted design reference, never in the person's words.
   const reference = sent?.body.context?.type === "design_note" ? sent.body.context.value : undefined;
   const linked = reference === undefined ? undefined
@@ -594,9 +652,57 @@ if (!input.keep) {
   expect(sent?.body.to === "guide" && sent.body.text === words && reference?.quotation === input.question &&
     linked?.get("revision") === input.revision && linked?.get("decision") === "notify_delay",
     "the message lost the original question, its saved proposal, or the person's words");
-  answerButton(current, "Discard").click();
+  answerButton(reopened, "Discard draft").click();
+  await until(() => !hasDraft(reopened), "retrying cleanup after sending did not clear the local draft");
+  expect(reopened.win.localStorage.getItem(key) === null && reopened.sent("POST", "/team/messages").length === 1,
+    "retrying cleanup kept the local draft or repeated the accepted message");
+  const sentAndCleared = await openPage(origin, { search: reopened.win.location.search, storage: reopened.win.localStorage });
+  await until(() => sentAndCleared.text("main h1") === "Notify after the package leaves the depot",
+    "the proposal did not reopen after sending and retrying cleanup");
+  expect(!hasDraft(sentAndCleared) && sentAndCleared.sent("POST", "/team/messages").length === 0,
+    "reopening after cleanup restored the sent draft or repeated the message");
+  sentAndCleared.close();
+  const draftStorage = current.win.localStorage;
+  const original = draftStorage.getItem(key);
+  const changed = await openPage(origin, { search: current.win.location.search, storage: draftStorage });
+  await until(() => hasDraft(changed), "the original answer did not open before replacing its saved value");
+  const replacement = JSON.stringify({ ...JSON.parse(original), words: "The newer answer from another editor." });
+  changed.win.localStorage.setItem(key, replacement);
+  answerButton(changed, "Discard draft").click();
+  await until(() => changed.text('.unsent-answer [role="alert"]') ===
+    "This draft changed elsewhere. Reopen this proposal to see the newer answer.",
+    "discard did not explain that the draft had changed elsewhere");
+  expect(changed.win.localStorage.getItem(key) === replacement && changed.sent("POST", "/team/messages").length === 0,
+    "an older card deleted the newer draft or sent a message");
+  sendDraft(changed).click();
+  await until(() => changed.sent("POST", postPath).some(({ status }) => status === 201), "the earlier message was not accepted");
+  await until(() => changed.text(draftCard + " .unsent-answer-words") === "The newer answer from another editor.",
+    "the accepted message hid the replacement draft");
+  expect(changed.win.localStorage.getItem(key) === replacement && changed.sent("POST", postPath).length === 1,
+    "the accepted message removed a replacement draft or posted twice");
+  changed.close();
+
+  const restoreAfterDiscard = denyRemoval(current);
+  const discard = answerButton(current, "Discard draft");
+  discard.focus();
+  try {
+    discard.click();
+    await until(() => current.text('.unsent-answer [role="alert"]') ===
+      "This browser couldn’t discard your draft.", "the failed discard did not explain why the draft remained");
+    expect(hasDraft(current) && draftStorage.getItem(key) === original && current.doc.activeElement === discard,
+      "the failed discard changed the draft or moved focus from its retry");
+  } finally {
+    restoreAfterDiscard();
+  }
+  discard.click();
   await until(() => !hasDraft(current), "Discard did not remove the draft");
-  expect(current.sent("POST", "/team/messages").length === 0, "Discard sent a message");
+  expect(draftStorage.getItem(key) === null && current.sent("POST", "/team/messages").length === 0,
+    "Discard kept the stored draft or sent a message");
+  const discarded = await openPage(origin, { search: current.win.location.search, storage: draftStorage });
+  await until(() => discarded.text("main h1") === "Notify after the package leaves the depot",
+    "the new proposal did not reopen after discard");
+  expect(!hasDraft(discarded), "the discarded draft returned after reopening");
+  discarded.close();
 }
 reopened.close();
 if (current !== page) current.close();
@@ -701,10 +807,10 @@ await until(() => reloaded.text("main h1") === "Retain undeliverable receipts",
   "Review updated proposal did not open the new proposal");
 await until(() => reloaded.text(".unsent-answer-words") === words,
   "reviewing the new proposal hid the answer to the removed question");
-expect(reloaded.text('section[aria-label="Unsent answer"]').includes(input.question) &&
+expect(reloaded.text('section[aria-label="Saved answer draft"]').includes(input.question) &&
   new URL(reloaded.win.location.href).searchParams.get("revision") !== input.revision,
   "reviewing lost the removed question or stayed on the earlier revision");
-const originLink = reloaded.$('section[aria-label="Unsent answer"] a');
+const originLink = reloaded.$('section[aria-label="Saved answer draft"] a');
 expect(originLink && new URL(originLink.href).searchParams.get("revision") === input.revision &&
   JSON.parse(reloaded.win.localStorage.getItem(key))?.words === words,
   "reviewing detached the unsent answer from its original revision");
@@ -720,7 +826,7 @@ await until(() => reviewAction(both), "the original entry with two drafts did no
 const paired = both.$$("main section.unsent-answer").map(section => [
   section.querySelector("h2")?.textContent, section.querySelector(".unsent-answer-words")?.textContent,
 ]);
-expect(both.text("main h1") === "Your unsent answers" && paired.length === 2 &&
+expect(both.text("main h1") === "Your answer drafts" && paired.length === 2 &&
   paired.some(([question, answer]) => question === input.question && answer === words) &&
   paired.some(([question, answer]) => question === input.otherQuestion && answer === otherWords),
   "the earlier Overview did not keep both questions paired with their own draft");

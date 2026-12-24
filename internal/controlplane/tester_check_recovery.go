@@ -194,7 +194,8 @@ func (c *ControlPlane) makeTesterCopy(
 // runner leaves any diagnostics outside this operation directory to their
 // owner; a path replacement cannot redirect this cleanup.
 func (s *cardStore) clearTesterCheckEvidence(lock *os.File) error {
-	return errors.Join(removeOperationScratch(lock), s.syncBuildDir(lock))
+	_, err := removeOperationScratch(lock)
+	return errors.Join(err, s.syncBuildDir(lock))
 }
 
 // confirmTesterCheckStopped handles the existing confirmation action for a

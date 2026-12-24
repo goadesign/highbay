@@ -122,16 +122,19 @@ func TestGenerateUsesTheEffectiveGoaVersion(t *testing.T) {
 	}
 }
 
-// withGoaReplace returns the minimal design's module requiring goa at
-// required and replacing it with goa at replaced, tidied.
+// withGoaReplace gives the minimal design the exact graph of the effective
+// Goa version, with a different nominal requirement in its manifest.
 func withGoaReplace(t *testing.T, required, replaced string) map[string]string {
 	t.Helper()
-	files := map[string]string{
-		"go.mod": "module example.com/design\n\ngo 1.24\n\nrequire goa.design/goa/v3 " + required +
-			"\n\nreplace goa.design/goa/v3 => goa.design/goa/v3 " + replaced + "\n",
-		"design/design.go": minimalDesign,
-	}
-	return testmodule.Tidy(t, files)
+	files := testmodule.Snapshot(t, replaced, minimalDesign)
+	manifest, err := modfile.Parse("go.mod", []byte(files["go.mod"]), nil)
+	require.NoError(t, err)
+	require.NoError(t, manifest.AddRequire(harnessGoaModule, required))
+	require.NoError(t, manifest.AddReplace(harnessGoaModule, "", harnessGoaModule, replaced))
+	formatted, err := manifest.Format()
+	require.NoError(t, err)
+	files["go.mod"] = string(formatted)
+	return files
 }
 
 // TestGenerateWritesHighbaysQuickstartSections runs the generation
@@ -733,8 +736,8 @@ func starterEvalModule(t *testing.T) starterEvalFixture {
 }
 
 // prepareStarterEvalModule renders the worked example's authored system and
-// evaluator. It generates the parent's contracts before tidying the evaluator's
-// runtime imports.
+// evaluator. It generates the parent's contracts before loading the packages
+// the evaluator command uses.
 func prepareStarterEvalModule(t *testing.T) starterEvalFixture {
 	t.Helper()
 	repoRoot, err := filepath.Abs("../..")
@@ -755,9 +758,13 @@ func prepareStarterEvalModule(t *testing.T) starterEvalFixture {
 	authored := renderStarterFixture(t, templates, "candidate", replacer, func(name string) bool {
 		return name == "go.mod" || IsAuthoredDesignPath(name)
 	})
-	parent := testmodule.Tidy(t, authored)
+	parentDir := t.TempDir()
+	require.NoError(t, stageSnapshot(parentDir, authored))
+	resolveGeneratedFixturePackages(t, parentDir, GoEnv(), "./design")
+	manifests := testmodule.FixtureManifests(t, parentDir)
 	delete(authored, "go.mod")
-	manifests := map[string]string{"go.mod": parent["go.mod"], "go.sum": parent["go.sum"]}
+	parent := maps.Clone(authored)
+	maps.Copy(parent, manifests)
 	system, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: authored, Manifests: manifests})
 	require.NoError(t, err)
 	require.Empty(t, system.Diagnostics)
@@ -774,13 +781,14 @@ func prepareStarterEvalModule(t *testing.T) starterEvalFixture {
 	require.NoError(t, err)
 	// The eval package compiles the base's Go contracts, without building
 	// the candidate commands or importing implementation packages.
+	generatedContracts := make(map[string]string)
 	for name, content := range contracts {
 		if strings.HasPrefix(name, "gen/") && strings.HasSuffix(name, ".go") {
-			parent[name] = string(content)
+			generatedContracts[name] = string(content)
 		}
 	}
-	parentDir := t.TempDir()
-	require.NoError(t, stageSnapshot(parentDir, parent))
+	require.NoError(t, stageSnapshot(parentDir, generatedContracts))
+	maps.Copy(parent, generatedContracts)
 
 	fullTree := renderStarterFixture(t, templates, "eval", replacer, func(name string) bool {
 		return name == "go.mod" || strings.HasSuffix(name, ".go")
@@ -789,7 +797,7 @@ func prepareStarterEvalModule(t *testing.T) starterEvalFixture {
 	require.NoError(t, stageSnapshot(evalDir, map[string]string{
 		"go.mod": fullTree["go.mod"], "design/design.go": fullTree["design/design.go"],
 	}))
-	tidyC4Fixture(t, evalDir, GoEnv())
+	resolveGeneratedFixturePackages(t, evalDir, GoEnv(), "./design")
 	input := map[string]string{
 		"design/design.go": fullTree["design/design.go"], "acceptance/acceptance.go": fullTree["acceptance/acceptance.go"],
 	}
@@ -821,7 +829,7 @@ func prepareStarterEvalModule(t *testing.T) starterEvalFixture {
 	const runtimeModule = "github.com/goadesign/highbay"
 	require.NoError(t, os.WriteFile(filepath.Join(evalDir, "go.mod"),
 		[]byte(input["go.mod"]+"\nrequire "+runtimeModule+" "+testmodule.StudioHighbayVersion+"\n"), 0o600))
-	tidyC4Fixture(t, evalDir, GoEnv())
+	resolveGeneratedFixturePackages(t, evalDir, GoEnv(), "./gen/cmd/shop-evals")
 	for _, name := range []string{"go.mod", "go.sum"} {
 		raw, err := os.ReadFile(filepath.Join(evalDir, name))
 		require.NoError(t, err)

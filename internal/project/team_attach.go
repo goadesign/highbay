@@ -71,7 +71,7 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 	}
 	attached := terminal != ""
 	if !attached {
-		if err := s.admitGuideWithoutTerminal(ctx, record, guide.Handle); err != nil {
+		if err := s.admitGuideWithoutTerminal(ctx, guide); err != nil {
 			return nil, err
 		}
 	}
@@ -113,11 +113,12 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 
 // admitGuideWithoutTerminal checks live project terminals before letting a
 // terminal-less session claim it. The team lock keeps launches serialized
-// with this decision. A saved terminal survives a failed Core inspection.
-func (s *Server) admitGuideWithoutTerminal(ctx context.Context, record Record, handle string) error {
+// with this decision. A guide's terminal binding survives a failed Core
+// inspection.
+func (s *Server) admitGuideWithoutTerminal(ctx context.Context, guide teamRole) error {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
-		if record.Agents[handle].Terminal != "" {
+		if guide.HasManagedBinding {
 			return teamUnavailable(ctx, "check_guide_terminal", "hc")
 		}
 		return nil

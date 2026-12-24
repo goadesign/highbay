@@ -105,7 +105,21 @@ func TestSuperviseFollowsTerminals(t *testing.T) {
 		source := &assignmentSource{assignments: controlplane.TeamAssignments{
 			BuildIdentity: &controlplane.BuildIdentity{ChangeID: "change", StartedAt: time.Unix(10, 0)}, BuilderHasWork: true,
 		}}
+		// A copy of the project on a machine this core added runs its own
+		// Builder: the core reports it in the snapshot, in an event, and in
+		// the list a slow subscriber catches up with.
+		record, _ := server.currentTeam()
+		remote := hc.Terminal{
+			Address: "studio/t1", State: hc.StateLive, PID: 900, Foreground: &hc.Foreground{PID: 901, Argv: []string{"claude"}},
+			Labels: map[string]string{labelProject: record.ID, labelRole: "builder", labelManaged: "true"},
+		}
+		fakes.core.add(remote)
 		supervise(t, server, source)
+		assert.Equal(t, "not_started", roleOf(t, server, "builder").State,
+			"only this machine's terminals are known, and none runs the Builder")
+		assert.False(t, roleOf(t, server, "builder").HasTerminal)
+		fakes.core.updates <- hc.Missed{Terminals: []hc.Terminal{remote}}
+		synctest.Wait()
 		assert.Equal(t, "not_started", roleOf(t, server, "builder").State)
 
 		_, err := server.StartAgents(userContext(server.state), nil)

@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { buildDecisionDiagramPreview } from "../../domain/decision-deltas";
 import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
-import { decisionRemovalLabel, type StoredProposalAnswer } from "../../workspace-route";
+import { decisionRemovalLabel } from "../../workspace-route";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { sentenceEnd } from "../../domain/roles";
 import type {
@@ -14,6 +14,31 @@ import {
   Badge, Button, DesignDiagram, FlowTimeline, Icon, ModalDialog, QuestionCard, WorkspaceLink,
   type QuestionDraft,
 } from "../../ui";
+
+// nextUnansweredDecisionKey advances within the current proposal's unanswered questions.
+export function nextUnansweredDecisionKey(
+  unanswered: readonly { key: string }[], currentKey: string | undefined,
+): string | undefined {
+  const index = unanswered.findIndex((item) => item.key === currentKey);
+  if (index < 0) return undefined;
+  return (unanswered[index + 1] ?? unanswered.find((item) => item.key !== currentKey))?.key;
+}
+
+// focusQuestionAfterDiscard reveals the first available answer control after a refusal closes.
+export function focusQuestionAfterDiscard(question: string, discardButton: Element | null) {
+  const stage = discardButton?.closest<HTMLElement>('main[data-view="proposal"]');
+  const readingKey = stage?.dataset.proposalReading;
+  window.requestAnimationFrame(() => {
+    if (document.activeElement !== document.body && document.activeElement !== discardButton) return;
+    if (!stage?.isConnected || stage.dataset.proposalReading !== readingKey) return;
+    const editor = [...stage.querySelectorAll<HTMLElement>("[data-activity-question]")]
+      .find((item) => item.dataset.activityQuestion === question);
+    const target = editor?.querySelector<HTMLElement>(
+      ".ui-question-pick:not(:disabled), [data-answer-choice]:not(:disabled), textarea:not([readonly])",
+    ) ?? stage.querySelector<HTMLElement>(".design-studio-lead h1");
+    target?.focus({ preventScroll: true });
+  });
+}
 
 export interface ProposalQuestionItem {
   readonly key: string;
@@ -159,7 +184,8 @@ interface DecisionStepperProps {
   questions: readonly ProposalQuestionItem[];
   questionIdentity: string;
   activeKey: string;
-  draft: StoredProposalAnswer;
+  draft: QuestionDraft;
+  draftSaveNotice?: string;
   draftSource?: { changeId: string; revision: string };
   // answerField identifies the editor whose focus ProposalView preserves on resize.
   answerField: React.Ref<HTMLTextAreaElement>;
@@ -179,7 +205,7 @@ interface DecisionStepperProps {
 
 // DecisionStepper sends one answer to the question the person is reading.
 export function DecisionStepper({
-  snapshot, questions, questionIdentity, activeKey, draft, draftSource, answerField, edit, submissionNotice, disabled, previewOption, onPreview, reviewLater,
+  snapshot, questions, questionIdentity, activeKey, draft, draftSaveNotice, draftSource, answerField, edit, submissionNotice, disabled, previewOption, onPreview, reviewLater,
   onDraft, onAnswer, onNavigate, onSkip, onBack, onLeaveRemoval,
 }: DecisionStepperProps) {
   const index = questions.findIndex((item) => item.key === activeKey);
@@ -310,6 +336,7 @@ export function DecisionStepper({
             </div>
           </div>
           {edit?.actions}
+          {draftSaveNotice === undefined ? null : <p className="workspace-error" role="alert">{draftSaveNotice}</p>}
           {edit !== undefined || onLeaveRemoval === undefined && reviewLater === undefined ? null : (
             <div className="ui-question-skip">
               {onLeaveRemoval === undefined ? reviewLater : <Button variant="ghost" onClick={onLeaveRemoval}>Not now</Button>}
@@ -372,7 +399,7 @@ export function DecisionStepper({
             address={{ kind: "change", id: draftSource.changeId, proposal: { revision: draftSource.revision, saved: true } }}>
             Draft from an earlier proposal
           </WorkspaceLink>
-        )} draft={draft} draftSaveFailed={draft.words !== "" && draft.stored === undefined} disabled={disabled}
+        )} draft={draft} draftSaveNotice={draftSaveNotice} disabled={disabled}
         impactSummary={summary} onDraft={onDraft} onAnswer={(answer) => onAnswer(active, answer)}
         onSkip={onSkip} onBack={onBack}
       />

@@ -9,14 +9,13 @@ import (
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/testmodule"
 )
 
 // scenarioDefinition pairs browser milestones with their repository fixture.
 type scenarioDefinition struct {
 	steps []step
-	// suiteVersion pins an existing test module in the fixture and its server.
-	suiteVersion string
+	// includeSuite starts with a test module using the fixture's published runtime.
+	includeSuite bool
 	// buildServices controls whether setup generates and builds the fixture's services.
 	buildServices bool
 }
@@ -126,7 +125,7 @@ var scenarios = map[string]scenarioDefinition{
 		},
 	},
 	"answer-receipt": {
-		suiteVersion: testmodule.UXPreviewHighbayVersion,
+		includeSuite: true,
 		steps: []step{
 			{name: "brief-saved", run: saveAnswerBrief},
 			{name: "skeptic-starting", run: prepareAnswerFlow},
@@ -142,7 +141,7 @@ var scenarios = map[string]scenarioDefinition{
 
 // buildScenario prepares a working service and the evaluator that exercises it.
 func buildScenario(steps []step) scenarioDefinition {
-	return scenarioDefinition{steps: steps, suiteVersion: testmodule.UXPreviewHighbayVersion, buildServices: true}
+	return scenarioDefinition{steps: steps, includeSuite: true, buildServices: true}
 }
 
 // startArchitect starts the managed role through the real user endpoint.

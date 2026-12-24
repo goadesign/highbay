@@ -3,7 +3,7 @@
 // independent review is open over the Architecture tab, the review record
 // pane beside it. The stage body chooses this view when the address names a
 // design tab of a proposal revision; every other stage view stays there.
-import React from "react";
+import React, { useRef } from "react";
 import { InspectView } from "./features/inspect/inspect-view";
 import type { DocumentEditing } from "./features/inspect/design-document";
 import { ReviewRecordContent } from "./features/proposal/proposal-view";
@@ -44,6 +44,7 @@ export function WorkspaceDesignTab({
   reviewOpen, onToggleReview, documentEditing, documentHistory, notice,
   historical, exportAgreed, onQuestion, subject,
 }: WorkspaceDesignTabProps) {
+  const activeTab = useRef<HTMLAnchorElement>(null);
   const openReviewDecision = (key: string | undefined) => {
     onToggleReview();
     if (key !== undefined) {
@@ -69,11 +70,12 @@ export function WorkspaceDesignTab({
         exportAgreed={exportAgreed}
         onQuestion={onQuestion}
         subject={subject}
+        activeTabRef={activeTab}
       />
       {reviewOpen && position.kind === "architecture" ? (
         <DetailPane place="overlay" title="Independent review" returnTo="the design"
           sub={snapshot.skeptic_findings.length > 0 ? "Reviewed by the Skeptic" : undefined}
-          onClose={onToggleReview}>
+          returnFocusTo={activeTab} onClose={onToggleReview}>
           <ReviewRecordContent snapshot={snapshot} onOpenLinkedQuestion={openReviewDecision} />
         </DetailPane>
       ) : null}
