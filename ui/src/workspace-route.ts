@@ -1,6 +1,5 @@
 // Shared route, build-target, stage, draft-storage, and scroll-boundary rules for /views.
-import type { QuestionDraft } from "./ui";
-import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
+import { saveStoredValue, storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
 import type { CorrectionTarget, CorrectionVersion, DiscoverCorrectionTarget } from "./domain/corrections";
 import type { SubjectReadError } from "./domain/subject-read";
@@ -193,126 +192,15 @@ export function* savedUpdateAnswers(update: DesignUpdate) {
   if (update.reply !== undefined) yield update.reply;
 }
 
-// proposalDecisionStorageKey ties unfinished answers to one exact change,
-// revision, decision, and the addressed update when changing a saved answer.
-export function proposalDecisionStorageKey(
-  draftScope: string,
-  changeID: string,
-  revision: string | undefined,
-  decisionKey: string,
-  updateID?: string,
-): string {
-  const parts = [changeID, revision, decisionKey];
-  if (updateID !== undefined) parts.push(updateID);
-  return draftKey(draftScope, "proposal-answer:") + JSON.stringify(parts);
-}
-
-// proposalAnswerKey ties unfinished answers to the exact question the person saw.
-export function proposalAnswerKey(draftScope: string, address: WorkspaceAddress): string | null {
-  if (address.kind !== "change" || address.proposal?.decision === undefined) return null;
-  return proposalDecisionStorageKey(draftScope, address.id, address.proposal.revision, address.proposal.decision);
-}
-
-// readProposalRevisionDrafts scans stored unfinished answers for (changeID, revision)
-// so inline DecisionStepper drafts survive background revisions and reload recovery.
-export function readProposalRevisionDrafts(
-  draftScope: string,
-  changeID: string,
-  revision: string | undefined,
-  updateID?: string,
-): ProposalAnswerDraft[] {
-  return revision === undefined ? [] : readProposalDrafts(draftScope, changeID, revision)
-    .filter((draft) => draft.updateID === undefined || draft.updateID === updateID);
-}
-
-// ProposalAnswerDraft keeps the question a person was answering with the draft's storage identity.
-export interface ProposalAnswerDraft extends StoredProposalAnswer {
-  key: string;
-  revision: string;
-  decisionKey: string;
-  updateID?: string;
-}
-
-// StoredProposalAnswer retains the exact value the reader was shown or saved.
-export interface StoredProposalAnswer extends QuestionDraft {
-  question?: string;
-  stored?: string;
-  // earlier stays with an in-memory edit until it can replace the earlier draft.
-  earlier?: SubmittedAnswerDraft;
-}
-
-// SubmittedAnswerDraft identifies the value before the person acted on it.
-export type SubmittedAnswerDraft = Pick<ProposalAnswerDraft, "key" | "stored">;
-
-// saveProposalAnswer saves an edit to the proposal on screen. Moving an
-// earlier draft requires a free destination and a successful write. Clearing
-// the borrowed words removes only the exact earlier value the person saw.
-export function saveProposalAnswer(
-  key: string, answer: QuestionDraft, question?: string, earlier?: SubmittedAnswerDraft,
-): StoredProposalAnswer {
-  const { choice, words } = answer;
-  if (words === "") {
-    if (earlier === undefined) saveStoredValue(key, null);
-    else clearProposalAnswer(earlier);
-    return { choice, words, question };
-  }
-  const stored = JSON.stringify({ choice, words, question });
-  if ((earlier !== undefined && storedValue(key) !== null) || !saveStoredValue(key, stored)) {
-    return { choice, words, question, earlier };
-  }
-  if (earlier !== undefined) clearProposalAnswer(earlier);
-  return { choice, words, question, stored };
-}
-
-// clearProposalAnswer clears the acted-on value if it still matches the editor.
-export function clearProposalAnswer({ key, stored }: SubmittedAnswerDraft) {
-  if (stored !== undefined && storedValue(key) === stored) saveStoredValue(key, null);
-}
-
-// readProposalDrafts verifies cached question addresses before exposing their words.
-export function readProposalDrafts(draftScope: string, changeID: string, revision?: string): ProposalAnswerDraft[] {
-  const scope = revision === undefined ? [changeID] : [changeID, revision];
-  const answers = draftKey(draftScope, "proposal-answer:");
-  const prefix = answers + JSON.stringify(scope).slice(0, -1) + ",";
-  const found: ProposalAnswerDraft[] = [];
-  try {
-    const storage = window.localStorage;
-    for (let i = 0; i < storage.length; i++) {
-      const key = storage.key(i);
-      if (key === null || !key.startsWith(prefix)) continue;
-      const parts: unknown = JSON.parse(key.slice(answers.length));
-      if (!Array.isArray(parts) || (parts.length !== 3 && parts.length !== 4) ||
-        typeof parts[1] !== "string" || typeof parts[2] !== "string" ||
-        (parts.length === 4 && typeof parts[3] !== "string")) continue;
-      const draft = readProposalAnswer(key);
-      if (draft.choice !== "" || draft.words !== "") {
-        found.push({
-          ...draft, key, revision: parts[1], decisionKey: parts[2],
-          updateID: typeof parts[3] === "string" ? parts[3] : undefined,
-        });
-      }
-    }
-  } catch {
-    // Storage access is optional.
-  }
-  return found;
-}
-
-// hasUnsentProposalDraft reports whether the focused question or any inline
-// stepper question on the viewed proposal revision holds an unsaved draft.
-export function hasUnsentProposalDraft(
-  draftScope: string,
-  address: WorkspaceAddress,
-  inMemoryDraft: { key: string; value: { choice: string; words: string } } | null,
-): boolean {
-  const key = proposalAnswerKey(draftScope, address);
-  if (key !== null) {
-    const draft = inMemoryDraft?.key === key ? inMemoryDraft.value : readProposalAnswer(key);
-    if (draft.choice !== "" || draft.words !== "") return true;
-  }
-  return address.kind === "change" && address.proposal !== undefined &&
-    readProposalRevisionDrafts(draftScope, address.id, address.proposal.revision,
-      address.proposal.receipt?.kind === "update" ? address.proposal.receipt.updateID : undefined).length > 0;
+// reviewableUpdateAnswers gives the receipt and its links the same set of
+// saved choices that can be edited on the design being read.
+export function reviewableUpdateAnswers(
+  update: DesignUpdate, decisions: readonly StudioSnapshot["decisions"][number][],
+): ReadonlySet<string> {
+  if (update.status.state !== "needs_attention" || update.status.attention.kind !== "cannot_apply") return new Set();
+  const keys = new Set(decisions.filter(({ assessment: { standing } }) =>
+    standing.kind !== "decide_in_predecessor" && standing.kind !== "settled_in_predecessor").map(({ key }) => key));
+  return new Set(Array.from(savedUpdateAnswers(update), ({ decision_key }) => decision_key).filter((key) => keys.has(key)));
 }
 
 // reviseAnswersMessage asks the Architect to implement the person's answer to
@@ -347,33 +235,6 @@ export function confirmationFor(
     answers: revision.draft_answers ?? {},
     examples: revision.examples,
   };
-}
-
-// readProposalAnswer validates the browser's saved draft before using it in the question.
-export function readProposalAnswer(key: string | null): StoredProposalAnswer {
-  const stored = key === null ? null : storedValue(key);
-  if (stored !== null) {
-    try {
-      const draft: unknown = JSON.parse(stored);
-      if (
-        draft !== null &&
-        typeof draft === "object" &&
-        "choice" in draft &&
-        "words" in draft &&
-        typeof draft.choice === "string" &&
-        typeof draft.words === "string"
-      ) {
-        return {
-          choice: draft.choice, words: draft.words,
-          question: "question" in draft && typeof draft.question === "string" ? draft.question : undefined,
-          stored,
-        };
-      }
-    } catch {
-      // An incomplete browser draft cannot supply an answer.
-    }
-  }
-  return { choice: "", words: "" };
 }
 
 // verdictAt selects the exact waiting run and agreement without displacing a newer proposal.
@@ -898,6 +759,17 @@ export async function readSelectedChange(
   const nextSelected: SelectedChangeContent = revision === undefined
     ? { brief: briefRead.result, card, earlierDesign: resolved }
     : { brief: briefRead.result, card, design: { revision, snapshot: resolved, questionsToAnswer, deferred: deferral !== undefined } };
+  // Needs you points to the addressed update. The same Change Card and
+  // live design reads tell whether its next action opens the answer receipt.
+  const target = opened?.design?.kind === "document" && opened.design.file === undefined &&
+    opened.design.section === undefined && opened.design.repositoryCommit === undefined ? opened.design.update : undefined;
+  const update = target === undefined ? undefined : card.design_updates?.items.find(({ update_id }) => update_id === target);
+  if (opened?.saved !== true && requested === published.request_revision && update !== undefined &&
+      reviewableUpdateAnswers(update, resolved.decisions).size > 0) {
+    return { kind: "ok", selected: nextSelected, subjectError: null, followAddress: {
+      kind: "change", id: current.id, proposal: { revision: requested, receipt: { kind: "update", updateID: update.update_id } },
+    } };
+  }
   const followAddress = pinEarlierDesign
     ? { ...current, proposal: { ...opened, saved: true } } satisfies WorkspaceAddress
     : changed && !opened.saved ? followProposal(current, published, resolved) : undefined;

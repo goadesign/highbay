@@ -134,6 +134,7 @@
   /* Project channel's reading column; the panel header below the stage aligns to it. */
   --channel-column-w: 840px;
   --workspace-activity-h: 0px;
+  --answer-editor-clearance: 0px;
   --activity-panel-w: 384px;
   --select-opening-height: 380px;
   --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-dock-h));

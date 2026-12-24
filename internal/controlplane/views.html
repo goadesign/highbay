@@ -709,6 +709,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --dock-side-width: 440px;
     --channel-column-w: 840px;
     --workspace-activity-h: 0px;
+    --answer-editor-clearance: 0px;
     --activity-panel-w: 384px;
     --select-opening-height: 380px;
     --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-dock-h));
@@ -1215,6 +1216,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .ui-popover[data-state=open] {
     animation: highbay-menu-in var(--dur-short) var(--ease-decel) both;
+  }
+  .ui-popover:focus:not(:focus-visible) {
+    outline: none;
+  }
+  .ui-popover:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .ui-alert {
     border: 1px solid var(--border);
@@ -4543,6 +4551,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     overflow-wrap: anywhere;
   }
   .ui-question-box {
+    container-type: inline-size;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--r-lg);
@@ -4560,7 +4569,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     background: var(--surface);
   }
   .ui-question-option[data-preview=true],
-  .ui-question-option:focus-within,
+  .ui-question-option:has(> .ui-question-pick[aria-pressed=true]),
+  .ui-question-option:focus-within:not(:has(> .ui-question-pick[aria-pressed])),
   .ui-question-option:hover {
     background: var(--accent-soft);
   }
@@ -4620,9 +4630,29 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .ui-question-foot > .ui-textarea {
     min-block-size: 40px;
+    max-block-size: min(10lh, 32dvh);
+    field-sizing: content;
+    scroll-margin-block-end: var(--s4);
   }
   .ui-question-foot > .ui-button {
     min-block-size: 40px;
+    scroll-margin-block-end: var(--s4);
+  }
+  @container (max-width: 440px) {
+    .ui-question-foot {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s2);
+      padding-inline: var(--s4);
+    }
+    .ui-question-foot > .ui-textarea {
+      min-block-size: 56px;
+      max-block-size: min(8lh, 28dvh);
+      resize: none;
+    }
+    .ui-question-foot > .ui-button {
+      justify-self: end;
+      min-block-size: 44px;
+    }
   }
   .ui-question-box > .workspace-actions {
     padding: 12px 16px;
@@ -6453,20 +6483,86 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     align-items: baseline;
     justify-content: space-between;
   }
-  .answer-receipt-result,
-  .answer-receipt-confirm {
+  .answer-receipt-result {
     display: grid;
     gap: var(--s3);
     padding: var(--s3) var(--s5);
+    border-block-start: 1px solid var(--border);
     background: var(--surface-2);
     overflow-wrap: break-word;
   }
-  .answer-receipt-result {
-    border-block-start: 1px solid var(--border);
-  }
   .answer-receipt-result[data-outcome] {
-    grid-template-rows: 2.5rem 2.75rem;
+    display: flex;
     align-items: center;
+    justify-content: space-between;
+    min-block-size: calc(44px + 2 * var(--s3) + 1px);
+  }
+  .answer-receipt-result[data-outcome] > .ui-button {
+    flex: none;
+    white-space: nowrap;
+    min-block-size: 44px;
+  }
+  .answer-receipt-editor {
+    flex: 1 0 100%;
+    min-inline-size: 0;
+    scroll-margin-block-start: calc(var(--topbar-h) + var(--s3));
+  }
+  .answer-receipt > ul > li:has(> .answer-receipt-editor) {
+    flex-wrap: wrap;
+    scroll-margin-block-start: calc(var(--topbar-h) + var(--s3));
+  }
+  .answer-receipt-editor,
+  .answer-receipt-editor .ui-question-pick,
+  .answer-receipt-editor [data-answer-choice],
+  .answer-receipt-editor textarea,
+  .answer-receipt-editor .workspace-actions > .ui-button {
+    scroll-margin-block-end: calc(var(--answer-editor-clearance) + var(--s3));
+  }
+  .answer-receipt-editor [data-answer-choice][aria-pressed=true] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .answer-receipt-draft-body {
+    display: grid;
+    gap: var(--s3);
+  }
+  .answer-receipt-draft-body > .ui-textarea:read-only {
+    background: var(--surface-2);
+  }
+  .answer-receipt-draft-body > .workspace-error > p + p {
+    margin-block-start: var(--s2);
+  }
+  .answer-conflict {
+    display: grid;
+    gap: var(--s3);
+    padding: var(--s3);
+    border: 1px solid var(--border-strong);
+    background: var(--surface-2);
+  }
+  .answer-conflict strong:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  .answer-conflict dl {
+    display: grid;
+    grid-template-columns: minmax(5rem, auto) minmax(0, 1fr);
+    gap: var(--s2);
+    margin: var(--s2) 0 0;
+  }
+  .answer-conflict dd {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  #workspace-receipt-unsent-change .highbay-modal-footer {
+    flex-wrap: wrap;
+  }
+  .answer-conflict > .workspace-actions > .ui-button,
+  #workspace-receipt-unsent-change .highbay-modal-footer > .ui-button {
+    flex: 0 0 auto;
+    max-inline-size: 100%;
+    min-block-size: 44px;
+    padding-block: var(--s2);
   }
   .answer-receipt-result[data-outcome=applied] > strong:before {
     content: "";
@@ -6477,51 +6573,37 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin-inline-end: var(--s2);
     background: var(--success);
   }
-  .answer-receipt-result p,
-  .answer-receipt-confirm p {
+  .answer-receipt-result p {
     margin: 0;
   }
-  .answer-receipt-confirm {
-    border: 1px solid var(--border);
-    border-radius: var(--r-lg);
-  }
   .answer-receipt-links {
-    display: flex;
+    display: grid;
     gap: var(--s2);
-    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
   .answer-receipt-links > .workspace-link {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    min-inline-size: 0;
-    gap: var(--s2);
-    min-block-size: 36px;
-    border: 1px solid var(--border);
-    border-radius: var(--r-pill);
-    padding: 3px 12px;
-    background: var(--surface);
-    color: var(--text);
+    justify-content: space-between;
+    gap: var(--s3);
+    min-block-size: 40px;
   }
-  .answer-receipt-links > .workspace-link > span {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
-    overflow-wrap: anywhere;
-    line-height: 1.2;
-  }
-  .answer-receipt-links > .ui-button {
+  .answer-receipt-links > .workspace-link > .icon {
     flex: none;
-    max-inline-size: 46%;
-    white-space: normal;
-    line-height: 1.2;
-    text-align: start;
+  }
+  @media (pointer: coarse) {
+    .answer-receipt-links > .workspace-link {
+      min-block-size: 44px;
+    }
+  }
+  .answer-receipt-changes-summary {
+    margin: 0 0 var(--s3);
+    color: var(--muted);
   }
   @media (max-width: 600px) {
     .answer-receipt-heading,
     .answer-receipt > ul > li,
-    .answer-receipt-result,
-    .answer-receipt-confirm {
+    .answer-receipt-result {
       padding-inline: var(--s4);
     }
     .proposal-split-body .proposal-agreement > .workspace-actions:has(.proposal-agreement-note) {
@@ -46811,10 +46893,20 @@ return /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(dist_exports4.Item, { class
 }
 
 var import_jsx_runtime28 = __toESM(require_jsx_runtime());
-function Popover2({ label, triggerRef, open: open2, onOpenChange, onOpenAutoFocus, onCloseAutoFocus, children }) {
+function Popover2({
+label,
+triggerRef,
+open: open2,
+onOpenChange,
+onOpenAutoFocus,
+onCloseAutoFocus,
+triggerVariant = "ghost",
+align = "start",
+children
+}) {
 let portalContainer = useDialogPortalContainer();
 return /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)(dist_exports6.Root, { open: open2, onOpenChange, children: [
-/* @__PURE__ */ (0, import_jsx_runtime28.jsx)(dist_exports6.Trigger, { asChild: !0, children: /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)(Button, { ref: triggerRef, variant: "ghost", children: [
+/* @__PURE__ */ (0, import_jsx_runtime28.jsx)(dist_exports6.Trigger, { asChild: !0, children: /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)(Button, { ref: triggerRef, variant: triggerVariant, children: [
 label,
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(Icon, { name: "caret" })
@@ -46824,7 +46916,7 @@ dist_exports6.Content,
 {
 className: "ui-popover",
 "aria-label": label,
-align: "start",
+align,
 sideOffset: 8,
 collisionPadding: 12,
 onOpenAutoFocus,
@@ -93806,10 +93898,12 @@ headerAction,
 options,
 answer,
 answerNotice,
+submissionNotice,
 channelNotify,
 answerField,
+edit,
 draft,
-draftSaveFailed,
+draftSaveNotice,
 disabled,
 impactSummary,
 onDraft,
@@ -93818,32 +93912,34 @@ onSkip,
 onBack
 }) {
 let id = (0, import_react22.useId)(), audienceID = channelNotify === void 0 ? void 0 : "".concat(id, "-audience"), words = draft.words.trim();
-function sendWords() {
-!disabled && words !== "" && onAnswer({ type: "custom_answer", value: words });
+function submit() {
+disabled || (edit !== void 0 ? edit.submit() : words !== "" && onAnswer({ type: "custom_answer", value: words }));
 }
 return /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("form", { className: "ui-question-card", onSubmit: (event) => {
-event.preventDefault(), sendWords();
+event.preventDefault(), submit();
 }, children: [
-progress === void 0 && headerAction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "ui-question-header", children: [
+edit !== void 0 || progress === void 0 && headerAction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "ui-question-header", children: [
 /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { className: "ui-question-turn", children: progress === void 0 ? "1 question" : "Question ".concat(progress.position, " of ").concat(progress.count) }),
 headerAction
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime40.jsx)("h2", { id, tabIndex: -1, children: question }),
+edit === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("h2", { id, tabIndex: -1, children: question }) : null,
+edit?.notice,
+submissionNotice,
 explanation ? /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("div", { className: "ui-question-sub", children: renderMessageMarkdown(explanation, { softBreak: "space" }) }) : null,
-answerNotice !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { className: "ui-question-current", role: "status", children: answerNotice }) : answer === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("p", { className: "ui-question-current", children: [
+answerNotice !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { className: "ui-question-current", role: "status", children: answerNotice }) : answer === void 0 || edit !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("p", { className: "ui-question-current", children: [
 "Current answer \xB7 ",
 /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("strong", { children: answer })
 ] }),
 channelNotify === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { id: audienceID, className: "ui-channel-audience", children: "Everyone in Project channel can read your answer. Choosing an option posts it immediately. " + "It notifies ".concat(channelNotify, " and anyone you @mention in your own words.") }),
 /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "ui-question-box", children: [
-/* @__PURE__ */ (0, import_jsx_runtime40.jsx)("div", { role: "group", "aria-labelledby": id, onKeyDown: (event) => {
+/* @__PURE__ */ (0, import_jsx_runtime40.jsx)("div", { role: "group", "aria-labelledby": edit?.labelledBy ?? id, onKeyDown: (event) => {
 if (disabled || event.metaKey || event.ctrlKey || event.altKey) return;
 let buttons = Array.from(event.currentTarget.querySelectorAll(".ui-question-pick")), index2 = buttons.findIndex((button) => button === event.target);
 if (index2 < 0) return;
 let step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 0;
 step !== 0 && (event.preventDefault(), buttons[(index2 + step + buttons.length) % buttons.length]?.focus());
 }, children: options.map((item, index2) => {
-let labelID = "".concat(id, "-option-").concat(index2);
+let labelID = "".concat(id, "-option-").concat(index2), selected = edit?.selected(item.answer);
 return /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "ui-question-option", "data-preview": item.previewOpen || void 0, children: [
 /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)(
 "button",
@@ -93852,6 +93948,7 @@ className: "ui-question-pick",
 type: "button",
 disabled,
 "aria-labelledby": labelID,
+"aria-pressed": selected,
 "aria-describedby": [item.detail === void 0 ? void 0 : labelID + "-detail", audienceID].filter((value) => value !== void 0).join(" ") || void 0,
 onClick: () => onAnswer(item.answer),
 children: [
@@ -93860,7 +93957,7 @@ children: [
 item.inDraft ? /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Badge, { variant: "accent", children: "In this draft" }) : null,
 item.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("span", { id: labelID + "-detail", children: item.detail })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Icon, { name: "chevron" })
+edit === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Icon, { name: "chevron" }) : selected ? /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Icon, { name: "check" }) : null
 ]
 }
 ),
@@ -93886,18 +93983,31 @@ ref: answerField,
 "aria-label": "Your answer",
 placeholder: "Answer in your own words",
 rows: 1,
-"aria-describedby": [audienceID, draftSaveFailed ? "".concat(id, "-save-warning") : void 0].filter((value) => value !== void 0).join(" ") || void 0,
+"aria-describedby": [audienceID, draftSaveNotice === void 0 ? void 0 : "".concat(id, "-save-warning")].filter((value) => value !== void 0).join(" ") || void 0,
 value: draft.words,
 readOnly: disabled,
-onChange: (event) => onDraft({ choice: "custom", words: event.currentTarget.value }),
+onChange: (event) => {
+let words2 = event.currentTarget.value;
+onDraft({ choice: words2 === "" ? "" : "custom", words: words2 });
+},
 onKeyDown: (event) => {
-!event.nativeEvent.isComposing && (event.metaKey || event.ctrlKey) && event.key === "Enter" && (event.preventDefault(), sendWords());
+!event.nativeEvent.isComposing && (event.metaKey || event.ctrlKey) && event.key === "Enter" && (event.preventDefault(), submit());
 }
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Button, { type: "submit", variant: "primary", disabled: disabled || words === "", "aria-describedby": audienceID, children: "Send" })
+edit === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(
+Button,
+{
+type: "submit",
+variant: "primary",
+disabled: disabled || words === "",
+"aria-describedby": audienceID,
+children: "Send"
+}
+) : null
 ] }),
-draftSaveFailed ? /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { id: "".concat(id, "-save-warning"), className: "workspace-error", role: "alert", children: "Your changes couldn\u2019t be saved. Copy your answer before leaving this page." }) : null
+edit?.actions,
+draftSaveNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { id: "".concat(id, "-save-warning"), className: "workspace-error", role: "alert", children: draftSaveNotice })
 ] }),
 onSkip === void 0 && onBack === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "ui-question-skip", children: [
 onBack === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Button, { variant: "ghost", onClick: onBack, children: "Back to design" }),
@@ -104472,11 +104582,11 @@ return isServerError(value);
 function decodeRestoreDesignRevisionFailure(_status, value) {
 return isServerError(value);
 }
-function decodeAnswerDecisionsFailure(_status, value) {
-return isServerError(value);
+function decodeAnswerDecisionsFailure(status, value) {
+return isServerError(value) || status === 409 && matchesSchema(value, { $ref: "#/$defs/AnswerChangeConflict" });
 }
-function decodeChangeDesignAnswerFailure(_status, value) {
-return isServerError(value);
+function decodeChangeDesignAnswerFailure(status, value) {
+return isServerError(value) || status === 409 && matchesSchema(value, { $ref: "#/$defs/AnswerChangeConflict" });
 }
 function decodeDeclineRevisionFailure(_status, value) {
 return isServerError(value);
@@ -104668,6 +104778,127 @@ enum: [
 "deterministic",
 "model_judged"
 ]
+}
+},
+additionalProperties: !1
+},
+AcceptedDecisionAnswer: {
+type: "object",
+required: [
+"seen_revision",
+"choice"
+],
+properties: {
+choice: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"selected_option"
+]
+},
+value: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"custom_answer"
+]
+},
+value: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"commitment_action"
+]
+},
+value: {
+type: "string",
+enum: [
+"keep",
+"remove"
+]
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"question_action"
+]
+},
+value: {
+type: "string",
+enum: [
+"keep",
+"remove"
+]
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"question_answer"
+]
+},
+value: {
+type: "string"
+}
+},
+additionalProperties: !1
+}
+]
+},
+seen_revision: {
+type: "string"
 }
 },
 additionalProperties: !1
@@ -104973,6 +105204,34 @@ type: "string"
 }
 },
 question: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
+AnswerChangeConflict: {
+type: "object",
+required: [
+"name",
+"message",
+"update_id",
+"decision_key",
+"current_answer"
+],
+properties: {
+current_answer: {
+$ref: "#/$defs/AcceptedDecisionAnswer"
+},
+decision_key: {
+type: "string"
+},
+message: {
+type: "string"
+},
+name: {
+type: "string"
+},
+update_id: {
 type: "string"
 }
 },
@@ -106906,11 +107165,15 @@ ChangeDesignAnswerRequestBody: {
 type: "object",
 required: [
 "request_revision",
+"previous_answer",
 "answer"
 ],
 properties: {
 answer: {
 $ref: "#/$defs/DecisionSubmission"
+},
+previous_answer: {
+$ref: "#/$defs/AcceptedDecisionAnswer"
 },
 request_revision: {
 type: "string"
@@ -119849,6 +120112,12 @@ return !!schema.anyOf;
 function isNoContent(value) {
 return value === void 0;
 }
+function isAcceptedDecisionAnswer(value) {
+return matchesSchema(value, { $ref: "#/$defs/AcceptedDecisionAnswer" });
+}
+function isAnswerChangeConflict(value) {
+return matchesSchema(value, { $ref: "#/$defs/AnswerChangeConflict" });
+}
 function isAnswerDecisionsResponseBody(value) {
 return matchesSchema(value, { $ref: "#/$defs/AnswerDecisionsResponseBody" });
 }
@@ -119893,6 +120162,9 @@ return matchesSchema(value, { $ref: "#/$defs/CheckOutputPage" });
 }
 function isCheckedFileSource(value) {
 return matchesSchema(value, { $ref: "#/$defs/CheckedFileSource" });
+}
+function isDecisionSubmission(value) {
+return matchesSchema(value, { $ref: "#/$defs/DecisionSubmission" });
 }
 function isDesignTextOrigin(value) {
 return matchesSchema(value, { $ref: "#/$defs/DesignTextOrigin" });
@@ -120945,128 +121217,89 @@ words === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime56.jsxs)("div", { cl
 ] });
 }
 
-function retryableRead(read) {
-return read.kind === "network" || read.status === 502 || read.status === 503 || read.status === 504;
-}
-async function send(session, op, request, signal) {
-let route = ROUTES[op], encoded = route.encode(request), headers = { Accept: "application/json" };
-encoded.body !== void 0 && (headers["Content-Type"] = "application/json"), session !== null && (headers.Authorization = "Bearer " + session);
-let response, text;
-try {
-response = await fetch(encoded.path, {
-method: route.method,
-headers,
-body: encoded.body,
-signal,
-cache: "no-store",
-credentials: "omit",
-redirect: "error"
-}), text = await response.text();
-} catch {
-return signal?.aborted ? { ok: !1, kind: "aborted", status: 0, message: "The request was stopped." } : {
-ok: !1,
-kind: "network",
-status: 0,
-message: "The Highbay server did not answer. Check that highbay is still running."
-};
-}
-let parsed;
-try {
-parsed = text === "" ? void 0 : JSON.parse(text);
-} catch {
-parsed = void 0;
-}
-let { status } = response;
-if (status === route.success)
-return route.readHeaders !== void 0 && (parsed = route.readHeaders(response.headers, parsed)), (text === "" || parsed !== void 0) && route.decode(parsed) ? { ok: !0, result: parsed } : {
-ok: !1,
-kind: "server",
-status,
-message: "The server's answer to ".concat(op, " did not match its declared result.")
-};
-let body = route.decodeFailure(status, parsed) ? parsed : void 0;
-return {
-ok: !1,
-kind: status === 401 ? "session" : "server",
-status,
-message: body !== void 0 ? body.message : "Request refused (HTTP ".concat(status, ")."),
-body
-};
-}
-
-var sessionKey = "highbay.session", activityPreferenceKey = "highbay.activity-panel", decisionRemovalLabel = { keep: "Keep my choice", remove: "Let this change drop it" };
-function verdictRunKey(address) {
-let selectedRun = address.tab === "evidence" && address.evidenceRunID !== void 0 ? address.evidenceRunID : address.runID;
-return JSON.stringify([address.id, address.runID, selectedRun, address.checkLink]);
-}
-function verdictAgreementFor(address, verdict) {
-if (verdict?.runKey === verdictRunKey(address))
-return verdict.result.agreements.find((item) => item.change_id === address.id);
-}
-function completedProposalArrival(operation, before, next, proposal, openBuild, from) {
-if (before.kind !== "change" || proposal === void 0) return;
-let { request_revision: revision, summary: title } = proposal.revision;
-if (operation === "defer_proposal") return { kind: "deferred", changeID: before.id, revision, from };
-if (operation === "decline_revision" && openBuild !== void 0 && showsOpenBuild(next, openBuild))
-return { kind: "discarded", changeID: before.id, revision, from, title, buildStartedAt: openBuild.started_at };
-}
-function followProposal(address, revision, snapshot) {
-let current = address.proposal, next = { revision: revision.request_revision }, base = { kind: "change", id: address.id };
-if (current?.decision !== void 0 && !snapshot.decisions.some((item) => item.key === current.decision) && !revision.ambiguities?.some((item) => item.id === current.decision))
-return { ...base, proposal: { ...next, receipt: current.receipt } };
-if (current?.walk?.kind === "flow") {
-let walk = current.walk, flow = snapshot.flows.find((item) => item.key === walk.flowKey);
-if (flow === void 0) return { ...base, proposal: next };
-let path = walk.path;
-if (path !== void 0 && (path.kind === "example" ? !flow.examples.some((example) => example.key === path.key) : !flow.branches.some((branch) => branch.label === path.key)))
-return { ...base, proposal: { ...next, walk: { ...walk, path: void 0, tick: void 0 } } };
-}
-if (current?.design?.kind === "document") {
-let file2 = current.design.file;
-if (file2 !== void 0 && !snapshot.design_docs.files.includes(file2))
-return { ...base, proposal: { ...next, design: { kind: "document" } } };
-}
-return { ...base, proposal: { ...current, ...next } };
-}
-function browserLink() {
-return new URLSearchParams(window.location.hash.slice(1)).get("link") || null;
-}
-function lastDocumentEdit(items, file2, match) {
-for (let index2 = items.length - 1; index2 >= 0; index2--) {
-let item = items[index2];
-if (item.input.kind === "document_edit" && item.input.path === file2 && match(item.status))
-return { update_id: item.update_id, source: item.source, input: item.input, status: item.status };
-}
-}
-function pendingDocumentEdit(items, file2) {
-return lastDocumentEdit(
-items,
-file2,
-({ state }) => state === "pending" || state === "applying" || state === "needs_attention"
-);
-}
-function* savedUpdateAnswers(update) {
-update.input.kind === "answer" && (yield* update.input.choices), update.reply !== void 0 && (yield update.reply);
-}
 function proposalDecisionStorageKey(draftScope, changeID, revision, decisionKey, updateID) {
 let parts = [changeID, revision, decisionKey];
 return updateID !== void 0 && parts.push(updateID), draftKey(draftScope, "proposal-answer:") + JSON.stringify(parts);
 }
-function proposalAnswerKey(draftScope, address) {
-return address.kind !== "change" || address.proposal?.decision === void 0 ? null : proposalDecisionStorageKey(draftScope, address.id, address.proposal.revision, address.proposal.decision);
+function readAddressedProposalAnswer(draftScope, address, inMemory) {
+let key = address.kind === "change" && address.proposal?.decision !== void 0 ? proposalDecisionStorageKey(draftScope, address.id, address.proposal.revision, address.proposal.decision) : null;
+return { key, value: inMemory?.key === key ? inMemory.value : readProposalAnswer(key) };
 }
 function readProposalRevisionDrafts(draftScope, changeID, revision, updateID) {
 return revision === void 0 ? [] : readProposalDrafts(draftScope, changeID, revision).filter((draft) => draft.updateID === void 0 || draft.updateID === updateID);
 }
-function saveProposalAnswer(key, answer, question, earlier) {
-let { choice, words } = answer;
-if (words === "")
-return earlier === void 0 ? saveStoredValue(key, null) : clearProposalAnswer(earlier), { choice, words, question };
-let stored = JSON.stringify({ choice, words, question });
-return earlier !== void 0 && storedValue(key) !== null || !saveStoredValue(key, stored) ? { choice, words, question, earlier } : (earlier !== void 0 && clearProposalAnswer(earlier), { choice, words, question, stored });
+var proposalAnswerDiscardFailure = "This browser couldn\u2019t discard your draft.", proposalAnswerDiscardChanged = "The newer draft is still saved.";
+function proposalAnswerEditTarget(key, draft) {
+return { key, stored: draft.stored ?? draft.unsavedFrom };
+}
+function proposalAnswerSource(key, draft) {
+return draft.earlier ?? proposalAnswerEditTarget(key, draft);
+}
+function editProposalAnswer({ key, stored: shown2 }, answer, question, earlier) {
+let { choice, words, attempt, previous, conflict } = answer, draft = { choice, words, question, attempt, previous, conflict };
+if (!hasProposalAnswerDraft(draft)) {
+let saveProblem = discardProposalAnswer(earlier ?? { key, stored: shown2 });
+return saveProblem === void 0 ? draft : { ...draft, earlier, saveProblem, unsavedFrom: shown2 };
+}
+try {
+let storage = window.localStorage, current = storage.getItem(key);
+if (current !== null && (current !== shown2 || earlier !== void 0))
+return { ...draft, earlier, saveProblem: "changed", unsavedFrom: shown2 };
+let saved = writeProposalAnswer(storage, key, draft);
+return earlier !== void 0 && clearProposalAnswer(earlier), saved;
+} catch {
+return { ...draft, earlier, saveProblem: "storage", unsavedFrom: shown2 };
+}
+}
+function saveProposalAnswerComparison(key, submitted, conflict) {
+let next = { ...submitted, conflict, stored: void 0, saveProblem: void 0 };
+try {
+let storage = window.localStorage, current = storage.getItem(key);
+if (current === null || current !== submitted.stored) {
+let storageDenied = submitted.saveProblem === "storage" && current === (submitted.unsavedFrom ?? null);
+return { ...next, saveProblem: storageDenied ? "storage" : "changed", unsavedFrom: submitted.stored ?? submitted.unsavedFrom };
+}
+return writeProposalAnswer(storage, key, next);
+} catch {
+return { ...next, saveProblem: "storage", unsavedFrom: submitted.stored ?? submitted.unsavedFrom };
+}
+}
+function carryProposalAnswer(draft, source, destination, conflict, question) {
+let sameSlot = destination === source.key, next = editProposalAnswer(
+{ key: destination, stored: sameSlot ? source.stored : void 0 },
+{ ...draft, previous: conflict.current_answer, conflict },
+question,
+sameSlot ? void 0 : source
+);
+return next.stored !== void 0 ? { carried: !0, draft: next } : { carried: !1, draft: { ...draft, carryFailure: {
+reason: next.saveProblem === "changed" ? "changed" : "storage",
+sourceSaved: source.stored !== void 0 && readProposalAnswer(source.key).stored === source.stored
+} } };
+}
+function proposalAnswerSaveNotice(draft, editor, hasVisibleWords) {
+if (draft.saveProblem === "clear_storage")
+return hasProposalAnswerDraft(draft) ? proposalAnswerDiscardFailure : "This browser couldn\u2019t clear this draft. Your earlier draft may return when you reopen this ".concat(editor, ".");
+let carry = draft.carryFailure;
+if (carry === void 0 && (draft.saveProblem === void 0 || !hasProposalAnswerDraft(draft))) return;
+let cause = carry !== void 0 ? carry.reason === "changed" ? "The saved answer already has a draft." : "This browser couldn\u2019t carry this draft over." : draft.saveProblem === "changed" ? "This draft changed elsewhere and isn\u2019t saved here." : "This browser couldn\u2019t save this draft.";
+return carry?.sourceSaved ? cause + (hasVisibleWords ? " Your draft stays saved here." : " Your choice stays saved here.") : hasVisibleWords ? cause + (editor === "page" ? " Copy your text before leaving this page." : " Copy your text before closing.") : draft.attempt === void 0 ? cause : cause + (editor === "page" ? " Your choice resets if you leave this page." : " Your choice resets if you close this dialog.");
+}
+function hasProposalAnswerDraft(draft) {
+return draft.words !== "" || draft.attempt !== void 0;
+}
+function discardProposalAnswer(source) {
+let result = clearProposalAnswer(source);
+if (result === "changed") return "clear_changed";
+if (result === "blocked") return "clear_storage";
 }
 function clearProposalAnswer({ key, stored }) {
-stored !== void 0 && storedValue(key) === stored && saveStoredValue(key, null);
+if (stored === void 0) return "cleared";
+try {
+let storage = window.localStorage, current = storage.getItem(key);
+return current === null ? "cleared" : current !== stored ? "changed" : (storage.removeItem(key), "cleared");
+} catch {
+return "blocked";
+}
 }
 function readProposalDrafts(draftScope, changeID, revision) {
 let scope = revision === void 0 ? [changeID] : [changeID, revision], answers = draftKey(draftScope, "proposal-answer:"), prefix = answers + JSON.stringify(scope).slice(0, -1) + ",", found = [];
@@ -121078,7 +121311,7 @@ if (key === null || !key.startsWith(prefix)) continue;
 let parts = JSON.parse(key.slice(answers.length));
 if (!Array.isArray(parts) || parts.length !== 3 && parts.length !== 4 || typeof parts[1] != "string" || typeof parts[2] != "string" || parts.length === 4 && typeof parts[3] != "string") continue;
 let draft = readProposalAnswer(key);
-(draft.choice !== "" || draft.words !== "") && found.push({
+hasProposalAnswerDraft(draft) && found.push({
 ...draft,
 key,
 revision: parts[1],
@@ -121091,35 +121324,12 @@ updateID: typeof parts[3] == "string" ? parts[3] : void 0
 return found;
 }
 function hasUnsentProposalDraft(draftScope, address, inMemoryDraft) {
-let key = proposalAnswerKey(draftScope, address);
-if (key !== null) {
-let draft = inMemoryDraft?.key === key ? inMemoryDraft.value : readProposalAnswer(key);
-if (draft.choice !== "" || draft.words !== "") return !0;
-}
-return address.kind === "change" && address.proposal !== void 0 && readProposalRevisionDrafts(
+return hasProposalAnswerDraft(readAddressedProposalAnswer(draftScope, address, inMemoryDraft).value) ? !0 : address.kind === "change" && address.proposal !== void 0 && readProposalRevisionDrafts(
 draftScope,
 address.id,
 address.proposal.revision,
 address.proposal.receipt?.kind === "update" ? address.proposal.receipt.updateID : void 0
 ).length > 0;
-}
-function reviseAnswersMessage(changeID, requestRevision, questionID, answer) {
-return {
-to: "guide",
-text: answer.type === "custom_answer" ? answer.value : "I chose this option.",
-context: {
-type: "revise_answers",
-value: { change_id: changeID, request_revision: requestRevision, answers: { [questionID]: answer.value } }
-}
-};
-}
-function confirmationFor(changeID, revision) {
-return {
-change_id: changeID,
-request_revision: revision.request_revision,
-answers: revision.draft_answers ?? {},
-examples: revision.examples
-};
 }
 function readProposalAnswer(key) {
 let stored = key === null ? null : storedValue(key);
@@ -121131,316 +121341,18 @@ return {
 choice: draft.choice,
 words: draft.words,
 question: "question" in draft && typeof draft.question == "string" ? draft.question : void 0,
+attempt: "attempt" in draft && isDecisionSubmission(draft.attempt) ? draft.attempt : void 0,
+previous: "previous" in draft && isAcceptedDecisionAnswer(draft.previous) ? draft.previous : void 0,
+conflict: "conflict" in draft && isAnswerChangeConflict(draft.conflict) && draft.conflict.name === "answer_changed" ? draft.conflict : void 0,
 stored
 };
 } catch {
 }
-return { choice: "", words: "" };
+return { choice: "", words: "", stored: stored ?? void 0 };
 }
-function verdictAt(address, card, waiting) {
-if (address.kind === "change" && (address.proposal !== void 0 || card.proposed_revision !== void 0) || address.kind !== "change" && address.kind !== "verdict") return;
-let match = waiting.find(
-({ request }) => request.type === "verdict" && request.value.change_id === address.id && request.value.request_revision === card.request_revision && (address.kind !== "verdict" || request.value.run_id === address.runID)
-);
-return match?.request.type === "verdict" ? match.request.value : void 0;
-}
-function buildVerdictAddress(openBuild, waiting) {
-if (openBuild?.target_progress === void 0) return;
-let progress = openBuild.target_progress, pending = waiting.find(({ request }) => request.type === "verdict" && request.value.target_id === progress.target.id)?.request, latest = progress.verification?.latest_attempt, runID = pending?.type === "verdict" ? pending.value.run_id : latest?.state !== "running" ? latest?.run_id : void 0;
-return runID === void 0 ? void 0 : { kind: "verdict", id: openBuild.change_id, runID };
-}
-function addressForBuildTarget(agreements) {
-return agreements.length === 1 ? { kind: "change", id: agreements[0].change_id } : { kind: "build" };
-}
-function showsOpenBuild(address, openBuild) {
-return address.kind === "build" ? !0 : address.kind !== "change" || address.discover === !0 || address.proposal !== void 0 ? !1 : openBuildIncludesChange(openBuild, address.id);
-}
-function workspaceStageFor(address, options) {
-if (options.showBuild || address.kind === "build-requests") return "Build";
-if (address.kind === "verdict") return "Validate";
-if (address.kind === "change")
-return address.discover === !0 ? "Discover" : address.proposal !== void 0 || options.hasSelectedDesign ? "Design" : "Discover";
-if (address.kind === "project" && !options.projectHasChanges) return "Discover";
-}
-function stageScrollKey(address, stage, showBuild) {
-if (showBuild) return "build";
-switch (address.kind) {
-case "project":
-return stage === "Discover" ? "start" : "project";
-case "build":
-return "build";
-case "build-requests":
-return "build-requests";
-case "project-design": {
-let design = address.design;
-return "project-design:".concat(design?.kind ?? "current", ":").concat(design?.kind === "document" ? design.file ?? "" : "");
-}
-case "verdict":
-return "verdict:".concat(address.id, ":").concat(address.runID, ":").concat(address.tab ?? "overview");
-case "change": {
-if (address.discover === !0) return "discover:".concat(address.id);
-let proposal = address.proposal;
-if (proposal?.walk !== void 0) {
-let flowKey = proposal.walk.kind === "flow" ? proposal.walk.flowKey : "";
-return "walk:".concat(address.id, ":").concat(proposal.revision, ":").concat(proposal.walk.kind, ":").concat(flowKey);
-}
-if (proposal?.design !== void 0) {
-let file2 = proposal.design.kind === "document" ? proposal.design.file ?? "" : "";
-return "inspect:".concat(address.id, ":").concat(proposal.revision, ":").concat(proposal.design.kind, ":").concat(file2);
-}
-return proposal?.decision !== void 0 ? "question:".concat(address.id, ":").concat(proposal.revision, ":").concat(proposal.decision) : "".concat(stage ?? "change", ":").concat(address.id, ":").concat(proposal?.revision ?? "");
-}
-}
-}
-function selectedDesignRevisionFor(selected, readyProposals, changeID) {
-return selected?.design?.revision.request_revision ?? selected?.card?.proposed_revision?.request_revision ?? selected?.card?.request_revision ?? (changeID == null ? void 0 : readyProposals.find((item) => item.change_id === changeID)?.request_revision);
-}
-function workspaceStageAddressesFor(address, options) {
-let { openBuild, waiting, merged = [], selectedDesignRevision, verdict, buildAddress, buildVerdict } = options, links = {}, changeID = address.kind === "change" || address.kind === "verdict" ? address.id : options.showBuild ? openBuild?.change_id : void 0;
-changeID !== void 0 && (links.Discover = { kind: "change", id: changeID, discover: !0 });
-let targetAgreements = openBuild?.target_progress?.target.agreements, memberAgreement = address.kind === "change" ? targetAgreements?.find((item) => item.change_id === address.id) : void 0;
-if (address.kind === "verdict" && verdict !== null) {
-let verdictAgreement = verdictAgreementFor(address, verdict);
-links.Design = {
-kind: "change",
-id: verdictAgreement?.change_id ?? verdict.result.change_id,
-proposal: {
-revision: verdictAgreement?.request_revision ?? verdict.result.request_revision,
-saved: !0,
-design: { kind: "overview" }
-}
-};
-} else options.showBuild && memberAgreement !== void 0 ? links.Design = {
-kind: "change",
-id: memberAgreement.change_id,
-proposal: { revision: memberAgreement.request_revision, saved: !0, design: { kind: "overview" } }
-} : address.kind === "change" && selectedDesignRevision !== void 0 ? links.Design = {
-kind: "change",
-id: address.id,
-proposal: { revision: selectedDesignRevision, saved: address.proposal?.saved }
-} : options.showBuild && openBuild !== void 0 && (links.Design = {
-kind: "change",
-id: openBuild.change_id,
-proposal: { revision: openBuild.request_revision, saved: !0, design: { kind: "overview" } }
-});
-let inOpenBuild = openBuild !== void 0 && (address.kind === "build" || changeID !== void 0 && (openBuild.change_id === changeID || targetAgreements?.some((item) => item.change_id === changeID) === !0));
-if (inOpenBuild && (links.Build = buildAddress), address.kind === "verdict")
-links.Validate = { kind: "verdict", id: address.id, runID: address.runID };
-else if (inOpenBuild && buildVerdict !== void 0)
-links.Validate = buildVerdict;
-else if (changeID !== void 0) {
-let waitingVerdict = waiting.find(
-(item) => item.request.type === "verdict" && item.request.value.change_id === changeID
-);
-if (waitingVerdict?.request.type === "verdict")
-links.Validate = { kind: "verdict", id: changeID, runID: waitingVerdict.request.value.run_id };
-else {
-let mergedVerdict = merged.find((item) => item.change_id === changeID);
-mergedVerdict !== void 0 && (links.Validate = { kind: "verdict", id: changeID, runID: mergedVerdict.run_id });
-}
-}
-return links;
-}
-async function readOpenBuild(openBuild, cachedDesign, signal, request) {
-let targetID = openBuild.target_progress?.target.id, [read, design] = await Promise.all([
-openBuild.target_progress === void 0 ? null : request("get_build", { change_id: openBuild.change_id }, signal),
-targetID === void 0 || cachedDesign?.targetID === targetID ? null : request("get_studio_snapshot", {
-change_id: openBuild.change_id,
-request_revision: openBuild.request_revision
-}, signal)
-]);
-if (signal.aborted || read !== null && !read.ok && read.kind === "session") return { aborted: !0 };
-let nextDesign = cachedDesign;
-if (design !== null && targetID !== void 0) {
-if (!design.ok && design.kind === "session") return { aborted: !0 };
-nextDesign = design.ok && design.result.subject_kind === "confirmed" && design.result.change_id === openBuild.change_id && design.result.request_revision === openBuild.request_revision ? { targetID, snapshot: design.result } : null;
-}
-let saved = read?.ok ? read.result.build : null, testReport = saved?.state === "started" && targetID !== void 0 && saved.target_progress?.target.id === targetID && saved.test_writer.tests.state === "needs_changes" ? saved : null, found = testReport === null ? null : await request("get_test_findings", { change_id: openBuild.change_id }, signal);
-if (signal.aborted || found !== null && !found.ok && found.kind === "session") return { aborted: !0 };
-let findings = null, findingsError;
-if (testReport !== null && found !== null) {
-let check2 = testReport.test_writer.tests;
-if (found.ok && found.result.change_id === openBuild.change_id && found.result.request_revision === testReport.request_revision && found.result.started_at === testReport.started_at && found.result.report === testReport.test_writer.report && check2.state === "needs_changes" && found.result.checked_at === check2.checked_at)
-findings = found.result;
-else if (found.ok)
-findingsError = "The test report changed while opening its findings.";
-else {
-let name = found.body?.name;
-findingsError = name === "not_found" || name === "conflict" ? "These test findings are no longer available." : found.message;
-}
-}
-let subjectError = read === null || read.ok ? null : read.body?.name === "not_found" ? "Highbay could not find the request for this build." : read.message;
-return {
-aborted: !1,
-buildDetails: saved,
-buildDesign: nextDesign,
-testFindings: findings,
-testFindingsError: findingsError,
-subjectError
-};
-}
-async function readBookmarkedVerdict(current, signal, request, workspace) {
-let link = current.checkLink;
-if (link?.kind === "invalid")
-return { ok: !1, aborted: !1, error: "This link does not identify a saved verification check." };
-if (link !== void 0 && link.project !== workspace.team.team)
-return { ok: !1, aborted: !1, error: "This verification check belongs to a different project." };
-let origin = await request("review_verification", { run_id: current.runID }, signal);
-if (signal.aborted || !origin.ok && origin.kind === "session") return { ok: !1, aborted: !0 };
-if (!origin.ok) return { ok: !1, aborted: !1, error: verificationReadError(origin) };
-let run = origin.result;
-if (run.run_id !== current.runID || !run.agreements.some((agreement) => agreement.change_id === current.id))
-return { ok: !1, aborted: !1, error: "This result belongs to a different request." };
-if (link !== void 0) {
-let report = run.state.type === "completed" ? run.state.value.report : void 0, scenario = report?.scenarios.find((item) => item.id === link.location.scenario_id);
-if (run.change_id !== current.id || report?.passed !== !1 || scenario?.outcome !== "failed" || scenario.error?.trim() || scenario.checks?.[link.location.check_index]?.passed !== !1)
-return { ok: !1, aborted: !1, error: "Highbay could not find this failed check in the saved result." };
-}
-let history = await request("list_target_verifications", { target_id: run.target_id }, signal);
-if (signal.aborted || !history.ok && history.kind === "session") return { ok: !1, aborted: !0 };
-if (!history.ok) {
-let error62 = history.message;
-switch (history.body?.name) {
-case "not_found":
-error62 = "Highbay could not find the build for this verification result.";
-break;
-case "unavailable":
-error62 = "Highbay could not read this build's verification history.";
-break;
-}
-return { ok: !1, aborted: !1, error: error62 };
-}
-let attempt = workspace.open_build?.target_progress?.verification?.latest_attempt;
-if ((current.tab === void 0 || current.tab === "overview") && attempt !== void 0 && history.result.current_target_id === run.target_id && attempt.target_id === run.target_id && history.result.merged_branch?.run_id !== run.run_id && attempt.run_id !== run.run_id && run.review.approval.state !== "recorded" && run.review.approval.state !== "unverified") {
-let latest = await request("review_verification", { run_id: attempt.run_id }, signal);
-if (signal.aborted || !latest.ok && latest.kind === "session") return { ok: !1, aborted: !0 };
-if (!latest.ok) return { ok: !1, aborted: !1, error: verificationReadError(latest) };
-if (latest.result.run_id !== attempt.run_id || latest.result.target_id !== run.target_id || !latest.result.agreements.some((item) => item.change_id === current.id))
-return { ok: !1, aborted: !1, error: "The current check belongs to a different request or build." };
-run = latest.result;
-}
-let evidenceResult = run, selectedRun = current.tab === "evidence" && current.evidenceRunID !== void 0 ? current.evidenceRunID : run.run_id;
-if (selectedRun !== run.run_id) {
-let member = history.result.runs.find((item) => item.run_id === selectedRun);
-if (member === void 0)
-return { ok: !1, aborted: !1, error: "The selected check does not belong to this build." };
-let evidence = await request("review_verification", { run_id: selectedRun }, signal);
-if (signal.aborted || !evidence.ok && evidence.kind === "session") return { ok: !1, aborted: !0 };
-if (!evidence.ok) return { ok: !1, aborted: !1, error: verificationReadError(evidence) };
-if (evidence.result.run_id !== member.run_id || evidence.result.target_id !== member.target_id)
-return { ok: !1, aborted: !1, error: "The selected check changed while it was opening." };
-evidenceResult = evidence.result;
-}
-return { ok: !0, read: { runKey: verdictRunKey(current), result: run, evidenceResult, history: history.result } };
-}
-function verificationReadError(failure2) {
-return failure2.body?.name === "not_found" ? "Highbay could not find this verification result." : failure2.message;
-}
-async function readSelectedChange(current, latest, existing, signal, request, options) {
-let unreadable = latest.unreadable.find((item) => item.change_id === current.id);
-if (unreadable !== void 0)
-return { kind: "ok", subjectError: { message: unreadable.summary === void 0 ? "Highbay couldn\u2019t read the saved request ".concat(current.id, ".") : "Highbay couldn\u2019t read the saved request \u201C".concat(unreadable.summary, "\u201D."), failure: { kind: "unreadable" } } };
-let opened = current.proposal, hasProposal = opened !== void 0 || latest.designing.some((item) => item.change_id === current.id && item.state === "proposal") || latest.merged.some((item) => item.change_id === current.id) || latest.agreement_summaries.some((item) => item.change_id === current.id), [briefRead, proposal] = await Promise.all([
-request("read_submitted_brief", { change_id: current.id, correction_details: !0 }, signal),
-hasProposal ? request("get_change", { change_id: current.id }, signal) : null
-]);
-if (signal.aborted) return { kind: "aborted" };
-let issue2 = briefRead.ok ? proposal !== null && !proposal.ok ? proposal : null : briefRead;
-if (issue2 !== null && retryableRead(issue2)) return { kind: "retry", message: issue2.message };
-if (issue2?.kind === "session") return { kind: "aborted" };
-if (!briefRead.ok)
-return { kind: "ok", subjectError: { message: briefRead.body?.name === "not_found" ? "Highbay could not find a saved request at this link." : briefRead.message } };
-let missingDesign = "Highbay could not find a saved design for this request.";
-if (proposal !== null && !proposal.ok)
-return { kind: "ok", subjectError: { message: proposal.body?.name === "not_found" ? missingDesign : proposal.message } };
-if (proposal === null) return { kind: "ok", selected: { brief: briefRead.result }, subjectError: null };
-let card = proposal.result, workspaceProposal = latest.designing.find((item) => item.state === "proposal" && item.change_id === current.id), savedProposal = card.proposed_revision ?? (card.status === "needs_confirmation" ? card : void 0);
-if (opened?.saved !== !0 && workspaceProposal?.request_revision !== savedProposal?.request_revision)
-return { kind: "outdated" };
-if (options.observeUpdates(card.change_id, card.design_updates?.items ?? []), current.discover === !0)
-return { kind: "ok", selected: { brief: briefRead.result, card }, subjectError: null };
-let pendingVerdict = verdictAt(current, card, latest.waiting);
-if (pendingVerdict !== void 0)
-return { kind: "verdict", changeID: pendingVerdict.change_id, runID: pendingVerdict.run_id };
-let published = savedProposal ?? card, changed = opened !== void 0 && opened.revision !== published.request_revision, openedReference = opened?.design?.kind === "document" && opened.design.repositoryCommit !== void 0, walkReading = opened?.walk === void 0 ? void 0 : workspaceURL({
-kind: "change",
-id: current.id,
-proposal: { revision: opened.revision, walk: opened.walk }
-}), returningToOverview = opened !== void 0 && isProposalOverview(opened) && options.returningToDesignReading?.(changeRevisionKey({ change_id: current.id, request_revision: opened.revision })) === !0, pinEarlierDesign = changed && !opened.saved && (openedReference || options.returningToDesignReading?.(walkReading) === !0 || returningToOverview && !options.editingProposal(current)), keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal(current), retain = existing?.brief.change_id === current.id && existing.design?.revision.request_revision === opened?.revision ? existing : null;
-if (keepDraft() && retain !== null)
-return { kind: "ok", selected: { ...retain, card, newerProposal: published.request_revision }, subjectError: null };
-let requested = changed && (opened.saved || pinEarlierDesign || keepDraft()) ? opened.revision : published.request_revision, snapshot = await request("get_studio_snapshot", {
-change_id: current.id,
-request_revision: requested
-}, signal);
-if (signal.aborted || !snapshot.ok && snapshot.kind === "session") return { kind: "aborted" };
-if (!snapshot.ok && retryableRead(snapshot)) return { kind: "retry", message: snapshot.message };
-let resolved = snapshot.ok && snapshot.result.request_revision === requested ? snapshot.result : void 0;
-if (keepDraft()) {
-let earlierDesign = requested === opened?.revision ? resolved : void 0;
-return {
-kind: "ok",
-selected: { ...retain ?? { brief: briefRead.result, earlierDesign }, card, newerProposal: published.request_revision },
-subjectError: null
-};
-}
-if (resolved === void 0) {
-if (snapshot.ok) return { kind: "ok", subjectError: { message: "The design changed while you were opening it." } };
-if (snapshot.body !== void 0 && "fault" in snapshot.body && snapshot.body.fault) {
-let basedOn = requested === published.request_revision ? published.based_on : requested === card.request_revision ? card.based_on : void 0;
-return { kind: "ok", subjectError: { message: snapshot.message, failure: { kind: "fault", basedOn } } };
-}
-let message = snapshot.message;
-switch (snapshot.body?.name) {
-case "not_found":
-message = missingDesign;
-break;
-case "conflict":
-return {
-kind: "ok",
-selected: { ...retain ?? { brief: briefRead.result }, card },
-subjectError: { message: "This link points to a design version that Highbay could not find." }
-};
-}
-return { kind: "ok", subjectError: { message } };
-}
-let revision = requested === published.request_revision ? published : requested === card.request_revision ? card : void 0, deferral = workspaceProposal?.request_revision === requested ? workspaceProposal.deferral : void 0, questionsToAnswer = new Set(deferral?.question_keys ?? latest.waiting.flatMap(({ request: request2 }) => request2.type === "question" && request2.value.change_id === current.id && request2.value.request_revision === requested ? [request2.value.decision_key] : [])), nextSelected = revision === void 0 ? { brief: briefRead.result, card, earlierDesign: resolved } : { brief: briefRead.result, card, design: { revision, snapshot: resolved, questionsToAnswer, deferred: deferral !== void 0 } }, followAddress = pinEarlierDesign ? { ...current, proposal: { ...opened, saved: !0 } } : changed && !opened.saved ? followProposal(current, published, resolved) : void 0;
-return { kind: "ok", selected: nextSelected, subjectError: null, followAddress };
-}
-function stageKeyFor(stage) {
-switch (stage) {
-case "Discover":
-return "discover";
-case "Design":
-return "design";
-case "Build":
-return "build";
-case "Validate":
-return "validate";
-default:
-return "project";
-}
-}
-async function collectPendingConfirmations(pending, request) {
-let cards = await Promise.all(pending.map((ref) => request("get_change", { change_id: ref.change_id }))), confirmations = [];
-for (let [index2, card] of cards.entries()) {
-let expected = pending[index2];
-if (!card.ok) return { ok: !1, message: card.message };
-let proposed = card.result.proposed_revision ?? (card.result.status === "needs_confirmation" ? card.result : void 0);
-if (proposed === void 0 || card.result.change_id !== expected.change_id || proposed.request_revision !== expected.request_revision)
-return { ok: !1, message: "An earlier proposal changed. Review the current proposals before agreeing." };
-confirmations.push(confirmationFor(expected.change_id, proposed));
-}
-return { ok: !0, confirmations };
-}
-function browserPause(ms2, signal) {
-return signal.aborted ? Promise.resolve() : new Promise((resolve) => {
-function done() {
-window.clearTimeout(timer), signal.removeEventListener("abort", done), resolve();
-}
-let timer = window.setTimeout(done, ms2);
-signal.addEventListener("abort", done);
-});
+function writeProposalAnswer(storage, key, draft) {
+let { choice, words, question, attempt, previous, conflict } = draft, content = { choice, words, question, attempt, previous, conflict }, stored = JSON.stringify(content);
+return storage.setItem(key, stored), { ...content, stored };
 }
 
 function proposalAnswerDrafts(draftScope, changeID, revision, showEarlier, questions) {
@@ -121456,6 +121368,12 @@ for (let draft of group)
 removed ? unplaced.push({ draft, removed: !0 }) : draft.revision !== revision && (group.length === 1 && stillAnswers(question, draft) ? carried.set(key, draft) : unplaced.push({ draft, removed: !1 }));
 }
 return { carried, unplaced };
+}
+function finishInlineAnswer(drafts, key, submitted, next) {
+if (drafts[key] !== submitted) return drafts;
+if (next !== void 0) return { ...drafts, [key]: next };
+let remaining = { ...drafts };
+return delete remaining[key], remaining;
 }
 function stillAnswers(question, draft) {
 return question.text === draft.question && question.earlier === void 0 && question.agreedObligations === void 0 && question.answer === void 0 && question.earlierAnswerReview === void 0;
@@ -121601,6 +121519,55 @@ return drafts;
 }
 
 var import_react34 = __toESM(require_react());
+
+function retryableRead(read) {
+return read.kind === "network" || read.status === 502 || read.status === 503 || read.status === 504;
+}
+async function send(session, op, request, signal) {
+let route = ROUTES[op], encoded = route.encode(request), headers = { Accept: "application/json" };
+encoded.body !== void 0 && (headers["Content-Type"] = "application/json"), session !== null && (headers.Authorization = "Bearer " + session);
+let response, text;
+try {
+response = await fetch(encoded.path, {
+method: route.method,
+headers,
+body: encoded.body,
+signal,
+cache: "no-store",
+credentials: "omit",
+redirect: "error"
+}), text = await response.text();
+} catch {
+return signal?.aborted ? { ok: !1, kind: "aborted", status: 0, message: "The request was stopped." } : {
+ok: !1,
+kind: "network",
+status: 0,
+message: "The Highbay server did not answer. Check that highbay is still running."
+};
+}
+let parsed;
+try {
+parsed = text === "" ? void 0 : JSON.parse(text);
+} catch {
+parsed = void 0;
+}
+let { status } = response;
+if (status === route.success)
+return route.readHeaders !== void 0 && (parsed = route.readHeaders(response.headers, parsed)), (text === "" || parsed !== void 0) && route.decode(parsed) ? { ok: !0, result: parsed } : {
+ok: !1,
+kind: "server",
+status,
+message: "The server's answer to ".concat(op, " did not match its declared result.")
+};
+let body = route.decodeFailure(status, parsed) ? parsed : void 0;
+return {
+ok: !1,
+kind: status === 401 ? "session" : "server",
+status,
+message: body !== void 0 ? body.message : "Request refused (HTTP ".concat(status, ")."),
+body
+};
+}
 
 function checkedSourceRead(result) {
 return result.ok ? { status: "ready", file: result.result } : result.status === 404 || result.status === 409 ? { status: "stale" } : { status: "unavailable", ...reviewReadFailure(result) };
@@ -124357,6 +124324,396 @@ saveModelPermissions,
 startModelRole,
 setParallelBuilderLimit
 };
+}
+
+var sessionKey = "highbay.session", activityPreferenceKey = "highbay.activity-panel", decisionRemovalLabel = { keep: "Keep my choice", remove: "Let this change drop it" };
+function verdictRunKey(address) {
+let selectedRun = address.tab === "evidence" && address.evidenceRunID !== void 0 ? address.evidenceRunID : address.runID;
+return JSON.stringify([address.id, address.runID, selectedRun, address.checkLink]);
+}
+function verdictAgreementFor(address, verdict) {
+if (verdict?.runKey === verdictRunKey(address))
+return verdict.result.agreements.find((item) => item.change_id === address.id);
+}
+function completedProposalArrival(operation, before, next, proposal, openBuild, from) {
+if (before.kind !== "change" || proposal === void 0) return;
+let { request_revision: revision, summary: title } = proposal.revision;
+if (operation === "defer_proposal") return { kind: "deferred", changeID: before.id, revision, from };
+if (operation === "decline_revision" && openBuild !== void 0 && showsOpenBuild(next, openBuild))
+return { kind: "discarded", changeID: before.id, revision, from, title, buildStartedAt: openBuild.started_at };
+}
+function followProposal(address, revision, snapshot) {
+let current = address.proposal, next = { revision: revision.request_revision }, base = { kind: "change", id: address.id };
+if (current?.decision !== void 0 && !snapshot.decisions.some((item) => item.key === current.decision) && !revision.ambiguities?.some((item) => item.id === current.decision))
+return { ...base, proposal: { ...next, receipt: current.receipt } };
+if (current?.walk?.kind === "flow") {
+let walk = current.walk, flow = snapshot.flows.find((item) => item.key === walk.flowKey);
+if (flow === void 0) return { ...base, proposal: next };
+let path = walk.path;
+if (path !== void 0 && (path.kind === "example" ? !flow.examples.some((example) => example.key === path.key) : !flow.branches.some((branch) => branch.label === path.key)))
+return { ...base, proposal: { ...next, walk: { ...walk, path: void 0, tick: void 0 } } };
+}
+if (current?.design?.kind === "document") {
+let file2 = current.design.file;
+if (file2 !== void 0 && !snapshot.design_docs.files.includes(file2))
+return { ...base, proposal: { ...next, design: { kind: "document" } } };
+}
+return { ...base, proposal: { ...current, ...next } };
+}
+function browserLink() {
+return new URLSearchParams(window.location.hash.slice(1)).get("link") || null;
+}
+function lastDocumentEdit(items, file2, match) {
+for (let index2 = items.length - 1; index2 >= 0; index2--) {
+let item = items[index2];
+if (item.input.kind === "document_edit" && item.input.path === file2 && match(item.status))
+return { update_id: item.update_id, source: item.source, input: item.input, status: item.status };
+}
+}
+function pendingDocumentEdit(items, file2) {
+return lastDocumentEdit(
+items,
+file2,
+({ state }) => state === "pending" || state === "applying" || state === "needs_attention"
+);
+}
+function* savedUpdateAnswers(update) {
+update.input.kind === "answer" && (yield* update.input.choices), update.reply !== void 0 && (yield update.reply);
+}
+function reviewableUpdateAnswers(update, decisions) {
+if (update.status.state !== "needs_attention" || update.status.attention.kind !== "cannot_apply") return /* @__PURE__ */ new Set();
+let keys = new Set(decisions.filter(({ assessment: { standing } }) => standing.kind !== "decide_in_predecessor" && standing.kind !== "settled_in_predecessor").map(({ key }) => key));
+return new Set(Array.from(savedUpdateAnswers(update), ({ decision_key }) => decision_key).filter((key) => keys.has(key)));
+}
+function reviseAnswersMessage(changeID, requestRevision, questionID, answer) {
+return {
+to: "guide",
+text: answer.type === "custom_answer" ? answer.value : "I chose this option.",
+context: {
+type: "revise_answers",
+value: { change_id: changeID, request_revision: requestRevision, answers: { [questionID]: answer.value } }
+}
+};
+}
+function confirmationFor(changeID, revision) {
+return {
+change_id: changeID,
+request_revision: revision.request_revision,
+answers: revision.draft_answers ?? {},
+examples: revision.examples
+};
+}
+function verdictAt(address, card, waiting) {
+if (address.kind === "change" && (address.proposal !== void 0 || card.proposed_revision !== void 0) || address.kind !== "change" && address.kind !== "verdict") return;
+let match = waiting.find(
+({ request }) => request.type === "verdict" && request.value.change_id === address.id && request.value.request_revision === card.request_revision && (address.kind !== "verdict" || request.value.run_id === address.runID)
+);
+return match?.request.type === "verdict" ? match.request.value : void 0;
+}
+function buildVerdictAddress(openBuild, waiting) {
+if (openBuild?.target_progress === void 0) return;
+let progress = openBuild.target_progress, pending = waiting.find(({ request }) => request.type === "verdict" && request.value.target_id === progress.target.id)?.request, latest = progress.verification?.latest_attempt, runID = pending?.type === "verdict" ? pending.value.run_id : latest?.state !== "running" ? latest?.run_id : void 0;
+return runID === void 0 ? void 0 : { kind: "verdict", id: openBuild.change_id, runID };
+}
+function addressForBuildTarget(agreements) {
+return agreements.length === 1 ? { kind: "change", id: agreements[0].change_id } : { kind: "build" };
+}
+function showsOpenBuild(address, openBuild) {
+return address.kind === "build" ? !0 : address.kind !== "change" || address.discover === !0 || address.proposal !== void 0 ? !1 : openBuildIncludesChange(openBuild, address.id);
+}
+function workspaceStageFor(address, options) {
+if (options.showBuild || address.kind === "build-requests") return "Build";
+if (address.kind === "verdict") return "Validate";
+if (address.kind === "change")
+return address.discover === !0 ? "Discover" : address.proposal !== void 0 || options.hasSelectedDesign ? "Design" : "Discover";
+if (address.kind === "project" && !options.projectHasChanges) return "Discover";
+}
+function stageScrollKey(address, stage, showBuild) {
+if (showBuild) return "build";
+switch (address.kind) {
+case "project":
+return stage === "Discover" ? "start" : "project";
+case "build":
+return "build";
+case "build-requests":
+return "build-requests";
+case "project-design": {
+let design = address.design;
+return "project-design:".concat(design?.kind ?? "current", ":").concat(design?.kind === "document" ? design.file ?? "" : "");
+}
+case "verdict":
+return "verdict:".concat(address.id, ":").concat(address.runID, ":").concat(address.tab ?? "overview");
+case "change": {
+if (address.discover === !0) return "discover:".concat(address.id);
+let proposal = address.proposal;
+if (proposal?.walk !== void 0) {
+let flowKey = proposal.walk.kind === "flow" ? proposal.walk.flowKey : "";
+return "walk:".concat(address.id, ":").concat(proposal.revision, ":").concat(proposal.walk.kind, ":").concat(flowKey);
+}
+if (proposal?.design !== void 0) {
+let file2 = proposal.design.kind === "document" ? proposal.design.file ?? "" : "";
+return "inspect:".concat(address.id, ":").concat(proposal.revision, ":").concat(proposal.design.kind, ":").concat(file2);
+}
+return proposal?.decision !== void 0 ? "question:".concat(address.id, ":").concat(proposal.revision, ":").concat(proposal.decision) : "".concat(stage ?? "change", ":").concat(address.id, ":").concat(proposal?.revision ?? "");
+}
+}
+}
+function selectedDesignRevisionFor(selected, readyProposals, changeID) {
+return selected?.design?.revision.request_revision ?? selected?.card?.proposed_revision?.request_revision ?? selected?.card?.request_revision ?? (changeID == null ? void 0 : readyProposals.find((item) => item.change_id === changeID)?.request_revision);
+}
+function workspaceStageAddressesFor(address, options) {
+let { openBuild, waiting, merged = [], selectedDesignRevision, verdict, buildAddress, buildVerdict } = options, links = {}, changeID = address.kind === "change" || address.kind === "verdict" ? address.id : options.showBuild ? openBuild?.change_id : void 0;
+changeID !== void 0 && (links.Discover = { kind: "change", id: changeID, discover: !0 });
+let targetAgreements = openBuild?.target_progress?.target.agreements, memberAgreement = address.kind === "change" ? targetAgreements?.find((item) => item.change_id === address.id) : void 0;
+if (address.kind === "verdict" && verdict !== null) {
+let verdictAgreement = verdictAgreementFor(address, verdict);
+links.Design = {
+kind: "change",
+id: verdictAgreement?.change_id ?? verdict.result.change_id,
+proposal: {
+revision: verdictAgreement?.request_revision ?? verdict.result.request_revision,
+saved: !0,
+design: { kind: "overview" }
+}
+};
+} else options.showBuild && memberAgreement !== void 0 ? links.Design = {
+kind: "change",
+id: memberAgreement.change_id,
+proposal: { revision: memberAgreement.request_revision, saved: !0, design: { kind: "overview" } }
+} : address.kind === "change" && selectedDesignRevision !== void 0 ? links.Design = {
+kind: "change",
+id: address.id,
+proposal: { revision: selectedDesignRevision, saved: address.proposal?.saved }
+} : options.showBuild && openBuild !== void 0 && (links.Design = {
+kind: "change",
+id: openBuild.change_id,
+proposal: { revision: openBuild.request_revision, saved: !0, design: { kind: "overview" } }
+});
+let inOpenBuild = openBuild !== void 0 && (address.kind === "build" || changeID !== void 0 && (openBuild.change_id === changeID || targetAgreements?.some((item) => item.change_id === changeID) === !0));
+if (inOpenBuild && (links.Build = buildAddress), address.kind === "verdict")
+links.Validate = { kind: "verdict", id: address.id, runID: address.runID };
+else if (inOpenBuild && buildVerdict !== void 0)
+links.Validate = buildVerdict;
+else if (changeID !== void 0) {
+let waitingVerdict = waiting.find(
+(item) => item.request.type === "verdict" && item.request.value.change_id === changeID
+);
+if (waitingVerdict?.request.type === "verdict")
+links.Validate = { kind: "verdict", id: changeID, runID: waitingVerdict.request.value.run_id };
+else {
+let mergedVerdict = merged.find((item) => item.change_id === changeID);
+mergedVerdict !== void 0 && (links.Validate = { kind: "verdict", id: changeID, runID: mergedVerdict.run_id });
+}
+}
+return links;
+}
+async function readOpenBuild(openBuild, cachedDesign, signal, request) {
+let targetID = openBuild.target_progress?.target.id, [read, design] = await Promise.all([
+openBuild.target_progress === void 0 ? null : request("get_build", { change_id: openBuild.change_id }, signal),
+targetID === void 0 || cachedDesign?.targetID === targetID ? null : request("get_studio_snapshot", {
+change_id: openBuild.change_id,
+request_revision: openBuild.request_revision
+}, signal)
+]);
+if (signal.aborted || read !== null && !read.ok && read.kind === "session") return { aborted: !0 };
+let nextDesign = cachedDesign;
+if (design !== null && targetID !== void 0) {
+if (!design.ok && design.kind === "session") return { aborted: !0 };
+nextDesign = design.ok && design.result.subject_kind === "confirmed" && design.result.change_id === openBuild.change_id && design.result.request_revision === openBuild.request_revision ? { targetID, snapshot: design.result } : null;
+}
+let saved = read?.ok ? read.result.build : null, testReport = saved?.state === "started" && targetID !== void 0 && saved.target_progress?.target.id === targetID && saved.test_writer.tests.state === "needs_changes" ? saved : null, found = testReport === null ? null : await request("get_test_findings", { change_id: openBuild.change_id }, signal);
+if (signal.aborted || found !== null && !found.ok && found.kind === "session") return { aborted: !0 };
+let findings = null, findingsError;
+if (testReport !== null && found !== null) {
+let check2 = testReport.test_writer.tests;
+if (found.ok && found.result.change_id === openBuild.change_id && found.result.request_revision === testReport.request_revision && found.result.started_at === testReport.started_at && found.result.report === testReport.test_writer.report && check2.state === "needs_changes" && found.result.checked_at === check2.checked_at)
+findings = found.result;
+else if (found.ok)
+findingsError = "The test report changed while opening its findings.";
+else {
+let name = found.body?.name;
+findingsError = name === "not_found" || name === "conflict" ? "These test findings are no longer available." : found.message;
+}
+}
+let subjectError = read === null || read.ok ? null : read.body?.name === "not_found" ? "Highbay could not find the request for this build." : read.message;
+return {
+aborted: !1,
+buildDetails: saved,
+buildDesign: nextDesign,
+testFindings: findings,
+testFindingsError: findingsError,
+subjectError
+};
+}
+async function readBookmarkedVerdict(current, signal, request, workspace) {
+let link = current.checkLink;
+if (link?.kind === "invalid")
+return { ok: !1, aborted: !1, error: "This link does not identify a saved verification check." };
+if (link !== void 0 && link.project !== workspace.team.team)
+return { ok: !1, aborted: !1, error: "This verification check belongs to a different project." };
+let origin = await request("review_verification", { run_id: current.runID }, signal);
+if (signal.aborted || !origin.ok && origin.kind === "session") return { ok: !1, aborted: !0 };
+if (!origin.ok) return { ok: !1, aborted: !1, error: verificationReadError(origin) };
+let run = origin.result;
+if (run.run_id !== current.runID || !run.agreements.some((agreement) => agreement.change_id === current.id))
+return { ok: !1, aborted: !1, error: "This result belongs to a different request." };
+if (link !== void 0) {
+let report = run.state.type === "completed" ? run.state.value.report : void 0, scenario = report?.scenarios.find((item) => item.id === link.location.scenario_id);
+if (run.change_id !== current.id || report?.passed !== !1 || scenario?.outcome !== "failed" || scenario.error?.trim() || scenario.checks?.[link.location.check_index]?.passed !== !1)
+return { ok: !1, aborted: !1, error: "Highbay could not find this failed check in the saved result." };
+}
+let history = await request("list_target_verifications", { target_id: run.target_id }, signal);
+if (signal.aborted || !history.ok && history.kind === "session") return { ok: !1, aborted: !0 };
+if (!history.ok) {
+let error62 = history.message;
+switch (history.body?.name) {
+case "not_found":
+error62 = "Highbay could not find the build for this verification result.";
+break;
+case "unavailable":
+error62 = "Highbay could not read this build's verification history.";
+break;
+}
+return { ok: !1, aborted: !1, error: error62 };
+}
+let attempt = workspace.open_build?.target_progress?.verification?.latest_attempt;
+if ((current.tab === void 0 || current.tab === "overview") && attempt !== void 0 && history.result.current_target_id === run.target_id && attempt.target_id === run.target_id && history.result.merged_branch?.run_id !== run.run_id && attempt.run_id !== run.run_id && run.review.approval.state !== "recorded" && run.review.approval.state !== "unverified") {
+let latest = await request("review_verification", { run_id: attempt.run_id }, signal);
+if (signal.aborted || !latest.ok && latest.kind === "session") return { ok: !1, aborted: !0 };
+if (!latest.ok) return { ok: !1, aborted: !1, error: verificationReadError(latest) };
+if (latest.result.run_id !== attempt.run_id || latest.result.target_id !== run.target_id || !latest.result.agreements.some((item) => item.change_id === current.id))
+return { ok: !1, aborted: !1, error: "The current check belongs to a different request or build." };
+run = latest.result;
+}
+let evidenceResult = run, selectedRun = current.tab === "evidence" && current.evidenceRunID !== void 0 ? current.evidenceRunID : run.run_id;
+if (selectedRun !== run.run_id) {
+let member = history.result.runs.find((item) => item.run_id === selectedRun);
+if (member === void 0)
+return { ok: !1, aborted: !1, error: "The selected check does not belong to this build." };
+let evidence = await request("review_verification", { run_id: selectedRun }, signal);
+if (signal.aborted || !evidence.ok && evidence.kind === "session") return { ok: !1, aborted: !0 };
+if (!evidence.ok) return { ok: !1, aborted: !1, error: verificationReadError(evidence) };
+if (evidence.result.run_id !== member.run_id || evidence.result.target_id !== member.target_id)
+return { ok: !1, aborted: !1, error: "The selected check changed while it was opening." };
+evidenceResult = evidence.result;
+}
+return { ok: !0, read: { runKey: verdictRunKey(current), result: run, evidenceResult, history: history.result } };
+}
+function verificationReadError(failure2) {
+return failure2.body?.name === "not_found" ? "Highbay could not find this verification result." : failure2.message;
+}
+async function readSelectedChange(current, latest, existing, signal, request, options) {
+let unreadable = latest.unreadable.find((item) => item.change_id === current.id);
+if (unreadable !== void 0)
+return { kind: "ok", subjectError: { message: unreadable.summary === void 0 ? "Highbay couldn\u2019t read the saved request ".concat(current.id, ".") : "Highbay couldn\u2019t read the saved request \u201C".concat(unreadable.summary, "\u201D."), failure: { kind: "unreadable" } } };
+let opened = current.proposal, hasProposal = opened !== void 0 || latest.designing.some((item) => item.change_id === current.id && item.state === "proposal") || latest.merged.some((item) => item.change_id === current.id) || latest.agreement_summaries.some((item) => item.change_id === current.id), [briefRead, proposal] = await Promise.all([
+request("read_submitted_brief", { change_id: current.id, correction_details: !0 }, signal),
+hasProposal ? request("get_change", { change_id: current.id }, signal) : null
+]);
+if (signal.aborted) return { kind: "aborted" };
+let issue2 = briefRead.ok ? proposal !== null && !proposal.ok ? proposal : null : briefRead;
+if (issue2 !== null && retryableRead(issue2)) return { kind: "retry", message: issue2.message };
+if (issue2?.kind === "session") return { kind: "aborted" };
+if (!briefRead.ok)
+return { kind: "ok", subjectError: { message: briefRead.body?.name === "not_found" ? "Highbay could not find a saved request at this link." : briefRead.message } };
+let missingDesign = "Highbay could not find a saved design for this request.";
+if (proposal !== null && !proposal.ok)
+return { kind: "ok", subjectError: { message: proposal.body?.name === "not_found" ? missingDesign : proposal.message } };
+if (proposal === null) return { kind: "ok", selected: { brief: briefRead.result }, subjectError: null };
+let card = proposal.result, workspaceProposal = latest.designing.find((item) => item.state === "proposal" && item.change_id === current.id), savedProposal = card.proposed_revision ?? (card.status === "needs_confirmation" ? card : void 0);
+if (opened?.saved !== !0 && workspaceProposal?.request_revision !== savedProposal?.request_revision)
+return { kind: "outdated" };
+if (options.observeUpdates(card.change_id, card.design_updates?.items ?? []), current.discover === !0)
+return { kind: "ok", selected: { brief: briefRead.result, card }, subjectError: null };
+let pendingVerdict = verdictAt(current, card, latest.waiting);
+if (pendingVerdict !== void 0)
+return { kind: "verdict", changeID: pendingVerdict.change_id, runID: pendingVerdict.run_id };
+let published = savedProposal ?? card, changed = opened !== void 0 && opened.revision !== published.request_revision, openedReference = opened?.design?.kind === "document" && opened.design.repositoryCommit !== void 0, walkReading = opened?.walk === void 0 ? void 0 : workspaceURL({
+kind: "change",
+id: current.id,
+proposal: { revision: opened.revision, walk: opened.walk }
+}), returningToOverview = opened !== void 0 && isProposalOverview(opened) && options.returningToDesignReading?.(changeRevisionKey({ change_id: current.id, request_revision: opened.revision })) === !0, pinEarlierDesign = changed && !opened.saved && (openedReference || options.returningToDesignReading?.(walkReading) === !0 || returningToOverview && !options.editingProposal(current)), keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal(current), retain = existing?.brief.change_id === current.id && existing.design?.revision.request_revision === opened?.revision ? existing : null;
+if (keepDraft() && retain !== null)
+return { kind: "ok", selected: { ...retain, card, newerProposal: published.request_revision }, subjectError: null };
+let requested = changed && (opened.saved || pinEarlierDesign || keepDraft()) ? opened.revision : published.request_revision, snapshot = await request("get_studio_snapshot", {
+change_id: current.id,
+request_revision: requested
+}, signal);
+if (signal.aborted || !snapshot.ok && snapshot.kind === "session") return { kind: "aborted" };
+if (!snapshot.ok && retryableRead(snapshot)) return { kind: "retry", message: snapshot.message };
+let resolved = snapshot.ok && snapshot.result.request_revision === requested ? snapshot.result : void 0;
+if (keepDraft()) {
+let earlierDesign = requested === opened?.revision ? resolved : void 0;
+return {
+kind: "ok",
+selected: { ...retain ?? { brief: briefRead.result, earlierDesign }, card, newerProposal: published.request_revision },
+subjectError: null
+};
+}
+if (resolved === void 0) {
+if (snapshot.ok) return { kind: "ok", subjectError: { message: "The design changed while you were opening it." } };
+if (snapshot.body !== void 0 && "fault" in snapshot.body && snapshot.body.fault) {
+let basedOn = requested === published.request_revision ? published.based_on : requested === card.request_revision ? card.based_on : void 0;
+return { kind: "ok", subjectError: { message: snapshot.message, failure: { kind: "fault", basedOn } } };
+}
+let message = snapshot.message;
+switch (snapshot.body?.name) {
+case "not_found":
+message = missingDesign;
+break;
+case "conflict":
+return {
+kind: "ok",
+selected: { ...retain ?? { brief: briefRead.result }, card },
+subjectError: { message: "This link points to a design version that Highbay could not find." }
+};
+}
+return { kind: "ok", subjectError: { message } };
+}
+let revision = requested === published.request_revision ? published : requested === card.request_revision ? card : void 0, deferral = workspaceProposal?.request_revision === requested ? workspaceProposal.deferral : void 0, questionsToAnswer = new Set(deferral?.question_keys ?? latest.waiting.flatMap(({ request: request2 }) => request2.type === "question" && request2.value.change_id === current.id && request2.value.request_revision === requested ? [request2.value.decision_key] : [])), nextSelected = revision === void 0 ? { brief: briefRead.result, card, earlierDesign: resolved } : { brief: briefRead.result, card, design: { revision, snapshot: resolved, questionsToAnswer, deferred: deferral !== void 0 } }, target = opened?.design?.kind === "document" && opened.design.file === void 0 && opened.design.section === void 0 && opened.design.repositoryCommit === void 0 ? opened.design.update : void 0, update = target === void 0 ? void 0 : card.design_updates?.items.find(({ update_id }) => update_id === target);
+if (opened?.saved !== !0 && requested === published.request_revision && update !== void 0 && reviewableUpdateAnswers(update, resolved.decisions).size > 0)
+return { kind: "ok", selected: nextSelected, subjectError: null, followAddress: {
+kind: "change",
+id: current.id,
+proposal: { revision: requested, receipt: { kind: "update", updateID: update.update_id } }
+} };
+let followAddress = pinEarlierDesign ? { ...current, proposal: { ...opened, saved: !0 } } : changed && !opened.saved ? followProposal(current, published, resolved) : void 0;
+return { kind: "ok", selected: nextSelected, subjectError: null, followAddress };
+}
+function stageKeyFor(stage) {
+switch (stage) {
+case "Discover":
+return "discover";
+case "Design":
+return "design";
+case "Build":
+return "build";
+case "Validate":
+return "validate";
+default:
+return "project";
+}
+}
+async function collectPendingConfirmations(pending, request) {
+let cards = await Promise.all(pending.map((ref) => request("get_change", { change_id: ref.change_id }))), confirmations = [];
+for (let [index2, card] of cards.entries()) {
+let expected = pending[index2];
+if (!card.ok) return { ok: !1, message: card.message };
+let proposed = card.result.proposed_revision ?? (card.result.status === "needs_confirmation" ? card.result : void 0);
+if (proposed === void 0 || card.result.change_id !== expected.change_id || proposed.request_revision !== expected.request_revision)
+return { ok: !1, message: "An earlier proposal changed. Review the current proposals before agreeing." };
+confirmations.push(confirmationFor(expected.change_id, proposed));
+}
+return { ok: !0, confirmations };
+}
+function browserPause(ms2, signal) {
+return signal.aborted ? Promise.resolve() : new Promise((resolve) => {
+function done() {
+window.clearTimeout(timer), signal.removeEventListener("abort", done), resolve();
+}
+let timer = window.setTimeout(done, ms2);
+signal.addEventListener("abort", done);
+});
 }
 
 function createAgentsController(host) {
@@ -131453,6 +131810,7 @@ not_applied: "Not applied",
 cancelled: "Cancelled"
 };
 function DesignUpdates(props) {
+let narrow = useNarrowViewport();
 (0, import_react58.useEffect)(() => {
 if (!props.open || props.selected === void 0) return;
 let row = document.getElementById("design-update-" + props.selected);
@@ -131473,14 +131831,14 @@ let viewVersion = (next) => {
 previewKeptRef.current = !0, (props.onViewVersion ?? props.onNavigate)(next);
 };
 if (!props.open) return null;
-let current = props.updates.items.filter(isCurrentUpdate), history = props.updates.items.filter((item) => !isCurrentUpdate(item)).reverse(), rows = [
+let current = props.updates.items.filter(isCurrentUpdate), history = props.updates.items.filter((item) => !isCurrentUpdate(item)).reverse(), controls = { ...props, shownReceipt: narrow ? void 0 : props.shownReceipt, onViewVersion: viewVersion }, rows = [
 ...current.length === 0 ? [] : [
 /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "hp-group", children: "Now" }, "now-heading"),
-...current.map((item) => /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(UpdateRow, { item, controls: { ...props, onViewVersion: viewVersion } }, item.update_id))
+...current.map((item) => /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(UpdateRow, { item, controls }, item.update_id))
 ],
 ...history.length === 0 ? [] : [
 /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "hp-group", children: "Earlier" }, "earlier-heading"),
-...history.map((item) => /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(UpdateRow, { item, controls: { ...props, onViewVersion: viewVersion } }, item.update_id))
+...history.map((item) => /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(UpdateRow, { item, controls }, item.update_id))
 ]
 ];
 return /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(DetailPane, { place: "rail", title: "History", returnTo: "your request", onClose: props.onClose, children: [
@@ -131542,13 +131900,13 @@ return { kind: "flow", flowKey: target.flow_key, stepKey: target.step_key };
 }
 }
 function UpdateRow({ item, controls }) {
-let [readText, setReadText] = (0, import_react58.useState)(!1), heading = (0, import_react58.useRef)(null), focusedControl = (0, import_react58.useRef)(null), withdrawing = (0, import_react58.useRef)(null), { input: input2, source, status, update_id: id } = item, current = isCurrentUpdate(item), pill = statusPill(item);
+let [readText, setReadText] = (0, import_react58.useState)(!1), heading = (0, import_react58.useRef)(null), focusedControl = (0, import_react58.useRef)(null), withdrawing = (0, import_react58.useRef)(null), { input: input2, source, status, update_id: id } = item, current = isCurrentUpdate(item), pill = statusPill(item), canReviewAnswers = controls.shownReceipt !== id && controls.decisions !== void 0 && reviewableUpdateAnswers(item, controls.decisions).size > 0;
 (0, import_react58.useLayoutEffect)(() => {
 let withdrawal = withdrawing.current;
 withdrawal !== null && !controls.disabled && (withdrawing.current = null, document.activeElement === document.body && (withdrawal.isConnected ? withdrawal : heading.current)?.focus());
 let focused = focusedControl.current;
 focused === null || document.activeElement !== document.body || (focused.isConnected ? focused : heading.current)?.focus({ preventScroll: !0 });
-}, [controls.disabled, current]);
+}, [controls.disabled, current, canReviewAnswers]);
 let request = input2.kind === "change_request" ? input2 : void 0, canCancel = status.state === "pending" || request !== void 0 && status.state === "applying" || status.state === "needs_attention" && status.attention.kind !== "conflict", path = input2.kind === "document_edit" ? input2.path : void 0, title = path !== void 0 ? formatUpdatePath(path) : input2.kind === "resolve_removal" || input2.kind === "resolve_question_answer" ? "Earlier choice" : input2.kind === "resolve_example_review" ? "Earlier example" : input2.kind === "resolve_preserved_review" ? "Earlier preserved behavior" : input2.kind === "answer" ? "Changed answer" : input2.kind === "restore" ? "Restore a design" : request !== void 0 ? request.subject_title : "Undo an update", original = request === void 0 || item.base.from.kind !== "revision" ? void 0 : item.base.from.request_revision, subjectWalk = request === void 0 ? void 0 : requestWalk(request.subject.target), originalAddress = original === void 0 ? void 0 : {
 kind: "change",
 id: controls.changeID,
@@ -131557,8 +131915,8 @@ proposal: subjectWalk === void 0 ? { revision: original, saved: !0, design: { ki
 kind: "change",
 id: controls.changeID,
 proposal: request === void 0 ? { revision, saved: !0, design: { kind: "document", file: path } } : { revision, saved: !0, design: { kind: "overview" } }
-}), viewVersion = controls.onViewVersion ?? controls.onNavigate, viewRequestVersion = (next) => {
-controls.onViewRequestVersion === void 0 ? controls.onNavigate(next) : controls.onViewRequestVersion(next, id);
+}), viewVersion = controls.onViewVersion ?? controls.onNavigate, openUpdateLink = (next) => {
+controls.onOpenUpdateLink === void 0 ? controls.onNavigate(next) : controls.onOpenUpdateLink(next, id);
 }, subjectLabel = request?.flow_title === void 0 ? title : "".concat(title, " in ").concat(request.flow_title), outside = source === "outside_file", showTextToggle = input2.kind === "document_edit", showAppliedActions = status.state === "applied" && input2.kind !== "resolve_question_answer", showActions = showTextToggle || canCancel || showAppliedActions;
 return /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(
 "article",
@@ -131590,7 +131948,7 @@ WorkspaceLink,
 variant: "accent",
 address: originalAddress,
 label: "View original ".concat(subjectLabel),
-onNavigate: viewRequestVersion,
+onNavigate: openUpdateLink,
 children: title
 }
 ) }),
@@ -131655,6 +132013,10 @@ children: change.title
 ] }) }) : null,
 showActions ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("div", { className: "he-acts", children: [
 showTextToggle ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(LinkButton, { variant: "text", "aria-expanded": readText, onClick: () => setReadText(!readText), children: readText ? "Hide saved text" : "Read saved text" }) : null,
+canReviewAnswers ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(WorkspaceLink, { variant: "accent", address: { kind: "change", id: controls.changeID, proposal: {
+revision: controls.revision,
+receipt: { kind: "update", updateID: id }
+} }, onNavigate: openUpdateLink, children: "Review answers" }) : null,
 canCancel ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
 Button,
 {
@@ -131673,7 +132035,7 @@ WorkspaceLink,
 {
 variant: "accent",
 address: address(status.request_revision),
-onNavigate: request === void 0 ? viewVersion : viewRequestVersion,
+onNavigate: request === void 0 ? viewVersion : openUpdateLink,
 children: request === void 0 ? "View this version" : "View resulting version"
 }
 ),
@@ -131834,33 +132196,39 @@ expanded ? "Show fewer" : "Show ".concat(collapsed, " more")
 var import_react60 = __toESM(require_react());
 var import_jsx_runtime86 = __toESM(require_jsx_runtime());
 function UnsentAnswer({ draft, removed, currentRevision, changeID, disabled, onNavigate, onSend }) {
-let questionID = (0, import_react60.useId)(), audienceID = (0, import_react60.useId)(), [state, setState] = (0, import_react60.useState)("idle");
+let questionID = (0, import_react60.useId)(), audienceID = (0, import_react60.useId)(), card = (0, import_react60.useRef)(null), earlierLink = (0, import_react60.useRef)(null), [state, setState] = (0, import_react60.useState)("idle");
 if (state === "discarded") return null;
-let words = draft.words, discard = () => {
-clearProposalAnswer(draft), setState("discarded");
+let sent = state === "sent", replaced = state === "changed", problem = state === "discard_failed" ? proposalAnswerDiscardFailure : state === "send_failed" ? "Highbay could not send the message. Try again." : typeof state == "object" ? state.message : void 0, discard = () => {
+let result = clearProposalAnswer(draft);
+sent ? result !== "blocked" && setState("discarded") : (result === "changed" && (earlierLink.current ?? card.current)?.focus({ preventScroll: !0 }), setState(result === "blocked" ? "discard_failed" : result === "changed" ? "changed" : "discarded"));
 };
 async function send2() {
-disabled || state === "sending" || (setState("sending"), await onSend(draft) ? discard() : setState("failed"));
+if (disabled || state === "sending" || sent) return;
+setState("sending");
+let delivery = await onSend(draft);
+delivery.kind === "sent" ? setState(clearProposalAnswer(draft) === "blocked" ? "sent" : "discarded") : setState(delivery.kind === "delivery_unknown" ? delivery : "send_failed");
 }
-return /* @__PURE__ */ (0, import_jsx_runtime86.jsxs)("section", { className: "proposal-section unsent-answer", "aria-label": "Unsent answer", children: [
+return /* @__PURE__ */ (0, import_jsx_runtime86.jsxs)("section", { ref: card, tabIndex: -1, className: "proposal-section unsent-answer", "aria-label": "Saved answer draft", children: [
 /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("p", { className: "overview-status", children: removed ? "The Architect removed this question." : "You drafted this answer on an earlier proposal." }),
 draft.question === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("strong", { id: questionID, children: draft.question }),
-/* @__PURE__ */ (0, import_jsx_runtime86.jsx)(UnsentAnswerQuote, { words, describedBy: draft.question === void 0 ? void 0 : questionID }),
-/* @__PURE__ */ (0, import_jsx_runtime86.jsx)(ProjectChannelAudience, { id: audienceID, notify: "Architect and anyone you @mention" }),
-state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("p", { role: "alert", children: "Highbay could not send the message. Try again." }) : null,
+replaced ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(UnsentAnswerQuote, { words: draft.words, describedBy: draft.question === void 0 ? void 0 : questionID }),
+sent ? /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("p", { role: "status", children: "Sent to the Architect. This browser couldn\u2019t clear the draft, so it may reappear when you reopen this proposal." }) : replaced ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(ProjectChannelAudience, { id: audienceID, notify: "Architect and anyone you @mention" }),
 /* @__PURE__ */ (0, import_jsx_runtime86.jsxs)("div", { className: "workspace-actions", children: [
 draft.revision === currentRevision ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(
 WorkspaceLink,
 {
+ref: earlierLink,
 variant: "quiet",
 address: { kind: "change", id: changeID, proposal: { revision: draft.revision, saved: !0 } },
 onNavigate,
 children: "Read the earlier proposal"
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime86.jsx)(Button, { variant: "secondary", disabled: disabled || state === "sending", "aria-describedby": audienceID, onClick: () => void send2(), children: state === "sending" ? "Sending\u2026" : "Send to Architect" }),
-/* @__PURE__ */ (0, import_jsx_runtime86.jsx)(Button, { variant: "ghost", disabled: state === "sending", onClick: discard, children: "Discard" })
-] })
+sent || replaced ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(Button, { variant: "secondary", disabled: disabled || state === "sending", "aria-describedby": audienceID, onClick: () => void send2(), children: state === "sending" ? "Sending\u2026" : "Send as a new message" }),
+replaced ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(Button, { variant: "ghost", disabled: state === "sending", onClick: discard, children: "Discard draft" })
+] }),
+replaced ? /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("p", { className: "overview-status", role: "status", children: proposalAnswerDiscardChanged }) : null,
+problem === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("p", { className: "workspace-error", role: "alert", children: problem })
 ] });
 }
 function UnsentAnswerQuote({ words, caption = "Your answer", describedBy }) {
@@ -131894,7 +132262,7 @@ id: unlistedID,
 label: earlierRequestKindLabels.missing,
 requests: earlierRequests.missing.map((request) => ({ ...request, address: null }))
 }
-], question = earlierDesign?.decisions.find((item) => item.key === decisionKey), flow = question === void 0 ? void 0 : earlierDesign?.flows.find((item) => item.key === question.flow_key), single = answers.length === 1 ? answers[0] : void 0, draftHeading = notice === void 0 || single === void 0 ? void 0 : single.question ?? (single.decisionKey === decisionKey ? question?.prompt : void 0), noticeHeading = draftHeading ?? (answers.length === 0 ? question?.prompt ?? "Review the new proposal" : answers.length === 1 ? "Your unsent answer" : "Your unsent answers");
+], question = earlierDesign?.decisions.find((item) => item.key === decisionKey), flow = question === void 0 ? void 0 : earlierDesign?.flows.find((item) => item.key === question.flow_key), single = answers.length === 1 ? answers[0] : void 0, draftHeading = notice === void 0 || single === void 0 ? void 0 : single.question ?? (single.decisionKey === decisionKey ? question?.prompt : void 0), noticeHeading = draftHeading ?? (answers.length === 0 ? question?.prompt ?? "Review the new proposal" : answers.length === 1 ? "Your answer draft" : "Your answer drafts");
 return /* @__PURE__ */ (0, import_jsx_runtime87.jsxs)(WorkspaceStage, { layout: flow === void 0 ? "solo" : "split", children: [
 /* @__PURE__ */ (0, import_jsx_runtime87.jsxs)(StageLead, { children: [
 notice !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime87.jsx)("h1", { id: draftHeading === void 0 ? void 0 : headingID2, children: noticeHeading }) : error62 === null ? /* @__PURE__ */ (0, import_jsx_runtime87.jsx)("p", { children: "Opening request\u2026" }) : error62.failure?.kind === "unreadable" ? /* @__PURE__ */ (0, import_jsx_runtime87.jsx)("div", { role: "alert", children: /* @__PURE__ */ (0, import_jsx_runtime87.jsx)("h1", { children: error62.message }) }) : /* @__PURE__ */ (0, import_jsx_runtime87.jsxs)(import_jsx_runtime87.Fragment, { children: [
@@ -131917,7 +132285,7 @@ UnsentAnswerQuote,
 {
 words: answer.words,
 describedBy: draftHeading === void 0 ? ownHeading : headingID2,
-caption: draftHeading !== void 0 || notice === void 0 ? "Unsent answer" : void 0
+caption: draftHeading !== void 0 || notice === void 0 ? "Saved answer draft" : void 0
 }
 )
 ] }, answer.key);
@@ -132813,7 +133181,7 @@ line.scrollIntoView?.({ block: "nearest" }), line.focus({ preventScroll: !0 });
 }
 });
 }
-let roleAttention = serverRoleAttentionByHandle(workspace.waiting, settledWorkerHandles), agentsState = agents.state, companionState = companion.state, designNote = companionState.designNote, changeUpdates = card?.design_updates, latestRevision = card?.proposed_revision?.request_revision ?? card?.request_revision, addressedDocument = address.kind === "change" && address.proposal?.design?.kind === "document" ? address.proposal : void 0, addressedUpdate = addressedDocument?.design?.kind === "document" ? addressedDocument.design.update : void 0, openedUpdates = companionState.openDesignUpdates?.changeID === card?.change_id ? companionState.openDesignUpdates : null, selectedUpdate = openedUpdates?.updateID ?? addressedUpdate, deliveryTracker = agents.deliveryTracker(team, roleAttention), quickStage = stageKeyFor(stage), backgroundDelivery = !agentsState.open && !agentsState.quickMessageOpen ? deliveryTracker : void 0, channelVisible = agents.channelVisible(useAgentsWaiting()), waitingMessageKeys = new Set(workspace.waiting.flatMap(({ request: request2 }) => request2.type === "person_question" && request2.value.message !== void 0 ? [teamMessageRefKey(request2.value.message)] : [])), personQuestionByRefKey = new Map(workspace.waiting.flatMap(({ request: request2 }) => request2.type === "person_question" && request2.value.message !== void 0 ? [[teamMessageRefKey(request2.value.message), {
+let roleAttention = serverRoleAttentionByHandle(workspace.waiting, settledWorkerHandles), agentsState = agents.state, companionState = companion.state, designNote = companionState.designNote, changeUpdates = card?.design_updates, latestRevision = card?.proposed_revision?.request_revision ?? card?.request_revision, shownReceipt = stage === "Design" && address.kind === "change" && selected?.design !== void 0 && selected.earlierDesign === void 0 && address.proposal?.design === void 0 && address.proposal?.walk === void 0 ? address.proposal?.receipt : void 0, addressedDocument = address.kind === "change" && address.proposal?.design?.kind === "document" ? address.proposal : void 0, addressedUpdate = addressedDocument?.design?.kind === "document" ? addressedDocument.design.update : void 0, openedUpdates = companionState.openDesignUpdates?.changeID === card?.change_id ? companionState.openDesignUpdates : null, selectedUpdate = openedUpdates?.updateID ?? addressedUpdate, deliveryTracker = agents.deliveryTracker(team, roleAttention), quickStage = stageKeyFor(stage), backgroundDelivery = !agentsState.open && !agentsState.quickMessageOpen ? deliveryTracker : void 0, channelVisible = agents.channelVisible(useAgentsWaiting()), waitingMessageKeys = new Set(workspace.waiting.flatMap(({ request: request2 }) => request2.type === "person_question" && request2.value.message !== void 0 ? [teamMessageRefKey(request2.value.message)] : [])), personQuestionByRefKey = new Map(workspace.waiting.flatMap(({ request: request2 }) => request2.type === "person_question" && request2.value.message !== void 0 ? [[teamMessageRefKey(request2.value.message), {
 questionID: request2.value.question_id,
 askerName: formatSenderName(request2.value.role, request2.value.service_key, serviceTitles, singleServiceKey)
 }]] : [])), quickReplyTo = agentsState.quickMessageOpen ? agentsState.channelDraft.replyTo : void 0, quickParent = quickReplyTo === void 0 || agentsState.conversation?.team !== team.team ? void 0 : channelReplyParent(agentsState.conversation.messages, team.channel, quickReplyTo), arrivalMatch = !channelVisible && !agentsState.needsYouOpen && agentsState.arrivalToastKey !== null ? workspace.waiting.find(
@@ -132983,6 +133351,8 @@ DesignUpdates,
 changeID: card.change_id,
 revision: latestRevision,
 updates: changeUpdates,
+decisions: selected?.design?.snapshot.request_revision === latestRevision ? selected.design.snapshot.decisions : void 0,
+shownReceipt: shownReceipt?.kind === "update" ? shownReceipt.updateID : void 0,
 open: openedUpdates !== null || addressedUpdate !== void 0,
 selected: selectedUpdate,
 disabled: disabled || companionState.designUpdatePending,
@@ -133002,7 +133372,7 @@ onNavigate: (next) => {
 companionState.openDesignUpdates = null, onNavigate(next, selected);
 },
 onViewVersion: (next) => onNavigate(next, selected),
-onViewRequestVersion: (next, updateID) => {
+onOpenUpdateLink: (next, updateID) => {
 companionState.openDesignUpdates = null, onNavigate(next, selected, { designUpdateReturn: { changeID: card.change_id, updateID } });
 },
 address,
@@ -138200,6 +138570,20 @@ var import_react83 = __toESM(require_react());
 
 var import_react78 = __toESM(require_react());
 var import_jsx_runtime107 = __toESM(require_jsx_runtime());
+function nextUnansweredDecisionKey(unanswered, currentKey) {
+let index2 = unanswered.findIndex((item) => item.key === currentKey);
+if (!(index2 < 0))
+return (unanswered[index2 + 1] ?? unanswered.find((item) => item.key !== currentKey))?.key;
+}
+function focusQuestionAfterDiscard(question, discardButton) {
+let stage = discardButton?.closest('main[data-view="proposal"]'), readingKey = stage?.dataset.proposalReading;
+window.requestAnimationFrame(() => {
+if (document.activeElement !== document.body && document.activeElement !== discardButton || !stage?.isConnected || stage.dataset.proposalReading !== readingKey) return;
+([...stage.querySelectorAll("[data-activity-question]")].find((item) => item.dataset.activityQuestion === question)?.querySelector(
+".ui-question-pick:not(:disabled), [data-answer-choice]:not(:disabled), textarea:not([readonly])"
+) ?? stage.querySelector(".design-studio-lead h1"))?.focus({ preventScroll: !0 });
+});
+}
 function proposalQuestions(snapshot, revision) {
 let confirmedAnswers = "status" in revision ? revision.answers : void 0, reviewByQuestion = new Map(revision.earlier_answer_reviews.map((review) => [review.previous.question_id, review]));
 return [
@@ -138302,8 +138686,11 @@ questions,
 questionIdentity,
 activeKey,
 draft,
+draftSaveNotice,
 draftSource,
 answerField,
+edit,
+submissionNotice,
 disabled,
 previewOption,
 onPreview,
@@ -138319,7 +138706,7 @@ let index2 = questions.findIndex((item) => item.key === activeKey), active = que
 if (active === void 0)
 return /* @__PURE__ */ (0, import_jsx_runtime107.jsxs)("div", { className: "decision-stepper", children: [
 /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("p", { children: "This question is no longer in the proposal." }),
-onBack === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(Button, { variant: "secondary", onClick: onBack, children: "Back to design" })
+edit?.actions ?? (onBack === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(Button, { variant: "secondary", onClick: onBack, children: "Back to design" }))
 ] });
 let decision = active.decision, standing = decision?.assessment.standing, earlierAnswer = active.earlierAnswerReview;
 if (active.earlier !== void 0) {
@@ -138436,9 +138823,22 @@ onLeaveRemoval === void 0 && reviewLater === void 0 ? null : /* @__PURE__ */ (0,
 ] }) });
 }
 let removed = active.removal?.previous ?? (earlierAnswer?.change === "removed" ? earlierAnswer.previous : void 0);
-if (removed !== void 0)
-return /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("section", { className: "decision-stepper", "aria-label": "Design questions", "data-activity-question": questionIdentity, children: /* @__PURE__ */ (0, import_jsx_runtime107.jsxs)("div", { className: "ui-question-card", children: [
-/* @__PURE__ */ (0, import_jsx_runtime107.jsx)("h2", { tabIndex: -1, children: active.text }),
+if (removed !== void 0) {
+let responses = [
+{ type: "resolve_removal", value: { action: "keep" } },
+{ type: "resolve_removal", value: { action: "remove" } }
+];
+return /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(
+"section",
+{
+className: "decision-stepper",
+"aria-label": edit === void 0 ? "Design questions" : void 0,
+"aria-labelledby": edit?.labelledBy,
+"data-activity-question": questionIdentity,
+children: /* @__PURE__ */ (0, import_jsx_runtime107.jsxs)("div", { className: "ui-question-card", children: [
+edit === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("h2", { tabIndex: -1, children: active.text }) : null,
+edit?.notice,
+submissionNotice,
 /* @__PURE__ */ (0, import_jsx_runtime107.jsxs)("p", { className: "ui-question-current", children: [
 "You chose ",
 /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("strong", { children: "commitment" in removed ? removed.option : removed.answer }),
@@ -138455,28 +138855,25 @@ sentenceEnd(removed.summary)
 sentenceEnd(removed.commitment)
 ] }) : "This proposal drops this question."
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime107.jsx)("div", { className: "ui-question-box", children: /* @__PURE__ */ (0, import_jsx_runtime107.jsxs)("div", { className: "workspace-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime107.jsx)(
+/* @__PURE__ */ (0, import_jsx_runtime107.jsx)("div", { className: "ui-question-box", children: /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("div", { className: "workspace-actions", children: responses.map((response) => /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(
 Button,
 {
-variant: "primary",
+variant: edit === void 0 && response.value.action === "keep" ? "primary" : "secondary",
+"aria-pressed": edit?.selected(response),
+"data-answer-choice": !0,
 disabled,
-onClick: () => onAnswer(active, { type: "resolve_removal", value: { action: "keep" } }),
-children: decisionRemovalLabel.keep
+onClick: () => onAnswer(active, response),
+children: decisionRemovalLabel[response.value.action]
+},
+response.value.action
+)) }) }),
+edit?.actions,
+draftSaveNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("p", { className: "workspace-error", role: "alert", children: draftSaveNotice }),
+edit !== void 0 || onLeaveRemoval === void 0 && reviewLater === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("div", { className: "ui-question-skip", children: onLeaveRemoval === void 0 ? reviewLater : /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(Button, { variant: "ghost", onClick: onLeaveRemoval, children: "Not now" }) })
+] })
 }
-),
-/* @__PURE__ */ (0, import_jsx_runtime107.jsx)(
-Button,
-{
-variant: "secondary",
-disabled,
-onClick: () => onAnswer(active, { type: "resolve_removal", value: { action: "remove" } }),
-children: decisionRemovalLabel.remove
+);
 }
-)
-] }) }),
-onLeaveRemoval === void 0 && reviewLater === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("div", { className: "ui-question-skip", children: onLeaveRemoval === void 0 ? reviewLater : /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(Button, { variant: "ghost", onClick: onLeaveRemoval, children: "Not now" }) })
-] }) });
 let changedChoice = standing?.kind === "changed_commitment" || earlierAnswer !== void 0, answerNotice = standing?.kind === "changed_commitment" ? /* @__PURE__ */ (0, import_jsx_runtime107.jsxs)(import_jsx_runtime107.Fragment, { children: [
 "You chose ",
 /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("strong", { children: standing.option }),
@@ -138519,16 +138916,25 @@ let impact = decision !== void 0 && previewOption !== void 0 ? buildDecisionDiag
 /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("h3", { children: "What this choice changes" }),
 /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("ul", { className: "decision-impact-list", children: impact.impactLines.map((line, index3) => /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("li", { children: line }, index3)) })
 ] }) : null;
-return /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("section", { className: "decision-stepper", "aria-label": "Design questions", "data-activity-question": questionIdentity, children: /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(
+return /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(
+"section",
+{
+className: "decision-stepper",
+"aria-label": edit === void 0 ? "Design questions" : void 0,
+"aria-labelledby": edit?.labelledBy,
+"data-activity-question": questionIdentity,
+children: /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(
 QuestionCard,
 {
 question: active.text,
 answerField,
+edit,
+submissionNotice,
 explanation: decision?.architect_view ?? active.ambiguity?.explanation,
 options,
 progress: localQuestions.length > 1 ? { position: localQuestions.indexOf(active) + 1, count: localQuestions.length } : void 0,
 headerAction: changedChoice ? void 0 : reviewLater,
-channelNotify: answerPostsToChannel(active) ? "the Architect" : void 0,
+channelNotify: edit === void 0 && answerPostsToChannel(active) ? "the Architect" : void 0,
 answer: active.answer,
 answerNotice: draftSource === void 0 ? answerNotice : /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(
 WorkspaceLink,
@@ -138540,7 +138946,7 @@ children: "Draft from an earlier proposal"
 }
 ),
 draft,
-draftSaveFailed: draft.words !== "" && draft.stored === void 0,
+draftSaveNotice,
 disabled,
 impactSummary: summary,
 onDraft,
@@ -138549,7 +138955,9 @@ onSkip,
 onBack
 },
 active.key
-) });
+)
+}
+);
 }
 function DecisionImpactRail({
 snapshot,
@@ -139029,6 +139437,35 @@ launchChoices
 )
 ] });
 }
+function ProposalDesignChecks({
+blockers,
+snapshot,
+documentEdits,
+address,
+onNavigate,
+returnTo,
+returnFocusTo,
+onClose
+}) {
+let checks = designCheckLines(blockers, snapshot);
+return /* @__PURE__ */ (0, import_jsx_runtime109.jsx)(DetailPane, { place: "rail", title: "Design checks", returnTo, returnFocusTo, onClose, children: blockers.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime109.jsx)("p", { className: "dp-lead", children: "The design checks have passed." }) : /* @__PURE__ */ (0, import_jsx_runtime109.jsxs)(import_jsx_runtime109.Fragment, { children: [
+checks.lead === null ? null : /* @__PURE__ */ (0, import_jsx_runtime109.jsx)("p", { className: "dp-lead", children: checks.lead }),
+checks.lines.map((row, index2) => /* @__PURE__ */ (0, import_jsx_runtime109.jsx)("article", { className: "dp-entry", children: /* @__PURE__ */ (0, import_jsx_runtime109.jsxs)("p", { children: [
+row.fact,
+row.source === null ? null : /* @__PURE__ */ (0, import_jsx_runtime109.jsx)(
+DesignCheckLocation,
+{
+file: row.source.file,
+line: row.source.line,
+snapshot,
+edits: documentEdits,
+address,
+onNavigate
+}
+)
+] }) }, "".concat(index2, "-").concat(row.fact)))
+] }) });
+}
 
 var import_jsx_runtime110 = __toESM(require_jsx_runtime());
 function ProposalCarriedAnswers({ carries, decisions, children }) {
@@ -139440,16 +139877,123 @@ flow.examples.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime111.js
 
 var import_react82 = __toESM(require_react());
 var import_jsx_runtime112 = __toESM(require_jsx_runtime());
+function acceptedAnswerLabel({ choice }) {
+return choice.type === "commitment_action" || choice.type === "question_action" ? decisionRemovalLabel[choice.value] : choice.value;
+}
+function sameAcceptedAnswer(left, right) {
+return left.seen_revision === right.seen_revision && left.choice.type === right.choice.type && left.choice.value === right.choice.value;
+}
+function proposalAnswerReview(draft, key, editingUpdate, previous, saved) {
+let words = draft.words.trim(), attempted = key === void 0 ? void 0 : draft.attempt?.decision_key === key ? draft.attempt : words === "" ? void 0 : { decision_key: key, answer: { type: "custom_answer", value: words } }, draftConflict = draft.conflict?.decision_key === key ? draft.conflict : void 0, pendingAnswerConflict = draftConflict !== void 0 && draftConflict.update_id !== editingUpdate ? draftConflict : void 0, changedWhileEditing = previous !== void 0 && saved !== void 0 && !sameAcceptedAnswer(previous, saved), currentAnswer = pendingAnswerConflict === void 0 ? draftConflict?.current_answer ?? (changedWhileEditing || previous === void 0 ? saved : void 0) : void 0;
+return { attempted, draftConflict, pendingAnswerConflict, changedWhileEditing, currentAnswer };
+}
+function submittedAnswerLabel(answer) {
+switch (answer.type) {
+case "selected_option":
+case "custom_answer":
+return answer.value;
+case "resolve_removal":
+return decisionRemovalLabel[answer.value.action];
+case "resolve_example":
+return exampleReviewLabel[answer.value.action];
+case "resolve_preserved":
+return preservedReviewLabel[answer.value.action];
+}
+}
+function receiptChoiceSelected(answer, attempted, accepted) {
+if (attempted !== void 0)
+return attempted.answer.type === answer.type && submittedAnswerLabel(attempted.answer) === submittedAnswerLabel(answer);
+let choice = accepted?.choice;
+if (choice === void 0) return !1;
+switch (answer.type) {
+case "selected_option":
+case "custom_answer":
+return (choice.type === answer.type || choice.type === "question_answer") && choice.value === answer.value;
+case "resolve_removal":
+return (choice.type === "commitment_action" || choice.type === "question_action") && choice.value === answer.value.action;
+default:
+return !1;
+}
+}
+function AnswerConflictNotice({ title, current, attempt, children }) {
+return /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("div", { className: "answer-conflict", children: [
+/* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("div", { role: "alert", children: [
+/* @__PURE__ */ (0, import_jsx_runtime112.jsx)("strong", { tabIndex: -1, children: title }),
+/* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("dl", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime112.jsx)("dt", { children: "Saved now" }),
+/* @__PURE__ */ (0, import_jsx_runtime112.jsx)("dd", { children: acceptedAnswerLabel(current) }),
+attempt === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(import_jsx_runtime112.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime112.jsx)("dt", { children: "Your answer" }),
+/* @__PURE__ */ (0, import_jsx_runtime112.jsx)("dd", { children: submittedAnswerLabel(attempt.answer) })
+] })
+] })
+] }),
+children
+] });
+}
+function reviewSavedAnswerNotice({ conflict, attempt, disabled, draftNotice, onReview, onDiscard }) {
+return /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(AnswerConflictNotice, { title: "This question was already answered", current: conflict.current_answer, attempt, children: [
+/* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("div", { className: "workspace-actions", children: [
+/* @__PURE__ */ (0, import_jsx_runtime112.jsx)(Button, { variant: "secondary", disabled, onClick: onReview, children: "Review saved answer" }),
+onDiscard === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(Button, { variant: "ghost", disabled, onClick: onDiscard, children: "Discard draft" })
+] }),
+draftNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { className: "workspace-error", role: "alert", children: draftNotice })
+] });
+}
+function ReceiptEditorNotice({ current, attempt, changed, taken, error: error62 }) {
+return /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(import_jsx_runtime112.Fragment, { children: [
+current === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(
+AnswerConflictNotice,
+{
+title: changed ? "This answer has changed" : "Review the saved answer",
+current,
+attempt
+}
+),
+taken ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { children: "The Architect has started on these answers. Sending starts a new update." }) : null,
+error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { className: "workspace-error", role: "alert", children: error62 })
+] });
+}
+function ReceiptEditorActions({ save, cancel, discard, saveDisabled, taken, replacing, pending }) {
+return /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("div", { className: "workspace-actions", children: [
+pending ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(Button, { variant: "primary", disabled: saveDisabled, onClick: save, children: taken ? "Send as a new answer" : replacing ? "Replace with your answer" : "Save answer" }),
+/* @__PURE__ */ (0, import_jsx_runtime112.jsx)(Button, { variant: "secondary", onClick: cancel, children: replacing || taken ? "Keep saved answer" : "Cancel" }),
+discard === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(Button, { variant: "ghost", onClick: discard, children: "Discard draft" })
+] });
+}
+function useAnswerEditorFocus(editing, updateID) {
+let pending = (0, import_react82.useRef)(void 0);
+return (0, import_react82.useLayoutEffect)(() => {
+let target = pending.current;
+if (target === void 0 || target.to === "row" && editing === target.key || (pending.current = void 0, updateID !== target.updateID)) return;
+let { key, focus: focus2, to } = target;
+if (document.activeElement !== focus2 && document.activeElement !== document.body) return;
+let receipt = Array.from(document.querySelectorAll(".answer-receipt")).find((node2) => node2.dataset.answerUpdate === updateID), row = Array.from(receipt?.querySelectorAll("li[data-answer-key]") ?? []).find((item) => item.dataset.answerKey === key);
+if (to === "comparison") {
+if (editing !== key) return;
+let editor = row?.querySelector(".answer-receipt-editor"), comparison = editor?.querySelector(".answer-conflict strong");
+editor != null && comparison != null && revealAnswerEditor(editor, comparison);
+return;
+}
+if (editing !== void 0) return;
+(row?.querySelector("button[data-answer-key]:not(:disabled)") ?? receipt?.querySelector("h2"))?.focus({ preventScroll: !0 });
+}), (to, submittedFrom) => {
+if (editing === void 0) return;
+let focus2 = document.activeElement;
+(submittedFrom !== null && (focus2 === submittedFrom || focus2 === document.body) || to === "row" && focus2?.closest(".answer-receipt-editor") != null) && (pending.current = { key: editing, updateID, focus: focus2, to });
+};
+}
 function savedReceiptChoices(receipt, update, snapshot) {
 let choices = /* @__PURE__ */ new Map();
 if (receipt === void 0) return choices;
 let answers = snapshot?.decision_answers ?? [];
-function add(key, answer, seenRevision, updateID) {
-choices.set(key, { key, answer, seenRevision, updateID, question: snapshot?.decisions.find((item) => item.key === key)?.prompt });
+function add(choice) {
+let question = snapshot?.decisions.find((item) => item.key === choice.key)?.prompt;
+choices.set(choice.key, { question, ...choice });
 }
 if (receipt.kind === "recorded") {
 let answer = answers.find((item) => item.decision_key === receipt.decisionKey);
-answer !== void 0 && add(answer.decision_key, answer.answer, answer.seen_revision);
+answer !== void 0 && add({ key: answer.decision_key, answer: answer.answer, seenRevision: answer.seen_revision });
 } else if (update !== void 0) {
 let { input: input2, base } = update;
 if (input2.kind === "resolve_removal" && base.from.kind === "revision" && choices.set(input2.decision_key, {
@@ -139458,7 +140002,8 @@ seenRevision: base.from.request_revision,
 updateID: update.update_id,
 removal: !0,
 question: snapshot?.decisions.find((item) => item.key === input2.decision_key)?.prompt ?? snapshot?.decision_removals.find((item) => item.decision_key === input2.decision_key)?.prompt,
-answer: decisionRemovalLabel[input2.action]
+answer: decisionRemovalLabel[input2.action],
+accepted: { seen_revision: base.from.request_revision, choice: { type: "commitment_action", value: input2.action } }
 }), input2.kind === "resolve_question_answer" && base.from.kind === "revision") {
 let { previous, response } = input2;
 choices.set(previous.question_id, {
@@ -139467,7 +140012,8 @@ seenRevision: base.from.request_revision,
 updateID: update.update_id,
 removal: !0,
 question: previous.question,
-answer: response.kind === "choose" ? response.answer : decisionRemovalLabel[response.kind]
+answer: response.kind === "choose" ? response.answer : decisionRemovalLabel[response.kind],
+accepted: { seen_revision: base.from.request_revision, choice: response.kind === "choose" ? { type: "question_answer", value: response.answer } : { type: "question_action", value: response.kind } }
 });
 }
 if (input2.kind === "resolve_example_review" && base.from.kind === "revision") {
@@ -139492,60 +140038,107 @@ question: previous.text,
 answer: preservedReviewLabel[response.kind]
 });
 }
-for (let choice of savedUpdateAnswers(update)) add(choice.decision_key, choice.answer, choice.seen_revision, update.update_id);
+for (let choice of savedUpdateAnswers(update)) add({
+key: choice.decision_key,
+answer: choice.answer,
+seenRevision: choice.seen_revision,
+updateID: update.update_id,
+accepted: { seen_revision: choice.seen_revision, choice: { type: choice.selection, value: choice.answer } }
+});
 }
 let openedRevision = update?.base.from.kind === "revision" ? update.base.from.request_revision : update?.reply?.seen_revision ?? snapshot?.request_revision;
 for (let answer of answers)
-answer.status === "confirmed" && answer.seen_revision === openedRevision && !choices.has(answer.decision_key) && add(answer.decision_key, answer.answer, answer.seen_revision);
+answer.status === "confirmed" && answer.seen_revision === openedRevision && !choices.has(answer.decision_key) && add({ key: answer.decision_key, answer: answer.answer, seenRevision: answer.seen_revision });
 return choices;
 }
 function AnswerReceipt({
 draftScope,
+draftRevision,
 changeID,
 update,
 choices,
+decisions = [],
 compact,
 disabled,
-editing,
+editor,
 draftActions,
 onChange,
 onOpenChannel,
-onOpenUpdate,
 onNavigate
 }) {
-let narrow = useNarrowViewport(), [draft, setDraft] = (0, import_react82.useState)(), status = update?.status, applied = status?.state === "applied" ? status : void 0, waiting = status?.state === "pending" || status?.state === "applying", links = applied?.changes ?? [], linkSlots = narrow ? 2 : 3, visibleLinks = links.length > linkSlots ? links.slice(0, linkSlots - 1) : links, remaining = links.length - visibleLinks.length, failure2 = status?.state === "needs_attention" && status.attention.kind === "cannot_apply" ? status.attention.reason : void 0, canChange = status === void 0 || status.state === "pending" || status.state === "applying", failedChoices = failure2 === void 0 ? [] : choices.filter((choice) => choice.updateID === update?.update_id), singleFailure = failedChoices.length === 1 ? failedChoices[0] : void 0;
+let questionID = (0, import_react82.useId)(), editorRef = (0, import_react82.useRef)(null), receiptRef = (0, import_react82.useRef)(null), receiptHeading = (0, import_react82.useRef)(null), editing = editor?.key, draftDialogID = "workspace-receipt-unsent-change", [changesOpen, setChangesOpen] = (0, import_react82.useState)(!1), [draft, setDraft] = (0, import_react82.useState)(), [keptNewerDraft, setKeptNewerDraft] = (0, import_react82.useState)(), attemptedAnswer = draft?.value.attempt?.answer, shownChoice = attemptedAnswer?.type === "custom_answer" ? void 0 : attemptedAnswer, hasVisibleWords = draft !== void 0 && shownChoice === void 0 && draft.value.words.trim() !== "", saveNotice = draft === void 0 ? void 0 : proposalAnswerSaveNotice(draft.value, "dialog", hasVisibleWords), readError = draft?.check.state === "failed" ? draft.check.message : void 0, hasNotice = saveNotice !== void 0 || readError !== void 0 || draft?.error !== void 0, status = update?.status, applied = status?.state === "applied" ? status : void 0, waiting = status?.state === "pending" || status?.state === "applying", links = applied?.changes ?? [], failure2 = status?.state === "needs_attention" && status.attention.kind === "cannot_apply" ? status.attention.reason : void 0, canChange = status === void 0 || status.state === "pending" || status.state === "applying", reviewable = failure2 === void 0 || update === void 0 ? void 0 : reviewableUpdateAnswers(update, decisions), failedChoices = reviewable === void 0 ? [] : choices.filter((choice) => choice.updateID === update?.update_id && reviewable.has(choice.key)), singleFailure = failedChoices.length === 1 ? failedChoices[0] : void 0;
+(0, import_react82.useLayoutEffect)(() => {
+let opened = editorRef.current;
+if (opened === null) return;
+let target = opened.querySelector(
+".ui-question-pick:not(:disabled), [data-answer-choice]:not(:disabled), textarea:not([readonly]), .workspace-actions button:not(:disabled)"
+);
+revealAnswerEditor(opened, target);
+}, [editing]);
 async function openDraft(choice, storage, saved) {
-let opened = { choice, storage, words: saved.words, stored: saved.stored, loading: draftActions !== void 0, sending: !1 };
+setKeptNewerDraft(void 0);
+let opened = {
+choice,
+storage,
+value: saved,
+check: { state: draftActions === void 0 ? "unavailable" : "checking" },
+sending: !1
+};
 setDraft(opened);
 let current = await draftActions?.readCurrent();
 if (current === void 0) return;
 if (!current.ok) {
-setDraft((value) => value === opened ? { ...value, loading: !1, error: current.message } : value);
+setDraft((value) => value === opened ? { ...value, check: { state: "failed", message: current.message } } : value);
 return;
 }
-let question = current.result.decisions.find((decision) => decision.key === choice.key), revision = question !== void 0 && question.prompt === choice.question ? current.result.request_revision : void 0;
-setDraft((value) => value === opened ? { ...value, loading: !1, revision } : value);
+let { request_revision: revision, decisions: decisions2 } = current.result, question = decisions2.find((decision) => decision.key === choice.key), check2 = revision === void 0 ? { state: "failed", message: "Highbay couldn\u2019t identify the current proposal." } : question !== void 0 && question.prompt === choice.question ? { state: "current", revision } : { state: "changed" };
+setDraft((value) => value === opened ? { ...value, check: check2 } : value);
 }
 async function sendDraft() {
-if (draft?.revision === void 0 || draftActions === void 0 || draft.words.trim() === "" || draft.sending) return;
+if (draft?.check.state !== "current" || draftActions === void 0 || draft.sending) return;
+let answer = draft.value.attempt?.answer ?? (draft.value.words.trim() === "" ? void 0 : { type: "custom_answer", value: draft.value.words });
+if (answer === void 0) return;
 let sending = { ...draft, sending: !0, error: void 0 };
 setDraft(sending);
-let result = await draftActions.send(draft.revision, {
-decision_key: draft.choice.key,
-answer: { type: "custom_answer", value: draft.words }
-}, { key: draft.storage, stored: draft.stored });
-result?.ok ? setDraft((value) => value === sending ? void 0 : value) : setDraft((value) => value === sending ? { ...value, sending: !1, error: result?.message } : value);
+let attempt = { decision_key: draft.choice.key, answer }, result = await draftActions.send(draft.check.revision, attempt, proposalAnswerSource(draft.storage, draft.value));
+if (result?.ok)
+setDraft((value) => value === sending ? void 0 : value);
+else if (result !== void 0 && isAnswerChangeConflict(result.body)) {
+let refusal = saveProposalAnswerComparison(draft.storage, { ...draft.value, attempt }, result.body);
+setDraft((value) => value === sending ? { ...value, sending: !1, value: refusal } : value);
+} else
+setDraft((value) => value === sending ? { ...value, sending: !1, error: result?.message } : value);
+}
+function reviewDraftConflict() {
+if (draft?.value.conflict === void 0 || draft.check.state !== "current") return;
+let conflict = draft.value.conflict, { update_id: updateID, decision_key: key } = conflict, revision = draft.check.revision, storage = proposalDecisionStorageKey(draftScope, changeID, revision, key, updateID), next = carryProposalAnswer(draft.value, proposalAnswerSource(draft.storage, draft.value), storage, conflict, draft.choice.question);
+if (!next.carried) {
+setDraft({ ...draft, error: void 0, value: next.draft });
+return;
+}
+setDraft(void 0), onNavigate({ kind: "change", id: changeID, proposal: { revision, receipt: { kind: "update", updateID } } });
+}
+function discardDraft() {
+if (draft === void 0) return;
+let saveProblem = discardProposalAnswer(proposalAnswerSource(draft.storage, draft.value));
+if (saveProblem === "clear_storage") {
+setDraft({ ...draft, error: void 0, value: { ...draft.value, carryFailure: void 0, saveProblem } });
+return;
+}
+saveProblem === "clear_changed" && setKeptNewerDraft(draft.storage), setDraft(void 0);
 }
 return /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(
 "section",
 {
+ref: receiptRef,
+tabIndex: -1,
 className: "answer-receipt",
 "aria-label": "Your answers",
 "data-compact": compact || void 0,
 "data-answer-update": update?.update_id,
 children: [
 compact ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("header", { className: "answer-receipt-heading", children: [
-/* @__PURE__ */ (0, import_jsx_runtime112.jsx)("h2", { tabIndex: -1, children: "Your answers" }),
+/* @__PURE__ */ (0, import_jsx_runtime112.jsx)("h2", { ref: receiptHeading, tabIndex: -1, children: "Your answers" }),
 update === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("time", { dateTime: update.accepted_at, children: [
 "Saved at ",
 new Date(update.accepted_at).toLocaleTimeString([], {
@@ -139554,98 +140147,132 @@ minute: "2-digit"
 })
 ] })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime112.jsx)("ul", { children: choices.map((choice) => {
-let storage = proposalDecisionStorageKey(draftScope, changeID, choice.seenRevision, choice.key, choice.updateID), saved = readProposalAnswer(choice.updateID === void 0 || choice.removal ? null : storage), { words } = saved, reserveAction = !compact && choice.updateID !== void 0 && (waiting || applied !== void 0) && words === "";
-return /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("li", { "data-reserve-action": reserveAction || void 0, children: [
+/* @__PURE__ */ (0, import_jsx_runtime112.jsx)("ul", { children: choices.map((choice, index2) => {
+let savedRevision = applied === void 0 ? draftRevision ?? choice.seenRevision : choice.seenRevision, storage = proposalDecisionStorageKey(draftScope, changeID, savedRevision, choice.key, choice.updateID), saved = readProposalAnswer(choice.updateID === void 0 ? null : storage), hasDraft = hasProposalAnswerDraft(saved), label = "".concat(questionID, "-").concat(index2), choosingAgain = singleFailure?.key === choice.key, comparing = editor?.key === choice.key && editor.comparison && choice.question !== void 0, reserveAction = editing !== choice.key && !compact && choice.updateID !== void 0 && (waiting || applied !== void 0) && !hasDraft;
+return /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("li", { "data-answer-key": choice.key, "data-reserve-action": reserveAction || void 0, children: [
 compact ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("span", { className: "answer-receipt-mark", children: /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(Icon, { name: "check" }) }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("div", { className: "answer-receipt-choice", children: [
-choice.question === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("span", { children: choice.question }),
-/* @__PURE__ */ (0, import_jsx_runtime112.jsx)("strong", { children: choice.answer })
+choice.question === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("span", { id: label, children: choice.question }),
+comparing ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("strong", { id: choice.question === void 0 ? label : void 0, children: choice.answer }),
+keptNewerDraft === storage ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { className: "overview-status", role: "status", children: proposalAnswerDiscardChanged }) : null
 ] }),
-words !== "" && (waiting || applied !== void 0) ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(
+editing === choice.key ? null : hasDraft && (waiting || applied !== void 0 || failedChoices.includes(choice)) ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(
 Button,
 {
 variant: "ghost",
 disabled: applied === void 0 && disabled,
+"data-answer-key": choice.key,
 "aria-haspopup": applied === void 0 ? void 0 : "dialog",
 "aria-expanded": applied === void 0 ? editing === choice.key : void 0,
 "aria-label": choice.question === void 0 ? void 0 : "Unsent change \xB7 Open for " + choice.question,
 onClick: () => applied === void 0 ? onChange(choice.key) : void openDraft(choice, storage, saved),
 children: "Unsent change \xB7 Open"
 }
-) : canChange || choice.updateID === void 0 || failedChoices.length > 1 && failedChoices.includes(choice) ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(
+) : canChange || choice.updateID === void 0 || failedChoices.includes(choice) ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(
 Button,
 {
-variant: "ghost",
+variant: choosingAgain ? "secondary" : "ghost",
 disabled,
 "aria-expanded": editing === choice.key,
-"aria-label": choice.question === void 0 ? "Change answer" : "Change answer to " + choice.question,
+"data-answer-key": choice.key,
+"aria-label": choosingAgain ? choice.question === void 0 ? "Choose again" : "Choose again for " + choice.question : choice.question === void 0 ? "Change answer" : "Change answer to " + choice.question,
 onClick: () => onChange(choice.key),
-children: "Change"
+children: choosingAgain ? "Choose again" : "Change"
 }
-) : null
+) : null,
+editor?.key === choice.key ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("div", { className: "answer-receipt-editor", ref: editorRef, tabIndex: -1, "aria-labelledby": label, children: editor.render(label) }) : null
 ] }, choice.key);
 }) }),
 applied !== void 0 || waiting && !compact ? /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("div", { className: "answer-receipt-result", "data-outcome": applied === void 0 ? "waiting" : "applied", children: [
-/* @__PURE__ */ (0, import_jsx_runtime112.jsx)("strong", { role: "status", children: applied !== void 0 ? appliedSummary(links) : status?.state === "applying" ? "The Architect has taken your answers" : "Saved \xB7 waiting for the Architect to pick it up" }),
+/* @__PURE__ */ (0, import_jsx_runtime112.jsx)("strong", { role: "status", children: applied !== void 0 ? "Applied" : status?.state === "applying" ? "The Architect has taken your answers" : "Saved \xB7 waiting for the Architect to pick it up" }),
 status?.state === "pending" && onOpenChannel !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(Button, { variant: "ghost", onClick: onOpenChannel, children: "Ask in Project channel" }) : null,
-applied !== void 0 && links.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("nav", { className: "answer-receipt-links", "aria-label": "Applied design changes", children: [
-visibleLinks.map((change) => {
-let title = change.kind === "doc" ? formatChangedDocTitle(change.title) : change.title;
-return /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(
+applied !== void 0 && links.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(
+Popover2,
+{
+label: links.length === 1 ? "View 1 change" : "View ".concat(links.length, " changes"),
+triggerVariant: "secondary",
+align: "end",
+open: changesOpen,
+onOpenChange: setChangesOpen,
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { className: "answer-receipt-changes-summary", children: appliedSummary(links) }),
+/* @__PURE__ */ (0, import_jsx_runtime112.jsx)("nav", { className: "answer-receipt-links", "aria-label": "Applied design changes", children: links.map((change) => /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(
 WorkspaceLink,
 {
-title,
+variant: "accent",
 address: { kind: "change", id: changeID, proposal: {
 revision: applied.request_revision,
 saved: !0,
 design: designChangePosition(change)
 } },
-onNavigate,
+onNavigate: (address) => {
+setChangesOpen(!1), onNavigate(address);
+},
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime112.jsx)("span", { children: title }),
+/* @__PURE__ */ (0, import_jsx_runtime112.jsx)("span", { children: change.kind === "doc" ? formatChangedDocTitle(change.title) : change.title }),
 /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(Icon, { name: "arrow" })
 ]
 },
 JSON.stringify([change.kind, change.parent_key, change.key])
-);
-}),
-remaining === 0 || update === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(Button, { variant: "ghost", "aria-haspopup": "dialog", onClick: () => onOpenUpdate(update.update_id), children: [
-remaining,
-" more in Design updates"
-] })
-] }) : null
+)) })
+]
+}
+) : null
 ] }) : null,
 failure2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("div", { className: "answer-receipt-result", children: [
 /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("strong", { children: "Couldn\u2019t apply these answers" }),
-renderMessageMarkdown(failure2, { softBreak: "space" }),
-singleFailure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(Button, { variant: "secondary", disabled, onClick: () => onChange(singleFailure.key), children: "Choose again" })
+renderMessageMarkdown(failure2, { softBreak: "space" })
 ] }),
 status?.state === "cancelled" || status?.state === "not_applied" ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("div", { className: "answer-receipt-result", children: /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("strong", { children: "These answers weren\u2019t applied" }) }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(
 ModalDialog,
 {
-id: "workspace-receipt-unsent-change",
+id: draftDialogID,
 open: draft !== void 0,
 title: "Unsent change",
 onClose: () => setDraft(void 0),
-footer: draft?.revision === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(Button, { variant: "primary", disabled: draft.sending || draft.words.trim() === "", onClick: () => void sendDraft(), children: draft.sending ? "Sending\u2026" : "Send as a new answer" }),
-children: draft === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(import_jsx_runtime112.Fragment, { children: [
+returnFocusTo: () => receiptHeading.current ?? receiptRef.current,
+footer: draft === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(import_jsx_runtime112.Fragment, { children: [
+draft.check.state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(Button, { variant: "primary", onClick: (event) => {
+event.currentTarget.closest("dialog")?.querySelector("#".concat(draftDialogID, "-close"))?.focus({ preventScroll: !0 }), openDraft(draft.choice, draft.storage, draft.value);
+}, children: "Check proposal" }) : draft.check.state !== "current" ? null : draft.value.conflict !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(Button, { variant: "primary", onClick: reviewDraftConflict, children: "Review saved answer" }) : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(
+Button,
+{
+variant: "primary",
+disabled: draft.sending || draft.value.words.trim() === "" && draft.value.attempt === void 0,
+onClick: () => void sendDraft(),
+children: draft.sending ? "Sending\u2026" : "Send as a new answer"
+}
+),
+hasProposalAnswerDraft(draft.value) || draft.value.saveProblem === "clear_storage" ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(Button, { variant: "ghost", disabled: draft.check.state === "checking" || draft.sending, onClick: discardDraft, children: "Discard draft" }) : null
+] }),
+children: draft === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("div", { className: "answer-receipt-draft-body", children: [
 draft.choice.question === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { children: draft.choice.question }),
-/* @__PURE__ */ (0, import_jsx_runtime112.jsx)(
+shownChoice !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { children: submittedAnswerLabel(shownChoice) }) : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(
 Textarea,
 {
 "aria-label": "Unsent answer",
-value: draft.words,
+value: draft.value.words,
 rows: 3,
-readOnly: draft.revision === void 0 || draft.sending,
+readOnly: draft.check.state !== "current" || draft.sending,
+"aria-describedby": hasNotice ? "".concat(questionID, "-draft-save") : void 0,
 onChange: (event) => {
-let words = event.currentTarget.value, saved = saveProposalAnswer(draft.storage, { choice: "", words });
-setDraft({ ...draft, words, stored: saved.stored });
+let words = event.currentTarget.value, value = editProposalAnswer(
+proposalAnswerEditTarget(draft.storage, draft.value),
+{ choice: "", words, conflict: words === "" ? void 0 : draft.value.conflict },
+draft.choice.question
+);
+setDraft({ ...draft, value });
 }
 }
 ),
-draft.error !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { role: "alert", children: draft.error }) : draft.loading ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { role: "status", children: "Checking the current proposal\u2026" }) : draft.revision === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { children: "The current proposal has changed this question. Your words are still saved here." }) : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { children: "Sending starts a new design update on the current proposal." })
+draft.value.conflict === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(AnswerConflictNotice, { title: "This question was already answered", current: draft.value.conflict.current_answer }),
+hasNotice ? /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("div", { id: "".concat(questionID, "-draft-save"), className: "workspace-error", role: "alert", children: [
+readError === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { children: readError }),
+draft.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { children: draft.error }),
+saveNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { children: saveNotice })
+] }) : null,
+draft.check.state === "checking" ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { role: "status", children: "Checking the current proposal\u2026" }) : draft.check.state === "changed" ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { children: "The current proposal has changed this question." }) : draft.check.state === "current" && draft.value.conflict === void 0 && (hasVisibleWords || attemptedAnswer !== void 0) ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { children: "Sending starts a new design update on the current proposal." }) : null
 ] })
 }
 )
@@ -139653,15 +140280,20 @@ draft.error !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { r
 }
 );
 }
+function revealAnswerEditor(editor, target) {
+let scrollRoot = document.scrollingElement ?? document.documentElement, padding = Number.parseFloat(getComputedStyle(scrollRoot).scrollPaddingBlockEnd) || 0, shelf = Number.parseFloat(getComputedStyle(editor).getPropertyValue("--workspace-activity-h")) || 0;
+editor.style.setProperty("--answer-editor-clearance", "".concat(Math.max(0, shelf - padding), "px"));
+let style = getComputedStyle(editor), margins = (Number.parseFloat(style.scrollMarginBlockStart) || 0) + (Number.parseFloat(style.scrollMarginBlockEnd) || 0), height = window.visualViewport?.height ?? window.innerHeight;
+editor.getBoundingClientRect().height <= height - padding - margins ? editor.scrollIntoView?.({ block: "nearest", inline: "nearest" }) : editor.parentElement?.scrollIntoView?.({ block: "start", inline: "nearest" }), (target !== null && target.getBoundingClientRect().top < height - shelf ? target : editor).focus({ preventScroll: !0 });
+}
 function appliedSummary(changes) {
 let counts = /* @__PURE__ */ new Map();
 for (let item of changes) {
 let kind = item.kind === "flow" || item.kind === "step" || item.kind === "branch" || item.kind === "example" || item.kind === "decision" ? "flow" : item.kind === "service" || item.kind === "method" || item.kind === "agent" || item.kind === "tool" || item.kind === "client" ? "contract" : item.kind === "doc" ? "document" : "architecture item", target = kind === "flow" ? item.parent_key ?? item.key : item.key, keys = counts.get(kind) ?? /* @__PURE__ */ new Set();
 keys.add(target), counts.set(kind, keys);
 }
-if (counts.size === 0) return "Applied";
 let labels = [...counts].map(([kind, keys]) => "".concat(keys.size, " ").concat(kind).concat(keys.size === 1 ? "" : "s"));
-return "Applied \xB7 changed " + new Intl.ListFormat(void 0, { type: "conjunction" }).format(labels);
+return "Changed " + new Intl.ListFormat(void 0, { type: "conjunction" }).format(labels);
 }
 
 var import_jsx_runtime113 = __toESM(require_jsx_runtime());
@@ -139754,7 +140386,6 @@ designAddress,
 overviewAddress,
 onNavigate,
 onOpenChannel,
-onOpenUpdate,
 onDecision,
 reviewOpen,
 onToggleReview,
@@ -139789,10 +140420,17 @@ children: "Read your request"
 findings.length,
 " review ",
 findings.length === 1 ? "finding" : "findings"
-] }, revision.request_revision), focusedReview = decisionKey === void 0 ? void 0 : reviewAction, editScope = JSON.stringify([revision.request_revision, receipt]), openEdit = answerEdit?.scope === editScope ? answerEdit : void 0, editingAnswer = openEdit?.key, laterAnswer = openEdit?.later, questions = proposalQuestions(snapshot, revision), answered = questions.filter((item) => item.answer !== void 0), earlier = questions.filter((item) => item.earlier !== void 0), unanswered = questions.filter((item) => questionsToAnswer.has(item.key)), receiptChoices = savedReceiptChoices(receipt, receiptUpdate, snapshot), { carried, unplaced } = proposalAnswerDrafts(draftScope, changeID, revision.request_revision, showEarlierDrafts, questions), stagedQuestion = questions.find((item) => {
-let key = proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, item.key), saved = inlineDrafts[key] ?? carried.get(item.key) ?? readProposalAnswer(key);
-return saved.choice !== "" || saved.words !== "";
-}), nextQuestion = unanswered.find((item) => !receiptChoices.has(item.key)), activeQuestionKey = editingAnswer ?? (receiptChoices.size > 0 ? nextQuestion?.key : decisionKey ?? stagedQuestion?.key ?? nextQuestion?.key), showInlineStepper = activeQuestionKey !== void 0 && laterAnswer === void 0, activeQuestion = questions.find((item) => item.key === activeQuestionKey), removingQuestion = activeQuestion?.removal !== void 0 || activeQuestion?.earlierAnswerReview?.change === "removed", readAgreed = !(showInlineStepper && activeQuestion?.agreedObligations !== void 0) && (decisionKey === void 0 || !removingQuestion) ? onOpenAgreed : void 0, previewOption = preview?.decision === activeQuestionKey ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option) : void 0, previewOpen = previewOption !== void 0, questionFlowKey = activeQuestion?.decision?.flow_key, questionFlow = questionFlowKey === void 0 ? void 0 : snapshot.flows.find((item) => item.key === questionFlowKey), questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey), followingQuestion = questionIndex < 0 ? void 0 : unanswered[questionIndex + 1], skipQuestion = followingQuestion === void 0 ? void 0 : () => onDecision(followingQuestion.key), version2 = { kind: "proposal", revision: revision.request_revision }, qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => [item.title, qualifiers.get(item)].filter(Boolean).join(" \xB7 "), assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap(
+] }, revision.request_revision), focusedReview = decisionKey === void 0 ? void 0 : reviewAction, editScope = JSON.stringify([revision.request_revision, receipt]), questions = proposalQuestions(snapshot, revision), answered = questions.filter((item) => item.answer !== void 0), earlier = questions.filter((item) => item.earlier !== void 0), unanswered = questions.filter((item) => questionsToAnswer.has(item.key)), receiptChoices = savedReceiptChoices(receipt, receiptUpdate, snapshot), answerStorage = (key, updateID) => proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, key, updateID), loadDraft = (key) => inlineDrafts[key] ?? readProposalAnswer(key), conflictedReceipts = [...receiptChoices.values()].filter(({ key, updateID }) => updateID !== void 0 && loadDraft(answerStorage(key, updateID)).conflict?.decision_key === key), reopened = conflictedReceipts.length === 1 ? conflictedReceipts[0] : void 0, openEdit = answerEdit?.scope === editScope ? answerEdit : reopened === void 0 ? void 0 : {
+scope: editScope,
+key: reopened.key,
+previous: loadDraft(answerStorage(reopened.key, reopened.updateID)).previous
+}, { key: editingAnswer, later: laterAnswer, previous } = openEdit ?? {}, queueAnswerFocus = useAnswerEditorFocus(editingAnswer, receiptUpdate?.update_id), { carried, unplaced } = proposalAnswerDrafts(draftScope, changeID, revision.request_revision, showEarlierDrafts, questions), stagedQuestion = questions.find((item) => {
+let key = answerStorage(item.key), shown2 = inlineDrafts[key] ?? carried.get(item.key) ?? readProposalAnswer(key);
+return shown2.saveProblem === "clear_storage" || hasProposalAnswerDraft(shown2);
+}), nextQuestion = unanswered.find((item) => !receiptChoices.has(item.key)), activeQuestionKey = editingAnswer ?? (receiptChoices.size > 0 ? questions.find(({ key }) => {
+let shown2 = loadDraft(answerStorage(key));
+return shown2.conflict?.decision_key === key || shown2.saveProblem === "clear_storage";
+})?.key ?? nextQuestion?.key : decisionKey ?? stagedQuestion?.key ?? nextQuestion?.key), showInlineStepper = activeQuestionKey !== void 0, activeQuestion = questions.find((item) => item.key === activeQuestionKey), questionIdentity = JSON.stringify([changeID, revision.request_revision, activeQuestionKey]), removingQuestion = activeQuestion?.removal !== void 0 || activeQuestion?.earlierAnswerReview?.change === "removed", readAgreed = !(showInlineStepper && activeQuestion?.agreedObligations !== void 0) && (decisionKey === void 0 || !removingQuestion) ? onOpenAgreed : void 0, previewOption = preview?.decision === activeQuestionKey ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option) : void 0, previewOpen = previewOption !== void 0, questionFlowKey = activeQuestion?.decision?.flow_key, questionFlow = questionFlowKey === void 0 ? void 0 : snapshot.flows.find((item) => item.key === questionFlowKey), questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey), followingQuestion = questionIndex < 0 ? void 0 : unanswered[questionIndex + 1], skipQuestion = followingQuestion === void 0 ? void 0 : () => onDecision(followingQuestion.key), version2 = { kind: "proposal", revision: revision.request_revision }, qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => [item.title, qualifiers.get(item)].filter(Boolean).join(" \xB7 "), assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap(
 (step, index2) => step.assumptions.map((text) => ({ text, flow: entry, step, index: index2 }))
 )), blockers = snapshot.agreement?.blockers ?? [], designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" || item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example"), onlyEvaluation = blockers.length > 0 && blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed"), onlyPendingUpdates = blockers.length === 1 && blockers[0].kind === "pending_design_updates", readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation || onlyPendingUpdates || agreement.admission?.message !== void 0), runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running"), evaluationRunning = runningBlocker !== void 0, checksLabel = runningBlocker !== void 0 ? agreementBlockerPersonText(runningBlocker) : snapshot.refresh_state === "failed" ? "Highbay couldn't check the latest draft." : "Agreement opens after the design checks pass.", savedAnswers = /* @__PURE__ */ new Map();
 for (let update of designUpdates)
@@ -139848,102 +140486,161 @@ previewTriggerRef.current?.focus({ preventScroll: !0 }), previewTriggerRef.curre
 function openPreview(option, trigger) {
 activeQuestionKey !== void 0 && (previewOption === option ? closePreview() : (previewTriggerRef.current = trigger, setPreview({ decision: activeQuestionKey, option: option.label })));
 }
-function finishEdit() {
-setAnswerEdit((current) => current?.scope === editScope ? void 0 : current);
+function finishEdit(submittedFrom = null, keptNewerDraft = !1) {
+queueAnswerFocus("row", submittedFrom), setAnswerEdit((current) => keptNewerDraft || current === void 0 || current.scope === editScope && current.key === editingAnswer ? { scope: editScope, keptNewerDraft } : current), setPreview(void 0);
 }
-function draftChoice(key, nextDraft, updateID, earlier2) {
-let storage = proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, key, updateID), question = questions.find((item) => item.key === key)?.text, saved = saveProposalAnswer(storage, nextDraft, question, earlier2);
-setInlineDrafts((previous) => ({ ...previous, [storage]: saved }));
+function draftChoice(key, shown2, nextDraft, updateID, earlier2) {
+let storage = answerStorage(key, updateID), question = questions.find((item) => item.key === key)?.text ?? shown2.question, saved = editProposalAnswer(proposalAnswerEditTarget(storage, shown2), nextDraft, question, earlier2);
+return setInlineDrafts((previous2) => ({ ...previous2, [storage]: saved })), saved;
 }
-function finishSubmittedEdit() {
-activeDraftKey !== void 0 && setInlineDrafts((current) => {
-if (current[activeDraftKey] !== inlineDrafts[activeDraftKey]) return current;
-let next = { ...current };
-return delete next[activeDraftKey], next;
-}), finishEdit();
+function recordAnswerRefusal(key, saved, conflict) {
+let next = saveProposalAnswerComparison(key, saved, conflict);
+setInlineDrafts((current) => finishInlineAnswer(current, key, saved, next));
 }
-function submittedDraft(question) {
-return carriedDraft ?? exactDraft.earlier ?? {
-key: activeDraftKey ?? proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, question.key),
-stored: activeDraft.stored
-};
+function forgetDraft(key, actedOn) {
+setInlineDrafts((current) => finishInlineAnswer(current, key, actedOn));
 }
 async function sendAnswer(question, answer) {
-let updateID = receiptChoices.get(question.key)?.updateID;
-if (editingAnswer === question.key && updateID !== void 0) {
-let submission = { decision_key: question.key, answer };
-setAnswerEdit({ scope: editScope, key: question.key });
-let result = await onChangeAnswer(updateID, submission, submittedDraft(question));
-result?.ok ? finishSubmittedEdit() : result !== void 0 && setAnswerEdit((current) => current?.scope !== editScope || current.key !== question.key ? current : result.body?.name === "answer_update_started" ? { ...current, later: submission } : { ...current, error: result.message });
+let attempt = { decision_key: question.key, answer };
+if (editingAnswer === question.key) {
+draftChoice(question.key, exactDraft, { ...activeDraft, attempt, previous: openEdit?.previous }, editingUpdate);
 return;
 }
-finishEdit(), onAnswer(question, answer, nextUnansweredDecisionKey(unanswered, question.key), submittedDraft(question));
-}
-let savedReceipt = receiptChoices.size === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(import_jsx_runtime113.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
-AnswerReceipt,
-{
-draftScope,
-changeID,
-update: receiptUpdate,
-choices: [...receiptChoices.values()],
-compact: nextQuestion !== void 0,
-disabled,
-editing: editingAnswer,
-draftActions: receiptDrafts,
-onChange: (key) => {
-key === editingAnswer ? finishEdit() : setAnswerEdit({ scope: editScope, key });
-},
-onOpenChannel,
-onOpenUpdate,
-onNavigate
-},
-receiptUpdate?.update_id
-),
-openEdit?.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { className: "workspace-error", role: "alert", children: openEdit.error }),
-laterAnswer === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)("div", { className: "answer-receipt-confirm", children: [
-/* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { children: "The Architect has started on these answers. A change will apply after it finishes." }),
-/* @__PURE__ */ (0, import_jsx_runtime113.jsxs)("div", { className: "workspace-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime113.jsx)(Button, { variant: "primary", disabled, onClick: async () => {
-let question = questions.find((item) => item.key === laterAnswer.decision_key);
-question !== void 0 && (await onAnswer(
+let key = answerStorage(question.key), saved = draftChoice(question.key, exactDraft, { ...activeDraft, attempt }, void 0, carriedDraft ?? exactDraft.earlier), result = await onAnswer(
 question,
-laterAnswer.answer,
-void 0,
-submittedDraft(question)
-))?.ok && finishSubmittedEdit();
-}, children: "Send it" }),
-/* @__PURE__ */ (0, import_jsx_runtime113.jsx)(Button, { variant: "ghost", disabled, onClick: finishEdit, children: "Keep my answer" })
-] })
-] })
-] }), savedChoice = editingAnswer === void 0 ? void 0 : receiptChoices.get(editingAnswer), editingUpdate = savedChoice?.updateID, editorQuestions = savedChoice === void 0 ? questions : questions.map((question) => question.key === savedChoice.key ? { ...question, answer: savedChoice.answer, answerStatus: void 0 } : question), activeDraftKey = activeQuestionKey === void 0 || decisionKey === activeQuestionKey && editingAnswer === void 0 ? void 0 : proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, activeQuestionKey, editingUpdate), exactDraft = activeDraftKey === void 0 ? draft : inlineDrafts[activeDraftKey] ?? readProposalAnswer(activeDraftKey), carriedDraft = activeQuestionKey === void 0 || editingAnswer !== void 0 || exactDraft.choice !== "" || exactDraft.words !== "" || activeDraftKey !== void 0 && activeDraftKey in inlineDrafts ? void 0 : carried.get(activeQuestionKey), activeDraft = carriedDraft ?? exactDraft, deferNoteID = (0, import_react83.useId)(), reviewLater = deferred ? /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("span", { className: "proposal-deferred", children: "Kept for later" }) : onDefer === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)("div", { className: "proposal-defer", children: [
+answer,
+nextUnansweredDecisionKey(unanswered, question.key),
+proposalAnswerSource(key, saved)
+);
+result?.ok ? forgetDraft(key, saved) : result !== void 0 && !result.ok && isAnswerChangeConflict(result.body) && recordAnswerRefusal(key, saved, result.body);
+}
+let savedChoice = editingAnswer === void 0 ? void 0 : receiptChoices.get(editingAnswer), editingUpdate = savedChoice?.updateID, editorQuestions = savedChoice === void 0 ? questions : questions.map((question) => question.key === savedChoice.key ? { ...question, answer: savedChoice.answer, answerStatus: void 0 } : question), activeDraftKey = activeQuestionKey === void 0 || decisionKey === activeQuestionKey && editingAnswer === void 0 ? void 0 : answerStorage(activeQuestionKey, editingUpdate), exactDraft = activeQuestionKey === void 0 ? draft : activeDraftKey === void 0 ? inlineDrafts[answerStorage(activeQuestionKey)] ?? draft : loadDraft(activeDraftKey), carriedDraft = activeQuestionKey === void 0 || editingAnswer !== void 0 || hasProposalAnswerDraft(exactDraft) || activeDraftKey !== void 0 && activeDraftKey in inlineDrafts ? void 0 : carried.get(activeQuestionKey), activeDraft = carriedDraft ?? exactDraft, { attempted, draftConflict, pendingAnswerConflict, changedWhileEditing, currentAnswer } = proposalAnswerReview(activeDraft, activeQuestionKey, editingUpdate, previous, savedChoice?.accepted);
+function keepSavedAnswer() {
+if (activeQuestionKey !== void 0 && draftConflict !== void 0) {
+let key = answerStorage(activeQuestionKey, editingUpdate), next = saveProposalAnswerComparison(key, activeDraft, void 0);
+setInlineDrafts((current) => ({ ...current, [key]: next }));
+}
+finishEdit();
+}
+function discardDraft(key) {
+let source = proposalAnswerSource(carriedDraft?.key ?? key, activeDraft), opener = document.activeElement, focusedQuestion = editingAnswer === void 0 && decisionKey === activeQuestionKey ? activeQuestion : void 0, discarded = focusedQuestion === void 0 ? void 0 : onDraft({ choice: "", words: "" }, focusedQuestion.text, source), saveProblem = focusedQuestion === void 0 ? discardProposalAnswer(source) : discarded === void 0 ? "clear_storage" : discarded.saveProblem;
+if (saveProblem !== void 0 && saveProblem !== "clear_changed") {
+setInlineDrafts((current) => ({ ...current, [key]: {
+...activeDraft,
+earlier: carriedDraft === void 0 ? activeDraft.earlier : source,
+carryFailure: void 0,
+saveProblem
+} }));
+return;
+}
+forgetDraft(key, activeDraft), finishEdit(opener, saveProblem === "clear_changed"), editingAnswer === void 0 && focusQuestionAfterDiscard(questionIdentity, opener);
+}
+async function saveEditedAnswer(against) {
+if (disabled || attempted === void 0 || activeQuestion === void 0 || editingAnswer === void 0 || editingUpdate !== void 0 && against === void 0) return;
+let submittedFrom = document.activeElement?.closest(".answer-receipt-editor") != null ? document.activeElement : null;
+openEdit !== void 0 && setAnswerEdit(openEdit);
+let key = answerStorage(editingAnswer, editingUpdate), saved = draftChoice(editingAnswer, exactDraft, { ...activeDraft, attempt: attempted, previous: against }, editingUpdate), submitted = proposalAnswerSource(key, saved), result = editingUpdate === void 0 || laterAnswer !== void 0 ? await onAnswer(activeQuestion, attempted.answer, void 0, submitted) : against === void 0 ? void 0 : await onChangeAnswer(editingUpdate, against, attempted, submitted);
+result?.ok ? (forgetDraft(key, saved), finishEdit(submittedFrom)) : result !== void 0 && !result.ok && (isAnswerChangeConflict(result.body) ? (queueAnswerFocus("comparison", submittedFrom), recordAnswerRefusal(key, saved, result.body), setAnswerEdit((current) => current?.scope !== editScope || current.key !== editingAnswer ? current : { ...current, error: void 0, later: void 0 })) : setAnswerEdit((current) => current?.scope !== editScope || current.key !== editingAnswer ? current : result.body?.name === "answer_update_started" ? { ...current, later: attempted, error: void 0 } : { ...current, error: result.message }));
+}
+function reviewSavedAnswer(conflict) {
+let { decision_key: key, update_id: updateID } = conflict, nextReceipt = { kind: "update", updateID }, editorKey = answerStorage(key, editingUpdate), source = proposalAnswerSource(carriedDraft?.key ?? editorKey, activeDraft), draft2 = { ...activeDraft, earlier: carriedDraft === void 0 ? activeDraft.earlier : source }, destination = answerStorage(key, updateID), next = carryProposalAnswer(draft2, source, destination, conflict, activeQuestion?.text);
+if (!next.carried) {
+setInlineDrafts((current) => ({ ...current, [editorKey]: next.draft }));
+return;
+}
+forgetDraft(editorKey, activeDraft), setInlineDrafts((drafts) => ({ ...drafts, [destination]: next.draft })), setAnswerEdit({ scope: JSON.stringify([revision.request_revision, nextReceipt]), key, previous: conflict.current_answer }), onNavigate({ kind: "change", id: changeID, proposal: { revision: revision.request_revision, receipt: nextReceipt } });
+}
+let deferNoteID = (0, import_react83.useId)(), reviewLater = deferred ? /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("span", { className: "proposal-deferred", children: "Kept for later" }) : onDefer === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)("div", { className: "proposal-defer", children: [
 /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(Button, { variant: "ghost", disabled, "aria-describedby": deferNoteID, onClick: onDefer, children: "Not now" }),
 /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { id: deferNoteID, className: "proposal-agreement-note", children: replacingBuild ? "This update stays in Build and leaves Needs you." : "This proposal stays in Work and leaves Needs you." })
-] }), questionCard = showInlineStepper && activeQuestionKey !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
+] }), draftSaveNotice = proposalAnswerSaveNotice(activeDraft, "page", !removingQuestion && activeDraft.words.trim() !== ""), pendingNotice = pendingAnswerConflict === void 0 ? void 0 : reviewSavedAnswerNotice({
+conflict: pendingAnswerConflict,
+attempt: attempted,
+disabled,
+onReview: () => reviewSavedAnswer(pendingAnswerConflict),
+draftNotice: draftSaveNotice,
+onDiscard: editingAnswer === void 0 ? () => discardDraft(answerStorage(pendingAnswerConflict.decision_key)) : void 0
+}), renderQuestion = (edit) => showInlineStepper && activeQuestionKey !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
 DecisionStepper,
 {
-questionIdentity: JSON.stringify([changeID, revision.request_revision, activeQuestionKey]),
+questionIdentity,
 snapshot,
 questions: editorQuestions,
 activeKey: activeQuestionKey,
 draft: activeDraft,
+draftSaveNotice: pendingNotice === void 0 ? draftSaveNotice : void 0,
 draftSource: carriedDraft === void 0 ? void 0 : { changeId: changeID, revision: carriedDraft.revision },
-disabled,
+disabled: disabled || pendingAnswerConflict !== void 0 || laterAnswer !== void 0,
 previewOption,
 onPreview: openPreview,
 answerField,
-reviewLater,
+reviewLater: edit === void 0 ? reviewLater : void 0,
+edit,
+submissionNotice: pendingNotice,
 onDraft: (nextDraft) => {
 let earlier2 = carriedDraft ?? exactDraft.earlier;
-decisionKey === activeQuestionKey && editingAnswer === void 0 && activeQuestion !== void 0 ? onDraft(nextDraft, activeQuestion.text, earlier2) : draftChoice(activeQuestionKey, nextDraft, editingUpdate, earlier2);
+editingAnswer !== void 0 ? draftChoice(activeQuestionKey, exactDraft, { ...activeDraft, ...nextDraft, attempt: void 0, previous }, editingUpdate, earlier2) : decisionKey === activeQuestionKey && activeQuestion !== void 0 ? (forgetDraft(answerStorage(activeQuestionKey), activeDraft), onDraft(nextDraft, activeQuestion.text, earlier2)) : draftChoice(activeQuestionKey, exactDraft, nextDraft, editingUpdate, earlier2);
 },
 onAnswer: (question, answer) => void sendAnswer(question, answer),
 onNavigate,
 onSkip: decisionKey === void 0 || editingAnswer !== void 0 ? void 0 : skipQuestion,
-onBack: editingAnswer !== void 0 ? finishEdit : decisionKey !== void 0 && skipQuestion === void 0 ? () => onDecision(void 0) : void 0,
+onBack: editingAnswer === void 0 && decisionKey !== void 0 && skipQuestion === void 0 ? () => onDecision(void 0) : void 0,
 onLeaveRemoval: decisionKey === void 0 ? void 0 : () => onNavigate(designAddress({ kind: "overview" }))
 }
-) : null, receiptNotice = savedReceipt === null ? void 0 : updateNotice, metadataItems = [], wholeFlowLink = (flowKey) => /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(WorkspaceLink, { variant: "accent", address: designAddress({ kind: "overview", flowKey }), onNavigate, children: [
+) : null, questionCard = editingAnswer === void 0 ? renderQuestion() : null, savedReceipt = receiptChoices.size === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
+AnswerReceipt,
+{
+draftScope,
+draftRevision: revision.request_revision,
+changeID,
+update: receiptUpdate,
+choices: [...receiptChoices.values()],
+decisions: snapshot.decisions,
+compact: nextQuestion !== void 0,
+disabled,
+draftActions: receiptDrafts,
+editor: editingAnswer === void 0 ? void 0 : {
+key: editingAnswer,
+comparison: currentAnswer !== void 0,
+render: (labelledBy) => renderQuestion({
+labelledBy,
+selected: (answer) => receiptChoiceSelected(answer, attempted, currentAnswer ?? savedChoice?.accepted),
+submit: () => {
+pendingAnswerConflict === void 0 && saveEditedAnswer(currentAnswer ?? previous);
+},
+notice: /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
+ReceiptEditorNotice,
+{
+current: currentAnswer,
+attempt: attempted,
+error: openEdit?.error,
+changed: draftConflict !== void 0 || changedWhileEditing,
+taken: laterAnswer !== void 0
+}
+),
+actions: /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
+ReceiptEditorActions,
+{
+save: () => void saveEditedAnswer(currentAnswer ?? previous),
+cancel: keepSavedAnswer,
+discard: activeDraftKey !== void 0 && (hasProposalAnswerDraft(activeDraft) || activeDraft.saveProblem === "clear_storage") ? () => discardDraft(activeDraftKey) : void 0,
+saveDisabled: disabled || attempted === void 0,
+taken: laterAnswer !== void 0,
+replacing: currentAnswer !== void 0,
+pending: pendingAnswerConflict !== void 0 || activeQuestion === void 0
+}
+)
+})
+},
+onChange: (key) => {
+let choice = receiptChoices.get(key), unsent = loadDraft(answerStorage(key, choice?.updateID));
+setAnswerEdit({ scope: editScope, key, previous: unsent.previous ?? (hasProposalAnswerDraft(unsent) ? void 0 : choice?.accepted) });
+},
+onOpenChannel,
+onNavigate
+},
+receiptUpdate?.update_id
+), receiptNotice = savedReceipt === null ? void 0 : updateNotice, metadataItems = [], wholeFlowLink = (flowKey) => /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(WorkspaceLink, { variant: "accent", address: designAddress({ kind: "overview", flowKey }), onNavigate, children: [
 "Read the whole flow ",
 /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(Icon, { name: "arrow" })
 ] });
@@ -140010,8 +140707,7 @@ onToggleReview(), onDecision(key);
 );
 if (openDetail === void 0) return null;
 let { kind, opener } = openDetail;
-if (kind === "request")
-return /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
+return kind === "request" ? /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
 DetailPane,
 {
 place: "rail",
@@ -140022,9 +140718,7 @@ onClose: closeDetail,
 children: original
 },
 kind
-);
-if (kind === "answers")
-return /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(
+) : kind === "answers" ? /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(
 DetailPane,
 {
 place: "rail",
@@ -140071,9 +140765,7 @@ closeDetail(), onNavigate(target);
 ]
 },
 kind
-);
-if (kind === "assumptions")
-return /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(
+) : kind === "assumptions" ? /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(
 DetailPane,
 {
 place: "rail",
@@ -140114,41 +140806,23 @@ renderCorrectionBox(row.target)
 ]
 },
 kind
-);
-if (kind === "checks") {
-let checks = designCheckLines(designChecks, snapshot);
-return /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
-DetailPane,
+) : kind === "checks" ? /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
+ProposalDesignChecks,
 {
-place: "rail",
-title: "Design checks",
+blockers: designChecks,
+snapshot,
+documentEdits,
+address: designAddress,
+onNavigate,
 returnTo,
 returnFocusTo: opener,
-onClose: closeDetail,
-children: designChecks.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { className: "dp-lead", children: "The design checks have passed." }) : /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(import_jsx_runtime113.Fragment, { children: [
-checks.lead === null ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { className: "dp-lead", children: checks.lead }),
-checks.lines.map((row, index2) => /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("article", { className: "dp-entry", children: /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)("p", { children: [
-row.fact,
-row.source === null ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
-DesignCheckLocation,
-{
-file: row.source.file,
-line: row.source.line,
-snapshot,
-edits: documentEdits,
-address: designAddress,
-onNavigate
-}
-)
-] }) }, "".concat(index2, "-").concat(row.fact)))
-] })
+onClose: closeDetail
 },
 kind
-);
-}
-return null;
+) : null;
 }, statusNotices = /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(import_jsx_runtime113.Fragment, { children: [
 savedReceipt === null ? updateNotice : void 0,
+openEdit?.keptNewerDraft ? /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { className: "overview-status", role: "status", children: proposalAnswerDiscardChanged }) : null,
 snapshot.stale ? /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { className: "overview-status", children: "Showing the last evaluated design." }) : null,
 error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
 /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(EarlierCorrectionDrafts, { scope: draftScope, changeID, current: version2 }, changeID),
@@ -140163,7 +140837,7 @@ disabled,
 onNavigate,
 onSend: onSendUnsentAnswer
 },
-draft2.key
+JSON.stringify([draft2.key, draft2.stored])
 )),
 openCurrent === void 0 && readAgreed === void 0 && focusedReview === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)("div", { className: "workspace-actions", children: [
 openCurrent === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(Button, { variant: "secondary", onClick: openCurrent.open, children: openCurrent.label }),
@@ -140375,11 +141049,6 @@ original
 ] }),
 declineDialog
 ] });
-}
-function nextUnansweredDecisionKey(unanswered, currentKey) {
-let index2 = unanswered.findIndex((item) => item.key === currentKey);
-if (!(index2 < 0))
-return (unanswered[index2 + 1] ?? unanswered.find((item) => item.key !== currentKey))?.key;
 }
 
 var import_jsx_runtime114 = __toESM(require_jsx_runtime());
@@ -143078,7 +143747,6 @@ designAddress: (designPos) => ({ kind: "change", id: changeID, proposal: { ...sh
 overviewAddress: next,
 onNavigate: (nextAddress, comparisonRevision) => onNavigate(nextAddress, selected, { comparisonRevision }),
 onOpenChannel: askAboutPendingAnswer,
-onOpenUpdate: (id) => companion.showDesignUpdates(changeID, id),
 disabled: proposalDisabled,
 error: subjectNotice?.message ?? proposalError,
 errorDetails: subjectNotice?.details,
@@ -143088,7 +143756,7 @@ sendingNote: companionState.sendingDesignNote,
 onDraft: onDraftAnswer,
 onSendUnsentAnswer: async (draft) => {
 let posted = await request("send_team_message", unsentAnswerMessage(changeID, draft));
-return posted.ok && agents.openChannel(), posted.ok;
+return posted.ok ? (agents.rememberAcceptedMessage(posted.result), agents.focusChannelMessage(posted.result.id), { kind: "sent" }) : posted.body?.name === "delivery_unknown" ? { kind: "delivery_unknown", message: posted.message } : { kind: "failed" };
 },
 openCurrent: revisionNotice === void 0 && (subjectError !== null || successor !== void 0 && requestRevision !== successor.request_revision) ? currentDesignAction : void 0,
 onOpenAgreed: savedCard?.status === "confirmed" && requestRevision !== savedCard.request_revision ? () => onNavigate({
@@ -143112,10 +143780,11 @@ request_revision: requestRevision,
 answers: [{ decision_key: question.key, answer }]
 }, afterAnswer, submittedDraft);
 },
-onChangeAnswer: (updateID, answer, submittedDraft) => onUpdateProposal("change_design_answer", {
+onChangeAnswer: (updateID, previous, answer, submittedDraft) => onUpdateProposal("change_design_answer", {
 change_id: changeID,
 update_id: updateID,
 request_revision: requestRevision,
+previous_answer: previous,
 answer
 }, address, submittedDraft),
 replacingBuild,
@@ -143203,17 +143872,16 @@ notice: revisionNotice,
 receipt: address.kind !== "change" || receiptUpdate === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)(
 AnswerReceipt,
 {
-draftScope,
 changeID: address.id,
 update: receiptUpdate,
-draftActions: receiptDrafts,
+draftScope,
 choices: [...savedReceiptChoices(receipt, receiptUpdate, selected?.earlierDesign).values()],
 compact: !1,
 disabled: !0,
 onChange: () => {
 },
 onOpenChannel: askAboutPendingAnswer,
-onOpenUpdate: (id) => companion.showDesignUpdates(address.id, id),
+draftActions: receiptDrafts,
 onNavigate
 },
 receiptUpdate.update_id
@@ -143322,7 +143990,7 @@ return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.d
 let { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
 getAddress: () => address,
 setAddress: (next) => {
-visit2++, verdictSetAside = void 0, currentDesign.selectionChanged(address.kind === "project-design", next.kind === "project-design"), adoption.followAddress(workspaceURL(address), workspaceURL(next), showsOpenBuild(next, workspace?.open_build)), address = next;
+visit2++, verdictSetAside = void 0, answerDraft?.value.saveProblem === "clear_changed" && (answerDraft = null), currentDesign.selectionChanged(address.kind === "project-design", next.kind === "project-design"), adoption.followAddress(workspaceURL(address), workspaceURL(next), showsOpenBuild(next, workspace?.open_build)), address = next;
 },
 setSelected: (content) => {
 selected = content;
@@ -143514,7 +144182,7 @@ receipt
 } }, window.history.replaceState(null, "", workspaceURL(address)), await refresh(!0), result;
 }
 }
-if (operation === "change_design_answer")
+if (operation === "change_design_answer" || operation === "answer_decisions" && !result.ok && result.body?.name === "answer_changed")
 return result.ok ? await refresh() : render(), result;
 if (result.ok) {
 operation === "defer_proposal" && workspace === previousWorkspace && "designing" in result.result && (workspace = result.result);
@@ -143552,7 +144220,7 @@ followRequest = null, controller.signal.aborted && !document.hidden && follow();
 function render(preserveScroll = !1) {
 let mergedDesign = currentDesign.state.snapshot, sessionState = sessionCtrl.state, sessionStatus = sessionState.status, session = sessionState.session, briefState = brief.state;
 root.dataset.session = sessionStatus;
-let disabled = sessionStatus !== "active" || reconnecting || sessionCtrl.isUpdating(), answerKey = proposalAnswerKey(draftScope, address), questionDraft = answerDraft?.key === answerKey ? answerDraft.value : readProposalAnswer(answerKey), unsentAnswers = unsentProposalAnswers(draftScope, address, answerDraft), unsentAnswerText = unsentAnswers.map(({ words }) => words).join("\n"), channelFiles = agents.state.channelFiles;
+let disabled = sessionStatus !== "active" || reconnecting || sessionCtrl.isUpdating(), { key: answerKey, value: questionDraft } = readAddressedProposalAnswer(draftScope, address, answerDraft), unsentAnswers = unsentProposalAnswers(draftScope, address, answerDraft), unsentAnswerText = unsentAnswers.map(({ words }) => words).join("\n"), channelFiles = agents.state.channelFiles;
 if (notices.render(
 /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(
 WorkspaceNotices,
@@ -143767,8 +144435,10 @@ proposalError,
 proposalPending,
 questionDraft,
 unsentAnswers,
-onDraftAnswer: (nextDraft, question, earlier) => {
-answerKey !== null && (answerDraft = { key: answerKey, value: saveProposalAnswer(answerKey, nextDraft, question, earlier) }, render());
+onDraftAnswer: (nextDraft, question, source) => {
+if (answerKey === null) return;
+let value = editProposalAnswer(proposalAnswerEditTarget(answerKey, questionDraft), nextDraft, question, source);
+return answerDraft = { key: answerKey, value }, render(), value;
 },
 historyButton,
 exportAgreed,

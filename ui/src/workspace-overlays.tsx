@@ -278,6 +278,9 @@ export function WorkspaceOverlays({
   const designNote = companionState.designNote;
   const changeUpdates = card?.design_updates;
   const latestRevision = card?.proposed_revision?.request_revision ?? card?.request_revision;
+  const shownReceipt = stage === "Design" && address.kind === "change" && selected?.design !== undefined &&
+    selected.earlierDesign === undefined && address.proposal?.design === undefined && address.proposal?.walk === undefined
+    ? address.proposal?.receipt : undefined;
   const addressedDocument = address.kind === "change" && address.proposal?.design?.kind === "document"
     ? address.proposal : undefined;
   const addressedUpdate = addressedDocument?.design?.kind === "document" ? addressedDocument.design.update : undefined;
@@ -462,6 +465,8 @@ export function WorkspaceOverlays({
           changeID={card.change_id}
           revision={latestRevision}
           updates={changeUpdates}
+          decisions={selected?.design?.snapshot.request_revision === latestRevision ? selected.design.snapshot.decisions : undefined}
+          shownReceipt={shownReceipt?.kind === "update" ? shownReceipt.updateID : undefined}
           open={openedUpdates !== null || addressedUpdate !== undefined}
           selected={selectedUpdate}
           disabled={disabled || companionState.designUpdatePending}
@@ -481,7 +486,7 @@ export function WorkspaceOverlays({
           }}
           onNavigate={(next) => { companionState.openDesignUpdates = null; onNavigate(next, selected); }}
           onViewVersion={(next) => onNavigate(next, selected)}
-          onViewRequestVersion={(next, updateID) => {
+          onOpenUpdateLink={(next, updateID) => {
             companionState.openDesignUpdates = null;
             onNavigate(next, selected, { designUpdateReturn: { changeID: card.change_id, updateID } });
           }}

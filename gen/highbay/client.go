@@ -2567,6 +2567,7 @@ func (c *Client) GetStudioSourceIndex(ctx context.Context, p *StudioSourceSelect
 // service.
 // AnswerDecisions may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card, Decision, or earlier question exists with the given identifiers.
+//   - "answer_changed" (type *AnswerChangeConflict): A saved answer is waiting. Review its receipt before replacing it. No answers from this submission were saved.
 //   - "conflict" (type *goa.ServiceError): The proposal changed, the question belongs to an earlier proposal, or the response is already saved.
 //   - "unprocessable" (type *goa.ServiceError): A decision key is duplicated, or a selected option is not on its decision or has no commitment to authorize.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
@@ -2586,7 +2587,8 @@ func (c *Client) AnswerDecisions(ctx context.Context, p *AnswerDecisionsPayload)
 //   - "not_found" (type *goa.ServiceError): The named change, document, or Design update does not exist.
 //   - "conflict" (type *goa.ServiceError): The saved revision, update state, or retry key does not permit the requested write.
 //   - "unprocessable" (type *goa.ServiceError): The supplied input cannot be accepted as a Design update.
-//   - "answer_update_started" (type *goa.ServiceError): The Architect is applying the addressed update or already applied it. No changes were saved.
+//   - "answer_changed" (type *AnswerChangeConflict): The addressed answer changed. Review its current choice before replacing it.
+//   - "answer_update_started" (type *goa.ServiceError): The Architect is applying the addressed update or already applied it. Submit a different answer as a new Design update.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) ChangeDesignAnswer(ctx context.Context, p *ChangeDesignAnswerPayload) (res *DesignUpdate, err error) {

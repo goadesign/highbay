@@ -9325,7 +9325,7 @@ paths:
             tags:
                 - highbay
             summary: answer_decisions highbay
-            description: Save answers to Story Decisions or responses to changes to earlier Change Card answers on the exact revision the person read. Validate every answer before writing the Change Card once. Return where each choice was recorded, or the exact Design update that owns the remaining work.
+            description: Save answers to Story Decisions or responses to changes to earlier Change Card answers on the exact revision the person read. If a different answer still awaits the Architect or the owner's review after a decline, refuse the whole batch and identify the answer to review. Return where each choice was recorded, or the exact Design update that owns the remaining work.
             operationId: highbay#answer_decisions
             parameters:
                 - name: change_id
@@ -9419,8 +9419,24 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: The proposal changed, the question belongs to an earlier proposal, or the response is already saved.'
+                    description: |-
+                        answer_changed: A saved answer is waiting. Review its receipt before replacing it. No answers from this submission were saved.
+
+                        conflict: The proposal changed, the question belongs to an earlier proposal, or the response is already saved.
                     content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AnswerChangeConflict'
+                            example:
+                                current_answer:
+                                    choice:
+                                        type: custom_answer
+                                        value: "\U000CD6A4"
+                                    seen_revision: 02f5283726324aae0cdf9f6408182209aee43b3346f31e424a5f00c5d2ebd78d
+                                decision_key: bl
+                                message: Vitae quia vitae voluptas a non accusantium.
+                                name: Voluptatibus qui.
+                                update_id: flo
                         application/vnd.goa.error:
                             schema:
                                 $ref: '#/components/schemas/Error'
@@ -11041,7 +11057,7 @@ paths:
             tags:
                 - highbay
             summary: change_design_answer highbay
-            description: Replace one accepted answer in its exact Design update on the proposal the person read. Keep the update ID and the other choices in order. A replacement on an update the Architect could not apply readies that update for another attempt. If the Architect is applying the update or already applied it, return a refusal without changing it.
+            description: Replace one accepted answer in its exact Design update on the proposal the person read if the choice still matches the receipt they opened. Keep the update ID and the other choices in order. Repeating an identical accepted replacement on the current proposal returns the saved update. After the person declines a proposal, return the update to the Architect once all remaining choices have been reviewed on the current design. A correction to an answer the Architect reported as blocked resumes the assignment.
             operationId: highbay#change_design_answer
             parameters:
                 - name: change_id
@@ -11078,6 +11094,11 @@ paths:
                                     value:
                                         action: accept
                                 decision_key: "55"
+                            previous_answer:
+                                choice:
+                                    type: custom_answer
+                                    value: "\U000CD6A4"
+                                seen_revision: 02f5283726324aae0cdf9f6408182209aee43b3346f31e424a5f00c5d2ebd78d
                             request_revision: c0bd58bc39bf650e1f15d065cbc8ddf5a792dae1ecd43f76067a29ebe0418b1e
             responses:
                 "200":
@@ -11141,8 +11162,23 @@ paths:
                     description: |-
                         conflict: The saved revision, update state, or retry key does not permit the requested write.
 
-                        answer_update_started: The Architect is applying the addressed update or already applied it. No changes were saved.
+                        answer_changed: The addressed answer changed. Review its current choice before replacing it.
+
+                        answer_update_started: The Architect is applying the addressed update or already applied it. Submit a different answer as a new Design update.
                     content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AnswerChangeConflict'
+                            example:
+                                current_answer:
+                                    choice:
+                                        type: custom_answer
+                                        value: "\U000CD6A4"
+                                    seen_revision: 02f5283726324aae0cdf9f6408182209aee43b3346f31e424a5f00c5d2ebd78d
+                                decision_key: 8b0
+                                message: Dolor facere et at et et.
+                                name: Molestiae incidunt tempora et.
+                                update_id: r
                         application/vnd.goa.error:
                             schema:
                                 $ref: '#/components/schemas/Error'
@@ -37465,6 +37501,104 @@ components:
                 - input_summary
                 - expected_outcome
                 - verification_kind
+        AcceptedDecisionAnswer:
+            type: object
+            properties:
+                choice:
+                    type: object
+                    description: The accepted option, words, or response for the addressed Decision.
+                    example:
+                        type: custom_answer
+                        value: "\U000CD6A4"
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - selected_option
+                            value:
+                                type: string
+                                description: Exact accepted option label.
+                                example: "\U0010E49F"
+                                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - custom_answer
+                            value:
+                                type: string
+                                description: Exact accepted words.
+                                example: "\U000CD6A4"
+                                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - commitment_action
+                            value:
+                                type: string
+                                description: Whether the owner kept or removed the earlier Story commitment.
+                                example: keep
+                                enum:
+                                    - keep
+                                    - remove
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - question_action
+                            value:
+                                type: string
+                                description: Whether the owner kept or removed the earlier Change Card answer.
+                                example: keep
+                                enum:
+                                    - keep
+                                    - remove
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - question_answer
+                            value:
+                                type: string
+                                description: Exact replacement words accepted for an earlier Change Card question.
+                                example: "\U000A2616"
+                                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                          required:
+                            - type
+                            - value
+                seen_revision:
+                    type: string
+                    description: Proposal the owner read when this choice was accepted.
+                    example: 02f5283726324aae0cdf9f6408182209aee43b3346f31e424a5f00c5d2ebd78d
+                    pattern: ^[0-9a-f]{64}$
+            description: The exact choice the owner reads before replacing an answer in a Design update.
+            example:
+                choice:
+                    type: custom_answer
+                    value: "\U000CD6A4"
+                seen_revision: 02f5283726324aae0cdf9f6408182209aee43b3346f31e424a5f00c5d2ebd78d
+            required:
+                - seen_revision
+                - choice
         AddToBuildRequestBody:
             type: object
             properties:
@@ -38303,6 +38437,46 @@ components:
                 - id
                 - question
                 - options
+        AnswerChangeConflict:
+            type: object
+            properties:
+                current_answer:
+                    $ref: '#/components/schemas/AcceptedDecisionAnswer'
+                decision_key:
+                    type: string
+                    description: Exact Decision to review in the receipt.
+                    example: bl
+                    minLength: 1
+                message:
+                    type: string
+                    description: Why the replacement was refused and what to review before trying again.
+                    example: Vitae quia vitae voluptas a non accusantium.
+                name:
+                    type: string
+                    description: Error name.
+                    example: Voluptatibus qui.
+                update_id:
+                    type: string
+                    description: Design update whose receipt shows the currently accepted answer.
+                    example: flo
+                    minLength: 1
+            description: A saved answer must be reviewed before replacing it. The update keeps its current choice.
+            example:
+                current_answer:
+                    choice:
+                        type: custom_answer
+                        value: "\U000CD6A4"
+                    seen_revision: 02f5283726324aae0cdf9f6408182209aee43b3346f31e424a5f00c5d2ebd78d
+                decision_key: bl
+                message: Vitae quia vitae voluptas a non accusantium.
+                name: Voluptatibus qui.
+                update_id: flo
+            required:
+                - name
+                - message
+                - update_id
+                - decision_key
+                - current_answer
         AnswerDecisionsRequestBody:
             type: object
             properties:
@@ -46904,6 +47078,8 @@ components:
             properties:
                 answer:
                     $ref: '#/components/schemas/DecisionSubmission'
+                previous_answer:
+                    $ref: '#/components/schemas/AcceptedDecisionAnswer'
                 request_revision:
                     type: string
                     description: Exact proposal revision the person saw when changing the answer.
@@ -46917,9 +47093,15 @@ components:
                         value:
                             action: accept
                     decision_key: "55"
+                previous_answer:
+                    choice:
+                        type: custom_answer
+                        value: "\U000CD6A4"
+                    seen_revision: 02f5283726324aae0cdf9f6408182209aee43b3346f31e424a5f00c5d2ebd78d
                 request_revision: c0bd58bc39bf650e1f15d065cbc8ddf5a792dae1ecd43f76067a29ebe0418b1e
             required:
                 - request_revision
+                - previous_answer
                 - answer
         ChangeList:
             type: object

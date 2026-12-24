@@ -139,11 +139,11 @@ func (c *ControlPlane) ReportDesignUpdateAttention(
 	if err := p.Attention.Validate(); err != nil {
 		return nil, genhighbay.MakeUnprocessable(err)
 	}
-	update, err := c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, record storedChangeCard) error {
+	update, err := c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, record storedChangeCard) (bool, error) {
 		revision := record.latest()
 		if revision.card.RequestRevision != p.RequestRevision || update.AppliedFrom != p.RequestRevision ||
 			update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindApplying {
-			return genhighbay.MakeConflict(errors.New("this Design update is not assigned against that revision"))
+			return false, genhighbay.MakeConflict(errors.New("this Design update is not assigned against that revision"))
 		}
 		var attention genhighbay.DesignUpdateObstacle
 		if question, ok := p.Attention.AsOpenedQuestion(); ok {
@@ -152,7 +152,7 @@ func (c *ControlPlane) ReportDesignUpdateAttention(
 				found = findDecision(revision.systemEval.Decisions, question.QuestionID)
 			}
 			if found == nil {
-				return genhighbay.MakeUnprocessable(errors.New("choose an existing Decision on the current proposal"))
+				return false, genhighbay.MakeUnprocessable(errors.New("choose an existing Decision on the current proposal"))
 			}
 			attention = genhighbay.NewDesignUpdateObstacleOpenedQuestion(&genhighbay.DesignUpdateObstacleBranchOpenedQuestion{
 				QuestionID: found.Key,
@@ -165,7 +165,7 @@ func (c *ControlPlane) ReportDesignUpdateAttention(
 			})
 		}
 		update.Item.Status = genhighbay.NewDesignUpdateStateNeedsAttention(&genhighbay.DesignUpdateAttention{Attention: attention})
-		return nil
+		return true, nil
 	})
 	if err != nil {
 		return nil, err

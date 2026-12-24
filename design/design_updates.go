@@ -68,14 +68,14 @@ var DesignUpdateApplying = Type("DesignUpdateApplying", func() {
 	Description("The Architect is applying the edit in an isolated draft.")
 })
 
-// DesignUpdateNotApplied indicates that the person kept the Architect's version.
+// DesignUpdateNotApplied retains an input that had no effect on the kept design.
 var DesignUpdateNotApplied = Type("DesignUpdateNotApplied", func() {
-	Description("The person kept the Architect's version and ended the update.")
+	Description("The input had no effect on the kept design. The person kept the Architect's version of an overlapping edit, or declined a proposal whose decisions are absent from the kept design.")
 })
 
-// DesignUpdateCancelled indicates that the person withdrew an unresolved update.
+// DesignUpdateCancelled indicates that a saved update ended without a revision.
 var DesignUpdateCancelled = Type("DesignUpdateCancelled", func() {
-	Description("The person cancelled the pending update or withdrew a change request before it produced a revision.")
+	Description("The update ended before producing a revision because the person cancelled it, withdrew their request, or declined the proposal it answered.")
 })
 
 // DesignAnswer holds the exact choice accepted for a Decision.
@@ -90,6 +90,40 @@ var DesignAnswer = Type("DesignAnswer", func() {
 		Pattern("^[0-9a-f]{64}$")
 	})
 	Required("decision_key", "answer", "selection", "seen_revision")
+})
+
+// AcceptedDecisionAnswer identifies the choice shown by one answer receipt.
+var AcceptedDecisionAnswer = Type("AcceptedDecisionAnswer", func() {
+	Description("The exact choice the owner reads before replacing an answer in a Design update.")
+	Attribute("seen_revision", String, "Proposal the owner read when this choice was accepted.", func() {
+		Pattern("^[0-9a-f]{64}$")
+	})
+	OneOf("choice", "The accepted option, words, or response for the addressed Decision.", func() {
+		TypeName("AcceptedDecisionChoice")
+		Attribute("selected_option", String, "Exact accepted option label.", func() { Pattern(nonBlank) })
+		Attribute("custom_answer", String, "Exact accepted words.", func() { Pattern(nonBlank) })
+		Attribute("commitment_action", String, "Whether the owner kept or removed the earlier Story commitment.", func() {
+			Enum("keep", "remove")
+		})
+		Attribute("question_action", String, "Whether the owner kept or removed the earlier Change Card answer.", func() {
+			Enum("keep", "remove")
+		})
+		Attribute("question_answer", String, "Exact replacement words accepted for an earlier Change Card question.", func() {
+			Pattern(nonBlank)
+		})
+	})
+	Required("seen_revision", "choice")
+})
+
+// AnswerChangeConflict shows the accepted choice when the owner's edit is stale.
+var AnswerChangeConflict = Type("AnswerChangeConflict", func() {
+	Description("A saved answer must be reviewed before replacing it. The update keeps its current choice.")
+	Attribute("name", String, "Error name.", func() { Meta("struct:error:name") })
+	Attribute("message", String, "Why the replacement was refused and what to review before trying again.")
+	Attribute("update_id", String, "Design update whose receipt shows the currently accepted answer.", func() { MinLength(1) })
+	Attribute("decision_key", String, "Exact Decision to review in the receipt.", func() { MinLength(1) })
+	Attribute("current_answer", AcceptedDecisionAnswer, "Accepted choice now saved for the addressed Decision.")
+	Required("name", "message", "update_id", "decision_key", "current_answer")
 })
 
 // RetainQuestionAnswer asks the Architect to restore the earlier answer.
