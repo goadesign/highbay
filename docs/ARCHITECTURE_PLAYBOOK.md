@@ -692,11 +692,24 @@ When `propose_change` or `revise_change` saves a revision whose complete draft
 awaits review, the control plane asks the project server to ensure the
 Skeptic. The server starts it in its private folder with a coding agent of a different family from the Architect's
 saved choice when one is installed. When both use the same family, or only one
-family is installed, the card's `skeptic_status` reads `same_model_family`;
-when the Skeptic cannot be started, it reads `did_not_run`, so Agreement is
-not blocked by a review that cannot happen. The Skeptic's findings carry over
+family is installed, the card's `skeptic_status` reads `same_model_family`.
+When the Skeptic cannot start, the card reports `did_not_run` and the review
+stays owed. The person can explicitly waive that review when all other
+Agreement checks pass. The Skeptic's findings carry over
 to later revisions by their target key, and a finding whose target changed is
 marked stale.
+
+The Change Card gives each review a durable `review_id` when the proposal
+first owes it. The same ID identifies the Skeptic's assignment, inspection,
+submission, and the person's explicit waiver. The card retains that ID across
+adjacent publications only when their review inputs are equivalent. Selecting
+a Decision that changes the design's effective commitment also starts a new
+review. If the person later agrees to a different proposal, the card moves the
+earlier waiver and its receipt into review history. That record points to the
+saved authored design and evaluation and retains the baseline and choices
+inspected by that review. The previous Agreement remains readable after an
+update. A waiting legacy proposal with no proof of current coverage gets a new
+review when the project reopens.
 
 After the review completes, the control plane reports current, undismissed
 review notes that need decisions and lack a linked Decision as work for the
@@ -815,7 +828,17 @@ the browser's blockers and the overview's `agreement_state`.
 | `evaluation_failed`, `evaluation_not_run` | The draft's evaluation has run and the design compiles |
 | `diagnostic`, `missing_specification` | No blocking diagnostic remains. A required specification finding appears as `missing_specification`. For a `client_package_name` diagnostic, the browser uses wording for the person. |
 | `missing_flow_or_example` | The design has a service and a finished flow. A change to an existing design affects a service, finished flow, or flow example, and each affected service has the [required flow or example coverage](REFERENCE.md#confirm_intent). |
-| `skeptic_running` | The Skeptic finishes; while it is the only blocker, the user may agree without its review (`waive_skeptic`) |
+| `defect` | The Architect repairs the open defect and the Skeptic passes its recheck on the proposed design. |
+| `skeptic_running` | The current Skeptic review finishes. While it is the only blocker, the user may agree without it using `waive_skeptic` and the exact `waive_review_id`. |
+
+The Change Card records the assigned review ID when it accepts a defect
+recheck. It uses that proof for Agreement, the Skeptic's assignments, and the
+Build's waiting fix. An adopted repair still applies when the finding's target
+is unchanged. For an in-progress project with a pass and recheck without
+review IDs, the saved assigning draft sequence identifies the pass. When an
+Agreement carries that pass from a proposal, the saved pass records must
+match. The findings and rechecks must reproduce the accepted report before
+the repair counts as proved.
 
 The control plane reads the exact earlier revisions saved with a proposal to
 evaluate Decisions for the snapshot, Needs you, Agreement, and Story refresh.
@@ -1244,12 +1267,26 @@ Before a report check prepares the tests, the control plane saves the admitted
 operation in the project build record and marks that operation active in
 check work. The report identity determines which report can receive the
 verdict. The active evidence protects the project's Tester copy even if the
-verdict write fails or another build or report replaces the checked one. A
-confirmed process stop clears the evidence and allows the same saved report
-to retry safely. When cleanup is unconfirmed, Project and Build derive the
-owner's recovery action from the operation evidence. An owner confirmation
-records the need for a fresh report before removing the active marker. A
-newer target and a replacement directory do not release the copy.
+verdict write fails or another build or report replaces the checked one. When
+Highbay proves the commands stopped, it clears the evidence and can retry the
+same report. When cleanup is unconfirmed, Project and Build derive the owner's
+recovery action from the operation evidence. Owner confirmation saves a
+stopped verdict for any queued report before removing the marker. Once
+operation cleanup finishes, the same write that releases the copy makes the
+current Tester's assignment unread. The assignment read and notice both derive
+from that saved state. Reading it keeps the same delivery generation open, so
+a Tester whose response was lost can read the full assignment again, and the
+supervisor can remind an idle Tester once. Reports leave confirmed cleanup for
+the owner to finish. After cleanup, a report can start the next check when it
+entered with the current reissue and the Tester has read that assignment. The
+save checks those facts again after inspecting Git. A newer target and a
+replacement directory do not release the copy.
+
+An interrupted confirmation can leave a stopped verdict with a step that
+tells the Tester to report again. While the saved confirmation still holds
+cleanup for that build and target, the build reader gives the Tester the
+cleanup step instead. Retrying the same owner confirmation frees the copy and
+reissues the stopped report's assignment, even if the marker is already gone.
 
 When a Builder or Tester reads an assignment, the control plane prepares the
 reply, then reloads and validates the target under the card lock before it
@@ -1350,8 +1387,11 @@ At acceptance, the control plane copies the open build's agreed Story and build
 identity into the immutable request owned by `internal/verifyrun`. This evidence
 survives later revisions and builds; runs without recorded context never borrow
 the current Story. The user-only `review_verification` read returns that snapshot
-and an approval observation without changing workflow state. Its required-test
-mapping comes from `designeval.StoryScenarios`, the same owner used by generation;
+and an approval observation without changing workflow state. It reads each
+Agreement named in the run from the Change Card to show its waived review
+receipt and any applicable open defects. The merge document uses the same
+defect selection. The run review's required-test mapping comes from
+`designeval.StoryScenarios`, the same owner used by generation;
 operator-evaluator mapping remains explicitly unknown. The read and
 `approve_merge` share `readApprovalInputs`, `checkApprovalReport` and
 `recheckApproval`; the write holds the final lock through persistence. A readable
@@ -1460,6 +1500,14 @@ directory as cleaned up only after it verifies the original parent.
 The server stages evidence in the locked operation directory. The helper reads
 the import scan there and records the log and test failures in that same
 directory. Cleanup reports when the directory's name now points elsewhere.
+Repair and cleanup patches store the capture ID, byte length, and checksum
+with the patch in one file. Highbay publishes it by atomic rename after Git
+finishes. To recover missing or damaged evidence, the owner selects the
+exact settled check. The server checks its saved file list against the
+recorded Git commits and writes a new capture under the operation lock.
+Older page cursors cannot address the new capture. See
+[Recover a repository diff](REFERENCE.md#recover_repository_diff).
+
 Each start that fails before opening a log can leave one
 empty operation directory. Startup recovery inspects that entry along with
 the other operation directories. The project state owner removes it on

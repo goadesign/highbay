@@ -1,7 +1,11 @@
 // This file reads the exact target and revision that landed for each change.
 package controlplane
 
-import genhighbay "github.com/goadesign/highbay/gen/highbay"
+import (
+	"slices"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
 
 // mergedAgreement binds one agreement to the passed result that landed it.
 type mergedAgreement struct {
@@ -24,20 +28,20 @@ func (state projectBuilds) mergedAgreements() map[string]mergedAgreement {
 	return merges
 }
 
-// observedAgreements selects the members of the open target that reached Git
-// before its landing was recorded.
-func (state projectBuilds) observedAgreements(proof *buildMerge) map[string]mergedAgreement {
+// withObservedMerge returns the build record as Highbay saves it once it
+// records a merge of the current build that Git already shows: the build is
+// finished and only the target proof names landed, even when a later target
+// of the same build also passed. GetWorkspace, the Start build and Add checks,
+// Run checks again and the project status read it until that save, so each
+// places agreements, lists landings and offers checks as it will afterward.
+// A nil proof leaves the record unchanged.
+func (state projectBuilds) withObservedMerge(proof *buildMerge) projectBuilds {
 	if proof == nil || state.Current == nil {
-		return nil
+		return state
 	}
-	for _, target := range state.Current.Targets {
-		if target.ID == proof.TargetID {
-			merges := make(map[string]mergedAgreement, len(target.Agreements))
-			target.recordMergedAgreements(merges, proof, state.Current.Number)
-			return merges
-		}
-	}
-	return nil
+	state.Finished = slices.Clone(state.Finished)
+	state.finishCurrentBuild(proof)
+	return state
 }
 
 // recordMergedAgreements assigns the landing to the exact revisions in the

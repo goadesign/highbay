@@ -37,6 +37,8 @@ type studioRevisionSelection struct {
 	adopting bool
 	// historical selects the saved layout and review for an archived revision.
 	historical bool
+	// waiver selects frozen evidence when the Skeptic inspects a waived occurrence.
+	waiver *savedEarlyAgreementReview
 }
 
 // studioDesign is the owner read shared by the browser and the evidence tools.
@@ -45,6 +47,8 @@ type studioDesign struct {
 	snapshot     *genhighbay.StudioSnapshot
 	evaluation   *designeval.SystemEvaluation
 	architecture *savedArchitecture
+	// reviewID binds evidence references to a single assigned occurrence.
+	reviewID string
 	// changeLayout reads the saved or workspace-backed layout only for the browser.
 	changeLayout func(context.Context) (string, error)
 }
@@ -72,7 +76,7 @@ func (c *ControlPlane) GetStudioSnapshot(
 		design, err = c.studioRepositoryHeadSnapshot(ctx, principal, nil)
 	} else {
 		span.SetAttributes(attribute.String("highbay.change_id", *p.ChangeID))
-		design, err = c.studioChangeCardSnapshot(ctx, principal, p)
+		design, err = c.studioChangeCardSnapshot(ctx, principal, p, nil)
 	}
 	if err != nil {
 		return nil, err
@@ -452,6 +456,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	ctx context.Context,
 	principal Principal,
 	p *genhighbay.GetStudioSnapshotPayload,
+	reviewID *genhighbay.ReviewID,
 ) (*studioDesign, error) {
 	changeID := *p.ChangeID
 	c.mu.RLock()
@@ -460,7 +465,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		c.mu.RUnlock()
 		return nil, err
 	}
-	selected, err := studioRevisionAt(&record, p.RequestRevision)
+	selected, err := studioReviewRevisionAt(&record, p.RequestRevision, reviewID)
 	if err != nil {
 		c.mu.RUnlock()
 		return nil, err
@@ -468,8 +473,10 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	targetRev, subjectKind := selected.revision, selected.subjectKind
 	isLatest, adopting, historical := selected.isLatest, selected.adopting, selected.historical
 
-	if !historical && subjectKind == "confirmed" && len(record.earlyAgreementReview.Findings) > 0 {
-		targetRev.skepticFindings = slices.Concat(targetRev.skepticFindings, record.earlyAgreementReview.Findings)
+	if subjectKind == "confirmed" {
+		targetRev.skepticFindings = record.agreementFindingsWithFollowup(targetRev)
+	} else {
+		targetRev.skepticFindings = record.skepticFindingsOnRevision(targetRev, targetRev.skepticFindings)
 	}
 	agreedPredecessors, earlierRequests, err := c.designPredecessors(record.owner, targetRev.card.BasedOn)
 	if err != nil {
@@ -500,7 +507,12 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	}
 
 	// Capture the comparison baseline under c.mu before Drop can replace draft provenance.
-	baseline, err := c.studioComparisonBaseline(ctx, record, targetRev, adopting)
+	var baseline studioBaseline
+	if selected.waiver != nil && selected.waiver.Evidence != nil {
+		baseline, err = c.cards.waivedReviewBaseline(selected.waiver.Evidence)
+	} else {
+		baseline, err = c.studioComparisonBaseline(ctx, record, targetRev, adopting)
+	}
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, err
@@ -615,7 +627,6 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			serviceChanges,
 			res.RefreshState,
 			res.Diagnostics,
-			skepticStatus,
 			cmp.Or(record.designUpdateAgreementBlocker(), record.agreedObligationBlocker()),
 		)
 	}
@@ -635,10 +646,14 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	}
 	res.BasedOn = earlierRequests
 	res.AgreedPredecessors = agreedPredecessors
-	return &studioDesign{
+	design := &studioDesign{
 		snapshot: res, evaluation: targetRev.systemEval, architecture: targetRev.architecture,
 		changeLayout: changeLayout,
-	}, nil
+	}
+	if reviewID != nil {
+		design.reviewID = string(*reviewID)
+	}
+	return design, nil
 }
 
 // headCommitVerified reports whether owner has a completed passing verification
@@ -711,6 +726,52 @@ func (c *ControlPlane) storyOpStateAt(
 		return "", nil
 	}
 	return op.state, op.diagnostic
+}
+
+// studioReviewRevisionAt binds a Skeptic read to the assigned pass when the
+// same revision can have different baselines, choices, or waivers over time.
+func studioReviewRevisionAt(
+	record *storedChangeCard, requestRevision *string, reviewID *genhighbay.ReviewID,
+) (studioRevisionSelection, error) {
+	if reviewID == nil {
+		return studioRevisionAt(record, requestRevision)
+	}
+	id := string(*reviewID)
+	wanted := derefStr(requestRevision)
+	waived, active := record.waivedSkepticReview(id)
+	if waived.ReviewID != "" && waived.ProposalRevision == wanted {
+		// The core request is content-addressed. Only the waived occurrence's
+		// evaluation and effective choices can supply the inspection inputs.
+		revision, found, err := record.revisionMetadataAt(wanted)
+		if err != nil {
+			return studioRevisionSelection{}, err
+		}
+		if !found && active {
+			revision = record.revisionInForce()
+			card := *revision.card
+			card.RequestRevision = wanted
+			revision.card = &card
+		} else if !found {
+			return studioRevisionSelection{}, genhighbay.MakeConflict(errors.New("the saved proposal for this waived review is unavailable"))
+		}
+		if witness := waived.Evidence; witness != nil {
+			revision.designCommit = witness.DesignCommit
+			revision.systemEval = nil
+			revision.evaluation = evaluationBinding{ref: &witness.Evaluation}
+			revision.decisionAnswers = witness.DecisionAnswers
+		}
+		return studioRevisionSelection{
+			revision: revision, subjectKind: "proposal", historical: true, waiver: &waived,
+		}, nil
+	}
+	latest := record.latest()
+	if latest.skepticPass.ReviewID == id && latest.card.Status == StatusNeedsConfirmation {
+		past := record.designHistory[wanted].Revision
+		if wanted == latest.card.RequestRevision || (past != nil && past.SkepticPass.ReviewID == id) {
+			return studioRevisionAt(record, requestRevision)
+		}
+	}
+	return studioRevisionSelection{}, genhighbay.MakeConflict(errors.New("this proposal no longer belongs to the assigned review. Read get_skeptic_assignment again."))
 }
 
 // studioRevisionAt resolves the exact saved revision or the latest design.

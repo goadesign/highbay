@@ -63,22 +63,24 @@ func (c *ControlPlane) RunChecksAgain(
 	if isOpenTarget(taking) {
 		return nil, genhighbay.MakeConflict(errors.New("Finish the open build before running these checks again."))
 	}
+	// A merge Git already shows offers and refuses targets as recording it will.
+	placed := state.withObservedMerge(observedBuildMerge(taking))
 	var original *genhighbay.BuildTarget
-	for _, target := range checkableMerges(state, taking) {
+	for _, target := range checkableMerges(placed, taking) {
 		if target.ID == p.TargetID {
 			original = target
 			break
 		}
 	}
 	if original == nil {
-		for _, finished := range state.Finished {
+		for _, finished := range placed.Finished {
 			for _, target := range finished.Targets {
 				if target.ID == string(p.TargetID) {
 					return nil, checksAgainIneligible()
 				}
 			}
 		}
-		if current := state.Current; current != nil {
+		if current := placed.Current; current != nil {
 			if target := current.newestAcceptedTarget(); target != nil && target.ID == string(p.TargetID) {
 				return nil, checksAgainIneligible()
 			}
@@ -110,7 +112,9 @@ func checksAgainIneligible() error {
 	return genhighbay.MakeConflict(errors.New("Run checks again requires an earlier merged target whose agreements changed no service."))
 }
 
-// checkableMerges derives the exact targets a caller may check again.
+// checkableMerges derives the exact targets a caller may check again from
+// state, which callers pass through withObservedMerge so a merge Git already
+// shows offers only its own target.
 func checkableMerges(state projectBuilds, taking *genhighbay.StartedBuild) []*genhighbay.BuildTarget {
 	targets := []*genhighbay.BuildTarget{}
 	if isOpenTarget(taking) {
@@ -121,11 +125,6 @@ func checkableMerges(state projectBuilds, taking *genhighbay.StartedBuild) []*ge
 			if target.Cause != buildTargetCheckAgain {
 				targets = append(targets, buildTargetResult(target))
 			}
-		}
-	}
-	if current := state.Current; current != nil && current.TestWriterOnly && taking != nil && taking.Taking.Kind() == genhighbay.BuildDispositionKindMerged {
-		if target := current.newestAcceptedTarget(); target != nil && target.Cause != buildTargetCheckAgain {
-			targets = append(targets, buildTargetResult(target))
 		}
 	}
 	return targets
@@ -174,7 +173,7 @@ func (c *ControlPlane) saveChecksOnlyBuild(
 		AttemptID: id, BaseCommits: map[int]string{0: commit}, AssembledCommit: commit,
 	}
 	if state.Current != nil {
-		state.finishCurrentBuild(observedBuildMerge(taking.Taking))
+		state.finishCurrentBuild(observedBuildMerge(taking))
 	}
 	state.Current = &saved
 	return saved, c.cards.saveProjectBuilds(state)

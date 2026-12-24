@@ -39,3 +39,13 @@ func (c *ControlPlane) deferProposal(principal Principal, proposal genhighbay.Ch
 	record.deferredProposalRevision = proposal.RequestRevision
 	return c.cards.save(record)
 }
+
+// proposalDeferred reports whether the owner postponed the review of the
+// record's current proposal. GetWorkspace then keeps the proposal and its
+// questions in Work rather than Needs you, ProjectStatus names no request for
+// it, and saving the card keeps the postponement. A newer revision is not
+// deferred.
+func (r storedChangeCard) proposalDeferred() bool {
+	latest := r.latest().card
+	return latest.Status == StatusNeedsConfirmation && latest.RequestRevision == r.deferredProposalRevision
+}

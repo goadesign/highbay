@@ -55,6 +55,9 @@ func (c *ControlPlane) GetDesignOverview(
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
+	if p != nil && p.ReviewID != nil && (principal.Kind != CallerSkeptic || p.ChangeID == nil || p.RequestRevision == nil) {
+		return nil, genhighbay.MakeUnprocessable(errors.New("an assigned review requires the Skeptic session and its exact proposal revision"))
+	}
 	var design *studioDesign
 	var err error
 	switch {
@@ -65,7 +68,7 @@ func (c *ControlPlane) GetDesignOverview(
 	default:
 		design, err = c.studioChangeCardSnapshot(ctx, principal, &genhighbay.GetStudioSnapshotPayload{
 			ChangeID: p.ChangeID, RequestRevision: p.RequestRevision,
-		})
+		}, p.ReviewID)
 	}
 	if err != nil {
 		return nil, err
@@ -76,6 +79,9 @@ func (c *ControlPlane) GetDesignOverview(
 		SubjectKind: snapshot.SubjectKind, RefreshState: snapshot.RefreshState,
 		SkepticStatus: snapshot.SkepticStatus, ComparedWith: snapshot.ComparedWith,
 		Stale: snapshot.Stale, HeadVerified: snapshot.HeadVerified,
+	}
+	if p != nil {
+		result.ReviewID = p.ReviewID
 	}
 	if snapshot.HeadCommit != nil {
 		commit := genhighbay.RepositoryCommit(*snapshot.HeadCommit)
@@ -90,7 +96,7 @@ func (c *ControlPlane) GetDesignOverview(
 	}
 	result.Sections, result.Evidence, err = summarizeDesignEvidence(
 		studioDesignEvidence(design), "flows", "changes", "agreement_blockers", "diagnostics",
-		"decisions", "findings", "documents", "verification_plan",
+		"decisions", "decision_answers", "findings", "documents", "verification_plan",
 	)
 	if err != nil {
 		return nil, err
@@ -148,8 +154,14 @@ func (c *ControlPlane) ReadDesignDetail(
 	var sections []designEvidenceSection
 	var err error
 	if revision, ok := p.Target.AsRevision(); ok {
-		sections, err = c.savedDesignEvidence(ctx, principal, revision, kind)
+		if p.ReviewID != nil && principal.Kind != CallerSkeptic {
+			return nil, genhighbay.MakeUnprocessable(errors.New("only the Skeptic can open an assigned review"))
+		}
+		sections, err = c.savedDesignEvidence(ctx, principal, revision, p.ReviewID, kind)
 	} else if head, ok := p.Target.AsHeadCommit(); ok {
+		if p.ReviewID != nil {
+			return nil, genhighbay.MakeUnprocessable(errors.New("an assigned review requires its exact proposal revision"))
+		}
 		commit := string(head)
 		design, readErr := c.studioRepositoryHeadSnapshot(ctx, principal, &commit)
 		if readErr != nil {
@@ -187,7 +199,7 @@ func (c *ControlPlane) ReadDesignDetail(
 // Studio review details share the browser's authoritative revision and verdict.
 func (c *ControlPlane) savedDesignEvidence(
 	ctx context.Context, principal Principal, revision *genhighbay.StudioSourceRevision,
-	kind genhighbay.DesignEvidenceKind,
+	reviewID *genhighbay.ReviewID, kind genhighbay.DesignEvidenceKind,
 ) ([]designEvidenceSection, error) {
 	switch kind {
 	case "architecture_summary", "containers", "relationships", "agent_policies", "agent_tools":
@@ -197,20 +209,24 @@ func (c *ControlPlane) savedDesignEvidence(
 		if err != nil {
 			return nil, err
 		}
-		selected, err := studioRevisionAt(&record, &revision.RequestRevision)
+		selected, err := studioReviewRevisionAt(&record, &revision.RequestRevision, reviewID)
 		if err != nil {
 			return nil, err
 		}
 		if err := c.cards.readRevisionDetail(&selected.revision); err != nil {
 			return nil, err
 		}
+		target := []string{revision.ChangeID, revision.RequestRevision, ""}
+		if reviewID != nil {
+			target = append(target, string(*reviewID))
+		}
 		return bindDesignEvidence(architectureEvidence(studioEvidenceArchitecture(
 			selected.revision.architecture, selected.revision.systemEval,
-		)), revision.ChangeID, revision.RequestRevision, ""), nil
+		)), target...), nil
 	}
 	design, err := c.studioChangeCardSnapshot(ctx, principal, &genhighbay.GetStudioSnapshotPayload{
 		ChangeID: &revision.ChangeID, RequestRevision: &revision.RequestRevision,
-	})
+	}, reviewID)
 	if err != nil {
 		return nil, err
 	}

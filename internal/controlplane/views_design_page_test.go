@@ -355,7 +355,7 @@ func TestViewsPageReadsExactContracts(t *testing.T) {
 		ChangeID: "incident", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)
-	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+	agreed, err := confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: first.ChangeID, RequestRevision: first.RequestRevision,
 		Answers: map[string]string{}, Examples: first.Examples, WaiveSkeptic: true,
 	})

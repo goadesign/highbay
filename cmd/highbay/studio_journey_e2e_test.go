@@ -248,9 +248,19 @@ func (j *wholeJourney) reviewStudioJourney(t *testing.T, revision string) {
 	state, err := project.Discover(filepath.Dir(j.state.Dir), j.dir)
 	require.NoError(t, err)
 	skeptic, _ := journeyAgentByHandle(t, state, handle)
+	assignment, err := genhighbay.DecodeSkepticAssignmentOutcome(
+		trustedSuiteCall(t, stepContext(t, journeyQuickWait), skeptic, "get_skeptic_assignment", []byte(`{}`)))
+	require.NoError(t, err)
+	review, ok := assignment.Work.AsReviewOwed()
+	require.True(t, ok, "the Skeptic owes a review for this proposal")
+	require.Equal(t, j.changeID, review.ChangeID)
+	require.Equal(t, revision, review.ReviewedRevision)
 	args, err := genhighbay.EncodeSubmitDesignReviewPayload(&genhighbay.SubmitDesignReviewPayload{
-		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
-		ChangeID: j.changeID, ReviewedRevision: revision, Findings: []*genhighbay.ReportedSkepticFinding{},
+		ChangeID:         review.ChangeID,
+		ReviewedRevision: review.ReviewedRevision,
+		ReviewID:         review.ReviewID,
+		Findings:         []*genhighbay.ReportedSkepticFinding{},
+		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 	})
 	require.NoError(t, err)
 	outcome, err := genhighbay.DecodeSkepticAssignmentOutcome(

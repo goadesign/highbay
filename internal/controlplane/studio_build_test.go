@@ -1361,7 +1361,7 @@ func confirmStudioChange(
 	})
 	require.NoError(t, err)
 
-	confirmed, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+	confirmed, err := confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        changeID,
 		RequestRevision: card.RequestRevision,
 		Answers:         map[string]string{},

@@ -83,15 +83,19 @@ type ConfirmIntentRequestBody struct {
 	// (send_team_message with a revise_answers context); the user confirms the
 	// revision that implements it.
 	Answers map[string]string `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
-	// The complete confirmed example table, including examples you edited or
-	// added; may be empty [] on Studio changes whose concrete examples live on
-	// evaluated Story flows. Keep an existing example's id when you edit it, and
-	// give an example you add a new, unique, non-blank id; ids are saved as sent.
+	// The complete example table. For a Studio change, send the saved revision's
+	// exact table, which may be empty when its examples are on Story flows. To
+	// change it, request a design change and review the revised proposal before
+	// Agreement. For other changes, include any examples you edited or added. Keep
+	// an existing example's id and give a new example a unique, non-blank id.
 	Examples []*AcceptanceExampleRequestBody `form:"examples,omitempty" json:"examples,omitempty" xml:"examples,omitempty"`
 	// When true, Agree without review waives an unstarted or still-running Skeptic
 	// pass and records skeptic_status as waived_while_running; already-landed
 	// needs_decision findings are never waived.
 	WaiveSkeptic *bool `form:"waive_skeptic,omitempty" json:"waive_skeptic,omitempty" xml:"waive_skeptic,omitempty"`
+	// Required with waive_skeptic. The current review_id shown for the proposal
+	// when the person chose Agree without review.
+	WaiveReviewID *string `form:"waive_review_id,omitempty" json:"waive_review_id,omitempty" xml:"waive_review_id,omitempty"`
 }
 
 // DeclineRevisionRequestBody is the type of the "highbay" service
@@ -527,6 +531,8 @@ type BeginMigrationChangeRequestBody struct {
 type ApproveLegacyCleanupRequestBody struct {
 	// Exact cleanup commit the owner inspected.
 	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
+	// Exact module check whose deletions the owner reviewed.
+	CheckOpID *string `form:"check_op_id,omitempty" json:"check_op_id,omitempty" xml:"check_op_id,omitempty"`
 }
 
 // StartTestRepairRequestBody is the type of the "highbay" service
@@ -541,6 +547,19 @@ type StartTestRepairRequestBody struct {
 type ApproveTestRepairRequestBody struct {
 	// Exact checked commit reviewed with its diff and test evidence.
 	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
+	// Exact candidate check the owner reviewed.
+	CheckOpID *string `form:"check_op_id,omitempty" json:"check_op_id,omitempty" xml:"check_op_id,omitempty"`
+}
+
+// RecoverRepositoryDiffRequestBody is the type of the "highbay" service
+// "recover_repository_diff" endpoint HTTP request body.
+type RecoverRepositoryDiffRequestBody struct {
+	// The owner's repair or cleanup whose checked changes need a readable patch.
+	Review *RepositoryReviewRequestBody `form:"review,omitempty" json:"review,omitempty" xml:"review,omitempty"`
+	// Exact commit displayed in the selected review.
+	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
+	// Exact repository check displayed in the selected review.
+	CheckOpID *string `form:"check_op_id,omitempty" json:"check_op_id,omitempty" xml:"check_op_id,omitempty"`
 }
 
 // DropBuildRequestBody is the type of the "highbay" service "drop_build"
@@ -652,6 +671,8 @@ type ExportAgreedDesignViewRequestBody struct {
 // SubmitDesignReviewRequestBody is the type of the "highbay" service
 // "submit_design_review" endpoint HTTP request body.
 type SubmitDesignReviewRequestBody struct {
+	// The review_id from the assignment whose proposal was inspected.
+	ReviewID *string `form:"review_id,omitempty" json:"review_id,omitempty" xml:"review_id,omitempty"`
 	// Exact request_revision inspected by the Skeptic.
 	ReviewedRevision *string `form:"reviewed_revision,omitempty" json:"reviewed_revision,omitempty" xml:"reviewed_revision,omitempty"`
 	// New findings from this review. Empty if the review found nothing to record.
@@ -2767,18 +2788,11 @@ type GetLegacyCleanupDiffResponseBody struct {
 	// to the repository root; the review's file lists and file reads name them
 	// relative to this folder.
 	ModuleDirectory string `form:"module_directory" json:"module_directory" xml:"module_directory"`
-	// Whether each file's "diff --git" line names its file exactly. exact: Highbay
-	// saved this diff in its fixed format, in which every file, a submodule
-	// included, starts with its own "diff --git a/<path> b/<path>" line naming it
-	// from the repository root, whatever the repository's diff settings. unproven:
-	// an earlier Highbay build saved this diff with the repository's diff
-	// settings, which can change the prefixes or summarize a submodule without
-	// that line, so a file line only shows the text Git wrote.
-	FileHeadings string `form:"file_headings" json:"file_headings" xml:"file_headings"`
-	// Page of the saved diff from the starting commit as UTF-8 text. Each saved
-	// byte that is not valid UTF-8 reads as U+FFFD.
+	// Page of the saved diff as UTF-8 text. Each file starts with its own diff
+	// --git heading with repository-relative paths, quoted outside printable
+	// ASCII. Invalid UTF-8 reads as U+FFFD.
 	Text string `form:"text" json:"text" xml:"text"`
-	// Cursor for the next page of the diff captured by this same check.
+	// Cursor for the next page of this exact saved rendering of the checked diff.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
 }
 
@@ -2926,18 +2940,11 @@ type GetTestRepairDiffResponseBody struct {
 	// to the repository root; the review's file lists and file reads name them
 	// relative to this folder.
 	ModuleDirectory string `form:"module_directory" json:"module_directory" xml:"module_directory"`
-	// Whether each file's "diff --git" line names its file exactly. exact: Highbay
-	// saved this diff in its fixed format, in which every file, a submodule
-	// included, starts with its own "diff --git a/<path> b/<path>" line naming it
-	// from the repository root, whatever the repository's diff settings. unproven:
-	// an earlier Highbay build saved this diff with the repository's diff
-	// settings, which can change the prefixes or summarize a submodule without
-	// that line, so a file line only shows the text Git wrote.
-	FileHeadings string `form:"file_headings" json:"file_headings" xml:"file_headings"`
-	// Page of the saved diff from the starting commit as UTF-8 text. Each saved
-	// byte that is not valid UTF-8 reads as U+FFFD.
+	// Page of the saved diff as UTF-8 text. Each file starts with its own diff
+	// --git heading with repository-relative paths, quoted outside printable
+	// ASCII. Invalid UTF-8 reads as U+FFFD.
 	Text string `form:"text" json:"text" xml:"text"`
-	// Cursor for the next page of the diff captured by this same check.
+	// Cursor for the next page of this exact saved rendering of the checked diff.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
 }
 
@@ -3787,7 +3794,8 @@ type ApproveServiceStartupResponseBody struct {
 // ReviewVerificationResponseBody is the type of the "highbay" service
 // "review_verification" endpoint HTTP response body.
 type ReviewVerificationResponseBody struct {
-	// Immutable Story evidence and the owner's current approval observation.
+	// Immutable Story evidence, independent review evidence and the owner's
+	// current approval observation.
 	Review *VerificationReviewResponseBody `form:"review" json:"review" xml:"review"`
 	// Verification run identifier; get_verification takes it.
 	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
@@ -10539,6 +10547,25 @@ type ApproveLegacyCleanupUnprocessableResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// ApproveLegacyCleanupUnavailableResponseBody is the type of the "highbay"
+// service "approve_legacy_cleanup" endpoint HTTP response body for the
+// "unavailable" error.
+type ApproveLegacyCleanupUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // ApproveLegacyCleanupForbiddenResponseBody is the type of the "highbay"
 // service "approve_legacy_cleanup" endpoint HTTP response body for the
 // "forbidden" error.
@@ -11066,6 +11093,101 @@ type ApproveTestRepairUnavailableResponseBody struct {
 // ApproveTestRepairForbiddenResponseBody is the type of the "highbay" service
 // "approve_test_repair" endpoint HTTP response body for the "forbidden" error.
 type ApproveTestRepairForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RecoverRepositoryDiffNotFoundResponseBody is the type of the "highbay"
+// service "recover_repository_diff" endpoint HTTP response body for the
+// "not_found" error.
+type RecoverRepositoryDiffNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RecoverRepositoryDiffConflictResponseBody is the type of the "highbay"
+// service "recover_repository_diff" endpoint HTTP response body for the
+// "conflict" error.
+type RecoverRepositoryDiffConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RecoverRepositoryDiffUnprocessableResponseBody is the type of the "highbay"
+// service "recover_repository_diff" endpoint HTTP response body for the
+// "unprocessable" error.
+type RecoverRepositoryDiffUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RecoverRepositoryDiffUnavailableResponseBody is the type of the "highbay"
+// service "recover_repository_diff" endpoint HTTP response body for the
+// "unavailable" error.
+type RecoverRepositoryDiffUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RecoverRepositoryDiffForbiddenResponseBody is the type of the "highbay"
+// service "recover_repository_diff" endpoint HTTP response body for the
+// "forbidden" error.
+type RecoverRepositoryDiffForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -13903,6 +14025,25 @@ type ReviewVerificationNotImplementedResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// ReviewVerificationUnavailableResponseBody is the type of the "highbay"
+// service "review_verification" endpoint HTTP response body for the
+// "unavailable" error.
+type ReviewVerificationUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // ReviewVerificationForbiddenResponseBody is the type of the "highbay" service
 // "review_verification" endpoint HTTP response body for the "forbidden" error.
 type ReviewVerificationForbiddenResponseBody struct {
@@ -15838,6 +15979,9 @@ type SkepticFindingResponseBody struct {
 type SkepticRecheckResponseBody struct {
 	// Proposal revision inspected by the Skeptic.
 	ReviewedRevision string `form:"reviewed_revision" json:"reviewed_revision" xml:"reviewed_revision"`
+	// Server-assigned review that accepted this recheck. Older saved rechecks may
+	// lack this identity.
+	ReviewID *string `form:"review_id,omitempty" json:"review_id,omitempty" xml:"review_id,omitempty"`
 	// Whether the repair addressed the defect.
 	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
 	// What the Skeptic verified or what still failed.
@@ -19078,8 +19222,8 @@ type StartedBuildResponseBody struct {
 	// The accepted report's writer statements; empty before acceptance or when
 	// none were stated. Highbay did not judge them.
 	CoverageStatements []*TestCoverageStatementResponseBody `form:"coverage_statements" json:"coverage_statements" xml:"coverage_statements"`
-	// The waiver and later review evidence for this build's agreement, when the
-	// agreement is still in force and the person waived review.
+	// The waiver and later review evidence for the Agreement this build used, even
+	// if a newer Agreement is now in force.
 	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
 	// The current target's recorded approval: none before approval, verified when
 	// the approved verification still supplies its recorded evidence, or
@@ -19158,7 +19302,8 @@ type TestWriterProgressResponseBody struct {
 	// time Highbay reached it.
 	Tests WrittenTestProgressResponseBody `form:"tests" json:"tests" xml:"tests"`
 	// True once the test writer read this assignment in full with
-	// get_test_writer_assignment.
+	// get_test_writer_assignment. Completing the owner's confirmation of stopped
+	// commands makes the assignment unread again.
 	Read bool `form:"read" json:"read" xml:"read"`
 	// Number of the test writer's latest report of this build: 0 until its first
 	// report, and one more with each report_tests_finished.
@@ -19769,6 +19914,9 @@ type VerificationReviewResponseBody struct {
 	// SHA-256 digests of the binaries this run built and exercised, keyed by
 	// binary name. Empty until a report is available.
 	BinaryDigests map[string]string `form:"binary_digests" json:"binary_digests" xml:"binary_digests"`
+	// Waived review receipts and open applicable defects for the agreements the
+	// run checked, in target order. Empty when none are recorded.
+	IndependentReviews []*AgreementIndependentReviewResponseBody `form:"independent_reviews" json:"independent_reviews" xml:"independent_reviews"`
 	// The owner's current observation for this exact report, independent of
 	// inputs_current.
 	Approval RunApprovalObservationResponseBody `form:"approval" json:"approval" xml:"approval"`
@@ -19827,6 +19975,19 @@ type TestCoverageNotRecordedResponseBody struct {
 // RunStoryNotRecordedResponseBody is used to define fields on response body
 // types.
 type RunStoryNotRecordedResponseBody struct {
+}
+
+// AgreementIndependentReviewResponseBody is used to define fields on response
+// body types.
+type AgreementIndependentReviewResponseBody struct {
+	// The change, revision and summary that the run checked.
+	Agreement *AgreedChangeSummaryResponseBody `form:"agreement" json:"agreement" xml:"agreement"`
+	// The review waived by this Agreement, including any report received after
+	// adoption.
+	ReviewAfterAgreement *EarlyAgreementReviewResponseBody `form:"review_after_agreement,omitempty" json:"review_after_agreement,omitempty" xml:"review_after_agreement,omitempty"`
+	// Open defects that apply to this Agreement and do not already appear in its
+	// waived review receipt. Each finding names the original reviewed revision.
+	FollowupDefects []*SkepticFindingResponseBody `form:"followup_defects" json:"followup_defects" xml:"followup_defects"`
 }
 
 // RunApprovalAvailableResponseBody is used to define fields on response body
@@ -20160,6 +20321,8 @@ type StudioAgreementReadinessResponseBody struct {
 	// diagnostic, missing_specification, missing_flow_or_example), and
 	// skeptic_running only when no other blocker exists.
 	Blockers []*StudioAgreementBlockerResponseBody `form:"blockers" json:"blockers" xml:"blockers"`
+	// Exact review the person can waive when state is skeptic_running.
+	ReviewID *string `form:"review_id,omitempty" json:"review_id,omitempty" xml:"review_id,omitempty"`
 }
 
 // StudioAgreementBlockerResponseBody is used to define fields on response body
@@ -20704,6 +20867,8 @@ type DecisionAnswerDestinationQueuedResponseBody struct {
 type SkepticReviewOwedResponseBody struct {
 	// Change Card identifier of the proposal to review.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// The assigned review to open and report against.
+	ReviewID string `form:"review_id" json:"review_id" xml:"review_id"`
 	// Exact request_revision to open with get_studio_snapshot and
 	// read_design_detail and then submit against.
 	ReviewedRevision string `form:"reviewed_revision" json:"reviewed_revision" xml:"reviewed_revision"`
@@ -20739,6 +20904,8 @@ type NoSavedBriefResponseBody struct {
 type SkepticRecheckOwedResponseBody struct {
 	// Change Card identifier of the proposal carrying the repairs.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// The assigned review to open and report against.
+	ReviewID string `form:"review_id" json:"review_id" xml:"review_id"`
 	// Exact request_revision carrying the repairs, inspected with
 	// get_studio_snapshot and read_design_detail and submitted against.
 	ReviewedRevision string `form:"reviewed_revision" json:"reviewed_revision" xml:"reviewed_revision"`
@@ -20762,6 +20929,9 @@ type SkepticRecheckOwedResponseBody struct {
 type SkepticEarlyAgreementOwedResponseBody struct {
 	// Change Card identifier of the agreed design.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// The waived review to open and report against, even when another occurrence
+	// has the same proposal_revision.
+	ReviewID string `form:"review_id" json:"review_id" xml:"review_id"`
 	// Exact request_revision of the waived proposal to open with
 	// get_studio_snapshot and read_design_detail.
 	ProposalRevision string `form:"proposal_revision" json:"proposal_revision" xml:"proposal_revision"`
@@ -34357,6 +34527,158 @@ func (u *RepositoryFindingFilesResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// RepositoryReviewRequestBody holds exactly one of its branch values.
+type RepositoryReviewRequestBody struct {
+	kind    RepositoryReviewRequestBodyKind
+	repair  string
+	cleanup string
+}
+
+// RepositoryReviewRequestBodyKind records which RepositoryReviewRequestBody branch is selected.
+type RepositoryReviewRequestBodyKind string
+
+const (
+	// RepositoryReviewRequestBodyKindRepair identifies the repair branch.
+	RepositoryReviewRequestBodyKindRepair RepositoryReviewRequestBodyKind = "repair"
+	// RepositoryReviewRequestBodyKindCleanup identifies the cleanup branch.
+	RepositoryReviewRequestBodyKindCleanup RepositoryReviewRequestBodyKind = "cleanup"
+)
+
+// Kind returns the selected branch.
+func (u RepositoryReviewRequestBody) Kind() RepositoryReviewRequestBodyKind {
+	return u.kind
+}
+
+// NewRepositoryReviewRequestBodyRepair constructs RepositoryReviewRequestBody with the repair branch set.
+func NewRepositoryReviewRequestBodyRepair(v string) RepositoryReviewRequestBody {
+	return RepositoryReviewRequestBody{
+		kind:   RepositoryReviewRequestBodyKindRepair,
+		repair: v,
+	}
+}
+
+// AsRepair returns the value when the repair branch is selected.
+func (u RepositoryReviewRequestBody) AsRepair() (_ string, ok bool) {
+	if u.kind != RepositoryReviewRequestBodyKindRepair {
+		return
+	}
+	return u.repair, true
+}
+
+// SetRepair selects the repair branch and stores v.
+func (u *RepositoryReviewRequestBody) SetRepair(v string) {
+	*u = RepositoryReviewRequestBody{
+		kind:   RepositoryReviewRequestBodyKindRepair,
+		repair: v,
+	}
+}
+
+// NewRepositoryReviewRequestBodyCleanup constructs RepositoryReviewRequestBody with the cleanup branch set.
+func NewRepositoryReviewRequestBodyCleanup(v string) RepositoryReviewRequestBody {
+	return RepositoryReviewRequestBody{
+		kind:    RepositoryReviewRequestBodyKindCleanup,
+		cleanup: v,
+	}
+}
+
+// AsCleanup returns the value when the cleanup branch is selected.
+func (u RepositoryReviewRequestBody) AsCleanup() (_ string, ok bool) {
+	if u.kind != RepositoryReviewRequestBodyKindCleanup {
+		return
+	}
+	return u.cleanup, true
+}
+
+// SetCleanup selects the cleanup branch and stores v.
+func (u *RepositoryReviewRequestBody) SetCleanup(v string) {
+	*u = RepositoryReviewRequestBody{
+		kind:    RepositoryReviewRequestBodyKindCleanup,
+		cleanup: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepositoryReviewRequestBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepositoryReviewRequestBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepositoryReviewRequestBodyKindRepair),
+			string(RepositoryReviewRequestBodyKindCleanup),
+		})
+	case RepositoryReviewRequestBodyKindRepair:
+		return u.repair, nil
+	case RepositoryReviewRequestBodyKindCleanup:
+		return u.cleanup, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepositoryReviewRequestBodyKindRepair),
+			string(RepositoryReviewRequestBodyKindCleanup),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepositoryReviewRequestBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepositoryReviewRequestBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepositoryReviewRequestBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepositoryReviewRequestBodyKindRepair):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRepair(v)
+	case string(RepositoryReviewRequestBodyKindCleanup):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCleanup(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepositoryReviewRequestBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepositoryReviewRequestBodyKindRepair),
+			string(RepositoryReviewRequestBodyKindCleanup),
+		})
+	}
+	return nil
+}
+
 // RolePermissionResponseBody holds exactly one of its branch values.
 type RolePermissionResponseBody struct {
 	kind           RolePermissionResponseBodyKind
@@ -44075,7 +44397,6 @@ func NewGetLegacyCleanupDiffResponseBody(res *highbay.RepairDiffPage) *GetLegacy
 		CandidateCommit: string(res.CandidateCommit),
 		CheckOpID:       res.CheckOpID,
 		ModuleDirectory: res.ModuleDirectory,
-		FileHeadings:    res.FileHeadings,
 		Text:            res.Text,
 		NextCursor:      res.NextCursor,
 	}
@@ -44337,7 +44658,6 @@ func NewGetTestRepairDiffResponseBody(res *highbay.RepairDiffPage) *GetTestRepai
 		CandidateCommit: string(res.CandidateCommit),
 		CheckOpID:       res.CheckOpID,
 		ModuleDirectory: res.ModuleDirectory,
-		FileHeadings:    res.FileHeadings,
 		Text:            res.Text,
 		NextCursor:      res.NextCursor,
 	}
@@ -52986,6 +53306,21 @@ func NewApproveLegacyCleanupUnprocessableResponseBody(res *goa.ServiceError) *Ap
 	return body
 }
 
+// NewApproveLegacyCleanupUnavailableResponseBody builds the HTTP response body
+// from the result of the "approve_legacy_cleanup" endpoint of the "highbay"
+// service.
+func NewApproveLegacyCleanupUnavailableResponseBody(res *goa.ServiceError) *ApproveLegacyCleanupUnavailableResponseBody {
+	body := &ApproveLegacyCleanupUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewApproveLegacyCleanupForbiddenResponseBody builds the HTTP response body
 // from the result of the "approve_legacy_cleanup" endpoint of the "highbay"
 // service.
@@ -53401,6 +53736,81 @@ func NewApproveTestRepairUnavailableResponseBody(res *goa.ServiceError) *Approve
 // the result of the "approve_test_repair" endpoint of the "highbay" service.
 func NewApproveTestRepairForbiddenResponseBody(res *goa.ServiceError) *ApproveTestRepairForbiddenResponseBody {
 	body := &ApproveTestRepairForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRecoverRepositoryDiffNotFoundResponseBody builds the HTTP response body
+// from the result of the "recover_repository_diff" endpoint of the "highbay"
+// service.
+func NewRecoverRepositoryDiffNotFoundResponseBody(res *goa.ServiceError) *RecoverRepositoryDiffNotFoundResponseBody {
+	body := &RecoverRepositoryDiffNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRecoverRepositoryDiffConflictResponseBody builds the HTTP response body
+// from the result of the "recover_repository_diff" endpoint of the "highbay"
+// service.
+func NewRecoverRepositoryDiffConflictResponseBody(res *goa.ServiceError) *RecoverRepositoryDiffConflictResponseBody {
+	body := &RecoverRepositoryDiffConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRecoverRepositoryDiffUnprocessableResponseBody builds the HTTP response
+// body from the result of the "recover_repository_diff" endpoint of the
+// "highbay" service.
+func NewRecoverRepositoryDiffUnprocessableResponseBody(res *goa.ServiceError) *RecoverRepositoryDiffUnprocessableResponseBody {
+	body := &RecoverRepositoryDiffUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRecoverRepositoryDiffUnavailableResponseBody builds the HTTP response
+// body from the result of the "recover_repository_diff" endpoint of the
+// "highbay" service.
+func NewRecoverRepositoryDiffUnavailableResponseBody(res *goa.ServiceError) *RecoverRepositoryDiffUnavailableResponseBody {
+	body := &RecoverRepositoryDiffUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRecoverRepositoryDiffForbiddenResponseBody builds the HTTP response body
+// from the result of the "recover_repository_diff" endpoint of the "highbay"
+// service.
+func NewRecoverRepositoryDiffForbiddenResponseBody(res *goa.ServiceError) *RecoverRepositoryDiffForbiddenResponseBody {
+	body := &RecoverRepositoryDiffForbiddenResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -55681,6 +56091,21 @@ func NewReviewVerificationNotImplementedResponseBody(res *goa.ServiceError) *Rev
 	return body
 }
 
+// NewReviewVerificationUnavailableResponseBody builds the HTTP response body
+// from the result of the "review_verification" endpoint of the "highbay"
+// service.
+func NewReviewVerificationUnavailableResponseBody(res *goa.ServiceError) *ReviewVerificationUnavailableResponseBody {
+	body := &ReviewVerificationUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewReviewVerificationForbiddenResponseBody builds the HTTP response body
 // from the result of the "review_verification" endpoint of the "highbay"
 // service.
@@ -57075,6 +57500,10 @@ func NewConfirmIntentPayload(body *ConfirmIntentRequestBody) *highbay.ConfirmInt
 	if body.WaiveSkeptic != nil {
 		v.WaiveSkeptic = *body.WaiveSkeptic
 	}
+	if body.WaiveReviewID != nil {
+		waiveReviewID := highbay.ReviewID(*body.WaiveReviewID)
+		v.WaiveReviewID = &waiveReviewID
+	}
 	v.Answers = make(map[string]string, len(body.Answers))
 	for key, val := range body.Answers {
 		tk := key
@@ -58090,6 +58519,7 @@ func NewStartLegacyCleanupPayload(featureChangeID string) *highbay.StartLegacyCl
 func NewApproveLegacyCleanupPayload(body *ApproveLegacyCleanupRequestBody, cleanupID string) *highbay.ApproveLegacyCleanupPayload {
 	v := &highbay.ApproveLegacyCleanupPayload{
 		CandidateCommit: highbay.RepositoryCommit(*body.CandidateCommit),
+		CheckOpID:       *body.CheckOpID,
 	}
 	v.CleanupID = highbay.LegacyCleanupID(cleanupID)
 
@@ -58141,8 +58571,36 @@ func NewStartTestRepairPayload(body *StartTestRepairRequestBody) *highbay.StartT
 func NewApproveTestRepairPayload(body *ApproveTestRepairRequestBody, repairID string) *highbay.ApproveTestRepairPayload {
 	v := &highbay.ApproveTestRepairPayload{
 		CandidateCommit: highbay.RepositoryCommit(*body.CandidateCommit),
+		CheckOpID:       *body.CheckOpID,
 	}
 	v.RepairID = highbay.TestRepairID(repairID)
+
+	return v
+}
+
+// NewRecoverRepositoryDiffPayload builds a highbay service
+// recover_repository_diff endpoint payload.
+func NewRecoverRepositoryDiffPayload(body *RecoverRepositoryDiffRequestBody) *highbay.RecoverRepositoryDiffPayload {
+	v := &highbay.RecoverRepositoryDiffPayload{
+		CandidateCommit: highbay.RepositoryCommit(*body.CandidateCommit),
+		CheckOpID:       *body.CheckOpID,
+	}
+	switch string(body.Review.Kind()) {
+	case "repair":
+		actual, _ := body.Review.AsRepair()
+		obj := highbay.TestRepairID(actual)
+
+		u := v.Review
+		u.SetRepair((highbay.TestRepairID)(obj))
+		v.Review = u
+	case "cleanup":
+		actual, _ := body.Review.AsCleanup()
+		obj := highbay.LegacyCleanupID(actual)
+
+		u := v.Review
+		u.SetCleanup((highbay.LegacyCleanupID)(obj))
+		v.Review = u
+	}
 
 	return v
 }
@@ -58609,6 +59067,7 @@ func NewExportAgreedDesignViewPayload(body *ExportAgreedDesignViewRequestBody) *
 // endpoint payload.
 func NewSubmitDesignReviewPayload(body *SubmitDesignReviewRequestBody, changeID string) *highbay.SubmitDesignReviewPayload {
 	v := &highbay.SubmitDesignReviewPayload{
+		ReviewID:         highbay.ReviewID(*body.ReviewID),
 		ReviewedRevision: *body.ReviewedRevision,
 	}
 	v.Findings = make([]*highbay.ReportedSkepticFinding, len(body.Findings))
@@ -58862,6 +59321,9 @@ func ValidateConfirmIntentRequestBody(body *ConfirmIntentRequestBody) (err error
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	if body.WaiveReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.waive_review_id", *body.WaiveReviewID, "^review_[a-z2-7]{26}$"))
 	}
 	return
 }
@@ -59809,8 +60271,14 @@ func ValidateApproveLegacyCleanupRequestBody(body *ApproveLegacyCleanupRequestBo
 	if body.CandidateCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
 	}
+	if body.CheckOpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check_op_id", "body"))
+	}
 	if body.CandidateCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.CheckOpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.check_op_id", *body.CheckOpID, "^[0-9a-f]{32}$"))
 	}
 	return
 }
@@ -59833,8 +60301,51 @@ func ValidateApproveTestRepairRequestBody(body *ApproveTestRepairRequestBody) (e
 	if body.CandidateCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
 	}
+	if body.CheckOpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check_op_id", "body"))
+	}
 	if body.CandidateCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.CheckOpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.check_op_id", *body.CheckOpID, "^[0-9a-f]{32}$"))
+	}
+	return
+}
+
+// ValidateRecoverRepositoryDiffRequestBody runs the validations defined on
+// RecoverRepositoryDiffRequestBody
+func ValidateRecoverRepositoryDiffRequestBody(body *RecoverRepositoryDiffRequestBody) (err error) {
+	if body.Review == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review", "body"))
+	}
+	if body.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if body.CheckOpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check_op_id", "body"))
+	}
+	if body.Review != nil {
+
+		if err2 := body.Review.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Review.Kind()) {
+			case "repair":
+				actual, _ := body.Review.AsRepair()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.review.value", actual, "^[0-9a-f]{32}$"))
+			case "cleanup":
+				actual, _ := body.Review.AsCleanup()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.review.value", actual, "^[0-9a-f]{32}$"))
+			}
+		}
+
+	}
+	if body.CandidateCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.CheckOpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.check_op_id", *body.CheckOpID, "^[0-9a-f]{32}$"))
 	}
 	return
 }
@@ -60134,6 +60645,9 @@ func ValidateExportAgreedDesignViewRequestBody(body *ExportAgreedDesignViewReque
 // ValidateSubmitDesignReviewRequestBody runs the validations defined on
 // SubmitDesignReviewRequestBody
 func ValidateSubmitDesignReviewRequestBody(body *SubmitDesignReviewRequestBody) (err error) {
+	if body.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", "body"))
+	}
 	if body.ReviewedRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
 	}
@@ -60142,6 +60656,9 @@ func ValidateSubmitDesignReviewRequestBody(body *SubmitDesignReviewRequestBody) 
 	}
 	if body.Rechecks == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
+	}
+	if body.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", *body.ReviewID, "^review_[a-z2-7]{26}$"))
 	}
 	if body.ReviewedRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.reviewed_revision", *body.ReviewedRevision, "^[0-9a-f]{64}$"))

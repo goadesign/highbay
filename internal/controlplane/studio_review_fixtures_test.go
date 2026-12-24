@@ -1,0 +1,61 @@
+// This file supplies saved review IDs to fixtures that exercise other Studio behavior.
+package controlplane
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+// fixtureReviewID reads the server-issued identity of the desired occurrence.
+func fixtureReviewID(t *testing.T, cp *ControlPlane, changeID, revision string) genhighbay.ReviewID {
+	t.Helper()
+	cp.mu.RLock()
+	record, found, err := cp.cards.loadWorkflow(changeID)
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	if !found {
+		return "review_aaaaaaaaaaaaaaaaaaaaaaaaaa"
+	}
+	latest := record.latest()
+	if latest.card.Status == StatusNeedsConfirmation && latest.card.RequestRevision == revision {
+		return genhighbay.ReviewID(latest.skepticPass.ReviewID)
+	}
+	if waived := record.earlyAgreementReview; waived.ProposalRevision == revision {
+		return genhighbay.ReviewID(waived.ReviewID)
+	}
+	for _, waived := range record.waivedReviewHistory {
+		if waived.ProposalRevision == revision {
+			return genhighbay.ReviewID(waived.ReviewID)
+		}
+	}
+	if past := record.designHistory[revision].Revision; past != nil && past.SkepticPass.ReviewID != "" {
+		return genhighbay.ReviewID(past.SkepticPass.ReviewID)
+	}
+	return genhighbay.ReviewID(latest.skepticPass.ReviewID)
+}
+
+// submitDesignReviewFixture binds the report once so a retry keeps its identity.
+func submitDesignReviewFixture(
+	t *testing.T, cp *ControlPlane, ctx context.Context, payload *genhighbay.SubmitDesignReviewPayload,
+) (*genhighbay.SkepticAssignmentOutcome, error) {
+	t.Helper()
+	if payload.ReviewID == "" {
+		payload.ReviewID = fixtureReviewID(t, cp, payload.ChangeID, payload.ReviewedRevision)
+	}
+	return cp.SubmitDesignReview(ctx, payload)
+}
+
+// confirmStudioFixture submits the exact waiver when an unrelated fixture uses it.
+func confirmStudioFixture(
+	t *testing.T, cp *ControlPlane, ctx context.Context, payload *genhighbay.ConfirmIntentPayload,
+) (*genhighbay.ChangeCard, error) {
+	t.Helper()
+	if payload.WaiveSkeptic && payload.WaiveReviewID == nil {
+		payload.WaiveReviewID = new(fixtureReviewID(t, cp, payload.ChangeID, payload.RequestRevision))
+	}
+	return cp.ConfirmIntent(ctx, payload)
+}

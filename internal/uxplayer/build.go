@@ -119,6 +119,14 @@ func (ws *workspace) reviewProposal(ctx context.Context, changeID, revision stri
 	if err := ws.setTerminalStatus(handle, "working"); err != nil {
 		return err
 	}
+	assignment, err := invoke[genhighbay.SkepticAssignmentOutcome](ctx, api.GetSkepticAssignment(), nil)
+	if err != nil {
+		return err
+	}
+	review, owed := assignment.Work.AsReviewOwed()
+	if !owed || review.ChangeID != changeID || review.ReviewedRevision != revision {
+		return errors.New("the Skeptic did not receive a review of the proposed revision")
+	}
 	snapshot, err := invoke[genhighbay.StudioSnapshot](ctx, api.GetStudioSnapshot(),
 		&genhighbay.GetStudioSnapshotPayload{
 			ChangeID: &changeID, RequestRevision: &revision,
@@ -155,7 +163,7 @@ func (ws *workspace) reviewProposal(ctx context.Context, changeID, revision stri
 		}
 	}
 	if _, err := api.SubmitDesignReview()(ctx, &genhighbay.SubmitDesignReviewPayload{
-		ChangeID: changeID, ReviewedRevision: revision,
+		ChangeID: changeID, ReviewedRevision: revision, ReviewID: review.ReviewID,
 		Findings: findings, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}); err != nil {
 		return err

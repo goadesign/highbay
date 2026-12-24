@@ -90,7 +90,7 @@ func assignmentNotice(owed controlplane.AssignmentGeneration) string {
 				"Use record_dissent_response to explain why you kept the design after a dissent."
 		}
 	case "skeptic":
-		return "Highbay: design review is waiting. Call get_skeptic_assignment: it names the exact change and revision you owe, the defect repairs to verdict when the work is a recheck, and, for a recheck, the earlier revision in based_on. Use submit_design_review on that exact reviewed_revision. " + skepticReviewChannelUpdate + "When no reviews remain, wait for the next assignment in Project channel. Highbay does not read replies to this assignment notice."
+		return "Highbay: design review is waiting. Call get_skeptic_assignment: it names the exact change and revision you owe, the defect repairs to verdict when the work is a recheck, and, for a recheck, the earlier revision in based_on. Use submit_design_review with that review_id and exact reviewed_revision. " + skepticReviewChannelUpdate + "When no reviews remain, wait for the next assignment in Project channel. Highbay does not read replies to this assignment notice."
 	case "builder":
 		switch owed.NoticeKind {
 		case controlplane.NoticeBuilderBuildEnded:

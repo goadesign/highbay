@@ -110,6 +110,7 @@ type Server struct {
 	CheckLegacyCleanup            http.Handler
 	StartTestRepair               http.Handler
 	ApproveTestRepair             http.Handler
+	RecoverRepositoryDiff         http.Handler
 	DiscardTestRepair             http.Handler
 	GetTestRepairDiff             http.Handler
 	GetTestRepairFile             http.Handler
@@ -290,6 +291,7 @@ func New(
 			{"CheckLegacyCleanup", "POST", "/workspace/adoption/cleanup-assignment/check"},
 			{"StartTestRepair", "POST", "/workspace/adoption/repairs"},
 			{"ApproveTestRepair", "POST", "/workspace/adoption/repairs/{repair_id}/approve"},
+			{"RecoverRepositoryDiff", "POST", "/workspace/adoption/review-diff/recover"},
 			{"DiscardTestRepair", "POST", "/workspace/adoption/repairs/{repair_id}/discard"},
 			{"GetTestRepairDiff", "GET", "/workspace/adoption/repairs/{repair_id}/diff"},
 			{"GetTestRepairFile", "GET", "/workspace/adoption/repairs/{repair_id}/file"},
@@ -437,6 +439,7 @@ func New(
 		CheckLegacyCleanup:            NewCheckLegacyCleanupHandler(e.CheckLegacyCleanup, mux, decoder, encoder, errhandler, formatter),
 		StartTestRepair:               NewStartTestRepairHandler(e.StartTestRepair, mux, decoder, encoder, errhandler, formatter),
 		ApproveTestRepair:             NewApproveTestRepairHandler(e.ApproveTestRepair, mux, decoder, encoder, errhandler, formatter),
+		RecoverRepositoryDiff:         NewRecoverRepositoryDiffHandler(e.RecoverRepositoryDiff, mux, decoder, encoder, errhandler, formatter),
 		DiscardTestRepair:             NewDiscardTestRepairHandler(e.DiscardTestRepair, mux, decoder, encoder, errhandler, formatter),
 		GetTestRepairDiff:             NewGetTestRepairDiffHandler(e.GetTestRepairDiff, mux, decoder, encoder, errhandler, formatter),
 		GetTestRepairFile:             NewGetTestRepairFileHandler(e.GetTestRepairFile, mux, decoder, encoder, errhandler, formatter),
@@ -591,6 +594,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.CheckLegacyCleanup = m(s.CheckLegacyCleanup)
 	s.StartTestRepair = m(s.StartTestRepair)
 	s.ApproveTestRepair = m(s.ApproveTestRepair)
+	s.RecoverRepositoryDiff = m(s.RecoverRepositoryDiff)
 	s.DiscardTestRepair = m(s.DiscardTestRepair)
 	s.GetTestRepairDiff = m(s.GetTestRepairDiff)
 	s.GetTestRepairFile = m(s.GetTestRepairFile)
@@ -744,6 +748,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountCheckLegacyCleanupHandler(mux, h.CheckLegacyCleanup)
 	MountStartTestRepairHandler(mux, h.StartTestRepair)
 	MountApproveTestRepairHandler(mux, h.ApproveTestRepair)
+	MountRecoverRepositoryDiffHandler(mux, h.RecoverRepositoryDiff)
 	MountDiscardTestRepairHandler(mux, h.DiscardTestRepair)
 	MountGetTestRepairDiffHandler(mux, h.GetTestRepairDiff)
 	MountGetTestRepairFileHandler(mux, h.GetTestRepairFile)
@@ -5510,6 +5515,59 @@ func NewApproveTestRepairHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "approve_test_repair")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountRecoverRepositoryDiffHandler configures the mux to serve the "highbay"
+// service "recover_repository_diff" endpoint.
+func MountRecoverRepositoryDiffHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/adoption/review-diff/recover", f)
+}
+
+// NewRecoverRepositoryDiffHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "recover_repository_diff" endpoint.
+func NewRecoverRepositoryDiffHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeRecoverRepositoryDiffRequest(mux, decoder)
+		encodeResponse = EncodeRecoverRepositoryDiffResponse(encoder)
+		encodeError    = EncodeRecoverRepositoryDiffError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "recover_repository_diff")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

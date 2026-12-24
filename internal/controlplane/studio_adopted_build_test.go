@@ -438,7 +438,7 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	_, err = cp.SubmitDesignReview(asCaller(studioOwner, CallerSkeptic), &genhighbay.SubmitDesignReviewPayload{
+	_, err = submitDesignReviewFixture(t, cp, asCaller(studioOwner, CallerSkeptic), &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: proposed.ChangeID, ReviewedRevision: proposed.RequestRevision,
 		Findings: []*genhighbay.ReportedSkepticFinding{},
 		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
@@ -562,7 +562,7 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 		assert.NotContains(t, unresolved.ServiceLocations, "alpha")
 		diagnostics := studioPersonDiagnostics(unresolved.Diagnostics, nil, unfinishedFlowKeysOf(&unresolved))
 		readiness := computeAgreementFromWorkflow(storedRevision{}, flowWorkflowOf(&unresolved),
-			revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, diagnostics, "", nil)
+			revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, diagnostics, nil)
 		assert.Equal(t, "blocked", readiness.State)
 		require.NotEmpty(t, readiness.Blockers)
 		assert.Equal(t, "diagnostic", readiness.Blockers[0].Kind)
@@ -587,7 +587,7 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, second, resolved.ServiceLocations["alpha"].Command)
 		readiness = computeAgreementFromWorkflow(storedRevision{}, flowWorkflowOf(resolved),
-			revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, resolved.Diagnostics, "", nil)
+			revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, resolved.Diagnostics, nil)
 		assert.Equal(t, "ready", readiness.State)
 	})
 	t.Run("Architect names an implementation imported alongside the contract", func(t *testing.T) {
@@ -800,7 +800,7 @@ func TestBuildAdoptedProjectAddsNewService(t *testing.T) {
 	assert.Equal(t, []*genhighbay.ServicePlacement{{
 		ServiceKey: "gamma", ImplementationDir: implementation, CommandDir: new(command), Code: "new",
 	}}, proposal.NewServiceCode)
-	card, err = cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+	card, err = confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 		Answers: map[string]string{}, Examples: card.Examples, WaiveSkeptic: true,
 	})
@@ -901,7 +901,7 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 			assert.NotContains(t, unresolved.ServiceLocations, "beta")
 			diagnostics := studioPersonDiagnostics(unresolved.Diagnostics, nil, unfinishedFlowKeysOf(&unresolved))
 			readiness := computeAgreementFromWorkflow(storedRevision{}, flowWorkflowOf(&unresolved),
-				revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, diagnostics, "", nil)
+				revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, diagnostics, nil)
 			assert.Equal(t, "blocked", readiness.State)
 			require.NotEmpty(t, readiness.Blockers)
 			assert.Equal(t, "diagnostic", readiness.Blockers[0].Kind)

@@ -344,7 +344,10 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	assert.Nil(t, candidateWithoutRun.StoryRunID)
 	assert.Equal(t, "interrupted", candidateWithoutRun.StoryState)
 
-	approval := &genhighbay.ApproveLegacyCleanupPayload{CleanupID: started.CleanupID, CandidateCommit: checked.Candidate.Commit}
+	approval := &genhighbay.ApproveLegacyCleanupPayload{
+		CleanupID: started.CleanupID, CandidateCommit: checked.Candidate.Commit,
+		CheckOpID: checked.Candidate.ModuleCheck.OpID,
+	}
 	_, err = cp.ApproveLegacyCleanup(user, approval)
 	require.ErrorContains(t, err, "passing Go module tests and migration Story verification")
 
@@ -389,6 +392,26 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	require.ErrorIs(t, err, errMigrationCheckoutMoved)
 	adoptionTestGit(t, repo, "switch", "main")
 
+	// Missing patch evidence blocks approval even after the exact Go and
+	// Story runs pass. The owner can restore it without replacing either run.
+	recovery := &genhighbay.RecoverRepositoryDiffPayload{
+		Review:          genhighbay.NewRepositoryReviewCleanup(started.CleanupID),
+		CandidateCommit: approval.CandidateCommit, CheckOpID: approval.CheckOpID,
+	}
+	patchName := filepath.Join(cp.checkWorkDir, approval.CheckOpID, repositoryDiffFile)
+	require.NoError(t, os.Remove(patchName))
+	_, err = cp.ApproveLegacyCleanup(user, approval)
+	assertServiceError(t, err, "unavailable")
+	require.NoError(t, cp.RecoverRepositoryDiff(user, recovery))
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	restored := workspace.Migration.Cleanup
+	assert.True(t, restored.DiffAvailable)
+	assert.Equal(t, approval.CheckOpID, restored.Candidate.ModuleCheck.OpID)
+	assert.Equal(t, &runID, restored.Candidate.StoryRunID)
+	_, ready := restored.Approval.AsAvailable()
+	assert.True(t, ready)
+
 	// A saved review can list a separate module's file the commit never deleted.
 	// The approval control and the action refuse it the same way, and the
 	// candidate and its diff stay until the owner discards the cleanup.
@@ -415,7 +438,6 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, checked.Candidate.ModuleCheck.OpID, diff.CheckOpID)
 	assert.Equal(t, ".", diff.ModuleDirectory, "a module at the repository root is named by a dot")
-	assert.Equal(t, "exact", diff.FileHeadings)
 	// The page names a saved module folder exactly as Git does.
 	cp.mu.Lock()
 	rootDirectory := saved.Delivery.Migration.Target.Directory

@@ -137,7 +137,7 @@ func TestConfirmIntentRecordsAppliedFinalizedCommitment(t *testing.T) {
 	assert.Equal(t, decisionStatusDraft, appliedAnswer.Status)
 	assert.Nil(t, appliedAnswer.Commitment, "refresh never writes the finalized commitment")
 	second := revise(applied, "3", "The draft deletes expired invitations at once.", secondPromise, nil)
-	confirmed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+	confirmed, err := confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: second.ChangeID, RequestRevision: second.RequestRevision,
 		Answers: second.Answers, Examples: second.Examples, WaiveSkeptic: true,
 	})

@@ -185,7 +185,7 @@ expect(unfinishedBox.value === "", "a shared title and example key opened the ot
 page.type(unfinishedBox, unfinishedWords);
 const showExcluded = () => page.$('.proposal-agreement-coverage button[aria-expanded]');
 expect(showExcluded()?.textContent === "2 unfinished flows", "agreement did not summarize the changed unfinished flows");
-const early = page.$$('main button').find((button) => button.textContent === "Agree while the Skeptic reviews");
+const early = page.$$('main button').find((button) => button.textContent === "Agree without review");
 early.click();
 const modal = await until(() => page.$('#workspace-agree-early[open]'), "the early agreement dialog did not open");
 const modalFlows = modal.querySelector('.proposal-agreement-coverage button[aria-expanded]');

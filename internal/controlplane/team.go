@@ -661,9 +661,14 @@ func (c *ControlPlane) prepareAgentModels(
 // startTeamSupervisor binds the assignment reader synchronously before New
 // returns (and before the server listens) and admits the one lifetime worker
 // only after all stores and fields are ready.
-func (c *ControlPlane) startTeamSupervisor() {
+func (c *ControlPlane) startTeamSupervisor(resumeReview bool) {
 	c.team.Service.BindAssignments(c.assignmentGenerations)
-	c.teamWorker.Go(c.superviseTeam)
+	c.teamWorker.Go(func() {
+		if resumeReview {
+			c.resumeSkepticReview()
+		}
+		c.superviseTeam()
+	})
 }
 
 // superviseTeam prevents an unexpected dependency return from ending the server or spinning.
@@ -740,18 +745,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				// Keep design work separate from any build that ends below.
 				studioWork = append(studioWork, designWork)
 			}
-			if rec.proposed == nil && rec.card.Status != StatusNeedsConfirmation {
-				studioWork, loadErr = appendSkepticFollowupNotices(studioWork, rec.card.ChangeID, rec.earlyAgreementReview.Findings)
-				if loadErr != nil {
-					break
-				}
-				continue
-			}
-			latest := rec.latest()
-			switch latest.skepticStatus {
-			case skepticStatusReviewed, skepticStatusSameModelFamily, skepticStatusWaivedWhileRunning:
-				studioWork, loadErr = appendSkepticFollowupNotices(studioWork, rec.card.ChangeID, latest.skepticFindings)
-			}
+			studioWork, loadErr = appendSkepticFollowupNotices(studioWork, rec.card.ChangeID, rec.skepticFollowupFindings())
 			if loadErr != nil {
 				break
 			}
@@ -776,7 +770,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		// work read uses, so the wake-up and the read cannot disagree.
 		if loadErr == nil {
 			for _, item := range deriveSkepticOwed(ownerCards) {
-				studioWork, loadErr = appendSkepticAssignment(studioWork, item.changeID, item.draftSeq)
+				studioWork, loadErr = appendSkepticAssignment(studioWork, item.changeID, item.reviewID)
 				if loadErr != nil {
 					break
 				}

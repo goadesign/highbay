@@ -137,7 +137,7 @@ func TestViewsPageKeepsProposalOpenDuringRepair(t *testing.T) {
 		assert.NoError(t, err)
 	})
 	ps.act("file-defect", func() {
-		_, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+		_, err := submitDesignReviewFixture(t, cp, skeptic, &genhighbay.SubmitDesignReviewPayload{
 			ChangeID: card.ChangeID, ReviewedRevision: card.RequestRevision,
 			Findings: []*genhighbay.ReportedSkepticFinding{{
 				TargetKey: "commander", Kind: "defect", Title: "Expired approval can trigger rollback",
@@ -765,7 +765,10 @@ func TestViewsPageAgreesEarlyWithBuildChoices(t *testing.T) {
 	})
 	require.NoError(t, err)
 	ps := startPageServer(t, cp)
-	runPageScript(t, ps, map[string]any{"change": change.ChangeID, "revision": change.RequestRevision}, `
+	runPageScript(t, ps, map[string]any{
+		"change": change.ChangeID, "revision": change.RequestRevision,
+		"review": fixtureReviewID(t, cp, change.ChangeID, change.RequestRevision),
+	}, `
 const page = await openPage(origin, { link: input.link });
 const tray = await until(() => page.$('#highbay-needs-you-toggle'), "the proposal did not reach Needs you");
 tray.click();
@@ -784,14 +787,14 @@ await until(() => page.win.location.search.includes("view=document") && page.$("
 page.win.history.back();
 await until(() => designDoc() && page.win.document.activeElement === designDoc(),
   "Back did not restore focus to the Design doc link on the decision");
-const early = await until(() => page.$$("main button").find((button) => button.textContent === "Agree while the Skeptic reviews"),
+const early = await until(() => page.$$("main button").find((button) => button.textContent === "Agree without review"),
   "the proposal did not offer early agreement");
 early.click();
 const dialog = () => page.$('#workspace-agree-early[open]');
 const wait = await until(() => dialog()?.querySelector('.highbay-modal-footer [data-primary-action="true"]'),
   "the early agreement confirmation did not open");
-expect(dialog().textContent.includes("Start the build before the Skeptic finishes?"), "the confirmation did not name the Skeptic and the build");
-expect(wait.textContent === "Wait for the Skeptic", "the default action did not wait for the Skeptic");
+expect(dialog().textContent.includes("Start the build without a completed review?"), "the confirmation did not name the review and the build");
+expect(wait.textContent === "Back to proposal", "the default action did not return to the design");
 wait.click();
 await until(() => !dialog(), "waiting left the dialog open");
 expect(page.sent("POST", "/changes/confirm").length === 0, "waiting agreed to the design");
@@ -825,7 +828,8 @@ await control(origin, "reply", {
 });
 agree().click();
 const write = await until(() => page.sent("POST", "/changes/confirm")[0], "agreement did not send");
-expect(write.body.request_revision === input.revision && write.body.waive_skeptic, "agreement did not name the displayed proposal and waiver");
+expect(write.body.request_revision === input.revision && write.body.waive_skeptic && write.body.waive_review_id === input.review,
+  "agreement did not name the displayed proposal and exact review waiver");
 expect(write.body.build_choices === undefined, "agreement sent worker settings before starting a build");
 await until(() => write.status === 200, "the server did not save the early agreement");
 const confirmed = JSON.parse(write.answer);

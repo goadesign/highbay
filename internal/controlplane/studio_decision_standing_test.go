@@ -88,7 +88,7 @@ func TestViewsPageKeepsAnAgreedPredecessorChoice(t *testing.T) {
 	assert.Contains(t, decisionBlockerKeys(waiting.Agreement), decision.Key)
 	assertNoDuplicateDecisionRequest(t, cp, second.ChangeID, decision.Key)
 
-	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+	agreed, err := confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: first.ChangeID, RequestRevision: first.RequestRevision, Answers: map[string]string{},
 		Examples: first.Examples, WaiveSkeptic: true,
 	})
@@ -444,7 +444,7 @@ func checkRestoredProposalDecision(t *testing.T, choseShorter, unrelatedEdit, ne
 		require.NoError(t, err)
 	}
 	agree := func(card *genhighbay.ChangeCard) (*genhighbay.ChangeCard, error) {
-		return cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		return confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
 			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Answers: card.Answers,
 			Examples: card.Examples, WaiveSkeptic: true,
 		})

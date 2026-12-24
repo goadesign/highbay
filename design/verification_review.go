@@ -60,6 +60,16 @@ var RunApprovalBlocked = Type("RunApprovalBlocked", func() {
 	Required("reason")
 })
 
+// AgreementIndependentReview describes the review evidence of an Agreement
+// included in the verification run the user opened.
+var AgreementIndependentReview = Type("AgreementIndependentReview", func() {
+	Description("Independent review evidence for one exact Agreement included in the selected verification run.")
+	Attribute("agreement", AgreedChangeSummary, "The change, revision and summary that the run checked.")
+	Attribute("review_after_agreement", EarlyAgreementReview, "The review waived by this Agreement, including any report received after adoption.")
+	Attribute("followup_defects", ArrayOf(SkepticFinding), "Open defects that apply to this Agreement and do not already appear in its waived review receipt. Each finding names the original reviewed revision.")
+	Required("agreement", "followup_defects")
+})
+
 // VerificationReview contains the user's evidence and owner admission observation.
 var VerificationReview = Type("VerificationReview", func() {
 	Description("The user's review of one selected run; no hidden scenario names, checks or logs are exposed.")
@@ -71,6 +81,7 @@ var VerificationReview = Type("VerificationReview", func() {
 		Attribute("not_recorded", RunStoryNotRecorded)
 	})
 	Attribute("binary_digests", MapOf(String, String), "SHA-256 digests of the binaries this run built and exercised, keyed by binary name. Empty until a report is available.")
+	Attribute("independent_reviews", ArrayOf(AgreementIndependentReview), "Waived review receipts and open applicable defects for the agreements the run checked, in target order. Empty when none are recorded.")
 	OneOf("approval", "The owner's current observation for this exact report, independent of inputs_current.", func() {
 		TypeName("RunApprovalObservation")
 		Meta("oneof:json:flatten")
@@ -80,21 +91,21 @@ var VerificationReview = Type("VerificationReview", func() {
 		Attribute("recorded", PromotionApproval)
 		Attribute("unverified", UnverifiedApproval)
 	})
-	Required("story_context", "approval", "binary_digests")
+	Required("story_context", "approval", "binary_digests", "independent_reviews")
 })
 
 // VerificationReviewResult extends the run status only for the user's selected read.
 var VerificationReviewResult = Type("VerificationReviewResult", func() {
 	Description("A selected verification run and its required user review. get_verification and list_verifications retain their existing report contracts.")
 	Extend(VerificationRun)
-	Attribute("review", VerificationReview, "Immutable Story evidence and the owner's current approval observation.")
+	Attribute("review", VerificationReview, "Immutable Story evidence, independent review evidence and the owner's current approval observation.")
 	Required("review")
 })
 
 // verificationReviewMethod registers the user-only read in the Highbay service.
 func verificationReviewMethod() {
 	Method("review_verification", func() {
-		Description("Read one saved run for the authenticated user before approval: its existing builder-safe result, the Story recorded at acceptance and exact required-test mapping when known, and the owner's current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.")
+		Description("Read one saved run for the authenticated user before approval: its builder-safe result, the Story and required-test mapping when known, the independent reviews of the exact Agreements checked, and the owner's current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.")
 		Payload(func() {
 			Attribute("run_id", String, "Verification run identifier returned by verify_change.")
 			Required("run_id")
@@ -102,12 +113,14 @@ func verificationReviewMethod() {
 		Result(VerificationReviewResult)
 		Error("not_found", ErrorResult, "The selected run does not exist.")
 		Error("not_implemented", ErrorResult, "Verification is not configured.")
-		Tool("review_verification", "Read a selected run's Story evidence and current approval observation as the user; does not approve, merge or deploy.")
+		Error("unavailable", ErrorResult, "A selected Agreement's saved review evidence could not be read.")
+		Tool("review_verification", "Read the selected run's Story, independent review evidence and current approval observation as the user; does not approve, merge or deploy.")
 		HTTP(func() {
 			GET("/verifications/{run_id}/review")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
 			Response("not_implemented", StatusNotImplemented)
+			Response("unavailable", StatusServiceUnavailable)
 		})
 	})
 }

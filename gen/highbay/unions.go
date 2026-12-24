@@ -12224,6 +12224,158 @@ func (u *RepositoryFindingFiles) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// RepositoryReview holds exactly one of its branch values.
+type RepositoryReview struct {
+	kind    RepositoryReviewKind
+	repair  TestRepairID
+	cleanup LegacyCleanupID
+}
+
+// RepositoryReviewKind records which RepositoryReview branch is selected.
+type RepositoryReviewKind string
+
+const (
+	// RepositoryReviewKindRepair identifies the repair branch.
+	RepositoryReviewKindRepair RepositoryReviewKind = "repair"
+	// RepositoryReviewKindCleanup identifies the cleanup branch.
+	RepositoryReviewKindCleanup RepositoryReviewKind = "cleanup"
+)
+
+// Kind returns the selected branch.
+func (u RepositoryReview) Kind() RepositoryReviewKind {
+	return u.kind
+}
+
+// NewRepositoryReviewRepair constructs RepositoryReview with the repair branch set.
+func NewRepositoryReviewRepair(v TestRepairID) RepositoryReview {
+	return RepositoryReview{
+		kind:   RepositoryReviewKindRepair,
+		repair: v,
+	}
+}
+
+// AsRepair returns the value when the repair branch is selected.
+func (u RepositoryReview) AsRepair() (_ TestRepairID, ok bool) {
+	if u.kind != RepositoryReviewKindRepair {
+		return
+	}
+	return u.repair, true
+}
+
+// SetRepair selects the repair branch and stores v.
+func (u *RepositoryReview) SetRepair(v TestRepairID) {
+	*u = RepositoryReview{
+		kind:   RepositoryReviewKindRepair,
+		repair: v,
+	}
+}
+
+// NewRepositoryReviewCleanup constructs RepositoryReview with the cleanup branch set.
+func NewRepositoryReviewCleanup(v LegacyCleanupID) RepositoryReview {
+	return RepositoryReview{
+		kind:    RepositoryReviewKindCleanup,
+		cleanup: v,
+	}
+}
+
+// AsCleanup returns the value when the cleanup branch is selected.
+func (u RepositoryReview) AsCleanup() (_ LegacyCleanupID, ok bool) {
+	if u.kind != RepositoryReviewKindCleanup {
+		return
+	}
+	return u.cleanup, true
+}
+
+// SetCleanup selects the cleanup branch and stores v.
+func (u *RepositoryReview) SetCleanup(v LegacyCleanupID) {
+	*u = RepositoryReview{
+		kind:    RepositoryReviewKindCleanup,
+		cleanup: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepositoryReview) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepositoryReview) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepositoryReviewKindRepair),
+			string(RepositoryReviewKindCleanup),
+		})
+	case RepositoryReviewKindRepair:
+		return u.repair, nil
+	case RepositoryReviewKindCleanup:
+		return u.cleanup, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepositoryReviewKindRepair),
+			string(RepositoryReviewKindCleanup),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepositoryReview) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepositoryReview) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepositoryReview")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepositoryReviewKindRepair):
+		var v TestRepairID
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRepair(v)
+	case string(RepositoryReviewKindCleanup):
+		var v LegacyCleanupID
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCleanup(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepositoryReview")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepositoryReviewKindRepair),
+			string(RepositoryReviewKindCleanup),
+		})
+	}
+	return nil
+}
+
 // RolePermission holds exactly one of its branch values.
 type RolePermission struct {
 	kind           RolePermissionKind

@@ -114,11 +114,9 @@ func (c *ControlPlane) CheckTestRepair(ctx context.Context) (*genhighbay.TestRep
 	if err != nil {
 		return nil, err
 	}
-	if repair.State == "ready_for_approval" && repair.Candidate.Commit == commit {
-		diff, _, err := c.openTestRepairDiff(repair)
-		if err == nil {
-			return repair.progress(), diff.Close()
-		}
+	if repair.State == "ready_for_approval" && repair.Candidate.Commit == commit &&
+		c.repositoryDiffAvailable(repair.diffOperation()) {
+		return repair.progress(), nil
 	}
 	// A new check waits for every repository check, as a new repair does,
 	// including one whose Go commands may still run until the owner confirms.
@@ -426,6 +424,9 @@ func (c *ControlPlane) testRepairResult(ctx context.Context, repair testRepairRe
 	approvalErr := c.requireRepairApproval(ctx, repair)
 	workerAction, workerErr := c.repairWorkerAction(ctx, repair)
 	c.mu.RUnlock()
+	if approvalErr == nil && !result.DiffAvailable {
+		approvalErr = errRepositoryDiffMissing
+	}
 	result.WorkerAction = workerAction
 	if workerErr != nil && result.Message == nil {
 		result.Message = new(workerErr.Error())

@@ -199,7 +199,9 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 	proposed, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "propose_change", args))
 	require.NoError(t, err)
 
-	userCtx := controlplane.WithPrincipal(t.Context(), controlplane.Principal{ID: "operator@example.com", CallerID: "user", Kind: controlplane.CallerUser})
+	userCtx := controlplane.WithPrincipal(stepContext(t, journeyQuickWait), controlplane.Principal{
+		ID: "operator@example.com", CallerID: "user", Kind: controlplane.CallerUser,
+	})
 	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        proposed.ChangeID,
 		RequestRevision: proposed.RequestRevision,
@@ -210,12 +212,14 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 	})
 	require.NoError(t, err)
 
+	reviewID := studioWaiverReviewID(t, userCtx, cp.GetStudioSnapshot, proposed)
 	args, err = genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
 		ChangeID:        proposed.ChangeID,
 		RequestRevision: proposed.RequestRevision,
 		Answers:         map[string]string{},
 		Examples:        []*genhighbay.AcceptanceExample{},
 		WaiveSkeptic:    true,
+		WaiveReviewID:   reviewID,
 	})
 	require.NoError(t, err)
 	card, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "confirm_intent", args))

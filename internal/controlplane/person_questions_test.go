@@ -136,7 +136,7 @@ func TestAskPersonSkepticSubjectIsOwedReview(t *testing.T) {
 		ChangeID: "chg-early-agreement", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)
-	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+	agreed, err := confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision,
 		Answers: map[string]string{}, Examples: proposal.Examples, WaiveSkeptic: true,
 	})

@@ -243,6 +243,19 @@
   user-select: none;
 }
 
+/* Phone readers see the entire line without moving across the code pane. */
+@media (max-width: 600px) {
+  .goa-source-code > code { inline-size: 100%; }
+
+  .goa-source-line {
+    padding-inline-start: 5.5ch;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .goa-source-line::before { margin-inline-start: -5.5ch; }
+}
+
 .goa-source-line[data-selected="true"],
 .goa-source-line [data-selected-token="true"] {
   background: var(--source-selection);

@@ -144,12 +144,9 @@ var RepairDiffPage = Type("RepairDiffPage", func() {
 	Attribute("candidate_commit", RepositoryCommit, "Candidate these diff bytes describe.")
 	Attribute("check_op_id", String, "Operation that saved these diff bytes. A new check of the same commit has a different operation ID.", func() { Pattern("^[0-9a-f]{32}$") })
 	Attribute("module_directory", String, "Folder of the checked Go module relative to the repository root, named exactly as Git names it. A dot names the root. The diff names files relative to the repository root; the review's file lists and file reads name them relative to this folder.", func() { MinLength(1) })
-	Attribute("file_headings", String, "Whether each file's \"diff --git\" line names its file exactly. exact: Highbay saved this diff in its fixed format, in which every file, a submodule included, starts with its own \"diff --git a/<path> b/<path>\" line naming it from the repository root, whatever the repository's diff settings. unproven: an earlier Highbay build saved this diff with the repository's diff settings, which can change the prefixes or summarize a submodule without that line, so a file line only shows the text Git wrote.", func() {
-		Enum("exact", "unproven")
-	})
-	Attribute("text", String, "Page of the saved diff from the starting commit as UTF-8 text. Each saved byte that is not valid UTF-8 reads as U+FFFD.")
-	Attribute("next_cursor", String, "Cursor for the next page of the diff captured by this same check.")
-	Required("candidate_commit", "check_op_id", "module_directory", "file_headings", "text")
+	Attribute("text", String, "Page of the saved diff as UTF-8 text. Each file starts with its own diff --git heading with repository-relative paths, quoted outside printable ASCII. Invalid UTF-8 reads as U+FFFD.")
+	Attribute("next_cursor", String, "Cursor for the next page of this exact saved rendering of the checked diff.")
+	Required("candidate_commit", "check_op_id", "module_directory", "text")
 })
 
 // RepairFileKind identifies the leaf at a changed path on one side of a repair.
@@ -230,7 +227,8 @@ func testRepairMethods() {
 		Payload(func() {
 			Attribute("repair_id", TestRepairID, "The repair whose candidate the owner reviewed.")
 			Attribute("candidate_commit", RepositoryCommit, "Exact checked commit reviewed with its diff and test evidence.")
-			Required("repair_id", "candidate_commit")
+			Attribute("check_op_id", String, "Exact candidate check the owner reviewed.", func() { Pattern("^[0-9a-f]{32}$") })
+			Required("repair_id", "candidate_commit", "check_op_id")
 		})
 		Result(TestRepair)
 		Error("not_found", ErrorResult, "The requested repair does not exist.")
@@ -240,6 +238,31 @@ func testRepairMethods() {
 		HTTP(func() {
 			POST("/workspace/adoption/repairs/{repair_id}/approve")
 			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("recover_repository_diff", func() {
+		Description("Recreate the complete patch for the exact settled repair or cleanup review from its recorded Git commits when its saved patch is unavailable. The owner reopens the diff to read it. An available patch is kept. The check, test results and Story verification are unchanged.")
+		Payload(func() {
+			OneOf("review", "The owner's repair or cleanup whose checked changes need a readable patch.", func() {
+				TypeName("RepositoryReview")
+				Attribute("repair", TestRepairID, "The repair attempt whose checked commit the owner selected.")
+				Attribute("cleanup", LegacyCleanupID, "The cleanup attempt whose checked deletions the owner selected.")
+			})
+			Attribute("candidate_commit", RepositoryCommit, "Exact commit displayed in the selected review.")
+			Attribute("check_op_id", String, "Exact repository check displayed in the selected review.", func() { Pattern("^[0-9a-f]{32}$") })
+			Required("review", "candidate_commit", "check_op_id")
+		})
+		Error("not_found", ErrorResult, "The selected repair or cleanup no longer has a candidate to review.")
+		Error("conflict", ErrorResult, "The candidate or check changed or its evidence is still in use. Open the current review.")
+		Error("unprocessable", ErrorResult, "The checked changes are inconsistent or their complete patch exceeds the evidence budget.")
+		Error("unavailable", ErrorResult, "The server is stopping or cannot read the recorded commits or save the patch.")
+		HTTP(func() {
+			POST("/workspace/adoption/review-diff/recover")
+			Response(StatusNoContent)
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
@@ -272,7 +295,7 @@ func testRepairMethods() {
 		Result(RepairDiffPage)
 		Error("not_found", ErrorResult, "The repair has no candidate diff.")
 		Error("unprocessable", ErrorResult, "The cursor is invalid or belongs to an earlier check. Open the diff again.")
-		Error("unavailable", ErrorResult, "The candidate's complete diff is still being recorded or needs to be checked again.")
+		Error("unavailable", ErrorResult, "The candidate's complete diff is pending, missing, or could not be verified. For a settled check, restore the saved diff from its recorded commits.")
 		HTTP(func() {
 			GET("/workspace/adoption/repairs/{repair_id}/diff")
 			Param("cursor")

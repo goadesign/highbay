@@ -49,6 +49,7 @@ var DesignOverview = Type("DesignOverview", func() {
 	Description("First view of an evaluated design. Open a listed item or continue a collection with read_design_detail.")
 	Attribute("change_id", String, "Change Card owning the selected revision, when reviewing a saved design.")
 	Attribute("request_revision", String, "Exact saved revision to pass to read_design_detail.")
+	Attribute("review_id", ReviewID, "Assigned review selected by the Skeptic for these evidence reads.")
 	Attribute("head_commit", RepositoryCommit, "Exact repository HEAD to pass to read_design_detail when reviewing the current design.")
 	Attribute("subject_kind", String, "Whether this is the repository design, a proposal, or an agreed design.", func() {
 		Enum("repository_head", "proposal", "confirmed")
@@ -116,6 +117,7 @@ var ArchitectureOverview = Type("ArchitectureOverview", func() {
 var DesignEvidenceQuery = Type("DesignEvidenceQuery", func() {
 	Description("Browse a collection or open an item within the exact revision or repository commit returned by the overview.")
 	Extend(StudioSourceSelection)
+	Attribute("review_id", ReviewID, "The Skeptic's assigned review, used with its exact saved revision to read that occurrence.")
 	OneOf("selection", "Browse references in a collection or open one reference to read its content.", func() {
 		TypeName("DesignEvidenceSelection")
 		Attribute("catalog", DesignEvidenceCatalog, "Browse a collection, optionally for an exact scope.")
@@ -142,13 +144,14 @@ func designReviewMethods() {
 		Payload(func() {
 			Attribute("change_id", String, "Change Card to review. Omit both arguments to read the committed project.", func() { MinLength(1) })
 			Attribute("request_revision", String, "Exact saved revision. Omit to read the latest revision of change_id.", func() { Pattern("^[0-9a-f]{64}$") })
+			Attribute("review_id", ReviewID, "The Skeptic's assigned review. Supply its change_id and request_revision to open that occurrence.")
 		})
 		Result(DesignOverview)
 		Error("not_found", ErrorResult, "The Change Card does not exist.")
 		Error("conflict", ErrorResult, "The revision is no longer saved.")
 		Error("unprocessable", ErrorResult, "Reading request_revision requires change_id.")
 		Error("unavailable", ErrorResult, "Committed design evaluation timed out. Retry the read.")
-		Tool("get_studio_snapshot", "Read readiness, changed items and Flow and Example coverage. Pass change_id and request_revision for an exact saved revision, change_id alone for its latest revision, or no arguments for committed project design. The result identifies the exact design and evidence available in read_design_detail.")
+		Tool("get_studio_snapshot", "Read readiness, changed items and Flow and Example coverage. For an assigned review, pass its review_id with change_id and request_revision to inspect that occurrence. Otherwise pass change_id and request_revision for a saved revision, change_id alone for its latest revision, or no arguments for the committed project. The result identifies the exact design and evidence available in read_design_detail.")
 	})
 
 	Method("get_architecture_overview", func() {
@@ -169,7 +172,7 @@ func designReviewMethods() {
 		Error("conflict", ErrorResult, "The target changed, or the reference or cursor does not match the selected evidence.")
 		Error("unprocessable", ErrorResult, "The selection, reference or cursor is invalid.")
 		Error("unavailable", ErrorResult, "Committed design evaluation timed out. Retry the read.")
-		Tool("read_design_detail", "Open an item from get_studio_snapshot or preview_architecture or browse one collection for the same exact target. Use a service scope to find only its operations or types. Follow next_cursor until the relevant evidence is complete.")
+		Tool("read_design_detail", "Open an item from get_studio_snapshot or preview_architecture or browse one collection for the same exact target. For an assigned review, pass the overview's review_id with the revision target. Use a service scope to find only its operations or types. Follow next_cursor until the relevant evidence is complete.")
 	})
 }
 

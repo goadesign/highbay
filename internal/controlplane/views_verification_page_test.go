@@ -770,8 +770,10 @@ func pageVerification(
 			},
 		}),
 		Review: &genhighbay.VerificationReview{
-			StoryContext:  genhighbay.NewRunStoryEvidenceNotRecorded(&genhighbay.RunStoryNotRecorded{}),
-			BinaryDigests: map[string]string{"refunds": strings.Repeat("b", 64)}, Approval: approval,
+			StoryContext:       genhighbay.NewRunStoryEvidenceNotRecorded(&genhighbay.RunStoryNotRecorded{}),
+			BinaryDigests:      map[string]string{"refunds": strings.Repeat("b", 64)},
+			Approval:           approval,
+			IndependentReviews: []*genhighbay.AgreementIndependentReview{},
 		},
 	}
 }

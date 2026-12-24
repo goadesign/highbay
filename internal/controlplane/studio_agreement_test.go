@@ -183,7 +183,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 		Analysis:         studioCP1Analysis(),
 	})
 	require.NoError(t, err)
-	confirmedDay1, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+	confirmedDay1, err := confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        day1Card.ChangeID,
 		RequestRevision: day1Card.RequestRevision,
 		Answers:         map[string]string{},
@@ -259,7 +259,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	// Agreement exempts unfinished flow "escalate" AND catches that Day-2 changed
 	// service "commander" still lacks a Flow/Example exercising commander even
 	// though unrelated intake-only flow "intake_health_ping" was added!
-	_, err = cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+	_, err = confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        card.ChangeID,
 		RequestRevision: proposedRev,
 		Answers:         map[string]string{},
@@ -341,7 +341,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	require.NotEmpty(t, snapFailedOp.Agreement.Blockers)
 	assert.Equal(t, "evaluation_failed", snapFailedOp.Agreement.Blockers[0].Kind)
 
-	_, err = cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+	_, err = confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        revised.ChangeID,
 		RequestRevision: revised.ProposedRevision.RequestRevision,
 		Answers:         map[string]string{},
@@ -366,7 +366,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	}
 	cp.storyRefreshMu.Unlock()
 
-	agreedDay2, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+	agreedDay2, err := confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        revised.ChangeID,
 		RequestRevision: revised.ProposedRevision.RequestRevision,
 		Answers:         map[string]string{},
@@ -404,7 +404,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	require.NoError(t, err)
 
 	seedFailedStudioRefreshOp(t, cp, studioOwner, "88888888888888888888888888888889", "compile_error", "design/stories/incidents.go:42: broken draft B")
-	_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
+	_, err = submitDesignReviewFixture(t, cp, skepticCtx, &genhighbay.SubmitDesignReviewPayload{
 		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         cardA.ChangeID,
 		ReviewedRevision: cardA.RequestRevision,
@@ -430,7 +430,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 		proposal, ok := attention.Request.AsProposal()
 		return ok && proposal.ChangeID == cardB.ChangeID
 	}), "the Architect owns the active evaluation failure")
-	_, err = cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+	_, err = confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        cardB.ChangeID,
 		RequestRevision: cardB.RequestRevision,
 		Answers:         map[string]string{},
@@ -472,6 +472,8 @@ func seedStudioAuthoredRefreshOp(
 		workspaceIno: wsIno,
 	}
 	provenance := fixtureStoryProvenance(t, cp)
+	designDeps := map[string]string{"goa.design/goa/v3": "v3.26.2#h1:test"}
+	maps.Copy(designDeps, sysEval.DesignDeps)
 	cp.storyRefreshMu.Lock()
 	if cp.storyRefreshes == nil {
 		cp.storyRefreshes = make(map[storyRefreshKey]*storyRefreshOp)
@@ -484,7 +486,7 @@ func seedStudioAuthoredRefreshOp(
 		files:          files,
 		architecture:   &savedArchitecture{DesignDigest: strings.Repeat("a", 64)},
 		madeFrom:       provenance,
-		designDeps:     map[string]string{"goa.design/goa/v3": "v3.26.2#h1:test"},
+		designDeps:     designDeps,
 		stories:        cloneStorySummaries(sysEval.Stories),
 		systemEval:     sysEval,
 	}
@@ -751,23 +753,23 @@ func TestStudioAgreementBlocksIncompleteC4Notation(t *testing.T) {
 // words for it, while every server message stays the Architect's actionable
 // text.
 func TestComputeStudioAgreementReadinessEvaluationKinds(t *testing.T) {
-	running := computeAgreementFromWorkflow(storedRevision{}, nil, revisionDecisionAssessment{}, nil, nil, storyRefreshStateRunning, nil, "", nil)
+	running := computeAgreementFromWorkflow(storedRevision{}, nil, revisionDecisionAssessment{}, nil, nil, storyRefreshStateRunning, nil, nil)
 	require.Len(t, running.Blockers, 1)
 	assert.Equal(t, "evaluation_running", running.Blockers[0].Kind)
 	assert.Equal(t, "system design evaluation is currently running; wait for it to finish before confirming Agreement", running.Blockers[0].Message)
 
-	notRun := computeAgreementFromWorkflow(storedRevision{}, nil, revisionDecisionAssessment{}, nil, nil, storyRefreshStateNone, nil, "", nil)
+	notRun := computeAgreementFromWorkflow(storedRevision{}, nil, revisionDecisionAssessment{}, nil, nil, storyRefreshStateNone, nil, nil)
 	require.Len(t, notRun.Blockers, 1)
 	assert.Equal(t, "evaluation_not_run", notRun.Blockers[0].Kind)
 	assert.Equal(t, "system design has not been evaluated yet; run refresh_story before confirming Agreement", notRun.Blockers[0].Message)
 
 	failed := computeAgreementFromWorkflow(storedRevision{}, nil, revisionDecisionAssessment{}, nil, nil, storyRefreshStateFailed,
-		[]*genhighbay.StudioDesignDiagnostic{{Code: "compile_error", Message: "undefined: MissingStatusType"}}, "", nil)
+		[]*genhighbay.StudioDesignDiagnostic{{Code: "compile_error", Message: "undefined: MissingStatusType"}}, nil)
 	require.Len(t, failed.Blockers, 1)
 	assert.Equal(t, "evaluation_failed", failed.Blockers[0].Kind)
 	assert.Contains(t, failed.Blockers[0].Message, "undefined: MissingStatusType")
 
-	succeeded := computeAgreementFromWorkflow(storedRevision{}, nil, revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, nil, "", nil)
+	succeeded := computeAgreementFromWorkflow(storedRevision{}, nil, revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, nil, nil)
 	for _, blocker := range succeeded.Blockers {
 		assert.NotContains(t, blocker.Kind, "evaluation_")
 	}

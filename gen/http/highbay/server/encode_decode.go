@@ -9069,6 +9069,19 @@ func EncodeApproveLegacyCleanupError(encoder func(context.Context, http.Response
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewApproveLegacyCleanupUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
 		case "forbidden":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -9803,6 +9816,126 @@ func EncodeApproveTestRepairError(encoder func(context.Context, http.ResponseWri
 				body = formatter(ctx, res)
 			} else {
 				body = NewApproveTestRepairForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeRecoverRepositoryDiffResponse returns an encoder for responses
+// returned by the highbay recover_repository_diff endpoint.
+func EncodeRecoverRepositoryDiffResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+}
+
+// DecodeRecoverRepositoryDiffRequest returns a decoder for requests sent to
+// the highbay recover_repository_diff endpoint.
+func DecodeRecoverRepositoryDiffRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.RecoverRepositoryDiffPayload, error) {
+	return func(r *http.Request) (*highbay.RecoverRepositoryDiffPayload, error) {
+		var payload *highbay.RecoverRepositoryDiffPayload
+		var (
+			body RecoverRepositoryDiffRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateRecoverRepositoryDiffRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+		payload = NewRecoverRepositoryDiffPayload(&body)
+
+		return payload, nil
+	}
+}
+
+// EncodeRecoverRepositoryDiffError returns an encoder for errors returned by
+// the recover_repository_diff highbay endpoint.
+func EncodeRecoverRepositoryDiffError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRecoverRepositoryDiffNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRecoverRepositoryDiffConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRecoverRepositoryDiffUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRecoverRepositoryDiffUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRecoverRepositoryDiffForbiddenResponseBody(res)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusForbidden)
@@ -13616,6 +13749,19 @@ func EncodeReviewVerificationError(encoder func(context.Context, http.ResponseWr
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusNotImplemented)
 			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewReviewVerificationUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
 		case "forbidden":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -16654,6 +16800,10 @@ func marshalHighbaySkepticRecheckToSkepticRecheckResponseBody(v *highbay.Skeptic
 		ReviewedRevision: v.ReviewedRevision,
 		Outcome:          string(v.Outcome),
 		Observation:      v.Observation,
+	}
+	if v.ReviewID != nil {
+		reviewID := string(*v.ReviewID)
+		res.ReviewID = &reviewID
 	}
 
 	return res
@@ -24652,6 +24802,18 @@ func marshalHighbayVerificationReviewToVerificationReviewResponseBody(v *highbay
 			res.BinaryDigests[tk] = tv
 		}
 	}
+	if v.IndependentReviews != nil {
+		res.IndependentReviews = make([]*AgreementIndependentReviewResponseBody, len(v.IndependentReviews))
+		for i, val := range v.IndependentReviews {
+			if val == nil {
+				res.IndependentReviews[i] = nil
+				continue
+			}
+			res.IndependentReviews[i] = marshalHighbayAgreementIndependentReviewToAgreementIndependentReviewResponseBody(val)
+		}
+	} else {
+		res.IndependentReviews = []*AgreementIndependentReviewResponseBody{}
+	}
 	if v.Approval.Kind() != "" {
 		switch string(v.Approval.Kind()) {
 		case "available":
@@ -24871,6 +25033,33 @@ func marshalHighbayTestCoverageNotRecordedToTestCoverageNotRecordedResponseBody(
 // *highbay.RunStoryNotRecorded.
 func marshalHighbayRunStoryNotRecordedToRunStoryNotRecordedResponseBody(v *highbay.RunStoryNotRecorded) *RunStoryNotRecordedResponseBody {
 	res := &RunStoryNotRecordedResponseBody{}
+
+	return res
+}
+
+// marshalHighbayAgreementIndependentReviewToAgreementIndependentReviewResponseBody
+// builds a value of type *AgreementIndependentReviewResponseBody from a value
+// of type *highbay.AgreementIndependentReview.
+func marshalHighbayAgreementIndependentReviewToAgreementIndependentReviewResponseBody(v *highbay.AgreementIndependentReview) *AgreementIndependentReviewResponseBody {
+	res := &AgreementIndependentReviewResponseBody{}
+	if v.Agreement != nil {
+		res.Agreement = marshalHighbayAgreedChangeSummaryToAgreedChangeSummaryResponseBody(v.Agreement)
+	}
+	if v.ReviewAfterAgreement != nil {
+		res.ReviewAfterAgreement = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(v.ReviewAfterAgreement)
+	}
+	if v.FollowupDefects != nil {
+		res.FollowupDefects = make([]*SkepticFindingResponseBody, len(v.FollowupDefects))
+		for i, val := range v.FollowupDefects {
+			if val == nil {
+				res.FollowupDefects[i] = nil
+				continue
+			}
+			res.FollowupDefects[i] = marshalHighbaySkepticFindingToSkepticFindingResponseBody(val)
+		}
+	} else {
+		res.FollowupDefects = []*SkepticFindingResponseBody{}
+	}
 
 	return res
 }
@@ -25404,6 +25593,10 @@ func marshalHighbayDecisionAnswerStateToDecisionAnswerStateResponseBody(v *highb
 func marshalHighbayStudioAgreementReadinessToStudioAgreementReadinessResponseBody(v *highbay.StudioAgreementReadiness) *StudioAgreementReadinessResponseBody {
 	res := &StudioAgreementReadinessResponseBody{
 		State: v.State,
+	}
+	if v.ReviewID != nil {
+		reviewID := string(*v.ReviewID)
+		res.ReviewID = &reviewID
 	}
 	if v.Blockers != nil {
 		res.Blockers = make([]*StudioAgreementBlockerResponseBody, len(v.Blockers))
@@ -26504,6 +26697,7 @@ func marshalHighbayDecisionAnswerDestinationQueuedToDecisionAnswerDestinationQue
 func marshalHighbaySkepticReviewOwedToSkepticReviewOwedResponseBody(v *highbay.SkepticReviewOwed) *SkepticReviewOwedResponseBody {
 	res := &SkepticReviewOwedResponseBody{
 		ChangeID:         v.ChangeID,
+		ReviewID:         string(v.ReviewID),
 		ReviewedRevision: v.ReviewedRevision,
 		RemainingOwed:    v.RemainingOwed,
 	}
@@ -26572,6 +26766,7 @@ func marshalHighbayNoSavedBriefToNoSavedBriefResponseBody(v *highbay.NoSavedBrie
 func marshalHighbaySkepticRecheckOwedToSkepticRecheckOwedResponseBody(v *highbay.SkepticRecheckOwed) *SkepticRecheckOwedResponseBody {
 	res := &SkepticRecheckOwedResponseBody{
 		ChangeID:         v.ChangeID,
+		ReviewID:         string(v.ReviewID),
 		ReviewedRevision: v.ReviewedRevision,
 		RemainingOwed:    v.RemainingOwed,
 		BasedOn:          v.BasedOn,
@@ -26597,6 +26792,7 @@ func marshalHighbaySkepticRecheckOwedToSkepticRecheckOwedResponseBody(v *highbay
 func marshalHighbaySkepticEarlyAgreementOwedToSkepticEarlyAgreementOwedResponseBody(v *highbay.SkepticEarlyAgreementOwed) *SkepticEarlyAgreementOwedResponseBody {
 	res := &SkepticEarlyAgreementOwedResponseBody{
 		ChangeID:         v.ChangeID,
+		ReviewID:         string(v.ReviewID),
 		ProposalRevision: v.ProposalRevision,
 		RemainingOwed:    v.RemainingOwed,
 	}

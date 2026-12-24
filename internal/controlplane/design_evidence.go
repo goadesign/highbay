@@ -165,7 +165,11 @@ func studioDesignEvidence(design *studioDesign) []designEvidenceSection {
 		}))
 	}
 	sections = append(sections, architectureEvidence(studioEvidenceArchitecture(design.architecture, design.evaluation))...)
-	return bindDesignEvidence(sections, derefStr(s.ChangeID), derefStr(s.RequestRevision), derefStr(s.HeadCommit))
+	target := []string{derefStr(s.ChangeID), derefStr(s.RequestRevision), derefStr(s.HeadCommit)}
+	if design.reviewID != "" {
+		target = append(target, design.reviewID)
+	}
+	return bindDesignEvidence(sections, target...)
 }
 
 // architectureEvidence exposes the same saved containers, relationships and
@@ -203,10 +207,8 @@ func architectureEvidence(a savedArchitecture) []designEvidenceSection {
 
 // bindDesignEvidence makes references specific to the card revision or
 // repository commit that produced their facts.
-func bindDesignEvidence(
-	sections []designEvidenceSection, changeID, revision, head string,
-) []designEvidenceSection {
-	target := designDigest(changeID, revision, head)
+func bindDesignEvidence(sections []designEvidenceSection, identity ...string) []designEvidenceSection {
+	target := designDigest(identity...)
 	for i := range sections {
 		sections[i].target = target
 	}

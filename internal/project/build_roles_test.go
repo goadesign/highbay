@@ -286,8 +286,9 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 				operation == string(genhighbay.BriefNextActionKindReadyToDraft)) {
 				continue
 			}
-			if role == "skeptic" && (operation == "reviewed_revision" || operation == "skeptic_status" ||
-				operation == "target_key" || operation == "skeptic_view" || operation == "needs_decision" ||
+			if role == "skeptic" && (operation == "review_id" || operation == "reviewed_revision" ||
+				operation == "skeptic_status" || operation == "target_key" ||
+				operation == "skeptic_view" || operation == "needs_decision" ||
 				operation == "defects_to_recheck" || operation == "early_agreement_review" ||
 				operation == "proposal_revision" || operation == "next_actions" ||
 				operation == "saved_brief" || operation == "no_saved_brief" ||

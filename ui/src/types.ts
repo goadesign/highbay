@@ -56,6 +56,12 @@ export interface AgreedChangeSummary {
   summary: string;
 }
 
+export interface AgreementIndependentReview {
+  agreement: AgreedChangeSummary;
+  followup_defects: SkepticFinding[];
+  review_after_agreement?: EarlyAgreementReview;
+}
+
 export interface AmbiguityQuestion {
   draft_option?: string;
   explanation?: string;
@@ -89,6 +95,7 @@ export interface ApproveAndMergePayload {
 
 export interface ApproveLegacyCleanupRequestBody {
   candidate_commit: string;
+  check_op_id: string;
 }
 
 export interface ApproveServiceStartupRequestBody {
@@ -430,6 +437,7 @@ export interface ConfirmIntentPayload {
   change_id: string;
   examples: AcceptanceExample[];
   request_revision: string;
+  waive_review_id?: string;
   waive_skeptic?: boolean;
 }
 
@@ -1006,6 +1014,12 @@ export interface RecordedQuestionAnswer {
   summary: string;
 }
 
+export interface RecoverRepositoryDiffRequestBody {
+  candidate_commit: string;
+  check_op_id: string;
+  review: ({ "type": "repair"; "value": string } | { "type": "cleanup"; "value": string });
+}
+
 export type RefusedFile = Record<string, never>;
 
 export interface RefusedImport {
@@ -1045,7 +1059,6 @@ export interface RepairDesignCheck {
 export interface RepairDiffPage {
   candidate_commit: string;
   check_op_id: string;
-  file_headings: "exact" | "unproven";
   module_directory: string;
   next_cursor?: string;
   text: string;
@@ -1405,6 +1418,7 @@ export interface SkepticFinding {
 export interface SkepticRecheck {
   observation: string;
   outcome: "passed" | "failed";
+  review_id?: string;
   reviewed_revision: string;
 }
 
@@ -1513,6 +1527,7 @@ export interface StudioAgreementBlocker {
 
 export interface StudioAgreementReadiness {
   blockers: StudioAgreementBlocker[];
+  review_id?: string;
   state: "ready" | "skeptic_running" | "blocked";
 }
 
@@ -2285,6 +2300,7 @@ export interface VerificationRepairBuilder {
 export interface VerificationReview {
   approval: ({ "state": "available" } | { "reason": string; "state": "blocked" } | { "agreements": AgreedChangeSummary[]; "approved_by": string; "artifacts": Record<string, string>; "candidate_commit": string; "environment": string; "report_digest": string; "run_id": string; "scenario_count": number; "state": "recorded"; "suite_commit": string; "suite_id": string; "target_id": string; "test_source": ({ "source": "evaluator" } | { "commit": string; "notice": string; "source": "written_tests" }) } | { "approval": PromotionApproval; "reason": string; "state": "unverified" });
   binary_digests: Record<string, string>;
+  independent_reviews: AgreementIndependentReview[];
   story_context: ({ "build_number": number; "build_started_at": string; "changed_flow_keys": string[]; "checked_services": string[]; "mapping": ({ "required_tests": RequiredTest[]; "state": "mapped" } | { "state": "not_recorded_for_evaluator" }); "state": "recorded"; "stories": StorySummary[]; "test_coverage": ({ "answers": ConfirmedAnswer[]; "coverage_statements": TestCoverageStatement[]; "examples": AcceptanceExample[]; "report": number; "state": "recorded" } | { "state": "not_recorded" }) } | { "state": "not_recorded" });
 }
 
@@ -2629,6 +2645,8 @@ export type StartTestRepairRequest = RunBaselineCheckRequestBody;
 
 export type ApproveTestRepairRequest = ApproveLegacyCleanupRequestBody & { "repair_id": string };
 
+export type RecoverRepositoryDiffRequest = RecoverRepositoryDiffRequestBody;
+
 export interface DiscardTestRepairRequest {
   "repair_id": string;
 }
@@ -2938,6 +2956,7 @@ export interface Operations {
   read_check_output: { request: ReadCheckOutputRequest; result: CheckOutputPage; failure: ServerError };
   start_test_repair: { request: StartTestRepairRequest; result: TestRepair; failure: ServerError };
   approve_test_repair: { request: ApproveTestRepairRequest; result: TestRepair; failure: ServerError };
+  recover_repository_diff: { request: RecoverRepositoryDiffRequest; result: undefined; failure: ServerError };
   discard_test_repair: { request: DiscardTestRepairRequest; result: TestRepair; failure: ServerError };
   get_test_repair_diff: { request: GetTestRepairDiffRequest; result: RepairDiffPage; failure: ServerError };
   get_test_repair_file: { request: GetTestRepairFileRequest; result: RepairFileComparison; failure: ServerError };
@@ -3224,6 +3243,10 @@ function encodeStartTestRepair(request: StartTestRepairRequest): EncodedRequest 
 function encodeApproveTestRepair(request: ApproveTestRepairRequest): EncodedRequest {
   const { repair_id: _repair_id, ...payload } = request;
   return { path: "/workspace/adoption/repairs/" + encodeURIComponent(String(request.repair_id)) + "/approve", body: JSON.stringify(payload) };
+}
+
+function encodeRecoverRepositoryDiff(request: RecoverRepositoryDiffRequest): EncodedRequest {
+  return { path: "/workspace/adoption/review-diff/recover", body: JSON.stringify(request) };
 }
 
 function encodeDiscardTestRepair(request: DiscardTestRepairRequest): EncodedRequest {
@@ -3779,6 +3802,10 @@ function decodeApproveTestRepairFailure(_status: number, value: unknown): value 
   return isServerError(value);
 }
 
+function decodeRecoverRepositoryDiffFailure(_status: number, value: unknown): value is Operations["recover_repository_diff"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeDiscardTestRepairFailure(_status: number, value: unknown): value is Operations["discard_test_repair"]["failure"] {
   return isServerError(value);
 }
@@ -4130,6 +4157,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   read_check_output: { method: "POST", success: 200, encode: encodeReadCheckOutput, decode: isCheckOutputPage, decodeFailure: decodeReadCheckOutputFailure },
   start_test_repair: { method: "POST", success: 202, encode: encodeStartTestRepair, decode: isTestRepair, decodeFailure: decodeStartTestRepairFailure },
   approve_test_repair: { method: "POST", success: 200, encode: encodeApproveTestRepair, decode: isTestRepair, decodeFailure: decodeApproveTestRepairFailure },
+  recover_repository_diff: { method: "POST", success: 204, encode: encodeRecoverRepositoryDiff, decode: isNoContent, decodeFailure: decodeRecoverRepositoryDiffFailure },
   discard_test_repair: { method: "POST", success: 200, encode: encodeDiscardTestRepair, decode: isTestRepair, decodeFailure: decodeDiscardTestRepairFailure },
   get_test_repair_diff: { method: "GET", success: 200, encode: encodeGetTestRepairDiff, decode: isRepairDiffPage, decodeFailure: decodeGetTestRepairDiffFailure },
   get_test_repair_file: { method: "GET", success: 200, encode: encodeGetTestRepairFile, decode: isRepairFileComparison, decodeFailure: decodeGetTestRepairFileFailure },
@@ -4517,6 +4545,28 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "AgreementIndependentReview": {
+    "type": "object",
+    "required": [
+      "agreement",
+      "followup_defects"
+    ],
+    "properties": {
+      "agreement": {
+        "$ref": "#/$defs/AgreedChangeSummary"
+      },
+      "followup_defects": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/SkepticFinding"
+        }
+      },
+      "review_after_agreement": {
+        "$ref": "#/$defs/EarlyAgreementReview"
+      }
+    },
+    "additionalProperties": false
+  },
   "AmbiguityQuestion": {
     "type": "object",
     "required": [
@@ -4631,10 +4681,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "ApproveLegacyCleanupRequestBody": {
     "type": "object",
     "required": [
-      "candidate_commit"
+      "candidate_commit",
+      "check_op_id"
     ],
     "properties": {
       "candidate_commit": {
+        "type": "string"
+      },
+      "check_op_id": {
         "type": "string"
       }
     },
@@ -6873,6 +6927,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         }
       },
       "request_revision": {
+        "type": "string"
+      },
+      "waive_review_id": {
         "type": "string"
       },
       "waive_skeptic": {
@@ -10565,6 +10622,66 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "RecoverRepositoryDiffRequestBody": {
+    "type": "object",
+    "required": [
+      "review",
+      "candidate_commit",
+      "check_op_id"
+    ],
+    "properties": {
+      "candidate_commit": {
+        "type": "string"
+      },
+      "check_op_id": {
+        "type": "string"
+      },
+      "review": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "repair"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "cleanup"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "RefusedFile": {
     "type": "object",
     "additionalProperties": false
@@ -10704,7 +10821,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "candidate_commit",
       "check_op_id",
       "module_directory",
-      "file_headings",
       "text"
     ],
     "properties": {
@@ -10713,13 +10829,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "check_op_id": {
         "type": "string"
-      },
-      "file_headings": {
-        "type": "string",
-        "enum": [
-          "exact",
-          "unproven"
-        ]
       },
       "module_directory": {
         "type": "string"
@@ -12836,6 +12945,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "failed"
         ]
       },
+      "review_id": {
+        "type": "string"
+      },
       "reviewed_revision": {
         "type": "string"
       }
@@ -13498,6 +13610,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/StudioAgreementBlocker"
         }
+      },
+      "review_id": {
+        "type": "string"
       },
       "state": {
         "type": "string",
@@ -17206,7 +17321,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "required": [
       "story_context",
       "approval",
-      "binary_digests"
+      "binary_digests",
+      "independent_reviews"
     ],
     "properties": {
       "approval": {
@@ -17384,6 +17500,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "object",
         "additionalProperties": {
           "type": "string"
+        }
+      },
+      "independent_reviews": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/AgreementIndependentReview"
         }
       },
       "story_context": {

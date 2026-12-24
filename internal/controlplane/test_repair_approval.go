@@ -103,38 +103,47 @@ func (c *ControlPlane) GetTestRepairDiff(
 func (c *ControlPlane) readRepositoryDiff(
 	opID, key, prefix string, commit genhighbay.RepositoryCommit, cursor *string,
 ) (*genhighbay.RepairDiffPage, error) {
-	key += "-" + opID
+	key += "-" + opID + "-"
+	var selectedKey string
+	var offset int64
+	if cursor != nil {
+		var err error
+		selectedKey, offset, err = decodeCursor(*cursor)
+		if err != nil || !strings.HasPrefix(selectedKey, key) {
+			return nil, genhighbay.MakeUnprocessable(errors.New("Reopen the diff. This page is invalid or belongs to an earlier commit or check."))
+		}
+	}
+	diff, err := c.openRepositoryDiff(opID)
+	if err != nil {
+		return nil, err
+	}
+	defer diff.file.Close()
+	key += diff.revision
 	moduleDirectory := prefix
 	if moduleDirectory == "" {
 		moduleDirectory = "."
 	}
-	var offset int64
 	if cursor != nil {
-		selectedKey, decoded, err := decodeCursor(*cursor)
-		if err != nil || selectedKey != key {
-			return nil, genhighbay.MakeUnprocessable(errors.New("Reopen the diff. This page is invalid or belongs to an earlier commit or check."))
+		if selectedKey != key {
+			return nil, genhighbay.MakeUnprocessable(errors.New("Reopen the diff. This page belongs to a replaced copy of the diff."))
 		}
-		offset = decoded
-	}
-	file, size, headings, err := c.openRepositoryDiff(opID)
-	if err != nil {
+	} else if err := diff.verify(); err != nil {
 		return nil, err
 	}
-	defer file.Close()
-	if offset > size {
+	if offset > diff.size {
 		return nil, genhighbay.MakeUnprocessable(errors.New("this page is past the end of the diff"))
 	}
-	end := offset + min(int64(maxCheckMessageBytes), size-offset)
+	end := offset + min(int64(maxCheckMessageBytes), diff.size-offset)
 	raw := make([]byte, end-offset)
-	if _, err := file.ReadAt(raw, offset); err != nil {
+	if _, err := diff.file.ReadAt(raw, repositoryDiffHeaderSize+offset); err != nil {
 		return nil, fmt.Errorf("read the saved repair diff: %w", err)
 	}
-	body, consumed := outputText(raw, end == size, maxCheckMessageBytes)
+	body, consumed := outputText(raw, end == diff.size, maxCheckMessageBytes)
 	result := &genhighbay.RepairDiffPage{
-		CandidateCommit: commit, CheckOpID: opID, ModuleDirectory: moduleDirectory, FileHeadings: headings,
+		CandidateCommit: commit, CheckOpID: opID, ModuleDirectory: moduleDirectory,
 		Text: body,
 	}
-	if next := offset + int64(consumed); next < size {
+	if next := offset + int64(consumed); next < diff.size {
 		result.NextCursor = new(encodeCursor(key, next))
 	}
 	return result, nil
@@ -156,13 +165,6 @@ func (c *ControlPlane) requireRepairApproval(ctx context.Context, repair testRep
 	}
 	if c.activeAdoptionBaseline != "" || c.repositoryWork != nil {
 		return genhighbay.MakeConflict(errors.New("wait for the active check to finish before approving this repair"))
-	}
-	diff, _, err := c.openTestRepairDiff(repair)
-	if err != nil {
-		return err
-	}
-	if err := diff.Close(); err != nil {
-		return err
 	}
 	if err := c.requireRepairProjectTip(ctx, repair, repair.Target.Commit); err != nil {
 		return err
@@ -238,13 +240,17 @@ func (c *ControlPlane) admitRepairApproval(
 	if !found || repair.ID != p.RepairID {
 		return testRepairRecord{}, false, genhighbay.MakeNotFound(errors.New("there is no saved repair with that ID"))
 	}
-	if repair.Candidate == nil || repair.Candidate.Commit != p.CandidateCommit {
+	if repair.Candidate == nil || repair.Candidate.Commit != p.CandidateCommit ||
+		repair.Candidate.CandidateCheck == nil || repair.Candidate.CandidateCheck.OpID != p.CheckOpID {
 		return testRepairRecord{}, false, genhighbay.MakeConflict(errors.New("the checked fix changed; open the repair diff again"))
 	}
 	if repair.State == "merged" || repair.State == "merging" {
 		return repair, repair.State == "merging", nil
 	}
 	if err := c.requireRepairApproval(ctx, repair); err != nil {
+		return testRepairRecord{}, false, err
+	}
+	if err := c.verifyRepositoryDiff(repair.diffOperation()); err != nil {
 		return testRepairRecord{}, false, err
 	}
 	repair.State, repair.Message = "merging", ""

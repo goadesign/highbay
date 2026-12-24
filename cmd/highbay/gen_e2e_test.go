@@ -239,7 +239,7 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 	candidateCommit := strings.TrimSpace(runTestGit(t, dir, "rev-parse", "HEAD"))
 	require.NotEqual(t, initialized.Commit, candidateCommit)
 	phaseStart = time.Now()
-	assertVerifyRefusedWithoutBuild(t, client, opts.RunsDir, "operator@example.com", candidateCommit)
+	assertVerifyRefusedWithoutBuild(t, client, cp, opts.RunsDir, "operator@example.com", candidateCommit)
 	t.Logf("initial refresh and refused verification: %s", time.Since(phaseStart))
 
 	// Restart the same server to prove its adopted workspace survives.

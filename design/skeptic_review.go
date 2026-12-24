@@ -51,6 +51,7 @@ var ReportedSkepticRecheck = Type("ReportedSkepticRecheck", func() {
 var SkepticRecheck = Type("SkepticRecheck", func() {
 	Description("A saved result of a Skeptic recheck of this finding on one exact proposal.")
 	Attribute("reviewed_revision", String, "Proposal revision inspected by the Skeptic.", func() { MinLength(1) })
+	Attribute("review_id", ReviewID, "Server-assigned review that accepted this recheck. Older saved rechecks may lack this identity.")
 	Attribute("outcome", SkepticRecheckOutcome, "Whether the repair addressed the defect.")
 	Attribute("observation", String, "What the Skeptic verified or what still failed.", func() { MinLength(1) })
 	Required("reviewed_revision", "outcome", "observation")

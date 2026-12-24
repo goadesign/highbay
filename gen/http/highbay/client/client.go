@@ -380,6 +380,10 @@ type Client struct {
 	// approve_test_repair endpoint.
 	ApproveTestRepairDoer goahttp.Doer
 
+	// RecoverRepositoryDiff Doer is the HTTP client used to make requests to the
+	// recover_repository_diff endpoint.
+	RecoverRepositoryDiffDoer goahttp.Doer
+
 	// DiscardTestRepair Doer is the HTTP client used to make requests to the
 	// discard_test_repair endpoint.
 	DiscardTestRepairDoer goahttp.Doer
@@ -725,6 +729,7 @@ func NewClient(
 		CheckLegacyCleanupDoer:            doer,
 		StartTestRepairDoer:               doer,
 		ApproveTestRepairDoer:             doer,
+		RecoverRepositoryDiffDoer:         doer,
 		DiscardTestRepairDoer:             doer,
 		GetTestRepairDiffDoer:             doer,
 		GetTestRepairFileDoer:             doer,
@@ -2816,6 +2821,30 @@ func (c *Client) ApproveTestRepair() goa.Endpoint {
 		resp, err := c.ApproveTestRepairDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "approve_test_repair", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RecoverRepositoryDiff returns an endpoint that makes HTTP requests to the
+// highbay service recover_repository_diff server.
+func (c *Client) RecoverRepositoryDiff() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeRecoverRepositoryDiffRequest(c.encoder)
+		decodeResponse = DecodeRecoverRepositoryDiffResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRecoverRepositoryDiffRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RecoverRepositoryDiffDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "recover_repository_diff", err)
 		}
 		return decodeResponse(resp)
 	}

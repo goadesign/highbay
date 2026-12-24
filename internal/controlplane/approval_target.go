@@ -154,9 +154,9 @@ func refuseStaleApprovalSuite(
 	))
 }
 
-// targetWaitingProposals returns the first enhancement and every required fix
-// in the target's agreement order. Deferring a proposal does not defer a
-// defect on the target.
+// targetWaitingProposals returns the first enhancement and each change's
+// proved repair in the target's agreement order. A confirmed repair is
+// actionable first. An unagreed repair can be reviewed and adopted.
 func (c *ControlPlane) targetWaitingProposals(
 	state projectBuilds, target buildTarget,
 ) (enhancement *genhighbay.WorkspaceProposal, fixes []*genhighbay.WorkspaceProposal, err error) {
@@ -175,26 +175,38 @@ func (c *ControlPlane) targetWaitingProposals(
 		if !ok {
 			return nil, nil, fmt.Errorf("read agreement %q for target %q: revision is missing", agreement.ChangeID, target.ID)
 		}
-		waiting := record.latest().card
-		if waiting.RequestRevision == agreement.RequestRevision ||
-			slices.Contains(state.SetAside, buildAgreement{
-				ChangeID: agreement.ChangeID, RequestRevision: waiting.RequestRevision,
-			}) {
+		waiting := record.latest()
+		if waiting.card.RequestRevision == agreement.RequestRevision {
 			continue
 		}
-		proposal := &genhighbay.WorkspaceProposal{
-			ChangeID: agreement.ChangeID, RequestRevision: waiting.RequestRevision, Summary: waiting.Summary,
+		defects := record.unresolvedAgreementDefects(revision)
+		candidates := []storedRevision{waiting}
+		if record.proposed != nil {
+			candidates = []storedRevision{record.revisionInForce(), waiting}
 		}
-		findings := revision.skepticFindings
-		if record.agreedRevision() == agreement.RequestRevision {
-			findings = slices.Concat(findings, record.earlyAgreementReview.Findings)
+		var repair, update *genhighbay.WorkspaceProposal
+		for _, candidate := range candidates {
+			ref := buildAgreement{ChangeID: agreement.ChangeID, RequestRevision: candidate.card.RequestRevision}
+			if ref == agreement || slices.Contains(state.SetAside, ref) {
+				continue
+			}
+			item := &genhighbay.WorkspaceProposal{
+				ChangeID: ref.ChangeID, RequestRevision: ref.RequestRevision, Summary: candidate.card.Summary,
+			}
+			if slices.ContainsFunc(defects, func(finding *genhighbay.SkepticFinding) bool {
+				return record.hasPassedDefectRecheck(candidate, finding.ID)
+			}) {
+				repair = item
+				break
+			}
+			if ref.RequestRevision == waiting.card.RequestRevision {
+				update = item
+			}
 		}
-		if slices.ContainsFunc(findings, func(finding *genhighbay.SkepticFinding) bool {
-			return !finding.StaleTarget && openDefect(finding)
-		}) {
-			fixes = append(fixes, proposal)
+		if repair != nil {
+			fixes = append(fixes, repair)
 		} else if enhancement == nil {
-			enhancement = proposal
+			enhancement = update
 		}
 	}
 	return enhancement, fixes, nil

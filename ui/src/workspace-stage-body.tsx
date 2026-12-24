@@ -726,13 +726,28 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       ? { kind: "no_open_build", choices: buildOverrides }
       : { kind: "current_target", target_id: target.id };
     const retry = buildRecovery?.retry;
+    const readiness = design.snapshot.agreement;
+    // The exact proposal must still owe its review before a recovered Skeptic
+    // makes the status queued. An attached Skeptic can take the same assignment.
+    const recoveredReview = readiness?.review_id !== undefined && team.roles.some((role) => role.role === "skeptic" &&
+      (role.availability === "running" || role.availability === "connected"));
+    const reviewStatus = design.snapshot.skeptic_status === "did_not_run" && recoveredReview
+      ? "pending" : design.snapshot.skeptic_status;
+    const startFailure = agentsState.modelActionFailure;
     const agreement: ProposalAgreementProps = {
       newServiceCode: design.snapshot.new_service_code.map((placement) => ({
         ...placement,
         title: design.snapshot.service_contracts.find((service) => service.service_key === placement.service_key)?.title
           ?? placement.service_key,
       })),
-      state: currentDesign ? design.snapshot.agreement?.state : undefined,
+      state: currentDesign ? readiness?.state : undefined,
+      reviewID: currentDesign ? readiness?.review_id : undefined,
+      reviewStatus: currentDesign ? reviewStatus : undefined,
+      reviewRecovery: !editableFeedback ? undefined : {
+        starting: agentsState.pendingModelAction?.kind === "start" && agentsState.pendingModelAction.role === "skeptic",
+        error: startFailure?.target.kind === "start" && startFailure.target.role === "skeptic" ? startFailure.message : undefined,
+        start: () => void agents.startModelRole("skeptic"),
+      },
       disabled: proposalDisabled || Object.values(waiting).some((requests) => requests.length > 0),
       pending: agreementPhase,
       admission: buildRecovery === undefined ? undefined : {
@@ -759,7 +774,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       },
       request, onNavigate,
       holdFirst: targetProgress?.verification?.latest_attempt?.state === "running",
-      onAgree: (early) => onAgreeProposal({ ...confirmation, waive_skeptic: early }, addTo, readyPredecessors, pendingPredecessors),
+      onAgree: (waivedReviewID) => onAgreeProposal(waivedReviewID === undefined ? confirmation
+        : { ...confirmation, waive_skeptic: true, waive_review_id: waivedReviewID }, addTo, readyPredecessors, pendingPredecessors),
       onHold: target === undefined ? undefined : () => onAgreeProposal(confirmation, undefined, readyPredecessors, pendingPredecessors),
     };
     if (address.proposal?.design !== undefined) {

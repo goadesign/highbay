@@ -510,7 +510,7 @@ func TestSelectedProgramReachesBuilderAssignment(t *testing.T) {
 	assert.Empty(t, generated)
 	assert.NoFileExists(t, filepath.Join(standalone, importguard.InventoryPath))
 
-	agreement, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+	agreement, err := confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 		Answers: map[string]string{}, Examples: card.Examples, WaiveSkeptic: true,
 	})

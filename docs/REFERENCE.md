@@ -1229,6 +1229,7 @@ all act for that owner.
 | [`approve_test_repair`](#approve_test_repair) | ✓ |  | | | | | HTTP |
 | [`discard_test_repair`](#discard_test_repair) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_diff`](#get_test_repair_diff) | ✓ |  | | | | | HTTP |
+| [`recover_repository_diff`](#recover_repository_diff) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_file`](#get_test_repair_file) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_file_source`](#get_test_repair_file_source) | ✓ |  | | | | | HTTP |
 | [`list_build_working_copy_files`](#list_build_working_copy_files) | ✓ |  | | | | | HTTP |
@@ -1583,10 +1584,11 @@ For an acceptance-test check, Project and Build show the operation, build and
 report number from `tester_check_recovery` in `get_workspace`. Use **How to
 check** to identify the commands on the machine running Highbay. Confirm once
 they have ended. Highbay records the confirmation before releasing the Tester
-copy. A storage failure returns `fault` (`500`). If Project or Build still
-shows the check, confirm it again. If the warning says the Tester's working
-copy is available again, the Tester can send a fresh report. A computer restart before
-the final save reaches disk can bring back the confirmation step. If someone
+copy. Once cleanup finishes, the current Tester's assignment becomes unread
+again. The Tester receives the complete assignment and sends a fresh report
+when ready. A storage failure returns `fault` (`500`). If Project or Build still
+shows the check, confirm it again. A computer restart before the final save
+reaches disk can bring back the confirmation step. If someone
 else operates the computer running Highbay, share the build, report, start
 time, and operation ID from **How to check** and ask them to verify the
 commands ended. If the earlier Build was closed, start a Build with a Tester
@@ -1829,11 +1831,12 @@ as server merge.
 #### `approve_test_repair`
 
 `POST /workspace/adoption/repairs/{repair_id}/approve`, the browser user. Input
-is `repair_id` and the exact reviewed `candidate_commit`. Verifies that the
-candidate passed its own tests, completed the starting commit's unmodified
-original-test proof, has a complete saved diff, changes no file of a separate
-module (a directory with its own `go.mod` at `base_commit`), and that the local
-branch is still clean at `base_commit`. A dependency update also needs a
+is `repair_id`, `candidate_commit`, and `check_op_id` from the opened review.
+An earlier check of the same commit returns `conflict` (`409`). Highbay
+verifies the candidate's passing tests, the starting commit's unmodified
+original-test proof, and the complete saved diff. The candidate must leave
+separate modules alone (each has its own `go.mod` at `base_commit`) and the
+local branch must still be clean at `base_commit`. A dependency update also needs a
 passing evaluation of the committed design. Dependency versions must still
 meet the current minimum. Approval stops the repair worker,
 fast-forwards the original branch (`--ff-only`) to `candidate_commit`, and
@@ -1888,32 +1891,43 @@ opening the project.
 
 `GET /workspace/adoption/repairs/{repair_id}/diff?cursor=...`, the browser user.
 Returns one bounded `RepairDiffPage` (`candidate_commit`, `check_op_id`,
-`module_directory`, `file_headings`, `text`, optional `next_cursor`) of the
-saved diff between `base_commit` and `candidate_commit`. Git names the diff's
-files from the repository root, while the changed-file list and
-[`get_test_repair_file_source`](#get_test_repair_file_source) name them from
-the checked module. `module_directory` is that module's folder exactly as Git
-names it, `.` for the repository root: for a module in `svc`, the diff's
-`svc/internal/a.go` is the listed `internal/a.go`. Highbay saves the diff in
-one format whatever the repository's diff settings, so `file_headings` is
-`exact`: every file, a submodule included, starts with its own
-`diff --git a/<path> b/<path>` line, quoted when the name has bytes outside
-printable ASCII. A diff an earlier build saved returns `unproven`, because the
-repository's settings could have changed those lines. For example, with
-`diff.srcPrefix=a/x/` and `diff.dstPrefix=b/x/`, Git wrote the root `foo.go` as
-`diff --git a/x/foo.go b/x/foo.go`. In an `unproven` diff, each file keeps
-the line Git wrote as its heading and no heading opens a file; the sheet lists
-the candidate's saved files above the diff instead, and each opens at the
-checked commit. `text` is the saved diff as UTF-8 text: each saved byte that
-is not valid UTF-8 reads as U+FFFD.
-`TestRepair.diff_available` becomes true when the complete
-diff is saved, including while tests are still running. Approval still requires
-the applicable checks to finish and satisfy the repair's approval rules.
-Each cursor binds the repair, candidate commit, and check that saved the diff.
-If a retry replaces the diff, reopen it without a cursor. A cursor from the
-earlier check returns `unprocessable` (`422`). Returns `not_found` (`404`)
-when no candidate diff exists or `unavailable` (`503`) if the complete diff is
-not yet recorded.
+`module_directory`, `text`, optional `next_cursor`) of the saved diff between
+`base_commit` and `candidate_commit`. Git names files from the repository root.
+The saved file list and
+[`get_test_repair_file_source`](#get_test_repair_file_source) name files from
+the checked module. For a module in `svc`, `module_directory` is `svc` and the
+diff's `svc/internal/a.go` is the listed `internal/a.go`. At the repository root
+`module_directory` is `.`. Each file starts with a `diff --git` heading, with
+non-ASCII path bytes quoted. In `text`, invalid UTF-8 bytes read as U+FFFD.
+
+`TestRepair.diff_available` becomes true when the file has a valid header and
+the recorded length, even if tests are still running. Highbay verifies the
+full patch when opening its first page and before a new approval. Later pages
+match the saved capture ID and read only their portion. Each cursor binds the
+exact commit, check, and capture. Reopen without a cursor after a new check or
+recovery. An earlier cursor returns `unprocessable` (`422`). A repair with no
+candidate returns `not_found` (`404`). A missing patch or one that fails
+verification returns `unavailable` (`503`). Use
+[`recover_repository_diff`](#recover_repository_diff) to recreate the patch
+for the exact check from its recorded commits.
+
+#### `recover_repository_diff`
+
+`POST /workspace/adoption/review-diff/recover`, the browser user. Input is
+`review` with `type` of `repair` or `cleanup` and the corresponding attempt ID
+in `value`, plus the exact `candidate_commit` and `check_op_id`. For a settled
+review ready for approval or already merged, Highbay keeps a readable patch.
+If it is missing or incomplete, Highbay compares the recorded base and
+candidate trees, confirms the saved changed files, and replaces the complete
+patch from the same commits. The response is `204 No Content`. Reopen the
+review from its first page. The Go checks, Story verification and Git refs
+are preserved.
+
+A different candidate or check, an unfinished review, or evidence still in
+use returns `conflict` (`409`). If the attempt has no candidate, Highbay returns
+`not_found` (`404`). A mismatched file list or patch larger than 64 MiB returns
+`unprocessable` (`422`). If the server cannot read the commits or write the
+patch, it returns `unavailable` (`503`). Restore access and try again.
 
 #### `get_test_repair_file`
 
@@ -2124,16 +2138,18 @@ request becomes ready to start on the landed commit. Returns
 #### `approve_legacy_cleanup`
 
 `POST /workspace/adoption/cleanups/{cleanup_id}/approve`, the browser user.
-Input is `cleanup_id` and the exact reviewed `candidate_commit`. Verifies that
-only eligible pre-migration files were deleted, none in a separate module with
-its own `go.mod`, both Go module tests and a replay of the accepted migration
-Story passed on `candidate_commit`, and the target branch is still clean at
-`base_commit`, then fast-forwards the branch and unblocks the held feature
-request on `candidate_commit`. Like
+Input is `cleanup_id`, `candidate_commit`, and `check_op_id` from the opened
+review. An earlier check of the same commit returns `conflict` (`409`). Highbay
+verifies the complete saved diff, passing Go module tests, and a passing replay
+of the accepted migration Story on `candidate_commit`. The cleanup may delete
+only eligible pre-migration files outside separate modules, and the local
+branch must still be clean at `base_commit`. Highbay fast-forwards the branch
+and unblocks the held feature request on `candidate_commit`. Like
 [`approve_test_repair`](#approve_test_repair), it removes the cleanup's
 isolated worktree and branch only when that loses nothing, and otherwise keeps
 them and says why in `message`. Returns `LegacyCleanup` (`200 OK`), or
-`not_found` (`404`), `conflict` (`409`), or `unprocessable` (`422`).
+`not_found` (`404`), `conflict` (`409`), `unprocessable` (`422`), or
+`unavailable` (`503`).
 
 #### `discard_legacy_cleanup`
 
@@ -2151,9 +2167,10 @@ project, the saved result is shown with that decision. Returns `LegacyCleanup`
 `GET /workspace/adoption/cleanups/{cleanup_id}/diff?cursor=...`, the browser
 user. Returns one bounded [`RepairDiffPage`](#get_test_repair_diff) of the saved
 diff for the latest cleanup candidate. `LegacyCleanup.diff_available` becomes
-true when the complete diff is saved, including while the Go module or Story
-check is running. Cursors bind the cleanup, candidate commit, and check that
-saved the diff. Reopen without a cursor if a retry replaces the diff.
+true when the file has the recorded header and length, including during
+the Go module or Story check. Reopen without a cursor after a new check or
+[recovery](#recover_repository_diff). The same page and verification rules
+apply as for repair.
 
 #### `get_legacy_cleanup_file_source`
 
@@ -2826,19 +2843,28 @@ Decision answers:
 #### `confirm_intent`
 
 `POST /changes/confirm`. **Input:** `change_id`, `request_revision`,
-`answers`, `examples`, `waive_skeptic?` (default `false`). **Output:**
+`answers`, `examples`, `waive_skeptic?` (default `false`), `waive_review_id?`. **Output:**
 `ChangeCard`.
 
 Confirms a waiting card, refines an agreed card, or adopts the proposed
 revision named by `request_revision`. `answers` maps every open card question's
 `id` to exactly one of its `options`, character for character (`{}` when the
-card has none). `examples` requires at least one entry unless the card's
-evaluated design is a system's, whose examples live on Story flows; then it
-may be `[]`. Adopting makes
-the proposed revision the agreed one, records the user in `confirmed_by`, and
-carries over no approval. Changed answers or examples give the card another
-`request_revision` and clear its approval; a submission that changes nothing
-keeps both and returns the approval as [`get_change`](#get_change) does. When an
+card has none). For a Studio change, `examples` must match the saved revision's
+table. It may be `[]` when the examples live on Story flows. If you send a
+different table, Highbay refuses the confirmation with `unprocessable` before
+saving anything. Use **Request a design change** to give the Architect your
+edits. To change a Flow Example, the Architect edits its Story and evaluates
+the draft before saving the new proposal with [`revise_change`](#revise_change).
+The design and coverage checks below still apply to changes to an existing
+design. Use the proposal's saved example table when agreeing after review or
+explicitly waiving the review shown.
+
+For other changes, send at least one example. You can edit or add examples at
+confirmation. Changed answers or examples give the card another
+`request_revision` and clear its approval. A submission that changes nothing
+keeps both and returns the approval as [`get_change`](#get_change) does.
+Adopting makes the proposed revision the agreed one, records the user in
+`confirmed_by`, and carries over no approval. When an
 ambiguity declares `draft_option`, confirming an option that differs from
 `draft_option` is refused with `unprocessable`: that choice requires the Architect
 to update the draft design, Story, examples or preserved behaviors with
@@ -2873,11 +2899,11 @@ for a proposal in `agreement_state`. The state is `ready`,
 | `review_note` | A `needs_decision` review note whose target did not change since the review has no settled Decision addressing it. | `Skeptic finding "<id>" (<title>) requires a decision before Agreement. Ask the Architect to link a Decision, then answer it.` |
 | `evaluation_failed` | The design evaluation failed. | `system design evaluation failed: …` |
 | `evaluation_not_run` | The draft has not been evaluated yet, or its evaluation is running. | `system design has not been evaluated yet; run refresh_story …` or `system design evaluation is currently running; wait for it to finish …` |
-| `defect` | The Architect owes a repair and the Skeptic owes a passed recheck. An open defect keeps the proposal out of **Needs you** while any unanswered questions stay visible. | `The Architect must repair "<title>" and the Skeptic must pass its recheck before Agreement.` |
+| `defect` | The proposal needs a passed recheck. If Highbay has assigned a recheck for this proposal, the Skeptic checks it. Otherwise the Architect repairs it in a revised proposal for the Skeptic. The proposal stays out of **Needs you** while any unanswered questions stay visible. | `The Skeptic needs to recheck "<title>" on this proposal before Agreement.` or `The Architect needs to fix "<title>" in a revised proposal. The Skeptic then rechecks it before Agreement.` |
 | `diagnostic` | The evaluation reported a diagnostic other than `missing_service_doc`. An `unresolved_key` or `missing_c4_edge` on an unfinished flow does not block. | `system design still has unresolved diagnostic [<code>]: <message>; ask your Architect to resolve it and revise the change before confirming Agreement` |
 | `missing_specification` | An affected service is missing its required specification or `@service` anchor, or the required overview is missing or empty. See the [design document policy](POLICIES.md#agreeing-to-a-design). | The diagnostic's own message, such as `service "intake" has no specification file at docs/design/intake.md` |
 | `missing_flow_or_example` | The system declares no Goa service or has no finished flow. With a baseline, a proposal must change a service, a finished flow, or an example on a finished flow. Affected services need coverage as described below. | `at least one Goa service contract must be declared before confirming Agreement`, `at least one Studio Flow must reach a complete outcome before confirming Agreement`, or a message naming the service |
-| `skeptic_running` | No other blocker, and `skeptic_status` is `pending` or `running`. | `Skeptic review is still pending or running; wait for submit_design_review or set waive_skeptic=true (Agree without review)` |
+| `skeptic_running` | No other blocker and this proposal still owes an independent review. | `The current proposal still needs a Skeptic review.` |
 
 When only the written specification for a service changes, an existing
 finished flow that exercises the service supplies coverage. Highbay reruns
@@ -2891,22 +2917,31 @@ waiting card; refining an agreed card has none. When confirming a waiting card
 or adopting a proposal, any card, a system's or not, is also refused while
 the Architect's latest `refresh_story` for it is running or failed.
 
-`waive_skeptic: true` waives a review that is still `pending` or `running`
-and records `skeptic_status:
-waived_while_running`. Review notes that have already landed are never waived.
-When another blocker remains, the call is refused with that blocker's
-message; when the review already finished, it is refused with `Skeptic review
-already finished (<status>); waive_skeptic applies only while Skeptic review
-is pending or running`. Highbay records which proposal the person accepted
-before review finished. The associated build verdict reports that waiver,
-whether the Skeptic has reported, and any observations received after
-agreement. The Architect can address late findings in the next proposal.
+Highbay starts an independent review of a complete proposal. The person can
+continue reading and requesting edits. A saved change to the design, its
+requirements, comparison baseline, or effective Decision choices needs a new
+review. An adjacent summary edit or a proven link to an existing finding can
+reuse the current review when the reviewed inputs are unchanged.
+
+**Agree without review** sets `waive_skeptic: true` and sends the proposal's
+`agreement.review_id` as `waive_review_id`. Highbay refuses a review ID sent
+without an explicit waiver. Omit both fields for ordinary Agreement.
+Highbay records
+`skeptic_status: waived_while_running` for that occurrence, even if the Skeptic
+could not start. If another blocker remains, the call returns that blocker's
+message. If the review already finished, confirm normally. The associated build
+verdict reports the waiver, whether the Skeptic has reported, and any late
+observations. The Architect can address late findings in the next proposal.
+
+After updating an existing project, Highbay starts a new review for a waiting
+proposal whose earlier records cannot establish coverage of its current design.
+An existing Agreement and its findings remain available.
 
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | No card has this `change_id`. |
-| `conflict` (`409`) | A stale `request_revision`, or refining the agreed revision while a proposed revision waits (the message names **Adopt** and **Decline**). |
-| `unprocessable` (`422`) | The [agreement gate](#agreement-gate) is not met (the first blocker's message); `waive_skeptic` on a revision without a pending or running review, or on a card whose design is not a system's; or one message naming every missing answer, every answer that is not an option or differs from `draft_option`, and every unknown question `id`. |
+| `conflict` (`409`) | A stale `request_revision`, a waiver for a different `review_id`, or an attempt to refine the agreed revision while a proposal waits. |
+| `unprocessable` (`422`) | The [agreement gate](#agreement-gate) is not met (the first blocker's message); `waive_skeptic` when the proposal has no review still owed, including designs outside Studio; or one message naming every missing answer, every answer that is not an option or differs from `draft_option`, and every unknown question `id`. A complete Studio proposal still owes its review when its Skeptic did not start. |
 
 #### `decline_revision`
 
@@ -3285,6 +3320,12 @@ await delivery.
 | `early_agreement_owed` | A waived proposal was agreed before its review finished: inspect `proposal_revision` and submit its review with empty rechecks. |
 | `no_work` | No review is owed right now. `next_actions` is empty: wait for the next assignment notice in Project channel instead of calling again. |
 
+Each owed outcome carries the server-issued `review_id`. Pass it with that
+revision to `get_studio_snapshot` and `read_design_detail`. It selects the
+exact occurrence, including the saved Decision choices and comparison
+baseline of a waived proposal. Only the authenticated Skeptic opens an assigned
+occurrence. The browser and general design readers keep their revision links.
+
 `submit_design_review` returns this same outcome envelope, derived from the
 saved state after the submission (or unchanged on an exact replay), so the
 Skeptic follows its `next_actions` and does the next owed review or recheck at
@@ -3293,7 +3334,9 @@ once instead of waiting for a new notice.
 #### `submit_design_review`
 
 `POST /changes/{change_id}/design-review` or the MCP tool of the same name.
-The Skeptic sends the `change_id` and exact `reviewed_revision` it inspected.
+The Skeptic sends the `change_id`, assigned `review_id` and exact
+`reviewed_revision` it inspected. Existing tool clients that omit the review ID
+must reload the tool contract and read the assignment again.
 The result is the next work outcome described above.
 
 - Each new finding in `findings` names its `target_key`, `kind`, `title` and
@@ -3303,7 +3346,12 @@ The result is the next work outcome described above.
   `failed`) and an `observation`. For a `recheck_owed` outcome, return exactly
   one item for each ID in `defect_ids`. For a `review_owed` or
   `early_agreement_owed` outcome, review the full proposal with an empty
-  `rechecks` array.
+  `rechecks` array. Highbay records the assigned `review_id` on each accepted
+  recheck. For work already in progress with neither ID recorded, Highbay
+  uses the saved assignment sequence and verifies the accepted report against
+  its saved evidence. An Agreement retains the repairs that this evidence
+  proves. If Highbay cannot prove a passed recheck, the finding stays open
+  until the Skeptic verifies it on a current proposal.
 
 | Finding kind | Who acts |
 | --- | --- |
@@ -3312,12 +3360,16 @@ The result is the next work outcome described above.
 | `dissent` | The Architect may record why the proposal keeps its design. The finding does not block Agreement. |
 | `needs_decision` | The Architect links a Decision with `AddressesFinding("<id>")`. The person answers it before Agreement. |
 
-A complete draft can start a full review. When a revised draft changes authored
-design files and has open defects, the Skeptic owes a `recheck_owed` outcome
-for it. That includes changes confined to `docs/design/`. Retrying the same
+A complete draft can start a full review. A draft can need a new review after
+an authored design change, including in `docs/design/`, or a change to an
+effective Decision choice. A repair that passed on an earlier proposal can
+require a recheck before Agreement so the Skeptic verifies it still works in
+the updated design. When the draft owes rechecks, the assignment returns
+`recheck_owed`. Retrying the same
 review returns the saved result with the current work outcome. A stale recheck
-returns `conflict` (`409`). An unknown target, missing recheck, or unexpected
-recheck returns `unprocessable` (`422`).
+or a submission that does not name an assigned review returns `conflict`
+(`409`). An unknown target, missing recheck, or unexpected recheck returns
+`unprocessable` (`422`).
 
 A report on a proposal accepted before review finished is saved with that
 agreement, even when another proposal is waiting. An `early_agreement_owed`
@@ -3326,8 +3378,11 @@ outcome names that waived `proposal_revision`; submit that revision with empty
 late review. A report with zero findings still records completion. Retrying
 the same late report returns the saved evidence. A different report on the
 already completed review returns `conflict` (`409`).
-When another draft was agreed instead, Highbay carries a delayed report on
-the earlier draft into the next proposal.
+When another draft was agreed instead, the result stays with its original
+waived review. A defect that still applies appears in the current Agreement
+with the original reviewed proposal. The Architect can repair it in the next
+proposal, and declining that repair proposal leaves the earlier defect open.
+The new proposal still needs its own review when its review inputs change.
 
 #### `record_dissent_response`
 
@@ -4564,6 +4619,7 @@ Returns the same run status and builder-safe report fields as
 | --- | --- |
 | `story_context.state` | `recorded`, with the accepted build's number, start time and agreed `stories`; or `not_recorded` when the run has no saved Story context. A recorded empty Story remains `recorded`. Later revisions never replace this snapshot. |
 | Recorded context's `mapping.state` | `mapped`, with `required_tests` naming each finished flow's exact generated scenario and hook; or `not_recorded_for_evaluator`, because an operator evaluator records no relation between its tests and Story flows. Unknown mapping does not prove an untested flow. Draft flows remain in the Story and require no test. |
+| `independent_reviews` | Each Agreement the selected run checked that has a waived review receipt or applicable open defects. The entries name the Agreement, its `review_after_agreement` when waived, and any `followup_defects` outside that receipt. Each finding names the original reviewed proposal. The list is empty when there is no such evidence. |
 | `approval.state` | `available`, `blocked` with the owner's `reason`, `recorded` with the current saved approval, or `unverified` with the saved approval and the reason its release artifacts could not be checked. |
 
 `available` observes the same approval requirements the write checks, including
@@ -4576,6 +4632,8 @@ metadata; the shared `get_verification` read retains its existing failure
 behavior. Reading records no approval, merge or deployment and changes no
 assignment or build state. Run IDs and authorization are checked
 by the same owner as `get_verification`; unknown runs return `not_found` (`404`).
+When a selected Agreement's saved review evidence cannot be read, the call
+returns `unavailable` (`503`) and the person can retry before approving.
 
 #### `list_verifications`
 
@@ -5115,8 +5173,9 @@ even during shutdown. The earlier operation still holds the Tester copy if
 the verdict could not be saved or another report or Build replaced it. An
 automatic retry can reuse the copy once Highbay has established that the
 earlier commands stopped. Otherwise the owner uses
-[Confirm commands stopped](#confirm_check_stopped), then asks the Tester for
-a fresh report.
+[Confirm commands stopped](#confirm_check_stopped). After cleanup, Highbay
+offers the current Tester their assignment again. The Tester submits a fresh
+report to start the next check.
 
 Highbay never shows the output of the dependency download, which may hold
 proxy settings, so it decides whose failure a failed download is from what it
@@ -5176,7 +5235,7 @@ the current agreed revision, including its target and passed run.
 | `in_force` | `true` while that revision is the agreed one, including while a proposed revision waits; `false` when adoption or confirmation changes the agreed `request_revision`. Adopting a refreshed draft with unchanged content can keep it `true`. The build is not redone by itself. |
 | `taking` | How the open build stands with the project folder's branch: `building`, `verification_unreadable` when damage makes the current result unknown, `passed` (with `run_id`, `candidate_commit`, `candidate_branch`, `tests`, and `base_in_branch`), `merged` when Git already holds the passed run, or `dropped` (with `kept_branches`). |
 | `approval` | `none` before approval, `verified` when the recorded approval still has matching evidence, or `evidence_unreadable` when the approval remains on record but its run cannot prove it. |
-| `early_agreement_review` | Present on an in-force build when the person waived its proposal's pending review. `proposal_revision` names the proposal the Skeptic inspected. `reported` indicates the review was submitted. `late_findings` records those observations, with an empty array after a completed review that filed none. The workspace verdict reports this same review. |
+| `early_agreement_review` | The waived review of this build's Agreement, even when a newer Agreement is in force. `proposal_revision` names the proposal the Skeptic inspected. `reported` indicates the review was submitted. `late_findings` records those observations, with an empty array after a completed review that filed none. The workspace verdict reports this same review. Validate reads independent review evidence for all Agreements the selected run checked. |
 | `required_test_count` | Finished flows in the saved Story; `0` means no test was required. It counts entries; it does not judge what the tests assert. |
 | `required_tests` | Required for every caller: one `RequiredTest` per finished flow in the saved build Story, in declaration order (`story`, `flow_key`, `scenario`, `hook`, and `example_ids`, the flow's example IDs, when it declares any); empty when none. Later agreement edits do not replace this list. It names requirements, not a mapping from findings to tests or proof of evaluator coverage. |
 | `base_generation`, `slices` | For a system's build: the current base commit's generation `k` (`highbay/base-<n>-g<k>`), and one entry per affected service (absent for a build that is the Tester's only), described below. |
@@ -5319,7 +5378,7 @@ when it joins.
 
 | `work.state` | Meaning |
 | --- | --- |
-| `assigned` | New assignment material in `work.assignment`. `next_actions`: `report_tests_finished`, `report_progress`. |
+| `assigned` | The complete assignment in `work.assignment`, including when the owner has confirmed a stopped check and cleanup has finished. `next_actions`: `report_tests_finished`, `report_progress`. |
 | `findings` | The assignment material again, with `progress` `needs_changes` and the findings text. Same `next_actions` as `assigned`. |
 | `reported` | Highbay recorded the latest report and is checking it. `next_actions` is empty. |
 | `accepted` | The check accepted the tests: `commit` and `checked_at`. `next_actions`: `report_progress`. |
@@ -5376,7 +5435,9 @@ uses the local output record to identify obsolete files.
 Highbay marks the cycle read when its material or verdict is ready and the
 call is still open. If the Tester disconnects during preparation, Highbay
 can finish preparing the copy and save the verdict. The next read can still
-receive that result. `get_test_writer_assignment` refuses when the material steps
+receive that result. After a stopped check is confirmed and cleanup finishes,
+the reissued assignment stays available on subsequent reads until the Tester
+submits a report. `get_test_writer_assignment` refuses when the material steps
 fail: `copy_off_branch` (`409`), `working_copy_busy` (`409`) or
 `working_folder_missing` (`409`). No work, a dropped build and a replaced
 cycle are outcomes (`no_work`, `dropped`, `replaced`), not errors.
@@ -5424,7 +5485,7 @@ server can see the report and checks it once it can save its admission.
 | --- | --- |
 | `invalid_coverage` (`400`) | A statement repeats a scenario or reference, names no requirement, or names a question/example outside that scenario's candidate IDs in the assignment. Nothing is saved. |
 | `no_build` (`409`) | The open build was dropped. |
-| `assignment_unread` (`409`) | The Tester has not read the open build's assignment; call `get_test_writer_assignment` first. |
+| `assignment_unread` (`409`) | The current assignment still needs a read, or this report began before the assignment was reissued. Call `get_test_writer_assignment`, then report again. |
 | `copy_off_branch` (`409`) | `.highbay-tests` is not on `highbay/tests-<n>` or has a Git operation in progress. |
 | `working_folder_missing` (`409`) | The Tester's working folder in `.highbay-tests` is missing or not a directory. |
 | `conflict` (`409`) | The assignment is for another revision, the project uses stored verification settings, or an earlier Tester check still needs owner confirmation or cleanup. |
@@ -6079,12 +6140,13 @@ for new work.
 [`get_baseline_test_source`](#get_baseline_test_source) to open the reported
 line and test declaration from the checked commit when the saved run can
 identify them. **Have Highbay fix tests**
-starts an isolated repair via [`start_test_repair`](#start_test_repair), **View
-diff** reads commit-bound diff pages via
-[`get_test_repair_diff`](#get_test_repair_diff), whose file headings (or, in a
-diff an earlier build saved, its list of saved files) open each listed file in
-the same sheet via
-[`get_test_repair_file_source`](#get_test_repair_file_source), and **Approve and merge fix** /
+starts an isolated repair via [`start_test_repair`](#start_test_repair).
+**Review files** opens the saved paths for the checked commit. Selecting a path
+calls [`get_test_repair_file`](#get_test_repair_file) for its comparison.
+**Open complete file** reads its committed source via
+[`get_test_repair_file_source`](#get_test_repair_file_source).
+**View full diff** reads commit-bound diff pages via
+[`get_test_repair_diff`](#get_test_repair_diff). **Approve and merge fix** /
 **Discard repair** use [`approve_test_repair`](#approve_test_repair) and
 [`discard_test_repair`](#discard_test_repair). When `adoption.next_action` is
 `review_service_imports`, **Service boundary exceptions** opens the recorded
@@ -6100,15 +6162,18 @@ an off-path Go module with **Plan a separate migration first**, **Start migratio
 request with `strategy: "migrate_first"`, **Clean up legacy code** / **Keep
 legacy code**
 call [`start_legacy_cleanup`](#start_legacy_cleanup) /
-[`skip_legacy_cleanup`](#skip_legacy_cleanup), **View diff** reads
-[`get_legacy_cleanup_diff`](#get_legacy_cleanup_diff), whose file headings (or,
-in a diff an earlier build saved, its list of saved files) open each retired
-file via
-[`get_legacy_cleanup_file_source`](#get_legacy_cleanup_file_source), **View Story verification
+[`skip_legacy_cleanup`](#skip_legacy_cleanup). **Review files** opens the checked
+list of retired paths. Selecting one reads its source at the migration commit
+via [`get_legacy_cleanup_file_source`](#get_legacy_cleanup_file_source).
+**View full diff** reads [`get_legacy_cleanup_diff`](#get_legacy_cleanup_diff).
+**View Story verification
 report** reads [`get_verification`](#get_verification), and **Approve and apply
 cleanup** / **Discard cleanup** call
 [`approve_legacy_cleanup`](#approve_legacy_cleanup) and
 [`discard_legacy_cleanup`](#discard_legacy_cleanup).
+When a settled repair or cleanup review loses its saved diff, **Restore diff**
+uses [`recover_repository_diff`](#recover_repository_diff) for the review's
+exact commit and check, then opens the first page of the restored patch.
 The workspace keeps the submission key with the draft until it knows the
 brief was saved. After a lost reply it can recover the brief with
 [`recover_brief_submission`](#recover_brief_submission).

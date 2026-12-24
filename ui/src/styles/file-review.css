@@ -28,17 +28,31 @@
   grid-column: 1 / -1;
 }
 
-.file-review-row:has(.file-review-kind:not([data-file-detail])) {
+.file-review-row:has(> .file-review-kind:not([data-file-detail])) {
   grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.file-review-row:has(> .ui-link-button) {
+  padding-block: 0;
 }
 
 .file-review-row > .ui-link-button {
   display: grid;
-  justify-items: start;
-  justify-self: start;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s2);
+  justify-self: stretch;
   min-inline-size: 0;
-  max-inline-size: 100%;
+  min-block-size: 44px;
+  padding-block: var(--s2);
+  text-align: start;
   text-decoration: none;
+}
+
+.file-review-details {
+  display: grid;
+  justify-items: start;
+  min-inline-size: 0;
 }
 
 .file-review-name,
@@ -50,17 +64,12 @@
 
 .file-review-row > .ui-link-button .file-review-name {
   text-decoration: underline;
-  text-decoration-color: var(--border-strong);
+  text-decoration-color: var(--faint);
   text-underline-offset: 3px;
 }
 
-.file-review-row > .ui-link-button:hover:not(:disabled) .file-review-name {
+.file-review-row > .ui-link-button:is(:hover, :focus-visible):not(:disabled) .file-review-name {
   text-decoration-color: currentColor;
-}
-
-.file-review-name > span {
-  display: inline-block;
-  max-inline-size: 100%;
 }
 
 .file-review-parent,

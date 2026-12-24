@@ -132,7 +132,7 @@ expect(!carry.querySelector("a, button"), "the same-change earlier answer should
 view.close();
 `)
 
-	confirmed, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
+	confirmed, err := confirmStudioFixture(t, cp, agreedUser, &genhighbay.ConfirmIntentPayload{
 		ChangeID: card.ChangeID, RequestRevision: proposal.RequestRevision, Examples: proposal.Examples,
 		Answers: map[string]string{}, WaiveSkeptic: true,
 	})

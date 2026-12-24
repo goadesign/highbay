@@ -191,6 +191,7 @@ export function WorkspaceAdoptionCards({
     }
     : undefined;
   const checkedCommit = shortCommit(migrationCheck?.baseline?.commit);
+  const diff = adoption.state.diff;
   // While a migration holds the request, its panel presents the running
   // dependency check in Discover, with its Stop.
   const migrationPresentsCheck = showMigrationPanel && migrationCheck !== undefined && !options?.inFeatureBrief;
@@ -218,14 +219,18 @@ export function WorkspaceAdoptionCards({
           pending={adoption.state.repair.pending}
           error={adoption.state.repair.error}
           confirmedKey={adoption.state.confirmedRepairKey}
+          diffProblem={activeRepair.candidate === undefined ? undefined
+            : adoption.candidateDiffProblem("repair", activeRepair.repair_id)}
+          diffOpen={diff.open && diff.kind === "repair" && diff.subjectID === activeRepair.repair_id}
           placement={options?.placement}
           attentionTerminal={repairAttention}
           onResume={(baseCommit) => void adoption.startTestRepair(baseCommit)}
-          onApprove={(repairID, candidateCommit) => void adoption.approveTestRepair(repairID, candidateCommit)}
+          onApprove={(repairID, candidateCommit, checkOpID) => void adoption.approveTestRepair(repairID, candidateCommit, checkOpID)}
           onDiscard={(repairID) => void adoption.discardTestRepair(repairID)}
           onConfirmChange={adoption.setRepairConfirmed}
-          onOpenDiff={adoption.openRepairDiff}
-          onOpenFile={adoption.openRepairFile}
+          onReviewFiles={(id, opener) => adoption.openReviewFiles("repair", id, opener)}
+          onRestoreDiff={(id, commit, check) => void adoption.restoreCandidateDiff("repair", id, commit, check)}
+          onReadRestoredDiff={(id, commit, check) => adoption.readRestoredDiff("repair", id, commit, check)}
           onOpenOutput={adoption.openOutput}
           onOpenBaselineOutput={adoption.openBaselineOutput}
           onRefresh={onRefresh}
@@ -238,6 +243,9 @@ export function WorkspaceAdoptionCards({
           pending={adoption.state.cleanup.pending}
           error={adoption.state.cleanup.error}
           confirmedKey={adoption.state.confirmedCleanupKey}
+          diffProblem={migration.cleanup?.candidate === undefined ? undefined
+            : adoption.candidateDiffProblem("cleanup", migration.cleanup.cleanup_id)}
+          diffOpen={diff.open && diff.kind === "cleanup" && diff.subjectID === migration.cleanup?.cleanup_id}
           failedBaselineCommit={checkoutSetupStep(workspaceAdoption) === "fix_tests" ? workspaceAdoption?.baseline?.commit : undefined}
           incompleteBaseline={workspaceAdoption?.next_action === "run_baseline" ? currentBaselineRecovery(workspaceAdoption) : undefined}
           serviceCheck={migrationCheck === undefined || migrationCheckAction === undefined
@@ -263,11 +271,12 @@ export function WorkspaceAdoptionCards({
           attentionTerminal={cleanupAttention}
           onStartCleanup={(featureChangeID) => void adoption.startLegacyCleanup(featureChangeID)}
           onSkipCleanup={(featureChangeID) => void adoption.skipLegacyCleanup(featureChangeID)}
-          onApproveCleanup={(cleanupID, candidateCommit) => void adoption.approveLegacyCleanup(cleanupID, candidateCommit)}
+          onApproveCleanup={(cleanupID, candidateCommit, checkOpID) => void adoption.approveLegacyCleanup(cleanupID, candidateCommit, checkOpID)}
           onDiscardCleanup={(cleanupID) => void adoption.discardLegacyCleanup(cleanupID)}
           onConfirmChange={adoption.setCleanupConfirmed}
-          onOpenCleanupDiff={adoption.openCleanupDiff}
-          onOpenCleanupSource={(selected, baseCommit) => void adoption.openCleanupSource(selected, baseCommit)}
+          onReviewFiles={(id, opener) => adoption.openReviewFiles("cleanup", id, opener)}
+          onRestoreCleanupDiff={(id, commit, check) => void adoption.restoreCandidateDiff("cleanup", id, commit, check)}
+          onReadRestoredDiff={(id, commit, check) => adoption.readRestoredDiff("cleanup", id, commit, check)}
           onOpenOutput={adoption.openOutput}
           onOpenStoryReport={(runID) => void adoption.openCleanupStoryReport(runID)}
           onRetryArchitect={onRetryArchitect}

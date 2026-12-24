@@ -3,6 +3,8 @@
 package controlplane
 
 import (
+	"slices"
+
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
@@ -301,28 +303,7 @@ func architectOwesCardWork(records []storedChangeCard) bool {
 				return true
 			}
 		}
-		if rec.proposed == nil && rec.card.Status != StatusNeedsConfirmation {
-			if hasOpenSkepticFollowup(rec.earlyAgreementReview.Findings) {
-				return true
-			}
-			continue
-		}
-		latest := rec.latest()
-		switch latest.skepticStatus {
-		case skepticStatusReviewed, skepticStatusSameModelFamily, skepticStatusWaivedWhileRunning:
-			if hasOpenSkepticFollowup(latest.skepticFindings) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// hasOpenSkepticFollowup reports whether findings contain any observation that
-// requires Architect follow-up.
-func hasOpenSkepticFollowup(findings []*genhighbay.SkepticFinding) bool {
-	for _, finding := range findings {
-		if skepticFindingNeedsFollowup(finding) {
+		if slices.ContainsFunc(rec.skepticFollowupFindings(), skepticFindingNeedsFollowup) {
 			return true
 		}
 	}

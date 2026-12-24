@@ -292,7 +292,7 @@ exec sleep 60
 	_, available := view.TestRepair.Approval.AsAvailable()
 	assert.False(t, available)
 	_, err = cp.ApproveTestRepair(user, &genhighbay.ApproveTestRepairPayload{
-		RepairID: repair.ID, CandidateCommit: view.TestRepair.Candidate.Commit,
+		RepairID: repair.ID, CandidateCommit: view.TestRepair.Candidate.Commit, CheckOpID: check.OpID,
 	})
 	assert.ErrorContains(t, err, "passing tests on the fix and a complete original test proof")
 	assert.Equal(t, string(target.Commit), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))

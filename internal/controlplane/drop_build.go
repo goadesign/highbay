@@ -78,10 +78,13 @@ func (c *ControlPlane) DropBuild(ctx context.Context, p *genhighbay.DropBuildPay
 		if cardErr != nil {
 			return nil, cardErr
 		}
-		progress, readErr := c.startedBuild(work, principal.ID, heldBuild{file: current, inForce: buildInForce(current, currentCard), storedEvaluator: c.storedEvaluator()})
+		progress, readErr := c.startedBuild(work, principal.ID, heldBuild{
+			file: current, inForce: buildInForce(current, currentCard), storedEvaluator: c.storedEvaluator(),
+		})
 		if readErr != nil {
 			return nil, readErr
 		}
+		progress.EarlyAgreementReview = currentCard.agreementEarlyReview(current.RequestRevision)
 		return nil, &genhighbay.OpenBuildRefusal{Name: "build_changed", Message: "The open build changed. Review the current build before dropping it.", ChangeID: current.ChangeID, Build: progress}
 	}
 	if exists && buildDropped(provenance, current) {
@@ -134,6 +137,7 @@ func (c *ControlPlane) DropBuild(ctx context.Context, p *genhighbay.DropBuildPay
 		return nil, fmt.Errorf("save dropped build: %w", err)
 	}
 
+	progress.EarlyAgreementReview = record.agreementEarlyReview(current.RequestRevision)
 	c.stopFinishedBuildWorkers(ctx, team, BuildIdentity{ChangeID: current.ChangeID, StartedAt: current.StartedAt})
 	return &genhighbay.ChangeBuild{
 		ChangeID: current.ChangeID, DraftedBeforeDrop: draftedBeforeDrop(record, provenance),

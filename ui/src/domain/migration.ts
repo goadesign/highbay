@@ -5,7 +5,7 @@ import type {
   VerificationRun, WorkspaceChange,
 } from "../types";
 import { shortCommit, type AdoptionBadgeVariant, type CheckDetails } from "./adoption";
-import { repairRowLabel } from "./test-repair";
+import { repairRowLabel, type ReviewReadFailure } from "./test-repair";
 
 export interface MigrationStatusSummary {
   badgeVariant: AdoptionBadgeVariant;
@@ -24,7 +24,7 @@ export interface CleanupStoryReportState {
   runID: string | null;
   loading: boolean;
   run: VerificationRun | null;
-  error: string | null;
+  error: ReviewReadFailure | null;
 }
 
 export interface PartitionedRetiredFiles {
@@ -84,10 +84,10 @@ export function cleanupConfirmationLabel(candidate: LegacyCleanupCandidate): str
 }
 
 // cleanupConfirmationKey binds the owner's deliberate confirmation to one exact
-// cleanup attempt and candidate commit so a new candidate resets it.
+// cleanup check, so a recheck of the same commit resets it.
 export function cleanupConfirmationKey(cleanup: LegacyCleanup): string | null {
   if (cleanup.candidate === undefined) return null;
-  return `${cleanup.cleanup_id}:${cleanup.candidate.commit}`;
+  return `${cleanup.cleanup_id}:${cleanup.candidate.commit}:${cleanup.candidate.module_check.op_id}`;
 }
 
 // isActiveLegacyCleanup reports whether a saved legacy cleanup attempt is still
@@ -214,10 +214,11 @@ export function migrationStatusSummary(
   }
 }
 
-// cleanupStatusSummary describes the lifecycle state of one isolated legacy cleanup.
+// cleanupStatusSummary describes one legacy cleanup and its current approval eligibility.
 export function cleanupStatusSummary(
   cleanup: LegacyCleanup,
   targetBranch: string,
+  canApprove: boolean,
 ): MigrationStatusSummary {
   const baseShort = shortCommit(cleanup.base_commit) ?? cleanup.base_commit;
   const candidateShort = shortCommit(cleanup.candidate?.commit);
@@ -256,7 +257,7 @@ export function cleanupStatusSummary(
         detail: "Replaying the accepted migration Story and test suite against the updated project.",
       };
     case "ready_for_approval":
-      if (cleanup.approval.type === "available") {
+      if (canApprove) {
         return {
           badgeVariant: "success",
           badgeLabel: "Ready to review",

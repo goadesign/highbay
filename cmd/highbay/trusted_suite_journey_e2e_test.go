@@ -70,6 +70,25 @@ func beginJourneyChange(t *testing.T, ctx context.Context, client *genmcphighbay
 	return brief.ChangeID
 }
 
+// studioWaiverReviewID opens the owner's proposal and returns the review that
+// the Agreement control offers to waive.
+func studioWaiverReviewID(
+	t *testing.T, ctx context.Context,
+	readStudio func(context.Context, *genhighbay.GetStudioSnapshotPayload) (*genhighbay.StudioSnapshot, error),
+	proposal *genhighbay.ChangeCard,
+) *genhighbay.ReviewID {
+	t.Helper()
+	snapshot, err := readStudio(ctx, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &proposal.ChangeID, RequestRevision: &proposal.RequestRevision,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, snapshot.Agreement)
+	require.Equal(t, "skeptic_running", snapshot.Agreement.State)
+	require.NotNil(t, snapshot.Agreement.ReviewID)
+	require.NotEmpty(t, *snapshot.Agreement.ReviewID)
+	return snapshot.Agreement.ReviewID
+}
+
 // trustedSuiteRefresh selects an actual succeeded draft evaluation through
 // public MCP before a module-backed proposal. The caller owns the wait limit.
 func trustedSuiteRefresh(
@@ -152,7 +171,10 @@ func writeStarterVerification(t *testing.T, workspace, dir, modulePath, suiteCom
 // starts, and that runsDir holds no run of changeID for owner. The Story
 // refresh waits within journeyStepWait, which outlasts the server's own limit
 // on a Story evaluation; each later call waits within journeyQuickWait.
-func assertVerifyRefusedWithoutBuild(t *testing.T, client *genmcphighbay.Client, runsDir, owner, candidateCommit string) {
+func assertVerifyRefusedWithoutBuild(
+	t *testing.T, client *genmcphighbay.Client, cp *controlplane.ControlPlane,
+	runsDir, owner, candidateCommit string,
+) {
 	t.Helper()
 	draft, err := genhighbay.DecodeDraftUpdateResult(trustedSuiteCall(
 		t, stepContext(t, journeyQuickWait), client, "update_draft", []byte(`{}`)))
@@ -181,9 +203,18 @@ func assertVerifyRefusedWithoutBuild(t *testing.T, client *genmcphighbay.Client,
 	require.NoError(t, err)
 	proposed, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "propose_change", args))
 	require.NoError(t, err)
+	ownerCtx := controlplane.WithPrincipal(stepContext(t, journeyQuickWait), controlplane.Principal{
+		ID: owner, CallerID: "user", Kind: controlplane.CallerUser,
+	})
+	reviewID := studioWaiverReviewID(t, ownerCtx, cp.GetStudioSnapshot, proposed)
+	// This fixture exercises build admission without a Skeptic agent.
 	args, err = genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
-		ChangeID: changeID, RequestRevision: proposed.RequestRevision, Answers: map[string]string{}, Examples: proposed.Examples,
-		WaiveSkeptic: true, // This fixture exercises build admission without a Skeptic agent.
+		ChangeID:        changeID,
+		RequestRevision: proposed.RequestRevision,
+		Answers:         map[string]string{},
+		Examples:        proposed.Examples,
+		WaiveSkeptic:    true,
+		WaiveReviewID:   reviewID,
 	})
 	require.NoError(t, err)
 	card, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "confirm_intent", args))

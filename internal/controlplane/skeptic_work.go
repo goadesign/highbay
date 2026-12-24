@@ -37,6 +37,7 @@ const (
 type skepticOwedWork struct {
 	kind             genhighbay.SkepticWorkKind
 	changeID         string
+	reviewID         string
 	reviewedRevision string
 	defectIDs        []string
 	basedOn          string
@@ -178,31 +179,25 @@ func deriveSkepticOwed(records []storedChangeCard) []skepticOwedWork {
 			continue
 		}
 		changeID := rec.card.ChangeID
-		if waived := rec.earlyAgreementReview; waived.ProposalRevision != "" && waived.ReportDigest == "" {
-			owed = append(owed, skepticOwedWork{
-				kind:             genhighbay.SkepticWorkKindEarlyAgreementOwed,
-				changeID:         changeID,
-				reviewedRevision: waived.ProposalRevision,
-				draftSeq:         cmp.Or(rec.skepticPass.DraftSeq, rec.draftSeq),
-			})
+		owed = appendWaivedSkepticWork(owed, changeID, rec.earlyAgreementReview)
+		for _, waived := range rec.waivedReviewHistory {
+			owed = appendWaivedSkepticWork(owed, changeID, waived)
 		}
 		if rec.proposed == nil && rec.card.Status != StatusNeedsConfirmation {
 			continue
 		}
 		latest := rec.latest()
-		if !latest.reviewableForSkeptic() {
-			continue
-		}
-		if latest.skepticStatus != skepticStatusPending && latest.skepticStatus != skepticStatusRunning {
+		if latest.skepticPass.ReviewID == "" || !latest.owesSkepticReview() {
 			continue
 		}
 		item := skepticOwedWork{
 			kind:             genhighbay.SkepticWorkKindReviewOwed,
 			changeID:         changeID,
+			reviewID:         latest.skepticPass.ReviewID,
 			reviewedRevision: latest.card.RequestRevision,
 			draftSeq:         cmp.Or(latest.skepticPass.DraftSeq, latest.draftSeq),
 		}
-		if defects := openDefectIDs(latest.skepticFindings); len(defects) > 0 {
+		if defects := openDefectIDs(rec.skepticFindingsOnRevision(latest, latest.skepticFindings)); len(defects) > 0 {
 			item.kind = genhighbay.SkepticWorkKindRecheckOwed
 			item.defectIDs = defects
 			item.basedOn = skepticBasedOnRevision(rec)
@@ -213,9 +208,20 @@ func deriveSkepticOwed(records []storedChangeCard) []skepticOwedWork {
 		if a.draftSeq != b.draftSeq {
 			return cmp.Compare(a.draftSeq, b.draftSeq)
 		}
-		return cmp.Compare(a.changeID, b.changeID)
+		return cmp.Or(cmp.Compare(a.changeID, b.changeID), cmp.Compare(a.reviewID, b.reviewID))
 	})
 	return owed
+}
+
+// appendWaivedSkepticWork keeps a waived occurrence owed until its receipt lands.
+func appendWaivedSkepticWork(owed []skepticOwedWork, changeID string, waived savedEarlyAgreementReview) []skepticOwedWork {
+	if waived.ReviewID == "" || waived.ReportDigest != "" {
+		return owed
+	}
+	return append(owed, skepticOwedWork{
+		kind: genhighbay.SkepticWorkKindEarlyAgreementOwed, changeID: changeID, reviewID: waived.ReviewID,
+		reviewedRevision: waived.ProposalRevision, draftSeq: waived.DraftSeq,
+	})
 }
 
 // openDefectIDs returns the IDs of the findings still awaiting a passed
@@ -296,6 +302,7 @@ func (c *ControlPlane) buildSkepticOutcome(
 	case genhighbay.SkepticWorkKindRecheckOwed:
 		outcome.Work = genhighbay.NewSkepticWorkRecheckOwed(&genhighbay.SkepticRecheckOwed{
 			ChangeID:         owed.changeID,
+			ReviewID:         genhighbay.ReviewID(owed.reviewID),
 			ReviewedRevision: owed.reviewedRevision,
 			DefectIds:        owed.defectIDs,
 			RemainingOwed:    snap.remainingOwed,
@@ -305,6 +312,7 @@ func (c *ControlPlane) buildSkepticOutcome(
 	case genhighbay.SkepticWorkKindEarlyAgreementOwed:
 		outcome.Work = genhighbay.NewSkepticWorkEarlyAgreementOwed(&genhighbay.SkepticEarlyAgreementOwed{
 			ChangeID:         owed.changeID,
+			ReviewID:         genhighbay.ReviewID(owed.reviewID),
 			ProposalRevision: owed.reviewedRevision,
 			RemainingOwed:    snap.remainingOwed,
 			OriginalBrief:    brief,
@@ -312,6 +320,7 @@ func (c *ControlPlane) buildSkepticOutcome(
 	default:
 		outcome.Work = genhighbay.NewSkepticWorkReviewOwed(&genhighbay.SkepticReviewOwed{
 			ChangeID:         owed.changeID,
+			ReviewID:         genhighbay.ReviewID(owed.reviewID),
 			ReviewedRevision: owed.reviewedRevision,
 			RemainingOwed:    snap.remainingOwed,
 			OriginalBrief:    brief,
