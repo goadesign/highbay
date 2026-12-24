@@ -35,38 +35,56 @@ func TestNewRequiresBuildCacheForExecution(t *testing.T) {
 	}
 }
 
-// TestProjectCompilerCacheOutlivesEvaluators exercises the default server's
-// evaluator and its fresh init generator against one retained compiler cache.
+// TestProjectCompilerCacheOutlivesEvaluators checks that both the server's
+// evaluator and its fresh init generator select the configured cache and leave
+// it to the project owner. The evaluator package tests real compilation and
+// reuse of the cache across evaluator lifetimes.
 func TestProjectCompilerCacheOutlivesEvaluators(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
-		t.Skip("compiles real design programs")
+		t.Skip("prepares the Go harness for the design compiler")
 	}
-	cache := filepath.Join(t.TempDir(), "packages")
+	cache := filepath.Join(realTempDir(t), "packages")
 	cp := newControlPlane(t, Options{
 		CardsDir: t.TempDir(), WorkspaceDir: t.TempDir(), BuildCacheDir: cache,
 	})
-	files := testmodule.Snapshot(t, "", `package design
+	parent := filepath.Join(cp.cards.dir, "designeval")
+	initGenerator, err := cp.makeInitGenerator(parent)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, initGenerator.Close()) })
+
+	files := testmodule.FixtureManifests(t, filepath.Join("..", "testmodule", "testdata", "goa-goaai-dsl"))
+	files["design/design.go"] = `package design
 import . "goa.design/goa/v3/dsl"
 var _ = Service("orders", func() { Method("get", func() { Result(String) }) })
-`)
-	result, err := cp.evaluator.Evaluate(t.Context(), designeval.ModuleSnapshot{Files: files})
-	require.NoError(t, err)
-	assert.NotEmpty(t, result.SystemName)
-	before, err := os.ReadDir(cache)
-	require.NoError(t, err)
-	assert.NotEmpty(t, before, "the server selected the project cache for real compilation")
-	parent := filepath.Join(cp.cards.dir, "designeval")
-	gen, err := cp.makeInitGenerator(parent)
-	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, gen.Close()) })
-	generated, err := gen.Generate(t.Context(), designeval.ModuleSnapshot{Files: files})
-	require.NoError(t, err)
-	assert.NotEmpty(t, generated)
-	require.NoError(t, gen.Close())
-	assert.DirExists(t, cache)
+`
+	snapshot := designeval.ModuleSnapshot{Files: files}
+
+	// Occupy the configured directory with a file so the real compiler
+	// boundary reports which path it would use without compiling the design.
+	require.NoError(t, os.WriteFile(cache, []byte("occupied cache path"), 0o600))
+	_, err = cp.evaluator.Evaluate(t.Context(), snapshot)
+	var evaluationPathError *os.PathError
+	require.ErrorAs(t, err, &evaluationPathError, "the server evaluator must select the project cache")
+	assert.Equal(t, cache, evaluationPathError.Path)
+	_, err = initGenerator.Generate(t.Context(), snapshot)
+	var generationPathError *os.PathError
+	require.ErrorAs(t, err, &generationPathError, "the init generator must select the project cache")
+	assert.Equal(t, cache, generationPathError.Path)
+
+	// An ordinary populated cache remains the project's when either owner
+	// closes. Only the temporary compiler work belongs to the evaluators.
+	require.NoError(t, os.Remove(cache))
+	require.NoError(t, os.Mkdir(cache, 0o700))
+	entry := filepath.Join(cache, "retained")
+	const retained = "project compiler input"
+	require.NoError(t, os.WriteFile(entry, []byte(retained), 0o600))
+	require.NoError(t, initGenerator.Close())
+	assert.FileExists(t, entry)
 	require.NoError(t, cp.Close())
-	assert.DirExists(t, cache, "server cleanup never deletes retained compiler inputs")
+	content, err := os.ReadFile(entry)
+	require.NoError(t, err)
+	assert.Equal(t, retained, string(content))
 	scratch, err := os.ReadDir(parent)
 	require.NoError(t, err)
 	assert.Empty(t, scratch, "both evaluator owners released only their scratch")

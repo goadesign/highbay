@@ -356,26 +356,15 @@ func TestCheckProjectDiscardsDetachedResultAfterGitCommit(t *testing.T) {
 // no_build rather than forbidden before WorkerSlots are populated.
 func TestCheckProjectReturnsNoBuildWhileTargetPreparing(t *testing.T) {
 	repo, _, cp := newStudioBuildHarness(t)
+	card := confirmTwoServiceBuild(t, cp, repo, "chg-prep-check")
 
-	cp.checkHelper = testCheckHelper(t)
-	cp.checkWorkDir = filepath.Join(cp.cards.dir, "check-work")
-	require.NoError(t, os.MkdirAll(cp.checkWorkDir, 0o700))
-
-	project := productionBuildGit(t, repo, "rev-parse", "HEAD")
-	files, evaluated, deps, module := studioTwoServiceDesign(t)
-	card := confirmStudioChange(t, cp, "chg-prep-check", project, files, module, deps, evaluated)
-
-	entered, release := make(chan struct{}), make(chan struct{})
-	releaseOnce := sync.OnceFunc(func() { close(release) })
-	defer releaseOnce()
-	cp.studioGenerate = func(ctx context.Context, snapshot designeval.ModuleSnapshot) (map[string][]byte, error) {
+	// Keep preparation in flight until the server closes. This test observes
+	// the Builder's refusal before generation produces any contracts.
+	entered := make(chan struct{})
+	cp.studioGenerate = func(ctx context.Context, _ designeval.ModuleSnapshot) (map[string][]byte, error) {
 		close(entered)
-		select {
-		case <-release:
-			return cp.evaluator.Generate(ctx, snapshot)
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
+		<-ctx.Done()
+		return nil, ctx.Err()
 	}
 
 	user := asCaller(studioOwner, CallerUser)
@@ -393,7 +382,7 @@ func TestCheckProjectReturnsNoBuildWhileTargetPreparing(t *testing.T) {
 	builder := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
 	_, err = cp.CheckProject(builder)
 	assertServiceError(t, err, "no_build")
-	releaseOnce()
+	require.NoError(t, cp.Close())
 }
 
 // TestCheckProjectReattachStaleSharesSingleWaitDeadline verifies that when a
