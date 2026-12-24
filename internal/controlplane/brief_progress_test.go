@@ -201,6 +201,7 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 		reopen     bool
 		newCommit  bool
 		proposed   bool
+		renewed    bool
 	}{
 		{name: "already waiting", waiting: true},
 		{name: "first read races the choice"},
@@ -209,6 +210,7 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 		{name: "server restarts after the choice was saved", waiting: true, replaySave: true, reopen: true},
 		{name: "waiting Architect resumes after reauthorization on a new commit", waiting: true, newCommit: true},
 		{name: "browser replay after the first proposal", waiting: true, replaySave: true, proposed: true},
+		{name: "waiting Architect resumes after the import check is renewed", waiting: true, renewed: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := newHeldBaselineProject(t)
@@ -227,6 +229,20 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 			}
 			id := briefIdentity(p.cp.team.Owner, "browser", original.SubmissionKey, 0)
 			delivery := queuedRepositoryDelivery(original.Commit, original.Service)
+			if tc.renewed {
+				original.Strategy = new(genhighbay.RepositoryStrategy("leave_as_is"))
+				priorCheck := newOperationID()
+				original.ImportCheckOpID = &priorCheck
+				delivery.ImportCheck = priorCheck
+				delivery.KeptServiceImports = new(1)
+				saved, err := p.cp.cards.loadAdoption()
+				require.NoError(t, err)
+				saved.Rerun = true
+				saved.PreviousBaseline = &genhighbay.BaselineCheck{
+					OpID: newOperationID(), Commit: p.commit, ModulePath: target.Module, State: "tests_failed",
+				}
+				require.NoError(t, p.cp.cards.saveAdoption(saved))
+			}
 			delivery.Strategy, delivery.State, delivery.Resume = original.Strategy, "sent", "checking"
 			brief := briefRecord{
 				ChangeID: id, Owner: p.cp.team.Owner, SubmissionKey: original.SubmissionKey,
@@ -337,7 +353,11 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 			replayed, err := p.cp.StartRepositoryBrief(p.user, original)
 			require.NoError(t, err)
 			assert.Equal(t, id, replayed.ChangeID)
-			original.Strategy = choice.Strategy
+			if tc.renewed {
+				original.Strategy = new(genhighbay.RepositoryStrategy("adopt_with_request"))
+			} else {
+				original.Strategy = choice.Strategy
+			}
 			_, err = p.cp.StartRepositoryBrief(p.user, original)
 			require.ErrorContains(t, err, "already saved different input")
 			_, err = p.cp.StartSavedRepositoryBrief(p.user, choice)

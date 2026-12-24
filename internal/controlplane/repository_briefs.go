@@ -263,13 +263,19 @@ func (c *ControlPlane) setSavedRepositoryScope(
 		prior := brief.Delivery
 		if prior != nil && prior.Commit == delivery.Commit {
 			sameService := reflect.DeepEqual(prior.Service, delivery.Service)
-			if importCheck != nil && (sameScope || adoption.PreviousBaseline != nil) && prior.State != "queued" &&
-				(delivery.Migration != nil || !sameService) {
-				return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this request already has an authorized service and delivery"))
+			if importCheck != nil && (sameScope || adoption.PreviousBaseline != nil) && prior.State != "queued" {
+				if delivery.Migration != nil || !sameService {
+					return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this request already has an authorized service and delivery"))
+				}
+				// Fresh evidence renews the decision on the existing scope. It
+				// does not move the saved draft to the checkout that ran it.
+				delivery.DesignTarget = prior.DesignTarget
+				keepDelivery = true
+			} else {
+				sameTarget := delivery.DesignTarget == nil && prior.DesignTarget == nil ||
+					delivery.DesignTarget != nil && c.checksRequestCheckout(brief, *delivery.DesignTarget)
+				keepDelivery = delivery.KeptServiceImports != nil && prior.Migration == nil && sameService && sameTarget
 			}
-			sameTarget := delivery.DesignTarget == nil && prior.DesignTarget == nil ||
-				delivery.DesignTarget != nil && c.checksRequestCheckout(brief, *delivery.DesignTarget)
-			keepDelivery = delivery.KeptServiceImports != nil && prior.Migration == nil && sameService && sameTarget
 		}
 		if keepDelivery {
 			// Keeping the imports resolves a check on the existing request.
