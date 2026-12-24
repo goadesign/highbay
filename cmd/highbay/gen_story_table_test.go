@@ -55,10 +55,10 @@ func TestGenKeepsTheStoryTablesTests(t *testing.T) {
 	}}
 	table, _, err := designeval.StoryTests(fstest.MapFS{"design/design.go": {Data: []byte(storySuiteDesign)}}, stories)
 	require.NoError(t, err)
-	dir := writeModule(t, testmodule.Module(t, "example.com/orders/eval", "", map[string]string{
-		"design/design.go":        storySuiteDesign,
-		designeval.StoryTestsPath: string(table),
-	}))
+	fixture := testmodule.FixtureManifests(t, "testdata/story-table")
+	fixture["design/design.go"] = storySuiteDesign
+	fixture[designeval.StoryTestsPath] = string(table)
+	dir := writeModule(t, fixture)
 	const suite, hook = "gen/evals/orders_acceptance/suite.go", "RefundOverLimit(context.Context) (eval.Result, error)"
 
 	require.NoError(t, runGen([]string{"-dir", dir}, io.Discard, io.Discard))
