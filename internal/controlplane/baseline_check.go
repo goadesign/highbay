@@ -32,6 +32,10 @@ type baselineOutcome struct {
 // baselineCheckBusy explains why a baseline cannot take the repository check slot.
 const baselineCheckBusy = "wait for the repository check shown in Discover before running baseline tests"
 
+// errBaselineReplaced reports that the saved baseline is no longer the
+// operation whose outcome a save carries: a later check replaced it.
+var errBaselineReplaced = errors.New("baseline operation lost its saved identity")
+
 // RunBaselineCheck accepts testing of the currently selected Go module and
 // commit. The server owns completion, including saving the final outcome.
 func (c *ControlPlane) RunBaselineCheck(
@@ -51,8 +55,12 @@ func (c *ControlPlane) RunBaselineCheck(
 	return c.admitBaselineCheck(ctx, insp, target, p.Commit, true, "")
 }
 
-// RerunBaselineCheck replaces exactly the current failed check shown to the
-// owner with a new server-owned operation on the same committed module.
+// RerunBaselineCheck replaces exactly the current failed check, or the
+// current hold on a verdict (cleanup_pending or cleanup_unverified), shown to
+// the owner with a new server-owned operation on the same committed module.
+// A rerun of a failure keeps it as the previous baseline. A hold's own files
+// stay with the receipt that keeps their cleanup, and its replacement keeps
+// the previous baseline the hold had.
 func (c *ControlPlane) RerunBaselineCheck(
 	ctx context.Context, p *genhighbay.RerunBaselineCheckPayload,
 ) (*genhighbay.BaselineCheck, error) {
@@ -81,12 +89,17 @@ func (c *ControlPlane) RerunBaselineCheck(
 	if c.repositoryWork != nil || c.activeAdoptionBaseline != "" {
 		return nil, genhighbay.MakeConflict(errors.New("wait for the current repository operation before rerunning the baseline tests"))
 	}
-	if c.adoptionForDesign(insp, target, saved, "").NextAction != "fix_tests" {
-		return nil, genhighbay.MakeUnprocessable(errors.New("rerun requires the current baseline to report failed tests; follow the next step shown in Discover"))
-	}
 	next := savedAdoption{
 		BaselineTarget: target, PreviousBaseline: saved.Baseline, Rerun: true,
 		Dependencies: c.adoptionDependencyResult(saved, target), Stopped: saved.Stopped,
+	}
+	switch c.adoptionForDesign(insp, target, saved, "").NextAction {
+	case "fix_tests":
+	case "retry_check_cleanup", "rerun_baseline":
+		next.PreviousBaseline, next.Rerun = saved.PreviousBaseline, saved.Rerun
+	default:
+		return nil, genhighbay.MakeUnprocessable(errors.New(
+			"rerun requires the current baseline to report failed tests or a result waiting for cleanup; follow the next step shown in Discover"))
 	}
 	return c.startBaselineCheck(ctx, insp, next)
 }
@@ -150,8 +163,11 @@ func (c *ControlPlane) admitBaselineCheck(
 			}
 			return saved.Baseline, nil
 		}
+		// A hold changes only through retry_check_cleanup or the owner's
+		// rerun_baseline_check naming it, so a repeated Test this commit or
+		// a saved request starts nothing beside it.
 		switch state.Baseline.State {
-		case "running", "passed", "tests_failed":
+		case "running", "passed", "tests_failed", "cleanup_pending", "cleanup_unverified":
 			return state.Baseline, nil
 		}
 	}
@@ -266,6 +282,15 @@ func (c *ControlPlane) finishBaselineCheck(
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.run_baseline_check",
 		trace.WithAttributes(attribute.String("highbay.check.op_id", accepted.OpID)))
 	outcome, err := c.runBaselineHelper(ctx, accepted, repo, prefix)
+	// A verdict whose files Highbay has not verified are removed is saved
+	// as a hold on that verdict; see saveBaselineOutcome.
+	cleanup := checkFilesRemoved
+	if kept := (*checkFilesKept)(nil); errors.As(err, &kept) {
+		cleanup, err = kept.cleanup, kept.cause
+		if err == nil {
+			outcome = kept.result.Baseline
+		}
+	}
 	traceErr := err
 	if err == nil && outcome.FailureReason != nil {
 		traceErr = errors.New(outcome.Message)
@@ -275,23 +300,30 @@ func (c *ControlPlane) finishBaselineCheck(
 	if err := c.saveBaselineFailureSource(accepted.OpID, repo, prefix, outcome.State); err != nil {
 		otel.Handle(fmt.Errorf("save baseline source for %s: %w", accepted.OpID, err))
 	}
-	err = c.saveBaselineOutcome(accepted, outcome)
+	err = c.saveBaselineOutcome(accepted, outcome, cleanup)
 	if err != nil {
 		otel.Handle(err)
-		if reason := outcome.FailureReason; !savePublished(err) && reason != nil && *reason == "cleanup_failed" {
+		switch reason := outcome.FailureReason; {
+		case savePublished(err) || errors.Is(err, errBaselineReplaced):
+		case reason != nil && *reason == "cleanup_failed":
 			// The check keeps the slot; saving it is retried until the
 			// owner can be asked to confirm. A published save, flushed or
 			// not, already asks, and the owner's confirmation alone frees
 			// the slot.
 			c.work.start(checkWork, func() { c.awaitSavedDependencyCheck(true) })
+		case cleanup != checkFilesRemoved:
+			// The hold keeps the slot until its save is published, so no
+			// other check replaces the verdict it keeps.
+			c.work.start(checkWork, func() { c.retryBaselineHold(accepted, outcome, cleanup) })
 		}
 	}
 	if !savePublished(err) {
 		return
 	}
 	// A verdict whose save was published but not flushed is the one every
-	// later read returns, so the requests waiting for it move on too.
-	if outcome.State == "passed" || outcome.State == "tests_failed" {
+	// later read returns, so the requests waiting for it move on too. A
+	// hold's requests wait until settleHeldBaseline saves its verdict.
+	if cleanup == checkFilesRemoved && (outcome.State == "passed" || outcome.State == "tests_failed") {
 		c.notifyQueuedBriefs(deliveryCtx, accepted.Commit)
 	}
 }
@@ -356,30 +388,83 @@ func validBaselineFailureReason(state string, reason *genhighbay.BaselineFailure
 // pass. It never replaces the helper's report that it could not confirm its
 // Go commands exited, which may still run whoever ended the check. That
 // outcome keeps the slot, even when its save fails, until the owner confirms
-// the commands ended; any other frees it.
-func (c *ControlPlane) saveBaselineOutcome(accepted genhighbay.BaselineCheck, outcome *baselineOutcome) error {
+// the commands ended. A verdict whose files cleanup did not verify are
+// removed is saved as a hold on it (holdBaselineVerdict), which keeps the
+// slot only until its save is published. Any other outcome frees it. A
+// baseline a later check replaced is refused with errBaselineReplaced.
+func (c *ControlPlane) saveBaselineOutcome(
+	accepted genhighbay.BaselineCheck, outcome *baselineOutcome, cleanup checkCleanup,
+) (err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.stopActiveCheck = nil
 	unconfirmed := outcome.FailureReason != nil && *outcome.FailureReason == "cleanup_failed"
-	if !unconfirmed {
-		defer func() { c.activeAdoptionBaseline = "" }()
-	}
+	// A check whose Go commands may run keeps the slot until the owner
+	// confirms they ended, and a hold keeps it until its save is published.
+	defer func() {
+		if !unconfirmed && (cleanup == checkFilesRemoved || savePublished(err) || errors.Is(err, errBaselineReplaced)) {
+			c.activeAdoptionBaseline = ""
+		}
+	}()
 	saved, err := c.cards.loadAdoption()
 	if err != nil {
 		return err
 	}
 	if saved.Baseline == nil || saved.Baseline.OpID != accepted.OpID {
-		return errors.New("baseline operation lost its saved identity")
+		return errBaselineReplaced
 	}
 	if entry, stopped := c.stoppedCheckOf(saved, saved.BaselineTarget); stopped && entry.OpID == accepted.OpID && !unconfirmed {
 		outcome = interruptedBaseline("stopped", baselineStoppedMessage)
 	}
 	accepted.State, accepted.Message = outcome.State, &outcome.Message
 	accepted.FailureReason = outcome.FailureReason
+	holdBaselineVerdict(&accepted, cleanup)
 	saved.Baseline = &accepted
 	_, err = c.saveCheckedAdoption(saved)
 	return err
+}
+
+// retryBaselineHold saves outcome, a verdict that waits for its files, until
+// the save is published, the saved baseline is no longer accepted's or the
+// server stops. The check keeps the slot until then.
+func (c *ControlPlane) retryBaselineHold(
+	accepted genhighbay.BaselineCheck, outcome *baselineOutcome, cleanup checkCleanup,
+) {
+	for {
+		timer := time.NewTimer(c.checkRecoveryRetry())
+		select {
+		case <-c.serverCtx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
+		err := c.saveBaselineOutcome(accepted, outcome, cleanup)
+		if err == nil || savePublished(err) || errors.Is(err, errBaselineReplaced) {
+			return
+		}
+		otel.Handle(err)
+	}
+}
+
+// holdBaselineVerdict turns baseline, which reached a verdict, into a hold on
+// that verdict when its files are not verified removed: cleanup_pending while
+// a retry can still verify them, cleanup_unverified once nothing can. The
+// verdict's message and failure reason stay. An interrupted check has no
+// verdict to hold, and its receipt alone keeps its cleanup.
+func holdBaselineVerdict(baseline *genhighbay.BaselineCheck, cleanup checkCleanup) {
+	switch baseline.State {
+	case "passed", "tests_failed", "setup_failed":
+	default:
+		return
+	}
+	switch cleanup {
+	case checkFilesPending:
+		baseline.Verdict = new(genhighbay.BaselineVerdict(baseline.State))
+		baseline.State = "cleanup_pending"
+	case checkFilesUnverified:
+		baseline.Verdict = new(genhighbay.BaselineVerdict(baseline.State))
+		baseline.State = "cleanup_unverified"
+	}
 }
 
 // runBaselineHelper opens a detached snapshot rooted at the selected module.
@@ -426,6 +511,11 @@ func (c *ControlPlane) runBaselineHelper(
 	}
 	cancelPreparation()
 	result, err := c.runBoundModuleCheck(ctx, op, checkToolBaseline, lock, "", remaining)
+	if kept := (*checkFilesKept)(nil); errors.As(err, &kept) && kept.cause == nil &&
+		unparsable != nil && kept.result.Baseline.State == "passed" {
+		kept.result, kept.cause = checkHelperResult{}, incompleteImportReview(unparsable)
+		return nil, kept
+	}
 	if err == nil && unparsable != nil && result.Baseline != nil && result.Baseline.State == "passed" {
 		return nil, incompleteImportReview(unparsable)
 	}
@@ -597,5 +687,9 @@ func (op *checkOperation) baselineResult(state string, failure *moduleOutcome) (
 	if state == "setup_failed" {
 		head = "Highbay could not prepare the selected Go module's dependencies."
 	}
-	return &baselineOutcome{State: state, Message: op.boundedMessage(head, "", "", failure)}, nil
+	body := ""
+	if failure.end > failure.start {
+		body = "\nEnd of captured output:\n"
+	}
+	return &baselineOutcome{State: state, Message: op.boundedMessage(head, "", body, failure)}, nil
 }

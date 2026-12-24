@@ -371,6 +371,7 @@ export function WorkspaceAdoptionCards({
             // running dependency check, its Stop and that Stop's refusal.
             onStop: migrationPresentsCheck ? undefined : (check) => void adoption.stopCheck(check),
             onRestart: (check) => void adoption.restartCheck(check),
+            onRetryCleanup: (opID) => void adoption.retryBaselineCleanup(opID),
             takeRestartFocus: adoption.takeRestartFocus,
           }}
           canStartRepair={canStartTestRepair(workspaceAdoption, testRepair)}

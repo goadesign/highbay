@@ -54,7 +54,10 @@ func (c *ControlPlane) StartLegacyCleanup(
 			return c.legacyCleanupResult(ctx, start), nil
 		}
 	}
-	migration.Cleanup.State, migration.Cleanup.Message = "preparing", ""
+	if migration.Cleanup.State != "working" && migration.Cleanup.State != "preparing" {
+		migration.Cleanup.Message = ""
+	}
+	migration.Cleanup.State = "preparing"
 	if err := start.save(c.cards); err != nil {
 		return nil, err
 	}

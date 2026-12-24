@@ -827,7 +827,19 @@ func newWithWorkspaceGitTimeout(
 		if err := os.MkdirAll(cp.checkWorkDir, 0o700); err != nil {
 			return nil, errors.Join(fmt.Errorf("create check work directory: %w", err), cp.Close())
 		}
-		if _, err := CheckOperationsInUse(cards.dir); err != nil {
+		// Recovery reads the saved setup first, so it keeps the receipt
+		// that the saved baseline's hold settles from and prunes only
+		// receipts no saved check uses. Without a readable setup it prunes
+		// nothing.
+		cp.mu.Lock()
+		saved, loadErr := cp.cards.loadAdoption()
+		cp.mu.Unlock()
+		prune := func(opID string) bool {
+			held := saved.Baseline != nil && saved.Baseline.State == "cleanup_pending" && saved.Baseline.OpID == opID
+			return loadErr == nil && !held
+		}
+		found, err := recoverCheckOperations(cards.dir, prune)
+		if err := errors.Join(err, found.unresolved); err != nil {
 			otel.Handle(err)
 		}
 	}

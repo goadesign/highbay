@@ -40,7 +40,7 @@ func TestRepairVerdictRetainsCompletedOutcome(t *testing.T) {
 			ctx, expire := context.WithCancelCause(server)
 			defer expire(nil)
 			cp := &ControlPlane{serverCtx: server, checkTimeout: time.Minute}
-			verdict := cp.runRepairVerdict(ctx, opID, func(work context.Context) (checkHelperResult, error) {
+			verdict, needsFreshCheck := cp.runRepairVerdict(ctx, opID, func(work context.Context) (checkHelperResult, error) {
 				if tc.deadline {
 					expire(errCheckTimeLimit)
 					require.ErrorIs(t, context.Cause(work), errCheckTimeLimit)
@@ -50,6 +50,7 @@ func TestRepairVerdictRetainsCompletedOutcome(t *testing.T) {
 				}
 				return checkHelperResult{Repair: tc.result}, tc.err
 			})
+			assert.False(t, needsFreshCheck)
 			require.NotNil(t, verdict.Repair)
 			assert.Equal(t, opID, verdict.Repair.OpID)
 			assert.Equal(t, tc.state, verdict.Repair.State)

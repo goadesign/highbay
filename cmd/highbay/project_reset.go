@@ -228,8 +228,8 @@ func (s stoppedScope) shows(term hc.Terminal) bool {
 	return slices.ContainsFunc(s.agents, func(shown hc.Terminal) bool { return shown.Address == term.Address })
 }
 
-// resetPreview states the project folder and what the reset removes, stops
-// and keeps, before the person confirms.
+// resetPreview states the project folder and what the reset removes, stops,
+// leaves and keeps, before the person confirms.
 func resetPreview(directory string, scope project.ResetScope, running stoppedScope) string {
 	removes := []string{"every change Highbay saved for this project, with its design, builds, " +
 		"verification results and questions", "the credentials its agents use"}
@@ -250,6 +250,20 @@ func resetPreview(directory string, scope project.ResetScope, running stoppedSco
 	fmt.Fprintf(&b, "Removes: %s.\n", strings.Join(removes, "; "))
 	if stops := running.describe(); stops != "" {
 		fmt.Fprintf(&b, "Stops:   %s.\n", stops)
+	}
+	// Files a finished check left outside the project's private folders stay:
+	// those Highbay verified but could not remove, and any that remain where
+	// Highbay could not confirm the removal.
+	var leaves []string
+	if n := len(scope.KeptCheckFiles); n > 0 {
+		leaves = append(leaves, "temporary files from "+countNoun(n, "check")+" that Highbay couldn't remove")
+	}
+	if n := len(scope.UnconfirmedCheckFiles); n > 0 {
+		leaves = append(leaves, "any temporary files that remain from "+countNoun(n, "check")+
+			" whose removal Highbay couldn't confirm")
+	}
+	if len(leaves) > 0 {
+		fmt.Fprintf(&b, "Leaves:  %s.\n", strings.Join(leaves, "; "))
 	}
 	b.WriteString("Keeps:   the project's files, every Git branch and commit, your other projects and their agents, " +
 		"and agent sessions you started yourself (they lose access to this project).\n\n")

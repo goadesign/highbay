@@ -70,6 +70,7 @@ type Endpoints struct {
 	GetMergeReviewFile            goa.Endpoint
 	RunBaselineCheck              goa.Endpoint
 	RerunBaselineCheck            goa.Endpoint
+	RetryCheckCleanup             goa.Endpoint
 	ConfirmCheckStopped           goa.Endpoint
 	StopRepositoryCheck           goa.Endpoint
 	RetryRepositoryCheck          goa.Endpoint
@@ -238,6 +239,7 @@ func NewEndpoints(s Service) *Endpoints {
 		GetMergeReviewFile:            NewGetMergeReviewFileEndpoint(s),
 		RunBaselineCheck:              NewRunBaselineCheckEndpoint(s),
 		RerunBaselineCheck:            NewRerunBaselineCheckEndpoint(s),
+		RetryCheckCleanup:             NewRetryCheckCleanupEndpoint(s),
 		ConfirmCheckStopped:           NewConfirmCheckStoppedEndpoint(s),
 		StopRepositoryCheck:           NewStopRepositoryCheckEndpoint(s),
 		RetryRepositoryCheck:          NewRetryRepositoryCheckEndpoint(s),
@@ -396,6 +398,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetMergeReviewFile = m(e.GetMergeReviewFile)
 	e.RunBaselineCheck = m(e.RunBaselineCheck)
 	e.RerunBaselineCheck = m(e.RerunBaselineCheck)
+	e.RetryCheckCleanup = m(e.RetryCheckCleanup)
 	e.ConfirmCheckStopped = m(e.ConfirmCheckStopped)
 	e.StopRepositoryCheck = m(e.StopRepositoryCheck)
 	e.RetryRepositoryCheck = m(e.RetryRepositoryCheck)
@@ -974,6 +977,15 @@ func NewRerunBaselineCheckEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*RerunBaselineCheckPayload)
 		return s.RerunBaselineCheck(ctx, p)
+	}
+}
+
+// NewRetryCheckCleanupEndpoint returns an endpoint function that calls the
+// method "retry_check_cleanup" of service "highbay".
+func NewRetryCheckCleanupEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RetryCheckCleanupPayload)
+		return s.RetryCheckCleanup(ctx, p)
 	}
 }
 

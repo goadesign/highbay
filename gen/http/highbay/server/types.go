@@ -399,7 +399,8 @@ type RunBaselineCheckRequestBody struct {
 // RerunBaselineCheckRequestBody is the type of the "highbay" service
 // "rerun_baseline_check" endpoint HTTP request body.
 type RerunBaselineCheckRequestBody struct {
-	// Operation ID of the current failed baseline displayed in Discover.
+	// Operation ID of the current failed, cleanup_pending or cleanup_unverified
+	// baseline displayed in Discover.
 	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
 }
 
@@ -2194,17 +2195,26 @@ type RunBaselineCheckResponseBody struct {
 	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
 	// Progress or outcome of the selected module's check. Only a running check can
 	// be stopped, with stop_repository_check. stopping: the owner stopped it and
-	// Highbay is ending its commands.
+	// Highbay is ending its commands. cleanup_pending: the check's commands ended
+	// with verdict, but Highbay has not yet confirmed that the check's temporary
+	// files were removed, so the verdict is not used; retry_check_cleanup confirms
+	// the removal and makes verdict the state. cleanup_unverified: Highbay can no
+	// longer confirm the removal, so the verdict is never used and only a fresh
+	// check (rerun_baseline_check) replaces it.
 	State string `form:"state" json:"state" xml:"state"`
+	// The outcome a cleanup_pending or cleanup_unverified check reached. Present
+	// exactly in those two states.
+	Verdict *string `form:"verdict,omitempty" json:"verdict,omitempty" xml:"verdict,omitempty"`
 	// A confirmed cause of an incomplete check. time_limit, stopped,
 	// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
 	// starts again only with retry_repository_check, and a cleanup_confirmed check
 	// only with run_baseline_check, while a saved request on its checkout waits.
-	// The other causes require setup_failed. Absent for outcomes without a
-	// confirmed cause.
+	// The other causes require setup_failed, or a verdict of setup_failed. Absent
+	// for outcomes without a confirmed cause.
 	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
 	// Original diagnostic or result from the operation, available beside its saved
-	// output.
+	// output. For a cleanup_pending or cleanup_unverified check, the verdict's own
+	// message.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -2219,17 +2229,60 @@ type RerunBaselineCheckResponseBody struct {
 	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
 	// Progress or outcome of the selected module's check. Only a running check can
 	// be stopped, with stop_repository_check. stopping: the owner stopped it and
-	// Highbay is ending its commands.
+	// Highbay is ending its commands. cleanup_pending: the check's commands ended
+	// with verdict, but Highbay has not yet confirmed that the check's temporary
+	// files were removed, so the verdict is not used; retry_check_cleanup confirms
+	// the removal and makes verdict the state. cleanup_unverified: Highbay can no
+	// longer confirm the removal, so the verdict is never used and only a fresh
+	// check (rerun_baseline_check) replaces it.
 	State string `form:"state" json:"state" xml:"state"`
+	// The outcome a cleanup_pending or cleanup_unverified check reached. Present
+	// exactly in those two states.
+	Verdict *string `form:"verdict,omitempty" json:"verdict,omitempty" xml:"verdict,omitempty"`
 	// A confirmed cause of an incomplete check. time_limit, stopped,
 	// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
 	// starts again only with retry_repository_check, and a cleanup_confirmed check
 	// only with run_baseline_check, while a saved request on its checkout waits.
-	// The other causes require setup_failed. Absent for outcomes without a
-	// confirmed cause.
+	// The other causes require setup_failed, or a verdict of setup_failed. Absent
+	// for outcomes without a confirmed cause.
 	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
 	// Original diagnostic or result from the operation, available beside its saved
-	// output.
+	// output. For a cleanup_pending or cleanup_unverified check, the verdict's own
+	// message.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// RetryCheckCleanupResponseBody is the type of the "highbay" service
+// "retry_check_cleanup" endpoint HTTP response body.
+type RetryCheckCleanupResponseBody struct {
+	// Server-issued operation ID. Use it to open the check's recorded output.
+	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
+	// Exact commit of the files used by the test runner.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Import path of the selected Go module at that commit.
+	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
+	// Progress or outcome of the selected module's check. Only a running check can
+	// be stopped, with stop_repository_check. stopping: the owner stopped it and
+	// Highbay is ending its commands. cleanup_pending: the check's commands ended
+	// with verdict, but Highbay has not yet confirmed that the check's temporary
+	// files were removed, so the verdict is not used; retry_check_cleanup confirms
+	// the removal and makes verdict the state. cleanup_unverified: Highbay can no
+	// longer confirm the removal, so the verdict is never used and only a fresh
+	// check (rerun_baseline_check) replaces it.
+	State string `form:"state" json:"state" xml:"state"`
+	// The outcome a cleanup_pending or cleanup_unverified check reached. Present
+	// exactly in those two states.
+	Verdict *string `form:"verdict,omitempty" json:"verdict,omitempty" xml:"verdict,omitempty"`
+	// A confirmed cause of an incomplete check. time_limit, stopped,
+	// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
+	// starts again only with retry_repository_check, and a cleanup_confirmed check
+	// only with run_baseline_check, while a saved request on its checkout waits.
+	// The other causes require setup_failed, or a verdict of setup_failed. Absent
+	// for outcomes without a confirmed cause.
+	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
+	// Original diagnostic or result from the operation, available beside its saved
+	// output. For a cleanup_pending or cleanup_unverified check, the verdict's own
+	// message.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -8794,6 +8847,80 @@ type RerunBaselineCheckUnavailableResponseBody struct {
 // RerunBaselineCheckForbiddenResponseBody is the type of the "highbay" service
 // "rerun_baseline_check" endpoint HTTP response body for the "forbidden" error.
 type RerunBaselineCheckForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RetryCheckCleanupConflictResponseBody is the type of the "highbay" service
+// "retry_check_cleanup" endpoint HTTP response body for the "conflict" error.
+type RetryCheckCleanupConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RetryCheckCleanupUnprocessableResponseBody is the type of the "highbay"
+// service "retry_check_cleanup" endpoint HTTP response body for the
+// "unprocessable" error.
+type RetryCheckCleanupUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RetryCheckCleanupUnavailableResponseBody is the type of the "highbay"
+// service "retry_check_cleanup" endpoint HTTP response body for the
+// "unavailable" error.
+type RetryCheckCleanupUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RetryCheckCleanupForbiddenResponseBody is the type of the "highbay" service
+// "retry_check_cleanup" endpoint HTTP response body for the "forbidden" error.
+type RetryCheckCleanupForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -18810,17 +18937,26 @@ type BaselineCheckResponseBody struct {
 	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
 	// Progress or outcome of the selected module's check. Only a running check can
 	// be stopped, with stop_repository_check. stopping: the owner stopped it and
-	// Highbay is ending its commands.
+	// Highbay is ending its commands. cleanup_pending: the check's commands ended
+	// with verdict, but Highbay has not yet confirmed that the check's temporary
+	// files were removed, so the verdict is not used; retry_check_cleanup confirms
+	// the removal and makes verdict the state. cleanup_unverified: Highbay can no
+	// longer confirm the removal, so the verdict is never used and only a fresh
+	// check (rerun_baseline_check) replaces it.
 	State string `form:"state" json:"state" xml:"state"`
+	// The outcome a cleanup_pending or cleanup_unverified check reached. Present
+	// exactly in those two states.
+	Verdict *string `form:"verdict,omitempty" json:"verdict,omitempty" xml:"verdict,omitempty"`
 	// A confirmed cause of an incomplete check. time_limit, stopped,
 	// cleanup_failed and cleanup_confirmed require interrupted; a stopped check
 	// starts again only with retry_repository_check, and a cleanup_confirmed check
 	// only with run_baseline_check, while a saved request on its checkout waits.
-	// The other causes require setup_failed. Absent for outcomes without a
-	// confirmed cause.
+	// The other causes require setup_failed, or a verdict of setup_failed. Absent
+	// for outcomes without a confirmed cause.
 	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
 	// Original diagnostic or result from the operation, available beside its saved
-	// output.
+	// output. For a cleanup_pending or cleanup_unverified check, the verdict's own
+	// message.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -18831,14 +18967,15 @@ type DependencyCheckResponseBody struct {
 	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
 	// Exact commit whose dependencies Go selects.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
-	// running: Go is selecting the dependencies; only a running check can be
-	// stopped. stopping: the owner stopped it and Highbay is ending its commands.
-	// stopped: the owner stopped it, and it starts again only with
-	// retry_repository_check. failed: Go could not select the dependencies.
-	// passed: the dependencies are selected and the next check is starting.
+	// Running means Go is selecting dependencies and the owner can stop the check.
+	// Stopping means Highbay is ending the commands after the owner's stop. A
+	// stopped check restarts only with retry_repository_check. Failed means the
+	// check could not advance design. Passed means the next check is starting with
+	// the selected dependencies.
 	State string `form:"state" json:"state" xml:"state"`
-	// Why Go could not select the dependencies and what the owner can do before
-	// retrying. Present exactly when the state is failed.
+	// Why the check could not advance design, any dependency evidence it
+	// collected, and what the owner can do before retrying. Present exactly when
+	// the state is failed.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -18917,8 +19054,9 @@ type RepositoryCheckWaitResponseBody struct {
 	// What Highbay must settle before the current checkout can start another check
 	// or a new repair.
 	Reason RepositoryCheckWaitReasonResponseBody `form:"reason" json:"reason" xml:"reason"`
-	// The selected checkout's step whose operation must wait. A stopped check or
-	// failed baseline still owns its existing evidence.
+	// The selected checkout's step whose operation must wait. Rerun_baseline waits
+	// for the slot, while the owner can still retry cleanup of a recoverable
+	// baseline. Existing check evidence stays readable.
 	BlockedStep string `form:"blocked_step" json:"blocked_step" xml:"blocked_step"`
 	// Whether start_repository_brief saves a new request on the checked-out commit
 	// now, while the step waits. False when blocked_step itself refuses a new
@@ -43687,6 +43825,10 @@ func NewRunBaselineCheckResponseBody(res *highbay.BaselineCheck) *RunBaselineChe
 		State:      res.State,
 		Message:    res.Message,
 	}
+	if res.Verdict != nil {
+		verdict := string(*res.Verdict)
+		body.Verdict = &verdict
+	}
 	if res.FailureReason != nil {
 		failureReason := string(*res.FailureReason)
 		body.FailureReason = &failureReason
@@ -43703,6 +43845,31 @@ func NewRerunBaselineCheckResponseBody(res *highbay.BaselineCheck) *RerunBaselin
 		ModulePath: res.ModulePath,
 		State:      res.State,
 		Message:    res.Message,
+	}
+	if res.Verdict != nil {
+		verdict := string(*res.Verdict)
+		body.Verdict = &verdict
+	}
+	if res.FailureReason != nil {
+		failureReason := string(*res.FailureReason)
+		body.FailureReason = &failureReason
+	}
+	return body
+}
+
+// NewRetryCheckCleanupResponseBody builds the HTTP response body from the
+// result of the "retry_check_cleanup" endpoint of the "highbay" service.
+func NewRetryCheckCleanupResponseBody(res *highbay.BaselineCheck) *RetryCheckCleanupResponseBody {
+	body := &RetryCheckCleanupResponseBody{
+		OpID:       res.OpID,
+		Commit:     string(res.Commit),
+		ModulePath: res.ModulePath,
+		State:      res.State,
+		Message:    res.Message,
+	}
+	if res.Verdict != nil {
+		verdict := string(*res.Verdict)
+		body.Verdict = &verdict
 	}
 	if res.FailureReason != nil {
 		failureReason := string(*res.FailureReason)
@@ -52258,6 +52425,64 @@ func NewRerunBaselineCheckForbiddenResponseBody(res *goa.ServiceError) *RerunBas
 	return body
 }
 
+// NewRetryCheckCleanupConflictResponseBody builds the HTTP response body from
+// the result of the "retry_check_cleanup" endpoint of the "highbay" service.
+func NewRetryCheckCleanupConflictResponseBody(res *goa.ServiceError) *RetryCheckCleanupConflictResponseBody {
+	body := &RetryCheckCleanupConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRetryCheckCleanupUnprocessableResponseBody builds the HTTP response body
+// from the result of the "retry_check_cleanup" endpoint of the "highbay"
+// service.
+func NewRetryCheckCleanupUnprocessableResponseBody(res *goa.ServiceError) *RetryCheckCleanupUnprocessableResponseBody {
+	body := &RetryCheckCleanupUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRetryCheckCleanupUnavailableResponseBody builds the HTTP response body
+// from the result of the "retry_check_cleanup" endpoint of the "highbay"
+// service.
+func NewRetryCheckCleanupUnavailableResponseBody(res *goa.ServiceError) *RetryCheckCleanupUnavailableResponseBody {
+	body := &RetryCheckCleanupUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRetryCheckCleanupForbiddenResponseBody builds the HTTP response body from
+// the result of the "retry_check_cleanup" endpoint of the "highbay" service.
+func NewRetryCheckCleanupForbiddenResponseBody(res *goa.ServiceError) *RetryCheckCleanupForbiddenResponseBody {
+	body := &RetryCheckCleanupForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewConfirmCheckStoppedConflictResponseBody builds the HTTP response body
 // from the result of the "confirm_check_stopped" endpoint of the "highbay"
 // service.
@@ -58686,6 +58911,15 @@ func NewRerunBaselineCheckPayload(body *RerunBaselineCheckRequestBody) *highbay.
 	v := &highbay.RerunBaselineCheckPayload{
 		OpID: *body.OpID,
 	}
+
+	return v
+}
+
+// NewRetryCheckCleanupPayload builds a highbay service retry_check_cleanup
+// endpoint payload.
+func NewRetryCheckCleanupPayload(opID string) *highbay.RetryCheckCleanupPayload {
+	v := &highbay.RetryCheckCleanupPayload{}
+	v.OpID = opID
 
 	return v
 }

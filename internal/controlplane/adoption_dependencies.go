@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"go.opentelemetry.io/otel"
@@ -37,7 +38,9 @@ type (
 		// cleanup_failed when its Go commands were never confirmed stopped.
 		// A cleanup_failed check holds the check slot until the owner
 		// confirms its commands ended (confirm_check_stopped).
-		State   string                           `json:"state"`
+		State string `json:"state"`
+		// Block keeps the exact observed versions for an update. A failed
+		// check with a Block cannot offer that update before a fresh check.
 		Block   *genhighbay.DependencyFloorBlock `json:"block,omitempty"`
 		Message string                           `json:"message,omitempty"`
 	}
@@ -170,6 +173,20 @@ func (d *adoptionDependencies) retriedByPerson() bool {
 	return d.State == "failed"
 }
 
+// failureMessage keeps the held versions visible in the retry step without
+// presenting them as a dependency update the owner can start.
+func (d *adoptionDependencies) failureMessage() string {
+	if d.Block == nil {
+		return d.Message
+	}
+	var message strings.Builder
+	message.WriteString(d.Message)
+	for _, module := range d.Block.Modules {
+		fmt.Fprintf(&message, "\n%s uses %s. Highbay would update it to %s.", module.Module, module.ResolvedVersion, module.Floor)
+	}
+	return message.String()
+}
+
 // dependencyRetryTarget identifies the unchanged repository authorized by
 // Start when its dependency check is missing, failed or interrupted. The
 // caller holds the card lock and has confirmed that no check is live.
@@ -275,12 +292,17 @@ func (c *ControlPlane) finishAdoptionDependencyCheck(
 	stop()
 	cancel()
 	endCheckRequestSpan(span, err)
+	var kept *checkFilesKept
+	needsFreshCheck := errors.As(err, &kept) && kept.cause == nil
+	if needsFreshCheck {
+		found = kept.result.ModuleFloors
+	}
 	switch {
 	case unconfirmed:
 		// Neither the owner's stop nor shutdown stops Go commands nobody
 		// could confirm stopped, so this outranks both.
 		check.State = "cleanup_failed"
-	case err != nil:
+	case err != nil && !needsFreshCheck:
 		check.State = "failed"
 		check.Message = "Highbay could not run the dependency check on this commit."
 	case found.State == "missing_manifest":
@@ -297,9 +319,19 @@ func (c *ControlPlane) finishAdoptionDependencyCheck(
 	default:
 		check.State = "passed"
 	}
-	if c.serverCtx.Err() != nil && check.State != "cleanup_failed" {
-		// Startup resumes the saved authorization if the server stopped
-		// mid-check, once the check's folder says its Go commands stopped.
+	if needsFreshCheck {
+		switch check.State {
+		case "passed":
+			check.Message = "Go selected compatible design dependencies."
+		case "update":
+			check.Message = "Go selected versions below Highbay's design requirements."
+		}
+		check.State = "failed"
+		check.Message += " " + unverifiedCheckCleanup + " Design needs a fresh dependency check."
+	}
+	if c.serverCtx.Err() != nil && check.State != "cleanup_failed" && !needsFreshCheck {
+		// Startup resumes an interrupted check. A returned verdict whose
+		// cleanup could not be verified still needs to reach Discover.
 		return c.serverCtx.Err()
 	}
 	// The owner's stop ends the operation, never the save of its outcome.

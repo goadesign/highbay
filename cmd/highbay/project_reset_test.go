@@ -180,7 +180,8 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 }
 
 // TestResetPreviewNamesWhatItRemovesStopsAndKeeps checks the preview's
-// Removes and Stops lines for each combination of saved and running work.
+// Removes, Stops and Leaves lines for each combination of saved and running
+// work and of files finished checks left.
 func TestResetPreviewNamesWhatItRemovesStopsAndKeeps(t *testing.T) {
 	agent := func(address, role string) hc.Terminal {
 		return hc.Terminal{Address: address, State: hc.StateLive, Labels: map[string]string{"highbay.role": role}}
@@ -191,6 +192,7 @@ func TestResetPreviewNamesWhatItRemovesStopsAndKeeps(t *testing.T) {
 		running stoppedScope
 		removes string
 		stops   string
+		leaves  string
 	}{
 		{name: "nothing running",
 			scope:   project.ResetScope{Settings: []string{"verification", "promotion"}, Attachments: 2, Checkouts: []string{"a"}},
@@ -203,6 +205,14 @@ func TestResetPreviewNamesWhatItRemovesStopsAndKeeps(t *testing.T) {
 			stops:   "Stops:   Highbay's server for this project, and its Architect and 2 Builders in Herdr.\n"},
 		{name: "only a server", running: stoppedScope{client: &genproject.Client{}},
 			removes: "the credentials its agents use.\n", stops: "Stops:   Highbay's server for this project.\n"},
+		{name: "files finished checks left",
+			scope:   project.ResetScope{KeptCheckFiles: []string{"a"}, UnconfirmedCheckFiles: []string{"b", "c"}},
+			removes: "the credentials its agents use.\n",
+			leaves: "Leaves:  temporary files from 1 check that Highbay couldn't remove; any temporary files " +
+				"that remain from 2 checks whose removal Highbay couldn't confirm.\n"},
+		{name: "only unconfirmed check files", scope: project.ResetScope{UnconfirmedCheckFiles: []string{"b"}},
+			removes: "the credentials its agents use.\n",
+			leaves:  "Leaves:  any temporary files that remain from 1 check whose removal Highbay couldn't confirm.\n"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -213,6 +223,11 @@ func TestResetPreviewNamesWhatItRemovesStopsAndKeeps(t *testing.T) {
 				assert.NotContains(t, preview, "Stops:")
 			} else {
 				assert.Contains(t, preview, tc.stops)
+			}
+			if tc.leaves == "" {
+				assert.NotContains(t, preview, "Leaves:")
+			} else {
+				assert.Contains(t, preview, tc.leaves)
 			}
 		})
 	}

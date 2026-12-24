@@ -102,6 +102,9 @@ const (
 	// with the check's temporary folder moved aside and nothing at its
 	// name, so the server's recovery finds the receipt but not the folder.
 	checkScratchFaultMoved = "moved"
+	// checkScratchFaultOwnerRemoved leaves an owned, nonempty directory whose
+	// missing owner record prevents the server from removing its contents.
+	checkScratchFaultOwnerRemoved = "owner record removed"
 	// checkScratchMovedSuffix ends the name the replaced and moved faults
 	// move the check's own temporary folder to.
 	checkScratchMovedSuffix = ".moved"
@@ -347,18 +350,18 @@ func TestCheckLaunchFailureUnlocksBeforeAnInheritedDescriptorCloses(t *testing.T
 	cp := &ControlPlane{checkHelper: func() *exec.Cmd {
 		return exec.Command(filepath.Join(t.TempDir(), "missing-helper"))
 	}}
-	inUse, err := CheckOperationsInUse(cards)
+	recovered, err := RecoverCheckOperations(cards)
 	require.NoError(t, err)
-	require.True(t, inUse, "the operation is locked before the launch")
+	require.True(t, recovered.InUse, "the operation is locked before the launch")
 	_, err = cp.startCheckHelper(t.Context(), checkHelperSpec{Tool: checkToolProject, OpID: id, Dir: dir}, lock, op)
 	require.ErrorContains(t, err, "start the check helper")
 	assert.ErrorContains(t, err, fmt.Sprintf("read_check_output(op_id: %q)", id))
 	assert.Equal(t, 1, strings.Count(err.Error(), "read_check_output"))
 	_, err = inherited.Stat()
 	require.NoError(t, err, "the simulated sibling has not reached exec")
-	inUse, err = CheckOperationsInUse(cards)
+	recovered, err = RecoverCheckOperations(cards)
 	require.NoError(t, err)
-	assert.False(t, inUse, "the failed launch releases the lock while the sibling descriptor is still open")
+	assert.False(t, recovered.InUse, "the failed launch releases the lock while the sibling descriptor is still open")
 }
 
 func TestCheckHelperSpansJoinTheServerTrace(t *testing.T) {
@@ -510,6 +513,31 @@ func readExportedSpans(t *testing.T, path string) []exportedSpan {
 	return spans
 }
 
+// checkClaimsShortScratch reports whether this test host can give a helper a
+// short executable scratch folder on the operation's data volume.
+func checkClaimsShortScratch(t *testing.T, workDir string) bool {
+	t.Helper()
+	opID := newOperationID()
+	probe := &checkOperation{id: opID, dir: filepath.Join(workDir, opID)}
+	require.NoError(t, os.MkdirAll(workDir, 0o700))
+	lock, err := lockNewOperationDir(probe.dir)
+	require.NoError(t, err)
+	require.NoError(t, probe.prepareScratch(lock, ""))
+	require.NoError(t, discardUnstartedCheck(lock))
+	return probe.scratchDir != ""
+}
+
+// ownHeldCheckScratch returns the short folder of a fixture-owned operation
+// and takes responsibility for removing it when the test ends.
+func ownHeldCheckScratch(t *testing.T, opID string) string {
+	t.Helper()
+	parent, err := abspath.Eval(tempLinkRoot)
+	require.NoError(t, err)
+	scratch := filepath.Join(parent, checkScratchLeaf(opID))
+	t.Cleanup(func() { assert.NoError(t, os.RemoveAll(scratch)) })
+	return scratch
+}
+
 // failCheckScratchRemoval is a check helper's removal of the files of the
 // operation lock holds that fails as fault says: it removes the active
 // marker, as the removal does first, then reports checkScratchFault. For
@@ -528,12 +556,15 @@ func failCheckScratchRemoval(lock *os.File, fault string) error {
 		if err := unix.Unlinkat(fd, checkScratchFile, 0); err != nil {
 			return err
 		}
-	case checkScratchFaultMoved, checkScratchFaultReplaced:
+	case checkScratchFaultMoved, checkScratchFaultReplaced, checkScratchFaultOwnerRemoved:
 		parent, err := abspath.Eval(tempLinkRoot)
 		if err != nil {
 			return err
 		}
 		dir := filepath.Join(parent, checkScratchLeaf(filepath.Base(lock.Name())))
+		if fault == checkScratchFaultOwnerRemoved {
+			return errors.Join(os.Remove(filepath.Join(dir, checkScratchOwner)), fmt.Errorf("%s: %s", checkScratchFault, dir))
+		}
 		if err := os.Rename(dir, dir+checkScratchMovedSuffix); err != nil {
 			return err
 		}

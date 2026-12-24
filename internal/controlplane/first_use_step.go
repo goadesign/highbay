@@ -66,6 +66,9 @@ func (c *ControlPlane) nextFirstUseStep(
 		return firstUseDelivers
 	case adoption.NextAction == "checking_service_imports", adoption.NextAction == "retry_service_imports":
 		return firstUseWaits
+	case adoption.NextAction == "retry_check_cleanup", adoption.NextAction == "rerun_baseline":
+		// The baseline's verdict waits for the owner's retry or fresh check.
+		return firstUseWaits
 	}
 	return firstUseAdmitsBaseline
 }

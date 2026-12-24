@@ -628,6 +628,13 @@ their Git branches and commits. The reset stops this project's server and the
 local Herdr agents Highbay started for it. Other projects and agent sessions you
 started yourself keep running. Those sessions lose access to the reset project.
 
+When a finished check left temporary files that Highbay could not remove, the
+preview adds a `Leaves:` line. It counts the checks whose files Highbay found
+but could not remove, and separately the checks whose removal Highbay could
+not confirm. The reset leaves those files, and it never removes a folder it
+could not verify as the check's own. If that list changes before the reset
+starts, Highbay removes nothing; run the command again to review it.
+
 Use an existing project folder or an ordinary subfolder. Highbay refuses the
 command from a working folder it keeps for an agent. It also refuses to remove
 a private working tree if Git cannot verify it as a linked working tree, if it
@@ -1216,6 +1223,7 @@ all act for that owner.
 | [`submit_brief`](#submit_brief) | ✓ |  | | | | | HTTP |
 | [`run_baseline_check`](#run_baseline_check) | ✓ |  | | | | | HTTP |
 | [`rerun_baseline_check`](#rerun_baseline_check) | ✓ |  | | | | | HTTP |
+| [`retry_check_cleanup`](#retry_check_cleanup) | ✓ |  | | | | | HTTP |
 | [`confirm_check_stopped`](#confirm_check_stopped) | ✓ |  | | | | | HTTP |
 | [`stop_repository_check`](#stop_repository_check) | ✓ |  | | | | | HTTP |
 | [`retry_repository_check`](#retry_repository_check) | ✓ |  | | | | | HTTP |
@@ -1557,20 +1565,61 @@ still come from its committed root manifest.
 #### `rerun_baseline_check`
 
 `POST /workspace/adoption/baseline/rerun`, the project owner. Send the
-`op_id` of the current `tests_failed` baseline shown in Discover. Highbay
-rechecks the selected module, commit, and operation before accepting another
-run. The response is a new `BaselineCheck` (`202 Accepted`). The server runs
-that committed module with your file and network access. Read
-[`get_workspace`](#get_workspace) for progress and the previous failure in
-`adoption.previous_baseline`. Retained output and
-[test source](#get_baseline_test_source) remain available by operation ID
-after subsequent checks.
+`op_id` of the current `tests_failed` baseline shown in Discover, or of a
+`cleanup_pending` or `cleanup_unverified` baseline to replace it with a fresh
+check. Highbay rechecks the selected module, commit, and operation before
+accepting another run. The response is a new `BaselineCheck` (`202
+Accepted`). The server runs that committed module with your file and network
+access. Read [`get_workspace`](#get_workspace) for progress and the previous
+failure in `adoption.previous_baseline`. A fresh check that replaces a
+`cleanup_pending` or `cleanup_unverified` baseline keeps the earlier
+`previous_baseline`, and Highbay keeps retrying the replaced check's cleanup.
+Retained output and [test source](#get_baseline_test_source) of a failure
+remain available by operation ID after subsequent checks.
 
 A replaced operation, changed checkout, or concurrent repository work returns
 `conflict` (`409`). A current result that cannot be rerun returns
 `unprocessable` (`422`). The route returns `not_implemented` (`501`) if the
 runner is unavailable and `unavailable` (`503`) during shutdown. An interrupted
 rerun waits for an explicit owner action.
+
+#### `retry_check_cleanup`
+
+`POST /workspace/adoption/checks/{op_id}/retry-cleanup`, the project owner.
+Baseline tests run in a temporary folder that Highbay removes when the check
+ends. Highbay uses a check's verdict only after it verifies that those files
+are removed. When it cannot verify that, the baseline keeps the verdict it
+reached in `verdict` (`passed`, `tests_failed`, or `setup_failed`) and its
+`state` says why Highbay does not use it yet:
+
+- `cleanup_pending`: the files may still be removed. Send the baseline's
+  `op_id` to retry. The `next_action` is `retry_check_cleanup` when the shared
+  slot is free. A request saved on the checkout waits and starts no check.
+- `cleanup_unverified`: Highbay can no longer verify the removal, for example
+  because nothing remains at the temporary folder's name or the record of the
+  folder is missing. Only a fresh check with
+  [`rerun_baseline_check`](#rerun_baseline_check) replaces the verdict.
+  The `next_action` is `rerun_baseline` when the shared slot is free.
+
+While an earlier checkout's check holds the shared slot, both states report
+`wait_for_repository_check` with `blocked_step: rerun_baseline`. The owner can
+read the saved output and can still retry a `cleanup_pending` baseline.
+
+On a verified removal, the verdict becomes the baseline's `state` and saved
+requests continue as they would after that verdict. The response is the
+`BaselineCheck` (`200 OK`): its new state, or `cleanup_unverified` when
+Highbay found it can no longer verify the removal. Highbay also retries the
+cleanup each time the project server starts. A temporary refusal, such as a
+disk that changed or files that could not be removed, keeps the saved verdict
+and returns `unprocessable` (`422`) with a reason you can act on; retry again,
+or run a fresh check. A baseline that is no longer the current one for the
+selected commit, or that another process is cleaning up, returns `conflict`
+(`409`). The route returns `unavailable` (`503`) during shutdown.
+
+An earlier Highbay release cannot read a project whose saved baseline is
+`cleanup_pending` or `cleanup_unverified` and refuses to open the project's
+setup. Retry the cleanup until the verdict is used, or run a fresh check,
+before you install an earlier release.
 
 #### `confirm_check_stopped`
 
@@ -2548,8 +2597,12 @@ project. It shows its ordinary reconnect state for a lost connection.
   `wait_for_baseline`, `fix_tests`, `prepare_dependency_update`,
   `check_design_dependencies`, `checking_design_dependencies`,
   `retry_design_dependencies`, `restart_check`, `confirm_check_stopped`,
-  `prepare_service_imports`, `checking_service_imports`, `retry_service_imports`,
-  `review_service_imports`, or `send_request`). On `confirm_check_stopped`,
+  `retry_check_cleanup`, `rerun_baseline`, `prepare_service_imports`,
+  `checking_service_imports`, `retry_service_imports`,
+  `review_service_imports`, or `send_request`). On `retry_check_cleanup` and
+  `rerun_baseline`, the baseline reached a verdict that Highbay does not use
+  until its temporary files are verified removed; see
+  [`retry_check_cleanup`](#retry_check_cleanup). On `confirm_check_stopped`,
   `unconfirmed_check` names the dependency check or baseline that waits for
   the [owner's confirmation](#confirm_check_stopped). While the commit's
   dependency check runs, stops, or after it stopped or failed,

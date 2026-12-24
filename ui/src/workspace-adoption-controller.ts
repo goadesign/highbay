@@ -214,8 +214,16 @@ export function createAdoptionController(host: AdoptionControllerHost) {
 
   // Rerun the check the owner saw, using the same in-flight guard and refresh as the first run.
   function rerunBaseline(opID: string) {
+    if (checks.checkChangeFor(opID)?.pending === "retry_cleanup") return;
     return runAction("baseline", "start", () => host.request("rerun_baseline_check", { op_id: opID }),
       () => "Baseline check started.");
+  }
+
+  // A fresh check and cleanup retry both act on the displayed baseline.
+  function retryBaselineCleanup(opID: string) {
+    if (state.baseline.pending !== null) return;
+    state.baseline.error = null;
+    return checks.retryCleanup(opID);
   }
 
   // How to check opens in the side place it shares with check output and
@@ -744,6 +752,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     followAddress,
     runBaseline,
     rerunBaseline,
+    retryBaselineCleanup,
     startMigration,
     stopMigration,
     resumeMigration,
