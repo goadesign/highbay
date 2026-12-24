@@ -127,9 +127,9 @@ func fixtureVerification(role, dir, cache, self string, out, errLog io.Writer) e
 	case "execute":
 		return verifyrun.Execute(dir, func(
 			ctx context.Context, plan verify.Plan, env []string, values map[string]string,
-			record verify.ProgressRecorder,
+			record verify.ProgressRecorder, download verify.DownloadRunner,
 		) (verify.Report, error) {
-			return verify.RunWithStartup(ctx, plan, env, values, cache, record)
+			return verify.RunWithStartup(ctx, plan, env, values, cache, record, download)
 		}, out, errLog)
 	default:
 		return fmt.Errorf("unknown fixture verification process %q", role)

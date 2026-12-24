@@ -72,13 +72,15 @@ func runVerifyRun(args []string) (err error) {
 	case "execute":
 		return verifyrun.Execute(dir, func(
 			ctx context.Context, plan verify.Plan, environ []string, values map[string]string,
-			record verify.ProgressRecorder,
+			record verify.ProgressRecorder, download verify.DownloadRunner,
 		) (verify.Report, error) {
-			return verify.RunWithStartup(ctx, plan, environ, values, buildCacheDir, record)
+			return verify.RunWithStartup(ctx, plan, environ, values, buildCacheDir, record, download)
 		}, os.Stdout, os.Stderr)
 	case "live":
-		return verifyrun.Live(dir, func(ctx context.Context, plan verify.Plan) (verify.Prepared, error) {
-			return verify.Prepare(ctx, plan, buildCacheDir)
+		return verifyrun.Live(dir, func(
+			ctx context.Context, plan verify.Plan, download verify.DownloadRunner,
+		) (verify.Prepared, error) {
+			return verify.PrepareLive(ctx, plan, buildCacheDir, download)
 		}, newLiveProvider, os.Stdout, os.Stderr)
 	default:
 		return fmt.Errorf("unknown verify-run role %q", role)

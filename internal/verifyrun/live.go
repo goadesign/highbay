@@ -10,7 +10,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -35,7 +34,7 @@ import (
 // and starts `highbay verify-run live <dir> <build-cache-dir>` as the leader of a new process
 // group, with the read end of a control pipe on its descriptor 3 and TMPDIR
 // set inside the directory. The executor (Live) watches that pipe before it
-// does anything else, then runs verify.Prepare and the suite's --live mode in
+// does anything else, then runs verify.PrepareLive and the suite's --live mode in
 // its own group and relays the suite's ready line. Every process the session
 // starts begins in that group. Preparation keeps its checkouts, scratch,
 // outputs and evidence in the directory, and uses the explicitly supplied
@@ -46,7 +45,8 @@ import (
 // when the suite prints no valid ready line, or when the suite exits, the
 // executor prints at most one safe line and kills its own group, itself
 // included. It never removes anything. LiveProcess.Stop, run by serve outside
-// the group, is the only cleanup: it kills the group if it still exists,
+// the group, is the only cleanup: it gives an interrupted preparation time
+// to finish stopping downloads, kills the group if it still exists,
 // waits until it is empty and the executor is reaped, and only then removes
 // the directory. If serve dies, the kernel closes the pipe and the
 // executor kills its whole group, itself included, so no process outlives
@@ -80,6 +80,8 @@ type (
 		startupWorkDir string
 		// pgid is the executor's process group.
 		pgid int
+		// executor is the process Stop can signal during preparation.
+		executor *os.Process
 		// control is serve's end of the control pipe; closing it makes the
 		// executor kill its group.
 		control *os.File
@@ -92,6 +94,9 @@ type (
 		ended chan struct{}
 		// lines delivers the executor's first line to AwaitReady.
 		lines chan liveLine
+		// reported closes when the executor reports readiness or failure or
+		// ends. At that point it has no active dependency download.
+		reported chan struct{}
 		// readerDone is closed once the reader of the executor's output has
 		// closed the pipe.
 		readerDone chan struct{}
@@ -135,6 +140,10 @@ const (
 	liveDirPrefix = "live-"
 	// liveStopTimeout bounds how long Stop waits for the group to empty.
 	liveStopTimeout = 30 * time.Second
+	// livePreparationStopGrace bounds the time from a stop request to the
+	// forced stop, allowing the executor to handle the signal, give Git its
+	// download grace, and report the preparation failure.
+	livePreparationStopGrace = 2 * verify.DownloadStopGrace
 	// maxLiveLine bounds the executor's line, large enough for multi-service
 	// readiness payloads carrying loopback URLs and prompt registries.
 	maxLiveLine = 64 << 10
@@ -316,9 +325,10 @@ func LaunchLive(
 	control.Close()
 	stdoutW.Close()
 	p := &LiveProcess{
-		dir: dir, pgid: cmd.Process.Pid, control: keep, exited: make(chan struct{}),
-		ended: make(chan struct{}), lines: make(chan liveLine, 1), readerDone: make(chan struct{}),
-		settings: settings, summary: liveSuiteSummary(plan),
+		dir: dir, pgid: cmd.Process.Pid, executor: cmd.Process, control: keep, exited: make(chan struct{}),
+		ended: make(chan struct{}), lines: make(chan liveLine, 1), reported: make(chan struct{}),
+		readerDone: make(chan struct{}),
+		settings:   settings, summary: liveSuiteSummary(plan),
 	}
 	if plan.Startup != nil {
 		p.startupWorkDir = plan.WorkDir
@@ -343,13 +353,15 @@ func LaunchLive(
 // out gets one builder-safe ready/failure line; errLog keeps private details.
 func Live(
 	dir string,
-	prepare func(context.Context, verify.Plan) (verify.Prepared, error),
+	prepare func(context.Context, verify.Plan, verify.DownloadRunner) (verify.Prepared, error),
 	newProvider func(string, string, []modelsettings.Settings) (model.Provider, error),
 	out, errLog io.Writer,
 ) error {
-	syscall.CloseOnExec(passedFD)
-	control := os.NewFile(passedFD, "control")
-	go watchSupervisor(control)
+	ctx, stop, err := executorContext()
+	if err != nil {
+		return err
+	}
+	defer stop()
 
 	input, err := readLiveSettings(os.Stdin)
 	if err != nil {
@@ -359,8 +371,6 @@ func Live(
 	if err != nil {
 		return reportLive(out, errLog, summaryLiveSuite, err)
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
-	defer stop()
 	var req LiveRequest
 	if err := decodeLiveRequest(dir, &req); err != nil {
 		return reportLive(out, errLog, "The live target request could not be read.", err)
@@ -369,7 +379,7 @@ func Live(
 	if err != nil {
 		return reportLive(out, errLog, "The selected development values could not be read.", err)
 	}
-	prep, err := prepare(ctx, req.Plan)
+	prep, err := prepare(ctx, req.Plan, runExecutorDownload)
 	if err != nil {
 		summary := summaryLiveSuite
 		var stage *verify.StageError
@@ -498,12 +508,14 @@ func (p *LiveProcess) Done() <-chan struct{} {
 	return p.ended
 }
 
-// Stop ends the target: it closes the control pipe, kills the executor's
-// whole group, waits until the group is empty and the executor is reaped,
+// Stop ends the target: it first gives canceled preparation time to stop any
+// download. Then it closes the control pipe, kills the whole group, waits
+// until the group is empty and the executor is reaped,
 // and only then removes the live directory. A group that does not empty in
 // time keeps the directory, and the error names it. Stop is idempotent.
 func (p *LiveProcess) Stop() error {
 	p.stopOnce.Do(func() {
+		p.stopPreparing()
 		p.controlCloseErr = p.control.Close()
 		if err := procgroup.Stop(p.pgid, liveStopTimeout); err != nil {
 			p.stopErr = fmt.Errorf("stop live target; kept %s: %w", p.dir, err)
@@ -524,6 +536,32 @@ func (p *LiveProcess) Stop() error {
 		p.startupWorkDir = ""
 	}
 	return errors.Join(p.controlCloseErr, candidate.RemoveStore(p.dir))
+}
+
+// stopPreparing keeps the control pipe open until the executor finishes
+// stopping preparation or the grace ends. A target that has reported ready
+// or failed can go directly to the forced stop.
+func (p *LiveProcess) stopPreparing() {
+	select {
+	case <-p.reported:
+		return
+	case <-p.exited:
+		return
+	default:
+	}
+	if err := p.executor.Signal(syscall.SIGTERM); err != nil {
+		if !errors.Is(err, os.ErrProcessDone) {
+			fmt.Fprintln(os.Stderr, "stop live preparation:", err)
+		}
+		return
+	}
+	deadline := time.NewTimer(livePreparationStopGrace)
+	defer deadline.Stop()
+	select {
+	case <-p.reported:
+	case <-p.exited:
+	case <-deadline.C:
+	}
 }
 
 // reportLive prints summary as the executor's one line, writes the full error
@@ -565,6 +603,7 @@ func (p *LiveProcess) readOutput(r *os.File) {
 			line = decoded
 		}
 	}
+	close(p.reported)
 	p.lines <- line
 	// The executor writes nothing after its line; read to EOF, which comes
 	// when its group is killed.

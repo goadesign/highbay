@@ -89,6 +89,52 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// TestExecutorsRequireAControlPipe starts both worker roles with a file in
+// place of their supervisor's pipe. Each refuses before signaling its group.
+func TestExecutorsRequireAControlPipe(t *testing.T) {
+	self, err := os.Executable()
+	require.NoError(t, err)
+	for _, role := range []string{"execute", "live"} {
+		t.Run(role, func(t *testing.T) {
+			file, err := os.Open(os.DevNull)
+			require.NoError(t, err)
+			defer file.Close()
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			cmd := exec.CommandContext(ctx, self, "verify-run", role, t.TempDir(), t.TempDir())
+			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+			cmd.ExtraFiles = []*os.File{file}
+			out, err := cmd.CombinedOutput()
+			var exit *exec.ExitError
+			require.ErrorAs(t, err, &exit)
+			assert.Equal(t, 1, exit.ExitCode())
+			assert.Contains(t, string(out), "requires the read end of a control pipe")
+		})
+	}
+}
+
+// TestStopRequestKeepsTheResultOfAReapedExecutor covers cancellation between
+// Wait reaping the executor and the supervisor closing its exit channel.
+func TestStopRequestKeepsTheResultOfAReapedExecutor(t *testing.T) {
+	cmd := exec.CommandContext(t.Context(), "true")
+	require.NoError(t, cmd.Run())
+	signals := make(chan os.Signal, 1)
+	signals <- syscall.SIGTERM
+	exited, done := make(chan struct{}), make(chan struct{})
+	defer close(exited)
+	stopped := make(chan string, 1)
+	go func() {
+		defer close(done)
+		stopOnRequest(cmd.Process, 0, signals, exited, stopped)
+	}()
+	select {
+	case <-done:
+		assert.Empty(t, stopped)
+	case <-time.After(5 * time.Second):
+		t.Fatal("cancellation waited for an executor that had already exited")
+	}
+}
+
 // helper runs one role of the test binary and returns its exit status.
 func helper(role, dir string) int {
 	var err error
@@ -166,11 +212,11 @@ var evaluatorPlan = verify.Plan{Tests: verify.TestsEvaluator}
 // fakeRun stands in for verify.Run according to fakeModeEnv.
 func fakeRun(
 	ctx context.Context, plan verify.Plan, environ []string, values map[string]string,
-	record verify.ProgressRecorder,
+	record verify.ProgressRecorder, download verify.DownloadRunner,
 ) (verify.Report, error) {
 	switch os.Getenv(fakeModeEnv) {
 	case "workspace-preparation":
-		return verify.RunWithStartup(ctx, plan, environ, values, os.Args[4], record)
+		return verify.RunWithStartup(ctx, plan, environ, values, os.Args[4], record, download)
 	case "startup-failure":
 		total := 12
 		if err := record(verify.Progress{Stage: verify.StageStartup, ScenarioTotal: &total}); err != nil {
