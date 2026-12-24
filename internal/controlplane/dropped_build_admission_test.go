@@ -15,6 +15,7 @@ import (
 
 // TestDroppedBuildSameRevisionRecovery covers an unchanged design with a new
 // post-drop refresh, both before and after the project has built services.
+// The refreshed proposal owes its own review before the person agrees again.
 func TestDroppedBuildSameRevisionRecovery(t *testing.T) {
 	t.Parallel()
 	t.Run("new system", func(t *testing.T) {
@@ -86,6 +87,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 	workspace, _, cp := newStudioBuildHarness(t)
 	guide := asCaller(studioOwner, CallerGuide)
 	user := asCaller(studioOwner, CallerUser)
+	skeptic := asCaller(studioOwner, CallerSkeptic)
 	files, evaluation, dependencies, goMod := studioTwoServiceDesign(t)
 	betaSpecificationMissing := projectUpdate == "beta specification newly required"
 	betaContractChanged := projectUpdate == "beta contract changed" || betaSpecificationMissing
@@ -110,6 +112,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 	}
 	base := productionBuildGit(t, workspace, "rev-parse", "HEAD")
 	card := confirmStudioChange(t, cp, "same-revision", base, files, goMod, dependencies, evaluation)
+	agreedReview := fixtureReviewID(t, cp, card.ChangeID, card.RequestRevision)
 	if projectUpdate == "" {
 		_, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
 			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
@@ -180,6 +183,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 	read(false)
 	// A waiting pre-drop proposal cannot repair provenance.
 	stale := revise(nil)
+	staleReview := fixtureReviewID(t, cp, card.ChangeID, stale.ProposedRevision.RequestRevision)
 	if projectUpdate != "" {
 		published := maps.Clone(files)
 		if betaContractChanged {
@@ -264,6 +268,40 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 		assert.Equal(t, revised.ProposedRevision.RequestRevision, stillWaiting.ProposedRevision.RequestRevision)
 		return
 	}
+	// A declined proposal, the drop and a new evaluation came between this
+	// proposal and the agreed one, so the Skeptic is assigned a new review.
+	// It first reports the review the person waived to agree the first time;
+	// that report does not cover the new proposal.
+	report := func(id genhighbay.ReviewID, revision string) {
+		t.Helper()
+		_, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+			ChangeID: card.ChangeID, ReviewedRevision: revision, ReviewID: id,
+			Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+		})
+		require.NoError(t, err)
+	}
+	work, err := cp.GetSkepticAssignment(skeptic)
+	require.NoError(t, err)
+	waived, ok := work.Work.AsEarlyAgreementOwed()
+	require.True(t, ok)
+	assert.Equal(t, agreedReview, waived.ReviewID)
+	report(waived.ReviewID, waived.ProposalRevision)
+	owedSnap := readSnapshot(revised)
+	assert.Equal(t, "skeptic_running", owedSnap.Agreement.State)
+	work, err = cp.GetSkepticAssignment(skeptic)
+	require.NoError(t, err)
+	owed, ok := work.Work.AsReviewOwed()
+	require.True(t, ok)
+	assert.Equal(t, card.ChangeID, owed.ChangeID)
+	assert.Equal(t, revised.ProposedRevision.RequestRevision, owed.ReviewedRevision)
+	require.NotNil(t, owedSnap.Agreement.ReviewID)
+	assert.Equal(t, owed.ReviewID, *owedSnap.Agreement.ReviewID)
+	assert.NotEqual(t, agreedReview, owed.ReviewID)
+	assert.NotEqual(t, staleReview, owed.ReviewID)
+	_, err = confirm(revised)
+	assertRefused(t, err, "unprocessable")
+	assert.ErrorContains(t, err, "still needs a Skeptic review")
+	report(owed.ReviewID, owed.ReviewedRevision)
 	revSnap := readSnapshot(revised)
 	assert.Equal(t, "ready", revSnap.Agreement.State)
 	if existingDesign {
@@ -277,7 +315,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 		assert.Empty(t, revSnap.Changes)
 	}
 	adopted, err := confirm(revised)
-	require.NoError(t, err, "the same design can be agreed on after a new post-drop refresh")
+	require.NoError(t, err, "the same design can be agreed on after a reviewed post-drop refresh")
 	assert.Equal(t, card.RequestRevision, adopted.RequestRevision)
 	recovered := loadMetadataRecord(t, cp, card.ChangeID)
 	assert.Equal(t, saved.designCommit, recovered.designCommit, "the same agreement still opens its original commit")
