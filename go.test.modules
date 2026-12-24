@@ -1,5 +1,7 @@
 cmd/highbay/testdata/studio-gen
 cmd/highbay/testdata/studio-gen/eval
+examples/incidents
+examples/incidents/eval
 internal/designeval/testdata/incidents_v2
 internal/designeval/testdata/starter-pre-complete-sources
 internal/testmodule/testdata/adopted-suite-runtime
