@@ -5,7 +5,8 @@ package main
 import (
 	"go/parser"
 	"go/token"
-	"slices"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -51,10 +52,7 @@ func TestPrimeProfilesCoverAllFixtureVersionsWithoutInitialGoSum(t *testing.T) {
 
 	require.NotNil(t, modelPlugin, "the compiler primer must include the Model plugin fixture")
 	for _, modulePath := range []string{"goa.design/goa/v3", "goa.design/goa-ai", "goa.design/model"} {
-		version := testmodule.HighbayVersion(t, modulePath)
-		assert.True(t, slices.ContainsFunc(modelPlugin.Require, func(req *modfile.Require) bool {
-			return req.Mod.Path == modulePath && req.Mod.Version == version
-		}), "Model plugin fixture must require %s %s from Highbay's go.mod", modulePath, version)
+		assertFixtureVersion(t, modelPlugin, modulePath, testmodule.HighbayVersion(t, modulePath))
 	}
 
 	combined := allGoMods.String()
@@ -91,4 +89,99 @@ func TestPrimeProfilesCoverAllFixtureVersionsWithoutInitialGoSum(t *testing.T) {
 	} {
 		assert.Contains(t, designs, pkg)
 	}
+}
+
+// TestCommittedFixtureVersions keeps fixtures that exercise the current stack
+// aligned with the same root requirements used to resolve them. Compatibility
+// fixtures keep the specific releases their tests exercise.
+func TestCommittedFixtureVersions(t *testing.T) {
+	const (
+		goa      = "goa.design/goa/v3"
+		goaAI    = "goa.design/goa-ai"
+		model    = "goa.design/model"
+		story    = "github.com/goadesign/highbay/story"
+		otelHTTP = "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	)
+	fixtures := []struct {
+		dir     string
+		current []string
+		fixed   map[string]string
+	}{
+		{dir: "cmd/highbay/testdata/story-table", current: []string{goa, goaAI}},
+		{dir: "cmd/highbay/testdata/studio-gen", current: []string{goa, goaAI, model, story}},
+		{
+			dir: "internal/controlplane/testdata/studio-verification",
+			current: []string{
+				goa, model, story, "goa.design/clue", "go.opentelemetry.io/otel", otelHTTP, "golang.org/x/sync",
+			},
+		},
+		{
+			dir:     "internal/designeval/testdata/c4-http-client",
+			current: []string{goa, goaAI, model, "github.com/redis/go-redis/v9", otelHTTP},
+		},
+		{
+			dir:   "internal/designeval/testdata/starter-pre-complete-sources",
+			fixed: map[string]string{goa: testmodule.StarterPreCompleteSourcesGoaVersion},
+		},
+		{
+			dir:     "internal/designeval/testdata/story-complete-sources-goa",
+			current: []string{story},
+			fixed:   map[string]string{goa: testmodule.CompleteSourcesGoaVersion},
+		},
+		{
+			dir:     "internal/designeval/testdata/story-minimum-goa",
+			current: []string{story},
+			fixed:   map[string]string{goa: testmodule.MinimumGoaAIGoaVersion},
+		},
+		{dir: "internal/designeval/testdata/suite-parent", current: []string{goa}},
+		{
+			dir: "internal/testmodule/testdata/evaluator-minimum",
+			fixed: map[string]string{
+				goa:   testmodule.MinimumGoaAIGoaVersion,
+				goaAI: testmodule.MinimumGoaAIVersion,
+			},
+		},
+		{dir: "internal/testmodule/testdata/goa-ai-model-design", current: []string{goa, goaAI, model}},
+		{dir: "internal/testmodule/testdata/goa-design", current: []string{goa}},
+		{
+			dir:   "internal/testmodule/testdata/goa-design-complete-sources",
+			fixed: map[string]string{goa: testmodule.CompleteSourcesGoaVersion},
+		},
+		{
+			dir:   "internal/testmodule/testdata/goa-design-minimum",
+			fixed: map[string]string{goa: testmodule.MinimumGoaAIGoaVersion},
+		},
+		{dir: "internal/testmodule/testdata/goa-goaai-dsl", current: []string{goa, goaAI}},
+		{dir: "internal/testmodule/testdata/goa-model-design", current: []string{goa, model}},
+		{dir: "internal/testmodule/testdata/studio-build-design", current: []string{goa, model, story}},
+	}
+	for _, fixture := range fixtures {
+		t.Run(fixture.dir, func(t *testing.T) {
+			path := filepath.Join("..", "..", "..", fixture.dir, "go.mod")
+			raw, err := os.ReadFile(path)
+			require.NoError(t, err)
+			manifest, err := modfile.Parse(path, raw, nil)
+			require.NoError(t, err)
+			for _, dependency := range fixture.current {
+				assertFixtureVersion(t, manifest, dependency, testmodule.HighbayVersion(t, dependency))
+			}
+			for dependency, version := range fixture.fixed {
+				assertFixtureVersion(t, manifest, dependency, version)
+			}
+		})
+	}
+}
+
+// assertFixtureVersion reports the committed requirement to refresh when a
+// fixture selects a different version from the one it is meant to exercise.
+func assertFixtureVersion(t *testing.T, manifest *modfile.File, dependency, want string) {
+	t.Helper()
+	var got string
+	for _, requirement := range manifest.Require {
+		if requirement.Mod.Path == dependency {
+			got = requirement.Mod.Version
+			break
+		}
+	}
+	assert.Equal(t, want, got, "%s must require %s at its intended version", manifest.Syntax.Name, dependency)
 }

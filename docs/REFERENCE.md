@@ -6486,6 +6486,19 @@ the C4 client fixture declares Redis because the test compiles a mock using
 `redis.Options`. To check the fixture, prepare the declared modules in an
 empty module cache, then run the test with `GOPROXY=off`.
 
+After changing a root dependency, run the fixture version check to identify
+the affected manifests.
+
+```sh
+go test -run '^TestCommittedFixtureVersions$' ./.github/scripts/modprime </dev/null
+```
+
+For each reported fixture, stage its test sources with the fixture's initial
+requirements in a disposable module. Apply the root versions reported by the
+check, keep the historical versions listed in the test, and run
+`GOWORK=off go mod tidy` there. Commit the resulting `go.mod` and `go.sum`,
+then run the version check and the affected offline tests.
+
 CI downloads the root module requirements and these committed profiles before
 running their respective full-suite partitions:
 
