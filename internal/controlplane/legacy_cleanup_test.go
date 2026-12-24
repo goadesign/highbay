@@ -19,6 +19,7 @@ import (
 // TestLegacyCleanupDiscardRetainsDetachedWorktree checks that discard saves
 // the retained path and that only the original folder can settle the cleanup.
 func TestLegacyCleanupDiscardRetainsDetachedWorktree(t *testing.T) {
+	t.Parallel()
 	t.Run("with feature", func(t *testing.T) { checkDiscardedCleanupAfterCheckoutReplacement(t, true) })
 	t.Run("standalone", func(t *testing.T) { checkDiscardedCleanupAfterCheckoutReplacement(t, false) })
 }

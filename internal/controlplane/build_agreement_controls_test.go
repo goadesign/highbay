@@ -242,6 +242,7 @@ func TestAddToBuildRefusesNonReadySelection(t *testing.T) {
 // TestBuildMembershipKeepsStoppedPredecessor checks the owner's latest target
 // and its stopped reason after both membership controls and Resume.
 func TestBuildMembershipKeepsStoppedPredecessor(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	owner := asCaller("alice@example.com", CallerUser)
 	a := orderedAgreementFixture(t, cp, "a-refunds")

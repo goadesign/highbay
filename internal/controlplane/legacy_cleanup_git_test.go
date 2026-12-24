@@ -14,6 +14,7 @@ import (
 // TestLegacyCleanupRetiresOnlyUnchangedLegacyFiles checks the exact Git trees
 // an owner can review, including the old command that cleanup exists to remove.
 func TestLegacyCleanupRetiresOnlyUnchangedLegacyFiles(t *testing.T) {
+	t.Parallel()
 	repo := realTempDir(t)
 	files := []string{"backend/cmd/old/main.go", "backend/design/contract.go",
 		"backend/internal/adapter.go", "backend/go.mod", "outside.txt",

@@ -15,6 +15,7 @@ import (
 // TestGetBaselineTestSourceOpensOriginalFiles verifies authorization, exact
 // path and physical line, the commit saved by repair, and historical evidence.
 func TestGetBaselineTestSourceOpensOriginalFiles(t *testing.T) {
+	t.Parallel()
 	repo := realTempDir(t)
 	module := filepath.Join(repo, "backend")
 	adoptionTestGit(t, repo, "init", "--initial-branch=main")

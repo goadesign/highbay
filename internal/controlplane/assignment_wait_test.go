@@ -21,6 +21,7 @@ import (
 // TestBuilderWorkReadWaitsForItsOwnDrop checks that a Builder waiting for
 // accepted tests sees its withdrawn assignment without opening the checkout.
 func TestBuilderWorkReadWaitsForItsOwnDrop(t *testing.T) {
+	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	agreed := confirmAgreedTerms(t, cp, "chg")
 	saveAssignedBuildFixture(t, cp, agreed)

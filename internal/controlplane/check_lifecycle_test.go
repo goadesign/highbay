@@ -159,6 +159,7 @@ func TestUpdateDependenciesRefusesLocalReplacementOutsideSource(t *testing.T) {
 // TestCheckOperationsConcurrentIsolation gives simultaneous checks separate
 // writable sources, even though both commands use the same developer cache.
 func TestCheckOperationsConcurrentIsolation(t *testing.T) {
+	t.Parallel()
 	goFixture := newFakeCheckGo(t)
 	first := newCheckTestServer(t, Options{WorkspaceDir: newShopModule(t, nil)}, goFixture.checkHelper(t))
 	second := newCheckTestServer(t, Options{WorkspaceDir: newShopModule(t, nil)}, goFixture.checkHelper(t))
@@ -201,6 +202,7 @@ func TestCheckOperationsConcurrentIsolation(t *testing.T) {
 // TestNativeCheckRequiresDeclaredTool reports where to install a missing host
 // command before running a Go-selected test that requires it.
 func TestNativeCheckRequiresDeclaredTool(t *testing.T) {
+	t.Parallel()
 	goFixture := newFakeCheckGo(t)
 	const test = `package shop
 import ("os/exec"; "testing")

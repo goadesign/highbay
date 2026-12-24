@@ -70,6 +70,7 @@ func TestBaselineKeepsGoVerdictForUnparsableServiceFile(t *testing.T) {
 // repair candidate whose owned service test file does not parse, as the baseline
 // test does: a build failure stays a build failure, and a pass is refused.
 func TestRepairCandidateKeepsGoVerdictForUnparsableServiceFile(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		events string
@@ -146,6 +147,7 @@ func TestRepairCandidateKeepsGoVerdictForUnparsableServiceFile(t *testing.T) {
 // another actor moved, before approval or while its scan runs, is refused
 // before anything is recorded or the worker is disturbed.
 func TestApprovalCompletesLegacyCandidateImports(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, file, source        string
 		landed, moved, duringScan bool

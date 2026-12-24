@@ -15,6 +15,7 @@ import (
 // TestBaselineRefusesInvalidTestModules checks the verdict for declarations
 // that would read an unapproved path. No Go command runs after a refusal.
 func TestBaselineRefusesInvalidTestModules(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name        string
 		declaration string

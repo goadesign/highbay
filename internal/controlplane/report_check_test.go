@@ -424,6 +424,7 @@ func TestAVerdictThatCannotBeSavedIsJudgedAgain(t *testing.T) {
 // is visible in the trace and the build stays reported.
 // Once saving works again, the next report is judged and its verdict saved.
 func TestRetriesAfterAFailedSaveAreBounded(t *testing.T) {
+	t.Parallel()
 	exporter := tracetest.NewInMemoryExporter()
 	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })

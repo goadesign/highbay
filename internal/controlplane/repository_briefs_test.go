@@ -156,6 +156,7 @@ func TestRepositoryBriefSavesWithoutCheckRunner(t *testing.T) {
 // answers without reading the checkout, and a restart reads only HEAD when
 // every saved request waits on another commit.
 func TestRepositoryBriefAdmitsItsBaselineFromOneInspection(t *testing.T) {
+	t.Parallel()
 	const passing = `{"Action":"pass","Package":"example.com/service"}` + "\n"
 	newRepo := func(t *testing.T) (string, genhighbay.RepositoryCommit) {
 		repo := realTempDir(t)
@@ -768,6 +769,7 @@ var _ = Service("orders", func() {})
 // TestRepositoryBriefRecoversAfterCheckoutChange checks that a dependency
 // check cannot deliver a request for another commit or strand an accepted one.
 func TestRepositoryBriefRecoversAfterCheckoutChange(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name             string
 		startOnNewCommit bool
@@ -890,6 +892,7 @@ var _ = Service("shop", func() {})
 // notice sent while the request's baseline runs is its only one through the
 // pass, and a pass on a commit the branch left behind sends nothing more.
 func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
+	t.Parallel()
 	goCommands := newFakeCheckGo(t)
 	repo := realTempDir(t)
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module example.com/service\n\ngo 1.27\n"), 0o600))

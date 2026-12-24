@@ -26,6 +26,7 @@ import (
 // a follow-up call reattaches and receives the completed verdict once, and a
 // third call starts a fresh check operation.
 func TestCheckProjectReturnsRunningWhenSlowAndDeliversOnce(t *testing.T) {
+	t.Parallel()
 
 	daemon := newFakeCheckGo(t)
 
@@ -162,6 +163,7 @@ func TestCheckProjectSurvivesCallerDisconnectAndReattaches(t *testing.T) {
 // Builder edits files after a detached check completes, the next check_project
 // runs a fresh command instead of delivering the stale completed verdict.
 func TestCheckProjectDiscardsDetachedResultAfterWorkingCopyEdit(t *testing.T) {
+	t.Parallel()
 
 	daemon := newFakeCheckGo(t)
 
@@ -291,6 +293,7 @@ func TestCheckProjectDiscardsInFlightResultAfterWorkingCopyEdit(t *testing.T) {
 // an already-existing uncommitted file in the Builder copy (which leaves file
 // sizes and mtimes unchanged) invalidates an unconsumed detached check result.
 func TestCheckProjectDiscardsDetachedResultAfterGitCommit(t *testing.T) {
+	t.Parallel()
 
 	daemon := newFakeCheckGo(t)
 
@@ -390,6 +393,7 @@ func TestCheckProjectReturnsNoBuildWhileTargetPreparing(t *testing.T) {
 // check shares the remaining entry deadline rather than waiting another full
 // checkWait window.
 func TestCheckProjectReattachStaleSharesSingleWaitDeadline(t *testing.T) {
+	t.Parallel()
 	workspace := newShopModule(t, nil)
 	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), workspace, testCheckHelper(t))
 	defer func() { assert.NoError(t, cp.Close()) }()
@@ -456,6 +460,7 @@ func TestCheckProjectReattachStaleSharesSingleWaitDeadline(t *testing.T) {
 // state="running" still holds checkWork and refuses StopWhileIdle until the
 // server-owned check completes.
 func TestCheckProjectDetachedRefusesStopWhileIdle(t *testing.T) {
+	t.Parallel()
 
 	daemon := newFakeCheckGo(t)
 
@@ -529,6 +534,7 @@ func TestCheckProjectDetachedRefusesStopWhileIdle(t *testing.T) {
 // and never triggering an unnecessary duplicate run), while any subsequent call
 // after delivery starts fresh.
 func TestCheckProjectConcurrentWaitersBothReceiveVerdict(t *testing.T) {
+	t.Parallel()
 
 	daemon := newFakeCheckGo(t)
 
