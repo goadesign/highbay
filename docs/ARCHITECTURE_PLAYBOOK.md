@@ -754,12 +754,13 @@ design once and connects its parts in this order:
 
 Go loads the authored packages with the supplied `go.mod` and `go.sum`.
 Highbay resolves the generated evaluator's own requirements in compiler
-scratch and checks the complete graphs for the project and evaluator in
-read-only mode. It requests version metadata for the modules needed to
-compare the two builds and check the generators. Go's module patterns can
-also match nested modules. The first-use compatibility check validates the
-graph even when the project declares none of the modules with a minimum
-supported version.
+scratch and loads both module graphs in read-only mode. Go still rejects
+missing required module checksums and inconsistent version selections.
+Highbay requests version metadata for the modules needed to compare the
+two builds and check the generators. Go's module patterns can also match
+nested modules. The first-use compatibility check validates the graph even
+when the project declares none of the modules with a minimum supported
+version.
 
 For a test suite, Highbay loads the agreed system's authored packages under
 the suite's module settings before comparing selected versions and archive
