@@ -609,9 +609,9 @@ type Service interface {
 	// choices returns the saved brief.
 	StartRepositoryBrief(context.Context, *StartRepositoryBriefPayload) (res *SubmittedBrief, err error)
 	// Start design for a saved request, retry a failed dependency or service
-	// check, or choose a newer commit before the first proposal. Starting design
-	// authorizes Highbay to run the committed design with the owner's file and
-	// network access to check services without a committed inventory. Highbay
+	// check, or choose a different commit before the first proposal. Starting
+	// design authorizes Highbay to run the committed design with the owner's file
+	// and network access to check services without a committed inventory. Highbay
 	// retains the words and files. To restart a saved migration before the
 	// Architect opens its separate request, pass the current commit with a passing
 	// baseline and omit strategy. Highbay keeps the original migrate-first choice

@@ -135,7 +135,7 @@ func (c *ControlPlane) claimRequestedCheck(
 }
 
 // StartSavedRepositoryBrief authorizes design for the same saved request and
-// files. The owner can choose a newer commit before the first proposal.
+// files. The owner can choose a different commit before the first proposal.
 func (c *ControlPlane) StartSavedRepositoryBrief(
 	ctx context.Context, p *genhighbay.StartSavedRepositoryBriefPayload,
 ) (*genhighbay.SubmittedBrief, error) {

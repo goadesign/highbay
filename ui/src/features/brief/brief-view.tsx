@@ -312,7 +312,7 @@ export function BriefView({
       ? importReview !== undefined ? "Review existing service boundaries"
         : hasArchitectProgress && !staleDelivery ? "Your request"
         : staleDelivery
-        ? "Repository moved to a newer commit"
+        ? "Repository is at a different commit"
         : needsServiceChoice(adoption)
           ? "Choose what Highbay should design"
           : "Ready to start design"

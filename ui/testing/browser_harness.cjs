@@ -5114,7 +5114,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   }
   const staleCommitOffered = await until(tab,
     `Boolean(!(${reconnecting}) && location.href === ${JSON.stringify(savedAddress)} &&
-      document.querySelector('main h1')?.textContent === 'Repository moved to a newer commit' &&
+      document.querySelector('main h1')?.textContent === 'Repository is at a different commit' &&
       Array.from(document.querySelectorAll('.brief-delivery button')).some((b) => b.textContent.trim() === 'Start designing'))`);
   if (staleCommitOffered.timed_out) {
     throw new Error("Commit fix did not offer Start designing on new commit: " +

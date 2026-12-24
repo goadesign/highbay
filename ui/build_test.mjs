@@ -1823,8 +1823,8 @@ test("Discover views derive manual actions strictly from server brief.action and
       delivery: { commit: commitA, state: "sent" },
     },
   }));
-  assert.ok(staleHtml.includes("Repository moved to a newer commit"));
-  assert.ok(staleHtml.includes("Start designing"), "start action on newer commit must show Start designing");
+  assert.ok(staleHtml.includes("Repository is at a different commit"));
+  assert.ok(staleHtml.includes("Start designing"), "start action on a different commit must show Start designing");
   assert.equal(staleHtml.includes("Send to Architect"), false);
 
   const failedCommit = {

@@ -2032,7 +2032,7 @@ through `begin_change` in an attached coding session, a queued request whose
 commit passed baseline checks with `adoption.next_action` set to
 `review_service_imports`—where `SubmittedBrief.action` is `start` until the
 owner chooses `migrate_first` or `leave_as_is`—a previously started request
-after `HEAD` moved to a newer commit, a held `migrate_first` request whose
+after `HEAD` moved to a different commit, a held `migrate_first` request whose
 baseline repair landed a newer passing commit before a separate migration card
 opened—where `strategy` is omitted and the server keeps `migrate_first` while
 delivering only the migration notice—or a held feature request after a
@@ -5976,7 +5976,7 @@ returns to **Work** with a merge confirmation banner linking to the merged
 design doc. **Start designing** uses [`submit_brief`](#submit_brief) in a new or
 established project and [`start_repository_brief`](#start_repository_brief) in
 an existing Go or Goa repository; saved requests needing a service scope or a
-newer commit use [`start_saved_repository_brief`](#start_saved_repository_brief).
+different commit use [`start_saved_repository_brief`](#start_saved_repository_brief).
 **Check service boundaries** and **Retry boundary check** use
 [`start_saved_repository_brief`](#start_saved_repository_brief) with the tested
 commit. **Test this commit** uses [`run_baseline_check`](#run_baseline_check).
