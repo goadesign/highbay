@@ -108,6 +108,8 @@ export function DetailPane({
   const sideFits = useSyncExternalStore(subscribeToUsableWidth, sideFitsBesideStage, () => true);
   const shown: DetailPanePlace = place === "side" && !sideFits ? "sheet" : place;
   const coversStage = shown !== place;
+  // Hide an unavailable width control in place so the browser reports
+  // focus leaving it just as it does for the other header controls.
   const expand = coversStage ? undefined : onExpand;
   const collapse = place === "sheet" && !sideFits ? undefined : onCollapse;
 
@@ -135,17 +137,25 @@ export function DetailPane({
     if (slotRef.current !== null) retitleDetailSlot(slotRef.current, title);
   }, [title]);
 
-  // When the window narrows a side pane into the sheet, the stage it now
-  // covers leaves the Tab order. Focus there, or already dropped to the
-  // page, moves to the pane heading so the person keeps a place; focus in
-  // the top bar, the stepper or a dock stays where it is.
-  useLayoutEffect(() => {
-    if (!coversStage) return;
-    const active = document.activeElement;
-    if (active instanceof HTMLElement && active !== document.body &&
-        active.checkVisibility({ visibilityProperty: true })) return;
-    headingRef.current?.focus({ preventScroll: true });
-  }, [coversStage]);
+  // When a pane covers the focused control or replaces it with another
+  // header action, the browser blurs the hidden control. Move focus to
+  // the pane's heading only if the browser left it on the page body.
+  useEffect(() => {
+    const pane = asideRef.current;
+    const workspace = document.getElementById("highbay-workspace-view");
+    if (workspace === null) return;
+    const returnToReading = (event: FocusEvent) => {
+      const previous = event.target;
+      if (event.relatedTarget !== null || document.activeElement !== document.body ||
+          !(previous instanceof HTMLElement) || previous.checkVisibility({ visibilityProperty: true })) return;
+      const previousPane = previous.closest("[data-detail-pane]");
+      if (previousPane !== null && previousPane !== pane) return;
+      const heading = headingRef.current;
+      if (heading?.checkVisibility({ visibilityProperty: true })) heading.focus({ preventScroll: true });
+    };
+    workspace.addEventListener("focusout", returnToReading);
+    return () => workspace.removeEventListener("focusout", returnToReading);
+  }, []);
 
   // Opening moves focus to the heading, and closing (by any control, or by
   // unmounting) returns focus to the control that opened the pane.
@@ -267,10 +277,10 @@ export function DetailPane({
         </button> : null}
         <div className="dp-titlerow">
           <h2 id={headingID} ref={headingRef} tabIndex={-1}>{title}</h2>
-          {readingFooter === undefined ? expand === undefined ? null : (
-            <button type="button" className="dp-expand" onClick={expand}>Expand</button>
-          ) : (expand ?? collapse) === undefined ? null : (
-            <span className="dp-reading-width">
+          {readingFooter === undefined ? onExpand === undefined ? null : (
+            <button type="button" className="dp-expand" hidden={expand === undefined} onClick={expand}>Expand</button>
+          ) : (onExpand ?? onCollapse) === undefined ? null : (
+            <span className="dp-reading-width" hidden={(expand ?? collapse) === undefined}>
               <Button variant="ghost" aria-label={collapse === undefined ? "Expand" : "Collapse"}
                 title={collapse === undefined ? "Expand" : "Collapse"}
                 onClick={collapse ?? expand}>

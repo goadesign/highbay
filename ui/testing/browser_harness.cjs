@@ -2122,6 +2122,43 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await wait(`new Set(Array.from(document.querySelectorAll('.dp li button'), (button) => button.getAttribute('aria-label'))).size === 20 &&
     Boolean(${row})`, "The live list did not show all affected paths apart");
   await captureBriefScreens(tab, input.capture_directory, "build-working-copy-files");
+  // Crossing either threshold should move focus only when its control disappears.
+  const focusCases = [
+    { before: 601, after: 600, control: ".change-header a[href]", lost: true },
+    { before: 824, after: 823, control: ".build-list [data-build-stage='service']", lost: true },
+    { before: 824, after: 823, control: ".dp .dp-close", lost: true },
+    { before: 823, after: 824, control: ".dp .dp-back", lost: true },
+    { before: 601, after: 600, control: ".workspace-bar button[aria-label='Project options']", lost: false },
+  ];
+  for (const [theme, motion] of [["light", "no-preference"], ["dark", "reduce"]]) {
+    await tab.dt.send("Emulation.setEmulatedMedia", { features: [
+      { name: "prefers-color-scheme", value: theme }, { name: "prefers-reduced-motion", value: motion },
+    ] }, tab.sessionId);
+    for (const { before, after, control, lost } of focusCases) {
+      await setViewport(tab, before, 900);
+      const target = `document.querySelector(${JSON.stringify(control)})`;
+      if ((await until(tab, `(() => {
+        const node = ${target};
+        if (!node?.checkVisibility({ visibilityProperty: true })) return false;
+        node.focus({ preventScroll: true });
+        return document.activeElement === node;
+      })()`)).timed_out) throw new Error(`The ${control} fixture could not focus its control at ${before}px`);
+      await setViewport(tab, after, 900);
+      const expected = lost ? "document.querySelector('.dp h2')" : target;
+      if ((await until(tab, `document.activeElement === ${expected}`)).timed_out) {
+        const result = await evaluate(tab, `document.activeElement === document.body ? 'body' :
+          document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent.trim().slice(0, 60)`);
+        throw new Error(`${theme} ${before} to ${after}px with ${control} focused ended at ${result}`);
+      }
+    }
+    await setViewport(tab, 824, 900);
+    await evaluate(tab, "document.activeElement.blur(), true");
+    await setViewport(tab, 823, 900);
+    if (!await evaluate(tab, "document.activeElement === document.body")) {
+      throw new Error(`${theme} sheet took focus after the person had already left the visible control`);
+    }
+  }
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [] }, tab.sessionId);
   // At 960 px the open pane leaves Build too narrow for two columns, so its
   // detail moves under the list instead of running past its own border.
   await setViewport(tab, 960, 800);
@@ -5222,7 +5259,20 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     return range.getClientRects().length === 1;
   })()`)) throw new Error("The expanded log title did not fit on one line");
   await captureBriefScreens(tab, input.capture_directory, "adoption-output-sheet");
+  await setViewport(tab, 824, 900);
+  const collapse = `document.querySelector('[data-baseline-output] button[aria-label="Collapse"]')`;
+  if ((await until(tab, `(${collapse})?.focus(), document.activeElement === (${collapse})`)).timed_out) {
+    throw new Error("The expanded log did not allow focusing Collapse at 824px");
+  }
+  await setViewport(tab, 823, 900);
+  const expandedHeading = `document.querySelector('[data-baseline-output] .dp[data-place="sheet"] h2')`;
+  if ((await until(tab, `document.activeElement === (${expandedHeading})`)).timed_out) {
+    throw new Error("Hiding Collapse did not move focus into the expanded log");
+  }
   await setViewport(tab, 1440, 900);
+  if (!await evaluate(tab, `document.activeElement === (${expandedHeading})`)) {
+    throw new Error("Showing Collapse again moved focus out of the expanded log");
+  }
   await evaluate(tab, `document.querySelector('[data-baseline-output] button[aria-label="Collapse"]').click(), true`);
   if ((await until(tab, `Boolean(document.querySelector('[data-baseline-output] .dp[data-place="side"]'))`)).timed_out) {
     throw new Error("Collapsing the baseline output did not restore the docked pane");

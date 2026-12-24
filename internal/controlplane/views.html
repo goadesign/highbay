@@ -94084,7 +94084,7 @@ children
 }) {
 let asideRef = (0, import_react25.useRef)(null), ownHeading = (0, import_react25.useRef)(null), headingRef = hostHeading ?? ownHeading, openerRef = (0, import_react25.useRef)(null), onCloseRef = (0, import_react25.useRef)(onClose);
 onCloseRef.current = onClose;
-let slotRef = (0, import_react25.useRef)(null), remainingHeading = (0, import_react25.useRef)(void 0), headingID2 = "dp-h-" + import_react25.default.useId().replace(/[^a-zA-Z0-9]/g, ""), sharesRightSlot = place === "side" || place === "overlay", sideFits = (0, import_react25.useSyncExternalStore)(subscribeToUsableWidth, sideFitsBesideStage, () => !0), shown2 = place === "side" && !sideFits ? "sheet" : place, coversStage = shown2 !== place, expand = coversStage ? void 0 : onExpand, collapse = place === "sheet" && !sideFits ? void 0 : onCollapse;
+let slotRef = (0, import_react25.useRef)(null), remainingHeading = (0, import_react25.useRef)(void 0), headingID2 = "dp-h-" + import_react25.default.useId().replace(/[^a-zA-Z0-9]/g, ""), sharesRightSlot = place === "side" || place === "overlay", sideFits = (0, import_react25.useSyncExternalStore)(subscribeToUsableWidth, sideFitsBesideStage, () => !0), shown2 = place === "side" && !sideFits ? "sheet" : place, expand = shown2 !== place ? void 0 : onExpand, collapse = place === "sheet" && !sideFits ? void 0 : onCollapse;
 return (0, import_react25.useLayoutEffect)(() => {
 let aside = asideRef.current, active = document.activeElement;
 openerRef.current = returnFocusTo ?? (active instanceof HTMLElement && aside !== null && !aside.contains(active) ? active : null);
@@ -94096,11 +94096,19 @@ slotRef.current = null, remainingHeading.current = closeDetailSlot(id);
 };
 }, [sharesRightSlot]), (0, import_react25.useLayoutEffect)(() => {
 slotRef.current !== null && retitleDetailSlot(slotRef.current, title);
-}, [title]), (0, import_react25.useLayoutEffect)(() => {
-if (!coversStage) return;
-let active = document.activeElement;
-active instanceof HTMLElement && active !== document.body && active.checkVisibility({ visibilityProperty: !0 }) || headingRef.current?.focus({ preventScroll: !0 });
-}, [coversStage]), (0, import_react25.useEffect)(() => (headingRef.current?.focus({ preventScroll: !0 }), () => {
+}, [title]), (0, import_react25.useEffect)(() => {
+let pane = asideRef.current, workspace = document.getElementById("highbay-workspace-view");
+if (workspace === null) return;
+let returnToReading = (event) => {
+let previous = event.target;
+if (event.relatedTarget !== null || document.activeElement !== document.body || !(previous instanceof HTMLElement) || previous.checkVisibility({ visibilityProperty: !0 })) return;
+let previousPane = previous.closest("[data-detail-pane]");
+if (previousPane !== null && previousPane !== pane) return;
+let heading = headingRef.current;
+heading?.checkVisibility({ visibilityProperty: !0 }) && heading.focus({ preventScroll: !0 });
+};
+return workspace.addEventListener("focusout", returnToReading), () => workspace.removeEventListener("focusout", returnToReading);
+}, []), (0, import_react25.useEffect)(() => (headingRef.current?.focus({ preventScroll: !0 }), () => {
 if (typeof document > "u") return;
 let opener = openerRef.current, fallback = remainingHeading.current, restore = () => restoreDialogReturnFocus(document, null, opener, fallback);
 if (fallback === void 0 && opener?.closest("#highbay-agents[hidden]") != null) {
@@ -94181,7 +94189,7 @@ returnTo
 ) : null,
 /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "dp-titlerow", children: [
 /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("h2", { id: headingID2, ref: headingRef, tabIndex: -1, children: title }),
-readingFooter === void 0 ? expand === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("button", { type: "button", className: "dp-expand", onClick: expand, children: "Expand" }) : (expand ?? collapse) === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("span", { className: "dp-reading-width", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
+readingFooter === void 0 ? onExpand === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("button", { type: "button", className: "dp-expand", hidden: expand === void 0, onClick: expand, children: "Expand" }) : (onExpand ?? onCollapse) === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("span", { className: "dp-reading-width", hidden: (expand ?? collapse) === void 0, children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
 Button,
 {
 variant: "ghost",
