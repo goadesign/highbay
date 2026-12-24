@@ -7403,9 +7403,13 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   const ReactMod = localRequire("react");
   const jsxRuntimeMod = localRequire("react/jsx-runtime");
   const capturedQuestionCards = [];
+  const capturedReviewRecords = [];
   const wrapJsx = (fn) => (type, props, key) => {
     if (typeof type === "function" && type.name === "QuestionCard") {
       capturedQuestionCards.push(props);
+    }
+    if (typeof type === "function" && type.name === "ReviewRecordContent") {
+      capturedReviewRecords.push(props);
     }
     return fn(type, props, key);
   };
@@ -7811,16 +7815,18 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.doesNotMatch(restingHtml, /\d+ review findings?/);
   const { WorkspaceDesignTab, workspaceURL } = module.exports;
   const reviewVisits = [];
-  const savedReview = WorkspaceDesignTab({
-    snapshot: mixedReview,
+  capturedReviewRecords.length = 0;
+  const savedReview = renderToStaticMarkup(React.createElement(WorkspaceDesignTab, {
+    snapshot: { ...mixedReview, design_docs: { ...mixedReview.design_docs, source_files: {} } },
     position: { kind: "architecture" },
     subject: { title: "Saved reservation design", changeID: "chg-1", revision: "r1", saved: true },
     reviewOpen: true,
     onToggleReview: () => reviewVisits.push("closed"),
     onNavigate: (address) => reviewVisits.push(workspaceURL(address)),
-  });
-  const overlay = savedReview.props.children.find((child) => child.props.place === "overlay");
-  overlay.props.children.props.onOpenLinkedQuestion("q1");
+  }));
+  assert.match(savedReview, /data-place="overlay"/);
+  assert.equal(capturedReviewRecords.length, 1);
+  capturedReviewRecords[0].onOpenLinkedQuestion("q1");
   assert.equal(reviewVisits[0], "closed");
   const linkedQuestion = new URL(reviewVisits[1], "https://example.test").searchParams;
   assert.equal(linkedQuestion.get("revision"), "r1");
