@@ -20,11 +20,12 @@ export interface CheckActionsHost {
   getAdoption: () => WorkspaceAdoption | undefined;
 }
 
-// CheckConfirmation belongs to the operation the owner saw when confirming.
-type CheckConfirmation = CheckAction<"confirm">;
-
-// CheckChange is the owner's Stop or Restart, bound to the check it acts on.
-type CheckChange = CheckAction<"stop" | "restart">;
+// TrackedCheckAction remembers the exact control after the request settles.
+// Only an eligible server answer can follow that control off the page.
+type TrackedCheckAction<Step> = CheckAction<Step> & {
+  step: Step;
+  answerSeq?: number;
+};
 
 // changedCheckStatus announces that the check the page showed was confirmed,
 // stopped, restarted or replaced elsewhere first, or ended on its own, so
@@ -40,16 +41,33 @@ function serverAnswerAfterChange<T>(result: Outcome<T>): result is { ok: false }
   return !result.ok && result.kind === "server" && result.body?.name !== "conflict";
 }
 
+// inlineRefusal keeps the reply with the action still offered by the page.
+function inlineRefusal<Step>(
+  action: TrackedCheckAction<Step>, result: { ok: false } & Failure, seq: number,
+): TrackedCheckAction<Step> {
+  return {
+    ...action,
+    pending: null,
+    error: result.message,
+    answerSeq: serverAnswerAfterChange(result) ? seq : undefined,
+  };
+}
+
+// offeredCheck identifies the operation that still offers this exact action.
+function offeredCheck(step: "stop" | "restart", adoption: WorkspaceAdoption | undefined) {
+  return step === "stop" ? stoppableCheck(adoption) : restartableCheck(adoption);
+}
+
 // createCheckActions owns the actions for one page session. closeCheckGuide
 // closes How to check for a check whose confirmation ends its subject.
 export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opID: string) => void) {
-  let confirmation: CheckConfirmation | undefined;
+  let confirmation: TrackedCheckAction<"confirm"> | undefined;
   // restartFocus names the check the owner stopped from this page, whose
   // Restart takes the focus once when it appears; see takeRestartFocus.
   let restartFocus: string | undefined;
   // checkChange is the owner's latest Stop or Restart, bound to its check;
   // see checkChangeFor.
-  let checkChange: CheckChange | undefined;
+  let checkChange: TrackedCheckAction<"stop" | "restart"> | undefined;
   // actionSeq numbers the owner's repository check actions, so only the
   // latest one's reply can show its notice.
   let actionSeq = 0;
@@ -73,10 +91,10 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
 
   // showNotice keeps the server's answer to the action numbered seq, unless
   // the owner has started another repository check action since.
-  function showNotice(seq: number, message: string) {
+  function showNotice(seq: number, message: string, focus = true) {
     if (seq !== actionSeq) return;
     notice = message;
-    noticeFocus = true;
+    noticeFocus = focus;
   }
 
   // reset forgets every action of the previous session.
@@ -87,18 +105,31 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
     beginAction();
   }
 
-  // reconcile drops a refusal once the latest workspace no longer offers its
-  // action on its check.
+  // moveInlineAnswer lets a later workspace read carry a withdrawn control's
+  // server answer onto the page without moving the reader's focus.
+  function moveInlineAnswer(action: TrackedCheckAction<unknown>) {
+    if (action.answerSeq !== undefined && action.error !== null) {
+      showNotice(action.answerSeq, action.error, false);
+    }
+  }
+
+  // reconcile removes an inline reply when the check no longer offers the
+  // exact action. An older or failed read can leave a completed action on
+  // screen, so this is also where its server answer can become the notice.
   function reconcile(adoption: WorkspaceAdoption | undefined) {
-    if (confirmation?.pending === null && confirmation.opID !== adoption?.unconfirmed_check?.op_id) confirmation = undefined;
-    // A refusal belongs to its check while the workspace offers that check
-    // the same Stop or Restart; a later offer is a new chance.
+    if (confirmation?.pending === null && confirmation.opID !== adoption?.unconfirmed_check?.op_id) {
+      moveInlineAnswer(confirmation);
+      confirmation = undefined;
+    }
     if (checkChange?.pending === null &&
-      ![stoppableCheck(adoption)?.opID, restartableCheck(adoption)?.opID].includes(checkChange.opID)) checkChange = undefined;
+        checkChange.opID !== offeredCheck(checkChange.step, adoption)?.opID) {
+      moveInlineAnswer(checkChange);
+      checkChange = undefined;
+    }
   }
 
   // confirmationFor gives the notice only the action for its own check.
-  function confirmationFor(opID: string): CheckConfirmation | undefined {
+  function confirmationFor(opID: string): CheckAction<"confirm"> | undefined {
     return confirmation?.opID === opID ? confirmation : undefined;
   }
 
@@ -112,7 +143,7 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
         confirmationFor(opID)?.pending === "confirm") return;
     // The guide's subject ends with this confirmation, so it closes first.
     closeCheckGuide(opID);
-    const action: CheckConfirmation = { opID, pending: "confirm", error: null };
+    const action: TrackedCheckAction<"confirm"> = { opID, step: "confirm", pending: "confirm", error: null };
     confirmation = action;
     const seq = beginAction();
     host.render();
@@ -124,7 +155,7 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
     if (confirmation !== action) return;
     const current = host.getAdoption()?.unconfirmed_check?.op_id;
     confirmation = undefined;
-    if (current === opID && !result.ok) confirmation = { opID, pending: null, error: result.message };
+    if (current === opID && !result.ok) confirmation = inlineRefusal(action, result, seq);
     else if (result.ok && (current === undefined || current === opID)) {
       host.announceStatus("Highbay removed the check’s temporary files.");
     } else if (serverAnswerAfterChange(result)) showNotice(seq, result.message);
@@ -135,7 +166,7 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
   // checkChangeFor gives a check only the Stop or Restart of its own
   // operation, so another check's request in flight or refusal never disables
   // or labels it.
-  function checkChangeFor(opID: string): CheckChange | undefined {
+  function checkChangeFor(opID: string): CheckAction<"stop" | "restart"> | undefined {
     return checkChange?.opID === opID ? checkChange : undefined;
   }
 
@@ -149,7 +180,7 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
   // changes nothing on the page.
   async function changeCheck(step: "stop" | "restart", check: RepositoryCheck) {
     if ((checkChangeFor(check.opID)?.pending ?? null) !== null || !host.canAct()) return;
-    const action: CheckChange = { opID: check.opID, pending: step, error: null };
+    const action: TrackedCheckAction<"stop" | "restart"> = { opID: check.opID, step, pending: step, error: null };
     checkChange = action;
     const seq = beginAction();
     if (step === "stop") restartFocus = check.opID;
@@ -162,12 +193,11 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
     await host.refresh();
     if (checkChange !== action) return;
     checkChange = undefined;
-    const adoption = host.getAdoption();
-    const offered = step === "stop" ? stoppableCheck(adoption) : restartableCheck(adoption);
+    const offered = offeredCheck(step, host.getAdoption());
     const subject = check.check === "dependencies" ? "dependency check" : "tests";
     if (step === "stop" && !result.ok && restartFocus === check.opID) restartFocus = undefined;
     if (result.ok) host.announceStatus(step === "stop" ? `Stopping the ${subject}.` : `Restarted the ${subject}.`);
-    else if (offered?.opID === check.opID) checkChange = { ...action, pending: null, error: result.message };
+    else if (offered?.opID === check.opID) checkChange = inlineRefusal(action, result, seq);
     else if (serverAnswerAfterChange(result)) showNotice(seq, result.message);
     else host.announceStatus(changedCheckStatus);
     host.render();

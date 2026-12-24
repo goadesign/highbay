@@ -121712,19 +121712,33 @@ var changedCheckStatus = "This check changed. Discover shows its current state."
 function serverAnswerAfterChange(result) {
 return !result.ok && result.kind === "server" && result.body?.name !== "conflict";
 }
+function inlineRefusal(action, result, seq) {
+return {
+...action,
+pending: null,
+error: result.message,
+answerSeq: serverAnswerAfterChange(result) ? seq : void 0
+};
+}
+function offeredCheck(step, adoption) {
+return step === "stop" ? stoppableCheck(adoption) : restartableCheck(adoption);
+}
 function createCheckActions(host, closeCheckGuide) {
 let confirmation, restartFocus, checkChange, actionSeq = 0, notice = null, noticeFocus = !1;
 function beginAction() {
 return actionSeq += 1, notice = null, noticeFocus = !1, actionSeq;
 }
-function showNotice(seq, message) {
-seq === actionSeq && (notice = message, noticeFocus = !0);
+function showNotice(seq, message, focus2 = !0) {
+seq === actionSeq && (notice = message, noticeFocus = focus2);
 }
 function reset() {
 confirmation = void 0, checkChange = void 0, restartFocus = void 0, beginAction();
 }
+function moveInlineAnswer(action) {
+action.answerSeq !== void 0 && action.error !== null && showNotice(action.answerSeq, action.error, !1);
+}
 function reconcile(adoption) {
-confirmation?.pending === null && confirmation.opID !== adoption?.unconfirmed_check?.op_id && (confirmation = void 0), checkChange?.pending === null && ![stoppableCheck(adoption)?.opID, restartableCheck(adoption)?.opID].includes(checkChange.opID) && (checkChange = void 0);
+confirmation?.pending === null && confirmation.opID !== adoption?.unconfirmed_check?.op_id && (moveInlineAnswer(confirmation), confirmation = void 0), checkChange?.pending === null && checkChange.opID !== offeredCheck(checkChange.step, adoption)?.opID && (moveInlineAnswer(checkChange), checkChange = void 0);
 }
 function confirmationFor2(opID) {
 return confirmation?.opID === opID ? confirmation : void 0;
@@ -121732,29 +121746,29 @@ return confirmation?.opID === opID ? confirmation : void 0;
 async function confirmCheckStopped(opID) {
 if (!host.canAct() || host.getAdoption()?.unconfirmed_check?.op_id !== opID || confirmationFor2(opID)?.pending === "confirm") return;
 closeCheckGuide(opID);
-let action = { opID, pending: "confirm", error: null };
+let action = { opID, step: "confirm", pending: "confirm", error: null };
 confirmation = action;
 let seq = beginAction();
 host.render();
 let result = await host.request("confirm_check_stopped", { op_id: opID });
 if (confirmation !== action || (host.getAdoption()?.unconfirmed_check?.op_id === opID && await host.refresh(), confirmation !== action)) return;
 let current = host.getAdoption()?.unconfirmed_check?.op_id;
-confirmation = void 0, current === opID && !result.ok ? confirmation = { opID, pending: null, error: result.message } : result.ok && (current === void 0 || current === opID) ? host.announceStatus("Highbay removed the check\u2019s temporary files.") : serverAnswerAfterChange(result) ? showNotice(seq, result.message) : host.announceStatus(changedCheckStatus), host.render();
+confirmation = void 0, current === opID && !result.ok ? confirmation = inlineRefusal(action, result, seq) : result.ok && (current === void 0 || current === opID) ? host.announceStatus("Highbay removed the check\u2019s temporary files.") : serverAnswerAfterChange(result) ? showNotice(seq, result.message) : host.announceStatus(changedCheckStatus), host.render();
 }
 function checkChangeFor(opID) {
 return checkChange?.opID === opID ? checkChange : void 0;
 }
 async function changeCheck(step, check2) {
 if ((checkChangeFor(check2.opID)?.pending ?? null) !== null || !host.canAct()) return;
-let action = { opID: check2.opID, pending: step, error: null };
+let action = { opID: check2.opID, step, pending: step, error: null };
 checkChange = action;
 let seq = beginAction();
 step === "stop" && (restartFocus = check2.opID), host.render();
 let payload = { op_id: check2.opID }, result = step === "stop" ? await host.request("stop_repository_check", payload) : await host.request("retry_repository_check", payload);
 if (checkChange !== action || (await host.refresh(), checkChange !== action)) return;
 checkChange = void 0;
-let adoption = host.getAdoption(), offered = step === "stop" ? stoppableCheck(adoption) : restartableCheck(adoption), subject = check2.check === "dependencies" ? "dependency check" : "tests";
-step === "stop" && !result.ok && restartFocus === check2.opID && (restartFocus = void 0), result.ok ? host.announceStatus(step === "stop" ? "Stopping the ".concat(subject, ".") : "Restarted the ".concat(subject, ".")) : offered?.opID === check2.opID ? checkChange = { ...action, pending: null, error: result.message } : serverAnswerAfterChange(result) ? showNotice(seq, result.message) : host.announceStatus(changedCheckStatus), host.render();
+let offered = offeredCheck(step, host.getAdoption()), subject = check2.check === "dependencies" ? "dependency check" : "tests";
+step === "stop" && !result.ok && restartFocus === check2.opID && (restartFocus = void 0), result.ok ? host.announceStatus(step === "stop" ? "Stopping the ".concat(subject, ".") : "Restarted the ".concat(subject, ".")) : offered?.opID === check2.opID ? checkChange = inlineRefusal(action, result, seq) : serverAnswerAfterChange(result) ? showNotice(seq, result.message) : host.announceStatus(changedCheckStatus), host.render();
 }
 function takeRestartFocus(opID) {
 return restartFocus !== opID ? !1 : (restartFocus = void 0, !0);
@@ -122282,6 +122296,7 @@ openCleanupSource,
 followAddress,
 runBaseline,
 rerunBaseline,
+beginCheckAction: checks.beginAction,
 confirmationFor: checks.confirmationFor,
 confirmCheckStopped: checks.confirmCheckStopped,
 stopCheck: checks.stopCheck,
@@ -124698,7 +124713,8 @@ action = null, host.render();
 }
 async function startSavedBrief(changeID, commit, service, strategy, importCheckOpID) {
 if (state.startingSaved || !host.canAct()) return;
-state.startingSaved = !0, state.startSavedMessage = null, host.render();
+let adoption = host.getAdoption(), check2 = serviceCheckStep(adoption);
+(adoption?.next_action === "run_baseline" || check2 !== void 0 && check2 !== "checking_design_dependencies" && check2 !== "checking_service_imports") && host.adoption.beginCheckAction(), state.startingSaved = !0, state.startSavedMessage = null, host.render();
 let result = await host.request("start_saved_repository_brief", {
 change_id: changeID,
 commit,

@@ -33,6 +33,8 @@ import (
 // starts a check nor wakes the Architect. The owner then confirms the third
 // check from the saved request while its save cannot be flushed: Highbay acts
 // on it, and the page keeps the server's answer readable with the focus.
+// Reading the workspace keeps the answer. Starting a new check from Discover
+// or the saved request leaves that answer behind and shows the new action.
 func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -55,6 +57,8 @@ func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 	owner := WithPrincipal(t.Context(), Principal{ID: pageOwner, Kind: CallerUser})
 	_, target, err := cp.inspectAdoption(owner)
 	require.NoError(t, err)
+	retryGo := holdGoCommands(t, "list")
+	t.Cleanup(retryGo.release)
 	var (
 		// mu guards lost and current: every check this test lost, and the one
 		// that holds the slot.
@@ -165,10 +169,12 @@ func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 		mu.Lock()
 		opID := current
 		mu.Unlock()
+		failed := false
 		restoreFlush = failAdoptionFlushes(t, cp, func(saved savedAdoption) bool {
-			confirmed := unflushed == 0 && saved.Dependencies != nil && saved.Dependencies.OpID == opID &&
+			confirmed := !failed && saved.Dependencies != nil && saved.Dependencies.OpID == opID &&
 				saved.Dependencies.State == "failed"
 			if confirmed {
+				failed = true
 				unflushed++
 			}
 			return confirmed
@@ -183,6 +189,29 @@ func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 		cp.mu.RLock()
 		defer cp.mu.RUnlock()
 		assert.Equal(t, 1, unflushed, "only the confirmation's own save fails its flush")
+	})
+	// The actual retry reaches Go with a new operation on the same saved
+	// checkout. Holding Go lets the browser read the running state.
+	ps.act("check-retry-running", func() {
+		select {
+		case <-retryGo.arrived:
+		case <-time.After(10 * time.Second):
+			t.Error("the retry did not start its dependency check")
+			return
+		}
+		cp.mu.RLock()
+		defer cp.mu.RUnlock()
+		saved, err := cp.cards.loadAdoption()
+		if !assert.NoError(t, err) || !assert.NotNil(t, saved.Dependencies) {
+			return
+		}
+		assert.Equal(t, "checking", saved.Dependencies.State)
+		assert.Equal(t, target.Commit, saved.Dependencies.Target.Commit)
+		assert.Equal(t, saved.Dependencies.OpID, cp.activeAdoptionBaseline)
+		mu.Lock()
+		defer mu.Unlock()
+		assert.NotContains(t, lost, saved.Dependencies.OpID)
+		assert.Equal(t, 2, unflushed)
 	})
 	ps.act("release-confirm", func() {
 		key := held()
@@ -213,7 +242,7 @@ func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 	mu.Lock()
 	ops := slices.Clone(lost)
 	mu.Unlock()
-	require.Len(t, ops, 3)
+	require.Len(t, ops, 4)
 	for _, opID := range ops {
 		assert.NoFileExists(t, filepath.Join(cp.checkWorkDir, opID, activeCheckFile), "each confirmation that reached the server removed its marker")
 	}
