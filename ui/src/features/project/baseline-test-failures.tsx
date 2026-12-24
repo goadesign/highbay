@@ -59,7 +59,11 @@ export function BaselineTestFailures({ evidence, modulePath, onLoad, viewport, .
       {loading && page === null ? <p role="status">Loading failed tests…</p> : null}
       {error === null ? null : <p role="alert">{error}</p>}
       {page?.capture === "unavailable" ? <p>A list of failed tests is unavailable.</p> : null}
-      {page?.capture === "partial" ? <p>The failed-test list is incomplete.</p> : null}
+      {page?.capture === "partial" && (failures.length === 0 ? (
+        <p>Highbay didn’t capture a complete list of failed tests.</p>
+      ) : (
+        <p>{failures.length === 1 ? "This test failed." : "These tests failed."} Other failures may not have been recorded.</p>
+      ))}
       {page?.capture === "complete" && page.failures.length === 0 ? (
         <p>Go did not identify an individual failed test.</p>
       ) : null}

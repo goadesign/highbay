@@ -9052,13 +9052,25 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     baselineEvidence: { commit: "b".repeat(40), modulePath: "example.com/shop", earlier: false, state: "setup_failed" },
   }));
   assert.match(timeoutHtml, /stopped the check at its time limit[\s\S]*View saved log[\s\S]*Show original diagnostic/);
-  assert.match(timeoutHtml, /failed-test list is incomplete/);
+  assert.match(timeoutHtml, /These tests failed\. Other failures may not have been recorded\./);
   assert.match(timeoutHtml, /View TestShop\/currency/);
   assert.match(timeoutHtml, /View TestShop\/tax/);
   assert.match(timeoutHtml, />\.\/cmd\/worker<\/button>[\s\S]*>\.\/internal\/worker<\/button>/);
   assert.doesNotMatch(timeoutHtml, />\.\/(?:cmd|internal)\/worker \(1\)|named failures in/);
   assert.doesNotMatch(timeoutHtml, /Full check log/);
   assert.doesNotMatch(timeoutHtml, /read_check_output|saved test progress/);
+  for (const [failures, message] of [
+    [[], "Highbay didn’t capture a complete list of failed tests."],
+    [timeoutOutput.failures.page.failures.slice(0, 1), "This test failed. Other failures may not have been recorded."],
+  ]) {
+    const partialHtml = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
+      output: {
+        ...timeoutOutput, failures: { ...timeoutOutput.failures, page: { ...timeoutOutput.failures.page, failures } },
+      },
+      disabled: false,
+    }));
+    assert.ok(partialHtml.includes(message), message);
+  }
   const timeoutLog = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
     output: { ...timeoutOutput, selection: { kind: "full" } }, disabled: false,
   }));

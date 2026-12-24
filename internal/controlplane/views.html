@@ -124825,7 +124825,10 @@ return /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("section", { className: "b
 loading && page === null ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { role: "status", children: "Loading failed tests\u2026" }) : null,
 error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { role: "alert", children: error62 }),
 page?.capture === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { children: "A list of failed tests is unavailable." }) : null,
-page?.capture === "partial" ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { children: "The failed-test list is incomplete." }) : null,
+page?.capture === "partial" && (failures.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { children: "Highbay didn\u2019t capture a complete list of failed tests." }) : /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("p", { children: [
+failures.length === 1 ? "This test failed." : "These tests failed.",
+" Other failures may not have been recorded."
+] })),
 page?.capture === "complete" && page.failures.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { children: "Go did not identify an individual failed test." }) : null,
 complete && failures.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("p", { children: [
 failures.length,
@@ -125931,6 +125934,7 @@ showingDetails ? /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("div", { classNa
 canOpenSavedLog ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
 Button,
 {
+ref: fullLogOpener,
 variant: "secondary",
 disabled,
 onClick: (event) => openFullLog(event.currentTarget),

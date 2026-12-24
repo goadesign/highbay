@@ -854,7 +854,7 @@ export function BaselineOutputPane({
               : details.summary.text}</p>
             {!canOpenSavedLog && !details.diagnostic ? null : <div className="adoption-actions">
               {canOpenSavedLog ? (
-                <Button variant="secondary" disabled={disabled}
+                <Button ref={fullLogOpener} variant="secondary" disabled={disabled}
                   onClick={(event) => openFullLog(event.currentTarget)}>View saved log</Button>
               ) : null}
               {details.diagnostic ? (

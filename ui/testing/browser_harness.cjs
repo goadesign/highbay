@@ -5835,12 +5835,13 @@ async function checkBaselineEvidenceAvailability(tab, input) {
     .find(button => button.textContent.trim() === ${JSON.stringify(label)})`;
   const visibleOutput = (text) => `Array.from(document.querySelectorAll('[data-baseline-output] pre:not([hidden])'))
     .some(pre => pre.textContent.includes(${JSON.stringify(text)}))`;
+  const incompleteList = "These tests failed. Other failures may not have been recorded.";
   for (const test of [
     { mode: "unnamed", state: "tests_failed", next: "Rerun tests", open: "View test results", detail: "panic: startup failed before tests" },
-    { mode: "partial", state: "tests_failed", next: "Rerun tests", open: "View test results", detail: "panic: startup failed before tests" },
     { mode: "single", state: "tests_failed", next: "Rerun tests", open: "View test results" },
     { mode: "incomplete", state: "setup_failed", next: "Retry check", open: "View check details",
       diagnostic: "Go test ended before reporting a verdict.", log: "available", detail: "starting failure" },
+    { mode: "partial", state: "tests_failed", next: "Rerun tests", open: "View test results", detail: "panic: startup failed before tests" },
     { mode: "setup", state: "setup_failed", next: "Retry check", open: "View check details",
       diagnostic: "Go toolchain unavailable.", remainder: "Install a Go toolchain and try again.", log: "absent" },
     { mode: "damaged", state: "setup_failed", next: "Retry check", open: "View check details",
@@ -5882,7 +5883,7 @@ async function checkBaselineEvidenceAvailability(tab, input) {
       await showBaselineLog(tab);
     }
     if (test.mode === "partial") {
-      if ((await until(tab, `document.querySelector('[data-baseline-output]')?.textContent.includes('The failed-test list is incomplete.') &&
+      if ((await until(tab, `document.querySelector('[data-baseline-output]')?.textContent.includes(${JSON.stringify(incompleteList)}) &&
         !document.querySelector('[data-baseline-output] pre')`)).timed_out) {
         throw new Error("The partial check did not describe the scope of its evidence");
       }
@@ -5893,8 +5894,7 @@ async function checkBaselineEvidenceAvailability(tab, input) {
     if (test.mode === "incomplete") {
       const source = `document.querySelector('[data-baseline-output] button[aria-label="View TestOrdersBaseline/missing_order in example.com/orders/cmd/worker"]')`;
       if (settled.next_action !== "run_baseline" || await evaluate(tab, `Boolean(${button("Prepare a fix")})`) ||
-          (await until(tab, `Boolean(${source}) &&
-            document.querySelector('[data-baseline-output]')?.textContent.includes('The failed-test list is incomplete.')`)).timed_out) {
+          (await until(tab, `Boolean(${source})`)).timed_out) {
         throw new Error("An incomplete check did not offer its recorded subtest without offering repair");
       }
       await captureBriefScreens(tab, input.capture_directory, "adoption-incomplete-result");
@@ -5908,6 +5908,28 @@ async function checkBaselineEvidenceAvailability(tab, input) {
       if ((await until(tab, `document.activeElement === (${source})`)).timed_out) {
         throw new Error("Returning from subtest source did not restore its opener");
       }
+      await activateLogControl(tab, paneButton("Load more failed tests"));
+      const lastTest = `document.querySelector('[data-baseline-output] button[aria-label^="View TestReport10/"][aria-label$=" in example.com/orders/shipping"]')`;
+      if ((await until(tab, `Boolean(${lastTest}) && !(${paneButton("Load more failed tests")})`)).timed_out) {
+        throw new Error("The incomplete check did not reach the last saved test");
+      }
+      await setViewport(tab, 1280, 820);
+      const readEnd = `(() => {
+        const row = ${lastTest};
+        const body = row.closest('.dp-body');
+        body.scrollTop = body.scrollHeight;
+        const bounds = row.getBoundingClientRect();
+        const shelf = document.querySelector('#highbay-agents-toggle')?.getBoundingClientRect();
+        return shelf?.height > 0 && bounds.bottom <= shelf.top &&
+          bounds.bottom <= body.getBoundingClientRect().bottom + 1 &&
+          row.contains(document.elementFromPoint(bounds.left + 12, bounds.bottom - 8));
+      })()`;
+      if ((await until(tab, readEnd)).timed_out) {
+        throw new Error("The last saved test could not scroll above the Agents shelf");
+      }
+      await captureBriefScreens(tab, input.capture_directory, "adoption-incomplete-list-end", async () => {
+        await evaluate(tab, readEnd);
+      });
     }
     if (test.diagnostic !== undefined) {
       const summary = "document.querySelector('.check-output-diagnostic .check-diagnostic-excerpt')?.textContent";
@@ -5936,7 +5958,34 @@ async function checkBaselineEvidenceAvailability(tab, input) {
         }
         await captureBriefScreens(tab, input.capture_directory, "adoption-" + test.mode + "-diagnostic");
       }
-      if (test.log === "available") await evaluate(tab, `(${viewLog}).click(), true`);
+      if (test.log === "available") {
+        const viewport = "document.querySelector('[data-baseline-output] .dp-body')";
+        const position = await evaluate(tab, `(() => {
+          (${viewLog}).focus();
+          (${viewport}).scrollTop = 12;
+          return (${viewport}).scrollTop;
+        })()`);
+        if (position === 0 || !await evaluate(tab, `document.activeElement === (${viewLog})`)) {
+          throw new Error("The saved log round trip did not start on its focused opener above a scrolled test list");
+        }
+        await pressEnter(tab);
+        if ((await until(tab, visibleOutput(test.detail))).timed_out) {
+          throw new Error("The original check output could not be opened from Check details");
+        }
+        await captureBriefScreens(tab, input.capture_directory, "adoption-incomplete-output");
+        const back = `document.querySelector('[data-baseline-output] button[aria-label="Back to check details"]')`;
+        await evaluate(tab, `(${back}).focus()`, true);
+        await pressEnter(tab);
+        if ((await until(tab, `document.activeElement === (${viewLog}) && (${viewport}).scrollTop === ${position}`)).timed_out) {
+          throw new Error("Back from the saved log did not restore focus to View saved log and the check details reading position");
+        }
+        await captureBriefScreens(tab, input.capture_directory, "adoption-incomplete-log-return");
+        if (!await evaluate(tab, `document.querySelector('[data-baseline-output] .baseline-test-failures')?.textContent.includes(${JSON.stringify(incompleteList)})`)) {
+          throw new Error("The incomplete check did not describe its recorded failures");
+        }
+        await setViewport(tab, 1440, 900);
+        continue;
+      }
     }
     if (test.detail !== undefined && (await until(tab, visibleOutput(test.detail))).timed_out) {
       throw new Error("The original " + test.mode + " output could not be opened");
