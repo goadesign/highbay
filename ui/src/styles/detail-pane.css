@@ -335,7 +335,7 @@
 }
 
 .dp[data-reading-header] .dp-body {
-  padding-block: var(--s2);
+  padding-block-end: var(--s2);
   scroll-padding-block: var(--s2);
 }
 
@@ -608,4 +608,13 @@
   .dp .dp-body {
     padding: 4px 16px 24px;
   }
+}
+
+/* Give the first view room without insetting sticky content from the header. */
+.dp[data-reading-header] .dp-body {
+  padding-block-start: 0;
+}
+
+.dp[data-reading-header] .dp-body > :first-child {
+  padding-block-start: var(--s2);
 }

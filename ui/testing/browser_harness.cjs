@@ -6030,7 +6030,7 @@ async function checkBaselineFailureOutline(tab, input) {
     await evaluate(tab, `(${group(root)}).scrollIntoView({block:'start',behavior:'instant'}), true`);
   });
   const lateGroupRow = output(root + "/delivery/no_driver");
-  const stickyContext = (row, heading, label) => `(() => {
+  const stickyContext = (row, heading, label, pinned = false) => `(() => {
     const control = ${row};
     const context = ${heading};
     if (!control || !context?.textContent.includes(${JSON.stringify(label)})) return false;
@@ -6038,6 +6038,7 @@ async function checkBaselineFailureOutline(tab, input) {
     const title = context.getBoundingClientRect();
     const bounds = control.getBoundingClientRect();
     return title.top >= visible.top - 1 && title.bottom <= bounds.top && bounds.bottom <= visible.bottom &&
+      (!${pinned} || Math.abs(title.top - visible.top) <= 1) &&
       context.contains(document.elementFromPoint(title.left + 8, title.top + title.height / 2));
   })()`;
   for (const width of [320, 390]) {
@@ -6050,7 +6051,7 @@ async function checkBaselineFailureOutline(tab, input) {
     })()`);
     if (!fits) throw new Error("The outline clipped a test name or control at " + width + " px");
     await evaluate(tab, `(${lateGroupRow}).scrollIntoView({block:'center',behavior:'instant'}), true`);
-    await settle(stickyContext(lateGroupRow, group(root), "./cmd/worker"),
+    await settle(stickyContext(lateGroupRow, group(root), "./cmd/worker", true),
       "A scrolled subtest lost its package or parent at " + width + " px");
   }
   await activateLogControl(tab, retried);
@@ -6178,7 +6179,37 @@ async function checkBaselineFailureOutline(tab, input) {
     await settle(stickyContext(next, nextPackage, "example.com/orders/inventory"),
       "The next page lost its selected result's package context");
   };
+  const previous = output(root + "/return/no_label");
+  const lastWorker = output(root + "/return/unknown_shipment");
+  const firstInventory = control("View TestReport0" + name.slice("TestReport2".length) + " in example.com/orders/inventory");
+  const parentName = `(${group(root)}).querySelector('code')`;
+  for (const width of [1280, 390, 320]) {
+    await setViewport(tab, width, width === 1280 ? 820 : 844, width <= 390);
+    // Narrow the parent text at 320 px to exercise a wrapped sticky heading.
+    if (width === 320) {
+      await evaluate(tab, `(${parentName}).style.maxInlineSize = '14ch', true`);
+      const wrapped = await evaluate(tab, `(${parentName}).getBoundingClientRect().height > parseFloat(getComputedStyle(${parentName}).lineHeight) * 1.5`);
+      if (!wrapped) throw new Error("The phone fixture did not wrap the parent name");
+    }
+    await evaluate(tab, `(${firstInventory}).focus(), true`);
+    for (const [control, backward] of [[lastWorker, true], [previous, true], [lastWorker, false], [firstInventory, false]]) {
+      for (const type of ["keyDown", "keyUp"]) {
+        await tab.dt.send("Input.dispatchKeyEvent", {
+          type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers: backward ? 8 : 0,
+        }, tab.sessionId);
+      }
+      await settle(`(() => {
+        const row = ${control};
+        if (row !== document.activeElement) return false;
+        const bounds = row.getBoundingClientRect();
+        const x = bounds.left + 16;
+        return [bounds.top + 2, bounds.bottom - 2].every(y => row.contains(document.elementFromPoint(x, y)));
+      })()`, "A sticky heading covered the focused test at " + width + " px");
+    }
+    if (width === 320) await evaluate(tab, `(${parentName}).style.removeProperty('max-inline-size'), true`);
+  }
   await setViewport(tab, 320, 844, true);
+  await evaluate(tab, `(${next}).focus({preventScroll:true}), true`);
   await readNext();
   await captureBriefScreens(tab, input.capture_directory, "adoption-failure-outline-next", readNext);
   await setViewport(tab, 1440, 900);
