@@ -352,17 +352,22 @@ export function stoppableCheck(adoption: WorkspaceAdoption | undefined): Reposit
       return check?.state === "running" && running?.progress.type === "preparing"
         ? { opID: check.op_id, check: "dependencies" } : undefined;
     }
-    case "wait_for_baseline":
-      // Highbay cannot stop a check no runner of this server follows.
-      return adoption.baseline?.state === "running" && runningCheckFor(adoption, adoption.baseline.op_id)?.progress.type !== "unobserved"
+    case "wait_for_baseline": {
+      // Highbay cannot stop a check that started before this server, nor
+      // one whose result it is still saving.
+      const progress = runningCheckFor(adoption, adoption.baseline?.op_id)?.progress.type;
+      return adoption.baseline?.state === "running" && progress !== "unobserved" && progress !== "unsaved"
         ? { opID: adoption.baseline.op_id, check: "baseline" } : undefined;
+    }
   }
 }
 
 // runningCheckStatus says what Highbay observed of a running check last, as
-// a sentence: its step, the packages whose tests finished, or that Highbay
-// cannot follow it. The card and the activity row show the same words. go
-// test reports no total, so the count never implies remaining work.
+// a sentence: its step, the packages whose tests finished, that Highbay
+// cannot follow it, or that Highbay keeps trying to save its result. The card
+// and the activity row show the same words. go test reports no total, so the
+// count never implies remaining work. A failed save says nothing about the
+// check's commands, which only its saved result reports.
 // lastHeard dates the observation to the page's last contact with Highbay.
 export function runningCheckStatus({ progress }: RunningRepositoryCheck, lastHeard = false): string {
   const heard = lastHeard ? " when last heard" : "";
@@ -387,6 +392,10 @@ export function runningCheckStatus({ progress }: RunningRepositoryCheck, lastHea
     }
     case "unobserved":
       return "Started before this Highbay server started.";
+    case "unsaved": {
+      const retry = "Highbay couldn’t save the check result. It’s trying again.";
+      return progress.value.reason === "no_space" ? `${retry} The disk that holds the project is full: free some space.` : retry;
+    }
   }
 }
 

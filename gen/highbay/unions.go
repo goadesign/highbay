@@ -11607,6 +11607,7 @@ type RepositoryCheckProgress struct {
 	preparing  *RepositoryCheckPreparation
 	testing    *GoTestPackages
 	unobserved *UnobservedRepositoryCheck
+	unsaved    *UnsavedRepositoryCheck
 }
 
 // RepositoryCheckProgressKind records which RepositoryCheckProgress branch is selected.
@@ -11619,6 +11620,8 @@ const (
 	RepositoryCheckProgressKindTesting RepositoryCheckProgressKind = "testing"
 	// RepositoryCheckProgressKindUnobserved identifies the unobserved branch.
 	RepositoryCheckProgressKindUnobserved RepositoryCheckProgressKind = "unobserved"
+	// RepositoryCheckProgressKindUnsaved identifies the unsaved branch.
+	RepositoryCheckProgressKindUnsaved RepositoryCheckProgressKind = "unsaved"
 )
 
 // Kind returns the selected branch.
@@ -11698,6 +11701,30 @@ func (u *RepositoryCheckProgress) SetUnobserved(v *UnobservedRepositoryCheck) {
 	}
 }
 
+// NewRepositoryCheckProgressUnsaved constructs RepositoryCheckProgress with the unsaved branch set.
+func NewRepositoryCheckProgressUnsaved(v *UnsavedRepositoryCheck) RepositoryCheckProgress {
+	return RepositoryCheckProgress{
+		kind:    RepositoryCheckProgressKindUnsaved,
+		unsaved: v,
+	}
+}
+
+// AsUnsaved returns the value when the unsaved branch is selected.
+func (u RepositoryCheckProgress) AsUnsaved() (_ *UnsavedRepositoryCheck, ok bool) {
+	if u.kind != RepositoryCheckProgressKindUnsaved {
+		return
+	}
+	return u.unsaved, true
+}
+
+// SetUnsaved selects the unsaved branch and stores v.
+func (u *RepositoryCheckProgress) SetUnsaved(v *UnsavedRepositoryCheck) {
+	*u = RepositoryCheckProgress{
+		kind:    RepositoryCheckProgressKindUnsaved,
+		unsaved: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u RepositoryCheckProgress) Validate() error {
 	_, err := u.Value()
@@ -11713,6 +11740,7 @@ func (u RepositoryCheckProgress) Value() (any, error) {
 			string(RepositoryCheckProgressKindPreparing),
 			string(RepositoryCheckProgressKindTesting),
 			string(RepositoryCheckProgressKindUnobserved),
+			string(RepositoryCheckProgressKindUnsaved),
 		})
 	case RepositoryCheckProgressKindPreparing:
 		if u.preparing == nil {
@@ -11729,11 +11757,17 @@ func (u RepositoryCheckProgress) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "RepositoryCheckProgress")
 		}
 		return u.unobserved, nil
+	case RepositoryCheckProgressKindUnsaved:
+		if u.unsaved == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckProgress")
+		}
+		return u.unsaved, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(RepositoryCheckProgressKindPreparing),
 			string(RepositoryCheckProgressKindTesting),
 			string(RepositoryCheckProgressKindUnobserved),
+			string(RepositoryCheckProgressKindUnsaved),
 		})
 	}
 }
@@ -11787,6 +11821,12 @@ func (u *RepositoryCheckProgress) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetUnobserved(v)
+	case string(RepositoryCheckProgressKindUnsaved):
+		var v *UnsavedRepositoryCheck
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnsaved(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "RepositoryCheckProgress")
@@ -11795,6 +11835,7 @@ func (u *RepositoryCheckProgress) UnmarshalJSON(data []byte) error {
 			string(RepositoryCheckProgressKindPreparing),
 			string(RepositoryCheckProgressKindTesting),
 			string(RepositoryCheckProgressKindUnobserved),
+			string(RepositoryCheckProgressKindUnsaved),
 		})
 	}
 	return nil

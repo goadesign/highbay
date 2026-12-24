@@ -15,6 +15,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
@@ -88,12 +90,17 @@ type (
 
 	// runningCheckObservation is the latest progress of the first-use check this
 	// server's runner holds, keyed by its operation ID so a record from an
-	// earlier operation cannot describe a later one.
+	// earlier operation cannot describe a later one. Once a save of the
+	// check's result fails while the check keeps the slot, it reports that
+	// failure instead, until a save of that result is published.
 	runningCheckObservation struct {
 		// opID is the operation ID of the observed check.
 		opID string
 		// progress is what the check reported last.
 		progress checkHelperProgress
+		// unsaved is why the latest save of the check's result failed. It is
+		// set only after the check's helper returned, so no progress follows.
+		unsaved *genhighbay.UnsavedRepositoryCheck
 	}
 
 	// runningRepairCheck carries one operation's progress for the running
@@ -338,14 +345,46 @@ func (c *ControlPlane) endRunningCheck(opID string) {
 	}
 }
 
+// recordCheckResultSave settles the observation of opID, a check that keeps
+// the slot until a save of its result is published, after one such save. A
+// published save ends the observation, also when its flush failed, because
+// every later read returns the saved result. Any other failure makes the
+// workspace report its kind, never its text, and Stop refuse until a later
+// save is published. The caller holds mu.
+func (c *ControlPlane) recordCheckResultSave(opID string, err error) {
+	if savePublished(err) {
+		c.endRunningCheck(opID)
+		return
+	}
+	c.runningCheck.Store(&runningCheckObservation{opID: opID, unsaved: &genhighbay.UnsavedRepositoryCheck{
+		Reason: checkSaveFailure(err),
+	}})
+}
+
 // runningCheckProgress returns the progress the workspace shows for the
-// running opID. A check the current server can stop has a live observation.
-// The caller holds mu so the stop handle and projected progress agree.
+// running opID. A check the current server can stop has a live observation,
+// and one whose result this server is retrying to save reports that. The
+// caller holds mu so the stop handle and projected progress agree.
 func (c *ControlPlane) runningCheckProgress(opID string) genhighbay.RepositoryCheckProgress {
-	if observed := c.runningCheck.Load(); c.canStopRepositoryCheck(opID) && observed != nil && observed.opID == opID {
+	observed := c.runningCheck.Load()
+	switch {
+	case observed == nil || observed.opID != opID:
+	case observed.unsaved != nil:
+		return genhighbay.NewRepositoryCheckProgressUnsaved(observed.unsaved)
+	case c.canStopRepositoryCheck(opID):
 		return observed.progress.view()
 	}
 	return genhighbay.NewRepositoryCheckProgressUnobserved(&genhighbay.UnobservedRepositoryCheck{})
+}
+
+// checkSaveFailure names what kept a save of a check's result from
+// succeeding: a full disk or quota, which freeing space fixes, or any other
+// storage failure.
+func checkSaveFailure(err error) genhighbay.RepositoryCheckSaveFailure {
+	if errors.Is(err, unix.ENOSPC) || errors.Is(err, unix.EDQUOT) {
+		return "no_space"
+	}
+	return "storage"
 }
 
 // newRunningRepairCheck starts reporting when a committed check begins its

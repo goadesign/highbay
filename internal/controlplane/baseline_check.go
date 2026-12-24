@@ -391,21 +391,31 @@ func validBaselineFailureReason(state string, reason *genhighbay.BaselineFailure
 // outcome keeps the slot, even when its save fails, until the owner confirms
 // the commands ended. A verdict whose files cleanup did not verify are
 // removed is saved as a hold on it (holdBaselineVerdict), which keeps the
-// slot only until its save is published. Any other outcome frees it. A
-// baseline a later check replaced is refused with errBaselineReplaced.
+// slot only until its save is published. Any other outcome frees it. While a
+// failed save keeps the slot, the workspace reports the unsaved result
+// (recordCheckResultSave). A baseline a later check replaced is refused with
+// errBaselineReplaced.
 func (c *ControlPlane) saveBaselineOutcome(
 	accepted genhighbay.BaselineCheck, outcome *baselineOutcome, cleanup checkCleanup,
 ) (err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.stopActiveCheck = nil
-	c.endRunningCheck(accepted.OpID)
 	unconfirmed := outcome.FailureReason != nil && *outcome.FailureReason == "cleanup_failed"
 	// A check whose Go commands may run keeps the slot until the owner
 	// confirms they ended, and a hold keeps it until its save is published.
+	// While the check keeps the slot for its result, the workspace shows
+	// whether that result is saved; a replaced or freed check is no longer
+	// observed.
 	defer func() {
-		if !unconfirmed && (cleanup == checkFilesRemoved || savePublished(err) || errors.Is(err, errBaselineReplaced)) {
+		replaced := errors.Is(err, errBaselineReplaced)
+		if !unconfirmed && (cleanup == checkFilesRemoved || savePublished(err) || replaced) {
 			c.activeAdoptionBaseline = ""
+		}
+		if replaced || c.activeAdoptionBaseline != accepted.OpID {
+			c.endRunningCheck(accepted.OpID)
+		} else {
+			c.recordCheckResultSave(accepted.OpID, err)
 		}
 	}()
 	saved, err := c.cards.loadAdoption()

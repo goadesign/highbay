@@ -8204,6 +8204,14 @@ func ValidateRepositoryCheckPreparationTransport(body *RepositoryCheckPreparatio
 	return
 }
 
+// ValidateRepositoryCheckSaveFailureTransport runs the validations defined on RepositoryCheckSaveFailureTransport.
+func ValidateRepositoryCheckSaveFailureTransport(body RepositoryCheckSaveFailureTransport) (err error) {
+	if !(string(body) == "no_space" || string(body) == "storage") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"no_space", "storage"}))
+	}
+	return
+}
+
 // ValidateRepositoryCheckStepTransport runs the validations defined on RepositoryCheckStepTransport.
 func ValidateRepositoryCheckStepTransport(body RepositoryCheckStepTransport) (err error) {
 	if !(string(body) == "source" || string(body) == "modules" || string(body) == "dependency_source" || string(body) == "dependencies" || string(body) == "repair_design") {
@@ -8713,6 +8721,13 @@ func ValidateRunningRepositoryCheckTransport(body *RunningRepositoryCheckTranspo
 				actual, _ := body.Progress.AsTesting()
 				if actual != nil {
 					if err2 := ValidateGoTestPackagesTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "unsaved":
+				actual, _ := body.Progress.AsUnsaved()
+				if actual != nil {
+					if err2 := ValidateUnsavedRepositoryCheckTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -10555,6 +10570,19 @@ func ValidateUnconfirmedCheckTransport(body *UnconfirmedCheckTransport) (err err
 	}
 	if body.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *body.StartedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateUnsavedRepositoryCheckTransport runs the validations defined on UnsavedRepositoryCheckTransport.
+func ValidateUnsavedRepositoryCheckTransport(body *UnsavedRepositoryCheckTransport) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Reason != nil {
+		if !(string(*body.Reason) == "no_space" || string(*body.Reason) == "storage") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", string(*body.Reason), []any{"no_space", "storage"}))
+		}
 	}
 	return
 }

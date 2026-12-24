@@ -6,6 +6,8 @@ package controlplane
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io/fs"
 	"strings"
 	"sync"
 	"testing"
@@ -15,6 +17,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/sys/unix"
 )
 
 type (
@@ -222,6 +225,21 @@ func TestObserveCheckProgress(t *testing.T) {
 	assert.Nil(t, c.runningCheck.Load(), "progress after the outcome is dropped")
 	_, ok = c.runningCheckProgress("a").AsUnobserved()
 	assert.True(t, ok)
+}
+
+// TestCheckSaveFailure names a full disk or quota, which freeing space fixes,
+// apart from any other failure to save a check's result.
+func TestCheckSaveFailure(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		want genhighbay.RepositoryCheckSaveFailure
+	}{
+		{err: &fs.PathError{Op: "write", Path: "adoption.json", Err: unix.ENOSPC}, want: "no_space"},
+		{err: fmt.Errorf("save the repository setup: %w", unix.EDQUOT), want: "no_space"},
+		{err: &fs.PathError{Op: "open", Path: "adoption.json", Err: unix.EISDIR}, want: "storage"},
+	} {
+		assert.Equal(t, tc.want, checkSaveFailure(tc.err), tc.err.Error())
+	}
 }
 
 // TestRunningRepairProgress keeps the original test run separate from the

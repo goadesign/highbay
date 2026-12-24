@@ -112272,6 +112272,25 @@ $ref: "#/$defs/UnobservedRepositoryCheck"
 }
 },
 additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"unsaved"
+]
+},
+value: {
+$ref: "#/$defs/UnsavedRepositoryCheck"
+}
+},
+additionalProperties: !1
 }
 ]
 }
@@ -117539,6 +117558,22 @@ UnresolvedWorkingCopyIndex: {
 type: "object",
 additionalProperties: !1
 },
+UnsavedRepositoryCheck: {
+type: "object",
+required: [
+"reason"
+],
+properties: {
+reason: {
+type: "string",
+enum: [
+"no_space",
+"storage"
+]
+}
+},
+additionalProperties: !1
+},
 UnsubmittedBrief: {
 type: "object",
 additionalProperties: !1
@@ -122360,8 +122395,10 @@ case "checking_design_dependencies": {
 let check2 = adoption.dependency_check, running = runningCheckFor(adoption, check2?.op_id);
 return check2?.state === "running" && running?.progress.type === "preparing" ? { opID: check2.op_id, check: "dependencies" } : void 0;
 }
-case "wait_for_baseline":
-return adoption.baseline?.state === "running" && runningCheckFor(adoption, adoption.baseline.op_id)?.progress.type !== "unobserved" ? { opID: adoption.baseline.op_id, check: "baseline" } : void 0;
+case "wait_for_baseline": {
+let progress = runningCheckFor(adoption, adoption.baseline?.op_id)?.progress.type;
+return adoption.baseline?.state === "running" && progress !== "unobserved" && progress !== "unsaved" ? { opID: adoption.baseline.op_id, check: "baseline" } : void 0;
+}
 }
 }
 function runningCheckStatus({ progress }, lastHeard = !1) {
@@ -122386,6 +122423,10 @@ return failed === 0 ? "Running tests: ".concat(counted).concat(heard, ".") : "Ru
 }
 case "unobserved":
 return "Started before this Highbay server started.";
+case "unsaved": {
+let retry = "Highbay couldn\u2019t save the check result. It\u2019s trying again.";
+return progress.value.reason === "no_space" ? "".concat(retry, " The disk that holds the project is full: free some space.") : retry;
+}
 }
 }
 var unobservedCheckDetail = "This server can\u2019t follow or stop it. Discover updates once the check\u2019s files are released.";

@@ -1272,7 +1272,7 @@ func (c *Client) ConfirmCheckStopped(ctx context.Context, p *ConfirmCheckStopped
 // StopRepositoryCheck calls the "stop_repository_check" endpoint of the
 // "highbay" service.
 // StopRepositoryCheck may return the following errors:
-//   - "conflict" (type *goa.ServiceError): No running check has this operation ID: it finished, is already stopping, or a different check runs now.
+//   - "conflict" (type *goa.ServiceError): No running check has this operation ID: it finished, is already stopping, or a different check runs now. Also returned for a running check this server cannot stop: one that started before this server started, or one whose result Highbay is retrying to save.
 //   - "unavailable" (type *goa.ServiceError): The project server is shutting down.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error

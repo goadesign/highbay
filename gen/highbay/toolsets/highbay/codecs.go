@@ -7550,7 +7550,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved or unsaved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("verdict")},
@@ -7570,7 +7570,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check")},
 		JSONType:    "object",
-		Description: "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it.",
+		Description: "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it or while Highbay retries saving its result.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("op_id")},
@@ -7580,7 +7580,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress")},
 		JSONType:    "object",
-		Description: "What the check reported last, or that Highbay cannot observe it.",
+		Description: "What the check reported last, that Highbay cannot observe it, or that Highbay is still saving its result. Only a check reporting preparing or testing can be stopped.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
@@ -7589,6 +7589,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 			"preparing",
 			"testing",
 			"unobserved",
+			"unsaved",
 		},
 	},
 	{
@@ -7658,6 +7659,28 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay could not save the check's result and is trying again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "unsaved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the latest save failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "unsaved",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline")},
 		JSONType:    "object",
 		Description: "Earlier failed baseline on the same commit when the owner starts a fresh check. Its operation ID still opens the original logs and test source.",
@@ -7680,7 +7703,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved or unsaved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("verdict")},
@@ -7715,7 +7738,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Running means Go is selecting dependencies and the owner can stop the check. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.",
+		Description: "Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace's running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("message")},
@@ -9300,7 +9323,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved or unsaved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("verdict")},
@@ -9320,7 +9343,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check")},
 		JSONType:    "object",
-		Description: "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it.",
+		Description: "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it or while Highbay retries saving its result.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("op_id")},
@@ -9330,7 +9353,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress")},
 		JSONType:    "object",
-		Description: "What the check reported last, or that Highbay cannot observe it.",
+		Description: "What the check reported last, that Highbay cannot observe it, or that Highbay is still saving its result. Only a check reporting preparing or testing can be stopped.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
@@ -9339,6 +9362,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 			"preparing",
 			"testing",
 			"unobserved",
+			"unsaved",
 		},
 	},
 	{
@@ -9408,6 +9432,28 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay could not save the check's result and is trying again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "unsaved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the latest save failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "unsaved",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline")},
 		JSONType:    "object",
 		Description: "Earlier failed baseline on the same commit when the owner starts a fresh check. Its operation ID still opens the original logs and test source.",
@@ -9430,7 +9476,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved or unsaved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("verdict")},
@@ -9465,7 +9511,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Running means Go is selecting dependencies and the owner can stop the check. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.",
+		Description: "Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace's running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("message")},
@@ -18563,7 +18609,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved or unsaved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("verdict")},
@@ -18583,7 +18629,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check")},
 		JSONType:    "object",
-		Description: "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it.",
+		Description: "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it or while Highbay retries saving its result.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("op_id")},
@@ -18593,7 +18639,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress")},
 		JSONType:    "object",
-		Description: "What the check reported last, or that Highbay cannot observe it.",
+		Description: "What the check reported last, that Highbay cannot observe it, or that Highbay is still saving its result. Only a check reporting preparing or testing can be stopped.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
@@ -18602,6 +18648,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 			"preparing",
 			"testing",
 			"unobserved",
+			"unsaved",
 		},
 	},
 	{
@@ -18671,6 +18718,28 @@ var getBriefResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay could not save the check's result and is trying again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "unsaved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the latest save failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "unsaved",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline")},
 		JSONType:    "object",
 		Description: "Earlier failed baseline on the same commit when the owner starts a fresh check. Its operation ID still opens the original logs and test source.",
@@ -18693,7 +18762,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved or unsaved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("verdict")},
@@ -18728,7 +18797,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Running means Go is selecting dependencies and the owner can stop the check. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.",
+		Description: "Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace's running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("message")},
@@ -37394,7 +37463,7 @@ var getTestRepairAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved or unsaved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
@@ -85633,7 +85702,7 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 		case "running_check":
 			if err := validateBeginChangeResultRunningRepositoryCheckTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it.",
+				typed[key], "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it or while Highbay retries saving its result.",
 			); err != nil {
 				return err
 			}
@@ -85727,7 +85796,7 @@ func validateBeginChangeResultBaselineCheckTransportJSONValue(path string, value
 		case "state":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.",
+				typed[key], "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved or unsaved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.",
 			); err != nil {
 				return err
 			}
@@ -85797,7 +85866,7 @@ func validateBeginChangeResultDependencyCheckTransportJSONValue(path string, val
 		case "state":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Running means Go is selecting dependencies and the owner can stop the check. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.",
+				typed[key], "Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace's running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.",
 			); err != nil {
 				return err
 			}
@@ -86533,7 +86602,7 @@ func validateBeginChangeResultRunningRepositoryCheckTransportJSONValue(path stri
 		case "progress":
 			if err := validateBeginChangeResultRunningRepositoryCheckTransportProgressJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What the check reported last, or that Highbay cannot observe it.",
+				typed[key], "What the check reported last, that Highbay cannot observe it, or that Highbay is still saving its result. Only a check reporting preparing or testing can be stopped.",
 			); err != nil {
 				return err
 			}
@@ -86568,7 +86637,7 @@ func validateBeginChangeResultRunningRepositoryCheckTransportProgressJSONValue(p
 	rawDiscriminator, discriminatorPresent := typed["type"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"preparing", "testing", "unobserved"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"preparing", "testing", "unobserved", "unsaved"})
 	}
 	branch, exists := typed["value"]
 	if !exists {
@@ -86581,8 +86650,10 @@ func validateBeginChangeResultRunningRepositoryCheckTransportProgressJSONValue(p
 		return validateBeginChangeResultGoTestPackagesTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "go test is running.")
 	case "unobserved":
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "The current server cannot follow the earlier first-use check.")
+	case "unsaved":
+		return validateBeginChangeResultUnsavedRepositoryCheckTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Highbay could not save the check's result and is trying again.")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"preparing", "testing", "unobserved"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"preparing", "testing", "unobserved", "unsaved"})
 	}
 }
 
@@ -86660,6 +86731,42 @@ func validateBeginChangeResultGoTestPackagesTransportJSONValue(path string, valu
 			return unknownJSONFieldError(path, key, []string{
 				"failed",
 				"finished",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultUnsavedRepositoryCheckTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultUnsavedRepositoryCheckTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Why the latest save failed.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
 			})
 		}
 	}
@@ -99953,6 +100060,15 @@ func decodeRunningRepositoryCheckTransportToRunningRepositoryCheck(v *toolhttp.R
 		u := res.Progress
 		u.SetUnobserved((*UnobservedRepositoryCheck)(obj))
 		res.Progress = u
+	case "unsaved":
+		actual, _ := v.Progress.AsUnsaved()
+		var obj *UnsavedRepositoryCheck
+		if actual != nil {
+			obj = decodeUnsavedRepositoryCheckTransportToUnsavedRepositoryCheck(actual)
+		}
+		u := res.Progress
+		u.SetUnsaved((*UnsavedRepositoryCheck)(obj))
+		res.Progress = u
 	}
 
 	return res
@@ -99974,6 +100090,13 @@ func decodeGoTestPackagesTransportToGoTestPackages(v *toolhttp.GoTestPackagesTra
 }
 func decodeUnobservedRepositoryCheckTransportToUnobservedRepositoryCheck(v *toolhttp.UnobservedRepositoryCheckTransport) *UnobservedRepositoryCheck {
 	res := &UnobservedRepositoryCheck{}
+
+	return res
+}
+func decodeUnsavedRepositoryCheckTransportToUnsavedRepositoryCheck(v *toolhttp.UnsavedRepositoryCheckTransport) *UnsavedRepositoryCheck {
+	res := &UnsavedRepositoryCheck{
+		Reason: RepositoryCheckSaveFailure(*v.Reason),
+	}
 
 	return res
 }
@@ -100317,6 +100440,15 @@ func encodeRunningRepositoryCheckToRunningRepositoryCheckTransport(v *RunningRep
 		u := progressValue
 		u.SetUnobserved((*toolhttp.UnobservedRepositoryCheckTransport)(obj))
 		progressValue = u
+	case "unsaved":
+		actual, _ := v.Progress.AsUnsaved()
+		var obj *toolhttp.UnsavedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnsavedRepositoryCheckToUnsavedRepositoryCheckTransport(actual)
+		}
+		u := progressValue
+		u.SetUnsaved((*toolhttp.UnsavedRepositoryCheckTransport)(obj))
+		progressValue = u
 	}
 	res.Progress = &progressValue
 
@@ -100339,6 +100471,13 @@ func encodeGoTestPackagesToGoTestPackagesTransport(v *GoTestPackages) *toolhttp.
 }
 func encodeUnobservedRepositoryCheckToUnobservedRepositoryCheckTransport(v *UnobservedRepositoryCheck) *toolhttp.UnobservedRepositoryCheckTransport {
 	res := &toolhttp.UnobservedRepositoryCheckTransport{}
+
+	return res
+}
+func encodeUnsavedRepositoryCheckToUnsavedRepositoryCheckTransport(v *UnsavedRepositoryCheck) *toolhttp.UnsavedRepositoryCheckTransport {
+	res := &toolhttp.UnsavedRepositoryCheckTransport{}
+	reason := toolhttp.RepositoryCheckSaveFailureTransport(v.Reason)
+	res.Reason = &reason
 
 	return res
 }

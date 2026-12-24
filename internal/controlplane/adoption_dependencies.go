@@ -364,12 +364,15 @@ func (c *ControlPlane) finishAdoptionDependencyCheck(
 // verdict the check reached since, but never in place of cleanup_failed,
 // whose commands may still run whoever ended the check. A passed check keeps
 // the slot for its follow-up step, and a cleanup_failed one keeps it, even
-// when its save fails, until the owner confirms its commands ended. Any other
+// when its save fails, until the owner confirms its commands ended; the
+// workspace reports a failed save meanwhile. Any other
 // outcome releases it. A cleanup_failed outcome is saved even after the
 // checkout moved: it is what keeps a later run of the server from starting
 // any check on its own. A pass whose save was published but not flushed
 // (unflushedSaveError, returned as is) keeps the slot like a saved one.
-func (c *ControlPlane) saveAdoptionDependencyResult(ctx context.Context, check adoptionDependencies) error {
+func (c *ControlPlane) saveAdoptionDependencyResult(
+	ctx context.Context, check adoptionDependencies,
+) (err error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	var currentErr error
@@ -384,8 +387,12 @@ func (c *ControlPlane) saveAdoptionDependencyResult(ctx context.Context, check a
 		return errors.New("the design dependency check lost its active operation")
 	}
 	c.stopActiveCheck = nil
-	c.endRunningCheck(check.OpID)
-	if check.State != "cleanup_failed" {
+	if check.State == "cleanup_failed" {
+		// The check keeps the slot, and the workspace shows whether its
+		// result is saved yet.
+		defer func() { c.recordCheckResultSave(check.OpID, err) }()
+	} else {
+		c.endRunningCheck(check.OpID)
 		c.activeAdoptionBaseline = ""
 	}
 	if currentErr != nil {
@@ -578,19 +585,23 @@ func (c *ControlPlane) settleSavedDependencyCheck() (settled bool, err error) {
 
 // saveUnconfirmedDependencyCheck saves check, the one saved as checking in
 // saved, as cleanup_failed, and keeps the slot for it even when the save
-// fails. The caller holds the card lock and found the check's folder keeping
-// its active marker, or unreadable, with no helper holding it.
+// fails, which the workspace then reports (recordCheckResultSave). The caller
+// holds the card lock and found the check's folder keeping its active marker,
+// or unreadable, with no helper holding it.
 func (c *ControlPlane) saveUnconfirmedDependencyCheck(saved savedAdoption, check adoptionDependencies) error {
 	check.State = "cleanup_failed"
 	saved.Dependencies = &check
 	c.activeAdoptionBaseline = check.OpID
-	return c.cards.saveAdoption(saved)
+	err := c.cards.saveAdoption(saved)
+	c.recordCheckResultSave(check.OpID, err)
+	return err
 }
 
 // saveUnconfirmedBaseline saves the baseline saved as running in saved as
 // interrupted with cleanup_failed, and keeps the slot for it even when the
-// save fails. The caller holds the card lock and found the baseline's folder
-// keeping its active marker, or unreadable, with no helper holding it.
+// save fails, which the workspace then reports (recordCheckResultSave). The
+// caller holds the card lock and found the baseline's folder keeping its
+// active marker, or unreadable, with no helper holding it.
 func (c *ControlPlane) saveUnconfirmedBaseline(saved savedAdoption) error {
 	unconfirmed := *saved.Baseline
 	unconfirmed.State, unconfirmed.FailureReason = "interrupted", new(genhighbay.BaselineFailureReason("cleanup_failed"))
@@ -598,7 +609,9 @@ func (c *ControlPlane) saveUnconfirmedBaseline(saved savedAdoption) error {
 	unconfirmed.Message = &message
 	saved.Baseline = &unconfirmed
 	c.activeAdoptionBaseline = unconfirmed.OpID
-	return c.cards.saveAdoption(saved)
+	err := c.cards.saveAdoption(saved)
+	c.recordCheckResultSave(unconfirmed.OpID, err)
+	return err
 }
 
 // unconfirmedBaseline reports whether the saved baseline ended without

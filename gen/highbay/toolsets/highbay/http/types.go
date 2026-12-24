@@ -2411,13 +2411,14 @@ type (
 		ModulePath *string `json:"module_path"`
 		// Progress or outcome of the selected module's check. Only a running check can
 		// be stopped, with stop_repository_check, and not one the workspace's
-		// running_check marks unobserved. stopping: the owner stopped it and Highbay
-		// is ending its commands. cleanup_pending: the check's commands ended with
-		// verdict, but Highbay has not yet confirmed that the check's temporary files
-		// were removed, so the verdict is not used; retry_check_cleanup confirms the
-		// removal and makes verdict the state. cleanup_unverified: Highbay can no
-		// longer confirm the removal, so the verdict is never used and only a fresh
-		// check (rerun_baseline_check) replaces it.
+		// running_check marks unobserved or unsaved. stopping: the owner stopped it
+		// and Highbay is ending its commands. cleanup_pending: the check's commands
+		// ended with verdict, but Highbay has not yet confirmed that the check's
+		// temporary files were removed, so the verdict is not used;
+		// retry_check_cleanup confirms the removal and makes verdict the state.
+		// cleanup_unverified: Highbay can no longer confirm the removal, so the
+		// verdict is never used and only a fresh check (rerun_baseline_check) replaces
+		// it.
 		State *string `json:"state"`
 		// The outcome a cleanup_pending or cleanup_unverified check reached. Present
 		// exactly in those two states.
@@ -3314,11 +3315,13 @@ type (
 		OpID *string `json:"op_id"`
 		// Exact commit whose dependencies Go selects.
 		Commit *RepositoryCommitTransport `json:"commit"`
-		// Running means Go is selecting dependencies and the owner can stop the check.
-		// Stopping means Highbay is ending the commands after the owner's stop. A
-		// stopped check restarts only with retry_repository_check. Failed means the
-		// check could not advance design. Passed means the next check is starting with
-		// the selected dependencies.
+		// Running means the check has no saved result yet: Go is selecting
+		// dependencies and the owner can stop the check, unless the workspace's
+		// running_check marks it unobserved or unsaved. Stopping means Highbay is
+		// ending the commands after the owner's stop. A stopped check restarts only
+		// with retry_repository_check. Failed means the check could not advance
+		// design. Passed means the next check is starting with the selected
+		// dependencies.
 		State *string `json:"state"`
 		// Why the check could not advance design, any dependency evidence it
 		// collected, and what the owner can do before retrying. Present exactly when
@@ -4650,6 +4653,11 @@ type (
 		// The preparation the check reported last.
 		Step *RepositoryCheckStepTransport `json:"step"`
 	}
+	// RepositoryCheckSaveFailureTransport is the internal JSON transport type for RepositoryCheckSaveFailureTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RepositoryCheckSaveFailureTransport string
 	// RepositoryCheckStepTransport is the internal JSON transport type for RepositoryCheckStepTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4945,7 +4953,9 @@ type (
 	RunningRepositoryCheckTransport struct {
 		// Operation ID of the running check this observation describes.
 		OpID *string `json:"op_id"`
-		// What the check reported last, or that Highbay cannot observe it.
+		// What the check reported last, that Highbay cannot observe it, or that
+		// Highbay is still saving its result. Only a check reporting preparing or
+		// testing can be stopped.
 		Progress *RepositoryCheckProgress `json:"progress"`
 	}
 	// SavedBriefTransport is the internal JSON transport type for SavedBriefTransport.
@@ -5958,6 +5968,14 @@ type (
 		// starting the next build does with it.
 		Summary *string `json:"summary,omitempty"`
 	}
+	// UnsavedRepositoryCheckTransport is the internal JSON transport type for UnsavedRepositoryCheckTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	UnsavedRepositoryCheckTransport struct {
+		// Why the latest save failed.
+		Reason *RepositoryCheckSaveFailureTransport `json:"reason"`
+	}
 	// UnverifiedApprovalTransport is the internal JSON transport type for UnverifiedApprovalTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -6293,7 +6311,8 @@ type (
 		Baseline *BaselineCheckTransport `json:"baseline,omitempty"`
 		// What Highbay observes of the running baseline or design dependency check,
 		// named by its operation ID. Present when that check is shown as running,
-		// including while an earlier helper still holds it.
+		// including while an earlier helper still holds it or while Highbay retries
+		// saving its result.
 		RunningCheck *RunningRepositoryCheckTransport `json:"running_check,omitempty"`
 		// Earlier failed baseline on the same commit when the owner starts a fresh
 		// check. Its operation ID still opens the original logs and test source.

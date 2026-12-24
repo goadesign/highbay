@@ -9263,7 +9263,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: No running check has this operation ID: it finished, is already stopping, or a different check runs now.'
+                    description: 'conflict: No running check has this operation ID: it finished, is already stopping, or a different check runs now. Also returned for a running check this server cannot stop: one that started before this server started, or one whose result Highbay is retrying to save.'
                     schema:
                         $ref: '#/definitions/HighbayStopRepositoryCheckConflictResponseBody'
                     examples:
@@ -12767,9 +12767,9 @@ definitions:
                 running_check:
                     op_id: Deserunt tenetur nesciunt est minus architecto.
                     progress:
-                        type: preparing
+                        type: unsaved
                         value:
-                            step: dependency_source
+                            reason: storage
                 service_imports:
                     groups:
                         - count: 1240408091808089644
@@ -13363,7 +13363,7 @@ definitions:
                 example: Est incidunt esse ut delectus ad reprehenderit.
             state:
                 type: string
-                description: 'Progress or outcome of the selected module''s check. Only a running check can be stopped, with stop_repository_check, and not one the workspace''s running_check marks unobserved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check''s commands ended with verdict, but Highbay has not yet confirmed that the check''s temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.'
+                description: 'Progress or outcome of the selected module''s check. Only a running check can be stopped, with stop_repository_check, and not one the workspace''s running_check marks unobserved or unsaved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check''s commands ended with verdict, but Highbay has not yet confirmed that the check''s temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.'
                 example: running
                 enum:
                     - running
@@ -13707,9 +13707,9 @@ definitions:
                 running_check:
                     op_id: Deserunt tenetur nesciunt est minus architecto.
                     progress:
-                        type: preparing
+                        type: unsaved
                         value:
-                            step: dependency_source
+                            reason: storage
                 service_imports:
                     groups:
                         - count: 1240408091808089644
@@ -21949,7 +21949,7 @@ definitions:
                 pattern: ^[0-9a-f]{32}$
             state:
                 type: string
-                description: Running means Go is selecting dependencies and the owner can stop the check. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.
+                description: 'Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace''s running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner''s stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.'
                 example: running
                 enum:
                     - running
@@ -61020,11 +61020,11 @@ definitions:
                 example: Deserunt tenetur nesciunt est minus architecto.
             progress:
                 type: object
-                description: What the check reported last, or that Highbay cannot observe it.
+                description: What the check reported last, that Highbay cannot observe it, or that Highbay is still saving its result. Only a check reporting preparing or testing can be stopped.
                 example:
-                    type: preparing
+                    type: unsaved
                     value:
-                        step: dependency_source
+                        reason: storage
                 anyOf:
                     - type: object
                       properties:
@@ -61059,13 +61059,24 @@ definitions:
                       required:
                         - type
                         - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - unsaved
+                        value:
+                            $ref: '#/definitions/UnsavedRepositoryCheck'
+                      required:
+                        - type
+                        - value
         description: What Highbay observes of a running repository check. The server sends it with the workspace and never saves it, so it describes the moment of the read.
         example:
             op_id: Deserunt tenetur nesciunt est minus architecto.
             progress:
-                type: preparing
+                type: unsaved
                 value:
-                    step: dependency_source
+                    reason: storage
         required:
             - op_id
             - progress
@@ -79283,9 +79294,9 @@ definitions:
             running_check:
                 op_id: Deserunt tenetur nesciunt est minus architecto.
                 progress:
-                    type: preparing
+                    type: unsaved
                     value:
-                        step: dependency_source
+                        reason: storage
             state: ready_for_approval
             target_branch: Occaecati distinctio nihil quod.
             worker_action: resume
@@ -81575,6 +81586,22 @@ definitions:
         type: object
         description: The index holds unresolved merge stages for the path, so there is no single index version to compare with HEAD or with the working file. The current working file can still have text.
         example: {}
+    UnsavedRepositoryCheck:
+        title: UnsavedRepositoryCheck
+        type: object
+        properties:
+            reason:
+                type: string
+                description: Why the latest save failed.
+                example: storage
+                enum:
+                    - no_space
+                    - storage
+        description: 'Highbay could not save this check''s result and keeps trying until a save succeeds. The check cannot be stopped meanwhile. This says nothing about whether the check''s Go commands ended: the saved result says that once a save succeeds and replaces this.'
+        example:
+            reason: storage
+        required:
+            - reason
     UnsubmittedBrief:
         title: UnsubmittedBrief
         type: object
@@ -86214,9 +86241,9 @@ definitions:
             running_check:
                 op_id: Deserunt tenetur nesciunt est minus architecto.
                 progress:
-                    type: preparing
+                    type: unsaved
                     value:
-                        step: dependency_source
+                        reason: storage
             service_imports:
                 groups:
                     - count: 1240408091808089644
@@ -87284,9 +87311,9 @@ definitions:
                 running_check:
                     op_id: Deserunt tenetur nesciunt est minus architecto.
                     progress:
-                        type: preparing
+                        type: unsaved
                         value:
-                            step: dependency_source
+                            reason: storage
                 service_imports:
                     groups:
                         - count: 1240408091808089644
@@ -88010,9 +88037,9 @@ definitions:
                 running_check:
                     op_id: Deserunt tenetur nesciunt est minus architecto.
                     progress:
-                        type: preparing
+                        type: unsaved
                         value:
-                            step: dependency_source
+                            reason: storage
                 state: ready_for_approval
                 target_branch: Occaecati distinctio nihil quod.
                 worker_action: resume

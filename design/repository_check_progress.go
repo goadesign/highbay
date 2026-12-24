@@ -32,16 +32,31 @@ var UnobservedRepositoryCheck = Type("UnobservedRepositoryCheck", func() {
 	Description("The check started before this server started, so this server can neither follow nor stop it. Discover updates once the earlier check's files are released.")
 })
 
+// RepositoryCheckSaveFailure names why Highbay could not save a check's result.
+var RepositoryCheckSaveFailure = Type("RepositoryCheckSaveFailure", String, func() {
+	Description("no_space: the disk or quota that holds the project is full, so freeing space lets a later try succeed. storage: any other failure to read or write the project's saved state.")
+	Enum("no_space", "storage")
+})
+
+// UnsavedRepositoryCheck is a check whose result Highbay could not save and
+// keeps trying to save.
+var UnsavedRepositoryCheck = Type("UnsavedRepositoryCheck", func() {
+	Description("Highbay could not save this check's result and keeps trying until a save succeeds. The check cannot be stopped meanwhile. This says nothing about whether the check's Go commands ended: the saved result says that once a save succeeds and replaces this.")
+	Attribute("reason", RepositoryCheckSaveFailure, "Why the latest save failed.")
+	Required("reason")
+})
+
 // RunningRepositoryCheck is what Highbay observes of the repository check it
 // shows as running.
 var RunningRepositoryCheck = Type("RunningRepositoryCheck", func() {
 	Description("What Highbay observes of a running repository check. The server sends it with the workspace and never saves it, so it describes the moment of the read.")
 	Attribute("op_id", String, "Operation ID of the running check this observation describes.")
-	OneOf("progress", "What the check reported last, or that Highbay cannot observe it.", func() {
+	OneOf("progress", "What the check reported last, that Highbay cannot observe it, or that Highbay is still saving its result. Only a check reporting preparing or testing can be stopped.", func() {
 		TypeName("RepositoryCheckProgress")
 		Attribute("preparing", RepositoryCheckPreparation, "The current server is checking design dependencies or preparing the module for tests.")
 		Attribute("testing", GoTestPackages, "go test is running.")
 		Attribute("unobserved", UnobservedRepositoryCheck, "The current server cannot follow the earlier first-use check.")
+		Attribute("unsaved", UnsavedRepositoryCheck, "Highbay could not save the check's result and is trying again.")
 	})
 	Required("op_id", "progress")
 })

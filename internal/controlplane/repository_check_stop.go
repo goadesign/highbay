@@ -55,13 +55,18 @@ const baselineStoppedMessage = "You stopped this baseline check. Restart it to t
 const unfollowedCheckMessage = "Highbay can't stop this check: it started before this Highbay server started, " +
 	"and this server can't reach its commands. Discover will update once the check's files are released."
 
+// unsavedCheckMessage refuses Stop for a check whose result this server keeps
+// trying to save. Whether its commands ended is the saved result's to say.
+const unsavedCheckMessage = "You can't stop this check while Highbay retries saving its result."
+
 // StopRepositoryCheck stops the running first-use check named by p.OpID: the
 // design dependency check or the baseline check. Under the card lock it saves
 // the owner's decision for the checkout the check's own record names, then
 // signals the check. The check keeps the slot until its commands return, so
 // no other check overlaps them. A check that finished, is already stopping,
 // or was replaced by another one is refused as a conflict. A running check
-// an earlier server started has its own refusal. A save that fails
+// an earlier server started, and one whose result this server keeps trying
+// to save, each have their own refusal. A save that fails
 // before its rename signals nothing; one whose rename published the stop
 // signals the check as usual and answers with a fault that says so
 // (unflushedAdoptionFault).
@@ -77,10 +82,14 @@ func (c *ControlPlane) StopRepositoryCheck(ctx context.Context, p *genhighbay.St
 	notRunning := genhighbay.MakeConflict(errors.New(
 		"This check is no longer running: it finished, is already stopping, or another check replaced it."))
 	if !c.canStopRepositoryCheck(p.OpID) {
-		if c.activeAdoptionBaseline == p.OpID {
-			return c.unfollowedStopRefusal(p.OpID, notRunning)
+		if c.activeAdoptionBaseline != p.OpID {
+			return notRunning
 		}
-		return notRunning
+		observed := c.runningCheck.Load()
+		if observed != nil && observed.opID == p.OpID && observed.unsaved != nil {
+			return genhighbay.MakeConflict(errors.New(unsavedCheckMessage))
+		}
+		return c.unfollowedStopRefusal(p.OpID, notRunning)
 	}
 	saved, err := c.cards.loadAdoption()
 	if err != nil {

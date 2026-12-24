@@ -5,6 +5,7 @@ package controlplane
 
 import (
 	"context"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/sys/unix"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
@@ -443,6 +445,127 @@ func TestStopDecidesAgainstTheOutcomeInTheSameHold(t *testing.T) {
 			} else {
 				assert.Empty(t, s.slot())
 			}
+		})
+	}
+}
+
+// TestUnsavedCheckResultReportsItsRetry covers a check whose helper returned
+// a result Highbay could not save while the check keeps the slot: a baseline
+// verdict waiting for its files, and baseline tests or a dependency check
+// whose Go commands may still run. Discover shows that check as running with an
+// unsaved result, which names only the kind of failure and refreshes when it
+// changes, and Stop refuses it. The retry each one has saves the result, and
+// a save published without its flush shows the result and ends the retry.
+func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		check   string
+		outcome string
+		step    genhighbay.WorkspaceNextAction
+	}{
+		{name: "a verdict whose files remain", check: stoppedBaseline, outcome: "tests_failed", step: "retry_check_cleanup"},
+		{name: "unconfirmed tests", check: stoppedBaseline, outcome: "cleanup_failed", step: "confirm_check_stopped"},
+		{name: "an unconfirmed dependency check", check: stoppedDependencies, outcome: "cleanup_failed",
+			step: "confirm_check_stopped"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newSavedDependencyCheck(t, testCheckHelper(t))
+			op := s.pending.OpID
+			var accepted genhighbay.BaselineCheck
+			s.cp.mu.Lock()
+			if tc.check == stoppedBaseline {
+				saved, err := s.cp.cards.loadAdoption()
+				require.NoError(t, err)
+				saved.Dependencies.State = "passed"
+				saved.BaselineTarget, saved.BaselineStartedAt, op = s.target, dependencyCheckStart, newOperationID()
+				accepted = genhighbay.BaselineCheck{
+					OpID: op, Commit: s.target.Commit, ModulePath: s.target.Module, State: "running",
+				}
+				saved.Baseline = &accepted
+				require.NoError(t, s.cp.cards.saveAdoption(saved))
+			}
+			s.cp.activeAdoptionBaseline = op
+			s.cp.stopActiveCheck = func(error) {}
+			s.cp.beginRunningCheck(op, checkStepSource)
+			s.cp.mu.Unlock()
+			outcome, cleanup := &baselineOutcome{State: tc.outcome, Message: "Two tests failed."}, checkFilesPending
+			if tc.outcome == "cleanup_failed" {
+				outcome = interruptedBaseline("cleanup_failed", "Highbay could not confirm that go test ended.")
+				cleanup = checkFilesRemoved
+			}
+			save := func() error {
+				if tc.check == stoppedBaseline {
+					return s.cp.saveBaselineOutcome(accepted, outcome, cleanup)
+				}
+				decided := s.pending
+				decided.State = tc.outcome
+				return s.cp.saveAdoptionDependencyResult(s.user, decided)
+			}
+			view := func() *genhighbay.WorkspaceAdoption {
+				shown, err := s.cp.readWorkspaceAdoption(s.user)
+				require.NoError(t, err)
+				return shown
+			}
+			version := func() string {
+				shownVersion, _, err := s.cp.adoptionVersion(s.user)
+				require.NoError(t, err)
+				return shownVersion
+			}
+			stop := func() error {
+				return s.cp.StopRepositoryCheck(s.user, &genhighbay.StopRepositoryCheckPayload{OpID: op})
+			}
+
+			// A folder at the staging path refuses the save before its rename.
+			staging := filepath.Join(s.cp.cards.dir, adoptionStaging)
+			require.NoError(t, os.Mkdir(staging, 0o700))
+			running := version()
+			err := save()
+			require.Error(t, err)
+			require.False(t, savePublished(err))
+			assert.Equal(t, op, s.slot(), "the check keeps the slot for its result")
+			shown := view()
+			require.NotNil(t, shown.RunningCheck, "the check still reads as running")
+			assert.Equal(t, op, shown.RunningCheck.OpID)
+			unsaved, ok := shown.RunningCheck.Progress.AsUnsaved()
+			require.True(t, ok, "the check reports its unsaved result")
+			assert.EqualValues(t, "storage", unsaved.Reason)
+			assertRefusalSays(t, stop(), "conflict", unsavedCheckMessage)
+			storage := version()
+			assert.NotEqual(t, running, storage, "the page refreshes when the save fails")
+			s.cp.mu.Lock()
+			s.cp.recordCheckResultSave(op, &fs.PathError{Op: "write", Path: staging, Err: unix.ENOSPC})
+			s.cp.mu.Unlock()
+			assert.NotEqual(t, storage, version(), "the page refreshes when the failure changes")
+			unsaved, ok = view().RunningCheck.Progress.AsUnsaved()
+			require.True(t, ok)
+			assert.EqualValues(t, "no_space", unsaved.Reason)
+
+			// The check's own retry saves the result once the folder is gone.
+			// Commands that may still run keep the check's folder marked.
+			require.NoError(t, os.Remove(staging))
+			if tc.outcome == "cleanup_failed" {
+				markOperationActive(t, filepath.Join(s.cp.checkWorkDir, op))
+			}
+			restore := failAdoptionFlushes(t, s.cp, everyAdoption)
+			retried := make(chan struct{})
+			go func() {
+				defer close(retried)
+				if tc.outcome == "cleanup_failed" {
+					s.cp.awaitSavedDependencyCheck(true)
+				} else {
+					s.cp.retryBaselineHold(accepted, outcome, cleanup)
+				}
+			}()
+			select {
+			case <-retried:
+			case <-time.After(time.Minute):
+				t.Fatal("the retry never saved the check's result")
+			}
+			restore()
+			shown = view()
+			assert.Nil(t, shown.RunningCheck, "a published save ends the retry")
+			assert.Equal(t, tc.step, shown.NextAction)
+			assertRefusalSays(t, stop(), "conflict", stopRefusal)
 		})
 	}
 }

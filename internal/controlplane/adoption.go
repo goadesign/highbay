@@ -553,9 +553,12 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (version string, che
 	}
 	saved, err := c.reviewedAdoption()
 	active := c.activeAdoptionBaseline
-	var progress *checkHelperProgress
+	var (
+		progress *checkHelperProgress
+		unsaved  *genhighbay.UnsavedRepositoryCheck
+	)
 	if observed := c.runningCheck.Load(); observed != nil && observed.opID == active {
-		progress = &observed.progress
+		progress, unsaved = &observed.progress, observed.unsaved
 	}
 	c.mu.RUnlock()
 	if err != nil {
@@ -584,9 +587,12 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (version string, che
 		Saved          savedAdoption
 		Decision       genhighbay.RepositoryStrategy
 		Active         string
-		Generation     *serviceImportGeneration `json:",omitempty"`
-		Progress       *checkHelperProgress     `json:",omitempty"`
-	}{prefix, commit, status, saved, saved.ImportDecision, active, saved.ImportGeneration, progress})
+		Generation     *serviceImportGeneration           `json:",omitempty"`
+		Progress       *checkHelperProgress               `json:",omitempty"`
+		Unsaved        *genhighbay.UnsavedRepositoryCheck `json:",omitempty"`
+	}{
+		prefix, commit, status, saved, saved.ImportDecision, active, saved.ImportGeneration, progress, unsaved,
+	})
 	if err != nil {
 		return "", false, err
 	}

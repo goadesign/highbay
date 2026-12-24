@@ -22292,6 +22292,15 @@ func marshalHighbayRunningRepositoryCheckToRunningRepositoryCheckResponseBody(v 
 			u := res.Progress
 			u.SetUnobserved((*UnobservedRepositoryCheckResponseBody)(obj))
 			res.Progress = u
+		case "unsaved":
+			actual, _ := v.Progress.AsUnsaved()
+			var obj *UnsavedRepositoryCheckResponseBody
+			if actual != nil {
+				obj = marshalHighbayUnsavedRepositoryCheckToUnsavedRepositoryCheckResponseBody(actual)
+			}
+			u := res.Progress
+			u.SetUnsaved((*UnsavedRepositoryCheckResponseBody)(obj))
+			res.Progress = u
 		}
 	}
 
@@ -22326,6 +22335,17 @@ func marshalHighbayGoTestPackagesToGoTestPackagesResponseBody(v *highbay.GoTestP
 // of type *highbay.UnobservedRepositoryCheck.
 func marshalHighbayUnobservedRepositoryCheckToUnobservedRepositoryCheckResponseBody(v *highbay.UnobservedRepositoryCheck) *UnobservedRepositoryCheckResponseBody {
 	res := &UnobservedRepositoryCheckResponseBody{}
+
+	return res
+}
+
+// marshalHighbayUnsavedRepositoryCheckToUnsavedRepositoryCheckResponseBody
+// builds a value of type *UnsavedRepositoryCheckResponseBody from a value of
+// type *highbay.UnsavedRepositoryCheck.
+func marshalHighbayUnsavedRepositoryCheckToUnsavedRepositoryCheckResponseBody(v *highbay.UnsavedRepositoryCheck) *UnsavedRepositoryCheckResponseBody {
+	res := &UnsavedRepositoryCheckResponseBody{
+		Reason: string(v.Reason),
+	}
 
 	return res
 }

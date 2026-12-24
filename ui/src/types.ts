@@ -1249,7 +1249,7 @@ export interface RunBaselineCheckRequestBody {
 
 export interface RunningRepositoryCheck {
   op_id: string;
-  progress: ({ "type": "preparing"; "value": RepositoryCheckPreparation } | { "type": "testing"; "value": GoTestPackages } | { "type": "unobserved"; "value": UnobservedRepositoryCheck });
+  progress: ({ "type": "preparing"; "value": RepositoryCheckPreparation } | { "type": "testing"; "value": GoTestPackages } | { "type": "unobserved"; "value": UnobservedRepositoryCheck } | { "type": "unsaved"; "value": UnsavedRepositoryCheck });
 }
 
 export interface SaveDiagramLayoutPayload {
@@ -2235,6 +2235,10 @@ export interface UnrecordedPersonAnswer {
 }
 
 export type UnresolvedWorkingCopyIndex = Record<string, never>;
+
+export interface UnsavedRepositoryCheck {
+  reason: "no_space" | "storage";
+}
 
 export type UnsubmittedBrief = Record<string, never>;
 
@@ -11973,6 +11977,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               }
             },
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unsaved"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/UnsavedRepositoryCheck"
+              }
+            },
+            "additionalProperties": false
           }
         ]
       }
@@ -17238,6 +17261,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   },
   "UnresolvedWorkingCopyIndex": {
     "type": "object",
+    "additionalProperties": false
+  },
+  "UnsavedRepositoryCheck": {
+    "type": "object",
+    "required": [
+      "reason"
+    ],
+    "properties": {
+      "reason": {
+        "type": "string",
+        "enum": [
+          "no_space",
+          "storage"
+        ]
+      }
+    },
     "additionalProperties": false
   },
   "UnsubmittedBrief": {

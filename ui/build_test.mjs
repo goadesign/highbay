@@ -4842,6 +4842,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const unobservedDependency = stopAdoption("checking_design_dependencies", dependencyCheck("running", {
     type: "unobserved", value: {},
   }));
+  // A check whose result Highbay keeps trying to save can't be stopped, and
+  // its notice never says whether its commands ended.
+  const unsavedRetry = "Highbay couldn’t save the check result. It’s trying again.";
+  const unsaved = (reason) => ({ type: "unsaved", value: { reason } });
   for (const { name, adoption, shown, hidden } of [
     { name: "a running dependency check", adoption: stopAdoption("checking_design_dependencies", dependencyCheck("running")),
       shown: [literal(dependencyPurpose), literal(stopHolds("the dependency check", "it")),
@@ -4850,6 +4854,15 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     { name: "a dependency helper from an earlier server", adoption: unobservedDependency,
       shown: [/Started before this Highbay server started/, /This server can’t follow or stop it/],
       hidden: />Stop dependency check<|>Restart dependency check</ },
+    { name: "a dependency check whose result is unsaved",
+      adoption: stopAdoption("checking_design_dependencies", dependencyCheck("running", unsaved("storage"))),
+      shown: [literal(unsavedRetry)],
+      hidden: />Stop dependency check<|>Restart dependency check<|If you stop|Started before|disk that holds|commands (have )?ended/ },
+    { name: "tests whose result is unsaved on a full disk", adoption: stopAdoption("wait_for_baseline", {
+      ...testsCheck({ state: "running" }), running_check: { op_id: stopOp, progress: unsaved("no_space") },
+    }),
+      shown: [literal(`${unsavedRetry} The disk that holds the project is full: free some space.`)],
+      hidden: />Stop tests<|>Restart tests<|If you stop|Started before|commands (have )?ended/ },
     { name: "a stopping dependency check", adoption: stopAdoption("checking_design_dependencies", dependencyCheck("stopping")),
       shown: [/Stopping dependency check/, /Design for requests saved on this commit waits until you restart the dependency check\./],
       hidden: /Stop dependency check<|Restart|Highbay is stopping/ },

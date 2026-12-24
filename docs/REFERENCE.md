@@ -1723,8 +1723,10 @@ outcome replaces that outcome; once the outcome is saved, the stop returns
 
 Anyone but the project owner gets `forbidden` (`403`). An `op_id` of a check
 that finished, is already stopping, or was replaced returns `conflict`
-(`409`). So does a check that `adoption.running_check` marks `unobserved`.
-Discover updates once the earlier check releases its files. The call returns
+(`409`). So does a check that `adoption.running_check` marks `unobserved`:
+Discover updates once the earlier check releases its files. A check marked
+`unsaved` also returns `conflict` (`409`), with "You can't stop this check
+while Highbay retries saving its result." The call returns
 `unavailable` (`503`) during shutdown, and `fault`
 (`500`) when Highbay records the stop but cannot flush it; see
 [`confirm_check_stopped`](#confirm_check_stopped).
@@ -2522,6 +2524,12 @@ what Highbay observed of it in `progress`:
   far. Counts arrive at most every five seconds.
 - `unobserved` when the check started before this server started. This
   server can neither follow nor stop it.
+- `unsaved` when Highbay could not save the check's result and keeps trying
+  until a save succeeds. `reason` is `no_space` when the disk or quota that
+  holds the project is full, so freeing space lets the next try succeed, and
+  `storage` for any other failure. The check can't be stopped meanwhile.
+  Whether its Go commands ended is for the saved result to say once a save
+  succeeds.
 
 Highbay keeps this progress in memory and never saves it. A change in it
 changes the workspace version, so an open

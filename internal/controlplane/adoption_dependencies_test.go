@@ -258,6 +258,16 @@ func TestUnconfirmedDependencyCheckIsSavedOnceStorageRecovers(t *testing.T) {
 			s.restart(t)
 			assert.Equal(t, running, s.load(t), "the check still reads as running")
 			assert.Equal(t, op, s.slot())
+			// The restarted server reports its own save retry, not a check
+			// an earlier server still runs, and refuses Stop for it.
+			shown, err := s.cp.readWorkspaceAdoption(s.user)
+			require.NoError(t, err)
+			if assert.NotNil(t, shown.RunningCheck) {
+				_, unsaved := shown.RunningCheck.Progress.AsUnsaved()
+				assert.True(t, unsaved, "the check reports its unsaved result")
+			}
+			assertRefusalSays(t, s.cp.StopRepositoryCheck(s.user, &genhighbay.StopRepositoryCheckPayload{OpID: op}),
+				"conflict", unsavedCheckMessage)
 
 			// The next pass's save is published but not flushed.
 			restore := failAdoptionFlushes(t, s.cp, everyAdoption)
@@ -273,6 +283,7 @@ func TestUnconfirmedDependencyCheckIsSavedOnceStorageRecovers(t *testing.T) {
 			if assert.NotNil(t, overview.Adoption.UnconfirmedCheck) {
 				assert.Equal(t, op, overview.Adoption.UnconfirmedCheck.OpID)
 			}
+			assert.Nil(t, overview.Adoption.RunningCheck, "the published save ends the retry")
 		})
 	}
 }
