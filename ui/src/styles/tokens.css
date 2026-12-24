@@ -116,6 +116,8 @@
      detail-pane.tsx reads both to decide whether the pane fits. */
   --dp-side-gutter: 24px;
   --dp-overlay-width: 480px;
+  /* The terminal sets this on the readers it covers across CSS layers. */
+  --dp-visibility: visible;
   --workspace-project-width: 760px;
   --workspace-wide-width: 1200px;
   /* The horizontal inset every design tab's content shares (flows,

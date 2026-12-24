@@ -81,10 +81,7 @@ export function CheckLogText({
     if (matchRequest !== undefined && matchRequest !== revealed.current && marker !== null) {
       endRequested.current = false;
       revealed.current = matchRequest;
-      const viewport = pane.getBoundingClientRect();
-      const top = logVisibleTop(viewport, searchBar.current);
-      const mark = marker.getBoundingClientRect();
-      pane.scrollTop += (mark.top + mark.bottom - top - viewport.bottom) / 2;
+      revealLogMatch(marker, pane, searchBar.current);
     } else {
       const previous = reading.current;
       if (previous?.place != null && previous.size !== size) {
@@ -194,6 +191,23 @@ export function CheckLogText({
 // The whole log uses the pane's scroll. A test log shares the pane with source.
 function logScrollport(log: HTMLDivElement, scrollWithinLog: boolean) {
   return scrollWithinLog ? log : log.closest<HTMLElement>(".dp-body");
+}
+
+// A Find hit can be inside the named test's log but still be clipped by the
+// detail pane that holds both the log and its source.
+function revealLogMatch(marker: HTMLElement, pane: HTMLElement, search: HTMLDivElement | null) {
+  const viewport = pane.getBoundingClientRect();
+  const top = logVisibleTop(viewport, search);
+  const mark = marker.getBoundingClientRect();
+  pane.scrollTop += (mark.top + mark.bottom - top - viewport.bottom) / 2;
+
+  const body = pane.closest<HTMLElement>(".dp-body");
+  if (body === null || body === pane) return;
+  const bodyBounds = body.getBoundingClientRect();
+  const visibleTop = logVisibleTop(bodyBounds, search);
+  const hit = marker.getBoundingClientRect();
+  if (hit.top < visibleTop) body.scrollTop += hit.top - visibleTop;
+  else if (hit.bottom > bodyBounds.bottom) body.scrollTop += hit.bottom - bodyBounds.bottom;
 }
 
 // readLogPlace samples one rendered text fragment. The search bar can cover

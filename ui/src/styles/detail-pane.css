@@ -194,13 +194,13 @@
    layout, so nothing moves when the sheet closes or the window widens,
    but leaves the Tab order and the accessibility tree. The top bar, the
    request stepper above the sheet and the docks below it stay in use;
-   the sheet shows through a host it is rendered in. */
+   the sheet shows through its host unless a terminal covers it. */
 #highbay-workspace-view:has(.dp[data-place="sheet"]) > :is(main, .project-header-band, .recovery-banner) {
   visibility: hidden;
 }
 
 #highbay-workspace-view .dp[data-place="sheet"] {
-  visibility: visible;
+  visibility: var(--dp-visibility);
 }
 
 @media (max-width: 600px) {
@@ -209,7 +209,7 @@
   }
 
   #highbay-workspace-view .dp {
-    visibility: visible;
+    visibility: var(--dp-visibility);
   }
 }
 

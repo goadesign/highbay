@@ -4873,6 +4873,34 @@ async function chooseLogOption(tab, label) {
   await evaluate(tab, `(${option}).click(), true`);
 }
 
+// Find in a named test can reveal a hit clipped by the outer evidence pane.
+async function checkNamedTestFind(tab) {
+  const reader = `document.querySelector('[data-baseline-output] .dp-body')`;
+  await setViewport(tab, 390, 340, true);
+  await chooseLogOption(tab, "Find in loaded output");
+  const clipped = await until(tab, `(() => {
+    const pane = ${reader};
+    const search = pane.querySelector('input[type=search]');
+    const output = pane.querySelector('.check-output-text').getBoundingClientRect();
+    const frame = pane.getBoundingClientRect();
+    return document.activeElement === search && search.getBoundingClientRect().bottom < frame.bottom &&
+      output.bottom > frame.bottom;
+  })()`);
+  if (clipped.timed_out) throw new Error("The narrow pane did not clip the named test output below Find.");
+  await tab.dt.send("Input.insertText", { text: "example.com/orders/internal/calc" }, tab.sessionId);
+  const revealed = await until(tab, `(() => {
+    const pane = ${reader};
+    const hit = pane.querySelector('mark')?.getBoundingClientRect();
+    const search = pane.querySelector('.check-output-search');
+    const bounds = pane.getBoundingClientRect();
+    return hit && hit.top >= Math.max(bounds.top, search.getBoundingClientRect().bottom) - 1 &&
+      hit.bottom <= bounds.bottom + 1 && document.activeElement === search.querySelector('input');
+  })()`);
+  if (revealed.timed_out) throw new Error("Find left the named test match outside the evidence pane.");
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  await setViewport(tab, 1440, 900);
+}
+
 // Interrupt the continuation only. Navigation must abort the held read,
 // and retry after a server failure must continue from the retained cursor.
 async function interruptBaselineLogRead(tab) {
@@ -6893,14 +6921,17 @@ async function checkRepositoryFindingInDiscover(tab, input) {
   const restoredList = await until(tab, `${fileButton} && document.querySelectorAll('.dp .file-review-row').length === 7`);
   if (restoredList.timed_out) throw new Error("clearing search did not restore the full first page");
   await evaluate(tab, `${fileButton}.focus(), ${fileButton}.click(), true`);
+  const workspaceSource = "go 1.27\n\nuse .\n" +
+    "// Workspace notes explain which local modules developers use and why this committed workspace is checked.\n".repeat(60);
   const opened = await until(tab, `(() => {
     const code = document.querySelector('.source-code[aria-label="go.work"]');
     const commit = document.querySelector('.adoption-blockers .adoption-meta span code')?.textContent;
-    return code?.textContent === 'go 1.27\\n\\nuse .\\n' && commit !== undefined &&
+    return code?.textContent === ${JSON.stringify(workspaceSource)} && commit !== undefined &&
       document.querySelector('.dp-body > .adoption-baseline-copy')?.textContent === 'Commit ' + commit;
   })()`);
   if (opened.timed_out) throw new Error("the finding did not open exact committed go.work beside the blocked request");
   await captureBriefScreens(tab, input.capture_directory, "adoption-committed-workspace-file");
+  await checkFindingSourceResize(tab);
   await evaluate(tab, 'document.querySelector(\'.dp button[aria-label="Back to affected paths"]\').click(), true');
   const returned = await until(tab, `document.activeElement === ${fileButton} && !document.querySelector('.source-code')`);
   if (returned.timed_out) throw new Error("Back did not return to the selected finding row");
@@ -6969,6 +7000,49 @@ async function checkRepositoryFindingInDiscover(tab, input) {
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
 }
 
+// When the committed file moves from dock to sheet, retain its visible text.
+async function checkFindingSourceResize(tab) {
+  const code = `document.querySelector('.source-code[aria-label="go.work"]')`;
+  const setup = `const source = ${code}; const pane = source.closest('.dp-body');`;
+  await setViewport(tab, 824, 844);
+  if ((await until(tab, `(${code})?.closest('.dp').dataset.place === 'side'`)).timed_out) {
+    throw new Error("The committed workspace source did not open beside Discover.");
+  }
+  await evaluate(tab, `(() => {
+    ${setup}
+    const line = source.querySelector('[data-line="30"]').getBoundingClientRect();
+    pane.scrollTop += line.top - pane.getBoundingClientRect().top;
+    return true;
+  })()`);
+  const saved = await until(tab, `(() => {
+    ${setup}
+    const frame = pane.getBoundingClientRect();
+    const caret = document.caretPositionFromPoint(frame.left + pane.clientWidth / 2, frame.top + 5);
+    if (!(caret?.offsetNode instanceof Text) || !source.contains(caret.offsetNode) || !caret.offsetNode.length) return false;
+    const line = document.createRange();
+    const offset = Math.min(caret.offset, caret.offsetNode.length - 1);
+    line.setStart(caret.offsetNode, offset);
+    line.setEnd(caret.offsetNode, offset + 1);
+    window.__findingSourcePlace = { line, inset: line.getBoundingClientRect().top - frame.top };
+    return pane.scrollTop > 0;
+  })()`);
+  if (saved.timed_out) throw new Error("The committed file did not have visible scrolled source text.");
+  try {
+    for (const [width, place] of [[823, "sheet"], [824, "side"]]) {
+      await setViewport(tab, width, 844);
+      const retained = await until(tab, `(() => {
+        ${setup}
+        const { line, inset } = window.__findingSourcePlace;
+        return pane.closest('.dp').dataset.place === ${JSON.stringify(place)} && source.contains(line.startContainer) &&
+          Math.abs(line.getBoundingClientRect().top - pane.getBoundingClientRect().top - inset) <= 1;
+      })()`);
+      if (retained.timed_out) throw new Error(`The committed file lost its visible source going to the ${place}.`);
+    }
+  } finally {
+    await evaluate(tab, "delete window.__findingSourcePlace, true");
+  }
+}
+
 // checkAgentsEscapeKeepsRepairFile reads the same checked source while Agents
 // shares the desktop side slot or sits beneath the laptop's reader. Escape in
 // Agents must leave the saved file mounted at the same scroll position.
@@ -7019,6 +7093,83 @@ async function checkAgentsEscapeKeepsRepairFile(tab) {
   }
   // The caller resumes reading and closing this file after the dock check.
   await evaluate(tab, "document.querySelector('.dp h2').focus({ preventScroll: true }), true");
+}
+
+// The phone terminal covers a nested evidence reader without discarding it.
+async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
+  const capture = async (name) => {
+    if (!captureDirectory) return;
+    fs.mkdirSync(captureDirectory, { recursive: true });
+    for (const theme of ["dark", "light"]) {
+      await tab.dt.send("Emulation.setEmulatedMedia", {
+        features: [{ name: "prefers-color-scheme", value: theme }],
+      }, tab.sessionId);
+      await captureScreenshot(tab, path.join(captureDirectory, `${name}-${theme}.png`));
+    }
+  };
+  const reader = `document.querySelector('[data-baseline-output] .dp')`;
+  const source = `(${reader})?.querySelector('pre.source-code')`;
+  const results = `Array.from(document.querySelectorAll('.repair-card button'))
+    .find((button) => button.textContent.trim() === 'View test results')`;
+  await setViewport(tab, 1280, 820);
+  await activateLogControl(tab, results);
+  await showBaselineLog(tab, "TestTotal", "example.com/orders/internal/calc");
+  const fullFile = `(${reader})?.querySelector('button[aria-label^="Show full checked file"]')`;
+  if ((await until(tab, `Boolean(${fullFile})`)).timed_out) {
+    throw new Error("The starting test did not show the checked source excerpt.");
+  }
+  await activateLogControl(tab, fullFile);
+  const openFile = await until(tab, `(() => {
+    const source = ${source};
+    if (!source?.textContent.includes('{60, 7, 67},') || source.scrollHeight <= source.clientHeight) return false;
+    source.scrollTop = Math.min(90, source.scrollHeight - source.clientHeight);
+    window.__coveredStartingFile = { reader: ${reader}, source, text: source.textContent, top: source.scrollTop };
+    return source.scrollTop > 0;
+  })()`);
+  if (openFile.timed_out) throw new Error("The checked file did not open at a readable scroll position.");
+
+  const agents = `document.querySelector('#highbay-agents-toggle')`;
+  if ((await until(tab, `Boolean((${agents})?.checkVisibility())`)).timed_out) {
+    throw new Error("The Agents control did not appear beside the checked source.");
+  }
+  await activateLogControl(tab, agents);
+  const terminalAction = `Array.from(document.querySelectorAll('#highbay-agents [data-activity-role] button'))
+    .find((button) => button.textContent.trim() === 'Open terminal' &&
+      button.closest('[data-activity-role]').textContent.includes('Test repair'))`;
+  if ((await until(tab, `Boolean(${terminalAction})`)).timed_out) throw new Error("Activity did not offer the repair terminal.");
+  await activateLogControl(tab, terminalAction);
+  const liveTerminal = `document.querySelector('#highbay-agents[data-terminal][data-state="open"] .xterm-helper-textarea')`;
+  if ((await until(tab, `Boolean(${liveTerminal}) && (${reader})?.checkVisibility({ visibilityProperty: true })`)).timed_out) {
+    throw new Error("The terminal did not open below the checked source on desktop.");
+  }
+
+  await setViewport(tab, 390, 844, true);
+  if ((await until(tab, `Boolean(${liveTerminal}) && document.querySelector('#highbay-agents').offsetHeight >= innerHeight * 0.95`)).timed_out) {
+    throw new Error("The open terminal did not fill the phone viewport.");
+  }
+  await capture("repair-terminal-cover-390x844");
+  if (await evaluate(tab, `(${reader})?.checkVisibility({ visibilityProperty: true })`)) {
+    throw new Error("The full-screen phone terminal left the nested checked source visible.");
+  }
+  await checkExpandedTerminalKeyboard(tab, { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, modifiers: 10 });
+
+  await activateLogControl(tab, `document.querySelector('#highbay-terminal-back')`);
+  if ((await until(tab, `!(${liveTerminal}) && (${reader})?.checkVisibility({ visibilityProperty: true })`)).timed_out) {
+    throw new Error("Leaving the terminal did not reveal the same reader on the phone.");
+  }
+  await setViewport(tab, 1280, 820);
+  await activateLogControl(tab, `document.querySelector('#highbay-dock-close')`);
+  const returned = await until(tab, `(() => {
+    const saved = window.__coveredStartingFile;
+    return document.querySelector('#highbay-agents[data-state="open"]') === null &&
+      saved.reader === (${reader}) && saved.source === (${source}) &&
+      saved.source.textContent === saved.text && Math.abs(saved.source.scrollTop - saved.top) < 1;
+  })()`);
+  if (returned.timed_out) throw new Error("Returning from the phone terminal lost the checked source or its reading position.");
+  await capture("repair-terminal-return-1280x820");
+  await evaluate(tab, "delete window.__coveredStartingFile, true");
+  await activateLogControl(tab, `(${reader}).querySelector('.dp-close')`);
+  await setViewport(tab, 1440, 900);
 }
 
 // runTestRepairScenario drives Discover from a failed baseline through starting
@@ -7077,6 +7228,7 @@ async function runTestRepairScenario(dt, input, facts) {
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
   await checkRepairActivity(tab, input.capture_directory);
+  await checkPhoneTerminalOverSavedSource(tab, input.capture_directory);
   const strategiesVisible = await evaluate(tab,
     "Boolean(document.querySelector('main [data-brief-form] .discover-migration-timing input[type=checkbox]'))");
   if (!strategiesVisible) throw new Error("Saving during repair hid the request's strategy choice");
@@ -7330,6 +7482,7 @@ async function runTestRepairScenario(dt, input, facts) {
     const detail = await evaluate(tab, `document.querySelector('[data-baseline-output]')?.innerText.slice(0, 400)`);
     throw new Error("The repair did not reopen its starting check and saved log: " + detail);
   }
+  await checkNamedTestFind(tab);
   if (input.capture_directory) await captureBaselineReaderAt601(tab, input.capture_directory, "starting-reader-request", startingSource);
   await checkStartingTestSource(tab, input, {
     test: "TestTotal", pkg: "example.com/orders/internal/calc",

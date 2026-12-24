@@ -73,7 +73,9 @@
    when the terminal restores. The rule names what it covers, so the top
    bar, dialogs, live announcements and surfaces that float above the
    terminal (an agent's arrival notice, the quick message) stay. */
-#highbay-workspace-view:has(> .ui-dock[data-expanded="true"][data-state="open"]) > :is(.change-header, .project-header-band, main, .dp) {
+#highbay-workspace-view:has(> .ui-dock[data-expanded="true"][data-state="open"]) > :is(.change-header, .project-header-band, main),
+#highbay-workspace-view:has(> .ui-dock[data-expanded="true"][data-state="open"]) .dp {
+  --dp-visibility: hidden;
   visibility: hidden;
 }
 
@@ -359,7 +361,8 @@
 }
 
 @media (max-width: 600px) {
-  #highbay-workspace-view:has(> .ui-dock[data-state="open"][data-terminal]:not([hidden])) > :not(.ui-dock, dialog) {
+  #highbay-workspace-view:has(> .ui-dock[data-state="open"][data-terminal]:not([hidden])) > :not(.ui-dock, dialog, [role="dialog"]) {
+    --dp-visibility: hidden;
     visibility: hidden;
   }
 

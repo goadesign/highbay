@@ -699,6 +699,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --dp-side-width: 480px;
     --dp-side-gutter: 24px;
     --dp-overlay-width: 480px;
+    --dp-visibility: visible;
     --workspace-project-width: 760px;
     --workspace-wide-width: 1200px;
     --design-tab-inset: clamp(16px, 3cqi, 40px);
@@ -2075,7 +2076,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .ui-dock[data-expanded=true] .ui-dock-grip {
     visibility: hidden;
   }
-  #highbay-workspace-view:has(> .ui-dock[data-expanded=true][data-state=open]) > :is(.change-header, .project-header-band, main, .dp) {
+  #highbay-workspace-view:has(> .ui-dock[data-expanded=true][data-state=open]) > :is(.change-header, .project-header-band, main),
+  #highbay-workspace-view:has(> .ui-dock[data-expanded=true][data-state=open]) .dp {
+    --dp-visibility: hidden;
     visibility: hidden;
   }
   .ui-dock[data-state=closing] {
@@ -2338,7 +2341,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
   }
   @media (max-width: 600px) {
-    #highbay-workspace-view:has(> .ui-dock[data-state=open][data-terminal]:not([hidden])) > :not(.ui-dock, dialog) {
+    #highbay-workspace-view:has(> .ui-dock[data-state=open][data-terminal]:not([hidden])) > :not(.ui-dock, dialog, [role=dialog]) {
+      --dp-visibility: hidden;
       visibility: hidden;
     }
     .ui-dock {
@@ -6720,14 +6724,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     visibility: hidden;
   }
   #highbay-workspace-view .dp[data-place=sheet] {
-    visibility: visible;
+    visibility: var(--dp-visibility);
   }
   @media (max-width: 600px) {
     #highbay-workspace-view:has(.dp) > :is(main, .project-header-band, .recovery-banner, .change-header) {
       visibility: hidden;
     }
     #highbay-workspace-view .dp {
-      visibility: visible;
+      visibility: var(--dp-visibility);
     }
   }
   @media (width > 600px) {
@@ -94899,11 +94903,9 @@ if (log === null || size4.width === 0) return;
 let pane = logScrollport(log, scrollWithinLog);
 if (pane === null) return;
 let marker = highlight.current;
-if (matchRequest !== void 0 && matchRequest !== revealed.current && marker !== null) {
-endRequested.current = !1, revealed.current = matchRequest;
-let viewport = pane.getBoundingClientRect(), top = logVisibleTop(viewport, searchBar.current), mark = marker.getBoundingClientRect();
-pane.scrollTop += (mark.top + mark.bottom - top - viewport.bottom) / 2;
-} else {
+if (matchRequest !== void 0 && matchRequest !== revealed.current && marker !== null)
+endRequested.current = !1, revealed.current = matchRequest, revealLogMatch(marker, pane, searchBar.current);
+else {
 let previous = reading.current;
 previous?.place != null && previous.size !== size4 && restoreLogPlace(previous.place, pane, searchBar.current);
 }
@@ -94987,6 +94989,14 @@ index2
 }
 function logScrollport(log, scrollWithinLog) {
 return scrollWithinLog ? log : log.closest(".dp-body");
+}
+function revealLogMatch(marker, pane, search) {
+let viewport = pane.getBoundingClientRect(), top = logVisibleTop(viewport, search), mark = marker.getBoundingClientRect();
+pane.scrollTop += (mark.top + mark.bottom - top - viewport.bottom) / 2;
+let body = pane.closest(".dp-body");
+if (body === null || body === pane) return;
+let bodyBounds = body.getBoundingClientRect(), visibleTop = logVisibleTop(bodyBounds, search), hit = marker.getBoundingClientRect();
+hit.top < visibleTop ? body.scrollTop += hit.top - visibleTop : hit.bottom > bodyBounds.bottom && (body.scrollTop += hit.bottom - bodyBounds.bottom);
 }
 function readLogPlace(log, pane, search, match) {
 if (pane.scrollTop <= 0) return null;
@@ -129958,6 +129968,7 @@ title: file2 === void 0 ? selection.kind === "finding" ? selection.title : "Affe
 returnTo: file2 === void 0 || direct ? "Discover" : selection.kind === "finding" ? "affected paths" : "affected files",
 returnFocusTo: selection.opener,
 bodyRef: body,
+sourcePositionKey: file2,
 onClose,
 back: file2 === void 0 || direct ? void 0 : { ref: back, onClick: () => setFile(void 0) },
 children: [
@@ -132705,7 +132716,8 @@ failure: agentsState.modelActionFailure
 }, referenceSnapshot = address.kind === "project-design" ? mergedDesign ?? void 0 : selected?.earlierDesign ?? selected?.design?.snapshot, newerProposal = selected?.newerProposal, proposalStatusKey = address.kind === "change" ? JSON.stringify([session.draft_scope, address.id, address.proposal?.revision, address.proposal?.saved]) : session.draft_scope, canSendInspectionQuestion = !disabled && newerProposal === void 0 && !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "", evidence = adoption.state.evidence, finder = evidence !== null && "finder" in evidence ? evidence.finder : void 0, reviewed = finder === void 0 ? void 0 : adoption.currentReviewFiles(finder), backToFiles = finder === void 0 ? void 0 : () => adoption.backToReviewFiles(finder), cleanupBack = (0, import_react64.useRef)(null), cleanupHeading = (0, import_react64.useRef)(null), recoverCleanupFocus = useFocusOnRemoval(cleanupHeading), openFullDiff = finder === void 0 || reviewed === void 0 || !adoption.canOpenCandidateDiff(finder.kind, finder.id, finder.commit) ? void 0 : (opener) => {
 finder.kind === "repair" ? adoption.openRepairDiff(finder.id, opener) : adoption.openCleanupDiff(finder.id, opener);
 }, update = workspace.test_repair?.reason.type === "dependency_floor", filePane;
-return evidence?.kind === "repair_file" ? filePane = /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
+if (evidence?.kind === "repair_file")
+filePane = /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
 RepairFilePane,
 {
 file: evidence.file,
@@ -132721,7 +132733,10 @@ onBackToComparison: adoption.showRepairComparison,
 onOpenSavedDiff: adoption.canOpenCandidateDiff("repair", evidence.file.selected.repair_id, evidence.file.selected.candidate_commit) ? (opener) => adoption.openRepairDiff(evidence.file.selected.repair_id, opener) : void 0
 },
 JSON.stringify(evidence.file.selected)
-) : evidence?.kind === "cleanup_source" && (filePane = /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
+);
+else if (evidence?.kind === "cleanup_source") {
+let fileKey = JSON.stringify(evidence.selected);
+filePane = /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
 DetailPane,
 {
 place: "side",
@@ -132729,6 +132744,7 @@ title: displayFilePath(evidence.selected.path),
 returnTo: finder === void 0 ? "cleanup review" : "files",
 onClose: backToFiles ?? adoption.closeEvidence,
 headingRef: cleanupHeading,
+sourcePositionKey: fileKey,
 back: backToFiles === void 0 ? void 0 : { onClick: backToFiles, ref: cleanupBack },
 children: /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
 CheckedFileSourceContent,
@@ -132746,8 +132762,10 @@ onOpenSavedDiff: adoption.canOpenCandidateDiff("cleanup", evidence.selected.clea
 }
 )
 },
-JSON.stringify(evidence.selected)
-)), /* @__PURE__ */ (0, import_jsx_runtime90.jsxs)(import_jsx_runtime90.Fragment, { children: [
+fileKey
+);
+}
+return /* @__PURE__ */ (0, import_jsx_runtime90.jsxs)(import_jsx_runtime90.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime90.jsx)("span", { id: "proposal-update-status", className: "highbay-visually-hidden", role: "status" }, proposalStatusKey),
 proposalArrival === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
 ProposalArrivalFocus,
