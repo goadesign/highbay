@@ -260,22 +260,27 @@ export interface StoredProposalAnswer extends QuestionDraft {
 // SubmittedAnswerDraft identifies the value before the person acted on it.
 export type SubmittedAnswerDraft = Pick<ProposalAnswerDraft, "key" | "stored">;
 
-// saveProposalAnswer saves an edit to the proposal on screen. Moving an
-// earlier draft requires a free destination and a successful write. Clearing
-// the borrowed words removes only the exact earlier value the person saw.
+// saveProposalAnswer updates the draft the person saw. If another tab has
+// saved a different value, the new words stay in this editor. Moving an
+// earlier draft requires a free destination and a successful write.
 export function saveProposalAnswer(
-  key: string, answer: QuestionDraft & Pick<StoredProposalAnswer, "attempt" | "previous" | "conflict">,
+  { key, stored: shown }: SubmittedAnswerDraft,
+  answer: QuestionDraft & Pick<StoredProposalAnswer, "attempt" | "previous" | "conflict">,
   question?: string, earlier?: SubmittedAnswerDraft,
 ): StoredProposalAnswer {
   const { choice, words, attempt, previous, conflict } = answer;
   const draft = { choice, words, question, attempt, previous, conflict };
   if (words === "" && attempt === undefined) {
-    if (earlier === undefined) saveStoredValue(key, null);
+    if (earlier === undefined) clearProposalAnswer({ key, stored: shown });
     else clearProposalAnswer(earlier);
     return draft;
   }
+  const current = storedValue(key);
+  if (current !== (shown ?? null) || (earlier !== undefined && current !== null)) {
+    return { ...draft, earlier };
+  }
   const stored = JSON.stringify(draft);
-  if ((earlier !== undefined && storedValue(key) !== null) || !saveStoredValue(key, stored)) {
+  if (!saveStoredValue(key, stored)) {
     return { ...draft, earlier };
   }
   if (earlier !== undefined) clearProposalAnswer(earlier);
@@ -400,7 +405,7 @@ export function readProposalAnswer(key: string | null): StoredProposalAnswer {
       // An incomplete browser draft cannot supply an answer.
     }
   }
-  return { choice: "", words: "" };
+  return { choice: "", words: "", stored: stored ?? undefined };
 }
 
 // verdictAt selects the exact waiting run and agreement without displacing a newer proposal.

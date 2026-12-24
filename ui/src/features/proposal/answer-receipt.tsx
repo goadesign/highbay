@@ -321,7 +321,7 @@ export function AnswerReceipt({
     const { update_id: updateID, decision_key: key, current_answer: previous } = draft.conflict;
     const storage = proposalDecisionStorageKey(draftScope, changeID, draft.revision, key, updateID);
     const attempt: DecisionSubmission = draft.attempt ?? { decision_key: key, answer: { type: "custom_answer", value: draft.words } };
-    const next = saveProposalAnswer(storage, {
+    const next = saveProposalAnswer({ key: storage, stored: storage === draft.storage ? draft.stored : undefined }, {
       words: draft.words, choice: "", attempt, previous, conflict: draft.conflict,
     }, draft.choice.question, storage === draft.storage ? undefined : { key: draft.storage, stored: draft.stored });
     if (next.stored === undefined) {
@@ -441,7 +441,7 @@ export function AnswerReceipt({
             : <Textarea aria-label="Unsent answer" value={draft.words} rows={3} readOnly={draft.revision === undefined || draft.sending}
             onChange={(event) => {
               const words = event.currentTarget.value;
-              const saved = saveProposalAnswer(draft.storage, { choice: "", words });
+              const saved = saveProposalAnswer({ key: draft.storage, stored: draft.stored }, { choice: "", words }, draft.choice.question);
               setDraft({ ...draft, words, attempt: undefined, stored: saved.stored });
             }} />}
           {draft.conflict === undefined ? null : <AnswerConflictNotice title="This question was already answered" current={draft.conflict.current_answer} />}

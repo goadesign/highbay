@@ -420,12 +420,13 @@ export function ProposalView({
       ? { scope: editScope } : current);
     setPreview(undefined);
   }
-  function draftChoice(key: string, nextDraft: QuestionDraft & Pick<StoredProposalAnswer, "attempt" | "previous" | "conflict">,
+  function draftChoice(key: string, shown: StoredProposalAnswer,
+    nextDraft: QuestionDraft & Pick<StoredProposalAnswer, "attempt" | "previous" | "conflict">,
     updateID?: string, earlier?: SubmittedAnswerDraft,
   ): StoredProposalAnswer {
     const storage = answerStorage(key, updateID);
-    const question = questions.find((item) => item.key === key)?.text ?? loadDraft(storage).question;
-    const saved = saveProposalAnswer(storage, nextDraft, question, earlier);
+    const question = questions.find((item) => item.key === key)?.text ?? shown.question;
+    const saved = saveProposalAnswer({ key: storage, stored: shown.stored }, nextDraft, question, earlier);
     setInlineDrafts((previous) => ({ ...previous, [storage]: saved }));
     return saved;
   }
@@ -442,16 +443,16 @@ export function ProposalView({
   async function sendAnswer(question: ProposalQuestionItem, answer: DecisionSubmission["answer"]) {
     const attempt = { decision_key: question.key, answer };
     if (editingAnswer === question.key) {
-      draftChoice(question.key, { ...activeDraft, attempt, previous: openEdit?.previous }, editingUpdate);
+      draftChoice(question.key, exactDraft, { ...activeDraft, attempt, previous: openEdit?.previous }, editingUpdate);
       return;
     }
     const key = answerStorage(question.key);
-    const saved = draftChoice(question.key, { ...activeDraft, attempt }, undefined, carriedDraft ?? exactDraft.earlier);
+    const saved = draftChoice(question.key, exactDraft, { ...activeDraft, attempt }, undefined, carriedDraft ?? exactDraft.earlier);
     const result = await onAnswer(question, answer, nextUnansweredDecisionKey(unanswered, question.key),
       saved.earlier ?? { key, stored: saved.stored });
     if (result?.ok) forgetDraft(key, saved);
     else if (result !== undefined && !result.ok && isAnswerChangeConflict(result.body)) {
-      draftChoice(question.key, { ...saved, conflict: result.body });
+      draftChoice(question.key, saved, { ...saved, conflict: result.body });
     }
   }
   const savedChoice = editingAnswer === undefined ? undefined : receiptChoices.get(editingAnswer);
@@ -481,7 +482,7 @@ export function ProposalView({
 
   function keepSavedAnswer() {
     if (activeQuestionKey !== undefined && draftConflict !== undefined) {
-      draftChoice(activeQuestionKey, { ...activeDraft, conflict: undefined }, editingUpdate);
+      draftChoice(activeQuestionKey, exactDraft, { ...activeDraft, conflict: undefined }, editingUpdate);
     }
     finishEdit();
   }
@@ -492,7 +493,7 @@ export function ProposalView({
     const submittedFrom = document.activeElement?.closest(".answer-receipt-editor") != null ? document.activeElement : null;
     if (openEdit !== undefined) setAnswerEdit(openEdit);
     const key = answerStorage(editingAnswer, editingUpdate);
-    const saved = draftChoice(editingAnswer, { ...activeDraft, attempt: attempted, previous: against }, editingUpdate);
+    const saved = draftChoice(editingAnswer, exactDraft, { ...activeDraft, attempt: attempted, previous: against }, editingUpdate);
     const submitted = { key, stored: saved.stored };
     const result = editingUpdate === undefined || laterAnswer !== undefined
       ? await onAnswer(activeQuestion, attempted.answer, undefined, submitted)
@@ -503,7 +504,7 @@ export function ProposalView({
     } else if (result !== undefined && !result.ok) {
       if (isAnswerChangeConflict(result.body)) {
         queueAnswerFocus("comparison", submittedFrom);
-        draftChoice(editingAnswer, { ...saved, conflict: result.body }, editingUpdate);
+        draftChoice(editingAnswer, saved, { ...saved, conflict: result.body }, editingUpdate);
         setAnswerEdit((current) => current?.scope !== editScope || current.key !== editingAnswer ? current
           : { ...current, error: undefined, later: undefined });
       } else {
@@ -519,7 +520,7 @@ export function ProposalView({
     const nextReceipt: AnswerReceiptAddress = { kind: "update", updateID };
     const source = { key: answerStorage(key, editingUpdate), stored: activeDraft.stored };
     const destination = answerStorage(key, updateID);
-    const moved = saveProposalAnswer(destination, { ...activeDraft, previous: conflict.current_answer, conflict }, activeQuestion?.text, source);
+    const moved = saveProposalAnswer({ key: destination }, { ...activeDraft, previous: conflict.current_answer, conflict }, activeQuestion?.text, source);
     if (moved.stored === undefined) { setBlockedAnswerMove(destination); return; }
     setBlockedAnswerMove(undefined);
     forgetDraft(source.key, activeDraft);
@@ -555,12 +556,12 @@ export function ProposalView({
       onDraft={(nextDraft) => {
         const earlier = carriedDraft ?? exactDraft.earlier;
         if (editingAnswer !== undefined) {
-          draftChoice(activeQuestionKey, { ...activeDraft, ...nextDraft, attempt: undefined, previous }, editingUpdate, earlier);
+          draftChoice(activeQuestionKey, exactDraft, { ...activeDraft, ...nextDraft, attempt: undefined, previous }, editingUpdate, earlier);
         } else if (decisionKey === activeQuestionKey && activeQuestion !== undefined) {
           forgetDraft(answerStorage(activeQuestionKey), activeDraft);
           onDraft(nextDraft, activeQuestion.text, earlier);
         } else {
-          draftChoice(activeQuestionKey, nextDraft, editingUpdate, earlier);
+          draftChoice(activeQuestionKey, exactDraft, nextDraft, editingUpdate, earlier);
         }
       }} onAnswer={(question, answer) => void sendAnswer(question, answer)} onNavigate={onNavigate}
       onSkip={decisionKey === undefined || editingAnswer !== undefined ? undefined : skipQuestion}

@@ -660,13 +660,24 @@ const answer = await until(() => page.$$(".ui-question-pick").find(button => but
   "the kept question could not be answered");
 page.type(page.$(".ui-question-card textarea"), "Use the original payment method.");
 const key = Object.keys(page.win.localStorage).find(key => key.includes(".proposal-answer:"));
-const sibling = JSON.stringify({ choice: "custom", words: "Ask the customer to choose." });
+const siblingWords = "Ask the customer to choose.";
+const sibling = JSON.stringify({ choice: "custom", words: siblingWords });
 page.win.localStorage.setItem(key, sibling);
 answer.click();
 await until(() => page.text(".decision-stepper h2") === input.second && page.text(".workspace-count") === "2",
   "saving the answer did not clear the deferral and restore the remaining question to Needs you");
 expect(page.$(".proposal-deferred") === null, "the proposal stayed kept after recording an answer");
 expect(key && page.win.localStorage.getItem(key) === sibling, "answering the question erased a sibling tab's different draft");
+const reopened = await openPage(origin, { search: proposal, storage: page.win.localStorage });
+await until(() => reopened.text(".decision-stepper h2") === input.first &&
+  reopened.$(".ui-question-card textarea")?.value === siblingWords,
+  "reopening the other tab did not show its unsent words with the original question");
+expect(reopened.text(".ui-question-current").includes("Original payment"),
+  "the unsent draft displaced the answer saved by the first tab");
+expect(reopened.win.localStorage.getItem(key) === sibling, "reopening changed the sibling tab's unsent draft");
+expect(reopened.sent("POST", "/changes/" + input.change + "/decisions/answers").length === 0 &&
+  reopened.sent("POST", "/team/messages").length === 0, "reopening sent the sibling draft");
+reopened.close();
 page.close();
 `)
 }

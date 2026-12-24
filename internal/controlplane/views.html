@@ -121083,12 +121083,15 @@ return address.kind !== "change" || address.proposal?.decision === void 0 ? null
 function readProposalRevisionDrafts(draftScope, changeID, revision, updateID) {
 return revision === void 0 ? [] : readProposalDrafts(draftScope, changeID, revision).filter((draft) => draft.updateID === void 0 || draft.updateID === updateID);
 }
-function saveProposalAnswer(key, answer, question, earlier) {
+function saveProposalAnswer({ key, stored: shown2 }, answer, question, earlier) {
 let { choice, words, attempt, previous, conflict } = answer, draft = { choice, words, question, attempt, previous, conflict };
 if (words === "" && attempt === void 0)
-return earlier === void 0 ? saveStoredValue(key, null) : clearProposalAnswer(earlier), draft;
+return clearProposalAnswer(earlier === void 0 ? { key, stored: shown2 } : earlier), draft;
+let current = storedValue(key);
+if (current !== (shown2 ?? null) || earlier !== void 0 && current !== null)
+return { ...draft, earlier };
 let stored = JSON.stringify(draft);
-return earlier !== void 0 && storedValue(key) !== null || !saveStoredValue(key, stored) ? { ...draft, earlier } : (earlier !== void 0 && clearProposalAnswer(earlier), { ...draft, stored });
+return saveStoredValue(key, stored) ? (earlier !== void 0 && clearProposalAnswer(earlier), { ...draft, stored }) : { ...draft, earlier };
 }
 function hasProposalAnswerDraft(draft) {
 return draft.choice !== "" || draft.words !== "" || draft.attempt !== void 0;
@@ -121166,7 +121169,7 @@ stored
 };
 } catch {
 }
-return { choice: "", words: "" };
+return { choice: "", words: "", stored: stored ?? void 0 };
 }
 function verdictAt(address, card, waiting) {
 if (address.kind === "change" && (address.proposal !== void 0 || card.proposed_revision !== void 0) || address.kind !== "change" && address.kind !== "verdict") return;
@@ -139649,7 +139652,7 @@ setDraft((value) => value === sending ? { ...value, sending: !1, error: result?.
 function reviewDraftConflict() {
 if (draft?.conflict === void 0 || draft.revision === void 0) return;
 let { update_id: updateID, decision_key: key, current_answer: previous } = draft.conflict, storage = proposalDecisionStorageKey(draftScope, changeID, draft.revision, key, updateID), attempt = draft.attempt ?? { decision_key: key, answer: { type: "custom_answer", value: draft.words } };
-if (saveProposalAnswer(storage, {
+if (saveProposalAnswer({ key: storage, stored: storage === draft.storage ? draft.stored : void 0 }, {
 words: draft.words,
 choice: "",
 attempt,
@@ -139781,7 +139784,7 @@ value: draft.words,
 rows: 3,
 readOnly: draft.revision === void 0 || draft.sending,
 onChange: (event) => {
-let words = event.currentTarget.value, saved = saveProposalAnswer(draft.storage, { choice: "", words });
+let words = event.currentTarget.value, saved = saveProposalAnswer({ key: draft.storage, stored: draft.stored }, { choice: "", words }, draft.choice.question);
 setDraft({ ...draft, words, attempt: void 0, stored: saved.stored });
 }
 }
@@ -139991,8 +139994,8 @@ activeQuestionKey !== void 0 && (previewOption === option ? closePreview() : (pr
 function finishEdit(submittedFrom = null) {
 queueAnswerFocus("row", submittedFrom), setAnswerEdit((current) => current === void 0 || current.scope === editScope && current.key === editingAnswer ? { scope: editScope } : current), setPreview(void 0);
 }
-function draftChoice(key, nextDraft, updateID, earlier2) {
-let storage = answerStorage(key, updateID), question = questions.find((item) => item.key === key)?.text ?? loadDraft(storage).question, saved = saveProposalAnswer(storage, nextDraft, question, earlier2);
+function draftChoice(key, shown2, nextDraft, updateID, earlier2) {
+let storage = answerStorage(key, updateID), question = questions.find((item) => item.key === key)?.text ?? shown2.question, saved = saveProposalAnswer({ key: storage, stored: shown2.stored }, nextDraft, question, earlier2);
 return setInlineDrafts((previous2) => ({ ...previous2, [storage]: saved })), saved;
 }
 function forgetDraft(key, actedOn) {
@@ -140005,33 +140008,33 @@ return delete next[key], next;
 async function sendAnswer(question, answer) {
 let attempt = { decision_key: question.key, answer };
 if (editingAnswer === question.key) {
-draftChoice(question.key, { ...activeDraft, attempt, previous: openEdit?.previous }, editingUpdate);
+draftChoice(question.key, exactDraft, { ...activeDraft, attempt, previous: openEdit?.previous }, editingUpdate);
 return;
 }
-let key = answerStorage(question.key), saved = draftChoice(question.key, { ...activeDraft, attempt }, void 0, carriedDraft ?? exactDraft.earlier), result = await onAnswer(
+let key = answerStorage(question.key), saved = draftChoice(question.key, exactDraft, { ...activeDraft, attempt }, void 0, carriedDraft ?? exactDraft.earlier), result = await onAnswer(
 question,
 answer,
 nextUnansweredDecisionKey(unanswered, question.key),
 saved.earlier ?? { key, stored: saved.stored }
 );
-result?.ok ? forgetDraft(key, saved) : result !== void 0 && !result.ok && isAnswerChangeConflict(result.body) && draftChoice(question.key, { ...saved, conflict: result.body });
+result?.ok ? forgetDraft(key, saved) : result !== void 0 && !result.ok && isAnswerChangeConflict(result.body) && draftChoice(question.key, saved, { ...saved, conflict: result.body });
 }
 let savedChoice = editingAnswer === void 0 ? void 0 : receiptChoices.get(editingAnswer), editingUpdate = savedChoice?.updateID, editorQuestions = savedChoice === void 0 ? questions : questions.map((question) => question.key === savedChoice.key ? { ...question, answer: savedChoice.answer, answerStatus: void 0 } : question), activeDraftKey = activeQuestionKey === void 0 || decisionKey === activeQuestionKey && editingAnswer === void 0 ? void 0 : answerStorage(activeQuestionKey, editingUpdate), exactDraft = activeQuestionKey === void 0 ? draft : activeDraftKey === void 0 ? inlineDrafts[answerStorage(activeQuestionKey)] ?? draft : loadDraft(activeDraftKey), carriedDraft = activeQuestionKey === void 0 || editingAnswer !== void 0 || hasProposalAnswerDraft(exactDraft) || activeDraftKey !== void 0 && activeDraftKey in inlineDrafts ? void 0 : carried.get(activeQuestionKey), activeDraft = carriedDraft ?? exactDraft, attempted = activeQuestionKey === void 0 ? void 0 : activeDraft.attempt?.decision_key === activeQuestionKey ? activeDraft.attempt : activeDraft.words.trim() === "" ? void 0 : {
 decision_key: activeQuestionKey,
 answer: { type: "custom_answer", value: activeDraft.words.trim() }
 }, draftConflict = activeDraft.conflict?.decision_key === activeQuestionKey ? activeDraft.conflict : void 0, pendingAnswerConflict = draftConflict !== void 0 && draftConflict.update_id !== editingUpdate ? draftConflict : void 0, shownAnswer = savedChoice?.accepted, previous = openEdit?.previous, changedWhileEditing = previous !== void 0 && shownAnswer !== void 0 && !sameAcceptedAnswer(previous, shownAnswer), currentAnswer = pendingAnswerConflict === void 0 ? draftConflict?.current_answer ?? (changedWhileEditing || previous === void 0 ? shownAnswer : void 0) : void 0;
 function keepSavedAnswer() {
-activeQuestionKey !== void 0 && draftConflict !== void 0 && draftChoice(activeQuestionKey, { ...activeDraft, conflict: void 0 }, editingUpdate), finishEdit();
+activeQuestionKey !== void 0 && draftConflict !== void 0 && draftChoice(activeQuestionKey, exactDraft, { ...activeDraft, conflict: void 0 }, editingUpdate), finishEdit();
 }
 async function saveEditedAnswer(against) {
 if (disabled || attempted === void 0 || activeQuestion === void 0 || editingAnswer === void 0 || editingUpdate !== void 0 && against === void 0) return;
 let submittedFrom = document.activeElement?.closest(".answer-receipt-editor") != null ? document.activeElement : null;
 openEdit !== void 0 && setAnswerEdit(openEdit);
-let key = answerStorage(editingAnswer, editingUpdate), saved = draftChoice(editingAnswer, { ...activeDraft, attempt: attempted, previous: against }, editingUpdate), submitted = { key, stored: saved.stored }, result = editingUpdate === void 0 || laterAnswer !== void 0 ? await onAnswer(activeQuestion, attempted.answer, void 0, submitted) : against === void 0 ? void 0 : await onChangeAnswer(editingUpdate, against, attempted, submitted);
-result?.ok ? (forgetDraft(key, saved), finishEdit(submittedFrom)) : result !== void 0 && !result.ok && (isAnswerChangeConflict(result.body) ? (queueAnswerFocus("comparison", submittedFrom), draftChoice(editingAnswer, { ...saved, conflict: result.body }, editingUpdate), setAnswerEdit((current) => current?.scope !== editScope || current.key !== editingAnswer ? current : { ...current, error: void 0, later: void 0 })) : setAnswerEdit((current) => current?.scope !== editScope || current.key !== editingAnswer ? current : result.body?.name === "answer_update_started" ? { ...current, later: attempted, error: void 0 } : { ...current, error: result.message }));
+let key = answerStorage(editingAnswer, editingUpdate), saved = draftChoice(editingAnswer, exactDraft, { ...activeDraft, attempt: attempted, previous: against }, editingUpdate), submitted = { key, stored: saved.stored }, result = editingUpdate === void 0 || laterAnswer !== void 0 ? await onAnswer(activeQuestion, attempted.answer, void 0, submitted) : against === void 0 ? void 0 : await onChangeAnswer(editingUpdate, against, attempted, submitted);
+result?.ok ? (forgetDraft(key, saved), finishEdit(submittedFrom)) : result !== void 0 && !result.ok && (isAnswerChangeConflict(result.body) ? (queueAnswerFocus("comparison", submittedFrom), draftChoice(editingAnswer, saved, { ...saved, conflict: result.body }, editingUpdate), setAnswerEdit((current) => current?.scope !== editScope || current.key !== editingAnswer ? current : { ...current, error: void 0, later: void 0 })) : setAnswerEdit((current) => current?.scope !== editScope || current.key !== editingAnswer ? current : result.body?.name === "answer_update_started" ? { ...current, later: attempted, error: void 0 } : { ...current, error: result.message }));
 }
 function reviewSavedAnswer(conflict) {
-let { decision_key: key, update_id: updateID } = conflict, nextReceipt = { kind: "update", updateID }, source = { key: answerStorage(key, editingUpdate), stored: activeDraft.stored }, destination = answerStorage(key, updateID), moved = saveProposalAnswer(destination, { ...activeDraft, previous: conflict.current_answer, conflict }, activeQuestion?.text, source);
+let { decision_key: key, update_id: updateID } = conflict, nextReceipt = { kind: "update", updateID }, source = { key: answerStorage(key, editingUpdate), stored: activeDraft.stored }, destination = answerStorage(key, updateID), moved = saveProposalAnswer({ key: destination }, { ...activeDraft, previous: conflict.current_answer, conflict }, activeQuestion?.text, source);
 if (moved.stored === void 0) {
 setBlockedAnswerMove(destination);
 return;
@@ -140062,7 +140065,7 @@ edit,
 submissionNotice: pendingNotice,
 onDraft: (nextDraft) => {
 let earlier2 = carriedDraft ?? exactDraft.earlier;
-editingAnswer !== void 0 ? draftChoice(activeQuestionKey, { ...activeDraft, ...nextDraft, attempt: void 0, previous }, editingUpdate, earlier2) : decisionKey === activeQuestionKey && activeQuestion !== void 0 ? (forgetDraft(answerStorage(activeQuestionKey), activeDraft), onDraft(nextDraft, activeQuestion.text, earlier2)) : draftChoice(activeQuestionKey, nextDraft, editingUpdate, earlier2);
+editingAnswer !== void 0 ? draftChoice(activeQuestionKey, exactDraft, { ...activeDraft, ...nextDraft, attempt: void 0, previous }, editingUpdate, earlier2) : decisionKey === activeQuestionKey && activeQuestion !== void 0 ? (forgetDraft(answerStorage(activeQuestionKey), activeDraft), onDraft(nextDraft, activeQuestion.text, earlier2)) : draftChoice(activeQuestionKey, exactDraft, nextDraft, editingUpdate, earlier2);
 },
 onAnswer: (question, answer) => void sendAnswer(question, answer),
 onNavigate,
@@ -143888,7 +143891,9 @@ proposalPending,
 questionDraft,
 unsentAnswers,
 onDraftAnswer: (nextDraft, question, earlier) => {
-answerKey !== null && (answerDraft = { key: answerKey, value: saveProposalAnswer(answerKey, nextDraft, question, earlier) }, render());
+if (answerKey === null) return;
+let shown2 = { key: answerKey, stored: questionDraft.stored };
+answerDraft = { key: answerKey, value: saveProposalAnswer(shown2, nextDraft, question, earlier) }, render();
 },
 historyButton,
 exportAgreed,

@@ -7971,7 +7971,9 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   // 3b. A choice sends the active question and identifies the next unanswered one.
   const recordedAnswers = [];
   const draftAnswer = { choice: "custom", words: "Notify the requester." };
+  const firstAnswerKey = 'highbay.orders.proposal-answer:["chg-1","rev-1","q1"]';
   const storedAnswer = JSON.stringify({ ...draftAnswer, question: "First question?" });
+  draftValues.set(firstAnswerKey, storedAnswer);
   capturedQuestionCards.length = 0;
   const q1Html = renderToStaticMarkup(React.createElement(ProposalView, {
     ...proposalBaseProps,
@@ -7986,7 +7988,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.equal(recordedAnswers[0][1].value, "Yes");
   assert.equal(recordedAnswers[0][2], "q2");
   const firstAttempt = recordedAnswers[0][3];
-  assert.equal(firstAttempt.key, 'highbay.orders.proposal-answer:["chg-1","rev-1","q1"]');
+  assert.equal(firstAttempt.key, firstAnswerKey);
   assert.equal(draftValues.get(firstAttempt.key), firstAttempt.stored, "save before the request leaves");
   assert.deepEqual(JSON.parse(firstAttempt.stored), {
     ...draftAnswer, question: "First question?", attempt: { decision_key: "q1", answer: { type: "selected_option", value: "Yes" } },
@@ -8014,6 +8016,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   renderToStaticMarkup(React.createElement(ProposalView, {
     ...proposalBaseProps,
     decisionKey: "q2",
+    draft: { ...JSON.parse(secondAttempt.stored), stored: secondAttempt.stored },
     questionsToAnswer: new Set(["q2"]),
     onAnswer: (...args) => recordedAnswers.push(args),
   }));
@@ -9417,6 +9420,32 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     assert.equal(controller.state.agentMessageDrafts.has(role.handle), false);
     assert.equal(controller.state.channelDraft.words, "Unsent channel note");
   });
+});
+
+test("answer draft writes preserve another tab's newer value", () => {
+  const stored = new Map();
+  const { proposalDecisionStorageKey, readProposalAnswer, saveProposalAnswer, clearProposalAnswer } =
+    bundleChannelModule("src/workspace-route.ts", stored);
+  const key = proposalDecisionStorageKey("project", "change", "revision", "question", "update");
+  stored.set(key, JSON.stringify({ choice: "custom", words: "First tab's words" }));
+  const shown = { key, stored: readProposalAnswer(key).stored };
+  const sibling = JSON.stringify({ choice: "custom", words: "Newer words from the second tab" });
+  stored.set(key, sibling);
+
+  const submitted = saveProposalAnswer(shown, {
+    choice: "custom", words: "First tab's words",
+    attempt: { decision_key: "question", answer: { type: "custom_answer", value: "First tab's words" } },
+  });
+  assert.equal(submitted.attempt.answer.value, "First tab's words");
+  clearProposalAnswer({ key, stored: submitted.stored });
+  assert.equal(stored.get(key), sibling, "submitting a stale attempt keeps the sibling draft");
+  saveProposalAnswer(shown, { choice: "", words: "" });
+  assert.equal(stored.get(key), sibling, "clearing from a stale editor keeps the sibling draft");
+
+  const opened = { key, stored: readProposalAnswer(key).stored };
+  const revised = saveProposalAnswer(opened, { choice: "custom", words: "Edit of the reopened draft" });
+  assert.equal(stored.get(key), revised.stored, "the reopened editor can replace the value it read");
+  assert.equal(readProposalAnswer(key).words, "Edit of the reopened draft");
 });
 
 test("Project channel shortcuts preserve the draft until the person chooses where it goes", async (t) => {

@@ -458,6 +458,8 @@ if (input.hasNewDraft) {
 expect(page.sent("POST", path).length === 1, "reviewing sent the answer again");
 const reopened = await openPage(origin, { search: current.win.location.search, storage: current.win.localStorage });
 await until(() => hasDraft(reopened), "reopening the new proposal lost the answer");
+expect(reopened.sent("POST", path).length === 0 && reopened.sent("POST", "/team/messages").length === 0,
+  "reopening sent the refused answer without a new choice");
 if (input.keep && !input.hasNewDraft) {
   const source = reopened.$('.ui-question-card a');
   expect(source && new URL(source.href).searchParams.get("revision") === input.revision,

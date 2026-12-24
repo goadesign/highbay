@@ -872,7 +872,8 @@ function openWorkspace(
           unsentAnswers={unsentAnswers}
           onDraftAnswer={(nextDraft, question, earlier) => {
             if (answerKey === null) return;
-            answerDraft = { key: answerKey, value: saveProposalAnswer(answerKey, nextDraft, question, earlier) };
+            const shown = { key: answerKey, stored: questionDraft.stored };
+            answerDraft = { key: answerKey, value: saveProposalAnswer(shown, nextDraft, question, earlier) };
             render();
           }}
           historyButton={historyButton}
