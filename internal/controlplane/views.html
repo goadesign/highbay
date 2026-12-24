@@ -701,6 +701,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --design-tab-inset: clamp(16px, 3cqi, 40px);
     --workspace-dock-h: 0px;
     --workspace-dock-w: 0px;
+    --workspace-pane-w: 0px;
     --dock-side-width: 440px;
     --channel-column-w: 840px;
     --workspace-activity-h: 0px;
@@ -2101,12 +2102,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden], [data-expanded=true])) {
       --workspace-dock-w: var(--dock-side-width);
     }
-    #highbay-workspace-view {
-      padding-inline-end: var(--workspace-dock-w);
-    }
-    #highbay-workspace-view > .workspace-bar {
-      margin-inline-end: calc(-1 * var(--workspace-dock-w));
-    }
     .ui-dock:is([data-state=open], [data-state=closing]):not([data-expanded=true]) {
       position: fixed;
       inset-block: var(--topbar-h) 0;
@@ -2561,6 +2556,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     container: workspace / inline-size;
     min-height: 100dvh;
     outline: none;
+    padding-inline-end: calc(var(--workspace-dock-w) + var(--workspace-pane-w));
+  }
+  #highbay-workspace-view > .workspace-bar {
+    margin-inline-end: calc(-1 * (var(--workspace-dock-w) + var(--workspace-pane-w)));
   }
   .workspace-bar {
     position: sticky;
@@ -3008,11 +3007,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .workspace-main[data-layout=wide] {
     width: min(100%, var(--workspace-wide-width));
   }
-  @media (min-width: 901px) {
-    .workspace-main[data-layout=wide][data-view=build]:has(.startup-review [data-detail-pane]:not(:root[data-right-slot=agents] *)) {
-      width: min(var(--workspace-wide-width), calc(100% - var(--dp-side-width)));
-      margin-inline: auto calc(var(--dp-side-width) + max(0px, (100% - var(--dp-side-width) - var(--workspace-wide-width)) / 2));
-    }
+  .workspace-main[data-view=build] {
+    container: build / inline-size;
   }
   .workspace-main[data-layout=recovery] {
     padding-top: clamp(32px, 9vh, 84px);
@@ -6658,42 +6654,20 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     width: min(var(--dp-side-width), 100vw);
   }
   @media (min-width: 601px) {
+    #highbay-workspace-view:has(.dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) {
+      --workspace-pane-w: calc(var(--dp-side-width) + 24px);
+    }
     #highbay-workspace-view:has(.dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) > .change-header {
       position: sticky;
       inset-block-start: var(--topbar-h);
       z-index: 19;
+      margin-inline-end: calc(-1 * var(--workspace-pane-w));
     }
     #highbay-workspace-view:has(> .change-header) .dp[data-place=side] {
       top: calc(var(--topbar-h) + var(--change-header-block-size));
     }
-    #highbay-workspace-view:has(.dp[data-place=side]:not([data-baseline-output] .dp, :root[data-right-slot=agents] .dp)) > main:not([data-view=build]:has(.startup-review [data-detail-pane]:not(:root[data-right-slot=agents] *))),
-    #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) > main:not(.workspace-main[data-layout=project]) {
-      min-width: 0;
-      margin-right: calc(var(--dp-side-width) + 24px);
-      max-inline-size: calc(100% - var(--dp-side-width) - 24px);
-    }
-    #highbay-workspace-view:has(.dp[data-place=side]:not([data-baseline-output] .dp, :root[data-right-slot=agents] .dp)) > main.workspace-main[data-layout=project] {
-      width: min(760px, calc(100vw - var(--dp-side-width) - 24px));
-    }
-  }
-  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) .workspace-main[data-layout=project] {
-    transform: translate(calc(-1 * max(0px, calc(var(--dp-side-width) + 24px - (100vw - min(760px, 100vw)) / 2))));
-  }
-  .brief-request-jump {
-    display: none;
-  }
-  @media (min-width: 861px) and (max-width: 1599px) {
-    #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) > .workspace-main[data-layout=split][data-view=brief] {
-      grid-template-columns: minmax(0, 1fr);
-      row-gap: var(--s7);
-    }
-    #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) .brief-request-jump {
-      display: block;
-    }
-  }
-  @media (max-width: 860px) {
-    .brief-request-jump {
-      display: block;
+    #highbay-workspace-view > .ui-dock:not([data-expanded=true]) {
+      margin-inline-end: calc(-1 * var(--workspace-pane-w));
     }
   }
   .dp[data-place=overlay] {
@@ -9347,6 +9321,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       min-block-size: 2lh;
     }
   }
+  .brief-request-jump {
+    display: none;
+  }
+  @container workspace (max-width: 860px) {
+    .brief-request-jump {
+      display: block;
+    }
+  }
   .brief-original {
     padding: 14px 16px;
     border: 1px solid var(--border);
@@ -9610,11 +9592,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     grid-template-columns: minmax(248px, 296px) minmax(0, 1fr);
     gap: var(--s6);
     align-items: start;
-  }
-  @media (901px <= width <= 1150px) {
-    .build-workspace:has(.startup-review [data-detail-pane]) {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
   .build-sidebar {
     display: grid;
@@ -10000,7 +9977,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     text-transform: uppercase;
     color: var(--faint);
   }
-  @media (max-width: 860px) {
+  @container build (width < 600px) {
     .build-workspace {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--s4);

@@ -120,6 +120,9 @@
   --workspace-dock-h: 0px;
   /* The Agents panel's width while it docks at the stage's right (dock.css). */
   --workspace-dock-w: 0px;
+  /* The width a docked side pane and its 24 px gutter take at the stage's
+     right (detail-pane.css). */
+  --workspace-pane-w: 0px;
   --dock-side-width: 440px;
   /* Project channel's reading column; the panel header below the stage aligns to it. */
   --channel-column-w: 840px;

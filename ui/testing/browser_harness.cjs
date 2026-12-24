@@ -2122,6 +2122,14 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await wait(`new Set(Array.from(document.querySelectorAll('.dp li button'), (button) => button.getAttribute('aria-label'))).size === 20 &&
     Boolean(${row})`, "The live list did not show all affected paths apart");
   await captureBriefScreens(tab, input.capture_directory, "build-working-copy-files");
+  // At 960 px the open pane leaves Build too narrow for two columns, so its
+  // detail moves under the list instead of running past its own border.
+  await setViewport(tab, 960, 800);
+  await wait(`(() => {
+    const detail = document.querySelector('.build-detail').getBoundingClientRect();
+    return detail.right <= document.querySelector('.dp').getBoundingClientRect().left &&
+      Array.from(document.querySelectorAll('.build-detail *')).every(node => node.getBoundingClientRect().right <= detail.right + 0.5);
+  })()`, "Build's detail ran past its border beside the files pane");
   await setViewport(tab, 1440, 900);
   // A tab name and a typed backslash-t name stay two rows; each opens its own file.
   const slashLabel = String.raw`other/notes\\tone.txt`;
