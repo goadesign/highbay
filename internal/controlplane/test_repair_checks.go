@@ -376,7 +376,7 @@ func (op *checkOperation) checkRepair(
 			return checkHelperResult{}, op.finish(err)
 		}
 		outcome := repairSetupFailure(op.id, "Highbay could not prepare the declared Go test modules. Read the check output.")
-		return checkHelperResult{Repair: outcome}, op.finish(nil)
+		return checkHelperResult{Repair: outcome}, op.complete()
 	}
 	shared := originalTestModule == repairCandidateModule
 	var coverageFailure *genhighbay.RepairCheck
