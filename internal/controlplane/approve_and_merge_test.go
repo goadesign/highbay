@@ -519,6 +519,9 @@ func TestAddingAnUnrelatedAgreementKeepsTheLateDefectVisible(t *testing.T) {
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
 		opts.Team.Owner = "alice@example.com"
 		opts.Verification = cfg
+		if opts.BuildCacheDir == "" {
+			opts.BuildCacheDir = realTempDir(t)
+		}
 	})
 	const designPath = "docs/design/index.md"
 	writeWorkspaceFiles(t, repo, map[string]string{designPath: "# Ping and expiry\n"})
