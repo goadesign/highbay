@@ -477,7 +477,7 @@ func TestBuilderCheckVerdictStaysWithTheCheckedBuild(t *testing.T) {
 // outcome with the history's own wording, also when the server stops after the
 // Go settings could not be read: callers and both spans see the same outcome.
 func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
-
+	t.Parallel()
 	const (
 		timeLimit = "Stopped at its time limit of 500ms. Call it again; a first run may download modules."
 		deadline  = "Stopped at the caller's deadline before it finished. Call it again with more time."
@@ -505,6 +505,7 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 		{"Go unavailable, then the server stopped", outcome, "unset"},
 	} {
 		t.Run(tc.state, func(t *testing.T) {
+			t.Parallel()
 			daemon := newFakeCheckGo(t)
 			// cancelCall ends the call in flight, as a caller going away does.
 			var cancelCall atomic.Pointer[context.CancelFunc]
@@ -537,15 +538,30 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 						}
 					}
 				})
-			case "Go unavailable", "Go unavailable, then the server stopped":
-				t.Setenv(checkHelperGoUnavailableEnv, "1")
 			}
 			for _, name := range []string{"check_project", "update_dependencies"} {
+				// The helper's own environment makes its Go settings read
+				// fail or holds it at the gate, so no other test sees either.
+				var env []string
+				var gate *helperGate
+				switch tc.state {
+				case "server stopped reading Go":
+					gate = newHelperGate(t)
+					env = []string{checkHelperGoSettingsGateEnv + "=" + gate.dir}
+				case "Go unavailable":
+					env = []string{checkHelperGoUnavailableEnv + "=1"}
+				case "Go unavailable, then the server stopped":
+					gate = newHelperGate(t)
+					env = []string{
+						checkHelperGoUnavailableEnv + "=1",
+						checkHelperGoSettingsGateEnv + "=" + gate.dir,
+					}
+				}
 				provider := sdktrace.NewTracerProvider()
 				t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
 				cp := newControlPlane(t, Options{
 					WorkspaceDir: newShopModule(t, nil), TracerProvider: provider,
-					CheckHelper: daemon.checkHelper(t), CheckTimeout: time.Minute,
+					CheckHelper: daemon.checkHelper(t, env...), CheckTimeout: time.Minute,
 				})
 				working := readCheckBuilderFixture(t, cp)
 				var manifest []byte
@@ -571,7 +587,6 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 						killCheckHelperDuringGo(t, cp, daemon, "list")
 					}
 				case "server stopped reading Go", "Go unavailable, then the server stopped":
-					gate := newHelperGate(t, checkHelperGoSettingsGateEnv)
 					go func() {
 						select {
 						case <-gate.held:

@@ -190,10 +190,11 @@ func (f *fakeCheckGo) setBeforeRun(before func(context.Context, string)) {
 	f.beforeRun = before
 }
 
-// checkHelper starts check helpers that run f as their Go.
-func (f *fakeCheckGo) checkHelper(t testing.TB) CheckHelper {
+// checkHelper starts check helpers that run f as their Go, with env added to
+// each helper's own environment, as testCheckHelper does.
+func (f *fakeCheckGo) checkHelper(t testing.TB, env ...string) CheckHelper {
 	t.Helper()
-	return goCheckHelper(t, f.command)
+	return goCheckHelper(t, f.command, env...)
 }
 
 // testGoToolchain uses the developer's Go for real local tests and a
@@ -226,26 +227,27 @@ func testGoToolchain(ctx context.Context) (CheckGo, error) {
 }
 
 // testCheckHelper starts this test binary in TestMain's check-run role, the
-// check helper highbay serve would start as `highbay check-run`.
-func testCheckHelper(t testing.TB) CheckHelper {
+// check helper highbay serve would start as `highbay check-run`. env holds
+// KEY=value settings added to each helper's own environment, such as the
+// check-run role's test settings, so tests that run in parallel never share
+// one.
+func testCheckHelper(t testing.TB, env ...string) CheckHelper {
 	t.Helper()
 	self, err := os.Executable()
 	require.NoError(t, err)
 	reports := checkHelperRaceReports(t)
-	return func() *exec.Cmd { return checkRunCommand(self, checkRaceOptions(reports)) }
+	return func() *exec.Cmd {
+		cmd := checkRunCommand(self, checkRaceOptions(reports))
+		cmd.Env = append(cmd.Env, env...)
+		return cmd
+	}
 }
 
 // goCheckHelper starts testCheckHelper's helpers with goCommand as their Go,
-// named in each helper's own environment, so tests that run in parallel never
-// share one.
-func goCheckHelper(t testing.TB, goCommand string) CheckHelper {
+// named in each helper's own environment beside env.
+func goCheckHelper(t testing.TB, goCommand string, env ...string) CheckHelper {
 	t.Helper()
-	start := testCheckHelper(t)
-	return func() *exec.Cmd {
-		cmd := start()
-		cmd.Env = append(cmd.Env, testGoExecutableEnv+"="+goCommand)
-		return cmd
-	}
+	return testCheckHelper(t, append([]string{testGoExecutableEnv + "=" + goCommand}, env...)...)
 }
 
 // checkRunCommand starts the test binary at self in TestMain's check-run role.
