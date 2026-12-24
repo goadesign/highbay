@@ -26,11 +26,11 @@ func (c *ControlPlane) RetryCheckCleanup(
 	if err := c.requireAdoptionOwner(ctx); err != nil {
 		return nil, err
 	}
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
 	if c.serverCtx.Err() != nil {
 		return nil, genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
 	}
-	c.workspaceMu.RLock()
-	defer c.workspaceMu.RUnlock()
 	_, target, err := c.inspectAdoption(ctx)
 	if err != nil {
 		return nil, err

@@ -8199,8 +8199,8 @@ func ValidateRepositoryCheckWaitTransport(body *RepositoryCheckWaitTransport) (e
 
 	}
 	if body.BlockedStep != nil {
-		if !(*body.BlockedStep == "run_baseline" || *body.BlockedStep == "restart_check" || *body.BlockedStep == "fix_tests" || *body.BlockedStep == "prepare_dependency_update") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.blocked_step", *body.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update"}))
+		if !(*body.BlockedStep == "run_baseline" || *body.BlockedStep == "restart_check" || *body.BlockedStep == "fix_tests" || *body.BlockedStep == "prepare_dependency_update" || *body.BlockedStep == "rerun_baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.blocked_step", *body.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update", "rerun_baseline"}))
 		}
 	}
 	return

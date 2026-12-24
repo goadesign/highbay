@@ -10,7 +10,7 @@ import {
   adoptionReadinessBadge, baselineAwaitsCleanup, baselineRecovery, baselineSummary, canRunFirstBaseline, dependencyCheckFailure, designStartNotice,
   findingBadge, hasServiceCheck, isGoRepositoryClass,
   heldDesign, repositoryBlockers, repositoryCheckWaitDetail, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, restartableCheck,
-  shortCommit, stopHoldsDesign, stoppableCheck,
+  retryableBaselineCleanup, shortCommit, stopHoldsDesign, stoppableCheck,
   type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineOutputState,
   type BoundaryChoice, type BoundaryReview, type OpenCheckOutput, type OpenRequestCheck,
 } from "../../domain/adoption";
@@ -239,8 +239,9 @@ export function AdoptionPanel({
       : checkDetails !== undefined
         ? "View check details"
         : "View check output";
-  const rerunnable = failedCheck || cleanupHeld ? baseline : undefined;
-  const retryCleanup = next === "retry_check_cleanup" ? checkControls?.onRetryCleanup : undefined;
+  const rerunnable = failedCheck || (cleanupHeld && next !== "wait_for_repository_check") ? baseline : undefined;
+  const retryCleanup = checkControls?.onRetryCleanup;
+  const cleanupOpID = retryableBaselineCleanup(adoption);
   const recovery = failedCheck && canStartRepair;
   const repairHelp = recovery && onStartRepair !== undefined
     ? "Prepare a fix starts a repair on a separate branch and runs the original tests. You review the changes before merging."
@@ -424,11 +425,11 @@ export function AdoptionPanel({
               />
             )}
             {recovery || cleanupHeld ? null : openOutput}
-            {retryCleanup === undefined || rerunnable === undefined ? null : (
+            {retryCleanup === undefined || cleanupOpID === undefined ? null : (
               <Button variant="primary" disabled={disabled || startingBaseline || retryingCleanup}
                 aria-describedby={baselineNoticeID} onClick={(event) => {
                   focusBaselineNotice(event);
-                  retryCleanup(rerunnable.op_id);
+                  retryCleanup(cleanupOpID);
                 }}>
                 {retryingCleanup ? "Retrying cleanup…" : "Retry cleanup"}
               </Button>

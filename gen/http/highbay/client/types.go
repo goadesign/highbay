@@ -19054,8 +19054,9 @@ type RepositoryCheckWaitResponseBody struct {
 	// What Highbay must settle before the current checkout can start another check
 	// or a new repair.
 	Reason *RepositoryCheckWaitReasonResponseBody `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
-	// The selected checkout's step whose operation must wait. A stopped check or
-	// failed baseline still owns its existing evidence.
+	// The selected checkout's step whose operation must wait. Rerun_baseline waits
+	// for the slot, while the owner can still retry cleanup of a recoverable
+	// baseline. Existing check evidence stays readable.
 	BlockedStep *string `form:"blocked_step,omitempty" json:"blocked_step,omitempty" xml:"blocked_step,omitempty"`
 	// Whether start_repository_brief saves a new request on the checked-out commit
 	// now, while the step waits. False when blocked_step itself refuses a new
@@ -94755,8 +94756,8 @@ func ValidateRepositoryCheckWaitResponseBody(body *RepositoryCheckWaitResponseBo
 
 	}
 	if body.BlockedStep != nil {
-		if !(*body.BlockedStep == "run_baseline" || *body.BlockedStep == "restart_check" || *body.BlockedStep == "fix_tests" || *body.BlockedStep == "prepare_dependency_update") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.blocked_step", *body.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update"}))
+		if !(*body.BlockedStep == "run_baseline" || *body.BlockedStep == "restart_check" || *body.BlockedStep == "fix_tests" || *body.BlockedStep == "prepare_dependency_update" || *body.BlockedStep == "rerun_baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.blocked_step", *body.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update", "rerun_baseline"}))
 		}
 	}
 	return
@@ -94792,8 +94793,8 @@ func validateRepositoryCheckWaitResponseBody(body *RepositoryCheckWaitResponseBo
 
 	}
 	if body.BlockedStep != nil {
-		if !(*body.BlockedStep == "run_baseline" || *body.BlockedStep == "restart_check" || *body.BlockedStep == "fix_tests" || *body.BlockedStep == "prepare_dependency_update") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".blocked_step", *body.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update"}))
+		if !(*body.BlockedStep == "run_baseline" || *body.BlockedStep == "restart_check" || *body.BlockedStep == "fix_tests" || *body.BlockedStep == "prepare_dependency_update" || *body.BlockedStep == "rerun_baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".blocked_step", *body.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update", "rerun_baseline"}))
 		}
 	}
 	return

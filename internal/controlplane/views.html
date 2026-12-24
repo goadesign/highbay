@@ -111433,7 +111433,8 @@ enum: [
 "run_baseline",
 "restart_check",
 "fix_tests",
-"prepare_dependency_update"
+"prepare_dependency_update",
+"rerun_baseline"
 ]
 },
 reason: {
@@ -122148,7 +122149,11 @@ function adoptionBlocksStart(adoption) {
 return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update" || adoption?.next_action === "confirm_check_stopped" && adoption.unconfirmed_check?.accepts_requests !== !0 || adoption?.next_action === "wait_for_repository_check" && adoption.repository_check_wait?.accepts_requests !== !0;
 }
 function baselineAwaitsCleanup(adoption) {
-return adoption?.next_action === "retry_check_cleanup" || adoption?.next_action === "rerun_baseline";
+let step = checkoutSetupStep(adoption);
+return step === "retry_check_cleanup" || step === "rerun_baseline";
+}
+function retryableBaselineCleanup(adoption) {
+return baselineAwaitsCleanup(adoption) && adoption?.baseline?.state === "cleanup_pending" ? adoption.baseline.op_id : void 0;
 }
 function requestWaitsOnCheck(adoption, commit) {
 if (adoption === void 0 || commit === void 0 || adoption.repository.commit !== commit) return !1;
@@ -122426,7 +122431,8 @@ let action = {
 run_baseline: "run baseline tests here",
 restart_check: "restart the stopped check",
 fix_tests: "rerun the tests here or start a repair",
-prepare_dependency_update: "prepare the dependency update"
+prepare_dependency_update: "prepare the dependency update",
+rerun_baseline: "run a fresh check"
 }[wait.blocked_step];
 if (wait.reason.type === "reading_saved_check")
 return "Highbay is recovering its saved repository check before you can ".concat(action, ".");
@@ -122439,7 +122445,7 @@ return "Highbay needs to finish ".concat(work, " at commit ").concat(shortCommit
 }
 function baselineSummary(adoption) {
 let { repository, baseline, repository_check_wait: wait } = adoption, currentCommit = repository.commit, currentShort = shortCommit(currentCommit), differentModule = baseline !== void 0 && repository.module_path !== void 0 && baseline.module_path !== repository.module_path, stale = baseline !== void 0 && currentCommit !== void 0 && (baseline.commit !== currentCommit || differentModule);
-if (wait !== void 0) {
+if (wait !== void 0 && wait.blocked_step !== "rerun_baseline") {
 let detail = repositoryCheckWaitDetail(wait);
 return wait.blocked_step === "fix_tests" ? { badgeVariant: "destructive", badgeLabel: "Tests failed", heading: "Baseline tests", detail, stale } : wait.blocked_step === "restart_check" ? { badgeVariant: "warning", badgeLabel: "Stopped", heading: checkoutStoppedCheck(adoption)?.check === "dependencies" ? "Design dependency check" : "Baseline tests", detail, stale } : { badgeVariant: "outline", badgeLabel: "Waiting", heading: "Baseline tests", detail, stale };
 }
@@ -122467,12 +122473,12 @@ let verdict = {
 passed: "Baseline tests passed",
 tests_failed: "Existing tests failed",
 setup_failed: "The check couldn\u2019t finish"
-}, result = baseline.verdict === void 0 ? void 0 : verdict[baseline.verdict], pending = baseline.state === "cleanup_pending", blocked = pending ? "Highbay needs to verify that it removed this check\u2019s temporary files before it can use the result." : "Highbay couldn\u2019t confirm this check\u2019s temporary files were removed, so it can\u2019t use this result.";
+}, result = baseline.verdict === void 0 ? void 0 : verdict[baseline.verdict], pending = baseline.state === "cleanup_pending", blocked = pending ? "Highbay needs to verify that it removed this check\u2019s temporary files before it can use the result." : "Highbay couldn\u2019t confirm this check\u2019s temporary files were removed, so it can\u2019t use this result.", detail = result === void 0 ? blocked : "".concat(result, " on commit ").concat(checkedShort, ". ").concat(blocked);
 return {
 badgeVariant: "warning",
 badgeLabel: pending ? "Waiting for cleanup" : "Needs fresh check",
 heading: "Baseline tests",
-detail: result === void 0 ? blocked : "".concat(result, " on commit ").concat(checkedShort, ". ").concat(blocked),
+detail: wait === void 0 ? detail : "".concat(detail, " ").concat(repositoryCheckWaitDetail(wait)),
 stale: !1
 };
 }
@@ -122960,7 +122966,7 @@ return stoppableCheck(adoption)?.opID;
 case "restart":
 return restartableCheck(adoption)?.opID;
 case "retry_cleanup":
-return adoption?.next_action === "retry_check_cleanup" ? adoption.baseline?.op_id : void 0;
+return retryableBaselineCleanup(adoption);
 }
 }
 function createCheckActions(host, closeCheckGuide) {
@@ -125667,7 +125673,7 @@ disabled: disabled || startingBaseline,
 onClick: () => onRunBaseline(currentCommit),
 children: baselineButtonLabel
 }
-) : null, failedTests = baseline?.state === "tests_failed" || baseline?.verdict === "tests_failed", openCheckOutput = failedTests || checkDetails !== void 0 ? onOpenBaselineOutput : onOpenOutput, canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.state !== "stopping" && baseline.failure_reason !== "stopped" && baseline.op_id !== "" && openCheckOutput !== void 0, baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = failedTests ? "View test results" : baselineOnlyOutput ? "View baseline test output" : checkDetails !== void 0 ? "View check details" : "View check output", rerunnable = failedCheck || cleanupHeld ? baseline : void 0, retryCleanup = next === "retry_check_cleanup" ? checkControls?.onRetryCleanup : void 0, recovery = failedCheck && canStartRepair, repairHelp = recovery && onStartRepair !== void 0 ? "Prepare a fix starts a repair on a separate branch and runs the original tests. You review the changes before merging." : void 0, compactRecovery = inFeatureBrief && recovery, outputPaneTitle = failedTests ? "Baseline tests failed" : baselineOnlyOutput ? "Baseline test output" : checkDetails?.title ?? "Baseline check output", quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = dependencyCheckFailure(adoption) ?? adoption.import_check_failure?.message, dependencyRestart = restartable?.check === "dependencies", homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null, repositoryFindings = findings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
+) : null, failedTests = baseline?.state === "tests_failed" || baseline?.verdict === "tests_failed", openCheckOutput = failedTests || checkDetails !== void 0 ? onOpenBaselineOutput : onOpenOutput, canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.state !== "stopping" && baseline.failure_reason !== "stopped" && baseline.op_id !== "" && openCheckOutput !== void 0, baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = failedTests ? "View test results" : baselineOnlyOutput ? "View baseline test output" : checkDetails !== void 0 ? "View check details" : "View check output", rerunnable = failedCheck || cleanupHeld && next !== "wait_for_repository_check" ? baseline : void 0, retryCleanup = checkControls?.onRetryCleanup, cleanupOpID = retryableBaselineCleanup(adoption), recovery = failedCheck && canStartRepair, repairHelp = recovery && onStartRepair !== void 0 ? "Prepare a fix starts a repair on a separate branch and runs the original tests. You review the changes before merging." : void 0, compactRecovery = inFeatureBrief && recovery, outputPaneTitle = failedTests ? "Baseline tests failed" : baselineOnlyOutput ? "Baseline test output" : checkDetails?.title ?? "Baseline check output", quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = dependencyCheckFailure(adoption) ?? adoption.import_check_failure?.message, dependencyRestart = restartable?.check === "dependencies", homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null, repositoryFindings = findings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
 "ul",
 {
 className: "adoption-findings",
@@ -125817,14 +125823,14 @@ describedBy: baselineDetail === void 0 ? void 0 : baselineNoticeID
 }
 ),
 recovery || cleanupHeld ? null : openOutput,
-retryCleanup === void 0 || rerunnable === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
+retryCleanup === void 0 || cleanupOpID === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
 Button,
 {
 variant: "primary",
 disabled: disabled || startingBaseline || retryingCleanup,
 "aria-describedby": baselineNoticeID,
 onClick: (event) => {
-focusBaselineNotice(event), retryCleanup(rerunnable.op_id);
+focusBaselineNotice(event), retryCleanup(cleanupOpID);
 },
 children: retryingCleanup ? "Retrying cleanup\u2026" : "Retry cleanup"
 }

@@ -24,6 +24,9 @@ type repositoryWorkTask struct {
 // exposing coding-agent or terminal diagnostics.
 const repositoryWorkerLaunchFailure = "Highbay prepared the isolated checkout but could not start the coding agent. Check the agent setup before retrying."
 
+// testRepairCheckBusy tells the owner which check must settle before a repair can start.
+const testRepairCheckBusy = "wait for the repository check shown in Discover before starting a repair"
+
 // StartTestRepair binds the current dependency block or failed baseline and branch before starting
 // an isolated worker. Repeating Start on the same commit can resume preparation.
 func (c *ControlPlane) StartTestRepair(
@@ -174,7 +177,7 @@ func (c *ControlPlane) admitTestRepair(
 	// exclusive workspace lock keeps a new check from taking the slot until the
 	// repair is saved.
 	if c.activeAdoptionBaseline != "" {
-		return testRepairRecord{}, genhighbay.MakeConflict(errors.New("wait for the repository check shown in Discover before starting a repair"))
+		return testRepairRecord{}, genhighbay.MakeConflict(errors.New(testRepairCheckBusy))
 	}
 	established, err := c.workspaceHasDesign()
 	if err != nil {
@@ -241,6 +244,14 @@ func (c *ControlPlane) testRepairReason(
 			return repair, nil
 		case "retry_design_dependencies":
 			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("retry the dependency check in Discover before starting a repair"))
+		case "wait_for_repository_check":
+			return testRepairRecord{}, genhighbay.MakeConflict(errors.New(testRepairCheckBusy))
+		case "retry_check_cleanup":
+			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New(
+				"retry cleanup or run a fresh check in Discover before starting a repair"))
+		case "rerun_baseline":
+			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New(
+				"run a fresh check in Discover before starting a repair"))
 		case "fix_tests":
 			repair.Baseline = reading.adoption.Baseline
 			return repair, nil

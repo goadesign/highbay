@@ -143,7 +143,15 @@ export function adoptionBlocksStart(adoption: WorkspaceAdoption | undefined): bo
 
 // baselineAwaitsCleanup identifies a saved verdict that cannot advance this checkout.
 export function baselineAwaitsCleanup(adoption: WorkspaceAdoption | undefined): boolean {
-  return adoption?.next_action === "retry_check_cleanup" || adoption?.next_action === "rerun_baseline";
+  const step = checkoutSetupStep(adoption);
+  return step === "retry_check_cleanup" || step === "rerun_baseline";
+}
+
+// retryableBaselineCleanup identifies the held baseline whose files the owner
+// can retry removing, including while a fresh check needs to wait.
+export function retryableBaselineCleanup(adoption: WorkspaceAdoption | undefined): string | undefined {
+  return baselineAwaitsCleanup(adoption) && adoption?.baseline?.state === "cleanup_pending"
+    ? adoption.baseline.op_id : undefined;
 }
 
 // requestWaitsOnCheck reports whether a request saved on commit waits only on
@@ -612,6 +620,7 @@ export function repositoryCheckWaitDetail(wait: NonNullable<WorkspaceAdoption["r
     restart_check: "restart the stopped check",
     fix_tests: "rerun the tests here or start a repair",
     prepare_dependency_update: "prepare the dependency update",
+    rerun_baseline: "run a fresh check",
   }[wait.blocked_step];
   if (wait.reason.type === "reading_saved_check") {
     return `Highbay is recovering its saved repository check before you can ${action}.`;
@@ -635,7 +644,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
   const differentModule = baseline !== undefined && repository.module_path !== undefined &&
     baseline.module_path !== repository.module_path;
   const stale = baseline !== undefined && currentCommit !== undefined && (baseline.commit !== currentCommit || differentModule);
-  if (wait !== undefined) {
+  if (wait !== undefined && wait.blocked_step !== "rerun_baseline") {
     const detail = repositoryCheckWaitDetail(wait);
     if (wait.blocked_step === "fix_tests") {
       return { badgeVariant: "destructive", badgeLabel: "Tests failed", heading: "Baseline tests", detail, stale };
@@ -697,11 +706,12 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
     const blocked = pending
       ? "Highbay needs to verify that it removed this check’s temporary files before it can use the result."
       : "Highbay couldn’t confirm this check’s temporary files were removed, so it can’t use this result.";
+    const detail = result === undefined ? blocked : `${result} on commit ${checkedShort}. ${blocked}`;
     return {
       badgeVariant: "warning",
       badgeLabel: pending ? "Waiting for cleanup" : "Needs fresh check",
       heading: "Baseline tests",
-      detail: result === undefined ? blocked : `${result} on commit ${checkedShort}. ${blocked}`,
+      detail: wait === undefined ? detail : `${detail} ${repositoryCheckWaitDetail(wait)}`,
       stale: false,
     };
   }

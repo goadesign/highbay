@@ -1592,13 +1592,18 @@ are removed. When it cannot verify that, the baseline keeps the verdict it
 reached in `verdict` (`passed`, `tests_failed`, or `setup_failed`) and its
 `state` says why Highbay does not use it yet:
 
-- `cleanup_pending`: the files may still be removed. `next_action` is
-  `retry_check_cleanup`. Send the baseline's `op_id` to retry. A request saved
-  on the checkout waits and starts no check.
+- `cleanup_pending`: the files may still be removed. Send the baseline's
+  `op_id` to retry. The `next_action` is `retry_check_cleanup` when the shared
+  slot is free. A request saved on the checkout waits and starts no check.
 - `cleanup_unverified`: Highbay can no longer verify the removal, for example
   because nothing remains at the temporary folder's name or the record of the
-  folder is missing. `next_action` is `rerun_baseline`; only a fresh check with
+  folder is missing. Only a fresh check with
   [`rerun_baseline_check`](#rerun_baseline_check) replaces the verdict.
+  The `next_action` is `rerun_baseline` when the shared slot is free.
+
+While an earlier checkout's check holds the shared slot, both states report
+`wait_for_repository_check` with `blocked_step: rerun_baseline`. The owner can
+read the saved output and can still retry a `cleanup_pending` baseline.
 
 On a verified removal, the verdict becomes the baseline's `state` and saved
 requests continue as they would after that verdict. The response is the

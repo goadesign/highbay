@@ -1096,7 +1096,7 @@ export interface ReportedAgentActivity {
 
 export interface RepositoryCheckWait {
   accepts_requests: boolean;
-  blocked_step: "run_baseline" | "restart_check" | "fix_tests" | "prepare_dependency_update";
+  blocked_step: "run_baseline" | "restart_check" | "fix_tests" | "prepare_dependency_update" | "rerun_baseline";
   reason: ({ "type": "earlier_check"; "value": EarlierRepositoryCheck } | { "type": "reading_saved_check"; "value": ReadingSavedRepositoryCheck });
 }
 
@@ -11116,7 +11116,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "run_baseline",
           "restart_check",
           "fix_tests",
-          "prepare_dependency_update"
+          "prepare_dependency_update",
+          "rerun_baseline"
         ]
       },
       "reason": {

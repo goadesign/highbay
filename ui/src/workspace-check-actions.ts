@@ -1,6 +1,6 @@
 // The owner's actions on repository and Tester checks, and the server's
 // answer that stays readable after the corresponding control leaves the page.
-import { restartableCheck, stoppableCheck, type CheckAction, type RepositoryCheck, type RepositoryCheckChange } from "./domain/adoption";
+import { restartableCheck, retryableBaselineCleanup, stoppableCheck, type CheckAction, type RepositoryCheck, type RepositoryCheckChange } from "./domain/adoption";
 import type { Failure, Outcome } from "./transport";
 import type { TesterCheckRecovery, WorkspaceAdoption } from "./types";
 import type { WorkspaceRequest } from "./workspace-route";
@@ -64,7 +64,7 @@ function offeredCheck(step: RepositoryCheckChange, adoption: WorkspaceAdoption |
   switch (step) {
     case "stop": return stoppableCheck(adoption)?.opID;
     case "restart": return restartableCheck(adoption)?.opID;
-    case "retry_cleanup": return adoption?.next_action === "retry_check_cleanup" ? adoption.baseline?.op_id : undefined;
+    case "retry_cleanup": return retryableBaselineCleanup(adoption);
   }
 }
 

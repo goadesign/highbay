@@ -1573,9 +1573,11 @@ For baseline tests, the server saves the verdict of such a check as a hold:
 holds the check slot or counts as a result. The owner's
 [retry](REFERENCE.md#retry_check_cleanup) and every server start retry the
 cleanup of the saved `cleanup_pending` baseline; once it is verified, the
-verdict becomes the baseline's state and only then is the receipt deleted. A
-fresh check replaces the hold in the saved setup and leaves the held receipt
-for recovery. Recovery in the project server, in
+verdict becomes the baseline's state and only then is the receipt deleted.
+The owner's retry checks shutdown under the workspace lock before touching
+the baseline. A fresh check needs the shared check slot. Once it starts, it
+replaces the hold in the saved setup and leaves the held receipt for recovery.
+Recovery in the project server, in
 [`highbay reset`](REFERENCE.md#highbay-reset) and in the removed-project
 sweep removes a held receipt's folder once it verifies it, and the receipt
 becomes removed. Only the project server deletes a removed receipt, at

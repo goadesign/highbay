@@ -358,8 +358,8 @@ var RepositoryCheckWait = Type("RepositoryCheckWait", func() {
 		Attribute("earlier_check", EarlierRepositoryCheck)
 		Attribute("reading_saved_check", ReadingSavedRepositoryCheck)
 	})
-	Attribute("blocked_step", String, "The selected checkout's step whose operation must wait. A stopped check or failed baseline still owns its existing evidence.", func() {
-		Enum("run_baseline", "restart_check", "fix_tests", "prepare_dependency_update")
+	Attribute("blocked_step", String, "The selected checkout's step whose operation must wait. Rerun_baseline waits for the slot, while the owner can still retry cleanup of a recoverable baseline. Existing check evidence stays readable.", func() {
+		Enum("run_baseline", "restart_check", "fix_tests", "prepare_dependency_update", "rerun_baseline")
 	})
 	Attribute("accepts_requests", Boolean, "Whether start_repository_brief saves a new request on the checked-out commit now, while the step waits. False when blocked_step itself refuses a new request, as prepare_dependency_update does, or while an earlier baseline's tests run.")
 	Required("reason", "blocked_step", "accepts_requests")

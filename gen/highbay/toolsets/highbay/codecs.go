@@ -7850,7 +7850,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("blocked_step")},
 		JSONType:    "string",
-		Description: "The selected checkout's step whose operation must wait. A stopped check or failed baseline still owns its existing evidence.",
+		Description: "The selected checkout's step whose operation must wait. Rerun_baseline waits for the slot, while the owner can still retry cleanup of a recoverable baseline. Existing check evidence stays readable.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("accepts_requests")},
@@ -9510,7 +9510,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("blocked_step")},
 		JSONType:    "string",
-		Description: "The selected checkout's step whose operation must wait. A stopped check or failed baseline still owns its existing evidence.",
+		Description: "The selected checkout's step whose operation must wait. Rerun_baseline waits for the slot, while the owner can still retry cleanup of a recoverable baseline. Existing check evidence stays readable.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("accepts_requests")},
@@ -18683,7 +18683,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("blocked_step")},
 		JSONType:    "string",
-		Description: "The selected checkout's step whose operation must wait. A stopped check or failed baseline still owns its existing evidence.",
+		Description: "The selected checkout's step whose operation must wait. Rerun_baseline waits for the slot, while the owner can still retry cleanup of a recoverable baseline. Existing check evidence stays readable.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("accepts_requests")},
@@ -86114,7 +86114,7 @@ func validateBeginChangeResultRepositoryCheckWaitTransportJSONValue(path string,
 		case "blocked_step":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The selected checkout's step whose operation must wait. A stopped check or failed baseline still owns its existing evidence.",
+				typed[key], "The selected checkout's step whose operation must wait. Rerun_baseline waits for the slot, while the owner can still retry cleanup of a recoverable baseline. Existing check evidence stays readable.",
 			); err != nil {
 				return err
 			}

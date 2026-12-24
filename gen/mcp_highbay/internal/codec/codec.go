@@ -5008,8 +5008,9 @@ type BeginChangeResultRepositoryCheckWaitTransport struct {
 	// What Highbay must settle before the current checkout can start another check
 	// or a new repair.
 	Reason *BeginChangeResultRepositoryCheckWaitReasonTransport `json:"reason"`
-	// The selected checkout's step whose operation must wait. A stopped check or
-	// failed baseline still owns its existing evidence.
+	// The selected checkout's step whose operation must wait. Rerun_baseline waits
+	// for the slot, while the owner can still retry cleanup of a recoverable
+	// baseline. Existing check evidence stays readable.
 	BlockedStep *string `json:"blocked_step"`
 	// Whether start_repository_brief saves a new request on the checked-out commit
 	// now, while the step waits. False when blocked_step itself refuses a new
@@ -5050,8 +5051,8 @@ func ValidateBeginChangeResultRepositoryCheckWaitTransport(value *BeginChangeRes
 
 	}
 	if value.BlockedStep != nil {
-		if !(*value.BlockedStep == "run_baseline" || *value.BlockedStep == "restart_check" || *value.BlockedStep == "fix_tests" || *value.BlockedStep == "prepare_dependency_update") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.blocked_step", *value.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update"}))
+		if !(*value.BlockedStep == "run_baseline" || *value.BlockedStep == "restart_check" || *value.BlockedStep == "fix_tests" || *value.BlockedStep == "prepare_dependency_update" || *value.BlockedStep == "rerun_baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.blocked_step", *value.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update", "rerun_baseline"}))
 		}
 	}
 	return err
@@ -6544,8 +6545,9 @@ type BeginMigrationChangeResultRepositoryCheckWaitTransport struct {
 	// What Highbay must settle before the current checkout can start another check
 	// or a new repair.
 	Reason *BeginMigrationChangeResultRepositoryCheckWaitReasonTransport `json:"reason"`
-	// The selected checkout's step whose operation must wait. A stopped check or
-	// failed baseline still owns its existing evidence.
+	// The selected checkout's step whose operation must wait. Rerun_baseline waits
+	// for the slot, while the owner can still retry cleanup of a recoverable
+	// baseline. Existing check evidence stays readable.
 	BlockedStep *string `json:"blocked_step"`
 	// Whether start_repository_brief saves a new request on the checked-out commit
 	// now, while the step waits. False when blocked_step itself refuses a new
@@ -6586,8 +6588,8 @@ func ValidateBeginMigrationChangeResultRepositoryCheckWaitTransport(value *Begin
 
 	}
 	if value.BlockedStep != nil {
-		if !(*value.BlockedStep == "run_baseline" || *value.BlockedStep == "restart_check" || *value.BlockedStep == "fix_tests" || *value.BlockedStep == "prepare_dependency_update") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.blocked_step", *value.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update"}))
+		if !(*value.BlockedStep == "run_baseline" || *value.BlockedStep == "restart_check" || *value.BlockedStep == "fix_tests" || *value.BlockedStep == "prepare_dependency_update" || *value.BlockedStep == "rerun_baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.blocked_step", *value.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update", "rerun_baseline"}))
 		}
 	}
 	return err
@@ -14874,8 +14876,9 @@ type GetBriefResultRepositoryCheckWaitTransport struct {
 	// What Highbay must settle before the current checkout can start another check
 	// or a new repair.
 	Reason *GetBriefResultRepositoryCheckWaitReasonTransport `json:"reason"`
-	// The selected checkout's step whose operation must wait. A stopped check or
-	// failed baseline still owns its existing evidence.
+	// The selected checkout's step whose operation must wait. Rerun_baseline waits
+	// for the slot, while the owner can still retry cleanup of a recoverable
+	// baseline. Existing check evidence stays readable.
 	BlockedStep *string `json:"blocked_step"`
 	// Whether start_repository_brief saves a new request on the checked-out commit
 	// now, while the step waits. False when blocked_step itself refuses a new
@@ -14916,8 +14919,8 @@ func ValidateGetBriefResultRepositoryCheckWaitTransport(value *GetBriefResultRep
 
 	}
 	if value.BlockedStep != nil {
-		if !(*value.BlockedStep == "run_baseline" || *value.BlockedStep == "restart_check" || *value.BlockedStep == "fix_tests" || *value.BlockedStep == "prepare_dependency_update") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.blocked_step", *value.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update"}))
+		if !(*value.BlockedStep == "run_baseline" || *value.BlockedStep == "restart_check" || *value.BlockedStep == "fix_tests" || *value.BlockedStep == "prepare_dependency_update" || *value.BlockedStep == "rerun_baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.blocked_step", *value.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update", "rerun_baseline"}))
 		}
 	}
 	return err

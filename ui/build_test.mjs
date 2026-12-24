@@ -2283,13 +2283,19 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.doesNotMatch(passedBaselineHtml, /adoption-baseline-copy/);
   assert.doesNotMatch(passedBaselineHtml, /with your file and network access/);
 
+  const { isWorkspaceOverview } = bundleComponent("src/types.ts");
+  const emptyOverview = {
+    version: "version", activity: [], designing: [], merged: [], has_current_design: false, waiting: [], unreadable: [],
+    ready_proposals: [], ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
+    waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], team: idleTeam,
+  };
   for (const inFeatureBrief of [false, true]) {
     for (const [state, verdict, badge, evidence, primary] of [
       ["cleanup_pending", "passed", "Waiting for cleanup", "View check output", "Retry cleanup"],
       ["cleanup_pending", "tests_failed", "Waiting for cleanup", "View test results", "Retry cleanup"],
       ["cleanup_unverified", "setup_failed", "Needs fresh check", "View check details", "Run a fresh check"],
     ]) {
-      const heldMarkup = renderToStaticMarkup(React.createElement(AdoptionPanel, {
+      const heldProps = {
         ...runningSavedProps,
         inFeatureBrief,
         discoverOpening: !inFeatureBrief,
@@ -2300,13 +2306,39 @@ test("Discover views derive manual actions strictly from server brief.action and
         },
         onOpenBaselineOutput: () => {},
         checkControls: { onRetryCleanup: () => {}, changeFor: () => undefined, takeRestartFocus: () => false },
-      }));
+      };
+      const heldMarkup = renderToStaticMarkup(React.createElement(AdoptionPanel, heldProps));
       assert.match(heldMarkup, new RegExp(`>${badge}<`));
       assert.match(heldMarkup, new RegExp(`>${evidence}<`));
       assert.match(heldMarkup, new RegExp(`data-variant="primary"[^>]*>${primary}<`));
       assert.match(heldMarkup, />Run a fresh check</);
       assert.doesNotMatch(heldMarkup, />Passed<|>Running<|private temporary path|Prepare a fix/);
       if (state === "cleanup_unverified") assert.doesNotMatch(heldMarkup, />Retry cleanup</);
+
+      const waitingAdoption = {
+        ...heldProps.adoption,
+        next_action: "wait_for_repository_check",
+        repository_check_wait: {
+          blocked_step: "rerun_baseline",
+          accepts_requests: true,
+          reason: {
+            type: "earlier_check",
+            value: { check: "dependencies", commit: commitB, module_path: "example.com/orders" },
+          },
+        },
+      };
+      const refreshed = JSON.parse(JSON.stringify({ ...emptyOverview, adoption: waitingAdoption }));
+      assert.equal(isWorkspaceOverview(refreshed), true, "the refreshed client accepts a blocked fresh baseline check");
+      const waitingMarkup = renderToStaticMarkup(React.createElement(AdoptionPanel, { ...heldProps, adoption: refreshed.adoption }));
+      assert.match(waitingMarkup, new RegExp(`>${badge}<`));
+      assert.match(waitingMarkup, new RegExp(`>${evidence}<`));
+      assert.match(waitingMarkup, /before you can run a fresh check/);
+      assert.doesNotMatch(waitingMarkup, />Run a fresh check<|>Prepare a fix<|private temporary path/);
+      if (state === "cleanup_pending") {
+        assert.match(waitingMarkup, /<button(?![^>]*disabled)[^>]*>Retry cleanup</);
+      } else {
+        assert.doesNotMatch(waitingMarkup, />Retry cleanup</);
+      }
     }
   }
 
@@ -6242,6 +6274,11 @@ test("Stop, Restart and Retry cleanup act only on the check the page still offer
     next_action: state === "cleanup_pending" ? "retry_check_cleanup" : "rerun_baseline",
     baseline: { op_id: op, state, verdict: "passed" },
   });
+  const waitingCleanup = {
+    ...cleanup(opID),
+    next_action: "wait_for_repository_check",
+    repository_check_wait: { blocked_step: "rerun_baseline" },
+  };
   const cleanupRefusal = serverReply(422, "unprocessable", "Some temporary files couldn’t be removed.");
   const conflict = serverReply(409, "conflict", "This check is no longer running.");
   const changed = "This check changed. Discover shows its current state.";
@@ -6252,7 +6289,7 @@ test("Stop, Restart and Retry cleanup act only on the check the page still offer
   // Each reply has one meaning: accepted, refused for the check still shown,
   // a check another tab or the check itself changed first, or the server's
   // own answer about this action once the page no longer offers it.
-  for (const { name, step, check, op, reply, after, error, announced, notice = null, afterFailedRead } of [
+  for (const { name, step, check, op, reply, before, after, error, announced, notice = null, afterFailedRead } of [
     { name: "stop accepted", step: "stop", check: "dependencies", op: "stop_repository_check", reply: { ok: true },
       after: { next_action: "checking_design_dependencies", dependency_check: { op_id: opID, state: "stopping" } },
       error: null, announced: "Stopping the dependency check." },
@@ -6299,13 +6336,15 @@ test("Stop, Restart and Retry cleanup act only on the check the page still offer
       announced: "Highbay couldn’t verify cleanup. Run a fresh check." },
     { name: "cleanup refusal stays with its check", step: "retry_cleanup", check: "baseline", op: "retry_check_cleanup",
       reply: cleanupRefusal, after: cleanup(opID), error: cleanupRefusal.message },
+    { name: "cleanup remains available while a fresh check waits", step: "retry_cleanup", check: "baseline", op: "retry_check_cleanup",
+      reply: cleanupRefusal, before: waitingCleanup, after: waitingCleanup, error: cleanupRefusal.message },
     { name: "cleanup after another tab moved to a new check", step: "retry_cleanup", check: "baseline", op: "retry_check_cleanup",
       reply: conflict, after: cleanup(newer), error: null, announced: changed },
   ]) {
     const calls = [];
     const statuses = [];
-    let shown = step === "retry_cleanup" ? cleanup(opID)
-      : step === "stop" ? running(opID) : check === "baseline" ? stoppedTests(opID) : stopped(opID);
+    let shown = before ?? (step === "retry_cleanup" ? cleanup(opID)
+      : step === "stop" ? running(opID) : check === "baseline" ? stoppedTests(opID) : stopped(opID));
     const controller = createAdoptionController({
       closeReference: () => {},
       getCheckedReviews: () => ({ repair: undefined, cleanup: undefined }),
