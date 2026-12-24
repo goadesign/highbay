@@ -18,6 +18,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/mod/modfile"
@@ -104,7 +105,7 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 	}
 	candidate.CandidateCheck = check
 	if candidateNeedsFreshCheck || check.State != "passed" {
-		c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) {
+		c.publishRepairCheck(ctx, repair.ID, running, nil, func(current *testRepairRecord) {
 			current.State = "working"
 			if candidateNeedsFreshCheck {
 				candidate.OriginalTestProof = checked.OriginalTestProof
@@ -124,11 +125,16 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 		originalRunning := newRunningRepairCheck(originalID)
 		candidate.OriginalTestProof = repairSetupFailure(originalID, "Checking the starting commit's original tests and fixtures.")
 		candidate.OriginalTestProof.State = "running"
-		c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) {
+		if !c.publishRepairCheck(ctx, repair.ID, running, originalRunning, func(current *testRepairRecord) {
 			current.Candidate = &candidate
-			c.repositoryTask(string(repair.ID)).repairCheck = originalRunning
-		})
+		}) {
+			return
+		}
+		running = originalRunning
 		original, needsFreshCheck := c.runRepairVerdict(ctx, originalID, func(work context.Context) (checkHelperResult, error) {
+			if err := work.Err(); err != nil {
+				return checkHelperResult{}, err
+			}
 			return c.runExportedModuleCheck(work, originalID, checkToolOriginalTests, originalRunning.observe, func(root string, _ *os.Root) (string, error) {
 				if err := stageDeclaredTestModules(work, repair.Repo, root, originalFiles); err != nil {
 					return "", err
@@ -153,7 +159,7 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 		originalNeedsFreshCheck = needsFreshCheck
 	}
 	candidate.OriginalTestProof = proof
-	c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) {
+	c.publishRepairCheck(ctx, repair.ID, running, nil, func(current *testRepairRecord) {
 		current.State = "working"
 		if originalNeedsFreshCheck {
 			current.Message = repairOwnerCleanupWarning
@@ -164,6 +170,66 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 		}
 		current.Candidate = &candidate
 	})
+}
+
+// publishRepairCheck keeps the completed execution in its running task until
+// its result is visible on disk. Only the save is retried. A pending save for
+// the candidate prevents the original tests from starting.
+func (c *ControlPlane) publishRepairCheck(
+	ctx context.Context, id genhighbay.TestRepairID, running, next *runningRepairCheck,
+	apply func(*testRepairRecord),
+) bool {
+	for {
+		published, err := c.tryPublishRepairCheck(id, running, next, apply)
+		if err != nil {
+			otel.Handle(err)
+		}
+		if published || !storageFailed(err) {
+			return published
+		}
+		if !c.waitCheckRecovery(ctx) || ctx.Err() != nil {
+			return false
+		}
+	}
+}
+
+// tryPublishRepairCheck updates only the saved execution this task owns. A
+// distinct original check takes over live progress only after its ID is saved.
+func (c *ControlPlane) tryPublishRepairCheck(
+	id genhighbay.TestRepairID, running, next *runningRepairCheck, apply func(*testRepairRecord),
+) (bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	task := c.repositoryTask(string(id))
+	if task == nil || task.repairCheck != running {
+		return false, nil
+	}
+	repair, found, err := c.cards.loadTestRepair()
+	if err != nil {
+		if storageFailed(err) {
+			running.reportUnsaved(err)
+		}
+		return false, err
+	}
+	if !found || repair.ID != id {
+		return false, nil
+	}
+	recorded := repair.recordedRunningCheck()
+	if recorded == nil || recorded.OpID != running.opID {
+		return false, nil
+	}
+	apply(&repair)
+	err = c.cards.saveTestRepair(repair)
+	if savePublished(err) {
+		if next != nil {
+			task.repairCheck = next
+		}
+		return true, err
+	}
+	if storageFailed(err) {
+		running.reportUnsaved(err)
+	}
+	return false, err
 }
 
 // runRepairModuleCheck runs the committed Go module for Legacy cleanup.

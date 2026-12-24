@@ -309,7 +309,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	var holdCheckIn atomic.Int32
 	options := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: module, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		CheckTimeout: time.Minute,
+		CheckTimeout: time.Minute, checkRecoveryRetry: 20 * time.Millisecond,
 		CheckHelper: func() *exec.Cmd {
 			cmd := startCheck()
 			if holdCheckIn.Load() > 0 && holdCheckIn.Add(-1) == 0 {
@@ -603,6 +603,8 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestRepairState("checking"), initialCheck.State)
 	var observedVersions []string
+	staging := filepath.Join(options.CardsDir, testRepairFile+".tmp")
+	var originalID string
 	for _, module := range []string{"candidate", "hybrid"} {
 		select {
 		case arrived := <-heldModule:
@@ -635,8 +637,47 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 				return
 			}
 			observedVersions = append(observedVersions, shown.Version)
+			if module == "hybrid" {
+				originalID = running.OpID
+			}
 		}, 5*time.Second, 20*time.Millisecond)
+
+		// Leave the earlier record readable while the check finishes. Its
+		// helper must exit before either a retry or an original test execution.
+		require.NoError(t, os.Mkdir(staging, 0o700))
 		releaseModule <- struct{}{}
+		opID, executions := initialCheck.CandidateCheck.OpID, int32(1)
+		if module == "hybrid" {
+			opID, executions = originalID, 2
+		}
+		require.EventuallyWithT(t, func(try *assert.CollectT) {
+			view, err := cp.GetWorkspace(user)
+			if !assert.NoError(try, err) || !assert.NotNil(try, view.TestRepair) ||
+				!assert.NotNil(try, view.TestRepair.RunningCheck) {
+				return
+			}
+			running := view.TestRepair.RunningCheck
+			save, unsaved := running.Progress.AsUnsaved()
+			if !assert.True(try, unsaved, "show the failed write after the Go command ends") {
+				return
+			}
+			assert.Equal(try, genhighbay.RepositoryCheckSaveFailure("storage"), save.Reason)
+			assert.Equal(try, opID, running.OpID)
+			assert.NotEqual(try, observedVersions[len(observedVersions)-1], view.Version)
+		}, 5*time.Second, 20*time.Millisecond)
+		waiting, err := cp.CheckTestRepair(worker)
+		require.NoError(t, err)
+		assert.EqualValues(t, "checking", waiting.State)
+		assert.Equal(t, initialCheck.CandidateCheck.OpID, waiting.CandidateCheck.OpID)
+		if module == "candidate" {
+			assert.Nil(t, waiting.OriginalTestProof, "the original ID is issued only after its checkpoint is saved")
+		} else {
+			require.NotNil(t, waiting.OriginalTestProof)
+			assert.Equal(t, originalID, waiting.OriginalTestProof.OpID)
+			assert.Equal(t, "running", waiting.OriginalTestProof.State)
+		}
+		assert.Equal(t, executions, repairRuns.Load(), "a pending save cannot start another execution")
+		require.NoError(t, os.Remove(staging))
 	}
 	holdRepairTests.Store(false)
 	require.Len(t, observedVersions, 2)
@@ -647,6 +688,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NotNil(t, view.TestRepair)
 	require.Equal(t, genhighbay.TestRepairState("ready_for_approval"), view.TestRepair.State)
 	assert.Nil(t, view.TestRepair.RunningCheck, "only the saved verdicts remain")
+	assert.Equal(t, originalID, view.TestRepair.Candidate.OriginalTestProof.OpID)
 	assert.EqualValues(t, 2, repairRuns.Load(), "changed tests require a distinct original execution")
 
 	// A cursor for retained output does not grant the repair worker access

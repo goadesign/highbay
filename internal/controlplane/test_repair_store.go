@@ -51,7 +51,7 @@ func (s *cardStore) loadTestRepair() (testRepairRecord, bool, error) {
 		return testRepairRecord{}, false, nil
 	}
 	if err != nil {
-		return testRepairRecord{}, false, fmt.Errorf("read test repair: %w", err)
+		return testRepairRecord{}, false, &storageError{err: fmt.Errorf("read test repair: %w", err)}
 	}
 	var repair testRepairRecord
 	if err := decodeObject(raw, &repair); err != nil {
@@ -81,7 +81,8 @@ func (s *cardStore) loadTestRepair() (testRepairRecord, bool, error) {
 }
 
 // saveTestRepair publishes a complete repair record before a dependent
-// operation can start. The caller holds the card write lock.
+// operation can start. An unflushed save has already replaced the record.
+// The caller holds the card write lock.
 func (s *cardStore) saveTestRepair(repair testRepairRecord) error {
 	if s.lock == nil {
 		return errCardsClosed
@@ -96,19 +97,22 @@ func (s *cardStore) saveTestRepair(repair testRepairRecord) error {
 	staging := filepath.Join(s.dir, testRepairFile+".tmp")
 	file, err := openRegularStaging(unix.AT_FDCWD, staging)
 	if err != nil {
-		return err
+		return &storageError{err: err}
 	}
 	_, err = file.Write(raw)
 	if err == nil {
 		err = file.Sync()
 	}
 	if err := errors.Join(err, file.Close()); err != nil {
-		return fmt.Errorf("write test repair: %w", err)
+		return &storageError{err: fmt.Errorf("write test repair: %w", err)}
 	}
 	if err := os.Rename(staging, filepath.Join(s.dir, testRepairFile)); err != nil {
-		return fmt.Errorf("publish test repair: %w", err)
+		return &storageError{err: fmt.Errorf("publish test repair: %w", err)}
 	}
-	return syncDir(s.dir)
+	if err := syncDir(s.dir); err != nil {
+		return &unflushedSaveError{err: err}
+	}
+	return nil
 }
 
 // validateStartingPoint binds the repair to one starting failure.
@@ -148,6 +152,22 @@ func (repair testRepairRecord) withCandidateCheck(
 		},
 	}
 	return repair
+}
+
+// recordedRunningCheck identifies the execution the saved repair is waiting
+// for. A distinct original test execution takes over from the candidate check.
+func (repair testRepairRecord) recordedRunningCheck() *genhighbay.RepairCheck {
+	if repair.State != "checking" {
+		return nil
+	}
+	if proof := repair.Candidate.OriginalTestProof; proof != nil && proof.State == "running" {
+		return proof
+	}
+	check := repair.Candidate.CandidateCheck
+	if check.State != "running" {
+		return nil
+	}
+	return check
 }
 
 // workerHandle names a credential for this attempt alone. It fits Chorus's

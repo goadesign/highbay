@@ -10,6 +10,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/importguard"
+	"go.opentelemetry.io/otel"
 )
 
 // ApproveTestRepair applies only the checked candidate the owner inspected.
@@ -531,8 +532,12 @@ func (c *ControlPlane) admitRepairDiscard(id genhighbay.TestRepairID) (testRepai
 	case "discarded", "discarding":
 	default:
 		repair.State, repair.Message = "discarding", ""
-		if err := c.cards.saveTestRepair(repair); err != nil {
+		err := c.cards.saveTestRepair(repair)
+		if !savePublished(err) {
 			return testRepairRecord{}, nil, err
+		}
+		if err != nil {
+			otel.Handle(err)
 		}
 	}
 	return repair, c.repositoryTask(string(repair.ID)), nil

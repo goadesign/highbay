@@ -108,8 +108,8 @@ type (
 	runningRepairCheck struct {
 		// opID names this candidate or original test execution.
 		opID string
-		// progress is the latest phase or package counts it has reported.
-		progress atomic.Pointer[checkHelperProgress]
+		// progress is the phase the check reported or why its result is unsaved.
+		progress atomic.Pointer[genhighbay.RepositoryCheckProgress]
 	}
 )
 
@@ -411,22 +411,29 @@ func newRunningRepairCheck(opID string) *runningRepairCheck {
 
 // observe replaces this operation's report without blocking its helper.
 func (check *runningRepairCheck) observe(progress checkHelperProgress) {
+	view := progress.view()
+	check.progress.Store(&view)
+}
+
+// reportUnsaved replaces progress after this check reaches a result that
+// could not be published. The check's helper has already returned.
+func (check *runningRepairCheck) reportUnsaved(err error) {
+	progress := genhighbay.NewRepositoryCheckProgressUnsaved(&genhighbay.UnsavedRepositoryCheck{
+		Reason: checkSaveFailure(err),
+	})
 	check.progress.Store(&progress)
 }
 
 // runningRepairProgress describes the operation still running in the saved
 // repair. A superseded report cannot describe a different check. Caller holds mu.
 func (c *ControlPlane) runningRepairProgress(repair testRepairRecord) *genhighbay.RunningRepositoryCheck {
-	if repair.State != "checking" || repair.Candidate == nil {
+	running := repair.recordedRunningCheck()
+	if running == nil {
 		return nil
-	}
-	running := repair.Candidate.CandidateCheck
-	if proof := repair.Candidate.OriginalTestProof; proof != nil && proof.State == "running" {
-		running = proof
 	}
 	task := c.repositoryTask(string(repair.ID))
-	if running.State != "running" || task == nil || task.repairCheck == nil || task.repairCheck.opID != running.OpID {
+	if task == nil || task.repairCheck == nil || task.repairCheck.opID != running.OpID {
 		return nil
 	}
-	return &genhighbay.RunningRepositoryCheck{OpID: running.OpID, Progress: task.repairCheck.progress.Load().view()}
+	return &genhighbay.RunningRepositoryCheck{OpID: running.OpID, Progress: *task.repairCheck.progress.Load()}
 }

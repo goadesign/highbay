@@ -28,19 +28,21 @@ func TestRepairRetainsFindingsWhenServerStops(t *testing.T) {
 // shutdown, including cleanup of a discarded copy with edits of its own.
 func TestRepairRecoversAcceptedWork(t *testing.T) {
 	for _, tc := range []struct {
-		name     string
-		state    genhighbay.TestRepairState
-		want     genhighbay.TestRepairState
-		restart  bool
-		replaced bool
+		name                 string
+		state                genhighbay.TestRepairState
+		want                 genhighbay.TestRepairState
+		restart              bool
+		replaced             bool
+		blockInterruptedSave bool
 	}{
-		{"preparation restarts", "preparing", "working", true, false},
-		{"working agent restarts", "working", "working", true, false},
-		{"unfinished check becomes interrupted", "checking", "interrupted", true, false},
-		{"recorded discard completes", "discarding", "discarded", true, false},
-		{"owner discards the working copy", "working", "discarded", false, false},
-		{"replacement checkout direct discard", "working", "discarded", false, true},
-		{"replacement checkout recovered discard", "discarding", "discarded", true, true},
+		{"preparation restarts", "preparing", "working", true, false, false},
+		{"working agent restarts", "working", "working", true, false, false},
+		{"unfinished check becomes interrupted", "checking", "interrupted", true, false, false},
+		{"shutdown while the original result cannot be saved", "checking", "interrupted", true, false, true},
+		{"recorded discard completes", "discarding", "discarded", true, false, false},
+		{"owner discards the working copy", "working", "discarded", false, false, false},
+		{"replacement checkout direct discard", "working", "discarded", false, true, false},
+		{"replacement checkout recovered discard", "discarding", "discarded", true, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			parent := realTempDir(t)
@@ -78,15 +80,15 @@ func TestRepairRecoversAcceptedWork(t *testing.T) {
 			if tc.state == "checking" {
 				adoptionTestGit(t, worktree, "add", "worker-notes.txt")
 				adoptionTestGit(t, worktree, "commit", "-m", "One candidate")
-				repair.Candidate = &genhighbay.RepairCandidate{
-					Commit: genhighbay.RepositoryCommit(adoptionTestGit(t, worktree, "rev-parse", "HEAD")),
-					ChangedFiles: []*genhighbay.RepairFileChange{{
-						Path: "worker-notes.txt", Change: "added", Category: "production",
-					}},
-					CandidateCheck: &genhighbay.RepairCheck{
-						OpID: newOperationID(), State: "running",
-						FailedPackages: []*genhighbay.TestPackageFailure{}, BuildFailedPackages: []string{},
-					},
+				commit := genhighbay.RepositoryCommit(adoptionTestGit(t, worktree, "rev-parse", "HEAD"))
+				repair = repair.withCandidateCheck(commit, []*genhighbay.RepairFileChange{{
+					Path: "worker-notes.txt", Change: "added", Category: "production",
+				}})
+				if tc.blockInterruptedSave {
+					repair.Candidate.CandidateCheck.State = "passed"
+					proof := repairSetupFailure(newOperationID(), "Checking the original tests.")
+					proof.State = "running"
+					repair.Candidate.OriginalTestProof = proof
 				}
 			}
 			cp.mu.Lock()
@@ -106,8 +108,42 @@ func TestRepairRecoversAcceptedWork(t *testing.T) {
 				assert.Empty(t, message)
 			}
 			discard := &genhighbay.DiscardTestRepairPayload{RepairID: repair.ID}
+			staging := filepath.Join(options.CardsDir, testRepairFile+".tmp")
 			if tc.restart {
-				require.NoError(t, cp.Close())
+				if tc.blockInterruptedSave {
+					require.NoError(t, os.Mkdir(staging, 0o700))
+					running := newRunningRepairCheck(repair.Candidate.OriginalTestProof.OpID)
+					closing := cp
+					closing.mu.Lock()
+					task := closing.startRepositoryWork(user, string(repair.ID), func(ctx context.Context) {
+						closing.publishRepairCheck(ctx, repair.ID, running, nil, func(current *testRepairRecord) {
+							current.State = "ready_for_approval"
+							current.Candidate.OriginalTestProof.State = "passed"
+						})
+					})
+					task.repairCheck = running
+					closing.mu.Unlock()
+					require.EventuallyWithT(t, func(try *assert.CollectT) {
+						view, err := closing.GetWorkspace(user)
+						if !assert.NoError(try, err) || !assert.NotNil(try, view.TestRepair) ||
+							!assert.NotNil(try, view.TestRepair.RunningCheck) {
+							return
+						}
+						_, unsaved := view.TestRepair.RunningCheck.Progress.AsUnsaved()
+						assert.True(try, unsaved)
+					}, 5*time.Second, 20*time.Millisecond)
+
+					closed := make(chan error, 1)
+					go func() { closed <- closing.Close() }()
+					select {
+					case err := <-closed:
+						require.NoError(t, err)
+					case <-time.After(5 * time.Second):
+						t.Fatal("closing the server did not cancel its wait to retry the save")
+					}
+				} else {
+					require.NoError(t, cp.Close())
+				}
 				cp = newControlPlane(t, options)
 				cp.work.wait(checkWork)
 			} else {
@@ -156,7 +192,35 @@ func TestRepairRecoversAcceptedWork(t *testing.T) {
 			case "interrupted":
 				require.NotNil(t, view.TestRepair.Candidate)
 				assert.Equal(t, repair.Candidate.Commit, view.TestRepair.Candidate.Commit)
-				assert.Equal(t, "interrupted", view.TestRepair.Candidate.CandidateCheck.State)
+				assert.Nil(t, view.TestRepair.RunningCheck)
+				assert.EqualValues(t, "resume", view.TestRepair.WorkerAction)
+				worker := WithPrincipal(t.Context(), Principal{
+					ID: "owner", CallerID: repair.workerHandle(), Kind: CallerTestRepair,
+				})
+				assigned, err := cp.GetTestRepairAssignment(worker)
+				require.NoError(t, err)
+				assert.Equal(t, view.TestRepair.State, assigned.Progress.State)
+				if !tc.blockInterruptedSave {
+					assert.Equal(t, "interrupted", view.TestRepair.Candidate.CandidateCheck.State)
+					assert.Equal(t, "interrupted", assigned.Progress.CandidateCheck.State)
+					return
+				}
+				assert.Equal(t, repair.Candidate.CandidateCheck, view.TestRepair.Candidate.CandidateCheck)
+				assert.Equal(t, "passed", assigned.Progress.CandidateCheck.State)
+				require.NotNil(t, assigned.Progress.OriginalTestProof)
+				assert.Equal(t, repair.Candidate.OriginalTestProof.OpID, assigned.Progress.OriginalTestProof.OpID)
+				assert.Equal(t, "interrupted", assigned.Progress.OriginalTestProof.State)
+				saved, found, err := cp.cards.loadTestRepair()
+				require.NoError(t, err)
+				require.True(t, found)
+				assert.EqualValues(t, "checking", saved.State, "the startup write was blocked")
+
+				require.NoError(t, os.Remove(staging))
+				resumed, err := cp.StartTestRepair(user, &genhighbay.StartTestRepairPayload{Commit: target.Commit})
+				require.NoError(t, err)
+				assert.Equal(t, repair.ID, resumed.RepairID)
+				assert.EqualValues(t, "preparing", resumed.State)
+				cp.work.wait(checkWork)
 			case "discarded":
 				assert.Contains(t, team.calls, "stop-repair:"+repair.workerHandle())
 				if tc.replaced {

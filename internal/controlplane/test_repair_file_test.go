@@ -1,6 +1,7 @@
 package controlplane
 
 import (
+	"context"
 	"crypto/sha256"
 	"fmt"
 	"net/http"
@@ -223,6 +224,13 @@ func TestGetTestRepairFileReadsSavedLeaves(t *testing.T) {
 	// Publishing it changes the workspace version even while the check runs.
 	repair.State, repair.Candidate.CandidateCheck.State = "checking", "running"
 	require.NoError(t, cp.cards.saveTestRepair(repair))
+	cp.mu.Lock()
+	task := cp.startRepositoryWork(owner, string(repair.ID), func(ctx context.Context) {
+		<-ctx.Done()
+	})
+	task.repairCheck = newRunningRepairCheck(repair.Candidate.CandidateCheck.OpID)
+	cp.mu.Unlock()
+	defer task.cancel()
 	before, err := client.GetWorkspace(owner)
 	require.NoError(t, err)
 	require.NotNil(t, before.TestRepair)
@@ -242,6 +250,8 @@ func TestGetTestRepairFileReadsSavedLeaves(t *testing.T) {
 	require.NotNil(t, view.TestRepair)
 	assert.True(t, view.TestRepair.DiffAvailable)
 	assert.Equal(t, "running", view.TestRepair.Candidate.CandidateCheck.State)
+	require.NotNil(t, view.TestRepair.RunningCheck)
+	assert.Equal(t, repair.Candidate.CandidateCheck.OpID, view.TestRepair.RunningCheck.OpID)
 	_, approvable := view.TestRepair.Approval.AsAvailable()
 	assert.False(t, approvable)
 
