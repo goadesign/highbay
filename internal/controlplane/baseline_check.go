@@ -321,8 +321,9 @@ func (c *ControlPlane) finishBaselineCheck(
 		return
 	}
 	// A verdict whose save was published but not flushed is the one every
-	// later read returns, so the requests waiting for it move on too.
-	if outcome.State == "passed" || outcome.State == "tests_failed" {
+	// later read returns, so the requests waiting for it move on too. A
+	// hold's requests wait until settleHeldBaseline saves its verdict.
+	if cleanup == checkFilesRemoved && (outcome.State == "passed" || outcome.State == "tests_failed") {
 		c.notifyQueuedBriefs(deliveryCtx, accepted.Commit)
 	}
 }
