@@ -37,7 +37,7 @@ func (c *ControlPlane) resumeLegacyCleanup() {
 			}
 			return
 		}
-		cleanup.State, cleanup.Message = "preparing", ""
+		cleanup.State = "preparing"
 		if err := start.save(c.cards); err != nil {
 			otel.Handle(err)
 			return

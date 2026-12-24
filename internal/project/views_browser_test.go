@@ -10,6 +10,7 @@ package project
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -55,6 +56,7 @@ type (
 		GoaSource        bool     `json:"goa_source,omitempty"`
 		DiagramExport    bool     `json:"diagram_export,omitempty"`
 		AdoptionGuide    string   `json:"adoption_guide,omitempty"`
+		AdoptionCleanup  bool     `json:"adoption_cleanup,omitempty"`
 		TestRepair       bool     `json:"test_repair,omitempty"`
 		DependencyUpdate bool     `json:"dependency_update,omitempty"`
 		Migration        bool     `json:"migration,omitempty"`
@@ -96,6 +98,7 @@ type (
 		GoaSource    bool                     `json:"goa_source,omitempty"`
 		Diagram      *diagramBrowserFacts     `json:"diagram,omitempty"`
 		Adoption     *adoptionBrowserFacts    `json:"adoption,omitempty"`
+		Cleanup      bool                     `json:"cleanup,omitempty"`
 		TestRepair   *testRepairBrowserFacts  `json:"test_repair,omitempty"`
 		Migration    *migrationBrowserFacts   `json:"migration,omitempty"`
 		Obligations  *obligationsBrowserFacts `json:"obligations,omitempty"`
@@ -328,7 +331,8 @@ func TestViewsPageInARealBrowser(t *testing.T) {
 	t.Run("first brief", checkFirstBriefInBrowser)
 	t.Run("diagram export", checkDiagramExportInBrowser)
 	t.Run("Goa source", checkGoaSourceInBrowser)
-	t.Run("existing repository adoption", checkRepositoryAdoptionInBrowser)
+	t.Run("existing repository adoption", func(t *testing.T) { checkRepositoryAdoptionInBrowser(t, false) })
+	t.Run("baseline cleanup in Discover", func(t *testing.T) { checkRepositoryAdoptionInBrowser(t, true) })
 	t.Run("baseline test repair", checkTestRepairInBrowser)
 	t.Run("dependency update", checkDependencyUpdateInBrowser)
 	t.Run("migrate first adoption", checkRepositoryMigrationInBrowser)
@@ -399,7 +403,7 @@ func quantity() int { é := defaultQuantity; return é }
 // starting the saved request on the fixed commit, server-owned Architect wake
 // with zero manual Send button, Architect read, zero CSP violations, and zero
 // horizontal overflow across desktop and mobile viewports.
-func checkRepositoryAdoptionInBrowser(t *testing.T) {
+func checkRepositoryAdoptionInBrowser(t *testing.T, cleanupOnly bool) {
 	executable := findBrowser(t)
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -428,6 +432,8 @@ func checkRepositoryAdoptionInBrowser(t *testing.T) {
 	helperDir := t.TempDir()
 	modeFile := filepath.Join(helperDir, "mode.txt")
 	releaseFile := filepath.Join(helperDir, "finish-baseline")
+	cleanupFixture := filepath.Join(helperDir, "held-check-scratch")
+	t.Cleanup(func() { assert.NoError(t, releaseBrowserCheckScratch(cleanupFixture, false)) })
 	require.NoError(t, os.WriteFile(modeFile, []byte("hold-fail\n"), 0o600))
 	helperScript := filepath.Join(helperDir, "baseline_helper.cjs")
 	require.NoError(t, os.WriteFile(helperScript, []byte(`"use strict";
@@ -440,7 +446,8 @@ rl.once("line", async (line) => {
   const spec = JSON.parse(line);
   const modeFile = process.argv[2];
   const mode = fs.readFileSync(modeFile, "utf8").trim();
-  const passing = mode === "pass" || mode === "hold-pass";
+  const holdCleanup = mode === "cleanup-pass" || mode === "cleanup-fail";
+  const passing = mode === "pass" || mode === "hold-pass" || mode === "cleanup-pass";
   if (mode === "hold-fail" || mode === "hold-pass") {
     // Releasing the verdict leaves the saved test data selected by mode intact.
     const releaseFile = process.argv[3];
@@ -544,6 +551,19 @@ rl.once("line", async (line) => {
     : setupFailed || incomplete
       ? { error: { message: diagnostic } }
       : { baseline: { state: "tests_failed", message: "Go tests failed in the selected module.\n" + output.slice(-6000) } };
+  if (holdCleanup) {
+    // Give the real cleanup retry a different entry at the recorded name.
+    // The fixture keeps the check's own folder where teardown can remove it.
+    const scratch = spec.scratch_dir;
+    if (path.basename(scratch) !== ".hb-" + spec.op_id.slice(0, 12) ||
+        fs.readFileSync(path.join(scratch, ".operation"), "utf8") !== spec.op_id) {
+      throw new Error("The browser helper did not receive its own temporary folder");
+    }
+    const manifest = process.argv[4];
+    fs.writeFileSync(manifest, JSON.stringify({ scratch, opID: spec.op_id }), { flag: "wx", mode: 0o600 });
+    fs.renameSync(scratch, manifest + "-" + spec.op_id);
+    fs.writeFileSync(scratch, spec.op_id, { flag: "wx", mode: 0o600 });
+  }
   process.stdin.destroy();
   process.stdout.write(JSON.stringify(result) + "\n", () => process.exit(0));
 });
@@ -553,7 +573,9 @@ rl.once("line", async (line) => {
 		WorkspaceDir:     repo,
 		ObserveWorkspace: controlplane.ObserveLocalWorkspace,
 
-		CheckHelper:  func() *exec.Cmd { return exec.Command(node, helperScript, modeFile, releaseFile) },
+		CheckHelper: func() *exec.Cmd {
+			return exec.Command(node, helperScript, modeFile, releaseFile, cleanupFixture)
+		},
 		CheckTimeout: time.Minute,
 	})
 	// Leave the current commit unchecked and fill Designing with saved requests.
@@ -568,7 +590,9 @@ rl.once("line", async (line) => {
 	upstream := *vp.handler.Load()
 	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/workspace-file" {
-			if err := os.WriteFile(filepath.Join(repo, "go.work"), []byte("go 1.27\n\nuse .\n"), 0o600); err != nil {
+			workspaceSource := "go 1.27\n\nuse .\n" + strings.Repeat(
+				"// Workspace notes explain which local modules developers use and why this committed workspace is checked.\n", 60)
+			if err := os.WriteFile(filepath.Join(repo, "go.work"), []byte(workspaceSource), 0o600); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
@@ -676,6 +700,21 @@ rl.once("line", async (line) => {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
+		if r.Method == http.MethodPost && r.URL.Path == "/__test/finish-check-cleanup" {
+			restore := r.URL.Query().Get("restore") == "true"
+			if err := releaseBrowserCheckScratch(cleanupFixture, restore); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			if !restore {
+				if err := os.WriteFile(modeFile, []byte("fail\n"), 0o600); err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+					return
+				}
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/commit-unfixed" {
 			mode := "fail"
 			switch r.URL.Query().Get("result") {
@@ -691,6 +730,8 @@ rl.once("line", async (line) => {
 				mode = "setup-fail"
 			case "damaged":
 				mode = "setup-damaged-log"
+			case "cleanup-fail":
+				mode = "cleanup-fail"
 			}
 			if err := os.WriteFile(modeFile, []byte(mode+"\n"), 0o600); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -705,7 +746,11 @@ rl.once("line", async (line) => {
 			return
 		}
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/commit-fix" {
-			if err := os.WriteFile(modeFile, []byte("pass\n"), 0o600); err != nil {
+			mode := "pass"
+			if r.URL.Query().Get("result") == "cleanup-pass" {
+				mode = "cleanup-pass"
+			}
+			if err := os.WriteFile(modeFile, []byte(mode+"\n"), 0o600); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
@@ -742,8 +787,14 @@ rl.once("line", async (line) => {
 		Origin:           vp.state.Origin(),
 		Link:             link,
 		AdoptionGuide:    vp.agent(t, "guide"),
+		AdoptionCleanup:  cleanupOnly,
 		CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 	})
+	if cleanupOnly {
+		assert.True(t, facts.Cleanup, "Discover did not complete baseline cleanup in both entry points")
+		browser.stopAndCheck(t)
+		return
+	}
 	require.NotNil(t, facts.Adoption)
 	assert.True(t, facts.Adoption.ClassShown, "Discover did not show the existing Go repository readiness card")
 	assert.True(t, facts.Adoption.ServiceSelected, "the Radix service picker did not select cmd/worker")
@@ -795,6 +846,46 @@ func staleBrowserBaselineDevice(cardsDir string) error {
 		return err
 	}
 	return os.Rename(replacement, filename)
+}
+
+// releaseBrowserCheckScratch removes the helper fixture's replacement entry.
+// With restore set, it puts the original check directory back so a real retry
+// can verify the removal. Otherwise the check sees a missing entry and the
+// test's private directory keeps the moved files for test teardown.
+func releaseBrowserCheckScratch(manifest string, restore bool) error {
+	data, err := os.ReadFile(manifest)
+	if errors.Is(err, os.ErrNotExist) && !restore {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var fixture struct{ Scratch, OpID string }
+	if err := json.Unmarshal(data, &fixture); err != nil {
+		return err
+	}
+	id, err := hex.DecodeString(fixture.OpID)
+	if err != nil || len(id) != 16 || !filepath.IsAbs(fixture.Scratch) ||
+		filepath.Base(fixture.Scratch) != ".hb-"+fixture.OpID[:12] {
+		return errors.New("the cleanup fixture did not name its own check directory")
+	}
+	entry, err := os.ReadFile(fixture.Scratch)
+	if err == nil {
+		if string(entry) != fixture.OpID {
+			return errors.New("the cleanup fixture's replacement entry changed")
+		}
+		if err := os.Remove(fixture.Scratch); err != nil {
+			return err
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if restore {
+		if err := os.Rename(manifest+"-"+fixture.OpID, fixture.Scratch); err != nil {
+			return err
+		}
+	}
+	return os.Remove(manifest)
 }
 
 func runBrowserGit(t *testing.T, dir string, args ...string) {

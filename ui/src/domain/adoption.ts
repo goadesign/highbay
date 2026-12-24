@@ -141,9 +141,22 @@ export function adoptionBlocksStart(adoption: WorkspaceAdoption | undefined): bo
     (adoption?.next_action === "wait_for_repository_check" && adoption.repository_check_wait?.accepts_requests !== true);
 }
 
+// baselineAwaitsCleanup identifies a saved verdict that cannot advance this checkout.
+export function baselineAwaitsCleanup(adoption: WorkspaceAdoption | undefined): boolean {
+  const step = checkoutSetupStep(adoption);
+  return step === "retry_check_cleanup" || step === "rerun_baseline";
+}
+
+// retryableBaselineCleanup identifies the held baseline whose files the owner
+// can retry removing, including while a fresh check needs to wait.
+export function retryableBaselineCleanup(adoption: WorkspaceAdoption | undefined): string | undefined {
+  return baselineAwaitsCleanup(adoption) && adoption?.baseline?.state === "cleanup_pending"
+    ? adoption.baseline.op_id : undefined;
+}
+
 // requestWaitsOnCheck reports whether a request saved on commit waits only on
 // a repository check of that same commit: the tests or the dependency check,
-// running, stopping or stopped. The check's card then owns that state, so the
+// running, stopping, stopped or awaiting cleanup. The check's card owns that state, so the
 // request's page says only that it is saved.
 export function requestWaitsOnCheck(adoption: WorkspaceAdoption | undefined, commit: string | undefined): boolean {
   if (adoption === undefined || commit === undefined || adoption.repository.commit !== commit) return false;
@@ -151,6 +164,8 @@ export function requestWaitsOnCheck(adoption: WorkspaceAdoption | undefined, com
     case "wait_for_baseline":
     case "checking_design_dependencies":
     case "restart_check":
+    case "retry_check_cleanup":
+    case "rerun_baseline":
       return true;
   }
   return false;
@@ -171,6 +186,7 @@ export function adoptionLeadsProjectHome(
   if (isActiveTestRepair(repair) || hasMigration) return true;
   return adoption !== undefined && (
     adoptionBlocksStart(adoption) ||
+    baselineAwaitsCleanup(adoption) ||
     adoption.next_action === "confirm_check_stopped" ||
     adoption.next_action === "restart_check" ||
     adoption.next_action === "retry_design_dependencies" ||
@@ -250,6 +266,7 @@ export function canStartRepositoryBrief(adoption: WorkspaceAdoption | undefined)
     adoption.next_action === "wait_for_baseline" ||
     adoption.next_action === "restart_check" ||
     adoption.next_action === "fix_tests" ||
+    baselineAwaitsCleanup(adoption) ||
     hasServiceCheck(adoption) ||
     adoption.next_action === "review_service_imports" ||
     adoption.next_action === "send_request";
@@ -311,6 +328,9 @@ export interface RepositoryCheck {
   opID: string;
   check: "dependencies" | "baseline";
 }
+
+// RepositoryCheckChange names an action on a check already displayed in Discover.
+export type RepositoryCheckChange = "stop" | "restart" | "retry_cleanup";
 
 // CheckAction is the owner's action on the first-use check with opID, such as
 // a Stop, a Restart or a confirmation that its commands ended: the request
@@ -440,6 +460,10 @@ export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: 
       return { variant: "warning", label: "Dependency update needed" };
     case "fix_tests":
       return { variant: "destructive", label: "Baseline failed" };
+    case "retry_check_cleanup":
+      return { variant: "warning", label: "Waiting for cleanup" };
+    case "rerun_baseline":
+      return { variant: "warning", label: "Needs fresh check" };
     case "wait_for_baseline":
       return adoption.baseline?.state === "stopping"
         ? { variant: "accent", label: "Stopping tests" }
@@ -482,6 +506,8 @@ export function repositorySetupHeading(adoption: WorkspaceAdoption | undefined):
   switch (adoption?.next_action) {
     case "confirm_check_stopped": return "Check whether the earlier commands stopped";
     case "fix_tests": return "Existing tests failed";
+    case "retry_check_cleanup": return "Waiting for cleanup";
+    case "rerun_baseline": return "Needs fresh check";
     case "wait_for_baseline":
       return adoption.baseline?.state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
     case "wait_for_repository_check": return "Waiting for a repository check";
@@ -497,12 +523,13 @@ export function repositorySetupHeading(adoption: WorkspaceAdoption | undefined):
 export function currentBaselineRecovery(adoption: WorkspaceAdoption | undefined): CheckDetails | undefined {
   if (adoption === undefined) return undefined;
   const { baseline, repository } = adoption;
-  if (baseline === undefined || baseline.commit !== repository.commit ||
+  if (baseline === undefined || baseline.verdict !== undefined || baseline.commit !== repository.commit ||
       (repository.module_path !== undefined && baseline.module_path !== repository.module_path)) return undefined;
   return baselineRecovery(baseline);
 }
 
-// baselineRecovery explains only causes recorded by the operation owner.
+// baselineRecovery explains only causes recorded by the operation owner, including
+// a setup diagnostic retained with a verdict awaiting cleanup.
 export function baselineRecovery(baseline: BaselineCheck | undefined): CheckDetails | undefined {
   if (baseline === undefined) return undefined;
   const diagnostic = baseline.message;
@@ -522,7 +549,7 @@ export function baselineRecovery(baseline: BaselineCheck | undefined): CheckDeta
       diagnostic,
     };
   }
-  if (baseline.state !== "setup_failed") return undefined;
+  if (baseline.state !== "setup_failed" && baseline.verdict !== "setup_failed") return undefined;
   switch (baseline.failure_reason) {
     case "dependency_preparation": return {
       title: "Couldn’t prepare dependencies",
@@ -593,6 +620,7 @@ export function repositoryCheckWaitDetail(wait: NonNullable<WorkspaceAdoption["r
     restart_check: "restart the stopped check",
     fix_tests: "rerun the tests here or start a repair",
     prepare_dependency_update: "prepare the dependency update",
+    rerun_baseline: "run a fresh check",
   }[wait.blocked_step];
   if (wait.reason.type === "reading_saved_check") {
     return `Highbay is recovering its saved repository check before you can ${action}.`;
@@ -616,7 +644,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
   const differentModule = baseline !== undefined && repository.module_path !== undefined &&
     baseline.module_path !== repository.module_path;
   const stale = baseline !== undefined && currentCommit !== undefined && (baseline.commit !== currentCommit || differentModule);
-  if (wait !== undefined) {
+  if (wait !== undefined && wait.blocked_step !== "rerun_baseline") {
     const detail = repositoryCheckWaitDetail(wait);
     if (wait.blocked_step === "fix_tests") {
       return { badgeVariant: "destructive", badgeLabel: "Tests failed", heading: "Baseline tests", detail, stale };
@@ -644,7 +672,9 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
   if (stale) {
     const subject = differentModule && baseline.commit === currentCommit
       ? `An earlier check of ${baseline.module_path}` : `The check on earlier commit ${checkedShort}`;
-    const prior = baseline.state === "passed"
+    const prior = baseline.verdict !== undefined
+      ? `${subject} saved a result whose cleanup Highbay couldn’t verify.`
+      : baseline.state === "passed"
       ? `${subject} passed.`
       : baseline.state === "tests_failed"
         ? `${subject} found failing tests.`
@@ -663,6 +693,26 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
           ? `${prior} Baseline tests will run on commit ${currentShort} when you start designing, or you can check it now.`
           : `${prior} ${baselineNotReadyDetail(adoption)}`,
       stale: true,
+    };
+  }
+  if (baseline.state === "cleanup_pending" || baseline.state === "cleanup_unverified") {
+    const verdict = {
+      passed: "Baseline tests passed",
+      tests_failed: "Existing tests failed",
+      setup_failed: "The check couldn’t finish",
+    };
+    const result = baseline.verdict === undefined ? undefined : verdict[baseline.verdict];
+    const pending = baseline.state === "cleanup_pending";
+    const blocked = pending
+      ? "Highbay needs to verify that it removed this check’s temporary files before it can use the result."
+      : "Highbay couldn’t confirm this check’s temporary files were removed, so it can’t use this result.";
+    const detail = result === undefined ? blocked : `${result} on commit ${checkedShort}. ${blocked}`;
+    return {
+      badgeVariant: "warning",
+      badgeLabel: pending ? "Waiting for cleanup" : "Needs fresh check",
+      heading: "Baseline tests",
+      detail: wait === undefined ? detail : `${detail} ${repositoryCheckWaitDetail(wait)}`,
+      stale: false,
     };
   }
   const recovery = baselineRecovery(baseline);
@@ -721,6 +771,9 @@ export function deliveryRowLabel(
   migration?: RepositoryMigration,
 ): string | undefined {
   if (change.state === "proposal") return undefined;
+  if (baselineAwaitsCleanup(adoption) && change.delivery?.commit === adoption?.repository.commit) {
+    return repositorySetupHeading(adoption);
+  }
   // A check that waits for the owner's confirmation holds every request,
   // migrations included, until the owner confirms its commands ended.
   if (adoption?.next_action === "confirm_check_stopped") return repositorySetupHeading(adoption);

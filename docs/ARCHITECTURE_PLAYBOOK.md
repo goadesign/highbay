@@ -1552,6 +1552,39 @@ into it. When that removal succeeds, the result stands and the failure goes on
 the trace. When the recovery finds no receipt or no folder at the recorded
 name, cannot verify the folder, or cannot remove it, the check reports the
 failure instead of its result.
+
+The receipt is the one record of that cleanup, and it moves through three
+files in the operation directory by renames under the operation lock, so a
+crash leaves exactly one of them. `execution.json` (claimed) records the
+temporary folder while the check may still use it. When the helper verifies
+the folder is removed, it renames the receipt to `execution-removed.json`
+(removed): nothing of the check remains outside the operation directory.
+When the server, at the helper's exit, cannot verify the removal of a check
+whose Go commands stopped, it renames the receipt to `execution-held.json`
+(held) and keeps it as an obligation. Without a receipt, a check that never
+claimed a folder outside the operation directory is clean once its files
+inside it are removed; one that did claim a folder has lost the record that
+identifies it. Every reader refuses two receipts, one that is not a regular
+file and one that does not decode before acting on any of them.
+
+For baseline tests, the server saves the verdict of such a check as a hold:
+`cleanup_pending` while the held receipt can still verify the folder, or
+`cleanup_unverified` when nothing can, with the verdict in `verdict`. Neither
+holds the check slot or counts as a result. The owner's
+[retry](REFERENCE.md#retry_check_cleanup) and every server start retry the
+cleanup of the saved `cleanup_pending` baseline; once it is verified, the
+verdict becomes the baseline's state and only then is the receipt deleted.
+The owner's retry checks shutdown under the workspace lock before touching
+the baseline. A fresh check needs the shared check slot. Once it starts, it
+replaces the hold in the saved setup and leaves the held receipt for recovery.
+Recovery in the project server, in
+[`highbay reset`](REFERENCE.md#highbay-reset) and in the removed-project
+sweep removes a held receipt's folder once it verifies it, and the receipt
+becomes removed. Only the project server deletes a removed receipt, at
+startup and after reading the saved setup, when no saved hold uses it. A held
+receipt whose folder recovery cannot remove keeps the project out of the
+removed-project sweep, and a reset leaves its files only when the person
+confirmed the preview that counted them.
 For the design dependency check, the helper marks the operation directory
 before Go starts and unlinks that marker first when it cleans up. A restarted
 server that finds the directory unlocked with its marker cannot confirm that

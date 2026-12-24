@@ -165,8 +165,10 @@ func checkProjectAbsence(
 	if err != nil || inUse {
 		return false, err
 	}
-	inUse, err = controlplane.CheckOperationsInUse(state.CardsDir())
-	if err != nil || inUse {
+	// A finished check whose files recovery could not remove keeps the
+	// project: only a reset the person confirmed leaves those files.
+	checks, err := controlplane.RecoverCheckOperations(state.CardsDir())
+	if err != nil || checks.InUse || len(checks.Kept) > 0 || len(checks.Unconfirmed) > 0 {
 		return false, err
 	}
 	leftovers, err := verifyrun.LeftoverLiveDirs(controlplane.LiveRoot(state.CardsDir()))

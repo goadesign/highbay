@@ -73,7 +73,9 @@
    when the terminal restores. The rule names what it covers, so the top
    bar, dialogs, live announcements and surfaces that float above the
    terminal (an agent's arrival notice, the quick message) stay. */
-#highbay-workspace-view:has(> .ui-dock[data-expanded="true"][data-state="open"]) > :is(.change-header, .project-header-band, main, .dp) {
+#highbay-workspace-view:has(> .ui-dock[data-expanded="true"][data-state="open"]) > :is(.change-header, .project-header-band, main),
+#highbay-workspace-view:has(> .ui-dock[data-expanded="true"][data-state="open"]) .dp {
+  --dp-visibility: hidden;
   visibility: hidden;
 }
 
@@ -100,7 +102,7 @@
 
 /* Where the panel sits follows the window width only, so it never changes
    sides while the person works: below the stage, or at the stage's right on
-   a window of 1360 px and wider (right-slot.ts reads the same width), where
+   a window of 1360 px and wider (pane-slot.ts reads the same width), where
    the stage keeps at least 920 px beside the 440 px panel. Moving restyles
    the same elements, so every tab, draft, terminal and reading place stays.
    An expanded terminal covers the stage in both places. */
@@ -111,13 +113,10 @@
   }
 
   /* The stage, its container queries and its centring use the width left
-     beside the panel; the top bar keeps the full window width. */
+     beside the panel (frame.css reserves it). */
   #highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden], [data-expanded="true"])) {
     --workspace-dock-w: var(--dock-side-width);
   }
-
-  #highbay-workspace-view { padding-inline-end: var(--workspace-dock-w); }
-  #highbay-workspace-view > .workspace-bar { margin-inline-end: calc(-1 * var(--workspace-dock-w)); }
 
   .ui-dock:is([data-state="open"], [data-state="closing"]):not([data-expanded="true"]) {
     position: fixed;
@@ -362,7 +361,8 @@
 }
 
 @media (max-width: 600px) {
-  #highbay-workspace-view:has(> .ui-dock[data-state="open"][data-terminal]:not([hidden])) > :not(.ui-dock, dialog) {
+  #highbay-workspace-view:has(> .ui-dock[data-state="open"][data-terminal]:not([hidden])) > :not(.ui-dock, dialog, [role="dialog"]) {
+    --dp-visibility: hidden;
     visibility: hidden;
   }
 
@@ -400,6 +400,7 @@
 
   .ui-dock[data-tab="activity"] .ui-dock-grip,
   .ui-dock[data-terminal] .ui-dock-header,
+  .ui-dock[data-terminal] .ui-dock-return,
   .ui-dock .ui-dock-extra,
   .ui-dock [data-terminal-size] { display: none; }
 }

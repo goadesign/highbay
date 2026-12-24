@@ -410,7 +410,7 @@ func (c *ControlPlane) admitRepositoryBrief(
 }
 
 // adoptionAllowsBriefStart reports whether repository observations permit
-// accepting a new request now. A failed baseline still permits saving its
+// accepting a new request now. A failed or held baseline still permits saving its
 // words and scope, and waiting for another check permits it where the
 // checkout's own step does. Starting an existing request also
 // requires briefNextAction.
@@ -422,7 +422,8 @@ func (c *ControlPlane) adoptionAllowsBriefStart(adoption *genhighbay.WorkspaceAd
 		return adoption.UnconfirmedCheck.AcceptsRequests
 	case "wait_for_repository_check":
 		return adoption.RepositoryCheckWait.AcceptsRequests
-	case "wait_for_baseline", "send_request", "fix_tests", "review_service_imports", "restart_check",
+	case "wait_for_baseline", "send_request", "fix_tests", "retry_check_cleanup", "rerun_baseline",
+		"review_service_imports", "restart_check",
 		"check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies",
 		"prepare_service_imports", "checking_service_imports", "retry_service_imports":
 		return true
@@ -487,7 +488,12 @@ func (c *ControlPlane) briefNextAction(
 		}
 		return "none"
 	}
-	if checkoutSetupStep(adoption) == "fix_tests" || !c.adoptionAllowsBriefStart(adoption) {
+	// A failed or held baseline is settled on its own card in Discover.
+	switch checkoutSetupStep(adoption) {
+	case "fix_tests", "retry_check_cleanup", "rerun_baseline":
+		return "none"
+	}
+	if !c.adoptionAllowsBriefStart(adoption) {
 		return "none"
 	}
 	if delivery == nil || (adoption.NextAction == "review_service_imports" && delivery.State != "sending") {

@@ -697,14 +697,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --sticky-top: var(--topbar-h);
     --dp-rest-top: var(--topbar-h);
     --dp-side-width: 480px;
+    --dp-side-gutter: 24px;
     --dp-overlay-width: 480px;
-    --dp-project-pane-width: min(var(--dp-side-width), 50vw);
-    --dp-project-reserve: calc(var(--dp-project-pane-width) + var(--s6));
+    --dp-visibility: visible;
     --workspace-project-width: 760px;
     --workspace-wide-width: 1200px;
     --design-tab-inset: clamp(16px, 3cqi, 40px);
     --workspace-dock-h: 0px;
     --workspace-dock-w: 0px;
+    --workspace-pane-w: 0px;
     --dock-side-width: 440px;
     --channel-column-w: 840px;
     --workspace-activity-h: 0px;
@@ -2075,7 +2076,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .ui-dock[data-expanded=true] .ui-dock-grip {
     visibility: hidden;
   }
-  #highbay-workspace-view:has(> .ui-dock[data-expanded=true][data-state=open]) > :is(.change-header, .project-header-band, main, .dp) {
+  #highbay-workspace-view:has(> .ui-dock[data-expanded=true][data-state=open]) > :is(.change-header, .project-header-band, main),
+  #highbay-workspace-view:has(> .ui-dock[data-expanded=true][data-state=open]) .dp {
+    --dp-visibility: hidden;
     visibility: hidden;
   }
   .ui-dock[data-state=closing] {
@@ -2104,12 +2107,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
     #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden], [data-expanded=true])) {
       --workspace-dock-w: var(--dock-side-width);
-    }
-    #highbay-workspace-view {
-      padding-inline-end: var(--workspace-dock-w);
-    }
-    #highbay-workspace-view > .workspace-bar {
-      margin-inline-end: calc(-1 * var(--workspace-dock-w));
     }
     .ui-dock:is([data-state=open], [data-state=closing]):not([data-expanded=true]) {
       position: fixed;
@@ -2344,7 +2341,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
   }
   @media (max-width: 600px) {
-    #highbay-workspace-view:has(> .ui-dock[data-state=open][data-terminal]:not([hidden])) > :not(.ui-dock, dialog) {
+    #highbay-workspace-view:has(> .ui-dock[data-state=open][data-terminal]:not([hidden])) > :not(.ui-dock, dialog, [role=dialog]) {
+      --dp-visibility: hidden;
       visibility: hidden;
     }
     .ui-dock {
@@ -2371,6 +2369,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
     .ui-dock[data-tab=activity] .ui-dock-grip,
     .ui-dock[data-terminal] .ui-dock-header,
+    .ui-dock[data-terminal] .ui-dock-return,
     .ui-dock .ui-dock-extra,
     .ui-dock [data-terminal-size] {
       display: none;
@@ -2576,6 +2575,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     container: workspace / inline-size;
     min-height: 100dvh;
     outline: none;
+    padding-inline-end: calc(var(--workspace-dock-w) + var(--workspace-pane-w));
+  }
+  #highbay-workspace-view > .workspace-bar {
+    margin-inline-end: calc(-1 * (var(--workspace-dock-w) + var(--workspace-pane-w)));
   }
   .workspace-bar {
     position: sticky;
@@ -3028,11 +3031,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .workspace-main[data-layout=wide] {
     width: min(100%, var(--workspace-wide-width));
   }
-  @media (min-width: 901px) {
-    .workspace-main[data-layout=wide][data-view=build]:has(.startup-review [data-detail-pane]:not(:root[data-right-slot=agents] *)) {
-      width: min(var(--workspace-wide-width), calc(100% - var(--dp-side-width)));
-      margin-inline: auto calc(var(--dp-side-width) + max(0px, (100% - var(--dp-side-width) - var(--workspace-wide-width)) / 2));
-    }
+  .workspace-main[data-view=build] {
+    container: build / inline-size;
   }
   .workspace-main[data-layout=recovery] {
     padding-top: clamp(32px, 9vh, 84px);
@@ -6681,43 +6681,26 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     width: min(var(--dp-side-width), 100vw);
   }
   @media (min-width: 601px) {
-    #highbay-workspace-view:has(> .workspace-main[data-layout=project]) .dp[data-place=side] {
-      width: var(--dp-project-pane-width);
+    #highbay-workspace-view:has(.dp[data-place=side]:not(:root[data-pane-slot=agents] .dp)) {
+      --workspace-pane-w: calc(var(--dp-side-width) + var(--dp-side-gutter));
     }
-    #highbay-workspace-view:has(.dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) > .change-header {
+    #highbay-workspace-view:has(.dp:is([data-place=side], [data-place=sheet]):not(:root[data-pane-slot=agents] .dp)) > .change-header {
       position: sticky;
       inset-block-start: var(--topbar-h);
       z-index: 19;
+      margin-inline-end: calc(-1 * var(--workspace-pane-w));
     }
-    #highbay-workspace-view:has(> .change-header) .dp[data-place=side] {
+    #highbay-workspace-view:has(> .change-header) .dp:is([data-place=side], [data-place=sheet]) {
       top: calc(var(--topbar-h) + var(--change-header-block-size));
     }
-    #highbay-workspace-view:has(.dp[data-place=side]:not([data-baseline-output] .dp, :root[data-right-slot=agents] .dp)) > main:not([data-layout=project], [data-view=build]:has(.startup-review [data-detail-pane]:not(:root[data-right-slot=agents] *))),
-    #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) > main:not([data-layout=project]) {
-      min-width: 0;
-      margin-right: calc(var(--dp-side-width) + 24px);
-      max-inline-size: calc(100% - var(--dp-side-width) - 24px);
+    #highbay-workspace-view > .ui-dock:not([data-expanded=true]) {
+      margin-inline-end: calc(-1 * var(--workspace-pane-w));
     }
-    #highbay-workspace-view:has(.dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) > main.workspace-main[data-layout=project] {
-      max-inline-size: calc(100% - var(--dp-project-reserve));
-      margin-inline-end: max(var(--dp-project-reserve), (100% - var(--workspace-project-width)) / 2);
-    }
-  }
-  .brief-request-jump {
-    display: none;
   }
   @media (min-width: 861px) and (max-width: 1599px) {
-    #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) > .workspace-main[data-layout=split][data-view=brief] {
+    #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]:not(:root[data-pane-slot=agents] .dp)) > .workspace-main[data-layout=split][data-view=brief] {
       grid-template-columns: minmax(0, 1fr);
       row-gap: var(--s7);
-    }
-    #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) .brief-request-jump {
-      display: block;
-    }
-  }
-  @media (max-width: 860px) {
-    .brief-request-jump {
-      display: block;
     }
   }
   .dp[data-place=overlay] {
@@ -6727,16 +6710,37 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-left: 1px solid var(--border);
     box-shadow: var(--shadow-lg);
   }
-  :root[data-right-slot=agents] .dp:is([data-place=side], [data-place=overlay]) {
-    display: none;
+  @media (width > 600px) {
+    :root[data-pane-slot=agents] .dp:is([data-place=side], [data-place=overlay]) {
+      display: none;
+    }
   }
-  .dp[data-place=side],
-  .dp[data-place=overlay] {
+  .dp:is([data-place=side], [data-place=overlay], [data-place=sheet]) {
     bottom: calc(var(--workspace-activity-h) + var(--workspace-dock-h) + var(--s6));
   }
   .dp[data-place=sheet] {
+    right: var(--workspace-dock-w);
     left: 0;
     border-left: 0;
+  }
+  @media (width > 600px) {
+    #highbay-workspace-view:has(.dp[data-place=sheet]) > :is(main, .project-header-band, .recovery-banner) {
+      visibility: hidden;
+    }
+  }
+  #highbay-workspace-view .dp[data-place=sheet] {
+    visibility: var(--dp-visibility);
+  }
+  @media (max-width: 600px) {
+    :root:not([data-pane-slot=agents]) #highbay-workspace-view:has(.dp) > :is(main, .project-header-band, .recovery-banner, .change-header, .workspace-activity-panel) {
+      visibility: hidden;
+    }
+    :root[data-pane-slot=agents] #highbay-workspace-view {
+      --dp-visibility: hidden;
+    }
+    #highbay-workspace-view .dp {
+      visibility: var(--dp-visibility);
+    }
   }
   @media (width > 600px) {
     .dp[data-place=side]:not([data-has-parent]) .dp-back,
@@ -9388,6 +9392,19 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       min-block-size: 2lh;
     }
   }
+  .brief-request-jump {
+    display: none;
+  }
+  @container workspace (max-width: 860px) {
+    .brief-request-jump {
+      display: block;
+    }
+  }
+  @media (min-width: 861px) and (max-width: 1599px) {
+    #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]:not(:root[data-pane-slot=agents] .dp)) .brief-request-jump {
+      display: block;
+    }
+  }
   .brief-original {
     padding: 14px 16px;
     border: 1px solid var(--border);
@@ -9651,11 +9668,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     grid-template-columns: minmax(248px, 296px) minmax(0, 1fr);
     gap: var(--s6);
     align-items: start;
-  }
-  @media (901px <= width <= 1150px) {
-    .build-workspace:has(.startup-review [data-detail-pane]) {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
   .build-sidebar {
     display: grid;
@@ -10062,7 +10074,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     text-transform: uppercase;
     color: var(--faint);
   }
-  @media (max-width: 860px) {
+  @container build (width < 600px) {
     .build-workspace {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--s4);
@@ -12841,10 +12853,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     overflow-wrap: anywhere;
     tab-size: 4;
   }
-  .check-output-text[data-check-log-windowed] .check-output-section:not([data-log-near], [data-log-match], [data-log-target]) {
+  .check-output-text[data-check-log-windowed] .check-output-section:not([data-log-near], [data-log-match], [data-log-target], [data-log-reading]) {
     content-visibility: hidden;
   }
-  .check-output-section:is([data-log-near], [data-log-match], [data-log-target]) {
+  .check-output-section:is([data-log-near], [data-log-match], [data-log-target], [data-log-reading]) {
     content-visibility: visible;
   }
   .check-output-section mark {
@@ -13799,7 +13811,7 @@ var require_react_dom_production = __commonJS({
 * This source code is licensed under the MIT license found in the
 * LICENSE file in the root directory of this source tree.
 */
-var React118 = require_react();
+var React119 = require_react();
 function formatProdErrorMessage(code) {
 var url2 = "https://react.dev/errors/" + code;
 if (1 < arguments.length) {
@@ -13838,7 +13850,7 @@ containerInfo,
 implementation
 };
 }
-var ReactSharedInternals = React118.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+var ReactSharedInternals = React119.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
 function getCrossOriginStringAs(as2, input2) {
 if (as2 === "font") return "";
 if (typeof input2 == "string")
@@ -13970,7 +13982,7 @@ var require_react_dom_client_production = __commonJS({
 * This source code is licensed under the MIT license found in the
 * LICENSE file in the root directory of this source tree.
 */
-var Scheduler = require_scheduler(), React118 = require_react(), ReactDOM5 = require_react_dom();
+var Scheduler = require_scheduler(), React119 = require_react(), ReactDOM5 = require_react_dom();
 function formatProdErrorMessage(code) {
 var url2 = "https://react.dev/errors/" + code;
 if (1 < arguments.length) {
@@ -14125,7 +14137,7 @@ return getComponentNameFromType(type(innerType));
 }
 return null;
 }
-var isArrayImpl = Array.isArray, ReactSharedInternals = React118.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ReactDOMSharedInternals = ReactDOM5.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, sharedNotPendingObject = {
+var isArrayImpl = Array.isArray, ReactSharedInternals = React119.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ReactDOMSharedInternals = ReactDOM5.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, sharedNotPendingObject = {
 pending: !1,
 data: null,
 method: null,
@@ -23298,7 +23310,7 @@ for (var i2 = 0; i2 < queuedExplicitHydrationTargets.length && updatePriority !=
 queuedExplicitHydrationTargets.splice(i2, 0, target), i2 === 0 && attemptExplicitHydrationTarget(target);
 }
 };
-var isomorphicReactPackageVersion$jscomp$inline_1785 = React118.version;
+var isomorphicReactPackageVersion$jscomp$inline_1785 = React119.version;
 if (isomorphicReactPackageVersion$jscomp$inline_1785 !== "19.1.0")
 throw Error(
 formatProdErrorMessage(
@@ -45963,26 +45975,27 @@ cancelled = !0, window.cancelAnimationFrame(frame), window.clearTimeout(fallback
 }, [open2, mounted, ref]), { mounted: open2 || mounted, state: open2 ? "open" : "closing" };
 }
 
-var import_react7 = __toESM(require_react()), rightDockQuery = "(min-width: 1360px)", holder = "agents", agentsDocked = !1, details = [], nextDetailID = 1, rightDock, shown, waitingDetail, setAside, openerClicks = !1, listeners = /* @__PURE__ */ new Set();
+var import_react7 = __toESM(require_react()), rightDockQuery = "(min-width: 1360px)", phoneDockQuery = "(max-width: 600px)", phoneHolder = "agents", rightHolder = "agents", agentsDocked = !1, details = [], nextDetailID = 1, dockWidths, shown, waitingDetail, setAside, openerClicks = !1, listeners = /* @__PURE__ */ new Set();
 function claimAgentsSlot() {
-holder = "agents", publish();
+phoneHolder = "agents", rightHolder = "agents", publish();
 }
 function reportAgentsDocked(docked) {
 agentsDocked = docked, publish();
 }
-function openDetailSlot(title, opener, heading) {
+function openDetailSlot(title, besideAgents, opener, heading) {
 let id = nextDetailID++, control = opener?.matches("button, a[href], [role='button']") ? opener : null;
-return details = [...details, { id, title, opener: control, heading }], holder = "detail", !openerClicks && typeof document < "u" && (openerClicks = !0, document.addEventListener("click", restoreFromOpener, !0)), publish(), id;
+return details = [...details, { id, title, besideAgents, opener: control, heading }], claimDetailSlot(besideAgents), !openerClicks && typeof document < "u" && (openerClicks = !0, document.addEventListener("click", restoreFromOpener, !0)), publish(), id;
 }
-function retitleDetailSlot(id, title) {
-details.some((detail) => detail.id === id && detail.title !== title) && (details = details.map((detail) => detail.id === id ? { ...detail, title } : detail), publish());
+function updateDetailSlot(id, title, besideAgents) {
+let previous = details.find((detail) => detail.id === id);
+previous === void 0 || previous.title === title && previous.besideAgents === besideAgents || (details = details.map((detail) => detail.id === id ? { ...detail, title, besideAgents } : detail), besideAgents && !previous.besideAgents && (rightHolder = "detail"), publish());
 }
 function closeDetailSlot(id) {
-let heldSlot = shown === "detail" && details.at(-1)?.id === id;
-details = details.filter((detail) => detail.id !== id), publish();
-let remaining = details.at(-1);
-if (!(!heldSlot || shown !== "detail" || remaining === void 0))
-return () => shown === "detail" && details.at(-1)?.id === remaining.id ? remaining.heading() : null;
+let heldSlot = shown === "detail" && overlappingSlot()?.detail.id === id;
+if (details = details.filter((detail) => detail.id !== id), publish(), !heldSlot || shown !== "detail") return;
+let remaining = overlappingSlot()?.detail;
+if (remaining !== void 0)
+return () => shown === "detail" && overlappingSlot()?.detail.id === remaining.id ? remaining.heading() : null;
 }
 function agentsWaiting() {
 return shown === "detail";
@@ -45994,6 +46007,18 @@ function useSetAsideDetail() {
 return (0, import_react7.useSyncExternalStore)(subscribe2, () => setAside, () => {
 });
 }
+function waitingDetailReturnFocus() {
+let waiting = waitingDetail;
+if (waiting !== void 0)
+return () => {
+if (shown === "agents" || overlappingSlot()?.detail.id !== waiting.id) return !1;
+let heading = waiting.heading();
+return heading === null ? !1 : (heading.focus({ preventScroll: !0 }), heading.ownerDocument.activeElement === heading);
+};
+}
+function claimDetailSlot(besideAgents) {
+phoneHolder = "detail", besideAgents && (rightHolder = "detail");
+}
 function restoreFromOpener(event) {
 let opener = waitingDetail?.opener;
 setAside === void 0 || opener === null || opener === void 0 || !opener.isConnected || !(event.target instanceof Node) || !opener.contains(event.target) || (event.preventDefault(), event.stopPropagation(), setAside.restore());
@@ -46003,26 +46028,36 @@ return listeners.add(listener), () => listeners.delete(listener);
 }
 function publish() {
 if (typeof window > "u") return;
-let latest = details.at(-1), next = agentsDocked && latest !== void 0 && dockedAtRight() ? holder : void 0, waiting = next === "agents" ? latest : void 0, sameAside = waiting?.id === waitingDetail?.id && waiting?.title === waitingDetail?.title;
+let slot = agentsDocked && details.length > 0 ? overlappingSlot() : void 0, next = slot?.holder, waiting = slot?.holder === "agents" ? slot.detail : void 0, sameAside = waiting?.id === waitingDetail?.id && waiting?.title === waitingDetail?.title;
 if (!(next === shown && sameAside)) {
 if (next !== shown) {
 shown = next;
 let root = document.documentElement;
-shown === void 0 ? delete root.dataset.rightSlot : root.dataset.rightSlot = shown;
+shown === void 0 ? delete root.dataset.paneSlot : root.dataset.paneSlot = shown;
 }
 sameAside || (waitingDetail = waiting, setAside = waiting === void 0 ? void 0 : {
 title: waiting.title,
 // The control that restores the pane hides with Agents, so focus
 // moves into the pane it brought back.
 restore: () => {
-holder = "detail", publish(), waiting.heading()?.focus({ preventScroll: !0 });
+claimDetailSlot(waiting.besideAgents), publish(), waiting.heading()?.focus({ preventScroll: !0 });
 }
 });
 for (let listener of listeners) listener();
 }
 }
-function dockedAtRight() {
-return rightDock === void 0 && (rightDock = window.matchMedia(rightDockQuery), rightDock.addEventListener("change", publish)), rightDock.matches;
+function overlappingSlot() {
+if (!(typeof window > "u")) {
+if (dockWidths === void 0 && (dockWidths = { phone: window.matchMedia(phoneDockQuery), right: window.matchMedia(rightDockQuery) }, dockWidths.phone.addEventListener("change", publish), dockWidths.right.addEventListener("change", publish)), dockWidths.phone.matches) {
+let detail = details.at(-1);
+return detail === void 0 ? void 0 : { detail, holder: phoneHolder };
+}
+if (dockWidths.right.matches)
+for (let index2 = details.length - 1; index2 >= 0; index2--) {
+let detail = details[index2];
+if (detail.besideAgents) return { detail, holder: rightHolder };
+}
+}
 }
 
 var import_react8 = __toESM(require_react());
@@ -46545,7 +46580,7 @@ inert: !open2 || hidden,
 "data-dragging": drag !== void 0 || void 0,
 style: panelStyle,
 onKeyDown: (event) => {
-event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Element) || !event.currentTarget.contains(event.target) || event.target.closest("[data-terminal-input]") === null && onClose();
+event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Element) || !event.currentTarget.contains(event.target) || event.target.closest("[data-terminal-input]") === null && (event.preventDefault(), event.stopPropagation(), onClose());
 },
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
@@ -46823,6 +46858,44 @@ children: list2
 }
 ) }) : null
 ] });
+}
+
+var readingScrollKeys = /* @__PURE__ */ new Set([" ", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]), readingScrollInputs = ["wheel", "touchmove", "pointerdown", "keydown"];
+function textAtPoint(x2, y2, top, bottom) {
+if (y2 >= bottom) return null;
+let caret = document.caretPositionFromPoint?.(x2, y2), legacyCaret = document.caretPositionFromPoint === void 0 ? document.caretRangeFromPoint?.(x2, y2) : null, node2 = caret?.offsetNode ?? legacyCaret?.startContainer, caretOffset = caret?.offset ?? legacyCaret?.startOffset;
+if (!(node2 instanceof Text) || caretOffset === void 0 || node2.length === 0) return null;
+let line = document.createRange(), offset4 = Math.min(caretOffset, node2.length - 1);
+line.setStart(node2, offset4), line.setEnd(node2, offset4 + 1);
+let text = line.getBoundingClientRect();
+return text.bottom <= top || text.top >= bottom ? null : { line, inset: text.top - top };
+}
+function restoreTextPlace(place, pane, top, bottom) {
+let line = place.line.getBoundingClientRect(), inset = Math.min(place.inset, bottom - top - line.height);
+pane.scrollTop += line.top - top - inset;
+}
+function preservePaneSource(pane) {
+let reading = null, sameSize = (place) => place.width === place.source.clientWidth && place.height === pane.clientHeight, sourceContains = (place) => pane.contains(place.source) && place.source.clientWidth > 0 && !place.line.collapsed && place.source.contains(place.line.commonAncestorContainer), remember = () => {
+if (pane.clientWidth === 0 || pane.clientHeight === 0 || reading !== null && sourceContains(reading) && (!sameSize(reading) || pane.scrollTop === reading.scrollTop || getComputedStyle(pane).visibility !== "visible") || (reading = null, pane.scrollTop <= 0)) return;
+let viewport = pane.getBoundingClientRect(), x2 = viewport.left + pane.clientWidth / 2, place = textAtPoint(x2, viewport.top + 5, viewport.top, viewport.bottom);
+if (place === null) return;
+let source = place.line.startContainer.parentElement?.closest("pre.source-code");
+!(source instanceof HTMLElement) || !pane.contains(source) || (reading = { ...place, source, width: source.clientWidth, height: pane.clientHeight, scrollTop: pane.scrollTop });
+}, resized = () => {
+if (pane.clientWidth > 0 && pane.clientHeight > 0 && reading !== null && sourceContains(reading) && !sameSize(reading)) {
+let { top, bottom } = pane.getBoundingClientRect();
+restoreTextPlace(reading, pane, top, bottom), reading.width = reading.source.clientWidth, reading.height = pane.clientHeight, reading.scrollTop = pane.scrollTop;
+}
+remember();
+}, userScroll = (event) => {
+event instanceof KeyboardEvent && (!readingScrollKeys.has(event.key) || !(event.target === pane || event.target instanceof Element && event.target.closest("pre.source-code") !== null)) || event instanceof PointerEvent && event.target !== pane || reading !== null && !sameSize(reading) && (reading = null);
+}, observer = new ResizeObserver(resized);
+observer.observe(pane), pane.addEventListener("scroll", remember, { passive: !0 });
+for (let input2 of readingScrollInputs) pane.addEventListener(input2, userScroll, { capture: !0, passive: !0 });
+return remember(), () => {
+observer.disconnect(), pane.removeEventListener("scroll", remember);
+for (let input2 of readingScrollInputs) pane.removeEventListener(input2, userScroll, !0);
+};
 }
 
 var import_react13 = __toESM(require_react());
@@ -48364,11 +48437,12 @@ step
 );
 }) }) });
 }
-function WorkspaceLink({ address, current, muted, attention, label, title, variant, children, onNavigate, documentLink: documentLink2, proposalLink }) {
+function WorkspaceLink({ ref, address, current, muted, attention, label, title, variant, children, onNavigate, documentLink: documentLink2, proposalLink }) {
 let waitingLink = address.kind === "build" && address.focus === "waiting-requests";
 return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
 "a",
 {
+ref,
 className: "workspace-link",
 href: workspaceURL(address),
 "data-variant": variant,
@@ -92743,12 +92817,12 @@ return;
 let stage = host.current, pane = stage?.ownerDocument.querySelector('.dp[data-place="overlay"]') ?? null;
 if (stage === null || pane === null) return;
 let measure = () => {
-if (pane.getClientRects().length === 0) {
+if (pane.getClientRects().length === 0 || getComputedStyle(pane).visibility !== "visible") {
 setPaneInsetRight(0);
 return;
 }
-let stageRect = stage.getBoundingClientRect(), paneRect = pane.getBoundingClientRect();
-setPaneInsetRight(Math.min(Math.max(stageRect.right - paneRect.left, 0), stageRect.width));
+let stageRect = stage.getBoundingClientRect(), visibleWidth = pane.getBoundingClientRect().left - stageRect.left;
+setPaneInsetRight(visibleWidth > 0 && visibleWidth < stageRect.width ? stageRect.width - visibleWidth : 0);
 };
 measure(), window.addEventListener("resize", measure);
 let observer = typeof ResizeObserver > "u" ? null : new ResizeObserver(measure);
@@ -93913,6 +93987,7 @@ function DesignStudioHeader({
 title,
 proposalArrival,
 activeTab,
+activeTabRef,
 showChanges,
 overviewAddress,
 designAddress,
@@ -93937,6 +94012,7 @@ actions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("div",
 /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("nav", { className: "overview-tabs", "aria-label": "Design studio", children: tabs.map((tab) => /* @__PURE__ */ (0, import_jsx_runtime42.jsx)(
 WorkspaceLink,
 {
+ref: tab.id === activeTab ? activeTabRef : void 0,
 address: tab.address,
 onNavigate,
 current: tab.id === activeTab,
@@ -94384,7 +94460,7 @@ step.key
 }
 
 var import_react25 = __toESM(require_react());
-var import_jsx_runtime45 = __toESM(require_jsx_runtime());
+var import_jsx_runtime45 = __toESM(require_jsx_runtime()), narrowestStage = 320;
 function DetailPane({
 place,
 title,
@@ -94397,24 +94473,39 @@ returnFocusTo,
 back,
 headingRef: hostHeading,
 bodyRef,
+sourcePositionKey,
 readingHeader,
 children
 }) {
-let asideRef = (0, import_react25.useRef)(null), ownHeading = (0, import_react25.useRef)(null), headingRef = hostHeading ?? ownHeading, openerRef = (0, import_react25.useRef)(null), onCloseRef = (0, import_react25.useRef)(onClose);
-onCloseRef.current = onClose;
-let slotRef = (0, import_react25.useRef)(null), remainingHeading = (0, import_react25.useRef)(void 0), headingID2 = "dp-h-" + import_react25.default.useId().replace(/[^a-zA-Z0-9]/g, ""), sharesRightSlot = place === "side" || place === "overlay";
+let asideRef = (0, import_react25.useRef)(null), ownHeading = (0, import_react25.useRef)(null), headingRef = hostHeading ?? ownHeading, openerRef = (0, import_react25.useRef)(null), slotRef = (0, import_react25.useRef)(null), remainingHeading = (0, import_react25.useRef)(void 0), headingID2 = "dp-h-" + import_react25.default.useId().replace(/[^a-zA-Z0-9]/g, ""), sharesRightSlot = place === "side" || place === "overlay", sideFits = (0, import_react25.useSyncExternalStore)(subscribeToUsableWidth, sideFitsBesideStage, () => !0), shown2 = place === "side" && !sideFits ? "sheet" : place, expand = shown2 !== place ? void 0 : onExpand, collapse = place === "sheet" && !sideFits ? void 0 : onCollapse;
 return (0, import_react25.useLayoutEffect)(() => {
-let aside = asideRef.current, active = document.activeElement;
-openerRef.current = returnFocusTo ?? (active instanceof HTMLElement && aside !== null && !aside.contains(active) ? active : null);
+if (sourcePositionKey === void 0 || typeof ResizeObserver > "u") return;
+let body = asideRef.current?.querySelector(":scope > .dp-body");
+if (body != null) return preservePaneSource(body);
+}, [sourcePositionKey]), (0, import_react25.useLayoutEffect)(() => {
+let aside = asideRef.current, active = document.activeElement, opener = returnFocusTo instanceof HTMLElement ? returnFocusTo : returnFocusTo?.current;
+openerRef.current = opener ?? (active instanceof HTMLElement && aside !== null && !aside.contains(active) ? active : null);
 }, []), (0, import_react25.useLayoutEffect)(() => {
-if (remainingHeading.current = void 0, !sharesRightSlot) return;
-let id = openDetailSlot(title, openerRef.current, () => headingRef.current);
+remainingHeading.current = void 0;
+let id = openDetailSlot(title, sharesRightSlot, openerRef.current, () => headingRef.current);
 return slotRef.current = id, () => {
 slotRef.current = null, remainingHeading.current = closeDetailSlot(id);
 };
-}, [sharesRightSlot]), (0, import_react25.useLayoutEffect)(() => {
-slotRef.current !== null && retitleDetailSlot(slotRef.current, title);
-}, [title]), (0, import_react25.useEffect)(() => (headingRef.current?.focus({ preventScroll: !0 }), () => {
+}, []), (0, import_react25.useLayoutEffect)(() => {
+slotRef.current !== null && updateDetailSlot(slotRef.current, title, sharesRightSlot);
+}, [title, sharesRightSlot]), (0, import_react25.useEffect)(() => {
+let pane = asideRef.current, workspace = document.getElementById("highbay-workspace-view");
+if (workspace === null) return;
+let returnToReading = (event) => {
+let previous = event.target;
+if (event.relatedTarget !== null || document.activeElement !== document.body || !(previous instanceof HTMLElement) || previous.checkVisibility({ visibilityProperty: !0 })) return;
+let previousPane = previous.closest("[data-detail-pane]");
+if (previousPane !== null && previousPane !== pane) return;
+let heading = headingRef.current;
+heading?.checkVisibility({ visibilityProperty: !0 }) && heading.focus({ preventScroll: !0 });
+};
+return workspace.addEventListener("focusout", returnToReading), () => workspace.removeEventListener("focusout", returnToReading);
+}, []), (0, import_react25.useEffect)(() => (headingRef.current?.focus({ preventScroll: !0 }), () => {
 if (typeof document > "u") return;
 let opener = openerRef.current, fallback = remainingHeading.current, restore = () => restoreDialogReturnFocus(document, null, opener, fallback);
 if (fallback === void 0 && opener?.closest("#highbay-agents[hidden]") != null) {
@@ -94424,12 +94515,7 @@ document.activeElement === previousFocus && restore();
 });
 } else
 restore();
-}), []), (0, import_react25.useEffect)(() => {
-let handleKeyDown = (event) => {
-event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open], [role=menu][data-state=open]") !== null || onCloseRef.current();
-};
-return document.addEventListener("keydown", handleKeyDown), () => document.removeEventListener("keydown", handleKeyDown);
-}, []), (0, import_react25.useLayoutEffect)(() => {
+}), []), (0, import_react25.useLayoutEffect)(() => {
 if (place !== "rail") return;
 let aside = asideRef.current;
 if (aside === null || typeof window > "u") return;
@@ -94455,11 +94541,15 @@ observer?.disconnect(), aside.style.removeProperty("left"), aside.style.removePr
 {
 ref: asideRef,
 className: "dp",
-"data-place": place,
+"data-place": shown2,
 "data-detail-pane": "",
+tabIndex: -1,
 "data-reading-header": readingHeader === void 0 ? void 0 : !0,
 "data-has-parent": back === void 0 ? void 0 : !0,
 "aria-labelledby": headingID2,
+onKeyDown: (event) => {
+event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Node) || !event.currentTarget.contains(event.target) || document.querySelector("dialog[open], [role=menu][data-state=open]") !== null || (event.preventDefault(), event.stopPropagation(), onClose());
+},
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("header", { className: "dp-head", children: [
 readingHeader === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(
@@ -94499,14 +94589,14 @@ back.text ?? "Back to ".concat(returnTo)
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "dp-titlerow", children: [
 /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("h2", { id: headingID2, ref: headingRef, tabIndex: -1, children: title }),
-readingHeader === void 0 ? onExpand === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("button", { type: "button", className: "dp-expand", onClick: onExpand, children: "Expand" }) : (onExpand ?? onCollapse) === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("span", { className: "dp-reading-width", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
+readingHeader === void 0 ? onExpand === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("button", { type: "button", className: "dp-expand", hidden: expand === void 0, onClick: expand, children: "Expand" }) : (onExpand ?? onCollapse) === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("span", { className: "dp-reading-width", hidden: (expand ?? collapse) === void 0, children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
 Button,
 {
 variant: "ghost",
-"aria-label": onCollapse === void 0 ? "Expand" : "Collapse",
-title: onCollapse === void 0 ? "Expand" : "Collapse",
-onClick: onCollapse ?? onExpand,
-children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Icon, { name: onCollapse === void 0 ? "maximize" : "restore" })
+"aria-label": collapse === void 0 ? "Expand" : "Collapse",
+title: collapse === void 0 ? "Expand" : "Collapse",
+onClick: collapse ?? expand,
+children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Icon, { name: collapse === void 0 ? "maximize" : "restore" })
 }
 ) }),
 /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
@@ -94540,6 +94630,18 @@ readingHeader?.action
 ]
 }
 );
+}
+function subscribeToUsableWidth(onChange) {
+if (typeof ResizeObserver > "u") return () => {
+};
+let observer = new ResizeObserver(onChange);
+return observer.observe(document.documentElement), () => observer.disconnect();
+}
+function sideFitsBesideStage() {
+let root = document.documentElement;
+if (root.clientWidth === 0) return !0;
+let tokens = window.getComputedStyle(root), needed = Number.parseFloat(tokens.getPropertyValue("--dp-side-width")) + Number.parseFloat(tokens.getPropertyValue("--dp-side-gutter")) + narrowestStage;
+return root.clientWidth >= needed;
 }
 function restingTop(el2, topbarH) {
 let top = el2.getBoundingClientRect().top;
@@ -94786,31 +94888,66 @@ function parentPath(name = "") {
 return name.slice(0, name.lastIndexOf("/") + 1);
 }
 
-var import_react28 = __toESM(require_react()), import_jsx_runtime49 = __toESM(require_jsx_runtime()), scrollHeightBudget = 16e6;
-function CheckLogText({ pages, match, matchLength, outputRef, scrollWithinLog = !1 }) {
-let [columns, setColumns] = (0, import_react28.useState)(24), highlight = (0, import_react28.useRef)(null);
+var import_react28 = __toESM(require_react());
+var import_jsx_runtime49 = __toESM(require_jsx_runtime()), scrollHeightBudget = 16e6;
+function CheckLogText({
+pages,
+match,
+matchLength,
+matchRequest,
+outputRef,
+searchBar,
+scrollWithinLog,
+loading
+}) {
+let [size4, setSize2] = (0, import_react28.useState)({ width: 0, height: 0 }), columns = size4.width === 0 ? 24 : Math.max(1, Math.floor((size4.width - 24) / 32)), highlight = (0, import_react28.useRef)(null), revealed = (0, import_react28.useRef)(void 0), reading = (0, import_react28.useRef)(void 0), rememberAfterLayout = (0, import_react28.useRef)(void 0), endRequested = (0, import_react28.useRef)(!1);
 (0, import_react28.useLayoutEffect)(() => {
 let log = outputRef.current;
 if (log === null) return;
+let pane = logScrollport(log, scrollWithinLog);
+if (pane === null) return;
 let measure = () => {
-log.clientWidth > 0 && setColumns(Math.max(1, Math.floor((log.clientWidth - 24) / 32)));
+let { clientWidth: width } = log, { clientHeight: height } = pane;
+width > 0 && height > 0 && (setSize2((previous) => previous.width === width && previous.height === height ? previous : { width, height }), rememberAfterLayout.current?.());
 };
 measure();
 let observer = new ResizeObserver(measure);
-return observer.observe(log), () => observer.disconnect();
-}, [outputRef]), (0, import_react28.useLayoutEffect)(() => {
-let marker = highlight.current, log = outputRef.current, pane = log === null ? null : logScrollport(log, scrollWithinLog);
-if (marker === null || pane == null) return;
-let reveal = () => marker.scrollIntoView({ block: "center", inline: "nearest" });
-reveal();
-let frame = 0, observer = new ResizeObserver(() => {
-document.activeElement?.closest(".check-output-search") && (cancelAnimationFrame(frame), frame = requestAnimationFrame(reveal));
-});
-return observer.observe(pane), () => {
-observer.disconnect(), cancelAnimationFrame(frame);
+return observer.observe(log), pane !== log && observer.observe(pane), () => observer.disconnect();
+}, [outputRef, scrollWithinLog]), (0, import_react28.useLayoutEffect)(() => {
+let log = outputRef.current;
+if (!endRequested.current || log === null) return;
+let pane = logScrollport(log, scrollWithinLog);
+pane !== null && (reading.current?.place?.section.removeAttribute("data-log-reading"), reading.current = void 0, scrollLogBoundary(log, pane, !0));
+}, [pages, outputRef, scrollWithinLog]), (0, import_react28.useLayoutEffect)(() => {
+loading || (endRequested.current = !1);
+let log = outputRef.current;
+if (log === null || size4.width === 0) return;
+let pane = logScrollport(log, scrollWithinLog);
+if (pane === null) return;
+let marker = highlight.current;
+if (matchRequest !== void 0 && matchRequest !== revealed.current && marker !== null)
+endRequested.current = !1, revealed.current = matchRequest, revealLogMatch(marker, pane, searchBar.current);
+else {
+let previous = reading.current;
+previous?.place != null && previous.size !== size4 && restoreLogPlace(previous.place, pane, searchBar.current);
+}
+let sameSize = () => log.clientWidth === size4.width && pane.clientHeight === size4.height, remember = () => {
+if (!sameSize()) return;
+let place = readLogPlace(log, pane, searchBar.current, highlight.current);
+reading.current?.place?.section !== place?.section && (reading.current?.place?.section.removeAttribute("data-log-reading"), place?.section.setAttribute("data-log-reading", "")), reading.current = { size: size4, place };
+}, userScroll = (event) => {
+event instanceof KeyboardEvent && (event.target !== log && event.target !== pane || !readingScrollKeys.has(event.key)) || event instanceof PointerEvent && event.target !== pane || (endRequested.current = !1, !sameSize() && (reading.current?.place?.section.removeAttribute("data-log-reading"), reading.current = void 0));
+}, sectionShown = (event) => {
+"skipped" in event && event.skipped === !1 && remember();
 };
-}, [columns, match, outputRef, scrollWithinLog]);
-let estimates = pages.map(({ text, lines }) => (lines + Math.ceil(text.length / columns)) * 19), windowed = estimates.reduce((sum, size4) => sum + size4, 0) > scrollHeightBudget, heightBudgetPerSection = Math.floor(scrollHeightBudget / pages.length);
+remember(), rememberAfterLayout.current = remember, pane.addEventListener("scroll", remember, { passive: !0 }), log.addEventListener("contentvisibilityautostatechange", sectionShown, !0);
+for (let input2 of readingScrollInputs) pane.addEventListener(input2, userScroll, { capture: !0, passive: !0 });
+return () => {
+rememberAfterLayout.current = void 0, pane.removeEventListener("scroll", remember), log.removeEventListener("contentvisibilityautostatechange", sectionShown, !0);
+for (let input2 of readingScrollInputs) pane.removeEventListener(input2, userScroll, !0);
+};
+}, [size4, pages, match, matchRequest, outputRef, searchBar, scrollWithinLog, loading]);
+let estimates = pages.map(({ text, lines }) => (lines + Math.ceil(text.length / columns)) * 19), windowed = estimates.reduce((sum, size5) => sum + size5, 0) > scrollHeightBudget, heightBudgetPerSection = Math.floor(scrollHeightBudget / pages.length);
 (0, import_react28.useLayoutEffect)(() => {
 let log = outputRef.current, root = log === null ? null : logScrollport(log, scrollWithinLog);
 if (!windowed || log == null || root == null) return;
@@ -94821,6 +94958,14 @@ return sections.forEach((section2) => observer.observe(section2)), () => {
 observer.disconnect(), sections.forEach((section2) => section2.removeAttribute("data-log-near"));
 };
 }, [outputRef, pages.length, scrollWithinLog, windowed]);
+function readBoundary(event) {
+if (event.shiftKey || event.target !== event.currentTarget || event.key !== "Home" && event.key !== "End") return;
+let pane = logScrollport(event.currentTarget, scrollWithinLog);
+if (pane === null) return;
+event.preventDefault();
+let atEnd = event.key === "End";
+endRequested.current = atEnd && !scrollWithinLog && loading, scrollLogBoundary(event.currentTarget, pane, atEnd);
+}
 let highlightRemaining = 0;
 return /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(
 "div",
@@ -94832,7 +94977,13 @@ tabIndex: 0,
 ref: outputRef,
 "data-check-log-windowed": windowed || void 0,
 "data-scroll-within-log": scrollWithinLog || void 0,
-onKeyDown: (event) => readBoundary(event, scrollWithinLog),
+onKeyDown: readBoundary,
+onBlur: () => {
+endRequested.current = !1;
+},
+onPointerDown: () => {
+endRequested.current = !1;
+},
 children: pages.map(({ text }, index2) => {
 let startsMatch = match?.page === index2, start = startsMatch ? match.offset : 0, length = startsMatch ? matchLength : highlightRemaining, end = Math.min(text.length, start + length);
 highlightRemaining = Math.max(0, start + length - text.length);
@@ -94861,13 +95012,50 @@ index2
 function logScrollport(log, scrollWithinLog) {
 return scrollWithinLog ? log : log.closest(".dp-body");
 }
-function readBoundary(event, scrollWithinLog) {
-if (event.shiftKey || event.target !== event.currentTarget || event.key !== "Home" && event.key !== "End") return;
-let pane = logScrollport(event.currentTarget, scrollWithinLog);
-if (pane === null) return;
-event.preventDefault();
-let atEnd = event.key === "End", section2 = (atEnd ? event.currentTarget.querySelector("[data-check-log-end]") : event.currentTarget.firstElementChild)?.closest(".check-output-section");
-event.currentTarget.hasAttribute("data-check-log-windowed") && section2?.setAttribute("data-log-near", ""), section2?.setAttribute("data-log-target", ""), pane.scrollTop = atEnd ? pane.scrollHeight : 0, section2?.removeAttribute("data-log-target");
+function revealLogMatch(marker, pane, search) {
+let viewport = pane.getBoundingClientRect(), top = logVisibleTop(viewport, search), mark = marker.getBoundingClientRect();
+pane.scrollTop += (mark.top + mark.bottom - top - viewport.bottom) / 2;
+let body = pane.closest(".dp-body");
+if (body === null || body === pane) return;
+let bodyBounds = body.getBoundingClientRect(), visibleTop = logVisibleTop(bodyBounds, search), hit = marker.getBoundingClientRect();
+hit.top < visibleTop ? body.scrollTop += hit.top - visibleTop : hit.bottom > bodyBounds.bottom && (body.scrollTop += hit.bottom - bodyBounds.bottom);
+}
+function readLogPlace(log, pane, search, match) {
+if (pane.scrollTop <= 0) return null;
+let viewport = pane.getBoundingClientRect(), top = logVisibleTop(viewport, search);
+if (match !== null) {
+let section3 = match.closest("pre"), sectionBounds = section3?.getBoundingClientRect();
+if (section3 !== null && sectionBounds !== void 0 && sectionBounds.top < viewport.bottom && sectionBounds.bottom > top) {
+let bounds2 = match.getBoundingClientRect();
+if (bounds2.top >= top && bounds2.bottom <= viewport.bottom) {
+let line = document.createRange();
+return line.selectNodeContents(match), { section: section3, line, inset: bounds2.top - top };
+}
+}
+}
+if (pane.scrollHeight - pane.clientHeight - pane.scrollTop <= 1 && log.lastElementChild instanceof HTMLElement)
+return { section: log.lastElementChild, end: !0 };
+let bounds = log.getBoundingClientRect(), x2 = bounds.left + parseFloat(getComputedStyle(log).paddingLeft) + 1, y2 = Math.max(bounds.top, top) + 5, place = textAtPoint(x2, y2, top, viewport.bottom);
+if (place === null) return null;
+let section2 = place.line.startContainer.parentElement?.closest("pre");
+return section2 == null || !log.contains(section2) ? null : { section: section2, ...place };
+}
+function restoreLogPlace(place, pane, search) {
+if (!place.section.isConnected) return;
+if ("end" in place) {
+pane.scrollTop = pane.scrollHeight;
+return;
+}
+if (place.line.collapsed || !place.section.contains(place.line.commonAncestorContainer)) return;
+let viewport = pane.getBoundingClientRect(), top = logVisibleTop(viewport, search);
+restoreTextPlace(place, pane, top, viewport.bottom);
+}
+function logVisibleTop(viewport, search) {
+return Math.max(viewport.top, search?.getBoundingClientRect().bottom ?? viewport.top);
+}
+function scrollLogBoundary(log, pane, atEnd) {
+let section2 = (atEnd ? log.querySelector("[data-check-log-end]") : log.firstElementChild)?.closest(".check-output-section");
+log.hasAttribute("data-check-log-windowed") && section2?.setAttribute("data-log-near", ""), section2?.setAttribute("data-log-target", ""), pane.scrollTop = atEnd ? pane.scrollHeight : 0, section2?.removeAttribute("data-log-target");
 }
 
 var import_react29 = __toESM(require_react());
@@ -103601,6 +103789,9 @@ return { path: "/workspace/adoption/baseline", body: JSON.stringify(request) };
 function encodeRerunBaselineCheck(request) {
 return { path: "/workspace/adoption/baseline/rerun", body: JSON.stringify(request) };
 }
+function encodeRetryCheckCleanup(request) {
+return { path: "/workspace/adoption/checks/" + encodeURIComponent(String(request.op_id)) + "/retry-cleanup", body: void 0 };
+}
 function encodeConfirmCheckStopped(request) {
 return { path: "/workspace/adoption/checks/" + encodeURIComponent(String(request.op_id)) + "/confirm-stopped", body: void 0 };
 }
@@ -104029,6 +104220,9 @@ return isServerError(value);
 function decodeRerunBaselineCheckFailure(_status, value) {
 return isServerError(value);
 }
+function decodeRetryCheckCleanupFailure(_status, value) {
+return isServerError(value);
+}
 function decodeConfirmCheckStoppedFailure(_status, value) {
 return isServerError(value);
 }
@@ -104340,6 +104534,7 @@ apply_update: { method: "POST", success: 200, encode: encodeApplyUpdate, decode:
 get_workspace: { method: "GET", success: 200, encode: encodeGetWorkspace, decode: isWorkspaceOverview, decodeFailure: decodeGetWorkspaceFailure },
 run_baseline_check: { method: "POST", success: 202, encode: encodeRunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRunBaselineCheckFailure },
 rerun_baseline_check: { method: "POST", success: 202, encode: encodeRerunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRerunBaselineCheckFailure },
+retry_check_cleanup: { method: "POST", success: 200, encode: encodeRetryCheckCleanup, decode: isBaselineCheck, decodeFailure: decodeRetryCheckCleanupFailure },
 confirm_check_stopped: { method: "POST", success: 204, encode: encodeConfirmCheckStopped, decode: isNoContent, decodeFailure: decodeConfirmCheckStoppedFailure },
 stop_repository_check: { method: "POST", success: 204, encode: encodeStopRepositoryCheck, decode: isNoContent, decodeFailure: decodeStopRepositoryCheckFailure },
 retry_repository_check: { method: "POST", success: 204, encode: encodeRetryRepositoryCheck, decode: isNoContent, decodeFailure: decodeRetryRepositoryCheckFailure },
@@ -104976,7 +105171,17 @@ enum: [
 "passed",
 "tests_failed",
 "setup_failed",
-"interrupted"
+"interrupted",
+"cleanup_pending",
+"cleanup_unverified"
+]
+},
+verdict: {
+type: "string",
+enum: [
+"passed",
+"tests_failed",
+"setup_failed"
 ]
 }
 },
@@ -111228,7 +111433,8 @@ enum: [
 "run_baseline",
 "restart_check",
 "fix_tests",
-"prepare_dependency_update"
+"prepare_dependency_update",
+"rerun_baseline"
 ]
 },
 reason: {
@@ -118884,6 +119090,8 @@ enum: [
 "restart_check",
 "confirm_check_stopped",
 "wait_for_repository_check",
+"retry_check_cleanup",
+"rerun_baseline",
 "prepare_service_imports",
 "checking_service_imports",
 "retry_service_imports",
@@ -121940,12 +122148,21 @@ return adoption?.repository.findings.filter((finding) => finding.severity === "b
 function adoptionBlocksStart(adoption) {
 return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update" || adoption?.next_action === "confirm_check_stopped" && adoption.unconfirmed_check?.accepts_requests !== !0 || adoption?.next_action === "wait_for_repository_check" && adoption.repository_check_wait?.accepts_requests !== !0;
 }
+function baselineAwaitsCleanup(adoption) {
+let step = checkoutSetupStep(adoption);
+return step === "retry_check_cleanup" || step === "rerun_baseline";
+}
+function retryableBaselineCleanup(adoption) {
+return baselineAwaitsCleanup(adoption) && adoption?.baseline?.state === "cleanup_pending" ? adoption.baseline.op_id : void 0;
+}
 function requestWaitsOnCheck(adoption, commit) {
 if (adoption === void 0 || commit === void 0 || adoption.repository.commit !== commit) return !1;
 switch (checkoutSetupStep(adoption)) {
 case "wait_for_baseline":
 case "checking_design_dependencies":
 case "restart_check":
+case "retry_check_cleanup":
+case "rerun_baseline":
 return !0;
 }
 return !1;
@@ -121954,7 +122171,7 @@ function checkoutSetupStep(adoption) {
 return adoption?.repository_check_wait?.blocked_step ?? adoption?.next_action;
 }
 function adoptionLeadsProjectHome(adoption, repair, hasMigration) {
-return isActiveTestRepair(repair) || hasMigration ? !0 : adoption !== void 0 && (adoptionBlocksStart(adoption) || adoption.next_action === "confirm_check_stopped" || adoption.next_action === "restart_check" || adoption.next_action === "retry_design_dependencies" || adoption.next_action === "retry_service_imports");
+return isActiveTestRepair(repair) || hasMigration ? !0 : adoption !== void 0 && (adoptionBlocksStart(adoption) || baselineAwaitsCleanup(adoption) || adoption.next_action === "confirm_check_stopped" || adoption.next_action === "restart_check" || adoption.next_action === "retry_design_dependencies" || adoption.next_action === "retry_service_imports");
 }
 function isGoRepositoryClass(cls) {
 return cls === "go" || cls === "goa_off_path" || cls === "goa_golden_path";
@@ -121979,7 +122196,7 @@ function resolveServiceSelection(mainPackages, choice) {
 return mainPackages.length === 0 ? { type: "new_service", value: {} } : choice?.type === "new_service" ? { type: "new_service", value: {} } : choice?.type === "existing" && mainPackages.includes(choice.value.package_dir) ? choice : { type: "existing", value: { package_dir: mainPackages[0] } };
 }
 function canStartRepositoryBrief(adoption) {
-return adoption === void 0 || adoption.repository.commit === void 0 || !isGoRepositoryClass(adoption.repository.class) ? !1 : adoption.next_action === "confirm_check_stopped" ? adoption.unconfirmed_check?.accepts_requests === !0 : adoption.next_action === "wait_for_repository_check" ? adoption.repository_check_wait?.accepts_requests === !0 : adoption.next_action === "run_baseline" || adoption.next_action === "wait_for_baseline" || adoption.next_action === "restart_check" || adoption.next_action === "fix_tests" || hasServiceCheck(adoption) || adoption.next_action === "review_service_imports" || adoption.next_action === "send_request";
+return adoption === void 0 || adoption.repository.commit === void 0 || !isGoRepositoryClass(adoption.repository.class) ? !1 : adoption.next_action === "confirm_check_stopped" ? adoption.unconfirmed_check?.accepts_requests === !0 : adoption.next_action === "wait_for_repository_check" ? adoption.repository_check_wait?.accepts_requests === !0 : adoption.next_action === "run_baseline" || adoption.next_action === "wait_for_baseline" || adoption.next_action === "restart_check" || adoption.next_action === "fix_tests" || baselineAwaitsCleanup(adoption) || hasServiceCheck(adoption) || adoption.next_action === "review_service_imports" || adoption.next_action === "send_request";
 }
 function hasServiceCheck(adoption, migration) {
 return serviceCheckStep(adoption, migration) !== void 0;
@@ -122088,6 +122305,10 @@ case "prepare_dependency_update":
 return { variant: "warning", label: "Dependency update needed" };
 case "fix_tests":
 return { variant: "destructive", label: "Baseline failed" };
+case "retry_check_cleanup":
+return { variant: "warning", label: "Waiting for cleanup" };
+case "rerun_baseline":
+return { variant: "warning", label: "Needs fresh check" };
 case "wait_for_baseline":
 return adoption.baseline?.state === "stopping" ? { variant: "accent", label: "Stopping tests" } : { variant: "accent", label: "Checking baseline" };
 case "wait_for_repository_check":
@@ -122123,6 +122344,10 @@ case "confirm_check_stopped":
 return "Check whether the earlier commands stopped";
 case "fix_tests":
 return "Existing tests failed";
+case "retry_check_cleanup":
+return "Waiting for cleanup";
+case "rerun_baseline":
+return "Needs fresh check";
 case "wait_for_baseline":
 return adoption.baseline?.state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
 case "wait_for_repository_check":
@@ -122140,7 +122365,7 @@ return "Resolve repository blockers";
 function currentBaselineRecovery(adoption) {
 if (adoption === void 0) return;
 let { baseline, repository } = adoption;
-if (!(baseline === void 0 || baseline.commit !== repository.commit || repository.module_path !== void 0 && baseline.module_path !== repository.module_path))
+if (!(baseline === void 0 || baseline.verdict !== void 0 || baseline.commit !== repository.commit || repository.module_path !== void 0 && baseline.module_path !== repository.module_path))
 return baselineRecovery(baseline);
 }
 function baselineRecovery(baseline) {
@@ -122159,7 +122384,7 @@ title: "Check interrupted",
 summary: { kind: "guidance", text: "The check stopped before it could report a result." },
 diagnostic
 };
-if (baseline.state === "setup_failed")
+if (!(baseline.state !== "setup_failed" && baseline.verdict !== "setup_failed"))
 switch (baseline.failure_reason) {
 case "dependency_preparation":
 return {
@@ -122206,7 +122431,8 @@ let action = {
 run_baseline: "run baseline tests here",
 restart_check: "restart the stopped check",
 fix_tests: "rerun the tests here or start a repair",
-prepare_dependency_update: "prepare the dependency update"
+prepare_dependency_update: "prepare the dependency update",
+rerun_baseline: "run a fresh check"
 }[wait.blocked_step];
 if (wait.reason.type === "reading_saved_check")
 return "Highbay is recovering its saved repository check before you can ".concat(action, ".");
@@ -122219,7 +122445,7 @@ return "Highbay needs to finish ".concat(work, " at commit ").concat(shortCommit
 }
 function baselineSummary(adoption) {
 let { repository, baseline, repository_check_wait: wait } = adoption, currentCommit = repository.commit, currentShort = shortCommit(currentCommit), differentModule = baseline !== void 0 && repository.module_path !== void 0 && baseline.module_path !== repository.module_path, stale = baseline !== void 0 && currentCommit !== void 0 && (baseline.commit !== currentCommit || differentModule);
-if (wait !== void 0) {
+if (wait !== void 0 && wait.blocked_step !== "rerun_baseline") {
 let detail = repositoryCheckWaitDetail(wait);
 return wait.blocked_step === "fix_tests" ? { badgeVariant: "destructive", badgeLabel: "Tests failed", heading: "Baseline tests", detail, stale } : wait.blocked_step === "restart_check" ? { badgeVariant: "warning", badgeLabel: "Stopped", heading: checkoutStoppedCheck(adoption)?.check === "dependencies" ? "Design dependency check" : "Baseline tests", detail, stale } : { badgeVariant: "outline", badgeLabel: "Waiting", heading: "Baseline tests", detail, stale };
 }
@@ -122233,13 +122459,27 @@ stale: !1
 };
 let checkedShort = shortCommit(baseline.commit) ?? baseline.commit;
 if (stale) {
-let subject = differentModule && baseline.commit === currentCommit ? "An earlier check of ".concat(baseline.module_path) : "The check on earlier commit ".concat(checkedShort), prior = baseline.state === "passed" ? "".concat(subject, " passed.") : baseline.state === "tests_failed" ? "".concat(subject, " found failing tests.") : baseline.state === "running" || baseline.state === "stopping" ? "".concat(subject, " is still finishing.") : baseline.failure_reason === "stopped" ? "".concat(subject, " was stopped.") : "".concat(subject, " did not finish.");
+let subject = differentModule && baseline.commit === currentCommit ? "An earlier check of ".concat(baseline.module_path) : "The check on earlier commit ".concat(checkedShort), prior = baseline.verdict !== void 0 ? "".concat(subject, " saved a result whose cleanup Highbay couldn\u2019t verify.") : baseline.state === "passed" ? "".concat(subject, " passed.") : baseline.state === "tests_failed" ? "".concat(subject, " found failing tests.") : baseline.state === "running" || baseline.state === "stopping" ? "".concat(subject, " is still finishing.") : baseline.failure_reason === "stopped" ? "".concat(subject, " was stopped.") : "".concat(subject, " did not finish.");
 return {
 badgeVariant: "warning",
 badgeLabel: "Outdated",
 heading: "Baseline tests",
 detail: currentShort === void 0 ? prior : adoption.next_action === "run_baseline" ? "".concat(prior, " Baseline tests will run on commit ").concat(currentShort, " when you start designing, or you can check it now.") : "".concat(prior, " ").concat(baselineNotReadyDetail(adoption)),
 stale: !0
+};
+}
+if (baseline.state === "cleanup_pending" || baseline.state === "cleanup_unverified") {
+let verdict = {
+passed: "Baseline tests passed",
+tests_failed: "Existing tests failed",
+setup_failed: "The check couldn\u2019t finish"
+}, result = baseline.verdict === void 0 ? void 0 : verdict[baseline.verdict], pending = baseline.state === "cleanup_pending", blocked = pending ? "Highbay needs to verify that it removed this check\u2019s temporary files before it can use the result." : "Highbay couldn\u2019t confirm this check\u2019s temporary files were removed, so it can\u2019t use this result.", detail = result === void 0 ? blocked : "".concat(result, " on commit ").concat(checkedShort, ". ").concat(blocked);
+return {
+badgeVariant: "warning",
+badgeLabel: pending ? "Waiting for cleanup" : "Needs fresh check",
+heading: "Baseline tests",
+detail: wait === void 0 ? detail : "".concat(detail, " ").concat(repositoryCheckWaitDetail(wait)),
+stale: !1
 };
 }
 let recovery = baselineRecovery(baseline);
@@ -122287,7 +122527,7 @@ stale: !1
 }
 function deliveryRowLabel(change, adoption, testRepair, migration) {
 if (change.state === "proposal") return;
-if (adoption?.next_action === "confirm_check_stopped") return repositorySetupHeading(adoption);
+if (baselineAwaitsCleanup(adoption) && change.delivery?.commit === adoption?.repository.commit || adoption?.next_action === "confirm_check_stopped") return repositorySetupHeading(adoption);
 let held = migration?.feature_change_id === change.change_id ? migration : void 0;
 if (adoption !== void 0 && hasServiceCheck(adoption, held) && (change.delivery?.commit === adoption.repository.commit || held !== void 0))
 return adoptionReadinessBadge(adoption).label;
@@ -122720,7 +122960,14 @@ answerSeq: serverAnswerAfterChange(result) ? seq : void 0
 };
 }
 function offeredCheck(step, adoption) {
-return step === "stop" ? stoppableCheck(adoption) : restartableCheck(adoption);
+switch (step) {
+case "stop":
+return stoppableCheck(adoption)?.opID;
+case "restart":
+return restartableCheck(adoption)?.opID;
+case "retry_cleanup":
+return retryableBaselineCleanup(adoption);
+}
 }
 function createCheckActions(host, closeCheckGuide) {
 let confirmation, restartFocus, checkChange, actionSeq = 0, notice = null, noticeFocus = !1;
@@ -122737,7 +122984,7 @@ function moveInlineAnswer(action) {
 action.answerSeq !== void 0 && action.error !== null && showNotice(action.answerSeq, action.error, !1);
 }
 function reconcile(adoption, pendingChecks) {
-confirmation?.pending === null && !pendingChecks.includes(confirmation.opID) && (moveInlineAnswer(confirmation), confirmation = void 0), checkChange?.pending === null && checkChange.opID !== offeredCheck(checkChange.step, adoption)?.opID && (moveInlineAnswer(checkChange), checkChange = void 0);
+confirmation?.pending === null && !pendingChecks.includes(confirmation.opID) && (moveInlineAnswer(confirmation), confirmation = void 0), checkChange?.pending === null && checkChange.opID !== offeredCheck(checkChange.step, adoption) && (moveInlineAnswer(checkChange), checkChange = void 0);
 }
 function confirmationFor2(opID) {
 return confirmation?.opID === opID ? confirmation : void 0;
@@ -122763,16 +123010,20 @@ function checkChangeFor(opID) {
 return checkChange?.opID === opID ? checkChange : void 0;
 }
 async function changeCheck(step, check2) {
-if ((checkChangeFor(check2.opID)?.pending ?? null) !== null || !host.canAct()) return;
+if ((checkChangeFor(check2.opID)?.pending ?? null) !== null || !host.canAct() || step === "retry_cleanup" && offeredCheck(step, host.getAdoption()) !== check2.opID) return;
 let action = { opID: check2.opID, step, pending: step, error: null };
 checkChange = action;
 let seq = beginAction();
 step === "stop" && (restartFocus = check2.opID), host.render();
-let payload = { op_id: check2.opID }, result = step === "stop" ? await host.request("stop_repository_check", payload) : await host.request("retry_repository_check", payload);
+let payload = { op_id: check2.opID }, result = step === "retry_cleanup" ? await host.request("retry_check_cleanup", payload) : step === "stop" ? await host.request("stop_repository_check", payload) : await host.request("retry_repository_check", payload);
 if (checkChange !== action || (await host.refresh(), checkChange !== action)) return;
 checkChange = void 0;
 let offered = offeredCheck(step, host.getAdoption()), subject = check2.check === "dependencies" ? "dependency check" : "tests";
-step === "stop" && !result.ok && restartFocus === check2.opID && (restartFocus = void 0), result.ok ? host.announceStatus(step === "stop" ? "Stopping the ".concat(subject, ".") : "Restarted the ".concat(subject, ".")) : offered?.opID === check2.opID ? checkChange = inlineRefusal(action, result, seq) : serverAnswerAfterChange(result) ? showNotice(seq, result.message) : host.announceStatus(changedCheckStatus("repository")), host.render();
+if (step === "stop" && !result.ok && restartFocus === check2.opID && (restartFocus = void 0), result.ok) {
+let message = step === "retry_cleanup" ? result.result?.state === "cleanup_unverified" ? "Highbay couldn\u2019t verify cleanup. Run a fresh check." : "Highbay removed the temporary files and can now use the check result." : step === "stop" ? "Stopping the ".concat(subject, ".") : "Restarted the ".concat(subject, ".");
+host.announceStatus(message);
+} else offered === check2.opID ? checkChange = inlineRefusal(action, result, seq) : serverAnswerAfterChange(result) ? showNotice(seq, result.message) : host.announceStatus(changedCheckStatus("repository"));
+host.render();
 }
 function takeRestartFocus(opID) {
 return restartFocus !== opID ? !1 : (restartFocus = void 0, !0);
@@ -122790,6 +123041,7 @@ confirmationSubject,
 confirmCheckStopped,
 stopCheck: (check2) => changeCheck("stop", check2),
 restartCheck: (check2) => changeCheck("restart", check2),
+retryCleanup: (opID) => changeCheck("retry_cleanup", { opID, check: "baseline" }),
 takeRestartFocus,
 // checkNotice reads the server's answer the page shows, if any.
 checkNotice: () => notice,
@@ -123221,12 +123473,17 @@ return runAction(
 );
 }
 function rerunBaseline(opID) {
+if (checks.checkChangeFor(opID)?.pending !== "retry_cleanup")
 return runAction(
 "baseline",
 "start",
 () => host.request("rerun_baseline_check", { op_id: opID }),
 () => "Baseline check started."
 );
+}
+function retryBaselineCleanup(opID) {
+if (state.baseline.pending === null)
+return state.baseline.error = null, checks.retryCleanup(opID);
 }
 function openCheckGuide(opID) {
 let subject = checks.confirmationSubject(opID);
@@ -123583,6 +123840,7 @@ openCleanupSource,
 followAddress,
 runBaseline,
 rerunBaseline,
+retryBaselineCleanup,
 startMigration,
 stopMigration,
 resumeMigration,
@@ -124400,9 +124658,9 @@ function collapse() {
 reading.release(), state.open = !1, state.opener = null, state.focusTerminalHandle = null, terminalOpener = void 0, saveStoredValue(activityPreferenceKey, "closed"), host.render();
 }
 function close(opener = state.opener) {
-let previousFocus = document.activeElement;
+let previousFocus = document.activeElement, returnToDetail = previousFocus?.closest("#highbay-agents") != null ? waitingDetailReturnFocus() : void 0;
 collapse(), window.requestAnimationFrame(() => {
-if (state.open || !stillOwnsFocus(previousFocus)) return;
+if (state.open || !stillOwnsFocus(previousFocus) || returnToDetail?.()) return;
 ((opener?.isConnected ? opener : opener?.id === "highbay-news-toggle" ? document.getElementById(opener.id) : null) ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: !0 });
 });
 }
@@ -124493,7 +124751,8 @@ openActivity();
 let trigger = terminalOpener;
 terminalOpener = void 0, window.requestAnimationFrame(() => {
 if (!state.open || state.tab !== "activity" || state.terminal !== null || !stillOwnsFocus(previousFocus)) return;
-((trigger?.isConnected && trigger.closest("[hidden], [inert]") === null ? trigger : null) ?? document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]'))?.focus({ preventScroll: !0 });
+let dock = document.getElementById("highbay-agents");
+(trigger !== void 0 && dock?.contains(trigger) && trigger.closest("[hidden], [inert]") === null ? trigger : dock?.querySelector('[role="tab"][aria-selected="true"]'))?.focus();
 });
 }
 function toggleTerminal(role, trigger) {
@@ -124987,12 +125246,8 @@ let [full, setFull] = (0, import_react37.useState)(position?.full ?? !1), source
 finalNewline && rows.pop();
 let start = full ? 0 : Math.max(0, primary.line - 1 - contextLines), end = full ? rows.length : Math.min(rows.length, primary.line + contextLines), canShowExcerpt = primary.line > contextLines + 1 || primary.line + contextLines < rows.length;
 (0, import_react37.useLayoutEffect)(() => {
-if (returnedPosition.current !== void 0) {
 let code = content.current?.querySelector("pre");
-code != null && (code.scrollTop = returnedPosition.current.scrollTop), returnedPosition.current = void 0;
-return;
-}
-showSourceLine(content.current, pendingLine.current ?? primary.line), pendingLine.current = void 0;
+if (returnedPosition.current !== void 0 ? (code != null && (code.scrollTop = returnedPosition.current.scrollTop), returnedPosition.current = void 0) : (showSourceLine(content.current, pendingLine.current ?? primary.line), pendingLine.current = void 0), code != null && typeof ResizeObserver < "u") return preservePaneSource(code);
 }, [file2, full, primary.line]);
 function showLocation(line) {
 if (line > start && line <= end) {
@@ -125104,12 +125359,12 @@ atTest && nextCursor !== void 0 && error62 === null ? /* @__PURE__ */ (0, import
 ] });
 }
 function LoadedOutput({ pages, complete, loading, scrollWithinLog, heading, status }) {
-let [findOpen, setFindOpen] = (0, import_react38.useState)(!1), [query, setQuery] = (0, import_react38.useState)(""), [searchFrom, setSearchFrom] = (0, import_react38.useState)({ page: 0, offset: 0 }), [match, setMatch] = (0, import_react38.useState)(), [copyStatus, setCopyStatus] = (0, import_react38.useState)(""), searchInput = (0, import_react38.useRef)(null), focusSearch = (0, import_react38.useRef)(!1), output2 = (0, import_react38.useRef)(null);
+let [findOpen, setFindOpen] = (0, import_react38.useState)(!1), [query, setQuery] = (0, import_react38.useState)(""), [searchFrom, setSearchFrom] = (0, import_react38.useState)({ page: 0, offset: 0 }), [match, setMatch] = (0, import_react38.useState)(), [copyStatus, setCopyStatus] = (0, import_react38.useState)(""), searchInput = (0, import_react38.useRef)(null), searchBar = (0, import_react38.useRef)(null), focusSearch = (0, import_react38.useRef)(!1), output2 = (0, import_react38.useRef)(null);
 (0, import_react38.useEffect)(() => {
 if (query === "" || loading) return;
 let controller = new AbortController();
 return findCheckLogMatch(pages, query, searchFrom, controller.signal).then((found) => {
-controller.signal.aborted || setMatch(found);
+controller.signal.aborted || setMatch(found === null ? null : { ...found, requestedFrom: searchFrom });
 }), () => controller.abort();
 }, [query, pages, searchFrom, loading]);
 function updateQuery(value) {
@@ -125156,7 +125411,7 @@ complete ? "saved" : "loaded",
 )
 ] }),
 status,
-findOpen ? /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "check-output-search", onKeyDown: (event) => {
+findOpen ? /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "check-output-search", ref: searchBar, onKeyDown: (event) => {
 event.key === "Escape" && (event.stopPropagation(), closeFind());
 }, children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
@@ -125197,8 +125452,11 @@ CheckLogText,
 pages,
 match,
 matchLength: query.length,
+matchRequest: match?.requestedFrom,
 outputRef: output2,
-scrollWithinLog
+searchBar,
+scrollWithinLog,
+loading
 }
 )
 ] });
@@ -125406,7 +125664,7 @@ onRefresh,
 renderFindingFiles
 }
 );
-let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, committedGo = showBaseline && repository.source === "committed_tree", failedCheck = next === "fix_tests", servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(committedGo && code === "uncommitted_changes") && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, checkDetails = baselineRecovery(baseline), incompleteCheck = next !== "wait_for_repository_check" && checkDetails !== void 0 && !summary?.stale, diagnosticExcerpt2 = incompleteCheck && checkDetails.summary.kind === "diagnostic" ? checkDetails.summary.text : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", stoppable = checkControls?.onStop === void 0 ? void 0 : stoppableCheck(adoption), restartable = checkControls?.onRestart === void 0 ? void 0 : restartableCheck(adoption), stopBaseline = stoppable?.check === "baseline" ? stoppable : void 0, restartBaseline = restartable?.check === "baseline" ? restartable : void 0, shownBaseline = stopBaseline ?? restartBaseline, baselineChangeError = shownBaseline === void 0 ? null : checkControls?.changeFor(shownBaseline.opID)?.error ?? null, optionalOpeningTest = discoverOpening && canRunFirstBaseline(adoption), firstCommitTest = !discoverOpening && canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction, continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineHeld = restartBaseline !== void 0 || !summary?.stale && baseline?.state === "stopping", baselineDetail = firstCommitTest ? void 0 : canRunBaseline ? [summary?.detail, incompleteCheck ? void 0 : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ") : baselineHeld ? heldDesign("baseline", openRequest) : stopBaseline === void 0 ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" "), baselineButtonLabel = startingBaseline ? "Starting check\u2026" : incompleteCheck ? "Retry check" : summary?.stale ? "Check commit ".concat(commitShort) : optionalOpeningTest ? "Run tests now" : "Test this commit", baselineAction = canRunBaseline ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
+let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, committedGo = showBaseline && repository.source === "committed_tree", failedCheck = next === "fix_tests", cleanupHeld = baselineAwaitsCleanup(adoption), servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(committedGo && code === "uncommitted_changes") && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, checkDetails = baselineRecovery(baseline), incompleteCheck = !cleanupHeld && next !== "wait_for_repository_check" && checkDetails !== void 0 && !summary?.stale, diagnosticExcerpt2 = incompleteCheck && checkDetails.summary.kind === "diagnostic" ? checkDetails.summary.text : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", stoppable = checkControls?.onStop === void 0 ? void 0 : stoppableCheck(adoption), restartable = checkControls?.onRestart === void 0 ? void 0 : restartableCheck(adoption), stopBaseline = stoppable?.check === "baseline" ? stoppable : void 0, restartBaseline = restartable?.check === "baseline" ? restartable : void 0, checkOpID = (cleanupHeld ? baseline?.op_id : void 0) ?? (stopBaseline ?? restartBaseline)?.opID, checkChange = checkOpID === void 0 ? void 0 : checkControls?.changeFor(checkOpID), retryingCleanup = checkChange?.pending === "retry_cleanup", baselineChangeError = startingBaseline || baselineError !== null ? null : checkChange?.error ?? null, optionalOpeningTest = discoverOpening && canRunFirstBaseline(adoption), firstCommitTest = !discoverOpening && canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction, continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineHeld = restartBaseline !== void 0 || !summary?.stale && baseline?.state === "stopping", baselineDetail = firstCommitTest ? void 0 : canRunBaseline ? [summary?.detail, incompleteCheck ? void 0 : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ") : baselineHeld ? heldDesign("baseline", openRequest) : stopBaseline === void 0 ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" "), baselineButtonLabel = startingBaseline ? "Starting check\u2026" : incompleteCheck ? "Retry check" : summary?.stale ? "Check commit ".concat(commitShort) : optionalOpeningTest ? "Run tests now" : "Test this commit", baselineAction = canRunBaseline ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
 Button,
 {
 variant: primaryBaselineAction ? "primary" : "secondary",
@@ -125415,7 +125673,7 @@ disabled: disabled || startingBaseline,
 onClick: () => onRunBaseline(currentCommit),
 children: baselineButtonLabel
 }
-) : null, openCheckOutput = baseline?.state === "tests_failed" || checkDetails !== void 0 ? onOpenBaselineOutput : onOpenOutput, canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.state !== "stopping" && baseline.failure_reason !== "stopped" && baseline.op_id !== "" && openCheckOutput !== void 0, baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = baseline?.state === "tests_failed" ? "View test results" : baselineOnlyOutput ? "View baseline test output" : checkDetails !== void 0 ? "View check details" : "View check output", rerunnable = failedCheck ? baseline : void 0, recovery = failedCheck && canStartRepair, repairHelp = recovery && onStartRepair !== void 0 ? "Prepare a fix starts a repair on a separate branch and runs the original tests. You review the changes before merging." : void 0, compactRecovery = inFeatureBrief && recovery, outputPaneTitle = baseline?.state === "tests_failed" ? "Baseline tests failed" : baselineOnlyOutput ? "Baseline test output" : checkDetails?.title ?? "Baseline check output", quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = dependencyCheckFailure(adoption) ?? adoption.import_check_failure?.message, dependencyRestart = restartable?.check === "dependencies", homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null, repositoryFindings = findings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
+) : null, failedTests = baseline?.state === "tests_failed" || baseline?.verdict === "tests_failed", openCheckOutput = failedTests || checkDetails !== void 0 ? onOpenBaselineOutput : onOpenOutput, canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.state !== "stopping" && baseline.failure_reason !== "stopped" && baseline.op_id !== "" && openCheckOutput !== void 0, baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = failedTests ? "View test results" : baselineOnlyOutput ? "View baseline test output" : checkDetails !== void 0 ? "View check details" : "View check output", rerunnable = failedCheck || cleanupHeld && next !== "wait_for_repository_check" ? baseline : void 0, retryCleanup = checkControls?.onRetryCleanup, cleanupOpID = retryableBaselineCleanup(adoption), recovery = failedCheck && canStartRepair, repairHelp = recovery && onStartRepair !== void 0 ? "Prepare a fix starts a repair on a separate branch and runs the original tests. You review the changes before merging." : void 0, compactRecovery = inFeatureBrief && recovery, outputPaneTitle = failedTests ? "Baseline tests failed" : baselineOnlyOutput ? "Baseline test output" : checkDetails?.title ?? "Baseline check output", quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = dependencyCheckFailure(adoption) ?? adoption.import_check_failure?.message, dependencyRestart = restartable?.check === "dependencies", homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null, repositoryFindings = findings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
 "ul",
 {
 className: "adoption-findings",
@@ -125443,6 +125701,9 @@ onClick: (event) => openCheckOutput(baseline.op_id, outputPaneTitle, event.curre
 children: outputButtonLabel
 }
 ) : null;
+function focusBaselineNotice(event) {
+document.activeElement === event.currentTarget && document.getElementById(baselineNoticeID)?.focus();
+}
 return /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(
 "section",
 {
@@ -125561,17 +125822,32 @@ disabled,
 describedBy: baselineDetail === void 0 ? void 0 : baselineNoticeID
 }
 ),
-recovery ? null : openOutput,
+recovery || cleanupHeld ? null : openOutput,
+retryCleanup === void 0 || cleanupOpID === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
+Button,
+{
+variant: "primary",
+disabled: disabled || startingBaseline || retryingCleanup,
+"aria-describedby": baselineNoticeID,
+onClick: (event) => {
+focusBaselineNotice(event), retryCleanup(cleanupOpID);
+},
+children: retryingCleanup ? "Retrying cleanup\u2026" : "Retry cleanup"
+}
+),
 rerunnable === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
 Button,
 {
-variant: "secondary",
-disabled: disabled || startingBaseline || startingRepair,
+variant: next === "rerun_baseline" ? "primary" : "secondary",
+disabled: disabled || startingBaseline || startingRepair || retryingCleanup,
 "aria-describedby": baselineNoticeID,
-onClick: () => onRerunBaseline(rerunnable.op_id),
-children: startingBaseline ? "Starting check\u2026" : "Rerun tests"
+onClick: (event) => {
+cleanupHeld && focusBaselineNotice(event), onRerunBaseline(rerunnable.op_id);
+},
+children: startingBaseline ? "Starting check\u2026" : cleanupHeld ? "Run a fresh check" : "Rerun tests"
 }
 ),
+cleanupHeld ? openOutput : null,
 next === "resolve_findings" ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Button, { variant: "secondary", disabled, onClick: onRefresh, children: "Check again" }) : null
 ] })
 ] }) : next === "resolve_findings" ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Button, { variant: "secondary", disabled, onClick: onRefresh, children: "Check again" }) }) : null),
@@ -126047,7 +126323,7 @@ function acceptBrief(brief) {
 clearBriefDraft(storageKey, state.draft), state.draft = newBriefDraft(), state.files = [], state.draftMessage = null;
 let adoption = host.getAdoption(), step = checkoutSetupStep(adoption);
 if (host.announceStatus(
-step === "fix_tests" ? "Request saved." : adoption?.next_action === "confirm_check_stopped" ? "Request saved. It will wait for confirmation." : stoppedCheckName(adoption) !== void 0 ? "Request saved. It will wait until you restart ".concat(stoppedCheckName(adoption), ".") : adoption?.next_action === "wait_for_repository_check" ? "Request saved. It will wait for the earlier repository check." : brief.delivery?.strategy === "migrate_first" ? "Request saved \u2014 Highbay will migrate existing behavior to the Golden Path first." : brief.delivery?.state === "queued" && !hasServiceCheck(adoption) ? "Request saved. Design waits for the checks on this commit." : "Request saved."
+step === "fix_tests" ? "Request saved." : baselineAwaitsCleanup(adoption) ? "Request saved. Design waits for the baseline check." : adoption?.next_action === "confirm_check_stopped" ? "Request saved. It will wait for confirmation." : stoppedCheckName(adoption) !== void 0 ? "Request saved. It will wait until you restart ".concat(stoppedCheckName(adoption), ".") : adoption?.next_action === "wait_for_repository_check" ? "Request saved. It will wait for the earlier repository check." : brief.delivery?.strategy === "migrate_first" ? "Request saved \u2014 Highbay will migrate existing behavior to the Golden Path first." : brief.delivery?.state === "queued" && !hasServiceCheck(adoption) ? "Request saved. Design waits for the checks on this commit." : "Request saved."
 ), step !== "fix_tests") {
 host.onBriefAccepted(brief);
 return;
@@ -126136,7 +126412,7 @@ let result = await host.request("send_brief_to_architect", { change_id: changeID
 state.waking = !1, result.ok ? host.announceStatus("The Architect was notified.") : state.wakeMessage = result.message, host.render(), host.refresh();
 }
 function renderComposer(disabled, savingForRepair = !1, keepImportsAt) {
-let saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), review = !state.draft.attempted && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, keepReviewedImports = keepImportsAt !== void 0 && keepImportsAt === review?.baseline.op_id, strategyRepository = firstRequestStrategyRepository(adoption), plainGo = strategyRepository?.class === "go", showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), stopped = stoppedCheckName(adoption), waitsFor = adoption?.next_action === "confirm_check_stopped" ? "Your request will wait for confirmation." : stopped !== void 0 ? "Your request will wait until you restart ".concat(stopped, ".") : adoption?.next_action === "wait_for_repository_check" && checkoutSetupStep(adoption) === "run_baseline" ? "Your request will wait while Highbay finishes the earlier repository check." : void 0, saveOnly = checkoutSetupStep(adoption) === "fix_tests" || waitsFor !== void 0, selectedStrategy = strategyRepository === void 0 ? void 0 : resolveStrategySelection(state.draft.strategy), startNotice = state.draft.attempted || waitsFor !== void 0 ? void 0 : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" }), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, submitHint = waitsFor !== void 0 ? state.draft.attempted ? void 0 : blocked ? "You can send this draft once the project checks allow it." : unavailableChoice ?? waitsFor : blocked ? void 0 : unavailableChoice ?? (saveOnly ? savingForRepair ? "After you merge the fix, start your request here." : "After you commit a fix for the failing tests, start your saved request." : void 0);
+let saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), review = !state.draft.attempted && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, keepReviewedImports = keepImportsAt !== void 0 && keepImportsAt === review?.baseline.op_id, strategyRepository = firstRequestStrategyRepository(adoption), plainGo = strategyRepository?.class === "go", showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), stopped = stoppedCheckName(adoption), waitsFor = adoption?.next_action === "confirm_check_stopped" ? "Your request will wait for confirmation." : baselineAwaitsCleanup(adoption) ? "Your request will wait for the baseline check." : stopped !== void 0 ? "Your request will wait until you restart ".concat(stopped, ".") : adoption?.next_action === "wait_for_repository_check" && checkoutSetupStep(adoption) === "run_baseline" ? "Your request will wait while Highbay finishes the earlier repository check." : void 0, saveOnly = checkoutSetupStep(adoption) === "fix_tests" || waitsFor !== void 0, selectedStrategy = strategyRepository === void 0 ? void 0 : resolveStrategySelection(state.draft.strategy), startNotice = state.draft.attempted || waitsFor !== void 0 ? void 0 : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" }), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, submitHint = waitsFor !== void 0 ? state.draft.attempted ? void 0 : blocked ? "You can send this draft once the project checks allow it." : unavailableChoice ?? waitsFor : blocked ? void 0 : unavailableChoice ?? (saveOnly ? savingForRepair ? "After you merge the fix, start your request here." : "After you commit a fix for the failing tests, start your saved request." : void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
 BriefComposer,
 {
@@ -129522,7 +129798,7 @@ onOpenSource,
 onBackToComparison,
 onOpenSavedDiff
 }) {
-let comparison = file2.status === "ready" ? file2.comparison : void 0, showingSource = source !== void 0, deleted = comparison?.change === "deleted", versionLabel = dependencyUpdate ? "Checked update" : "Checked repair", body = (0, import_react51.useRef)(null), backButton = (0, import_react51.useRef)(null), heading = (0, import_react51.useRef)(null), recoverFocus = useFocusOnRemoval(heading), fullFileButton = (0, import_react51.useRef)(null), comparisonScroll = (0, import_react51.useRef)(void 0), selectedKind = deleted ? comparison?.before_kind : comparison?.after_kind, omission = comparison?.content.type === "omitted" ? comparison.content.value : void 0, selectedHasNoText = selectedKind === "symlink" || selectedKind === "submodule" || omission === "non_text" && comparison?.change !== "modified", versionName = deleted ? "starting version" : dependencyUpdate ? "source in the update" : "source in the fix", openSourceLabel = omission === void 0 ? "Open complete file" : "Check ".concat(versionName);
+let comparison = file2.status === "ready" ? file2.comparison : void 0, showingSource = source !== void 0, deleted = comparison?.change === "deleted", versionLabel = dependencyUpdate ? "Checked update" : "Checked repair", body = (0, import_react51.useRef)(null), backButton = (0, import_react51.useRef)(null), heading = (0, import_react51.useRef)(null), recoverFocus = useFocusOnRemoval(heading), fullFileButton = (0, import_react51.useRef)(null), comparisonScroll = (0, import_react51.useRef)(void 0), selectedKind = deleted ? comparison?.before_kind : comparison?.after_kind, omission = comparison?.content.type === "omitted" ? comparison.content.value : void 0, selectedHasNoText = selectedKind === "symlink" || selectedKind === "submodule" || omission === "non_text" && comparison?.change !== "modified", versionName = deleted ? "starting version" : dependencyUpdate ? "source in the update" : "source in the fix", openSourceLabel = omission === void 0 ? "Open complete file" : "Check ".concat(versionName), { repair_id, candidate_commit, path } = file2.selected, sourcePositionKey = JSON.stringify([repair_id, candidate_commit, path, showingSource]);
 (0, import_react51.useLayoutEffect)(() => {
 showingSource ? (backButton.current?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = 0)) : comparisonScroll.current !== void 0 && (fullFileButton.current?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = comparisonScroll.current), comparisonScroll.current = void 0);
 }, [showingSource]);
@@ -129533,10 +129809,11 @@ return /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
 DetailPane,
 {
 place: "side",
-title: displayFilePath(file2.selected.path),
+title: displayFilePath(path),
 returnTo: showingSource ? "file changes" : onBackToFiles !== void 0 ? "files" : dependencyUpdate ? "update review" : "repair review",
 bodyRef: body,
 headingRef: heading,
+sourcePositionKey,
 back: showingSource ? { onClick: onBackToComparison, ref: backButton } : onBackToFiles === void 0 ? void 0 : { onClick: onBackToFiles, ref: backButton },
 onClose,
 children: source !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
@@ -129802,6 +130079,7 @@ title: file2 === void 0 ? selection.kind === "finding" ? selection.title : "Affe
 returnTo: file2 === void 0 || direct ? "Discover" : selection.kind === "finding" ? "affected paths" : "affected files",
 returnFocusTo: selection.opener,
 bodyRef: body,
+sourcePositionKey: file2,
 onClose,
 back: file2 === void 0 || direct ? void 0 : { ref: back, onClick: () => setFile(void 0) },
 children: [
@@ -132549,7 +132827,8 @@ failure: agentsState.modelActionFailure
 }, referenceSnapshot = address.kind === "project-design" ? mergedDesign ?? void 0 : selected?.earlierDesign ?? selected?.design?.snapshot, newerProposal = selected?.newerProposal, proposalStatusKey = address.kind === "change" ? JSON.stringify([session.draft_scope, address.id, address.proposal?.revision, address.proposal?.saved]) : session.draft_scope, canSendInspectionQuestion = !disabled && newerProposal === void 0 && !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "", evidence = adoption.state.evidence, finder = evidence !== null && "finder" in evidence ? evidence.finder : void 0, reviewed = finder === void 0 ? void 0 : adoption.currentReviewFiles(finder), backToFiles = finder === void 0 ? void 0 : () => adoption.backToReviewFiles(finder), cleanupBack = (0, import_react64.useRef)(null), cleanupHeading = (0, import_react64.useRef)(null), recoverCleanupFocus = useFocusOnRemoval(cleanupHeading), openFullDiff = finder === void 0 || reviewed === void 0 || !adoption.canOpenCandidateDiff(finder.kind, finder.id, finder.commit) ? void 0 : (opener) => {
 finder.kind === "repair" ? adoption.openRepairDiff(finder.id, opener) : adoption.openCleanupDiff(finder.id, opener);
 }, update = workspace.test_repair?.reason.type === "dependency_floor", filePane;
-return evidence?.kind === "repair_file" ? filePane = /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
+if (evidence?.kind === "repair_file")
+filePane = /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
 RepairFilePane,
 {
 file: evidence.file,
@@ -132565,7 +132844,10 @@ onBackToComparison: adoption.showRepairComparison,
 onOpenSavedDiff: adoption.canOpenCandidateDiff("repair", evidence.file.selected.repair_id, evidence.file.selected.candidate_commit) ? (opener) => adoption.openRepairDiff(evidence.file.selected.repair_id, opener) : void 0
 },
 JSON.stringify(evidence.file.selected)
-) : evidence?.kind === "cleanup_source" && (filePane = /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
+);
+else if (evidence?.kind === "cleanup_source") {
+let fileKey = JSON.stringify(evidence.selected);
+filePane = /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
 DetailPane,
 {
 place: "side",
@@ -132573,6 +132855,7 @@ title: displayFilePath(evidence.selected.path),
 returnTo: finder === void 0 ? "cleanup review" : "files",
 onClose: backToFiles ?? adoption.closeEvidence,
 headingRef: cleanupHeading,
+sourcePositionKey: fileKey,
 back: backToFiles === void 0 ? void 0 : { onClick: backToFiles, ref: cleanupBack },
 children: /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
 CheckedFileSourceContent,
@@ -132590,8 +132873,10 @@ onOpenSavedDiff: adoption.canOpenCandidateDiff("cleanup", evidence.selected.clea
 }
 )
 },
-JSON.stringify(evidence.selected)
-)), /* @__PURE__ */ (0, import_jsx_runtime90.jsxs)(import_jsx_runtime90.Fragment, { children: [
+fileKey
+);
+}
+return /* @__PURE__ */ (0, import_jsx_runtime90.jsxs)(import_jsx_runtime90.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime90.jsx)("span", { id: "proposal-update-status", className: "highbay-visually-hidden", role: "status" }, proposalStatusKey),
 proposalArrival === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
 ProposalArrivalFocus,
@@ -133990,6 +134275,7 @@ refresh === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(impor
 ] }),
 headingRef: heading,
 bodyRef: body,
+sourcePositionKey: selected,
 back: showingFile ? { onClick: backToFiles, ref: back } : void 0,
 returnFocusTo,
 onClose,
@@ -134225,7 +134511,7 @@ layoutChoice && review === void 0 ? compare : null
 view === "start" ? /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("section", { className: "discover-choices", "aria-label": "Choose how to start", children: [
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("h1", { children: review === void 0 ? layoutHeading : "Review existing imports" }),
 review === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("p", { className: "discover-finding", children: [
-plain ? "Highbay uses a Goa design to generate API code. Start with a change request, or plan the Goa design on its own." : /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)(import_jsx_runtime95.Fragment, { children: [
+plain ? "Highbay uses a Goa design to generate API code." : /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)(import_jsx_runtime95.Fragment, { children: [
 "Highbay groups each service\u2019s Goa design with its code.",
 example === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)(import_jsx_runtime95.Fragment, { children: [
 " In ",
@@ -134245,14 +134531,6 @@ review.findings.total === 1 ? "import" : "imports",
 " across service boundaries."
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("div", { className: "discover-goals", children: [
-/* @__PURE__ */ (0, import_jsx_runtime95.jsxs)(Button, { ref: featureButton, variant: "secondary", onClick: () => show("feature"), children: [
-/* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("strong", { children: [
-featureLabel,
-" ",
-/* @__PURE__ */ (0, import_jsx_runtime95.jsx)(Icon, { name: "arrow" })
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime95.jsx)("span", { children: featureDetail })
-] }),
 canOfferMigration ? /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)(Button, { ref: migrationButton, variant: "secondary", onClick: () => show("migration"), children: [
 /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("strong", { children: [
 migrationLabel,
@@ -134260,7 +134538,15 @@ migrationLabel,
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(Icon, { name: "arrow" })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("span", { children: migrationDetail })
-] }) : null
+] }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime95.jsxs)(Button, { ref: featureButton, variant: "secondary", onClick: () => show("feature"), children: [
+/* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("strong", { children: [
+featureLabel,
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime95.jsx)(Icon, { name: "arrow" })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime95.jsx)("span", { children: featureDetail })
+] })
 ] })
 ] }) : view === "feature" ? renderComposer(review?.baseline.op_id) : /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("section", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("h1", { tabIndex: -1, children: review === void 0 ? migrationLabel : "Plan service import fixes" }),
@@ -134341,7 +134627,7 @@ projectName,
 "/",
 outside.example_dir === "." ? "" : "\n\u2514\u2500\u2500 ".concat(outside.example_dir, "/")
 ] }) }),
-/* @__PURE__ */ (0, import_jsx_runtime95.jsx)("p", { children: "Include the layout move with a feature, or migrate first so layout moves stay separate from behavior changes." })
+/* @__PURE__ */ (0, import_jsx_runtime95.jsx)("p", { children: "Migrate first so layout moves stay separate from behavior changes, or include the layout move with a feature." })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("section", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("h3", { children: "Highbay layout (Golden Path)" }),
@@ -134745,6 +135031,7 @@ changeFor: adoption.checkChangeFor,
 // running dependency check, its Stop and that Stop's refusal.
 onStop: migrationPresentsCheck ? void 0 : (check2) => void adoption.stopCheck(check2),
 onRestart: (check2) => void adoption.restartCheck(check2),
+onRetryCleanup: (opID) => void adoption.retryBaselineCleanup(opID),
 takeRestartFocus: adoption.takeRestartFocus
 },
 canStartRepair: canStartTestRepair(workspaceAdoption, testRepair),
@@ -135286,6 +135573,8 @@ addWaiting
 build
 );
 }
+
+var import_react84 = __toESM(require_react());
 
 var import_react77 = __toESM(require_react());
 
@@ -137594,7 +137883,8 @@ designNotices,
 historical,
 exportAgreed,
 onResolveLanding,
-reviewOpen
+reviewOpen,
+activeTabRef
 }) {
 let saved = historical ? !0 : subject?.saved, resolved = position ?? firstContentDesignPosition(snapshot), address = (design) => subject === void 0 ? { kind: "project-design", design } : { kind: "change", id: subject.changeID, proposal: { revision: subject.revision, saved, design } };
 (0, import_react77.useEffect)(() => {
@@ -137628,6 +137918,7 @@ DesignStudioHeader,
 {
 title: subject.title,
 activeTab: resolved.kind,
+activeTabRef,
 showChanges: hasDesignComparison(snapshot),
 overviewAddress,
 designAddress: address,
@@ -139477,14 +139768,24 @@ onDraftNote,
 onCancelNote,
 onSendNote
 }) {
-let [declining, setDeclining] = (0, import_react83.useState)(!1), [detail, setDetail] = (0, import_react83.useState)(), reviewOpener = (0, import_react83.useRef)(null), toggleDetail = (kind) => {
-reviewOpen && onToggleReview(), setDetail((current) => current === kind ? void 0 : kind);
+let [declining, setDeclining] = (0, import_react83.useState)(!1), [openDetail, setDetail] = (0, import_react83.useState)(), detail = openDetail?.kind, reviewOpener = (0, import_react83.useRef)(null), showDetail = (kind, opener) => {
+reviewOpen && onToggleReview(), setDetail({ kind, opener });
+}, toggleDetail = (kind, opener) => {
+detail === kind ? setDetail(void 0) : showDetail(kind, opener);
 }, toggleReview = (event) => {
 reviewOpen || (reviewOpener.current = event.currentTarget, setDetail(void 0)), onToggleReview();
 }, [inlineDrafts, setInlineDrafts] = (0, import_react83.useState)({}), [answerEdit, setAnswerEdit] = (0, import_react83.useState)(), [preview, setPreview] = (0, import_react83.useState)(), previewTriggerRef = (0, import_react83.useRef)(null), answerField = (0, import_react83.useRef)(null), keepEditingOnNarrow = (0, import_react83.useCallback)((narrow2) => {
 let editor = answerField.current;
 narrow2 && editor !== null && editor.ownerDocument.activeElement === editor && setPreview(void 0);
-}, []), narrow = useNarrowViewport(keepEditingOnNarrow), submittedRequest = /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "request", onClick: () => toggleDetail("request"), children: "Read your request" }), canAgree = snapshot.agreement?.state === "ready", canDecline = onDecline !== void 0, declineLabel = replacingBuild ? "Discard update" : "Decline proposal", changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision" ? snapshot.changes.filter((change) => change.kind === "doc") : [], findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement?.blockers.filter((item) => item.kind === "defect").map((item) => item.target_key)), repairs = findings.filter((item) => repairIDs.has(item.id)), reviewAction = findings.length === 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(LinkButton, { variant: "text", "aria-pressed": reviewOpen, onClick: toggleReview, children: [
+}, []), narrow = useNarrowViewport(keepEditingOnNarrow), submittedRequest = /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
+LinkButton,
+{
+variant: "text",
+"aria-pressed": detail === "request",
+onClick: (event) => toggleDetail("request", event.currentTarget),
+children: "Read your request"
+}
+), canAgree = snapshot.agreement?.state === "ready", canDecline = onDecline !== void 0, declineLabel = replacingBuild ? "Discard update" : "Decline proposal", changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision" ? snapshot.changes.filter((change) => change.kind === "doc") : [], findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement?.blockers.filter((item) => item.kind === "defect").map((item) => item.target_key)), repairs = findings.filter((item) => repairIDs.has(item.id)), reviewAction = findings.length === 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(LinkButton, { variant: "text", "aria-pressed": reviewOpen, onClick: toggleReview, children: [
 findings.length,
 " review ",
 findings.length === 1 ? "finding" : "findings"
@@ -139647,9 +139948,27 @@ onLeaveRemoval: decisionKey === void 0 ? void 0 : () => onNavigate(designAddress
 /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(Icon, { name: "arrow" })
 ] });
 (earlier.length > 0 || answered.some((item) => !receiptChoices.has(item.key))) && metadataItems.push(
-/* @__PURE__ */ (0, import_jsx_runtime113.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "answers", onClick: () => toggleDetail("answers"), children: earlier.length > 0 ? "Design decisions" : answered.length === 1 ? "1 answer" : "".concat(answered.length, " answers") }, "answers")
+/* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
+LinkButton,
+{
+variant: "text",
+"aria-pressed": detail === "answers",
+onClick: (event) => toggleDetail("answers", event.currentTarget),
+children: earlier.length > 0 ? "Design decisions" : answered.length === 1 ? "1 answer" : "".concat(answered.length, " answers")
+},
+"answers"
+)
 ), assumptions.length > 0 && metadataItems.push(
-/* @__PURE__ */ (0, import_jsx_runtime113.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "assumptions", onClick: () => toggleDetail("assumptions"), children: assumptions.length === 1 ? "1 assumption" : "".concat(assumptions.length, " assumptions") }, "assumptions")
+/* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
+LinkButton,
+{
+variant: "text",
+"aria-pressed": detail === "assumptions",
+onClick: (event) => toggleDetail("assumptions", event.currentTarget),
+children: assumptions.length === 1 ? "1 assumption" : "".concat(assumptions.length, " assumptions")
+},
+"assumptions"
+)
 ), privateSources != null && metadataItems.push(/* @__PURE__ */ (0, import_jsx_runtime113.jsx)(import_react83.default.Fragment, { children: privateSources }, "sources"));
 let declineDialog = /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
 ModalDialog,
@@ -139673,8 +139992,6 @@ children: /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { children: "Conti
 }
 ), detailPane = (returnTo) => {
 let closeDetail = () => setDetail(void 0);
-if (detail === "request" && !reviewOpen)
-return /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(DetailPane, { place: "rail", title: "Your request", returnTo, onClose: closeDetail, children: original });
 if (reviewOpen)
 return /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
 DetailPane,
@@ -139691,13 +140008,29 @@ onToggleReview(), onDecision(key);
 },
 "review"
 );
-if (detail === "answers")
+if (openDetail === void 0) return null;
+let { kind, opener } = openDetail;
+if (kind === "request")
+return /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
+DetailPane,
+{
+place: "rail",
+title: "Your request",
+returnTo,
+returnFocusTo: opener,
+onClose: closeDetail,
+children: original
+},
+kind
+);
+if (kind === "answers")
 return /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(
 DetailPane,
 {
 place: "rail",
 title: earlier.length > 0 ? "Design decisions" : "Your answers",
 returnTo,
+returnFocusTo: opener,
 onClose: closeDetail,
 children: [
 answered.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { className: "dp-lead", children: "Changing an answer updates the proposal." }),
@@ -139736,10 +140069,19 @@ closeDetail(), onNavigate(target);
 } })
 ] }, item.key))
 ]
-}
+},
+kind
 );
-if (detail === "assumptions")
-return /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(DetailPane, { place: "rail", title: "What the Architect assumed", returnTo, onClose: closeDetail, children: [
+if (kind === "assumptions")
+return /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(
+DetailPane,
+{
+place: "rail",
+title: "What the Architect assumed",
+returnTo,
+returnFocusTo: opener,
+onClose: closeDetail,
+children: [
 /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)("p", { className: "dp-lead", children: [
 assumptions.length === 1 ? "One detail" : "".concat(assumptions.length, " details"),
 " your request leaves to common sense. Each is written as what will happen. Change any of them by saying what should happen instead."
@@ -139769,10 +140111,21 @@ children: [
 renderCorrectionBox(row.target)
 ] }, JSON.stringify(row.target));
 })
-] });
-if (detail === "checks") {
+]
+},
+kind
+);
+if (kind === "checks") {
 let checks = designCheckLines(designChecks, snapshot);
-return /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(DetailPane, { place: "rail", title: "Design checks", returnTo, onClose: closeDetail, children: designChecks.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { className: "dp-lead", children: "The design checks have passed." }) : /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(import_jsx_runtime113.Fragment, { children: [
+return /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
+DetailPane,
+{
+place: "rail",
+title: "Design checks",
+returnTo,
+returnFocusTo: opener,
+onClose: closeDetail,
+children: designChecks.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { className: "dp-lead", children: "The design checks have passed." }) : /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(import_jsx_runtime113.Fragment, { children: [
 checks.lead === null ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { className: "dp-lead", children: checks.lead }),
 checks.lines.map((row, index2) => /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("article", { className: "dp-entry", children: /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)("p", { children: [
 row.fact,
@@ -139788,7 +140141,10 @@ onNavigate
 }
 )
 ] }) }, "".concat(index2, "-").concat(row.fact)))
-] }) });
+] })
+},
+kind
+);
 }
 return null;
 }, statusNotices = /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(import_jsx_runtime113.Fragment, { children: [
@@ -139872,7 +140228,7 @@ ProposalAgreement,
 {
 ...agreement,
 prominent: !0,
-blocker: missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." } : designChecks.length === 0 ? evaluationRunning ? { message: checksLabel } : agreement.blocker : { message: checksLabel, onOpenChecks: () => setDetail("checks") },
+blocker: missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." } : designChecks.length === 0 ? evaluationRunning ? { message: checksLabel } : agreement.blocker : { message: checksLabel, onOpenChecks: (event) => showDetail("checks", event.currentTarget) },
 reassurance: agreementReassurance,
 walkAction: readyToWalk ? /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
 ProposalWalkLink,
@@ -140044,7 +140400,7 @@ exportAgreed,
 onQuestion,
 subject
 }) {
-let openReviewDecision = (key) => {
+let activeTab = (0, import_react84.useRef)(null), openReviewDecision = (key) => {
 onToggleReview(), key !== void 0 && onNavigate({
 kind: "change",
 id: subject.changeID,
@@ -140068,7 +140424,8 @@ notice,
 historical,
 exportAgreed,
 onQuestion,
-subject
+subject,
+activeTabRef: activeTab
 }
 ),
 reviewOpen && position.kind === "architecture" ? /* @__PURE__ */ (0, import_jsx_runtime114.jsx)(
@@ -140078,6 +140435,7 @@ place: "overlay",
 title: "Independent review",
 returnTo: "the design",
 sub: snapshot.skeptic_findings.length > 0 ? "Reviewed by the Skeptic" : void 0,
+returnFocusTo: activeTab,
 onClose: onToggleReview,
 children: /* @__PURE__ */ (0, import_jsx_runtime114.jsx)(ReviewRecordContent, { snapshot, onOpenLinkedQuestion: openReviewDecision })
 }
@@ -140085,13 +140443,13 @@ children: /* @__PURE__ */ (0, import_jsx_runtime114.jsx)(ReviewRecordContent, { 
 ] });
 }
 
-var import_react88 = __toESM(require_react());
+var import_react89 = __toESM(require_react());
 
-var import_react84 = __toESM(require_react());
+var import_react85 = __toESM(require_react());
 var import_jsx_runtime115 = __toESM(require_jsx_runtime());
 function useMergeReview(request, offer, offline) {
-let runID = offer?.runID, key = JSON.stringify([runID, offer?.branch, offer?.head]), [attempt, setAttempt] = (0, import_react84.useState)(0), [preparation, setPreparation] = (0, import_react84.useState)(), current = preparation?.key === key ? preparation : void 0;
-return (0, import_react84.useEffect)(() => {
+let runID = offer?.runID, key = JSON.stringify([runID, offer?.branch, offer?.head]), [attempt, setAttempt] = (0, import_react85.useState)(0), [preparation, setPreparation] = (0, import_react85.useState)(), current = preparation?.key === key ? preparation : void 0;
+return (0, import_react85.useEffect)(() => {
 if (runID === void 0 || offline) return;
 let controller = new AbortController();
 return setPreparation({ key, state: "loading" }), request("prepare_merge_review", { run_id: runID }, controller.signal).then((response) => {
@@ -140126,11 +140484,11 @@ onRefresh,
 onStale,
 opener
 }) {
-let reviewID = review?.id, [listing, setListing] = (0, import_react84.useState)(), [queryDraft, setQueryDraft] = (0, import_react84.useState)(""), current = listing?.reviewID === reviewID ? listing : void 0, page = current?.page, previousOffset = page?.result.previous_offset, nextOffset = page?.result.next_offset, [selection, setSelection] = (0, import_react84.useState)(), selected = selection !== void 0 && selection.reviewID === reviewID ? selection.file : void 0, [detail, setDetail] = (0, import_react84.useState)(), [busy, setBusy] = (0, import_react84.useState)(!1), [failure2, setFailure] = (0, import_react84.useState)(), [fileAttempt, setFileAttempt] = (0, import_react84.useState)(0), listReading = (0, import_react84.useRef)(null), body = (0, import_react84.useRef)(null), back = (0, import_react84.useRef)(null), search = (0, import_react84.useRef)(null), listHeading = (0, import_react84.useRef)(null), fileHeading = (0, import_react84.useRef)(null), preparationStatus = (0, import_react84.useRef)(null), fileOpener = (0, import_react84.useRef)(null), keepPaneFocus = (0, import_react84.useRef)(!1), listPosition = (0, import_react84.useRef)(0), stale = (0, import_react84.useRef)(onStale);
+let reviewID = review?.id, [listing, setListing] = (0, import_react85.useState)(), [queryDraft, setQueryDraft] = (0, import_react85.useState)(""), current = listing?.reviewID === reviewID ? listing : void 0, page = current?.page, previousOffset = page?.result.previous_offset, nextOffset = page?.result.next_offset, [selection, setSelection] = (0, import_react85.useState)(), selected = selection !== void 0 && selection.reviewID === reviewID ? selection.file : void 0, [detail, setDetail] = (0, import_react85.useState)(), [busy, setBusy] = (0, import_react85.useState)(!1), [failure2, setFailure] = (0, import_react85.useState)(), [fileAttempt, setFileAttempt] = (0, import_react85.useState)(0), listReading = (0, import_react85.useRef)(null), body = (0, import_react85.useRef)(null), back = (0, import_react85.useRef)(null), search = (0, import_react85.useRef)(null), listHeading = (0, import_react85.useRef)(null), fileHeading = (0, import_react85.useRef)(null), preparationStatus = (0, import_react85.useRef)(null), fileOpener = (0, import_react85.useRef)(null), keepPaneFocus = (0, import_react85.useRef)(!1), listPosition = (0, import_react85.useRef)(0), stale = (0, import_react85.useRef)(onStale);
 stale.current = onStale;
-let invalidateReview = (0, import_react84.useCallback)(() => {
+let invalidateReview = (0, import_react85.useCallback)(() => {
 keepPaneFocus.current = body.current?.contains(document.activeElement) === !0, stale.current();
-}, []), readPage2 = (0, import_react84.useCallback)(async (query, offset4, previous) => {
+}, []), readPage2 = (0, import_react85.useCallback)(async (query, offset4, previous) => {
 if (reviewID === void 0) return;
 listReading.current?.abort();
 let controller = new AbortController();
@@ -140155,13 +140513,13 @@ return;
 }
 setListing({ ...reading, loading: !1, page: { query, offset: offset4, total, result: response.result } }), body.current !== null && (body.current.scrollTop = 0);
 }, [invalidateReview, request, reviewID, runID]);
-(0, import_react84.useEffect)(() => (setQueryDraft(""), setSelection(void 0), setBusy(!1), setFailure(void 0), reviewID !== void 0 && readPage2("", 0), () => listReading.current?.abort()), [readPage2, reviewID]), (0, import_react84.useEffect)(() => {
+(0, import_react85.useEffect)(() => (setQueryDraft(""), setSelection(void 0), setBusy(!1), setFailure(void 0), reviewID !== void 0 && readPage2("", 0), () => listReading.current?.abort()), [readPage2, reviewID]), (0, import_react85.useEffect)(() => {
 if (setDetail(void 0), reviewID === void 0 || selected === void 0) return;
 let controller = new AbortController();
 return setBusy(!0), setFailure(void 0), request("get_merge_review_file", { run_id: runID, review_id: reviewID, file: selected.file }, controller.signal).then((response) => {
 controller.signal.aborted || (setBusy(!1), response.ok ? setDetail(response.result) : response.body?.name === "stale_merge_review" ? invalidateReview() : setFailure(response.message));
 }), () => controller.abort();
-}, [fileAttempt, invalidateReview, request, reviewID, runID, selected]), (0, import_react84.useLayoutEffect)(() => {
+}, [fileAttempt, invalidateReview, request, reviewID, runID, selected]), (0, import_react85.useLayoutEffect)(() => {
 if (selected !== void 0)
 back.current?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = 0);
 else if (fileOpener.current !== null) {
@@ -140169,7 +140527,7 @@ let sameList = fileOpener.current.isConnected, restore = sameList ? fileOpener.c
 if (restore === null) return;
 (sameList || document.activeElement === document.body) && restore.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = sameList ? listPosition.current : 0), fileOpener.current = null;
 }
-}, [reviewID, selected]), (0, import_react84.useLayoutEffect)(() => {
+}, [reviewID, selected]), (0, import_react85.useLayoutEffect)(() => {
 if (!keepPaneFocus.current) return;
 let active = document.activeElement, status = preparationStatus.current;
 if (active !== document.body && active !== status) {
@@ -140192,6 +140550,7 @@ returnTo: selected === void 0 ? "Validate" : "files",
 onClose,
 returnFocusTo: opener,
 bodyRef: body,
+sourcePositionKey: selected?.file,
 sub: review === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime115.jsxs)(import_jsx_runtime115.Fragment, { children: [
 earlier ? "Merge the last verified result into " : "Merge into ",
 /* @__PURE__ */ (0, import_jsx_runtime115.jsx)("code", { children: review.destination.branch }),
@@ -140282,7 +140641,7 @@ detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime115.jsx)(FileRe
 );
 }
 
-var import_react85 = __toESM(require_react());
+var import_react86 = __toESM(require_react());
 
 function verificationHeading(run) {
 if (run.state.type === "running") return "Verification is running";
@@ -140499,7 +140858,7 @@ onAsk,
 onStop,
 onConfigure
 }) {
-let askAudienceID = import_react85.default.useId(), startAudienceID = import_react85.default.useId(), serviceKey = draft.serviceKey || selection.service_key || "", words = draft.words, modelDraft = draft.modelDraft, setServiceKey = (next) => onChangeDraft({ serviceKey: next }), setWords = (next) => onChangeDraft({ words: next }), setModelDraft = (next) => onChangeDraft({ modelDraft: next }), observed = live?.live_target, running = observed?.state === "running" && observed.candidate_commit === selection.candidate_commit ? observed : void 0, services = running?.services ?? [], availableServiceKeys = services.length > 0 ? services.map((item) => item.service_key) : [...builderServices], requestedSubject = availableServiceKeys.includes(serviceKey) ? serviceKey : availableServiceKeys.length > 1 && builderServices.length > 1 ? availableServiceKeys[0] : void 0, missingAssignedBuilder = builderServices.length > 1 && (requestedSubject === void 0 || !builderServices.includes(requestedSubject)), canAskBuilder = !missingAssignedBuilder, preparing = observed?.state === "starting" && observed.candidate_commit === selection.candidate_commit, askingStart = observed !== void 0 && running === void 0 && observed.state !== "not_confirmed_stopped" && !preparing;
+let askAudienceID = import_react86.default.useId(), startAudienceID = import_react86.default.useId(), serviceKey = draft.serviceKey || selection.service_key || "", words = draft.words, modelDraft = draft.modelDraft, setServiceKey = (next) => onChangeDraft({ serviceKey: next }), setWords = (next) => onChangeDraft({ words: next }), setModelDraft = (next) => onChangeDraft({ modelDraft: next }), observed = live?.live_target, running = observed?.state === "running" && observed.candidate_commit === selection.candidate_commit ? observed : void 0, services = running?.services ?? [], availableServiceKeys = services.length > 0 ? services.map((item) => item.service_key) : [...builderServices], requestedSubject = availableServiceKeys.includes(serviceKey) ? serviceKey : availableServiceKeys.length > 1 && builderServices.length > 1 ? availableServiceKeys[0] : void 0, missingAssignedBuilder = builderServices.length > 1 && (requestedSubject === void 0 || !builderServices.includes(requestedSubject)), canAskBuilder = !missingAssignedBuilder, preparing = observed?.state === "starting" && observed.candidate_commit === selection.candidate_commit, askingStart = observed !== void 0 && running === void 0 && observed.state !== "not_confirmed_stopped" && !preparing;
 return /* @__PURE__ */ (0, import_jsx_runtime116.jsx)("section", { id: "live-trial-panel", className: "trial-panel surface-card", "aria-label": "Try it live", children: /* @__PURE__ */ (0, import_jsx_runtime116.jsxs)("div", { className: "trial-content", children: [
 error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime116.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
 notice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime116.jsx)("p", { role: "status", children: notice }),
@@ -140521,7 +140880,7 @@ running.environment === void 0 ? "" : " (".concat(formatVerificationEnvironment(
 running.environment === void 0 ? "" : " (".concat(formatVerificationEnvironment(running.environment), ")"),
 "."
 ] }),
-services.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime116.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime116.jsx)("code", { children: running.url }) }) : /* @__PURE__ */ (0, import_jsx_runtime116.jsx)("dl", { className: "trial-services", children: services.map((item) => /* @__PURE__ */ (0, import_jsx_runtime116.jsxs)(import_react85.default.Fragment, { children: [
+services.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime116.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime116.jsx)("code", { children: running.url }) }) : /* @__PURE__ */ (0, import_jsx_runtime116.jsx)("dl", { className: "trial-services", children: services.map((item) => /* @__PURE__ */ (0, import_jsx_runtime116.jsxs)(import_react86.default.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime116.jsx)("dt", { children: item.service_key }),
 /* @__PURE__ */ (0, import_jsx_runtime116.jsxs)("dd", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime116.jsx)("code", { children: item.url }),
@@ -140721,12 +141080,12 @@ onChange: (event) => setDraft({ ...choice, model: event.target.value })
 ] });
 }
 
-var import_react87 = __toESM(require_react());
+var import_react88 = __toESM(require_react());
 
-var import_react86 = __toESM(require_react());
+var import_react87 = __toESM(require_react());
 var import_jsx_runtime117 = __toESM(require_jsx_runtime());
 function EvidenceReply({ storageKey, onRemove, checkLine }) {
-let [draft, setDraft] = (0, import_react86.useState)(), [busy, setBusy] = (0, import_react86.useState)(!1), [error62, setError] = (0, import_react86.useState)(), trigger = (0, import_react86.useRef)(null), focusOnOpen = (0, import_react86.useRef)(!1);
+let [draft, setDraft] = (0, import_react87.useState)(), [busy, setBusy] = (0, import_react87.useState)(!1), [error62, setError] = (0, import_react87.useState)(), trigger = (0, import_react87.useRef)(null), focusOnOpen = (0, import_react87.useRef)(!1);
 function removeFromEvidence(returnFocus) {
 returnFocus && checkLine()?.focus({ preventScroll: !0 }), onRemove();
 }
@@ -140776,8 +141135,8 @@ onCheckAgain,
 pending,
 error: error62
 }) {
-let verdictBase = { kind: "verdict", id: address.id, runID: address.runID }, matchesPageHeader = originRunID !== void 0 && originRunID === result.run_id, [replyLookup, setReplyLookup] = (0, import_react87.useState)();
-(0, import_react87.useEffect)(() => {
+let verdictBase = { kind: "verdict", id: address.id, runID: address.runID }, matchesPageHeader = originRunID !== void 0 && originRunID === result.run_id, [replyLookup, setReplyLookup] = (0, import_react88.useState)();
+(0, import_react88.useEffect)(() => {
 if (scope === void 0) return;
 let active = !0, runs = /* @__PURE__ */ new Set([result.run_id, ...history.runs.map((run) => run.run_id)]);
 return readVerificationReplyDraftKeys(scope, runs).then((keysByRun) => {
@@ -140869,8 +141228,8 @@ forget: forgetReply
 ] });
 }
 function VerificationGroups({ result, onNavigate, preview: layout, selectedCheck, savedReplies }) {
-let selectedLine = (0, import_react87.useRef)(null);
-(0, import_react87.useEffect)(() => {
+let selectedLine = (0, import_react88.useRef)(null);
+(0, import_react88.useEffect)(() => {
 let line = selectedLine.current;
 line?.focus({ preventScroll: !0 }), line?.scrollIntoView({ block: "center", behavior: "instant" });
 }, [result.run_id, selectedCheck?.scenario_id, selectedCheck?.check_index]);
@@ -140892,7 +141251,7 @@ return renderPreviewSection(
 let showStoryOnGroup = new Set(groups.map(({ group }) => group.story).filter((story) => story !== void 0 && story !== "")).size > 1;
 function renderCheck(scenario, check2, detail) {
 let selected = !preview && selectedCheck?.scenario_id === scenario.id && selectedCheck.check_index === check2.index, key = preview || savedReplies === void 0 ? void 0 : verificationReplyDraftKey(savedReplies.scope, result.run_id, { scenario_id: scenario.id, check_index: check2.index }), hasDraft = key !== void 0 && savedReplies?.keys.has(key) === !0, diagnostic = null;
-return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(import_react87.default.Fragment, { children: [
+return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(import_react88.default.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(
 "p",
 {
@@ -140987,8 +141346,8 @@ foldedLines.map((line) => /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { 
 }) }));
 }
 function CopyTechnicalDetails({ result }) {
-let { binary_digests: digests } = result.review, completed = result.state.type === "completed" ? result.state.value : void 0, [copyState, setCopyState] = (0, import_react87.useState)(), latestCopy = (0, import_react87.useRef)(0);
-(0, import_react87.useEffect)(() => {
+let { binary_digests: digests } = result.review, completed = result.state.type === "completed" ? result.state.value : void 0, [copyState, setCopyState] = (0, import_react88.useState)(), latestCopy = (0, import_react88.useRef)(0);
+(0, import_react88.useEffect)(() => {
 if (copyState?.kind !== "copied") return;
 let timer = setTimeout(() => setCopyState(void 0), 2e3);
 return () => clearTimeout(timer);
@@ -141101,7 +141460,7 @@ offline,
 pending,
 error: error62
 }) {
-let [confirmPrevious, setConfirmPrevious] = (0, import_react88.useState)(), [reviewPane, setReviewPane] = (0, import_react88.useState)(), destination = (0, import_react88.useRef)(null), reviewAction = (0, import_react88.useRef)(null), reviewRunID = onMerge !== void 0 ? result.run_id : previous?.runID, offer = merged !== void 0 || reviewRunID === void 0 || branch === void 0 || branchCommit === void 0 ? void 0 : { runID: reviewRunID, branch, head: branchCommit }, preparation = useMergeReview(request, offer, offline), reviewOpener = !preparation.recorded && reviewPane?.runID === offer?.runID ? reviewPane?.opener : void 0, review = preparation.review, preparingDestination = preparation.loading && reviewOpener === void 0, destinationStatus = offline ? "Reconnect to check the merge destination." : preparation.message ?? "The merge destination is unavailable.", previousReview = confirmPrevious?.runID === offer?.runID ? confirmPrevious : void 0;
+let [confirmPrevious, setConfirmPrevious] = (0, import_react89.useState)(), [reviewPane, setReviewPane] = (0, import_react89.useState)(), destination = (0, import_react89.useRef)(null), reviewAction = (0, import_react89.useRef)(null), reviewRunID = onMerge !== void 0 ? result.run_id : previous?.runID, offer = merged !== void 0 || reviewRunID === void 0 || branch === void 0 || branchCommit === void 0 ? void 0 : { runID: reviewRunID, branch, head: branchCommit }, preparation = useMergeReview(request, offer, offline), reviewOpener = !preparation.recorded && reviewPane?.runID === offer?.runID ? reviewPane?.opener : void 0, review = preparation.review, preparingDestination = preparation.loading && reviewOpener === void 0, destinationStatus = offline ? "Reconnect to check the merge destination." : preparation.message ?? "The merge destination is unavailable.", previousReview = confirmPrevious?.runID === offer?.runID ? confirmPrevious : void 0;
 function closeReview() {
 setReviewPane(void 0), preparation.loading && window.requestAnimationFrame(() => {
 document.activeElement === document.body && (reviewAction.current ?? destination.current)?.focus({ preventScroll: !0 });
@@ -141529,10 +141888,10 @@ review === void 0 ? "Review the new destination before merging." : /* @__PURE__ 
 );
 }
 
-var import_react89 = __toESM(require_react());
+var import_react90 = __toESM(require_react());
 var import_jsx_runtime120 = __toESM(require_jsx_runtime());
 function WalkView({ changeID, revision, saved, earlier, overviewAddress, position, flows, snapshot, agreement, agreementDescribesFlow, note, disabled, exportAgreed, onNavigate, feedback }) {
-let designAddress = (design) => ({ kind: "change", id: changeID, proposal: { revision, saved, design } }), scope = { kind: "scope" }, walkAddress = (walk) => ({ kind: "change", id: changeID, proposal: { revision, saved, walk } }), [flowListOpen, setFlowListOpen] = (0, import_react89.useState)(!1), flowList = (0, import_react89.useRef)(null), qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => {
+let designAddress = (design) => ({ kind: "change", id: changeID, proposal: { revision, saved, design } }), scope = { kind: "scope" }, walkAddress = (walk) => ({ kind: "change", id: changeID, proposal: { revision, saved, walk } }), [flowListOpen, setFlowListOpen] = (0, import_react90.useState)(!1), flowList = (0, import_react90.useRef)(null), qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => {
 let qualifier = qualifiers.get(item);
 return qualifier === void 0 ? item.title : "".concat(item.title, " \xB7 ").concat(qualifier);
 }, flowIndex = position.kind === "flow" ? flows.findIndex((flow2) => flow2.key === position.flowKey) : -1, flow = flows[flowIndex], previousIndex = position.kind === "scope" ? flows.length - 1 : flowIndex - 1, boundary = snapshot.design_docs.markdown_files["docs/design/boundary/report.md"], index2 = snapshot.design_docs.markdown_files["docs/design/index.md"], nextFlow = flow === void 0 ? void 0 : flows[flowIndex + 1], prevFlow = previousIndex >= 0 ? flows[previousIndex] : void 0, directFlows = flows.length <= 4, goFromFlowList = (address) => {
@@ -141711,12 +142070,12 @@ secondary: indexReading
 );
 }
 function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, exportAgreed, agreementDescribesFlow, designAddress, onNavigate, onPosition, feedback }) {
-let original = position.stepKey === void 0 ? void 0 : designPathForStep(flow, snapshot.trace_ticks, position.stepKey, position.path), path = original?.path ?? designPath(flow, snapshot.trace_ticks, position.path), architecture = snapshot.services_views[0], sequenceAvailable = path?.viewKey !== void 0, sequence = sequenceAvailable && (position.diagram !== "system" || architecture === void 0), viewKey = sequence ? path?.viewKey : architecture?.view_key, diagramChoice = (0, import_react89.useRef)(null), originalStep = (0, import_react89.useRef)(null), setOriginalStep = (element) => {
+let original = position.stepKey === void 0 ? void 0 : designPathForStep(flow, snapshot.trace_ticks, position.stepKey, position.path), path = original?.path ?? designPath(flow, snapshot.trace_ticks, position.path), architecture = snapshot.services_views[0], sequenceAvailable = path?.viewKey !== void 0, sequence = sequenceAvailable && (position.diagram !== "system" || architecture === void 0), viewKey = sequence ? path?.viewKey : architecture?.view_key, diagramChoice = (0, import_react90.useRef)(null), originalStep = (0, import_react90.useRef)(null), setOriginalStep = (element) => {
 originalStep.current = element;
-}, restoreDiagramFocus = (0, import_react89.useRef)(!1);
-(0, import_react89.useEffect)(() => {
+}, restoreDiagramFocus = (0, import_react90.useRef)(!1);
+(0, import_react90.useEffect)(() => {
 originalStep.current?.focus();
-}, [flow.key, position.stepKey]), (0, import_react89.useEffect)(() => {
+}, [flow.key, position.stepKey]), (0, import_react90.useEffect)(() => {
 restoreDiagramFocus.current && (restoreDiagramFocus.current = !1, diagramChoice.current?.focus({ preventScroll: !0 }));
 }, [sequence]);
 let chooseDiagram = (diagram) => {
@@ -141892,7 +142251,7 @@ let names = dependencies.flatMap((key) => flow.steps.find((item) => item.key ===
 return "After " + new Intl.ListFormat("en", { type: "conjunction" }).format(names.map((name) => "\u201C".concat(name, "\u201D")));
 }
 
-var import_react90 = __toESM(require_react());
+var import_react91 = __toESM(require_react());
 var import_jsx_runtime121 = __toESM(require_jsx_runtime());
 function ProposalFeedback({
 branch,
@@ -141909,7 +142268,7 @@ onSend,
 onHistory,
 onOpenQuestion
 }) {
-let askButton = (0, import_react90.useRef)(null), requestButton = (0, import_react90.useRef)(null);
+let askButton = (0, import_react91.useRef)(null), requestButton = (0, import_react91.useRef)(null);
 if (!editable && editor === void 0 && threads.length === 0 && sentRequest === void 0) return null;
 function cancel() {
 let button = editor?.mode === "ask" ? askButton : requestButton;

@@ -2,9 +2,11 @@ package controlplane
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -222,10 +224,20 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 		Plan: verify.Plan{CandidateRepo: repo, CandidateModule: ".", Binaries: map[string]string{"api": "./services/api/cmd/api"},
 			SuiteRepo: repo, SuiteCommit: string(migrated), SuiteModule: ".", SuiteCommand: "./eval/cmd/check", ReportDir: reports},
 	}
-	cp := newControlPlane(t, Options{
-		WorkspaceDir: repo, Team: team, Verification: cfg,
-		CheckHelper: daemon.checkHelper(t), CheckTimeout: time.Minute,
-	})
+	startCheck := daemon.checkHelper(t)
+	var holdNext atomic.Bool
+	opts := Options{
+		WorkspaceDir: repo, CardsDir: t.TempDir(), Team: team, Verification: cfg,
+		CheckTimeout: time.Minute,
+		CheckHelper: func() *exec.Cmd {
+			cmd := startCheck()
+			if holdNext.Swap(false) {
+				cmd.Env = append(cmd.Env, checkHelperScratchFaultEnv+"="+checkScratchFaultReceiptRemoved)
+			}
+			return cmd
+		},
+	}
+	cp := newControlPlane(t, opts)
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	service := genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "cmd/old"})
 	feature := briefRecord{
@@ -347,6 +359,42 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	require.NoError(t, err)
 	adoptionTestGit(t, assignment.Folder, "rm", "--", "cmd/old/main.go")
 	adoptionTestGit(t, assignment.Folder, "commit", "-m", "Remove the retired command")
+	if checkClaimsShortScratch(t, cp.checkWorkDir) {
+		holdNext.Store(true)
+		checking, err := cp.CheckLegacyCleanup(worker)
+		require.NoError(t, err)
+		scratch := ownHeldCheckScratch(t, checking.Candidate.ModuleCheck.OpID)
+		cp.work.wait(checkWork)
+		require.DirExists(t, scratch)
+		readHeld := func() *genhighbay.LegacyCleanupCandidate {
+			t.Helper()
+			view, err := cp.GetWorkspace(user)
+			require.NoError(t, err)
+			held := view.Migration.Cleanup
+			require.NotNil(t, held)
+			assert.EqualValues(t, "working", held.State)
+			require.NotNil(t, held.Message)
+			assert.Contains(t, *held.Message, "could not verify removal")
+			_, available := held.Approval.AsAvailable()
+			assert.False(t, available)
+			assigned, err := cp.GetLegacyCleanupAssignment(worker)
+			require.NoError(t, err)
+			assert.Equal(t, held.Candidate, assigned.Candidate)
+			assert.Nil(t, assigned.Candidate.StoryRunID)
+			assert.Equal(t, "not_started", assigned.Candidate.StoryState)
+			check := assigned.Candidate.ModuleCheck
+			assert.Equal(t, checking.Candidate.ModuleCheck.OpID, check.OpID)
+			assert.Equal(t, "passed", check.State)
+			require.NotNil(t, check.Message)
+			assert.Contains(t, *check.Message, "Run a fresh check")
+			return held.Candidate
+		}
+		held := readHeld()
+		require.NoError(t, cp.Close())
+		cp = newControlPlane(t, opts)
+		cp.work.wait(checkWork)
+		assert.Equal(t, held, readHeld())
+	}
 	_, err = cp.CheckLegacyCleanup(worker)
 	require.NoError(t, err)
 	cp.work.wait(checkWork)

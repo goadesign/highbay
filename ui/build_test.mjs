@@ -1411,6 +1411,7 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
     isUnblockedNewWorkspace,
     isUnsupportedRepository,
     needsServiceChoice,
+    requestWaitsOnCheck,
     resolveServiceSelection,
   } = module.exports;
 
@@ -1490,6 +1491,17 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
   const retry = baselineSummary({ ...earlierFailure, next_action: "fix_tests" });
   assert.equal(retry.badgeLabel, "Tests failed");
   assert.equal(retry.detail, "Checked commit 1111111. Rerun the tests locally. Commit your fix to test it here.");
+  const held = {
+    ...ambiguousGo,
+    baseline: { ...earlierFailure.baseline, state: "cleanup_pending", verdict: "passed" },
+    next_action: "retry_check_cleanup",
+  };
+  assert.equal(canStartRepositoryBrief(held), true, "the server can save a request during cleanup");
+  assert.equal(requestWaitsOnCheck(held, commitA), true);
+  assert.equal(requestWaitsOnCheck(held, commitB), false);
+  assert.equal(baselineSummary(held).badgeVariant, "warning");
+  assert.match(baselineSummary(held).detail, /^Baseline tests passed on commit 1111111/);
+  assert.equal(baselineSummary({ ...held, repository: staleBaseline.repository }).badgeLabel, "Outdated");
   assert.equal(
     baselineSummary({
       ...ambiguousGo,
@@ -1568,11 +1580,14 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
     [staleBaseline, "Run baseline tests"],
     [nonGo, "Resolve repository blockers"],
     [{ ...staleBaseline, next_action: "prepare_dependency_update" }, "Update design dependencies"],
+    [held, "Waiting for cleanup"],
+    [{ ...held, baseline: { ...held.baseline, state: "cleanup_unverified" }, next_action: "rerun_baseline" }, "Needs fresh check"],
   ];
   for (const [setup, heading] of blockedSetup) {
     assert.equal(deliveryRowLabel(savedReader, setup), heading, `a read request waits for ${setup.next_action}`);
     assert.equal(deliveryRowLabel(unreadRequest, setup), heading, `a sent, unread request waits for ${setup.next_action}`);
     assert.equal(deliveryRowLabel(queuedRequest, setup), heading, `a queued request waits for ${setup.next_action}`);
+    assert.equal(deliveryRowLabel({ state: "brief_saved", action: "none" }, setup), heading);
   }
   assert.equal(deliveryRowLabel({ state: "reading", action: "none" }, failedCurrent), "Existing tests failed");
   assert.equal(deliveryRowLabel({ state: "brief_saved", action: "none" }, { ...failedCurrent, next_action: "resolve_findings" }), "Resolve repository blockers");
@@ -2267,6 +2282,65 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.match(passedBaselineHtml, />View check output</);
   assert.doesNotMatch(passedBaselineHtml, /adoption-baseline-copy/);
   assert.doesNotMatch(passedBaselineHtml, /with your file and network access/);
+
+  const { isWorkspaceOverview } = bundleComponent("src/types.ts");
+  const emptyOverview = {
+    version: "version", activity: [], designing: [], merged: [], has_current_design: false, waiting: [], unreadable: [],
+    ready_proposals: [], ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
+    waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], team: idleTeam,
+  };
+  for (const inFeatureBrief of [false, true]) {
+    for (const [state, verdict, badge, evidence, primary] of [
+      ["cleanup_pending", "passed", "Waiting for cleanup", "View check output", "Retry cleanup"],
+      ["cleanup_pending", "tests_failed", "Waiting for cleanup", "View test results", "Retry cleanup"],
+      ["cleanup_unverified", "setup_failed", "Needs fresh check", "View check details", "Run a fresh check"],
+    ]) {
+      const heldProps = {
+        ...runningSavedProps,
+        inFeatureBrief,
+        discoverOpening: !inFeatureBrief,
+        adoption: {
+          ...runningSavedProps.adoption,
+          baseline: { ...runningSavedProps.adoption.baseline, state, verdict, message: "private temporary path" },
+          next_action: state === "cleanup_pending" ? "retry_check_cleanup" : "rerun_baseline",
+        },
+        onOpenBaselineOutput: () => {},
+        checkControls: { onRetryCleanup: () => {}, changeFor: () => undefined, takeRestartFocus: () => false },
+      };
+      const heldMarkup = renderToStaticMarkup(React.createElement(AdoptionPanel, heldProps));
+      assert.match(heldMarkup, new RegExp(`>${badge}<`));
+      assert.match(heldMarkup, new RegExp(`>${evidence}<`));
+      assert.match(heldMarkup, new RegExp(`data-variant="primary"[^>]*>${primary}<`));
+      assert.match(heldMarkup, />Run a fresh check</);
+      assert.doesNotMatch(heldMarkup, />Passed<|>Running<|private temporary path|Prepare a fix/);
+      if (state === "cleanup_unverified") assert.doesNotMatch(heldMarkup, />Retry cleanup</);
+
+      const waitingAdoption = {
+        ...heldProps.adoption,
+        next_action: "wait_for_repository_check",
+        repository_check_wait: {
+          blocked_step: "rerun_baseline",
+          accepts_requests: true,
+          reason: {
+            type: "earlier_check",
+            value: { check: "dependencies", commit: commitB, module_path: "example.com/orders" },
+          },
+        },
+      };
+      const refreshed = JSON.parse(JSON.stringify({ ...emptyOverview, adoption: waitingAdoption }));
+      assert.equal(isWorkspaceOverview(refreshed), true, "the refreshed client accepts a blocked fresh baseline check");
+      const waitingMarkup = renderToStaticMarkup(React.createElement(AdoptionPanel, { ...heldProps, adoption: refreshed.adoption }));
+      assert.match(waitingMarkup, new RegExp(`>${badge}<`));
+      assert.match(waitingMarkup, new RegExp(`>${evidence}<`));
+      assert.match(waitingMarkup, /before you can run a fresh check/);
+      assert.doesNotMatch(waitingMarkup, />Run a fresh check<|>Prepare a fix<|private temporary path/);
+      if (state === "cleanup_pending") {
+        assert.match(waitingMarkup, /<button(?![^>]*disabled)[^>]*>Retry cleanup</);
+      } else {
+        assert.doesNotMatch(waitingMarkup, />Retry cleanup</);
+      }
+    }
+  }
 
   // WorkspaceStageBody hides the no-serving-entrypoint notice when the saved
   // request has a service and shows why its baseline is running.
@@ -3002,6 +3076,20 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   }));
   assert.ok(runningWorkingHtml.includes("Fixing tests"));
   assert.equal(runningWorkingHtml.includes("Resume repair"), false);
+
+  const heldRepair = {
+    ...runningWorkingRepair,
+    candidate: unchangedCandidate,
+    message: "Highbay could not verify removal of this check's temporary files. The repair worker needs to run a fresh check before you can approve.",
+  };
+  const heldRepairHtml = renderRepair(heldRepair);
+  assert.match(heldRepairHtml, /Fixing tests/);
+  assert.match(heldRepairHtml, /The repair worker needs to run a fresh check before you can approve/);
+  assert.match(heldRepairHtml, /View fix test output/);
+  assert.doesNotMatch(heldRepairHtml, /Resume repair|Approve and merge fix/);
+  const stoppedHeldRepairHtml = renderRepair({ ...heldRepair, worker_action: "resume" });
+  assert.match(stoppedHeldRepairHtml, /Worker stopped/);
+  assert.match(stoppedHeldRepairHtml, /Resume repair/);
 
   const setupFailedRetryHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
     repair: { ...endedWorkingRepair, state: "setup_failed", worker_action: "retry" },
@@ -5629,7 +5717,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const recoveredHome = homeWith({
     ...blockedHomeAdoption, repository: { ...blockedHomeAdoption.repository, findings: [] }, next_action: "run_baseline",
   });
-  assert.match(recoveredHome, /Request a change[\s\S]*Plan a Goa design/);
+  assert.match(recoveredHome, /Plan a Goa design[\s\S]*Request a change/);
   assert.doesNotMatch(recoveredHome, /Start designing|layout move|Review file moves/);
 
   // ProjectHome suppresses the no_serving_entrypoint prompt once the held migration
@@ -6169,7 +6257,7 @@ test("a check Highbay lost track of names its start time and confirms only the c
   }
 });
 
-test("Stop and Restart act only on the check the page still offers them for", async () => {
+test("Stop, Restart and Retry cleanup act only on the check the page still offers them for", async () => {
   const built = buildSync({
     entryPoints: [path.join(dirname, "src/workspace-adoption-controller.ts")], bundle: true, format: "cjs", platform: "node",
     write: false,
@@ -6182,6 +6270,16 @@ test("Stop and Restart act only on the check the page still offers them for", as
   const running = (op) => ({ next_action: "checking_design_dependencies", dependency_check: { op_id: op, state: "running" } });
   const stopped = (op) => ({ next_action: "restart_check", dependency_check: { op_id: op, state: "stopped" } });
   const stoppedTests = (op) => ({ next_action: "restart_check", baseline: { op_id: op, failure_reason: "stopped" } });
+  const cleanup = (op, state = "cleanup_pending") => ({
+    next_action: state === "cleanup_pending" ? "retry_check_cleanup" : "rerun_baseline",
+    baseline: { op_id: op, state, verdict: "passed" },
+  });
+  const waitingCleanup = {
+    ...cleanup(opID),
+    next_action: "wait_for_repository_check",
+    repository_check_wait: { blocked_step: "rerun_baseline" },
+  };
+  const cleanupRefusal = serverReply(422, "unprocessable", "Some temporary files couldn’t be removed.");
   const conflict = serverReply(409, "conflict", "This check is no longer running.");
   const changed = "This check changed. Discover shows its current state.";
   const unflushedStop = serverReply(500, "fault", "Highbay is stopping the dependency check. A disk error means a " +
@@ -6191,7 +6289,7 @@ test("Stop and Restart act only on the check the page still offers them for", as
   // Each reply has one meaning: accepted, refused for the check still shown,
   // a check another tab or the check itself changed first, or the server's
   // own answer about this action once the page no longer offers it.
-  for (const { name, step, check, op, reply, after, error, announced, notice = null, afterFailedRead } of [
+  for (const { name, step, check, op, reply, before, after, error, announced, notice = null, afterFailedRead } of [
     { name: "stop accepted", step: "stop", check: "dependencies", op: "stop_repository_check", reply: { ok: true },
       after: { next_action: "checking_design_dependencies", dependency_check: { op_id: opID, state: "stopping" } },
       error: null, announced: "Stopping the dependency check." },
@@ -6228,10 +6326,25 @@ test("Stop and Restart act only on the check the page still offers them for", as
     { name: "Restart warning moves after a failed read", step: "restart", check: "baseline",
       op: "retry_repository_check", reply: unflushedRestart, after: { next_action: "run_baseline" },
       error: unflushedRestart.message, afterFailedRead: unflushedRestart.message },
+    { name: "cleanup settles the saved result", step: "retry_cleanup", check: "baseline", op: "retry_check_cleanup",
+      reply: { ok: true, result: { op_id: opID, state: "passed" } },
+      after: { next_action: "send_request", baseline: { op_id: opID, state: "passed" } }, error: null,
+      announced: "Highbay removed the temporary files and can now use the check result." },
+    { name: "cleanup needs fresh evidence", step: "retry_cleanup", check: "baseline", op: "retry_check_cleanup",
+      reply: { ok: true, result: cleanup(opID, "cleanup_unverified").baseline },
+      after: cleanup(opID, "cleanup_unverified"), error: null,
+      announced: "Highbay couldn’t verify cleanup. Run a fresh check." },
+    { name: "cleanup refusal stays with its check", step: "retry_cleanup", check: "baseline", op: "retry_check_cleanup",
+      reply: cleanupRefusal, after: cleanup(opID), error: cleanupRefusal.message },
+    { name: "cleanup remains available while a fresh check waits", step: "retry_cleanup", check: "baseline", op: "retry_check_cleanup",
+      reply: cleanupRefusal, before: waitingCleanup, after: waitingCleanup, error: cleanupRefusal.message },
+    { name: "cleanup after another tab moved to a new check", step: "retry_cleanup", check: "baseline", op: "retry_check_cleanup",
+      reply: conflict, after: cleanup(newer), error: null, announced: changed },
   ]) {
     const calls = [];
     const statuses = [];
-    let shown = step === "stop" ? running(opID) : check === "baseline" ? stoppedTests(opID) : stopped(opID);
+    let shown = before ?? (step === "retry_cleanup" ? cleanup(opID)
+      : step === "stop" ? running(opID) : check === "baseline" ? stoppedTests(opID) : stopped(opID));
     const controller = createAdoptionController({
       closeReference: () => {},
       getCheckedReviews: () => ({ repair: undefined, cleanup: undefined }),
@@ -6246,11 +6359,17 @@ test("Stop and Restart act only on the check the page still offers them for", as
       canAct: () => true,
       announceStatus: (text) => statuses.push(text),
     });
-    const acting = step === "stop" ? controller.stopCheck({ opID, check }) : controller.restartCheck({ opID, check });
+    if (step === "retry_cleanup") await controller.retryBaselineCleanup(newer);
+    const acting = step === "retry_cleanup" ? controller.retryBaselineCleanup(opID)
+      : step === "stop" ? controller.stopCheck({ opID, check }) : controller.restartCheck({ opID, check });
     assert.equal(controller.checkChangeFor(opID)?.pending, step, name);
     assert.equal(controller.checkChangeFor(newer), undefined, `${name}: another check shows nothing in flight`);
     controller.stopCheck({ opID, check });
     controller.restartCheck({ opID, check });
+    if (step === "retry_cleanup") {
+      await controller.retryBaselineCleanup(opID);
+      await controller.rerunBaseline(opID);
+    }
     await acting;
     assert.equal(JSON.stringify(calls), JSON.stringify([{ operation: op, payload: { op_id: opID } }]), `${name}: one request per click`);
     assert.equal(controller.checkChangeFor(opID)?.pending ?? null, null, name);
@@ -7403,9 +7522,13 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   const ReactMod = localRequire("react");
   const jsxRuntimeMod = localRequire("react/jsx-runtime");
   const capturedQuestionCards = [];
+  const capturedReviewRecords = [];
   const wrapJsx = (fn) => (type, props, key) => {
     if (typeof type === "function" && type.name === "QuestionCard") {
       capturedQuestionCards.push(props);
+    }
+    if (typeof type === "function" && type.name === "ReviewRecordContent") {
+      capturedReviewRecords.push(props);
     }
     return fn(type, props, key);
   };
@@ -7811,16 +7934,18 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.doesNotMatch(restingHtml, /\d+ review findings?/);
   const { WorkspaceDesignTab, workspaceURL } = module.exports;
   const reviewVisits = [];
-  const savedReview = WorkspaceDesignTab({
-    snapshot: mixedReview,
+  capturedReviewRecords.length = 0;
+  const savedReview = renderToStaticMarkup(React.createElement(WorkspaceDesignTab, {
+    snapshot: { ...mixedReview, design_docs: { ...mixedReview.design_docs, source_files: {} } },
     position: { kind: "architecture" },
     subject: { title: "Saved reservation design", changeID: "chg-1", revision: "r1", saved: true },
     reviewOpen: true,
     onToggleReview: () => reviewVisits.push("closed"),
     onNavigate: (address) => reviewVisits.push(workspaceURL(address)),
-  });
-  const overlay = savedReview.props.children.find((child) => child.props.place === "overlay");
-  overlay.props.children.props.onOpenLinkedQuestion("q1");
+  }));
+  assert.match(savedReview, /data-place="overlay"/);
+  assert.equal(capturedReviewRecords.length, 1);
+  capturedReviewRecords[0].onOpenLinkedQuestion("q1");
   assert.equal(reviewVisits[0], "closed");
   const linkedQuestion = new URL(reviewVisits[1], "https://example.test").searchParams;
   assert.equal(linkedQuestion.get("revision"), "r1");
@@ -17001,6 +17126,11 @@ test("Project channel and live workspace rows preserve reading and focus", async
 
     await t.test("DetailPane opens beside the work: heading focus, Escape closes, focus returns to the opener", () => {
       const { DetailPane } = bundleModule("src/ui/detail-pane.tsx", domGlobals);
+      const pressEscape = () => React.act(() => {
+        dom.window.document.activeElement.dispatchEvent(new dom.window.KeyboardEvent("keydown", {
+          key: "Escape", bubbles: true, cancelable: true,
+        }));
+      });
       function Harness({ place }) {
         const [open, setOpen] = React.useState(false);
         return React.createElement("div", {
@@ -17036,18 +17166,19 @@ test("Project channel and live workspace rows preserve reading and focus", async
           `${place} pane close button is named Close + title`);
         assert.ok(pane.querySelector(".dp-expand") === null,
           `${place} pane shows no Expand control without onExpand`);
+        React.act(() => opener.focus());
+        pressEscape();
+        assert.ok(host.querySelector(".dp") === pane,
+          `${place} pane stays open when Escape comes from the work beside it`);
+        React.act(() => heading.focus());
         const modal = dom.window.document.createElement("dialog");
         modal.setAttribute("open", "");
         host.appendChild(modal);
-        React.act(() => {
-          dom.window.document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-        });
+        pressEscape();
         assert.ok(host.querySelector(".dp") !== null,
           `${place} pane stays open while a modal dialog above it owns Escape`);
         modal.remove();
-        React.act(() => {
-          dom.window.document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-        });
+        pressEscape();
         assert.ok(host.querySelector(".dp") === null, `${place} pane Escape closes it`);
         assert.ok(dom.window.document.activeElement === opener,
           `${place} pane closing returns focus to the opener`);
@@ -22864,12 +22995,12 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
 });
 
 test("the Agents panel docks at the right at one window width", () => {
-  // right-slot.ts decides which pane holds the right side from rightDockQuery,
+  // pane-slot.ts decides which pane holds the right side from rightDockQuery,
   // and the panel's stylesheets place the panel there. If the widths drifted,
   // a window between them would hide both panes or show both overlapping.
-  const slot = fs.readFileSync(path.join(dirname, "src/ui/right-slot.ts"), "utf8");
+  const slot = fs.readFileSync(path.join(dirname, "src/ui/pane-slot.ts"), "utf8");
   const width = Number(slot.match(/rightDockQuery = "\(min-width: (\d+)px\)"/)?.[1]);
-  assert.ok(width > 0, "right-slot.ts names the width at which the panel docks at the right");
+  assert.ok(width > 0, "pane-slot.ts names the width at which the panel docks at the right");
   for (const sheet of ["dock.css", "activity-panel.css"]) {
     const source = postcss.parse(fs.readFileSync(path.join(dirname, "src/styles", sheet), "utf8"));
     const widths = [];
@@ -22879,6 +23010,6 @@ test("the Agents panel docks at the right at one window width", () => {
       }
     });
     assert.ok(widths.length > 0 && widths.every((value) => value === width),
-      `${sheet} places the panel at ${widths.join(", ")} px; right-slot.ts at ${width} px`);
+      `${sheet} places the panel at ${widths.join(", ")} px; pane-slot.ts at ${width} px`);
   }
 });

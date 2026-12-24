@@ -74,6 +74,7 @@ type Server struct {
 	GetMergeReviewFile            http.Handler
 	RunBaselineCheck              http.Handler
 	RerunBaselineCheck            http.Handler
+	RetryCheckCleanup             http.Handler
 	ConfirmCheckStopped           http.Handler
 	StopRepositoryCheck           http.Handler
 	RetryRepositoryCheck          http.Handler
@@ -258,6 +259,7 @@ func New(
 			{"GetMergeReviewFile", "GET", "/verifications/{run_id}/merge-reviews/{review_id}/file"},
 			{"RunBaselineCheck", "POST", "/workspace/adoption/baseline"},
 			{"RerunBaselineCheck", "POST", "/workspace/adoption/baseline/rerun"},
+			{"RetryCheckCleanup", "POST", "/workspace/adoption/checks/{op_id}/retry-cleanup"},
 			{"ConfirmCheckStopped", "POST", "/workspace/adoption/checks/{op_id}/confirm-stopped"},
 			{"StopRepositoryCheck", "POST", "/workspace/adoption/checks/{op_id}/stop"},
 			{"RetryRepositoryCheck", "POST", "/workspace/adoption/checks/{op_id}/retry"},
@@ -409,6 +411,7 @@ func New(
 		GetMergeReviewFile:            NewGetMergeReviewFileHandler(e.GetMergeReviewFile, mux, decoder, encoder, errhandler, formatter),
 		RunBaselineCheck:              NewRunBaselineCheckHandler(e.RunBaselineCheck, mux, decoder, encoder, errhandler, formatter),
 		RerunBaselineCheck:            NewRerunBaselineCheckHandler(e.RerunBaselineCheck, mux, decoder, encoder, errhandler, formatter),
+		RetryCheckCleanup:             NewRetryCheckCleanupHandler(e.RetryCheckCleanup, mux, decoder, encoder, errhandler, formatter),
 		ConfirmCheckStopped:           NewConfirmCheckStoppedHandler(e.ConfirmCheckStopped, mux, decoder, encoder, errhandler, formatter),
 		StopRepositoryCheck:           NewStopRepositoryCheckHandler(e.StopRepositoryCheck, mux, decoder, encoder, errhandler, formatter),
 		RetryRepositoryCheck:          NewRetryRepositoryCheckHandler(e.RetryRepositoryCheck, mux, decoder, encoder, errhandler, formatter),
@@ -567,6 +570,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GetMergeReviewFile = m(s.GetMergeReviewFile)
 	s.RunBaselineCheck = m(s.RunBaselineCheck)
 	s.RerunBaselineCheck = m(s.RerunBaselineCheck)
+	s.RetryCheckCleanup = m(s.RetryCheckCleanup)
 	s.ConfirmCheckStopped = m(s.ConfirmCheckStopped)
 	s.StopRepositoryCheck = m(s.StopRepositoryCheck)
 	s.RetryRepositoryCheck = m(s.RetryRepositoryCheck)
@@ -724,6 +728,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountGetMergeReviewFileHandler(mux, h.GetMergeReviewFile)
 	MountRunBaselineCheckHandler(mux, h.RunBaselineCheck)
 	MountRerunBaselineCheckHandler(mux, h.RerunBaselineCheck)
+	MountRetryCheckCleanupHandler(mux, h.RetryCheckCleanup)
 	MountConfirmCheckStoppedHandler(mux, h.ConfirmCheckStopped)
 	MountStopRepositoryCheckHandler(mux, h.StopRepositoryCheck)
 	MountRetryRepositoryCheckHandler(mux, h.RetryRepositoryCheck)
@@ -3643,6 +3648,59 @@ func NewRerunBaselineCheckHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "rerun_baseline_check")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountRetryCheckCleanupHandler configures the mux to serve the "highbay"
+// service "retry_check_cleanup" endpoint.
+func MountRetryCheckCleanupHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/adoption/checks/{op_id}/retry-cleanup", f)
+}
+
+// NewRetryCheckCleanupHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "retry_check_cleanup" endpoint.
+func NewRetryCheckCleanupHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeRetryCheckCleanupRequest(mux, decoder)
+		encodeResponse = EncodeRetryCheckCleanupResponse(encoder)
+		encodeError    = EncodeRetryCheckCleanupError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "retry_check_cleanup")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

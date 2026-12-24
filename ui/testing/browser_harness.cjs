@@ -843,8 +843,10 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
         throw new Error(name + ": the seeded proposal offers no View design checks opener");
       }
       await evaluate(geometryTab, `(${checksOpener}).focus(), (${checksOpener}).click(), true`);
-      if ((await until(geometryTab, "document.querySelector('.dp') !== null")).timed_out) {
-        throw new Error(name + ": the checks pane did not open beside the proposal");
+      const checksHeading = "document.querySelector('.dp h2')";
+      if ((await until(geometryTab, `(${checksHeading})?.textContent === "Design checks"
+          && document.activeElement === (${checksHeading})`)).timed_out) {
+        throw new Error(name + ": switching from answers to Design checks did not focus the checks heading");
       }
       const checksPaneText = await evaluate(geometryTab, "document.querySelector('.dp')?.textContent ?? ''");
       if (checksPaneText.includes("system design has not been evaluated yet")) {
@@ -853,11 +855,61 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       if (!checksPaneText.includes("Highbay hasn't checked the design yet.")) {
         throw new Error("detail-checks: the pane did not show the person's sentence for the unevaluated design");
       }
+      if ((await until(geometryTab, `!document.querySelector('.dp').getAnimations()
+          .some((animation) => animation.animationName === 'highbay-pane-in' && animation.playState === 'running')`)).timed_out) {
+        throw new Error(name + ": the Design checks pane did not finish opening");
+      }
+      const selection = await evaluate(geometryTab, `(() => {
+        const text = document.querySelector('.dp-body');
+        const nodes = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+        for (let node = nodes.nextNode(); node !== null; node = nodes.nextNode()) {
+          const start = node.data.indexOf("Highbay hasn't checked");
+          if (start < 0) continue;
+          const word = document.createRange();
+          word.setStart(node, start);
+          word.setEnd(node, start + "Highbay".length);
+          const rect = word.getBoundingClientRect();
+          const x = rect.left + rect.width / 2;
+          const y = rect.top + rect.height / 2;
+          return node.parentElement.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+        }
+        return null;
+      })()`);
+      if (selection === null) throw new Error(name + ": the checks sentence had no selectable text");
+      for (const clickCount of [1, 2]) {
+        for (const type of ["mousePressed", "mouseReleased"]) {
+          await geometryTab.dt.send("Input.dispatchMouseEvent", { ...selection, type, button: "left", clickCount }, geometryTab.sessionId);
+        }
+      }
+      const selectedText = await evaluate(geometryTab, "window.getSelection()?.toString() ?? ''");
+      if (!selectedText.includes("Highbay")) {
+        throw new Error(name + ": the checks pane did not select its text: " + JSON.stringify(selectedText));
+      }
+      const blankPoint = await evaluate(geometryTab, `(() => {
+        const body = document.querySelector('.dp-body');
+        const rect = body.getBoundingClientRect();
+        const x = rect.left + rect.width * 0.6;
+        for (const inset of [0.85, 0.7, 0.6]) {
+          const y = rect.top + rect.height * inset;
+          if (document.elementFromPoint(x, y) === body) return { x, y };
+        }
+        return null;
+      })()`);
+      if (blankPoint === null) throw new Error(name + ": the short checks pane offered no blank space to click");
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        await geometryTab.dt.send("Input.dispatchMouseEvent", { ...blankPoint, type, button: "left", clickCount: 1 }, geometryTab.sessionId);
+      }
+      if ((await until(geometryTab, "document.activeElement.closest('.dp') !== null")).timed_out) {
+        throw new Error(name + ": clicking blank space in Design checks moved focus outside the pane");
+      }
       await geometryTab.dt.send("Input.dispatchKeyEvent", {
         type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
       }, geometryTab.sessionId);
       if ((await until(geometryTab, "document.querySelector('.dp') === null")).timed_out) {
         throw new Error(name + ": Escape did not close the checks pane");
+      }
+      if ((await until(geometryTab, `document.activeElement === (${checksOpener})`)).timed_out) {
+        throw new Error(name + ": Escape did not return focus to View design checks");
       }
       await evaluate(geometryTab, "document.getElementById('highbay-dock-close')?.click(), document.body.scrollTop = 0, true");
       await evaluate(geometryTab, "document.getElementById('detail-geometry-spacer')?.remove(), true");
@@ -1967,6 +2019,7 @@ async function main() {
     else if (input.migration) await runMigrationScenario(dt, input, facts);
     else if (input.test_repair) await runTestRepairScenario(dt, input, facts);
     else if (input.dependency_update) await runDesignUpdateScenario(dt, input);
+    else if (input.adoption_cleanup) await runHeldBaselineCleanupScenario(dt, input, facts);
     else if (input.adoption_guide) await runRepositoryAdoptionScenario(dt, input, facts);
     else if (input.unconfirmed_check) await runUnconfirmedCheckScenario(dt, input, facts);
     else if (input.repository_check_stop) await runRepositoryCheckStopScenario(dt, input, facts);
@@ -2217,6 +2270,51 @@ async function runWorkingCopyReviewScenario(dt, input) {
     return action.textContent.trim() === 'Check again' && text.getClientRects().length === 1;
   })()`, "Check again did not fit on one line beside the open file list at 824px");
   await captureBriefScreens(tab, input.capture_directory, "build-working-copy-files");
+  // Crossing either threshold should move focus only when its control disappears.
+  const focusCases = [
+    { before: 601, after: 600, control: ".change-header a[href]", lost: true },
+    { before: 824, after: 823, control: ".build-list [data-build-stage='service']", lost: true },
+    { before: 824, after: 823, control: ".dp .dp-close", lost: true },
+    { before: 823, after: 824, control: ".dp .dp-back", lost: true },
+    { before: 601, after: 600, control: ".workspace-bar button[aria-label='Project options']", lost: false },
+  ];
+  for (const [theme, motion] of [["light", "no-preference"], ["dark", "reduce"]]) {
+    await tab.dt.send("Emulation.setEmulatedMedia", { features: [
+      { name: "prefers-color-scheme", value: theme }, { name: "prefers-reduced-motion", value: motion },
+    ] }, tab.sessionId);
+    for (const { before, after, control, lost } of focusCases) {
+      await setViewport(tab, before, 900);
+      const target = `document.querySelector(${JSON.stringify(control)})`;
+      if ((await until(tab, `(() => {
+        const node = ${target};
+        if (!node?.checkVisibility({ visibilityProperty: true })) return false;
+        node.focus({ preventScroll: true });
+        return document.activeElement === node;
+      })()`)).timed_out) throw new Error(`The ${control} fixture could not focus its control at ${before}px`);
+      await setViewport(tab, after, 900);
+      const expected = lost ? "document.querySelector('.dp h2')" : target;
+      if ((await until(tab, `document.activeElement === ${expected}`)).timed_out) {
+        const result = await evaluate(tab, `document.activeElement === document.body ? 'body' :
+          document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent.trim().slice(0, 60)`);
+        throw new Error(`${theme} ${before} to ${after}px with ${control} focused ended at ${result}`);
+      }
+    }
+    await setViewport(tab, 824, 900);
+    await evaluate(tab, "document.activeElement.blur(), true");
+    await setViewport(tab, 823, 900);
+    if (!await evaluate(tab, "document.activeElement === document.body")) {
+      throw new Error(`${theme} sheet took focus after the person had already left the visible control`);
+    }
+  }
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [] }, tab.sessionId);
+  // At 960 px the open pane leaves Build too narrow for two columns, so its
+  // detail moves under the list instead of running past its own border.
+  await setViewport(tab, 960, 800);
+  await wait(`(() => {
+    const detail = document.querySelector('.build-detail').getBoundingClientRect();
+    return detail.right <= document.querySelector('.dp').getBoundingClientRect().left &&
+      Array.from(document.querySelectorAll('.build-detail *')).every(node => node.getBoundingClientRect().right <= detail.right + 0.5);
+  })()`, "Build's detail ran past its border beside the files pane");
   await setViewport(tab, 1440, 900);
   // A tab name and a typed backslash-t name stay two rows; each opens its own file.
   const slashLabel = String.raw`other/notes\\tone.txt`;
@@ -2361,15 +2459,34 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await wait(`${currentText} === '@@ -1 +1 @@\\n-7\\n+8\\n'`,
     "The checked file did not show its saved comparison");
   await captureBriefScreens(tab, input.capture_directory, "build-checked-file-diff");
+  const rateTable = "RATE-LINE  zone 7   cents 988   tracked shipment\n".repeat(169);
   for (const [name, text] of [["Before", "7\n"], ["After", "8\n"]]) {
     await setViewport(tab, 1440, 900);
     const version = `${tabs}.find(tab => tab.textContent.trim() === ${JSON.stringify(name)})`;
     await evaluate(tab, `(${version}).focus()`);
     await pressEnter(tab);
     await wait(`(${version})?.getAttribute("aria-selected") === "true" &&
-      ${currentText} === ${JSON.stringify(text)}`, "The checked file did not show its saved " + name + " contents");
+      ${currentText} === ${JSON.stringify(text + rateTable)}`, "The checked file did not show its saved " + name + " contents");
     await captureBriefScreens(tab, input.capture_directory, "build-checked-file-" + name.toLowerCase());
   }
+  await setViewport(tab, 824, 900);
+  const checkedLine = `document.querySelector('.dp [role="tabpanel"]:not([hidden]) [data-line="87"]')`;
+  await evaluate(tab, `(() => {
+    const line = ${checkedLine};
+    const pane = line.closest('.dp-body');
+    pane.scrollTop += line.getBoundingClientRect().top - pane.getBoundingClientRect().top - 35;
+  })()`);
+  const checkedLineVisible = `(() => {
+    const line = ${checkedLine};
+    const bounds = line.getBoundingClientRect();
+    const pane = line.closest('.dp-body').getBoundingClientRect();
+    return bounds.top >= pane.top && bounds.bottom <= pane.bottom &&
+      document.activeElement === ${tabs}.find(tab => tab.textContent.trim() === 'After');
+  })()`;
+  await wait(checkedLineVisible, "The checked file did not start at line 87 with After focused");
+  await evaluate(tab, `new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))`);
+  await setViewport(tab, 823, 900);
+  await wait(checkedLineVisible, "Resizing the checked file hid line 87 or moved focus away from After");
   const reads = checkedReads().slice(beforeCheck).map(request => new URL(request.url));
   if (reads.length !== 2 || reads[1].searchParams.get("commit") !== input.checked_copy_commit) {
     throw new Error("Build did not request the selected file from the exact checked commit");
@@ -4669,13 +4786,17 @@ async function activateLogControl(tab, control) {
 // rows, that Ctrl+Shift+Escape leaves the terminal for All agents, and that
 // Tab and Shift+Tab reach only what is in view: the panel and the top bar.
 // The terminal itself takes Tab as input, so the forward walk ends there.
-async function checkExpandedTerminalKeyboard(tab, escape) {
-  const screen = await evaluate(tab, `(() => {
+async function checkExpandedTerminalKeyboard(tab, escape, captureQuickMessage) {
+  const screen = `(() => {
     const rect = document.querySelector("#highbay-agents .workspace-terminal .xterm-screen")?.getBoundingClientRect();
     return { bottom: rect === undefined ? null : Math.round(rect.bottom), height: innerHeight };
+  })()`;
+  const fitted = await until(tab, `(() => {
+    const bounds = ${screen};
+    return bounds.bottom !== null && bounds.bottom <= bounds.height;
   })()`);
-  if (screen.bottom === null || screen.bottom > screen.height) {
-    throw new Error(`The expanded terminal's last rows were outside the window: ${JSON.stringify(screen)}`);
+  if (fitted.timed_out) {
+    throw new Error(`The expanded terminal's last rows were outside the window: ${JSON.stringify(await evaluate(tab, screen))}`);
   }
   const terminalInput = `document.querySelector('#highbay-agents .workspace-terminal .xterm-helper-textarea')`;
   await evaluate(tab, `(${terminalInput}).focus(), true`);
@@ -4728,6 +4849,12 @@ async function checkExpandedTerminalKeyboard(tab, escape) {
   if ((await until(tab, shown)).timed_out) {
     throw new Error("The quick message opened hidden behind the expanded terminal");
   }
+  if (captureQuickMessage) {
+    const settled = await until(tab, `document.querySelector('.quick-message-popover')?.getAnimations()
+      .every((animation) => !animation.pending && animation.playState !== 'running')`);
+    if (settled.timed_out) throw new Error("Quick Message did not finish opening.");
+    await captureQuickMessage();
+  }
   await quickMessage();
   if ((await until(tab, `document.querySelector(".quick-message-popover") === null`)).timed_out) {
     throw new Error("Ctrl+J did not close the quick message it opened over the expanded terminal");
@@ -4757,6 +4884,34 @@ async function chooseLogOption(tab, label) {
   await evaluate(tab, `(${option}).click(), true`);
 }
 
+// Find in a named test can reveal a hit clipped by the outer evidence pane.
+async function checkNamedTestFind(tab) {
+  const reader = `document.querySelector('[data-baseline-output] .dp-body')`;
+  await setViewport(tab, 390, 340, true);
+  await chooseLogOption(tab, "Find in loaded output");
+  const clipped = await until(tab, `(() => {
+    const pane = ${reader};
+    const search = pane.querySelector('input[type=search]');
+    const output = pane.querySelector('.check-output-text').getBoundingClientRect();
+    const frame = pane.getBoundingClientRect();
+    return document.activeElement === search && search.getBoundingClientRect().bottom < frame.bottom &&
+      output.bottom > frame.bottom;
+  })()`);
+  if (clipped.timed_out) throw new Error("The narrow pane did not clip the named test output below Find.");
+  await tab.dt.send("Input.insertText", { text: "example.com/orders/internal/calc" }, tab.sessionId);
+  const revealed = await until(tab, `(() => {
+    const pane = ${reader};
+    const hit = pane.querySelector('mark')?.getBoundingClientRect();
+    const search = pane.querySelector('.check-output-search');
+    const bounds = pane.getBoundingClientRect();
+    return hit && hit.top >= Math.max(bounds.top, search.getBoundingClientRect().bottom) - 1 &&
+      hit.bottom <= bounds.bottom + 1 && document.activeElement === search.querySelector('input');
+  })()`);
+  if (revealed.timed_out) throw new Error("Find left the named test match outside the evidence pane.");
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  await setViewport(tab, 1440, 900);
+}
+
 // Interrupt the continuation only. Navigation must abort the held read,
 // and retry after a server failure must continue from the retained cursor.
 async function interruptBaselineLogRead(tab) {
@@ -4773,10 +4928,20 @@ async function interruptBaselineLogRead(tab) {
       }
       state.cursors.push(request.cursor);
       if (state.mode === 'hold') {
-        return new Promise((resolve, reject) => options.signal.addEventListener('abort', () => {
-          state.aborted = true;
-          reject(options.signal.reason);
-        }, { once: true }));
+        return new Promise((resolve, reject) => {
+          const abort = () => {
+            state.aborted = true;
+            delete state.deliver;
+            reject(options.signal.reason);
+          };
+          options.signal.addEventListener('abort', abort, { once: true });
+          state.deliver = () => {
+            options.signal.removeEventListener('abort', abort);
+            delete state.deliver;
+            state.mode = 'read';
+            original(route, options).then(resolve, reject);
+          };
+        });
       }
       if (state.mode === 'fail') {
         state.mode = 'read';
@@ -4807,10 +4972,31 @@ async function interruptBaselineLogRead(tab) {
     if ((await until(tab, `Boolean(${retry}) && document.querySelector('[data-baseline-output] pre')?.textContent.includes('Running Go tests')`)).timed_out) {
       throw new Error("A later read failure did not preserve available output and offer retry");
     }
-    await evaluate(tab, `(${retry}).click(), true`);
+    await evaluate(tab, `${readState}.mode = 'hold'; (${retry}).click(); true`);
     if ((await until(tab, `${readState}.starts === 2 && ${readState}.cursors.length === 3 &&
-      ${readState}.cursors[1] === ${readState}.cursors[2]`)).timed_out) {
+      ${readState}.cursors[1] === ${readState}.cursors[2] && Boolean(${readState}.deliver)`)).timed_out) {
       throw new Error("Retry did not resume the failed cursor");
+    }
+    const log = "document.querySelector('[data-baseline-output] .check-output-text')";
+    const atEnd = `(() => {
+      const log = ${log};
+      const pane = log.closest('.dp-body');
+      const bottom = log.lastElementChild.getBoundingClientRect().bottom;
+      const bounds = pane.getBoundingClientRect();
+      return document.activeElement === log && pane.scrollHeight - pane.clientHeight - pane.scrollTop <= 1 &&
+        bottom >= bounds.top && bottom <= bounds.bottom + 1;
+    })()`;
+    const finalText = `(${log}).lastElementChild.textContent.trimEnd().endsWith('example.com/orders/integration/check23')`;
+    await evaluate(tab, `(${log}).focus({ preventScroll: true }), true`);
+    const end = { key: "End", code: "End", windowsVirtualKeyCode: 35 };
+    await tab.dt.send("Input.dispatchKeyEvent", { ...end, type: "keyDown" }, tab.sessionId);
+    await tab.dt.send("Input.dispatchKeyEvent", { ...end, type: "keyUp" }, tab.sessionId);
+    if ((await until(tab, `${atEnd} && !${finalText}`)).timed_out) {
+      throw new Error("End did not reach the last received line before the continuation arrived");
+    }
+    await evaluate(tab, `${readState}.deliver(), true`);
+    if ((await until(tab, `${finalText} && ${atEnd}`)).timed_out) {
+      throw new Error("End during a full-log read did not reveal the final saved line when it arrived");
     }
   } finally {
     await evaluate(tab, `window.fetch = ${readState}.original; delete ${readState}; true`);
@@ -4891,6 +5077,86 @@ async function checkLoadedBaselineLog(tab, input) {
     })()`)) throw new Error("Copy did not include the first and last retained output pages");
   } finally {
     await evaluate(tab, `delete navigator.clipboard; delete window.__copiedCheckLog; true`);
+  }
+  await checkBaselineLogReadingPlace(tab, output);
+}
+
+// Follow the same text through reflow. A reader who scrolls away from a match
+// keeps their place even when Find still has keyboard focus.
+async function checkBaselineLogReadingPlace(tab, output) {
+  const search = "document.querySelector('[data-baseline-output] input[type=search]')";
+  const frame = `const log = ${output};
+    const pane = log.closest('.dp-body');
+    const bounds = pane.getBoundingClientRect();
+    const searchBar = pane.querySelector('.check-output-search');
+    const top = Math.max(bounds.top, searchBar?.getBoundingClientRect().bottom ?? bounds.top);`;
+  const remember = `(() => {
+    ${frame}
+    const x = log.getBoundingClientRect().left + parseFloat(getComputedStyle(log).paddingLeft) + 1;
+    const caret = document.caretPositionFromPoint(x, top + 5);
+    if (!(caret?.offsetNode instanceof Text) || !log.contains(caret.offsetNode) || caret.offsetNode.length === 0) return false;
+    const line = document.createRange();
+    const offset = Math.min(caret.offset, caret.offsetNode.length - 1);
+    line.setStart(caret.offsetNode, offset);
+    line.setEnd(caret.offsetNode, offset + 1);
+    const text = line.getBoundingClientRect();
+    if (text.bottom <= top || text.top >= bounds.bottom) return false;
+    const previous = window.highbayCheckReadingPlace;
+    const place = { line, inset: text.top - top, focus: document.activeElement,
+      scrollTop: pane.scrollTop, scrollHeight: pane.scrollHeight };
+    window.highbayCheckReadingPlace = place;
+    return previous?.line.startContainer === line.startContainer && previous.line.startOffset === line.startOffset &&
+      previous.scrollTop === place.scrollTop && previous.scrollHeight === place.scrollHeight &&
+      Math.abs(previous.inset - place.inset) < 1;
+  })()`;
+  const sameLine = `(() => {
+    ${frame}
+    const { line, inset, focus } = window.highbayCheckReadingPlace;
+    const text = line.getBoundingClientRect();
+    return log.contains(line.startContainer) && text.bottom > top && text.top < bounds.bottom &&
+      Math.abs(text.top - top - inset) <= 19 && document.activeElement === focus;
+  })()`;
+
+  async function checkWidths(focus, widths, context) {
+    await setViewport(tab, 824, 900);
+    await evaluate(tab, `(() => {
+      ${frame}
+      delete window.highbayCheckReadingPlace;
+      (${focus}).focus({ preventScroll: true });
+      pane.scrollTop = Math.floor((pane.scrollHeight - pane.clientHeight) * 0.6);
+      return true;
+    })()`);
+    if ((await until(tab, remember)).timed_out) {
+      throw new Error("The reading fixture did not reach visible log text " + context);
+    }
+    for (const width of widths) {
+      await setViewport(tab, width, 900, width < 600);
+      if ((await until(tab, sameLine)).timed_out) {
+        const actual = await evaluate(tab, `(() => {
+          ${frame}
+          const { line, inset, focus, scrollTop } = window.highbayCheckReadingPlace;
+          return {
+            beforeScrollTop: scrollTop, scrollTop: pane.scrollTop, logWidth: log.clientWidth, expectedInset: inset,
+            actualInset: line.getBoundingClientRect().top - top, sameFocus: document.activeElement === focus,
+          };
+        })()`);
+        throw new Error(`The visible log line or its focus moved at ${width}px ${context}: ${JSON.stringify(actual)}`);
+      }
+    }
+  }
+
+  try {
+    await checkWidths(search, [823, 600, 824], "after scrolling away from the focused search");
+    for (const type of ["keyDown", "keyUp"]) {
+      await tab.dt.send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+    }
+    if ((await until(tab, `(${search}) === null && document.activeElement === (${output})`)).timed_out) {
+      throw new Error("Escape in Find did not leave the saved log open and focused");
+    }
+    await checkWidths(output, [823, 390, 824], "with Find closed");
+  } finally {
+    await evaluate(tab, `delete window.highbayCheckReadingPlace; true`);
+    await setViewport(tab, 1440, 900);
   }
 }
 
@@ -4977,6 +5243,7 @@ async function checkStartingTestSource(tab, input, { test, pkg, path, expected, 
     await captureBriefScreens(tab, input.capture_directory, `${capture}-full-file-end`, async () => {
       await evaluate(tab, readBottom);
     });
+    await checkStartingSourceResize(tab, input, source, capture);
     await setViewport(tab, 1440, 900);
     await activateLogControl(tab, pathButton);
     if ((await until(tab, `${testEvidence} && !${closingLine}`)).timed_out) {
@@ -5009,6 +5276,34 @@ async function checkStartingTestSource(tab, input, { test, pkg, path, expected, 
       return rows.size === 1 && marker.getBoundingClientRect().right <= innerWidth;
     })()`);
     if (!fits) throw new Error("The combined source marker did not fit on one line at 320 px");
+    const body = `document.querySelector('[data-baseline-output] .dp-body')`;
+    const phonePosition = await evaluate(tab, `(() => {
+      const log = ${output};
+      log.scrollIntoView({ block: 'center', behavior: 'instant' });
+      log.focus({ preventScroll: true });
+      return (${body}).scrollTop;
+    })()`);
+    for (const type of ["keyDown", "keyUp"]) {
+      await tab.dt.send("Input.dispatchKeyEvent", { type, key: "End", code: "End", windowsVirtualKeyCode: 35 }, tab.sessionId);
+    }
+    if ((await until(tab, `(() => {
+      const log = ${output};
+      const last = log.querySelector('[data-check-log-end]')?.previousSibling;
+      if (!(last instanceof Text) || document.activeElement !== log || (${body}).scrollTop !== ${phonePosition}) return false;
+      const end = last.data.trimEnd().length;
+      if (end === 0) return false;
+      const range = document.createRange();
+      range.setStart(last, end - 1);
+      range.setEnd(last, end);
+      const glyph = range.getBoundingClientRect();
+      const reading = log.getBoundingClientRect();
+      const pane = (${body}).getBoundingClientRect();
+      return log.scrollHeight - log.clientHeight - log.scrollTop <= 1 &&
+        glyph.left >= reading.left && glyph.right <= reading.right &&
+        glyph.top >= Math.max(reading.top, pane.top) && glyph.bottom <= Math.min(reading.bottom, pane.bottom) + 1;
+    })()`)).timed_out) {
+      throw new Error("The last loaded test output was clipped on a narrow phone after End");
+    }
   }
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
@@ -5047,6 +5342,97 @@ async function checkStartingTestSource(tab, input, { test, pkg, path, expected, 
     (${fullSourceEnd === undefined ? "true" : `(${file})?.getAttribute('aria-expanded') === 'true'`})`)).timed_out) {
     throw new Error("Back did not restore the exact test, loaded output, source position and full-log opener");
   }
+}
+
+// Keep the exact visible character inside the checked file's own scroller.
+async function checkStartingSourceResize(tab, input, source, capture) {
+  await setViewport(tab, 824, 844);
+  const pane = "document.querySelector('[data-baseline-output] .dp')";
+  if ((await until(tab, `(${pane})?.dataset.place === 'side'`)).timed_out) {
+    throw new Error("The saved repair reader did not dock beside its request at 824px");
+  }
+  await evaluate(tab, `(() => {
+    const code = ${source};
+    const line = [...code.querySelectorAll('[data-line]')].find(row => row.textContent.includes('Compare the same saved inputs'));
+    code.scrollIntoView({ block: 'end', behavior: 'instant' });
+    code.focus({ preventScroll: true });
+    code.scrollTop += line.getBoundingClientRect().top - code.getBoundingClientRect().top;
+    return true;
+  })()`);
+  const sample = `(() => {
+    const code = ${source};
+    const viewport = code.getBoundingClientRect();
+    const caret = document.caretPositionFromPoint(viewport.left + code.clientWidth / 2, viewport.top + 5);
+    if (!(caret?.offsetNode instanceof Text) || !code.contains(caret.offsetNode) || caret.offsetNode.length === 0) return false;
+    const offset = Math.min(caret.offset, caret.offsetNode.length - 1);
+    const line = document.createRange();
+    line.setStart(caret.offsetNode, offset);
+    line.setEnd(caret.offsetNode, offset + 1);
+    const bounds = line.getBoundingClientRect();
+    if (bounds.top >= viewport.bottom || bounds.bottom <= viewport.top) return false;
+    window.startingSourcePlace = { line, inset: bounds.top - viewport.top, width: code.clientWidth };
+    return code.scrollTop > 0;
+  })()`;
+  const observe = `(() => {
+    const code = ${source};
+    const { line, inset, width } = window.startingSourcePlace;
+    const viewport = code.getBoundingClientRect();
+    const bounds = line.getBoundingClientRect();
+    const caret = document.caretPositionFromPoint(viewport.left + code.clientWidth / 2, viewport.top + 5);
+    return {
+      placement: (${pane}).dataset.place,
+      width: code.clientWidth, startingWidth: width, height: code.clientHeight,
+      sourceOffset: code.scrollTop, paneOffset: code.closest('.dp-body').scrollTop,
+      focus: document.activeElement === code ? 'checked source' : document.activeElement?.tagName,
+      savedCharacter: line.toString(), savedInset: inset, currentInset: bounds.top - viewport.top,
+      savedCharacterVisible: code.contains(line.startContainer) && bounds.bottom > viewport.top && bounds.top < viewport.bottom,
+      firstVisibleLine: caret?.offsetNode.parentElement?.closest('[data-line]')?.dataset.line,
+    };
+  })()`;
+  const record = {};
+  async function resize(width, placement) {
+    await setViewport(tab, width, 844);
+    const immediate = await evaluate(tab, observe);
+    const settled = await until(tab, `(() => {
+      const place = ${observe};
+      const measuredWidth = ${placement === "sheet"} ? place.width !== place.startingWidth : place.width === place.startingWidth;
+      return place.placement === ${JSON.stringify(placement)} && measuredWidth && place.focus === 'checked source' &&
+        place.savedCharacterVisible && Math.abs(place.currentInset - place.savedInset) <= 1;
+    })()`);
+    record[width] = { immediate, settled: await evaluate(tab, observe) };
+    if (input.capture_directory) {
+      await captureScreenshot(tab, path.join(input.capture_directory, `${capture}-${placement}-${width}.png`));
+    }
+    return !settled.timed_out;
+  }
+  try {
+    if ((await until(tab, sample)).timed_out) throw new Error("The narrow checked file did not show a scrolled source line");
+    record.before = await evaluate(tab, observe);
+    if (input.capture_directory) await captureScreenshot(tab, path.join(input.capture_directory, `${capture}-side-before-824.png`));
+    const sheet = await resize(823, "sheet");
+    const side = await resize(824, "side");
+    if (!sheet || !side) {
+      throw new Error("Resizing changed the checked source reading position: " + JSON.stringify(record));
+    }
+  } finally {
+    if (input.capture_directory) {
+      fs.writeFileSync(path.join(input.capture_directory, `${capture}-resize.json`), JSON.stringify(record, null, 2));
+    }
+    await evaluate(tab, "delete window.startingSourcePlace; true");
+  }
+}
+
+// Compare the same saved failure list or selected test in both 601px readers.
+async function captureBaselineReaderAt601(tab, directory, name, ready) {
+  if ((await until(tab, ready)).timed_out) {
+    throw new Error("The reader did not load enough evidence to capture " + name);
+  }
+  await setViewport(tab, 601, 844);
+  for (const theme of ["light", "dark"]) {
+    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, tab.sessionId);
+    await captureScreenshot(tab, path.join(directory, `${name}-601-${theme}.png`));
+  }
+  await setViewport(tab, 1440, 900);
 }
 
 // Verify that a long name wraps at a separator and keeps its exact selectable
@@ -5099,7 +5485,7 @@ async function checkWrappedFailureName(tab) {
 async function checkDiscoverReaderFit(tab, selector) {
   await evaluate(tab, `Promise.all(document.querySelector(${JSON.stringify(selector)})
     .getAnimations().map(animation => animation.finished)).then(() => true)`);
-  for (const [width, height] of [[1280, 820], [1920, 1080], [820, 900], [601, 844], [600, 844], [390, 844]]) {
+  for (const [width, height] of [[1280, 820], [1920, 1080], [824, 900], [823, 900], [601, 844], [600, 844], [390, 844]]) {
     await setViewport(tab, width, height, width <= 390);
     const edges = await evaluate(tab, `(() => {
       const stage = document.querySelector('main[data-layout="project"]');
@@ -5109,11 +5495,14 @@ async function checkDiscoverReaderFit(tab, selector) {
       const reader = pane?.getBoundingClientRect();
       return {
         stageLeft: frame?.left, stageRight: frame?.right, paneLeft: reader?.left, paneRight: reader?.right,
-        focused: title === document.activeElement,
+        focused: title === document.activeElement, placement: pane?.dataset.place,
+        stageVisible: stage?.checkVisibility({ visibilityProperty: true }),
       };
     })()`);
-    const fits = width <= 600 ? Math.abs(edges.paneLeft) <= 1 && Math.abs(edges.paneRight - width) <= 1
-      : edges.stageLeft >= -1 && edges.stageRight <= edges.paneLeft - 23 && Math.abs(edges.paneRight - width) <= 1;
+    const fits = width < 824
+      ? edges.placement === "sheet" && !edges.stageVisible && Math.abs(edges.paneLeft) <= 1 && Math.abs(edges.paneRight - width) <= 1
+      : edges.placement === "side" && edges.stageVisible && edges.stageLeft >= -1 &&
+        edges.stageRight <= edges.paneLeft - 23 && Math.abs(edges.paneRight - width) <= 1;
     if (!fits || !edges.focused) {
       throw new Error(`Discover and its open reader did not fit with focus at ${width}px: ${JSON.stringify(edges)}`);
     }
@@ -5536,7 +5925,20 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     return range.getClientRects().length === 1;
   })()`)) throw new Error("The expanded log title did not fit on one line");
   await captureBriefScreens(tab, input.capture_directory, "adoption-output-sheet");
+  await setViewport(tab, 824, 844);
+  const collapse = `document.querySelector('[data-baseline-output] button[aria-label="Collapse"]')`;
+  if ((await until(tab, `(${collapse})?.focus(), document.activeElement === (${collapse})`)).timed_out) {
+    throw new Error("The expanded log did not allow focusing Collapse where the Discover split still fits");
+  }
+  await setViewport(tab, 823, 844);
+  const expandedHeading = `document.querySelector('[data-baseline-output] .dp[data-place="sheet"] h2')`;
+  if ((await until(tab, `document.activeElement === (${expandedHeading})`)).timed_out) {
+    throw new Error("Hiding Collapse did not move focus into the expanded log");
+  }
   await setViewport(tab, 1440, 900);
+  if (!await evaluate(tab, `document.activeElement === (${expandedHeading})`)) {
+    throw new Error("Showing Collapse again moved focus out of the expanded log");
+  }
   await evaluate(tab, `document.querySelector('[data-baseline-output] button[aria-label="Collapse"]').click(), true`);
   if ((await until(tab, `Boolean(document.querySelector('[data-baseline-output] .dp[data-place="side"]'))`)).timed_out) {
     throw new Error("Collapsing the baseline output did not restore the docked pane");
@@ -5738,6 +6140,143 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     violations,
     responsive,
   };
+  await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// Check the same saved cleanup hold through Work, a scoped saved request,
+// and a reload. The server has to resolve retry and replacement itself.
+async function runHeldBaselineCleanupScenario(dt, input, facts) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  const work = input.origin + "/views";
+  const action = (label) => `Array.from(document.querySelectorAll('.adoption-card button, [data-brief-form] button'))
+    .find(button => button.textContent.trim() === ${JSON.stringify(label)})`;
+  const retry = action("Retry cleanup");
+  const fresh = action("Run a fresh check");
+  const saved = "document.querySelector('main h1')?.textContent === 'Your request is saved'";
+  const noRunning = `!Array.from(document.querySelectorAll('.adoption-baseline-head [data-variant]'))
+    .some(badge => ['success', 'accent'].includes(badge.dataset.variant))`;
+  const check = "document.querySelector('.adoption-baseline-head')?.textContent";
+  const pending = `Boolean(${check}?.includes('Waiting for cleanup') && (${retry}) && (${fresh}) && ${noRunning})`;
+  const unavailable = `Boolean(${check}?.includes('Needs fresh check') && !(${retry}) && (${fresh}) && ${noRunning})`;
+  const viewportSizes = BRIEF_VIEWPORTS.filter(([width]) => [1280, 390, 320].includes(width));
+  async function expect(expression, message) {
+    if ((await until(tab, expression)).timed_out) throw new Error(message);
+  }
+  async function putFixture(pathname) {
+    const response = await fetch(input.origin + "/__test/" + pathname, { method: "POST" });
+    if (!response.ok) throw new Error(`The cleanup fixture ${pathname} failed: ${response.status}`);
+  }
+  async function capture(name, ready) {
+    await expect(ready, `The cleanup view did not open for ${name}`);
+    await captureBriefScreens(tab, input.capture_directory, `adoption-cleanup-${name}`, async () => {
+      const card = "document.querySelector('.adoption-baseline')";
+      await evaluate(tab, `(${card}).scrollIntoView({ block: "center", behavior: "instant" }), true`);
+      if (!await evaluate(tab, `document.documentElement.scrollWidth <= document.documentElement.clientWidth`)) {
+        throw new Error(`The cleanup card overflowed for ${name}`);
+      }
+    }, viewportSizes);
+  }
+  async function checkCurrentCommit() {
+    const start = `Array.from(document.querySelectorAll('.adoption-card button'))
+      .find(button => /^(Check commit |Run tests now$|Test this commit$)/.test(button.textContent.trim()))`;
+    await expect(`Boolean(${start})`, "Work did not offer a check of the current commit");
+    await activateLogControl(tab, start);
+  }
+  // Hold only the outgoing browser request to inspect both busy actions.
+  // Release it to the real server for the refusal or restored result.
+  async function retryWithCapture(opID, name) {
+    const route = `/workspace/adoption/checks/${opID}/retry-cleanup`;
+    await evaluate(tab, `(() => {
+      const send = window.fetch;
+      const gate = new Promise(resolve => window.releaseCleanup = resolve);
+      window.fetch = async (url, options) => {
+        if (url === ${JSON.stringify(route)}) {
+          await gate;
+          window.fetch = send;
+        }
+        return send.call(window, url, options);
+      };
+    })()`);
+    try {
+      await activateLogControl(tab, retry);
+      await capture(name, `(${action("Retrying cleanup…")})?.disabled && (${fresh})?.disabled`);
+    } finally {
+      await evaluate(tab, "window.releaseCleanup(), delete window.releaseCleanup, true");
+    }
+  }
+
+  await putFixture("commit-unfixed?result=cleanup-fail");
+  await navigate(tab, work + "#link=" + input.link);
+  await checkCurrentCommit();
+  await capture("work-failed", pending);
+  const failed = (await readBrowserWorkspace(tab, input)).adoption.baseline;
+  if (failed.verdict !== "tests_failed") throw new Error("The held check did not retain its failed verdict");
+  await navigate(tab, work);
+  await expect(pending, "Work lost the cleanup hold on reopen");
+  await activateLogControl(tab, action("View test results"));
+  await showBaselineLog(tab, "TestOrdersBaseline", "example.com/orders/cmd/worker");
+  await expect(`document.querySelector('[data-baseline-output] pre')?.textContent.includes('starting failure')`,
+    "The held check did not open the exact failed test output");
+  await navigate(tab, work);
+  const requestGoal = `Array.from(document.querySelectorAll('.discover-goals button'))
+    .find(button => button.querySelector('strong')?.textContent.trim() === 'Request a change')`;
+  await expect(`Boolean(${requestGoal})`, "Work did not offer the request goal during the cleanup hold");
+  await activateLogControl(tab, requestGoal);
+  const save = action("Save request");
+  const request = "Keep tracking details in the next request.";
+  const field = "document.querySelector('textarea[name=brief]')";
+  await expect(`Boolean(${field})`, "Work did not offer a request next to the held baseline");
+  await evaluate(tab, `(${field}).focus(), true`);
+  await tab.dt.send("Input.insertText", { text: request }, tab.sessionId);
+  await expect(`Boolean((${save}) && !(${save}).disabled)`, "A cleanup hold did not let the owner save a request");
+  await activateLogControl(tab, save);
+  await capture("request-failed", `${saved} && ${pending}`);
+  const savedURL = await evaluate(tab, "location.href");
+  await navigate(tab, savedURL);
+  await expect(`${saved} && ${pending}`, "The saved request lost its cleanup hold on reopen");
+
+  await retryWithCapture(failed.op_id, "request-retrying");
+  await expect(`${pending} && document.querySelector('.adoption-baseline [role=alert]')?.textContent.includes('temporary files')`,
+    "The cleanup refusal did not leave the saved verdict and both actions available");
+  await putFixture("finish-check-cleanup");
+  await activateLogControl(tab, retry);
+  await capture("request-unverified", `${saved} && ${unavailable}`);
+  await navigate(tab, work);
+  await capture("work-unverified", unavailable);
+  await activateLogControl(tab, fresh);
+  await expect(`Boolean(${action("Rerun tests")})`, "A fresh check did not replace the unverified verdict");
+  const replacement = (await readBrowserWorkspace(tab, input)).adoption.baseline;
+  if (replacement.op_id === failed.op_id || replacement.commit !== failed.commit) {
+    throw new Error("The fresh check did not replace the displayed check on the same commit");
+  }
+
+  await putFixture("commit-fix?standalone=true&result=cleanup-pass");
+  await navigate(tab, savedURL);
+  const { repository } = (await readBrowserWorkspace(tab, input)).adoption;
+  const newerCommit = `Boolean(${action("Check commit " + repository.commit.slice(0, 7))}) && !(${retry})`;
+  await capture("request-newer-commit", newerCommit);
+  await navigate(tab, work);
+  await capture("work-newer-commit", newerCommit);
+  await checkCurrentCommit();
+  await capture("work-passed", pending);
+  const passing = (await readBrowserWorkspace(tab, input)).adoption.baseline;
+  if (passing.verdict !== "passed") throw new Error("Cleanup did not retain the passing verdict");
+  await navigate(tab, savedURL);
+  await capture("request-passed", pending);
+  await navigate(tab, work);
+  await expect(pending, "Work lost the passing hold on reopen");
+  await putFixture("finish-check-cleanup?restore=true");
+  await retryWithCapture(passing.op_id, "work-retrying");
+  await expect(`!(${retry}) && !(${fresh})`, "The verified cleanup did not remove its actions");
+  const settled = (await readBrowserWorkspace(tab, input)).adoption.baseline;
+  if (settled.state !== "passed" || settled.op_id !== passing.op_id || settled.verdict !== undefined) {
+    throw new Error("Retry cleanup must use the existing result without starting a fresh check");
+  }
+  await navigate(tab, savedURL);
+  await expect(`document.querySelector('main')?.innerText.includes(${JSON.stringify(request)}) && !(${retry})`,
+    "The saved request did not reopen after the passing check was usable");
+  facts.cleanup = true;
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 
@@ -6530,14 +7069,17 @@ async function checkRepositoryFindingInDiscover(tab, input) {
   const restoredList = await until(tab, `${fileButton} && document.querySelectorAll('.dp .file-review-row').length === 7`);
   if (restoredList.timed_out) throw new Error("clearing search did not restore the full first page");
   await evaluate(tab, `${fileButton}.focus(), ${fileButton}.click(), true`);
+  const workspaceSource = "go 1.27\n\nuse .\n" +
+    "// Workspace notes explain which local modules developers use and why this committed workspace is checked.\n".repeat(60);
   const opened = await until(tab, `(() => {
     const code = document.querySelector('.source-code[aria-label="go.work"]');
     const commit = document.querySelector('.adoption-blockers .adoption-meta span code')?.textContent;
-    return code?.textContent === 'go 1.27\\n\\nuse .\\n' && commit !== undefined &&
+    return code?.textContent === ${JSON.stringify(workspaceSource)} && commit !== undefined &&
       document.querySelector('.dp-body > .adoption-baseline-copy')?.textContent === 'Commit ' + commit;
   })()`);
   if (opened.timed_out) throw new Error("the finding did not open exact committed go.work beside the blocked request");
   await captureBriefScreens(tab, input.capture_directory, "adoption-committed-workspace-file");
+  await checkFindingSourceResize(tab);
   await evaluate(tab, 'document.querySelector(\'.dp button[aria-label="Back to affected paths"]\').click(), true');
   const returned = await until(tab, `document.activeElement === ${fileButton} && !document.querySelector('.source-code')`);
   if (returned.timed_out) throw new Error("Back did not return to the selected finding row");
@@ -6606,6 +7148,351 @@ async function checkRepositoryFindingInDiscover(tab, input) {
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
 }
 
+// Keep the committed file's visible character when it reflows or Agents covers it.
+async function checkFindingSourceResize(tab) {
+  const code = `document.querySelector('.source-code[aria-label="go.work"]')`;
+  const setup = `const source = ${code}; const pane = source.closest('.dp-body');`;
+  await setViewport(tab, 824, 844);
+  if ((await until(tab, `(${code})?.closest('.dp').dataset.place === 'side'`)).timed_out) {
+    throw new Error("The committed workspace source did not open beside Discover.");
+  }
+  const positioned = await evaluate(tab, `(() => {
+    ${setup}
+    const line = document.createRange();
+    line.selectNodeContents(source.querySelector('[data-line="30"]'));
+    const [first, ...fragments] = line.getClientRects();
+    const continued = fragments.find((fragment) => fragment.width > 1 && fragment.top > first.top + 1);
+    if (continued === undefined) return false;
+    pane.scrollTop += continued.top - pane.getBoundingClientRect().top;
+    return new Promise(resolve => requestAnimationFrame(() => resolve(true)));
+  })()`);
+  if (!positioned) throw new Error("The committed source fixture did not wrap the reader's starting line.");
+  const readPlace = `(() => {
+    ${setup}
+    const frame = pane.getBoundingClientRect();
+    const caret = document.caretPositionFromPoint(frame.left + pane.clientWidth / 2, frame.top + 5);
+    if (!(caret?.offsetNode instanceof Text) || !source.contains(caret.offsetNode) || !caret.offsetNode.length) return false;
+    const line = document.createRange();
+    const offset = Math.min(caret.offset, caret.offsetNode.length - 1);
+    line.setStart(caret.offsetNode, offset);
+    line.setEnd(caret.offsetNode, offset + 1);
+    window.__findingSourcePlace = { line, inset: line.getBoundingClientRect().top - frame.top };
+    return caret.offsetNode.parentElement?.closest('[data-line]')?.dataset.line;
+  })()`;
+  const saved = await until(tab, `${readPlace} === '30'`);
+  if (saved.timed_out) throw new Error("The committed file did not have visible scrolled source text.");
+  async function checkPlace(place, action) {
+    const retained = await until(tab, `(() => {
+      ${setup}
+      const { line, inset } = window.__findingSourcePlace;
+      return pane.closest('.dp').dataset.place === ${JSON.stringify(place)} &&
+        pane.checkVisibility({ visibilityProperty: true }) && source.contains(line.startContainer) &&
+        Math.abs(line.getBoundingClientRect().top - pane.getBoundingClientRect().top - inset) <= 1;
+    })()`);
+    if (retained.timed_out) {
+      const position = await evaluate(tab, `(() => {
+        ${setup}
+        const { line, inset } = window.__findingSourcePlace;
+        return { character: line.toString(), startingInset: inset, scrollTop: pane.scrollTop,
+          inset: line.getBoundingClientRect().top - pane.getBoundingClientRect().top };
+      })()`);
+      throw new Error(`The committed file lost its visible source ${action}: ${JSON.stringify(position)}.`);
+    }
+  }
+  async function checkRoundTrip() {
+    for (const [width, place] of [[823, "sheet"], [824, "side"]]) {
+      await setViewport(tab, width, 844);
+      await checkPlace(place, `going to the ${place}`);
+    }
+  }
+  try {
+    await checkRoundTrip();
+    await setViewport(tab, 1440, 844);
+    await checkPlace("side", "before opening Agents");
+    await evaluate(tab, `(() => {
+      ${setup}
+      const saved = window.__findingSourcePlace;
+      saved.parkObserver = new ResizeObserver(([entry]) => {
+        if (entry.contentRect.width !== 0) return;
+        saved.parked = true;
+        saved.parkObserver.disconnect();
+      });
+      saved.parkObserver.observe(pane);
+      return true;
+    })()`);
+    await activateLogControl(tab, "document.getElementById('highbay-agents-toggle')");
+    const parked = await until(tab, `window.__findingSourcePlace.parked &&
+      document.querySelector('#highbay-agents[data-state=open]')?.checkVisibility({ visibilityProperty: true })`);
+    if (parked.timed_out) {
+      throw new Error("Opening Agents did not cover the wide checked file with the dock.");
+    }
+    await setViewport(tab, 823, 844);
+    await checkPlace("sheet", "when it returned as a sheet after Agents covered it");
+    await activateLogControl(tab, "document.querySelector('#highbay-dock-close')");
+    await setViewport(tab, 824, 844);
+    await checkPlace("side", "returning to the side after closing Agents");
+    const scroll = await evaluate(tab, `(() => {
+      ${setup}
+      const frame = pane.getBoundingClientRect();
+      return { x: frame.left + pane.clientWidth / 2, y: frame.top + pane.clientHeight / 2, top: pane.scrollTop };
+    })()`);
+    await tab.dt.send("Input.dispatchMouseEvent", {
+      type: "mouseWheel", x: scroll.x, y: scroll.y, deltaX: 0, deltaY: 150,
+    }, tab.sessionId);
+    const moved = await until(tab, `Math.abs((${code}).closest('.dp-body').scrollTop - ${scroll.top + 150}) <= 1`);
+    const newLine = await evaluate(tab, readPlace);
+    if (moved.timed_out || typeof newLine !== "string" || newLine === "30") {
+      throw new Error("Scrolling did not establish a new reading position in the committed file.");
+    }
+    await checkRoundTrip();
+  } finally {
+    await evaluate(tab, "window.__findingSourcePlace.parkObserver?.disconnect(), delete window.__findingSourcePlace, true");
+  }
+}
+
+// checkAgentsEscapeKeepsRepairFile reads the same checked source while Agents
+// shares the desktop side slot or sits beneath the laptop's reader. Escape in
+// Agents must leave the saved file mounted at the same scroll position.
+async function checkAgentsEscapeKeepsRepairFile(tab) {
+  const dock = "#highbay-agents[data-state=open]:not([hidden])";
+  for (const [width, sharesSide] of [[1440, true], [1280, false]]) {
+    await setViewport(tab, width, 900);
+    if (await evaluate(tab, `document.querySelector(${JSON.stringify(dock)}) !== null`)) {
+      await evaluate(tab, "document.querySelector('#highbay-dock-close').click(), true");
+    }
+    const ready = await until(tab, "document.querySelector('#highbay-agents-toggle')?.checkVisibility()");
+    if (ready.timed_out) throw new Error(`The Agents opener did not return at ${width}px.`);
+    const scrollTop = await evaluate(tab, `(() => {
+      const reader = document.querySelector('.dp');
+      const body = reader.querySelector('.dp-body');
+      body.scrollTop = 900;
+      window.__checkedFileWhileAgentsOpen = { reader, body, top: body.scrollTop, source: reader.querySelector('pre') };
+      const toggle = document.querySelector('#highbay-agents-toggle');
+      toggle.focus();
+      toggle.click();
+      return window.__checkedFileWhileAgentsOpen.top;
+    })()`);
+    if (scrollTop <= 0) throw new Error("The checked file did not have enough source to scroll.");
+    const offered = await until(tab, `(() => {
+      const reader = window.__checkedFileWhileAgentsOpen.reader;
+      const dock = document.querySelector(${JSON.stringify(dock)});
+      return dock !== null && reader.isConnected &&
+        reader.checkVisibility({ visibilityProperty: true }) === ${!sharesSide};
+    })()`);
+    if (offered.timed_out) throw new Error(`Agents did not open beside the checked file at ${width}px.`);
+    await evaluate(tab, "document.querySelector('#highbay-dock-close').focus(), true");
+    await tab.dt.send("Input.dispatchKeyEvent", {
+      type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+    }, tab.sessionId);
+    await tab.dt.send("Input.dispatchKeyEvent", {
+      type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+    }, tab.sessionId);
+    const returned = await until(tab, `(() => {
+      const saved = window.__checkedFileWhileAgentsOpen;
+      const target = ${sharesSide ? "saved.reader.querySelector('h2')" : "document.querySelector('#highbay-agents-toggle')"};
+      return document.querySelector('#highbay-agents[data-state=open]') === null &&
+        saved.reader === document.querySelector('.dp') && saved.source === saved.reader.querySelector('pre') &&
+        saved.reader.checkVisibility({ visibilityProperty: true }) &&
+        Math.abs(saved.body.scrollTop - saved.top) < 1 && document.activeElement === target;
+    })()`);
+    if (returned.timed_out) throw new Error(`Escape from Agents lost the checked file or its return focus at ${width}px.`);
+    await evaluate(tab, "delete window.__checkedFileWhileAgentsOpen, true");
+  }
+  // The caller resumes reading and closing this file after the dock check.
+  await evaluate(tab, "document.querySelector('.dp h2').focus({ preventScroll: true }), true");
+}
+
+// The phone terminal covers a nested evidence reader without discarding it.
+async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
+  const capture = async (name) => {
+    if (!captureDirectory) return;
+    fs.mkdirSync(captureDirectory, { recursive: true });
+    for (const theme of ["dark", "light"]) {
+      await tab.dt.send("Emulation.setEmulatedMedia", {
+        features: [{ name: "prefers-color-scheme", value: theme }],
+      }, tab.sessionId);
+      await captureScreenshot(tab, path.join(captureDirectory, `${name}-${theme}.png`));
+    }
+  };
+  const reader = `document.querySelector('[data-baseline-output] .dp')`;
+  const source = `(${reader})?.querySelector('pre.source-code')`;
+  const results = `Array.from(document.querySelectorAll('.repair-card button'))
+    .find((button) => button.textContent.trim() === 'View test results')`;
+  await setViewport(tab, 1280, 820);
+  await activateLogControl(tab, results);
+  await showBaselineLog(tab, "TestTotal", "example.com/orders/internal/calc");
+  const fullFile = `(${reader})?.querySelector('button[aria-label^="Show full checked file"]')`;
+  if ((await until(tab, `Boolean(${fullFile})`)).timed_out) {
+    throw new Error("The starting test did not show the checked source excerpt.");
+  }
+  await activateLogControl(tab, fullFile);
+  const scrolled = await until(tab, `(() => {
+    const source = ${source};
+    if (!source?.textContent.includes('{60, 7, 67},') || source.scrollHeight <= source.clientHeight) return false;
+    const row = Array.from(source.querySelectorAll('[data-line]')).find((line) =>
+      line.textContent.includes('Compare the same saved inputs'));
+    source.scrollIntoView({ block: 'end', behavior: 'instant' });
+    source.scrollTop += row.getBoundingClientRect().top - source.getBoundingClientRect().top;
+    return source.scrollTop > 0;
+  })()`);
+  if (scrolled.timed_out) throw new Error("The checked file did not open at a readable scroll position.");
+  const noted = await until(tab, `(() => {
+    const source = ${source};
+    const viewport = source.getBoundingClientRect();
+    const caret = document.caretPositionFromPoint(viewport.left + source.clientWidth / 2, viewport.top + 5);
+    if (!(caret?.offsetNode instanceof Text) || !source.contains(caret.offsetNode) || !caret.offsetNode.length) return false;
+    const offset = Math.min(caret.offset, caret.offsetNode.length - 1);
+    const line = document.createRange();
+    line.setStart(caret.offsetNode, offset);
+    line.setEnd(caret.offsetNode, offset + 1);
+    const bounds = line.getBoundingClientRect();
+    window.__coveredStartingFile = { reader: ${reader}, source, text: source.textContent, line, inset: bounds.top - viewport.top };
+    return bounds.bottom > viewport.top && bounds.top < viewport.bottom;
+  })()`);
+  if (noted.timed_out) throw new Error("The checked file did not expose an exact reading position.");
+
+  const agents = `document.querySelector('#highbay-agents-toggle')`;
+  if ((await until(tab, `Boolean((${agents})?.checkVisibility())`)).timed_out) {
+    throw new Error("The Agents control did not appear beside the checked source.");
+  }
+  await activateLogControl(tab, agents);
+  const terminalAction = `Array.from(document.querySelectorAll('#highbay-agents [data-activity-role] button'))
+    .find((button) => button.textContent.trim() === 'Open terminal' &&
+      button.closest('[data-activity-role]').textContent.includes('Test repair'))`;
+  if ((await until(tab, `Boolean(${terminalAction})`)).timed_out) throw new Error("Activity did not offer the repair terminal.");
+  await activateLogControl(tab, terminalAction);
+  const liveTerminal = `document.querySelector('#highbay-agents[data-terminal][data-state="open"] .xterm-helper-textarea')`;
+  const state = `(() => {
+    const saved = window.__coveredStartingFile;
+    const current = ${source};
+    const line = saved.line.getBoundingClientRect();
+    const box = current?.getBoundingClientRect();
+    const body = current?.closest('.dp-body').getBoundingClientRect();
+    const visibleCharacter = box && body && line.top >= Math.max(box.top, body.top) - 2 &&
+      line.bottom <= Math.min(box.bottom, body.bottom) + 1;
+    return { sameReader: saved.reader === (${reader}), sameSource: saved.source === current,
+      sameText: saved.text === current?.textContent, sameCharacter: current?.contains(saved.line.startContainer),
+      startingInset: saved.inset, inset: line.top - box?.top, visibleCharacter, top: current?.scrollTop, width: current?.clientWidth,
+      focus: document.activeElement?.id || document.activeElement?.tagName,
+      visibility: current && getComputedStyle(current).visibility };
+  })()`;
+  const sourceVisible = `(${reader})?.checkVisibility({ visibilityProperty: true }) === true`;
+  if ((await until(tab, `Boolean(${liveTerminal}) && ${sourceVisible}`)).timed_out) {
+    const observed = await evaluate(tab, `(() => {
+      const dock = document.getElementById('highbay-agents');
+      const pane = ${reader};
+      const input = ${liveTerminal};
+      const focus = document.activeElement;
+      const focusArea = focus === null ? 'none' : focus === input ? 'terminal input' :
+        dock?.contains(focus) ? 'Agents' : pane?.contains(focus) ? 'checked source' : 'elsewhere';
+      return { width: innerWidth, height: innerHeight, dockState: dock?.dataset.state ?? 'absent',
+        dockTab: dock?.dataset.tab ?? null, terminalSelected: dock?.hasAttribute('data-terminal') === true,
+        terminalMounted: Boolean(dock?.querySelector('.workspace-terminal')), terminalInput: Boolean(input),
+        sourcePresent: Boolean(pane), sourceVisible: ${sourceVisible}, focus: focusArea };
+    })()`);
+    throw new Error("The desktop repair terminal and checked source did not appear together: " + JSON.stringify(observed));
+  }
+  const besideTerminal = await evaluate(tab, state);
+
+  await setViewport(tab, 390, 844, true);
+  if ((await until(tab, `Boolean(${liveTerminal}) && document.querySelector('#highbay-agents').offsetHeight >= innerHeight * 0.95`)).timed_out) {
+    throw new Error("The open terminal did not fill the phone viewport.");
+  }
+  await capture("repair-terminal-cover-390x844");
+  if (await evaluate(tab, `(${reader})?.checkVisibility({ visibilityProperty: true })`)) {
+    throw new Error("The full-screen phone terminal left the nested checked source visible.");
+  }
+  const behindTerminal = await evaluate(tab, state);
+  await checkExpandedTerminalKeyboard(tab, { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, modifiers: 10 },
+    () => capture("repair-terminal-quick-message-390x844"));
+
+  await activateLogControl(tab, `document.querySelector('#highbay-terminal-back')`);
+  const visibleAgentFocus = `(() => {
+    const focused = document.activeElement;
+    if (!focused?.closest('#highbay-agents') || !focused.checkVisibility({ visibilityProperty: true })) return false;
+    const bounds = focused.getBoundingClientRect();
+    return focused.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2));
+  })()`;
+  if ((await until(tab, `!(${liveTerminal}) && ${visibleAgentFocus}`)).timed_out) {
+    throw new Error("All agents did not return focus to a visible Activity control.");
+  }
+  const afterTerminal = await evaluate(tab, state);
+  const returnControl = `document.querySelector('#highbay-agents .ui-dock-return[title="TestTotal"]')`;
+  const readerWaiting = `(() => {
+    const control = ${returnControl};
+    const bounds = control?.getBoundingClientRect();
+    return (${reader})?.checkVisibility({ visibilityProperty: true }) === false &&
+      bounds && control.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2));
+  })()`;
+  const atReadingPlace = `(() => {
+    const current = ${state};
+    return current.sameReader && current.sameSource && current.sameText && current.sameCharacter && current.visibleCharacter &&
+      current.visibility === 'visible' && Math.abs(current.inset - current.startingInset) <= 1;
+  })()`;
+  const readerFocused = `document.activeElement === (${reader})?.querySelector('h2')`;
+  for (const height of [844, 520]) {
+    await setViewport(tab, 390, height, true);
+    if ((await until(tab, `${readerWaiting} && ${visibleAgentFocus}`)).timed_out) {
+      throw new Error(`Activity or its way back to the file was obscured at 390×${height}.`);
+    }
+    if (captureDirectory && (await until(tab, `document.querySelector('#highbay-agents').getAnimations({ subtree: true })
+      .every((animation) => !Number.isFinite(animation.effect?.getComputedTiming().endTime) ||
+        (!animation.pending && animation.playState !== 'running'))`)).timed_out) {
+      throw new Error("Activity did not settle for the phone capture.");
+    }
+    await capture(`repair-terminal-all-agents-390x${height}`);
+  }
+
+  // The parked reader cannot receive keyboard focus from the visible Activity panel.
+  for (const modifiers of [0, 8]) {
+    await evaluate(tab, `(${returnControl}).focus(), true`);
+    for (let step = 0; step < 18; step++) {
+      const key = { key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers };
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...key }, tab.sessionId);
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...key }, tab.sessionId);
+      if (await evaluate(tab, `Boolean(document.activeElement?.closest('[data-baseline-output] .dp'))`)) {
+        throw new Error("Keyboard focus moved from Activity to the parked reader.");
+      }
+    }
+  }
+
+  await setViewport(tab, 390, 844, true);
+  await activateLogControl(tab, returnControl);
+  if ((await until(tab, `${atReadingPlace} && ${readerFocused}`)).timed_out) {
+    throw new Error("Back to TestTotal did not restore the checked file and focus: " + JSON.stringify(await evaluate(tab, state)));
+  }
+  await capture("repair-terminal-return-390x844");
+
+  await setViewport(tab, 1280, 820);
+  if ((await until(tab, `${atReadingPlace} && ${readerFocused}`)).timed_out) {
+    const afterResize = await evaluate(tab, state);
+    throw new Error("Returning from the phone terminal lost the checked source or its reading position: " +
+      JSON.stringify({ besideTerminal, behindTerminal, afterTerminal, afterResize }));
+  }
+  // Open Agents next to the desktop reader, then close it at phone width.
+  const collapse = `document.querySelector('#highbay-dock-close')`;
+  await activateLogControl(tab, collapse);
+  if ((await until(tab, `document.activeElement === (${agents}) && ${atReadingPlace} &&
+    !document.querySelector('#highbay-agents[data-state="closing"]')`)).timed_out) {
+    throw new Error("The desktop dock did not return focus to Agents.");
+  }
+  await capture("repair-terminal-return-1280x820");
+  await activateLogControl(tab, agents);
+  await setViewport(tab, 390, 844, true);
+  if ((await until(tab, `${readerWaiting} && ${visibleAgentFocus}`)).timed_out) {
+    throw new Error("The open phone Activity panel did not keep its focused surface.");
+  }
+  await activateLogControl(tab, collapse);
+  if ((await until(tab, `${atReadingPlace} && ${readerFocused} && !document.querySelector('#highbay-agents[data-state="closing"]')`)).timed_out) {
+    throw new Error("Closing phone Agents did not restore the checked file and focus: " + JSON.stringify(await evaluate(tab, state)));
+  }
+  await capture("repair-activity-closed-return-390x844");
+  await setViewport(tab, 1280, 820);
+  await evaluate(tab, "delete window.__coveredStartingFile, true");
+  await activateLogControl(tab, `(${reader}).querySelector('.dp-close')`);
+  await setViewport(tab, 1440, 900);
+}
+
 // runTestRepairScenario drives Discover from a failed baseline through starting
 // an isolated repair, inspecting dual test outputs and the candidate diff sheet,
 // checking deliberate confirmation, and fast-forwarding the approved fix.
@@ -6631,6 +7518,20 @@ async function runTestRepairScenario(dt, input, facts) {
     throw new Error("Failed baseline did not offer Prepare a fix: " +
       await evaluate(tab, "document.querySelector('.adoption-card')?.innerText"));
   }
+  const startingRow = `Boolean(document.querySelector('[data-baseline-output] button[aria-label="View TestTotal in example.com/orders/internal/calc"]'))`;
+  const startingSource = `document.querySelector('[data-baseline-output] .baseline-source-file')?.textContent.includes('t.Fatal("wrong")')`;
+  if (input.capture_directory) {
+    const baselineResults = `Array.from(document.querySelectorAll('.adoption-actions button'))
+      .find(button => button.textContent.trim() === 'View test results')`;
+    await activateLogControl(tab, baselineResults);
+    await captureBaselineReaderAt601(tab, input.capture_directory, "starting-list-work", startingRow);
+    await showBaselineLog(tab, "TestTotal", "example.com/orders/internal/calc");
+    await captureBaselineReaderAt601(tab, input.capture_directory, "starting-reader-work", startingSource);
+    await activateLogControl(tab, `document.querySelector('[data-baseline-output] .dp-close')`);
+    if ((await until(tab, `document.activeElement === (${baselineResults})`)).timed_out) {
+      throw new Error("Closing the starting result did not restore its Work control");
+    }
+  }
   await evaluate(tab, `(${requestGoal}).click()`);
   const saveRequest = `Array.from(document.querySelectorAll('main [data-brief-form] button')).find((button) =>
     button.textContent.trim() === 'Save request')`;
@@ -6648,6 +7549,7 @@ async function runTestRepairScenario(dt, input, facts) {
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
   await checkRepairActivity(tab, input.capture_directory);
+  await checkPhoneTerminalOverSavedSource(tab, input.capture_directory);
   const strategiesVisible = await evaluate(tab,
     "Boolean(document.querySelector('main [data-brief-form] .discover-migration-timing input[type=checkbox]'))");
   if (!strategiesVisible) throw new Error("Saving during repair hid the request's strategy choice");
@@ -6820,6 +7722,7 @@ async function runTestRepairScenario(dt, input, facts) {
     document.querySelectorAll('.dp').length === 1 && document.querySelector('.dp')?.textContent.includes('Checked repair')`;
   await evaluate(tab, `(${openComplete}).click()`);
   if ((await until(tab, fullSource)).timed_out) throw new Error("The complete checked version omitted text outside the changed hunk.");
+  await checkAgentsEscapeKeepsRepairFile(tab);
   await captureBriefScreens(tab, input.capture_directory, "repair-complete-checked-file");
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
@@ -6894,11 +7797,14 @@ async function runTestRepairScenario(dt, input, facts) {
     throw new Error("The reopened repair lost its starting check");
   }
   await evaluate(tab, `(${startingOutput}).click(), true`);
+  if (input.capture_directory) await captureBaselineReaderAt601(tab, input.capture_directory, "starting-list-request", startingRow);
   await showBaselineLog(tab, "TestTotal", "example.com/orders/internal/calc");
   if ((await until(tab, `Boolean(document.querySelector('[data-baseline-output] .check-output-text')?.textContent.includes('FAIL: TestTotal'))`)).timed_out) {
     const detail = await evaluate(tab, `document.querySelector('[data-baseline-output]')?.innerText.slice(0, 400)`);
     throw new Error("The repair did not reopen its starting check and saved log: " + detail);
   }
+  await checkNamedTestFind(tab);
+  if (input.capture_directory) await captureBaselineReaderAt601(tab, input.capture_directory, "starting-reader-request", startingSource);
   await checkStartingTestSource(tab, input, {
     test: "TestTotal", pkg: "example.com/orders/internal/calc",
     path: "internal/calc/calc_test.go", expected: 't.Fatal("wrong")',
@@ -7407,7 +8313,7 @@ async function runMigrationScenario(dt, input, facts) {
   const comparison = await until(tab, `document.querySelector('[aria-label="Compare layouts"]') ||
     Array.from(document.querySelectorAll('h2')).some((heading) => heading.textContent === 'Compare layouts')`);
   if (comparison.timed_out) throw new Error("Compare layouts did not open supporting evidence");
-  await checkDiscoverReaderFit(tab, '.dp[data-place="side"]');
+  await checkDiscoverReaderFit(tab, '.dp[data-detail-pane]');
   await captureBriefScreens(tab, input.capture_directory, "discover-compare-layouts");
   await setViewport(tab, 1440, 900, false);
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
@@ -8201,10 +9107,10 @@ async function checkAgreementNavigation(tab, proposal, target, focused, captureD
   await setViewport(tab, 1440, 900);
 }
 
-async function captureBriefScreens(tab, directory, name, prepare) {
+async function captureBriefScreens(tab, directory, name, prepare, viewports = BRIEF_VIEWPORTS) {
   if (!directory) return;
   fs.mkdirSync(directory, { recursive: true });
-  for (const [width, height, viewport] of BRIEF_VIEWPORTS) {
+  for (const [width, height, viewport] of viewports) {
     await setViewport(tab, width, height, width <= 390);
     for (const theme of ["light", "dark"]) {
       await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, tab.sessionId);

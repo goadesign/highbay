@@ -105,6 +105,20 @@
   .brief-delivery-status { min-block-size: 2lh; }
 }
 
+/* Discover's submitted request moves below its lead when the stage holds
+   one column (frame.css); the jump to it shows only then. */
+.brief-request-jump { display: none; }
+
+@container workspace (max-width: 860px) {
+  .brief-request-jump { display: block; }
+}
+
+@media (min-width: 861px) and (max-width: 1599px) {
+  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]:not(:root[data-pane-slot="agents"] .dp)) .brief-request-jump {
+    display: block;
+  }
+}
+
 .brief-original {
   padding: 14px 16px;
   border: 1px solid var(--border);

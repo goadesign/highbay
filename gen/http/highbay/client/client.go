@@ -236,6 +236,10 @@ type Client struct {
 	// rerun_baseline_check endpoint.
 	RerunBaselineCheckDoer goahttp.Doer
 
+	// RetryCheckCleanup Doer is the HTTP client used to make requests to the
+	// retry_check_cleanup endpoint.
+	RetryCheckCleanupDoer goahttp.Doer
+
 	// ConfirmCheckStopped Doer is the HTTP client used to make requests to the
 	// confirm_check_stopped endpoint.
 	ConfirmCheckStoppedDoer goahttp.Doer
@@ -705,6 +709,7 @@ func NewClient(
 		GetMergeReviewFileDoer:            doer,
 		RunBaselineCheckDoer:              doer,
 		RerunBaselineCheckDoer:            doer,
+		RetryCheckCleanupDoer:             doer,
 		ConfirmCheckStoppedDoer:           doer,
 		StopRepositoryCheckDoer:           doer,
 		RetryRepositoryCheckDoer:          doer,
@@ -2037,6 +2042,25 @@ func (c *Client) RerunBaselineCheck() goa.Endpoint {
 		resp, err := c.RerunBaselineCheckDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "rerun_baseline_check", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RetryCheckCleanup returns an endpoint that makes HTTP requests to the
+// highbay service retry_check_cleanup server.
+func (c *Client) RetryCheckCleanup() goa.Endpoint {
+	var (
+		decodeResponse = DecodeRetryCheckCleanupResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRetryCheckCleanupRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RetryCheckCleanupDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "retry_check_cleanup", err)
 		}
 		return decodeResponse(resp)
 	}

@@ -62,7 +62,10 @@ func TestRerunBaselineChecksTheDisplayedFailure(t *testing.T) {
 	t.Cleanup(server.Close)
 	transport := genhttpclient.NewClient("http", strings.TrimPrefix(server.URL, "http://"),
 		server.Client(), goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
-	client := &genhighbay.Client{RerunBaselineCheckEndpoint: transport.RerunBaselineCheck()}
+	client := &genhighbay.Client{
+		GetWorkspaceEndpoint:       transport.GetWorkspace(),
+		RerunBaselineCheckEndpoint: transport.RerunBaselineCheck(),
+	}
 	_, err := cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: commit})
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
@@ -111,6 +114,45 @@ func TestRerunBaselineChecksTheDisplayedFailure(t *testing.T) {
 		assertRefusalSays(t, err, "conflict", "wait for the current repository operation")
 		_, err = cp.StartTestRepair(user, &genhighbay.StartTestRepairPayload{Commit: commit})
 		assertRefusalSays(t, err, "conflict", "wait for the repository check shown in Discover")
+
+		// Retain the other checkout's operation while switching this baseline
+		// from a failure to each cleanup hold. A fresh client read still sees
+		// the verdict, but neither hold can take the occupied slot.
+		saveBaseline := func(baseline *genhighbay.BaselineCheck) {
+			t.Helper()
+			cp.mu.Lock()
+			defer cp.mu.Unlock()
+			saved, err := cp.cards.loadAdoption()
+			require.NoError(t, err)
+			saved.Baseline = baseline
+			require.NoError(t, cp.cards.saveAdoption(saved))
+		}
+		func() {
+			defer saveBaseline(failed)
+			for _, state := range []string{"cleanup_pending", "cleanup_unverified"} {
+				hold := *failed
+				hold.State, hold.Verdict = state, new(genhighbay.BaselineVerdict("tests_failed"))
+				saveBaseline(&hold)
+				refreshed, err := client.GetWorkspace(user)
+				require.NoError(t, err)
+				require.NotNil(t, refreshed.Adoption)
+				assert.EqualValues(t, "wait_for_repository_check", refreshed.Adoption.NextAction)
+				require.NotNil(t, refreshed.Adoption.RepositoryCheckWait)
+				assert.Equal(t, "rerun_baseline", refreshed.Adoption.RepositoryCheckWait.BlockedStep)
+				assert.Equal(t, &hold, refreshed.Adoption.Baseline)
+				_, err = client.RerunBaselineCheck(user, request)
+				assertRefusalSays(t, err, "conflict", "wait for the current repository operation")
+				_, err = cp.StartTestRepair(user, &genhighbay.StartTestRepairPayload{Commit: commit})
+				assertRefusalSays(t, err, "conflict", "wait for the repository check shown in Discover")
+				if state == "cleanup_pending" {
+					// This fixture has no receipt to retry, so the owner
+					// can settle the hold as unverified while B still runs.
+					result, err := cp.RetryCheckCleanup(user, &genhighbay.RetryCheckCleanupPayload{OpID: hold.OpID})
+					require.NoError(t, err)
+					assert.Equal(t, "cleanup_unverified", result.State)
+				}
+			}
+		}()
 		held.release()
 		settleChecks(t, cp)
 		resumed, err := cp.GetWorkspace(user)

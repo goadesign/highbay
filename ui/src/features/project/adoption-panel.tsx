@@ -7,10 +7,10 @@ import type {
   BaselineTestFailure, DependencyFloorBlock, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
 } from "../../types";
 import {
-  adoptionReadinessBadge, baselineRecovery, baselineSummary, canRunFirstBaseline, dependencyCheckFailure, designStartNotice,
+  adoptionReadinessBadge, baselineAwaitsCleanup, baselineRecovery, baselineSummary, canRunFirstBaseline, dependencyCheckFailure, designStartNotice,
   findingBadge, hasServiceCheck, isGoRepositoryClass,
   heldDesign, repositoryBlockers, repositoryCheckWaitDetail, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, restartableCheck,
-  shortCommit, stopHoldsDesign, stoppableCheck,
+  retryableBaselineCleanup, shortCommit, stopHoldsDesign, stoppableCheck,
   type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineOutputState,
   type BoundaryChoice, type BoundaryReview, type OpenCheckOutput, type OpenRequestCheck,
 } from "../../domain/adoption";
@@ -172,6 +172,7 @@ export function AdoptionPanel({
   const showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== undefined;
   const committedGo = showBaseline && repository.source === "committed_tree";
   const failedCheck = next === "fix_tests";
+  const cleanupHeld = baselineAwaitsCleanup(adoption);
   const servicePending = hasServiceCheck(adoption);
   const showReview = showBoundaryReviewBadge && next === "review_service_imports";
   const findings = repository.findings.filter(({ code }) =>
@@ -181,7 +182,7 @@ export function AdoptionPanel({
     !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design")));
   const summary = showBaseline ? baselineSummary(adoption) : undefined;
   const checkDetails = baselineRecovery(baseline);
-  const incompleteCheck = next !== "wait_for_repository_check" && checkDetails !== undefined && !summary?.stale;
+  const incompleteCheck = !cleanupHeld && next !== "wait_for_repository_check" && checkDetails !== undefined && !summary?.stale;
   const diagnosticExcerpt = incompleteCheck && checkDetails.summary.kind === "diagnostic"
     ? checkDetails.summary.text : undefined;
   const canRunBaseline = showBaseline && currentCommit !== undefined && next === "run_baseline";
@@ -191,8 +192,10 @@ export function AdoptionPanel({
   const restartable = checkControls?.onRestart === undefined ? undefined : restartableCheck(adoption);
   const stopBaseline = stoppable?.check === "baseline" ? stoppable : undefined;
   const restartBaseline = restartable?.check === "baseline" ? restartable : undefined;
-  const shownBaseline = stopBaseline ?? restartBaseline;
-  const baselineChangeError = shownBaseline === undefined ? null : checkControls?.changeFor(shownBaseline.opID)?.error ?? null;
+  const checkOpID = (cleanupHeld ? baseline?.op_id : undefined) ?? (stopBaseline ?? restartBaseline)?.opID;
+  const checkChange = checkOpID === undefined ? undefined : checkControls?.changeFor(checkOpID);
+  const retryingCleanup = checkChange?.pending === "retry_cleanup";
+  const baselineChangeError = startingBaseline || baselineError !== null ? null : checkChange?.error ?? null;
   const optionalOpeningTest = discoverOpening && canRunFirstBaseline(adoption);
   const firstCommitTest = !discoverOpening && canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction;
   const continuesRequest = baselineContinuesRequest
@@ -221,27 +224,30 @@ export function AdoptionPanel({
       {baselineButtonLabel}
     </Button>
   ) : null;
-  const openCheckOutput = baseline?.state === "tests_failed" || checkDetails !== undefined
+  const failedTests = baseline?.state === "tests_failed" || baseline?.verdict === "tests_failed";
+  const openCheckOutput = failedTests || checkDetails !== undefined
     ? onOpenBaselineOutput : onOpenOutput;
   // Output is complete only once the check ends, and the owner's own stop
   // needs no explanation.
   const canViewOutput = baseline !== undefined && baseline.state !== "running" && baseline.state !== "stopping" &&
     baseline.failure_reason !== "stopped" && baseline.op_id !== "" && openCheckOutput !== undefined;
   const baselineOnlyOutput = servicePending && baseline?.state === "passed";
-  const outputButtonLabel = baseline?.state === "tests_failed"
+  const outputButtonLabel = failedTests
     ? "View test results"
     : baselineOnlyOutput
       ? "View baseline test output"
       : checkDetails !== undefined
         ? "View check details"
         : "View check output";
-  const rerunnable = failedCheck ? baseline : undefined;
+  const rerunnable = failedCheck || (cleanupHeld && next !== "wait_for_repository_check") ? baseline : undefined;
+  const retryCleanup = checkControls?.onRetryCleanup;
+  const cleanupOpID = retryableBaselineCleanup(adoption);
   const recovery = failedCheck && canStartRepair;
   const repairHelp = recovery && onStartRepair !== undefined
     ? "Prepare a fix starts a repair on a separate branch and runs the original tests. You review the changes before merging."
     : undefined;
   const compactRecovery = inFeatureBrief && recovery;
-  const outputPaneTitle = baseline?.state === "tests_failed" ? "Baseline tests failed"
+  const outputPaneTitle = failedTests ? "Baseline tests failed"
     : baselineOnlyOutput ? "Baseline test output" : checkDetails?.title ?? "Baseline check output";
   const quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info");
   const retryDependencies = next === "retry_design_dependencies";
@@ -280,6 +286,12 @@ export function AdoptionPanel({
       {outputButtonLabel}
     </Button>
   ) : null;
+
+  // An action can remove its own button. Keep focus near the check before the
+  // refresh so a refusal, new action or new result reads from the same place.
+  function focusBaselineNotice(event: React.MouseEvent<HTMLButtonElement>) {
+    if (document.activeElement === event.currentTarget) document.getElementById(baselineNoticeID)?.focus();
+  }
 
   return (
     <section
@@ -412,17 +424,30 @@ export function AdoptionPanel({
                 describedBy={baselineDetail === undefined ? undefined : baselineNoticeID}
               />
             )}
-            {recovery ? null : openOutput}
-            {rerunnable === undefined ? null : (
-              <Button
-                variant="secondary"
-                disabled={disabled || startingBaseline || startingRepair}
-                aria-describedby={baselineNoticeID}
-                onClick={() => onRerunBaseline(rerunnable.op_id)}
-              >
-                {startingBaseline ? "Starting check…" : "Rerun tests"}
+            {recovery || cleanupHeld ? null : openOutput}
+            {retryCleanup === undefined || cleanupOpID === undefined ? null : (
+              <Button variant="primary" disabled={disabled || startingBaseline || retryingCleanup}
+                aria-describedby={baselineNoticeID} onClick={(event) => {
+                  focusBaselineNotice(event);
+                  retryCleanup(cleanupOpID);
+                }}>
+                {retryingCleanup ? "Retrying cleanup…" : "Retry cleanup"}
               </Button>
             )}
+            {rerunnable === undefined ? null : (
+              <Button
+                variant={next === "rerun_baseline" ? "primary" : "secondary"}
+                disabled={disabled || startingBaseline || startingRepair || retryingCleanup}
+                aria-describedby={baselineNoticeID}
+                onClick={(event) => {
+                  if (cleanupHeld) focusBaselineNotice(event);
+                  onRerunBaseline(rerunnable.op_id);
+                }}
+              >
+                {startingBaseline ? "Starting check…" : cleanupHeld ? "Run a fresh check" : "Rerun tests"}
+              </Button>
+            )}
+            {cleanupHeld ? openOutput : null}
             {next === "resolve_findings" ? (
               <Button variant="secondary" disabled={disabled} onClick={onRefresh}>
                 Check again
@@ -706,10 +731,9 @@ interface LogReturn {
   test?: TestEvidencePosition;
 }
 
-// BaselineOutputPane displays bounded pages of captured baseline check
-// output in a detail pane docked beside the Work column (which slides by
-// transform, never resized; see detail-pane.css). Expand widens the pane to
-// the full sheet place for long logs; Collapse returns it to the side.
+// BaselineOutputPane lets the owner read the saved test results, output and
+// checked source beside Work. Expand opens the full-width sheet for longer
+// evidence and Collapse returns the reader to the side.
 export function BaselineOutputPane({
   output, opener, baselineEvidence, disabled, onClose, onLoadMore, onLoadFailures, onOpenFailure, onReadFullOutput,
   onReturnToResults, onReadSource,

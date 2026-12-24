@@ -6618,7 +6618,7 @@ const buildFilesAction = `Array.from(document.querySelectorAll("#build-stage-det
 // action that opened them. It returns the new step's state.
 async function checkFilesFocusAcrossUpdate(tab, origin, viewport, theme) {
   const opener = buildFilesAction;
-  const describe = `({ slot: document.documentElement.dataset.rightSlot ?? null,
+  const describe = `({ slot: document.documentElement.dataset.paneSlot ?? null,
     files: document.querySelector(".dp") !== null,
     focus: document.activeElement?.tagName + " " + (document.activeElement?.textContent ?? "").trim().slice(0, 40) })`;
   await setViewportAndTheme(tab, { name: "desktop", width: 1440, height: 900 }, theme);
@@ -6652,9 +6652,6 @@ async function checkDetailSharesAgentsPlace(tab, viewport, theme) {
   const shown = (selector) => `(document.querySelector(${JSON.stringify(selector)})?.getClientRects().length ?? 0) > 0`;
   const composer = 'document.querySelector("#highbay-agents .workspace-channel textarea")';
   const opener = buildFilesAction;
-  const slot = (value) => value === undefined
-    ? "document.documentElement.dataset.rightSlot === undefined"
-    : `document.documentElement.dataset.rightSlot === "${value}"`;
   // The Agents box shows while the panel waits behind the files, and leaves
   // while the panel shows.
   const box = shown("#highbay-agents-toggle");
@@ -6662,7 +6659,7 @@ async function checkDetailSharesAgentsPlace(tab, viewport, theme) {
   const filesFocused = 'document.activeElement?.matches(".dp h2") === true';
   const expect = async (label, condition) => {
     if (!(await until(tab, condition)).timed_out) return;
-    const observed = await evaluate(tab, `({ slot: document.documentElement.dataset.rightSlot ?? null,
+    const observed = await evaluate(tab, `({ slot: document.documentElement.dataset.paneSlot ?? null,
       width: innerWidth, dock: ${shown("#highbay-agents")}, files: ${shown(".dp")},
       back: document.querySelector("#highbay-agents .ui-dock-return")?.innerText ?? null,
       draft: (${composer})?.value ?? null, box: ${box},
@@ -6699,33 +6696,34 @@ async function checkDetailSharesAgentsPlace(tab, viewport, theme) {
 
   await pressEnterOn(tab, opener);
   await settled("opening the files with the keyboard did not take the panel's place and focus the files",
-    `${slot("detail")} && !${shown("#highbay-agents")} && ${box} && ${filesFocused}`);
+    `${shown(".dp")} && !${shown("#highbay-agents")} && ${box} && ${filesFocused}`);
   await press("Agents", 'document.getElementById("highbay-agents-toggle")');
   await expect("Agents did not bring back the waiting panel with its draft and a way back to the files",
-    `${slot("agents")} && ${shown("#highbay-agents")} && !${shown(".dp")} && ${kept} && !${box} &&
+    `${shown("#highbay-agents")} && !${shown(".dp")} && ${kept} && !${box} &&
       document.querySelector("#highbay-agents .ui-dock-return")?.innerText.includes("Builder’s files")`);
   await setViewportAndTheme(tab, { name: "laptop", width: 1280, height: 820 }, theme);
   await expect("below 1360 px the files and the panel did not both show without overlapping",
-    `${slot()} && ${shown("#highbay-agents")} && ${shown(".dp")} && ${kept} &&
+    `${shown("#highbay-agents")} && ${shown(".dp")} && ${kept} &&
       document.querySelector(".dp").getBoundingClientRect().bottom <= document.getElementById("highbay-agents").getBoundingClientRect().top + 1`);
   await setViewportAndTheme(tab, desktop, theme);
   await expect("back at 1440 px the panel did not keep the place it had",
-    `${slot("agents")} && ${shown("#highbay-agents .ui-dock-return")} && ${kept}`);
+    `${shown("#highbay-agents .ui-dock-return")} && !${shown(".dp")} && ${kept}`);
   // The files' own action, pressed while they wait behind the panel, brings
   // them back rather than leaving them hidden or closing them.
   await press("The files' action", opener);
   await settled("the files' action did not bring back the waiting files",
-    `${slot("detail")} && ${shown(".dp")} && !${shown("#highbay-agents")} && ${filesFocused}`);
+    `${shown(".dp")} && !${shown("#highbay-agents")} && ${filesFocused}`);
   await press("Agents", 'document.getElementById("highbay-agents-toggle")');
   await settled("Agents did not come back in front of the files",
-    `${slot("agents")} && ${shown("#highbay-agents .ui-dock-return")} && ${kept}`);
+    `${shown("#highbay-agents .ui-dock-return")} && !${shown(".dp")} && ${kept}`);
   await press("The way back to the files", 'document.querySelector("#highbay-agents .ui-dock-return")');
-  await settled("the way back did not show and focus the files", `${slot("detail")} && ${shown(".dp")} && ${filesFocused}`);
+  await settled("the way back did not show and focus the files",
+    `${shown(".dp")} && !${shown("#highbay-agents")} && ${filesFocused}`);
   const escape = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
   await tab.dt.send("Input.dispatchKeyEvent", { ...escape, type: "keyDown" }, tab.sessionId);
   await tab.dt.send("Input.dispatchKeyEvent", { ...escape, type: "keyUp" }, tab.sessionId);
   await settled("closing the files did not return focus to their action and show the panel with its draft",
-    `document.querySelector(".dp") === null && document.activeElement === (${opener}) && ${slot()} &&
+    `document.querySelector(".dp") === null && document.activeElement === (${opener}) &&
       ${shown("#highbay-agents")} && ${kept}`);
 
   // Leave the step as it was: no draft, and the panel on its earlier tab or closed.
@@ -7554,9 +7552,32 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
     await setViewportAndTheme(tab, viewports[0], themes[0]);
     if (captureDir) await measureAndCaptureViewports(tab, captureDir, "answer-receipt", "detail-review", viewports, themes);
     // The same record stays open over the Architecture diagram: switch
-    // tabs without closing it and capture the overlay place. The
-    // Escape below then closes the overlay.
-    await evaluate(tab, `Array.from(document.querySelectorAll(".overview-tabs a")).find((el) => el.textContent.trim() === "Architecture")?.click(), true`);
+    // tabs without closing it and capture the overlay place.
+    const reviewOverview = await evaluate(tab, "location.href");
+    const architectureTab = 'Array.from(document.querySelectorAll(".overview-tabs a")).find((el) => el.textContent.trim() === "Architecture")';
+    const overlayHeading = 'document.querySelector(\'.dp[data-place="overlay"] h2\')';
+    const clickReaderControl = async (target, label) => {
+      const point = await until(tab, `(() => {
+        const control = (${target});
+        if (!control) return null;
+        control.scrollIntoView({ block: "nearest" });
+        const rect = control.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        return control.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+      })()`);
+      if (point.timed_out) throw new Error(`answer-receipt: could not click ${label}`);
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        await tab.dt.send("Input.dispatchMouseEvent", { ...point.value, type, button: "left", clickCount: 1 }, tab.sessionId);
+      }
+    };
+    const pressEscape = async () => {
+      const escape = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
+      for (const type of ["keyDown", "keyUp"]) {
+        await tab.dt.send("Input.dispatchKeyEvent", { type, ...escape }, tab.sessionId);
+      }
+    };
+    await clickReaderControl(architectureTab, "the Architecture tab");
     if ((await until(tab, "document.querySelector('.dp[data-place=\"overlay\"] h2')?.textContent.includes('Independent review')")).timed_out) {
       throw new Error("answer-receipt: the review record did not stay open over Architecture: " +
         await evaluate(tab, `JSON.stringify({ url: location.href, panes: Array.from(document.querySelectorAll('.dp')).map((el) => el.dataset.place), tabs: Array.from(document.querySelectorAll('.overview-tabs a')).map((el) => el.textContent.trim() + (el.getAttribute('aria-current') ? '[current]' : '')), main: document.querySelector('main')?.innerText?.slice(0, 300) })`));
@@ -7586,18 +7607,20 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
       }
       return geometry;
     };
+    let resizedDockViewport;
+    const visibleGrip = "document.querySelector('.ui-dock:not([hidden]) .ui-dock-grip')";
     for (const viewport of viewports.filter((entry) => entry.width >= 1280)) {
       await setViewportAndTheme(tab, viewport, themes[0]);
       if ((await until(tab, "document.querySelector('.dp[data-place=\"overlay\"]') !== null")).timed_out) {
         throw new Error(`answer-receipt: the review overlay is missing at ${viewport.width}px`);
       }
-      if (viewport.width >= 1360 && (await until(tab, `document.documentElement.dataset.rightSlot === "detail" &&
+      if (viewport.width >= 1360 && (await until(tab, `(document.querySelector('.dp[data-place="overlay"]')?.getClientRects().length ?? 0) > 0 &&
           (document.getElementById("highbay-agents")?.getClientRects().length ?? 0) === 0`)).timed_out) {
         throw new Error(`answer-receipt: the review overlay did not take the right side from Agents at ${viewport.width}px`);
       }
       const before = await checkOverlayGeometry(`at ${viewport.width}px`);
       if (viewport.width === 1280 && before.dockTop !== undefined) {
-        const gripReady = await until(tab, "document.querySelector('.ui-dock:not([hidden]) .ui-dock-grip') !== null");
+        const gripReady = await until(tab, `${visibleGrip} !== null`);
         if (!gripReady.timed_out) {
           // Resize the dock either way it can move (it may already sit
           // at its maximum height), prove the pane still ends above
@@ -7623,22 +7646,96 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
           await checkOverlayGeometry("with the Agents dock resized at 1280px");
           for (let i = 0; i < 3; i++) await sendArrow(...restoreArrow);
           await until(tab, `${dockHeight} >= ${dockHeightBefore} - 40 && ${dockHeight} <= ${dockHeightBefore} + 40`);
+          resizedDockViewport = viewport;
         }
       }
     }
     if (captureDir) {
       await measureAndCaptureViewports(tab, captureDir, "answer-receipt", "detail-review-architecture", viewports, themes);
     }
-    const escape = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
-    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...escape }, tab.sessionId);
-    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...escape }, tab.sessionId);
+    if (resizedDockViewport !== undefined) {
+      await setViewportAndTheme(tab, resizedDockViewport, themes[0]);
+      await clickReaderControl(visibleGrip, "the Agents resize grip");
+      if (!await evaluate(tab, `document.activeElement === ${visibleGrip}`)) {
+        throw new Error("answer-receipt: clicking the Agents resize grip did not give it focus");
+      }
+      await pressEscape();
+      if ((await until(tab, `document.querySelector('#highbay-agents[data-state="open"]') === null
+          && document.activeElement === document.getElementById('highbay-agents-toggle')`)).timed_out) {
+        throw new Error("answer-receipt: Escape from the grip did not close Agents and return to its opener");
+      }
+      if (!await evaluate(tab, `Boolean(${overlayHeading})`)) {
+        throw new Error("answer-receipt: closing Agents also closed the review overlay");
+      }
+    }
+    // The phone diagram has the same usable width while its review waits
+    // behind Agents as it does after the review closes.
+    const diagramFrame = `(() => {
+      const stage = document.querySelector('main .ui-design-diagram-stage');
+      const scroll = stage?.querySelector('.ui-diagram-scroll');
+      const drawing = scroll?.querySelector('svg g.zoom')?.getBoundingClientRect();
+      if (!stage?.checkVisibility({ visibilityProperty: true }) || !drawing?.width) return null;
+      return { width: stage.clientWidth, scrollWidth: scroll.scrollWidth,
+        center: drawing.left + drawing.width / 2 - stage.getBoundingClientRect().left + scroll.scrollLeft };
+    })()`;
+    await setViewportAndTheme(tab, { width: 1440, height: 900 }, themes[0]);
+    await clickReaderControl("document.getElementById('highbay-agents-toggle')", "Agents over the wide review");
+    await setViewportAndTheme(tab, { width: 390, height: 844, mobile: true }, themes[0]);
+    const parked = await until(tab, `(() => {
+      const pane = (${overlayHeading})?.closest('.dp');
+      const agents = document.querySelector('#highbay-agents[data-state=open]');
+      if (!agents?.checkVisibility({ visibilityProperty: true }) || !pane?.getClientRects().length ||
+          pane.checkVisibility({ visibilityProperty: true })) return null;
+      return ${diagramFrame};
+    })()`);
+    if (parked.timed_out) throw new Error("answer-receipt: Agents did not reveal the phone diagram while the review waited");
+    await clickReaderControl(`document.querySelector('#highbay-agents .ui-dock-return[title="Independent review"]')`, "the return to Independent review");
+    if ((await until(tab, `(${overlayHeading})?.checkVisibility({ visibilityProperty: true }) &&
+        document.activeElement === (${overlayHeading}) && ${diagramFrame} === null`)).timed_out) {
+      throw new Error("answer-receipt: returning to the review did not focus it above the diagram");
+    }
+    await clickReaderControl(overlayHeading, "the review heading");
+    if (!await evaluate(tab, `document.activeElement === ${overlayHeading}`)) {
+      throw new Error("answer-receipt: clicking the review heading did not give it focus");
+    }
+    await pressEscape();
     if ((await until(tab, "document.querySelector('.dp') === null")).timed_out) {
       throw new Error("answer-receipt: Escape did not close the review pane");
     }
-    // Leave the tab where the rest of the scenario expects it: Overview.
-    await evaluate(tab, `Array.from(document.querySelectorAll(".overview-tabs a")).find((el) => el.textContent.trim() === "Overview")?.click(), true`);
-    if ((await until(tab, "document.querySelector('.ui-question-pick') !== null")).timed_out) {
-      throw new Error("answer-receipt: returning to Overview did not reopen the saved proposal");
+    if ((await until(tab, `document.activeElement === (${architectureTab})`)).timed_out) {
+      throw new Error("answer-receipt: Escape from the review did not return to the Architecture tab");
+    }
+    const compared = await until(tab, `(() => {
+      const open = ${diagramFrame};
+      const parked = ${JSON.stringify(parked.value)};
+      return open && open.width === parked.width && Math.abs(open.scrollWidth - parked.scrollWidth) <= 1 &&
+        Math.abs(open.center - parked.center) <= 1;
+    })()`);
+    if (compared.timed_out) {
+      throw new Error("answer-receipt: the hidden review changed the phone diagram's usable area: " +
+        JSON.stringify({ parked: parked.value, closed: await evaluate(tab, diagramFrame) }));
+    }
+    await setViewportAndTheme(tab, viewports[0], themes[0]);
+    await evaluate(tab, "history.back(), true");
+    if ((await until(tab, `location.href === ${JSON.stringify(reviewOverview)}
+        && document.querySelector('.ui-question-pick') !== null && document.querySelector('.dp') === null`)).timed_out) {
+      throw new Error("answer-receipt: Back did not restore the saved Overview with the review closed");
+    }
+    // Back restored the original history entry. Use the Architecture tab
+    // and its Overview link to visit the proposal's explicit revision.
+    await clickReaderControl(architectureTab, "Architecture after Back");
+    if ((await until(tab, "document.querySelector('main[data-view=inspect][data-section=architecture]') !== null")).timed_out) {
+      throw new Error("answer-receipt: Architecture did not reopen after Back");
+    }
+    const overviewTab = 'Array.from(document.querySelectorAll(".overview-tabs a")).find((el) => el.textContent.trim() === "Overview")';
+    const proposalOverview = await evaluate(tab, `(${overviewTab})?.href`);
+    if (proposalOverview === undefined || !new URL(proposalOverview).searchParams.has("revision")) {
+      throw new Error("answer-receipt: Architecture did not link to the proposal’s exact Overview");
+    }
+    await clickReaderControl(overviewTab, "the proposal’s exact Overview");
+    if ((await until(tab, `location.href === ${JSON.stringify(proposalOverview)}
+        && document.querySelector('.ui-question-pick') !== null`)).timed_out) {
+      throw new Error("answer-receipt: clicking Overview did not open the explicit proposal revision");
     }
     for (const { reader, viewport } of phones) {
       await activate(reader);

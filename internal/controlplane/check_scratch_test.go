@@ -64,7 +64,7 @@ func TestCheckCleanupPreservesReplacedEvidence(t *testing.T) {
 	assert.FileExists(t, filepath.Join(moved, outputMetaFile))
 	assert.DirExists(t, filepath.Join(moved, "src"))
 	require.NoError(t, root.Remove(activeCheckFile))
-	inUse, _, err := recoverHeldCheck(lock)
+	inUse, _, err := settleExitedCheck(lock, true)
 	require.ErrorContains(t, err, "check evidence directory")
 	assert.True(t, inUse, "a folder whose name moved may still hold running commands")
 	for name, want := range replacement {
@@ -98,22 +98,22 @@ func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 			t.Cleanup(func() { assert.NoError(t, os.RemoveAll(op.scratchDir)) })
 			require.NoError(t, os.WriteFile(op.workPath("source.go"), []byte("private fixture"), 0o600))
 			require.NoError(t, os.WriteFile(filepath.Join(op.dir, outputFile), []byte("saved result"), 0o600))
-			inUse, err := CheckOperationsInUse(cards)
+			recovered, err := RecoverCheckOperations(cards)
 			require.NoError(t, err)
-			require.True(t, inUse)
+			require.True(t, recovered.InUse)
 			require.NoError(t, lock.Close())
 
 			switch state {
 			case "active":
 				require.NoError(t, os.WriteFile(filepath.Join(op.dir, activeCheckFile), nil, 0o600))
-				inUse, err := CheckOperationsInUse(cards)
+				recovered, err := RecoverCheckOperations(cards)
 				require.ErrorContains(t, err, filepath.Join(op.dir, activeCheckFile))
-				require.True(t, inUse)
+				require.True(t, recovered.InUse)
 				assert.FileExists(t, op.workPath("source.go"))
 				require.NoError(t, os.RemoveAll(op.scratchDir))
-				inUse, err = CheckOperationsInUse(cards)
+				recovered, err = RecoverCheckOperations(cards)
 				require.ErrorContains(t, err, "did not confirm its Go commands stopped")
-				require.True(t, inUse)
+				require.True(t, recovered.InUse)
 				assert.FileExists(t, filepath.Join(op.dir, checkScratchFile))
 				require.NoError(t, os.Remove(filepath.Join(op.dir, activeCheckFile)))
 			case "replaced":
@@ -122,7 +122,7 @@ func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 				t.Cleanup(func() { assert.NoError(t, os.RemoveAll(old)) })
 				require.NoError(t, os.Mkdir(op.scratchDir, 0o700))
 				require.NoError(t, os.WriteFile(op.workPath("sentinel"), []byte("another directory"), 0o600))
-				_, err := CheckOperationsInUse(cards)
+				_, err := RecoverCheckOperations(cards)
 				require.ErrorContains(t, err, "no longer matches its receipt")
 				assert.FileExists(t, filepath.Join(op.dir, checkScratchFile))
 				assert.FileExists(t, op.workPath("sentinel"))
@@ -131,13 +131,13 @@ func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 				require.NoError(t, os.Rename(old, op.scratchDir))
 			case "wrong owner":
 				require.NoError(t, os.WriteFile(op.workPath(checkScratchOwner), []byte(newOperationID()), 0o600))
-				_, err := CheckOperationsInUse(cards)
+				_, err := RecoverCheckOperations(cards)
 				require.ErrorContains(t, err, "belongs to another operation")
 				assert.FileExists(t, op.workPath("source.go"))
 				require.NoError(t, os.WriteFile(op.workPath(checkScratchOwner), []byte(op.id), 0o600))
 			case "lost owner":
 				require.NoError(t, os.Remove(op.workPath(checkScratchOwner)))
-				_, err := CheckOperationsInUse(cards)
+				_, err := RecoverCheckOperations(cards)
 				require.ErrorContains(t, err, "lost its owner record")
 				assert.FileExists(t, op.workPath("source.go"))
 				assert.NoFileExists(t, op.workPath(checkScratchOwner), "recovery never restores an owner by name")
@@ -155,7 +155,7 @@ func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 				record, err := os.ReadFile(filepath.Join(op.dir, checkScratchFile))
 				require.NoError(t, err)
 				require.NoError(t, os.WriteFile(filepath.Join(op.dir, checkScratchFile), []byte("{"), 0o600))
-				_, err = CheckOperationsInUse(cards)
+				_, err = RecoverCheckOperations(cards)
 				require.Error(t, err)
 				assert.FileExists(t, op.workPath("source.go"))
 				require.NoError(t, os.WriteFile(filepath.Join(op.dir, checkScratchFile), record, 0o600))
@@ -177,7 +177,7 @@ func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 					if state == "remounted absent" {
 						require.NoError(t, os.RemoveAll(op.scratchDir))
 					}
-					_, err = CheckOperationsInUse(cards)
+					_, err = RecoverCheckOperations(cards)
 					require.ErrorContains(t, err, "inspect the original volume")
 					assert.FileExists(t, filepath.Join(op.dir, checkScratchFile))
 					if state == "remounted present" {
@@ -187,9 +187,9 @@ func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 				}
 			}
 
-			inUse, err = CheckOperationsInUse(cards)
+			recovered, err = RecoverCheckOperations(cards)
 			require.NoError(t, err)
-			assert.False(t, inUse)
+			assert.False(t, recovered.InUse)
 			assert.NoDirExists(t, op.scratchDir)
 			assert.NoFileExists(t, filepath.Join(op.dir, checkScratchFile))
 			saved, err := os.ReadFile(filepath.Join(op.dir, outputFile))

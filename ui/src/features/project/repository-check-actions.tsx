@@ -5,11 +5,11 @@ import { Button } from "../../ui";
 import type { WorkspaceAdoption } from "../../types";
 import {
   designStartNotice, heldDesign, restartableCheck, stopHoldsDesign, stoppableCheck, type CheckAction,
-  type OpenRequestCheck, type RepositoryCheck,
+  type OpenRequestCheck, type RepositoryCheck, type RepositoryCheckChange,
 } from "../../domain/adoption";
 
-// RepositoryCheckControls carry the owner's stop or restart to the server.
-// changeFor gives a check its own Stop or Restart still in flight, or its
+// RepositoryCheckControls carry the owner's actions to the server.
+// changeFor gives a check its own action still in flight, or its
 // refusal, and nothing for another check. A handler is absent where another
 // panel presents the check, as Discover's migration panel does for its
 // dependency check.
@@ -18,9 +18,10 @@ import {
 // place the stopped check's panel elsewhere than the running one, so the page,
 // not the panel, remembers the stop.
 export interface RepositoryCheckControls {
-  changeFor: (opID: string) => CheckAction<"stop" | "restart"> | undefined;
+  changeFor: (opID: string) => CheckAction<RepositoryCheckChange> | undefined;
   onStop?: (check: RepositoryCheck) => void;
   onRestart?: (check: RepositoryCheck) => void;
+  onRetryCleanup?: (opID: string) => void;
   takeRestartFocus: (opID: string) => boolean;
 }
 

@@ -41,9 +41,9 @@ func TestTesterCopyUsesItsOwnOperationWhileRepositoryCheckIsHeld(t *testing.T) {
 	}
 	require.NoError(t, scan.saveLocked(lock))
 	require.NoError(t, releaseCheckLock(lock))
-	inUse, err := CheckOperationsInUse(cp.cards.dir)
+	recovered, err := RecoverCheckOperations(cp.cards.dir)
 	require.NoError(t, err)
-	require.True(t, inUse, "common recovery must keep the service check's operation")
+	require.True(t, recovered.InUse, "common recovery must keep the service check's operation")
 
 	readBothAssignments(t, cp)
 	reportTests(t, cp, revision)
