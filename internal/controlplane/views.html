@@ -2369,6 +2369,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
     .ui-dock[data-tab=activity] .ui-dock-grip,
     .ui-dock[data-terminal] .ui-dock-header,
+    .ui-dock[data-terminal] .ui-dock-return,
     .ui-dock .ui-dock-extra,
     .ui-dock [data-terminal-size] {
       display: none;
@@ -6680,10 +6681,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     width: min(var(--dp-side-width), 100vw);
   }
   @media (min-width: 601px) {
-    #highbay-workspace-view:has(.dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) {
+    #highbay-workspace-view:has(.dp[data-place=side]:not(:root[data-pane-slot=agents] .dp)) {
       --workspace-pane-w: calc(var(--dp-side-width) + var(--dp-side-gutter));
     }
-    #highbay-workspace-view:has(.dp:is([data-place=side], [data-place=sheet]):not(:root[data-right-slot=agents] .dp)) > .change-header {
+    #highbay-workspace-view:has(.dp:is([data-place=side], [data-place=sheet]):not(:root[data-pane-slot=agents] .dp)) > .change-header {
       position: sticky;
       inset-block-start: var(--topbar-h);
       z-index: 19;
@@ -6697,7 +6698,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
   }
   @media (min-width: 861px) and (max-width: 1599px) {
-    #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) > .workspace-main[data-layout=split][data-view=brief] {
+    #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]:not(:root[data-pane-slot=agents] .dp)) > .workspace-main[data-layout=split][data-view=brief] {
       grid-template-columns: minmax(0, 1fr);
       row-gap: var(--s7);
     }
@@ -6709,8 +6710,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-left: 1px solid var(--border);
     box-shadow: var(--shadow-lg);
   }
-  :root[data-right-slot=agents] .dp:is([data-place=side], [data-place=overlay]) {
-    display: none;
+  @media (width > 600px) {
+    :root[data-pane-slot=agents] .dp:is([data-place=side], [data-place=overlay]) {
+      display: none;
+    }
   }
   .dp:is([data-place=side], [data-place=overlay], [data-place=sheet]) {
     bottom: calc(var(--workspace-activity-h) + var(--workspace-dock-h) + var(--s6));
@@ -6720,15 +6723,20 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     left: 0;
     border-left: 0;
   }
-  #highbay-workspace-view:has(.dp[data-place=sheet]) > :is(main, .project-header-band, .recovery-banner) {
-    visibility: hidden;
+  @media (width > 600px) {
+    #highbay-workspace-view:has(.dp[data-place=sheet]) > :is(main, .project-header-band, .recovery-banner) {
+      visibility: hidden;
+    }
   }
   #highbay-workspace-view .dp[data-place=sheet] {
     visibility: var(--dp-visibility);
   }
   @media (max-width: 600px) {
-    #highbay-workspace-view:has(.dp) > :is(main, .project-header-band, .recovery-banner, .change-header) {
+    :root:not([data-pane-slot=agents]) #highbay-workspace-view:has(.dp) > :is(main, .project-header-band, .recovery-banner, .change-header, .workspace-activity-panel) {
       visibility: hidden;
+    }
+    :root[data-pane-slot=agents] #highbay-workspace-view {
+      --dp-visibility: hidden;
     }
     #highbay-workspace-view .dp {
       visibility: var(--dp-visibility);
@@ -9393,7 +9401,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
   }
   @media (min-width: 861px) and (max-width: 1599px) {
-    #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]:not(:root[data-right-slot=agents] .dp)) .brief-request-jump {
+    #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]:not(:root[data-pane-slot=agents] .dp)) .brief-request-jump {
       display: block;
     }
   }
@@ -45967,26 +45975,27 @@ cancelled = !0, window.cancelAnimationFrame(frame), window.clearTimeout(fallback
 }, [open2, mounted, ref]), { mounted: open2 || mounted, state: open2 ? "open" : "closing" };
 }
 
-var import_react7 = __toESM(require_react()), rightDockQuery = "(min-width: 1360px)", holder = "agents", agentsDocked = !1, details = [], nextDetailID = 1, rightDock, shown, waitingDetail, setAside, openerClicks = !1, listeners = /* @__PURE__ */ new Set();
+var import_react7 = __toESM(require_react()), rightDockQuery = "(min-width: 1360px)", phoneDockQuery = "(max-width: 600px)", phoneHolder = "agents", rightHolder = "agents", agentsDocked = !1, details = [], nextDetailID = 1, dockWidths, shown, waitingDetail, setAside, openerClicks = !1, listeners = /* @__PURE__ */ new Set();
 function claimAgentsSlot() {
-holder = "agents", publish();
+phoneHolder = "agents", rightHolder = "agents", publish();
 }
 function reportAgentsDocked(docked) {
 agentsDocked = docked, publish();
 }
-function openDetailSlot(title, opener, heading) {
+function openDetailSlot(title, besideAgents, opener, heading) {
 let id = nextDetailID++, control = opener?.matches("button, a[href], [role='button']") ? opener : null;
-return details = [...details, { id, title, opener: control, heading }], holder = "detail", !openerClicks && typeof document < "u" && (openerClicks = !0, document.addEventListener("click", restoreFromOpener, !0)), publish(), id;
+return details = [...details, { id, title, besideAgents, opener: control, heading }], claimDetailSlot(besideAgents), !openerClicks && typeof document < "u" && (openerClicks = !0, document.addEventListener("click", restoreFromOpener, !0)), publish(), id;
 }
-function retitleDetailSlot(id, title) {
-details.some((detail) => detail.id === id && detail.title !== title) && (details = details.map((detail) => detail.id === id ? { ...detail, title } : detail), publish());
+function updateDetailSlot(id, title, besideAgents) {
+let previous = details.find((detail) => detail.id === id);
+previous === void 0 || previous.title === title && previous.besideAgents === besideAgents || (details = details.map((detail) => detail.id === id ? { ...detail, title, besideAgents } : detail), besideAgents && !previous.besideAgents && (rightHolder = "detail"), publish());
 }
 function closeDetailSlot(id) {
-let heldSlot = shown === "detail" && details.at(-1)?.id === id;
+let heldSlot = shown === "detail" && overlappingSlot()?.detail.id === id;
 details = details.filter((detail) => detail.id !== id), publish();
-let remaining = details.at(-1);
+let remaining = overlappingSlot()?.detail;
 if (!(!heldSlot || shown !== "detail" || remaining === void 0))
-return () => shown === "detail" && details.at(-1)?.id === remaining.id ? remaining.heading() : null;
+return () => shown === "detail" && overlappingSlot()?.detail.id === remaining.id ? remaining.heading() : null;
 }
 function agentsWaiting() {
 return shown === "detail";
@@ -46002,10 +46011,13 @@ function waitingDetailReturnFocus() {
 let waiting = waitingDetail;
 if (waiting !== void 0)
 return () => {
-if (shown === "agents" || details.at(-1)?.id !== waiting.id) return !1;
+if (shown === "agents" || overlappingSlot()?.detail.id !== waiting.id) return !1;
 let heading = waiting.heading();
 return heading === null ? !1 : (heading.focus({ preventScroll: !0 }), heading.ownerDocument.activeElement === heading);
 };
+}
+function claimDetailSlot(besideAgents) {
+phoneHolder = "detail", besideAgents && (rightHolder = "detail");
 }
 function restoreFromOpener(event) {
 let opener = waitingDetail?.opener;
@@ -46016,26 +46028,36 @@ return listeners.add(listener), () => listeners.delete(listener);
 }
 function publish() {
 if (typeof window > "u") return;
-let latest = details.at(-1), next = agentsDocked && latest !== void 0 && dockedAtRight() ? holder : void 0, waiting = next === "agents" ? latest : void 0, sameAside = waiting?.id === waitingDetail?.id && waiting?.title === waitingDetail?.title;
+let slot = agentsDocked && details.length > 0 ? overlappingSlot() : void 0, next = slot?.holder, waiting = slot?.holder === "agents" ? slot.detail : void 0, sameAside = waiting?.id === waitingDetail?.id && waiting?.title === waitingDetail?.title;
 if (!(next === shown && sameAside)) {
 if (next !== shown) {
 shown = next;
 let root = document.documentElement;
-shown === void 0 ? delete root.dataset.rightSlot : root.dataset.rightSlot = shown;
+shown === void 0 ? delete root.dataset.paneSlot : root.dataset.paneSlot = shown;
 }
 sameAside || (waitingDetail = waiting, setAside = waiting === void 0 ? void 0 : {
 title: waiting.title,
 // The control that restores the pane hides with Agents, so focus
 // moves into the pane it brought back.
 restore: () => {
-holder = "detail", publish(), waiting.heading()?.focus({ preventScroll: !0 });
+claimDetailSlot(waiting.besideAgents), publish(), waiting.heading()?.focus({ preventScroll: !0 });
 }
 });
 for (let listener of listeners) listener();
 }
 }
-function dockedAtRight() {
-return rightDock === void 0 && (rightDock = window.matchMedia(rightDockQuery), rightDock.addEventListener("change", publish)), rightDock.matches;
+function overlappingSlot() {
+if (!(typeof window > "u")) {
+if (dockWidths === void 0 && (dockWidths = { phone: window.matchMedia(phoneDockQuery), right: window.matchMedia(rightDockQuery) }, dockWidths.phone.addEventListener("change", publish), dockWidths.right.addEventListener("change", publish)), dockWidths.phone.matches) {
+let detail = details.at(-1);
+return detail === void 0 ? void 0 : { detail, holder: phoneHolder };
+}
+if (dockWidths.right.matches)
+for (let index2 = details.length - 1; index2 >= 0; index2--) {
+let detail = details[index2];
+if (detail.besideAgents) return { detail, holder: rightHolder };
+}
+}
 }
 
 var import_react8 = __toESM(require_react());
@@ -94464,14 +94486,14 @@ if (body != null) return preservePaneSource(body);
 let aside = asideRef.current, active = document.activeElement, opener = returnFocusTo instanceof HTMLElement ? returnFocusTo : returnFocusTo?.current;
 openerRef.current = opener ?? (active instanceof HTMLElement && aside !== null && !aside.contains(active) ? active : null);
 }, []), (0, import_react25.useLayoutEffect)(() => {
-if (remainingHeading.current = void 0, !sharesRightSlot) return;
-let id = openDetailSlot(title, openerRef.current, () => headingRef.current);
+remainingHeading.current = void 0;
+let id = openDetailSlot(title, sharesRightSlot, openerRef.current, () => headingRef.current);
 return slotRef.current = id, () => {
 slotRef.current = null, remainingHeading.current = closeDetailSlot(id);
 };
-}, [sharesRightSlot]), (0, import_react25.useLayoutEffect)(() => {
-slotRef.current !== null && retitleDetailSlot(slotRef.current, title);
-}, [title]), (0, import_react25.useEffect)(() => {
+}, []), (0, import_react25.useLayoutEffect)(() => {
+slotRef.current !== null && updateDetailSlot(slotRef.current, title, sharesRightSlot);
+}, [title, sharesRightSlot]), (0, import_react25.useEffect)(() => {
 let pane = asideRef.current, workspace = document.getElementById("highbay-workspace-view");
 if (workspace === null) return;
 let returnToReading = (event) => {
@@ -124659,7 +124681,8 @@ openActivity();
 let trigger = terminalOpener;
 terminalOpener = void 0, window.requestAnimationFrame(() => {
 if (!state.open || state.tab !== "activity" || state.terminal !== null || !stillOwnsFocus(previousFocus)) return;
-((trigger?.isConnected && trigger.closest("[hidden], [inert]") === null ? trigger : null) ?? document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]'))?.focus({ preventScroll: !0 });
+let dock = document.getElementById("highbay-agents");
+(trigger !== void 0 && dock?.contains(trigger) && trigger.closest("[hidden], [inert]") === null ? trigger : dock?.querySelector('[role="tab"][aria-selected="true"]'))?.focus();
 });
 }
 function toggleTerminal(role, trigger) {

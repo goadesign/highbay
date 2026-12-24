@@ -1,13 +1,13 @@
 // The open Agents panel shares one set of tabs and one resize control. It
 // opens below the stage, or at the stage's right on a window wide enough to
 // keep the stage readable beside it (dock.css), where it shares that place
-// with an open detail pane (right-slot.ts).
+// with an open detail pane (pane-slot.ts).
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Tabs } from "radix-ui";
 import { saveStoredValue, storedValue } from "../browser-storage";
 import { Icon } from "./icon";
 import { usePresence } from "./motion";
-import { reportAgentsDocked, useAgentsWaiting, useSetAsideDetail, type SetAsideDetail } from "./right-slot";
+import { reportAgentsDocked, useAgentsWaiting, useSetAsideDetail, type SetAsideDetail } from "./pane-slot";
 import { workspaceScrollReset } from "./stage";
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;

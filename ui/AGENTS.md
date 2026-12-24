@@ -311,8 +311,11 @@ Back restores the parent's reading position and opener. Close returns to the
 project opener. A side pane uses a sheet when the window cannot fit the
 480-pixel reader, its 24-pixel gutter, and a 320-pixel workspace. The top
 bar and any available Agents controls stay in reach when a sheet covers
-the stage. Pass `sourcePositionKey` when the pane body scrolls a single
-source file or comparison whose text should stay in view during resizing.
+the stage. On a phone the reader and open Agents panel take turns. All agents
+shows Activity. The named Back control and closing Agents return to the same
+reader and focus its heading. Pass `sourcePositionKey` when the pane body
+scrolls a single source file or comparison whose text should stay in view
+during resizing.
 Keep this key tied to the exact file, version and view.
 
 Run the build to enforce these boundaries and regenerate the embedded page.

@@ -1,35 +1,23 @@
-// The right slot: on a window wide enough for the Agents panel to dock at
-// the right edge, that panel and a side or overlay detail pane share one
-// place beside the stage. Whichever the person opened last holds it; the
-// other stays mounted but hidden, keeping its tab, draft, reading place and
-// terminal, and comes back when the holder closes. Pressing the control that
-// opened a waiting detail (a stage toggle such as a resource name or "3 review
-// findings") brings that detail back instead of closing it: one capture-phase
-// click listener here owns that, so no opener needs its own check. A pane per
-// subject (keyed by its subject where it mounts) claims the slot when the
-// person opens another subject.
-//
-// The slot is resolved here and written as one attribute,
-// data-right-slot="agents" | "detail", on the document element. The
-// dock uses agentsWaiting for visibility, and detail-pane.css hides the
-// waiting detail from that attribute. The attribute exists only while the
-// Agents panel is docked at the right and a detail pane is open: below
-// rightDockQuery both panes keep their own places, so nothing waits.
+// Agents and a reader share one visible place when they would overlap. On
+// a phone every reader can cover Agents. On a wide window only readers at
+// the stage's right edge overlap it. Both panes stay mounted, so returning
+// restores their reading place, draft or terminal.
 import { useSyncExternalStore } from "react";
 
 // rightDockQuery is the window width at which the open Agents panel docks at
 // the right edge. dock.css and activity-panel.css apply the same width, and
 // build_test.mjs checks that they match.
-export const rightDockQuery = "(min-width: 1360px)";
+const rightDockQuery = "(min-width: 1360px)";
+const phoneDockQuery = "(max-width: 600px)";
 
-// RightSlotHolder names the pane shown when both want the slot.
-type RightSlotHolder = "agents" | "detail";
+// PaneSlotHolder names the visible pane when both are open.
+type PaneSlotHolder = "agents" | "detail";
 
-// RightSlotDetail is one open side or overlay detail pane, the control that
-// opened it, and its heading for focus when the pane returns.
-interface RightSlotDetail {
+// PaneSlotDetail identifies an open reader and its existing focus targets.
+interface PaneSlotDetail {
   id: number;
   title: string;
+  besideAgents: boolean;
   opener: HTMLElement | null;
   heading: () => HTMLElement | null;
 }
@@ -41,19 +29,20 @@ export interface SetAsideDetail {
   restore: () => void;
 }
 
-// holder is the pane the person opened last.
-let holder: RightSlotHolder = "agents";
+// A reader in the stage does not take the slot from a wide Agents dock.
+let phoneHolder: PaneSlotHolder = "agents";
+let rightHolder: PaneSlotHolder = "agents";
 // agentsDocked reports whether Agents is open in its ordinary dock.
 let agentsDocked = false;
-// details lists the open detail panes in opening order; the last one shows.
-let details: readonly RightSlotDetail[] = [];
+// The most recently opened reader that overlaps Agents takes its place.
+let details: readonly PaneSlotDetail[] = [];
 let nextDetailID = 1;
-let rightDock: MediaQueryList | undefined;
+let dockWidths: { phone: MediaQueryList; right: MediaQueryList } | undefined;
 // shown is the holder written on the document element, if any.
-let shown: RightSlotHolder | undefined;
+let shown: PaneSlotHolder | undefined;
 // waitingDetail is the detail waiting behind Agents; setAside is what the
 // Agents panel's way-back row renders for it.
-let waitingDetail: RightSlotDetail | undefined;
+let waitingDetail: PaneSlotDetail | undefined;
 let setAside: SetAsideDetail | undefined;
 let openerClicks = false;
 const listeners = new Set<() => void>();
@@ -61,27 +50,28 @@ const listeners = new Set<() => void>();
 // claimAgentsSlot gives the slot to the Agents panel because the person
 // asked to see it: opened it, chose a tab, or went to a message or terminal.
 export function claimAgentsSlot() {
-  holder = "agents";
+  phoneHolder = "agents";
+  rightHolder = "agents";
   publish();
 }
 
-// reportAgentsDocked records whether Agents can share the side slot. The
+// reportAgentsDocked records whether Agents can share a pane slot. The
 // expanded terminal covers the stage in its own layout.
 export function reportAgentsDocked(docked: boolean) {
   agentsDocked = docked;
   publish();
 }
 
-// openDetailSlot registers a side or overlay detail pane, opened by opener,
-// and gives it the slot. It returns the pane's handle for retitling and
-// closing.
-export function openDetailSlot(title: string, opener: HTMLElement | null, heading: () => HTMLElement | null): number {
+// openDetailSlot registers a reader and gives it the places it can occupy.
+export function openDetailSlot(
+  title: string, besideAgents: boolean, opener: HTMLElement | null, heading: () => HTMLElement | null,
+): number {
   const id = nextDetailID++;
   // Only a control can be pressed again; focus on the page or a container
   // when the pane opened names none.
   const control = opener?.matches("button, a[href], [role='button']") ? opener : null;
-  details = [...details, { id, title, opener: control, heading }];
-  holder = "detail";
+  details = [...details, { id, title, besideAgents, opener: control, heading }];
+  claimDetailSlot(besideAgents);
   if (!openerClicks && typeof document !== "undefined") {
     openerClicks = true;
     document.addEventListener("click", restoreFromOpener, true);
@@ -90,22 +80,25 @@ export function openDetailSlot(title: string, opener: HTMLElement | null, headin
   return id;
 }
 
-// retitleDetailSlot records a pane's new title without moving the slot.
-export function retitleDetailSlot(id: number, title: string) {
-  if (!details.some((detail) => detail.id === id && detail.title !== title)) return;
-  details = details.map((detail) => detail.id === id ? { ...detail, title } : detail);
+// updateDetailSlot follows the reader's own title and placement. An expanded
+// reader moves to the right slot when the person collapses it back beside Agents.
+export function updateDetailSlot(id: number, title: string, besideAgents: boolean) {
+  const previous = details.find((detail) => detail.id === id);
+  if (previous === undefined || (previous.title === title && previous.besideAgents === besideAgents)) return;
+  details = details.map((detail) => detail.id === id ? { ...detail, title, besideAgents } : detail);
+  if (besideAgents && !previous.besideAgents) rightHolder = "detail";
   publish();
 }
 
 // closeDetailSlot removes a pane. When another detail still holds the slot,
 // the closing pane can use its heading if its own opener is unavailable.
 export function closeDetailSlot(id: number): (() => HTMLElement | null) | undefined {
-  const heldSlot = shown === "detail" && details.at(-1)?.id === id;
+  const heldSlot = shown === "detail" && overlappingSlot()?.detail.id === id;
   details = details.filter((detail) => detail.id !== id);
   publish();
-  const remaining = details.at(-1);
+  const remaining = overlappingSlot()?.detail;
   if (!heldSlot || shown !== "detail" || remaining === undefined) return undefined;
-  return () => shown === "detail" && details.at(-1)?.id === remaining.id ? remaining.heading() : null;
+  return () => shown === "detail" && overlappingSlot()?.detail.id === remaining.id ? remaining.heading() : null;
 }
 
 // agentsWaiting reports whether the open Agents panel waits hidden behind a
@@ -132,12 +125,19 @@ export function waitingDetailReturnFocus(): (() => boolean) | undefined {
   const waiting = waitingDetail;
   if (waiting === undefined) return undefined;
   return () => {
-    if (shown === "agents" || details.at(-1)?.id !== waiting.id) return false;
+    if (shown === "agents" || overlappingSlot()?.detail.id !== waiting.id) return false;
     const heading = waiting.heading();
     if (heading === null) return false;
     heading.focus({ preventScroll: true });
     return heading.ownerDocument.activeElement === heading;
   };
+}
+
+// Taking a reader forward preserves the independent wide-dock owner when
+// that reader belongs to the stage rather than its right edge.
+function claimDetailSlot(besideAgents: boolean) {
+  phoneHolder = "detail";
+  if (besideAgents) rightHolder = "detail";
 }
 
 // restoreFromOpener brings a waiting detail back when the person presses the
@@ -160,16 +160,16 @@ function subscribe(listener: () => void): () => void {
 // tells subscribers when the shown pane or the waiting detail changed.
 function publish() {
   if (typeof window === "undefined") return;
-  const latest = details.at(-1);
-  const next = agentsDocked && latest !== undefined && dockedAtRight() ? holder : undefined;
-  const waiting = next === "agents" ? latest : undefined;
+  const slot = agentsDocked && details.length > 0 ? overlappingSlot() : undefined;
+  const next = slot?.holder;
+  const waiting = slot?.holder === "agents" ? slot.detail : undefined;
   const sameAside = waiting?.id === waitingDetail?.id && waiting?.title === waitingDetail?.title;
   if (next === shown && sameAside) return;
   if (next !== shown) {
     shown = next;
     const root = document.documentElement;
-    if (shown === undefined) delete root.dataset.rightSlot;
-    else root.dataset.rightSlot = shown;
+    if (shown === undefined) delete root.dataset.paneSlot;
+    else root.dataset.paneSlot = shown;
   }
   if (!sameAside) {
     waitingDetail = waiting;
@@ -178,7 +178,7 @@ function publish() {
       // The control that restores the pane hides with Agents, so focus
       // moves into the pane it brought back.
       restore: () => {
-        holder = "detail";
+        claimDetailSlot(waiting.besideAgents);
         publish();
         waiting.heading()?.focus({ preventScroll: true });
       },
@@ -187,13 +187,23 @@ function publish() {
   for (const listener of listeners) listener();
 }
 
-// dockedAtRight reports whether the window is wide enough for the panel to
-// dock at the right, and republishes when that changes. It is read only
-// while both panes are open, the one moment their places can collide.
-function dockedAtRight(): boolean {
-  if (rightDock === undefined) {
-    rightDock = window.matchMedia(rightDockQuery);
-    rightDock.addEventListener("change", publish);
+// overlappingSlot finds the reader and visible pane where their places overlap.
+function overlappingSlot(): { detail: PaneSlotDetail; holder: PaneSlotHolder } | undefined {
+  if (typeof window === "undefined") return undefined;
+  if (dockWidths === undefined) {
+    dockWidths = { phone: window.matchMedia(phoneDockQuery), right: window.matchMedia(rightDockQuery) };
+    dockWidths.phone.addEventListener("change", publish);
+    dockWidths.right.addEventListener("change", publish);
   }
-  return rightDock.matches;
+  if (dockWidths.phone.matches) {
+    const detail = details.at(-1);
+    return detail === undefined ? undefined : { detail, holder: phoneHolder };
+  }
+  if (dockWidths.right.matches) {
+    for (let index = details.length - 1; index >= 0; index--) {
+      const detail = details[index];
+      if (detail.besideAgents) return { detail, holder: rightHolder };
+    }
+  }
+  return undefined;
 }

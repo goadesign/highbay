@@ -122,13 +122,13 @@
    gutter from the stage (frame.css), so the stage and its layout rules
    use the width left beside it and nothing sits under the pane. */
 @media (min-width: 601px) {
-  #highbay-workspace-view:has(.dp[data-place="side"]:not(:root[data-right-slot="agents"] .dp)) {
+  #highbay-workspace-view:has(.dp[data-place="side"]:not(:root[data-pane-slot="agents"] .dp)) {
     --workspace-pane-w: calc(var(--dp-side-width) + var(--dp-side-gutter));
   }
 
   /* Keep the whole request stepper visible above a side pane or the
      sheet: the header spans the window, and the pane starts below it. */
-  #highbay-workspace-view:has(.dp:is([data-place="side"], [data-place="sheet"]):not(:root[data-right-slot="agents"] .dp)) > .change-header {
+  #highbay-workspace-view:has(.dp:is([data-place="side"], [data-place="sheet"]):not(:root[data-pane-slot="agents"] .dp)) > .change-header {
     position: sticky;
     inset-block-start: var(--topbar-h);
     z-index: 19;
@@ -149,7 +149,7 @@
 /* Below a full desktop width the open baseline pane leaves room for one
    Discover column. Keep its supporting request below the lead, as on phones. */
 @media (min-width: 861px) and (max-width: 1599px) {
-  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]:not(:root[data-right-slot="agents"] .dp))
+  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]:not(:root[data-pane-slot="agents"] .dp))
     > .workspace-main[data-layout="split"][data-view="brief"] {
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--s7);
@@ -164,11 +164,11 @@
   box-shadow: var(--shadow-lg);
 }
 
-/* Where the Agents panel docks at the right, a side or overlay pane shares
-   its place (right-slot.ts): the one the person opened last shows, and the
-   other waits hidden and unchanged. */
-:root[data-right-slot="agents"] .dp:is([data-place="side"], [data-place="overlay"]) {
-  display: none;
+/* At the right the reader gives its width to Agents while it waits. */
+@media (width > 600px) {
+  :root[data-pane-slot="agents"] .dp:is([data-place="side"], [data-place="overlay"]) {
+    display: none;
+  }
 }
 
 /* Side and overlay panes end above the docks. Each dock owns its height
@@ -195,8 +195,10 @@
    but leaves the Tab order and the accessibility tree. The top bar, the
    request stepper above the sheet and the docks below it stay in use;
    the sheet shows through its host unless a terminal covers it. */
-#highbay-workspace-view:has(.dp[data-place="sheet"]) > :is(main, .project-header-band, .recovery-banner) {
-  visibility: hidden;
+@media (width > 600px) {
+  #highbay-workspace-view:has(.dp[data-place="sheet"]) > :is(main, .project-header-band, .recovery-banner) {
+    visibility: hidden;
+  }
 }
 
 #highbay-workspace-view .dp[data-place="sheet"] {
@@ -204,8 +206,14 @@
 }
 
 @media (max-width: 600px) {
-  #highbay-workspace-view:has(.dp) > :is(main, .project-header-band, .recovery-banner, .change-header) {
+  :root:not([data-pane-slot="agents"]) #highbay-workspace-view:has(.dp)
+    > :is(main, .project-header-band, .recovery-banner, .change-header, .workspace-activity-panel) {
     visibility: hidden;
+  }
+
+  /* A reader waiting for Agents keeps its measured layout and source. */
+  :root[data-pane-slot="agents"] #highbay-workspace-view {
+    --dp-visibility: hidden;
   }
 
   #highbay-workspace-view .dp {

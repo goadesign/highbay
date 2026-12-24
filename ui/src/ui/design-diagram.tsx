@@ -154,7 +154,7 @@ function FittedDiagram({
     if (stage === null || pane === null) return;
     const measure = () => {
       // A pane waiting behind the docked Agents panel covers nothing, and
-      // the panel narrows the stage instead (right-slot.ts).
+      // the panel narrows the stage instead (pane-slot.ts).
       if (pane.getClientRects().length === 0) {
         setPaneInsetRight(0);
         return;

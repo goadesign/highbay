@@ -29,7 +29,7 @@ import { restoreDialogReturnFocus } from "./dialog";
 import { Icon } from "./icon";
 import { preservePaneSource } from "./pane-text-reading";
 import { Button, LinkButton } from "./primitives";
-import { closeDetailSlot, openDetailSlot, retitleDetailSlot } from "./right-slot";
+import { closeDetailSlot, openDetailSlot, updateDetailSlot } from "./pane-slot";
 
 // DetailPanePlace names where a detail pane sits: "rail" replaces a page's
 // rail column from its left edge to the window's right edge, "side" docks a
@@ -39,7 +39,7 @@ import { closeDetailSlot, openDetailSlot, retitleDetailSlot } from "./right-slot
 // edges in detail-pane.css: the top bar's bottom at top, and the docks'
 // published heights at bottom, so neither pane covers the app bar or a dock.
 // Where the Agents panel docks at the right, side and overlay take its place
-// while open (right-slot.ts) instead of stacking beside it.
+// while open (pane-slot.ts) instead of stacking beside it.
 export type DetailPanePlace = "rail" | "side" | "overlay" | "sheet";
 
 // narrowestStage is the narrowest stage every screen supports and is
@@ -118,7 +118,7 @@ export function DetailPane({
     if (body != null) return preservePaneSource(body);
   }, [sourcePositionKey]);
 
-  // Record the opener before a side or overlay pane takes the right slot,
+  // Record the opener before the reader takes a shared place,
   // which can hide the Agents panel the opener sits in. Closing gives the
   // slot back before the effect below returns focus there.
   useLayoutEffect(() => {
@@ -130,18 +130,17 @@ export function DetailPane({
   }, []);
   useLayoutEffect(() => {
     remainingHeading.current = undefined;
-    if (!sharesRightSlot) return;
-    const id = openDetailSlot(title, openerRef.current, () => headingRef.current);
+    const id = openDetailSlot(title, sharesRightSlot, openerRef.current, () => headingRef.current);
     slotRef.current = id;
     return () => {
       slotRef.current = null;
       remainingHeading.current = closeDetailSlot(id);
     };
-    // A new title is recorded below without taking the slot again.
-  }, [sharesRightSlot]);
+    // Changes to the same reader are recorded below.
+  }, []);
   useLayoutEffect(() => {
-    if (slotRef.current !== null) retitleDetailSlot(slotRef.current, title);
-  }, [title]);
+    if (slotRef.current !== null) updateDetailSlot(slotRef.current, title, sharesRightSlot);
+  }, [title, sharesRightSlot]);
 
   // When a pane covers the focused control or replaces it with another
   // header action, the browser blurs the hidden control. Move focus to

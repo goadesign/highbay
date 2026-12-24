@@ -482,8 +482,8 @@ export function createAgentsController(host: AgentsControllerHost) {
     activityDrafts.openPersonReply(team, question);
   }
 
-  // reveal shows the tab the person asked for, taking the right slot back
-  // from a detail pane they opened after Agents (right-slot.ts).
+  // reveal shows the tab the person asked for, giving Agents the shared
+  // place when a reader and the panel overlap.
   function reveal(tab: AgentsTab, opener?: HTMLElement) {
     claimAgentsSlot();
     show(tab, opener);
@@ -818,9 +818,10 @@ export function createAgentsController(host: AgentsControllerHost) {
     terminalOpener = undefined;
     window.requestAnimationFrame(() => {
       if (!state.open || state.tab !== "activity" || state.terminal !== null || !stillOwnsFocus(previousFocus)) return;
-      const back = trigger?.isConnected && trigger.closest("[hidden], [inert]") === null ? trigger : null;
-      (back ?? document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]'))
-        ?.focus({ preventScroll: true });
+      const dock = document.getElementById("highbay-agents");
+      const back = trigger !== undefined && dock?.contains(trigger) && trigger.closest("[hidden], [inert]") === null
+        ? trigger : dock?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      back?.focus();
     });
   }
 

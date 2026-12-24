@@ -102,7 +102,7 @@
 
 /* Where the panel sits follows the window width only, so it never changes
    sides while the person works: below the stage, or at the stage's right on
-   a window of 1360 px and wider (right-slot.ts reads the same width), where
+   a window of 1360 px and wider (pane-slot.ts reads the same width), where
    the stage keeps at least 920 px beside the 440 px panel. Moving restyles
    the same elements, so every tab, draft, terminal and reading place stays.
    An expanded terminal covers the stage in both places. */
@@ -400,6 +400,7 @@
 
   .ui-dock[data-tab="activity"] .ui-dock-grip,
   .ui-dock[data-terminal] .ui-dock-header,
+  .ui-dock[data-terminal] .ui-dock-return,
   .ui-dock .ui-dock-extra,
   .ui-dock [data-terminal-size] { display: none; }
 }

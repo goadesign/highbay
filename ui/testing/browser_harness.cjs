@@ -4848,7 +4848,12 @@ async function checkExpandedTerminalKeyboard(tab, escape, captureQuickMessage) {
   if ((await until(tab, shown)).timed_out) {
     throw new Error("The quick message opened hidden behind the expanded terminal");
   }
-  await captureQuickMessage?.();
+  if (captureQuickMessage) {
+    const settled = await until(tab, `document.querySelector('.quick-message-popover')?.getAnimations()
+      .every((animation) => !animation.pending && animation.playState !== 'running')`);
+    if (settled.timed_out) throw new Error("Quick Message did not finish opening.");
+    await captureQuickMessage();
+  }
   await quickMessage();
   if ((await until(tab, `document.querySelector(".quick-message-popover") === null`)).timed_out) {
     throw new Error("Ctrl+J did not close the quick message it opened over the expanded terminal");
@@ -7192,28 +7197,87 @@ async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
     () => capture("repair-terminal-quick-message-390x844"));
 
   await activateLogControl(tab, `document.querySelector('#highbay-terminal-back')`);
-  if ((await until(tab, `!(${liveTerminal}) && (${reader})?.checkVisibility({ visibilityProperty: true }) &&
-    document.activeElement?.closest('#highbay-agents') && document.activeElement.checkVisibility({ visibilityProperty: true })`)).timed_out) {
-    throw new Error("Leaving the terminal did not reveal the reader and return focus to Agents.");
+  const visibleAgentFocus = `(() => {
+    const focused = document.activeElement;
+    if (!focused?.closest('#highbay-agents') || !focused.checkVisibility({ visibilityProperty: true })) return false;
+    const bounds = focused.getBoundingClientRect();
+    return focused.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2));
+  })()`;
+  if ((await until(tab, `!(${liveTerminal}) && ${visibleAgentFocus}`)).timed_out) {
+    throw new Error("All agents did not return focus to a visible Activity control.");
   }
   const afterTerminal = await evaluate(tab, state);
+  const returnControl = `document.querySelector('#highbay-agents .ui-dock-return[title="TestTotal"]')`;
+  const readerWaiting = `(() => {
+    const control = ${returnControl};
+    const bounds = control?.getBoundingClientRect();
+    return (${reader})?.checkVisibility({ visibilityProperty: true }) === false &&
+      bounds && control.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2));
+  })()`;
   const atReadingPlace = `(() => {
     const current = ${state};
     return current.sameReader && current.sameSource && current.sameText && current.sameCharacter && current.visibleCharacter &&
       current.visibility === 'visible' && Math.abs(current.inset - current.startingInset) <= 1;
   })()`;
-  const phone = await until(tab, atReadingPlace);
-  if (!phone.timed_out) await capture("repair-terminal-return-390x844");
+  const readerFocused = `document.activeElement === (${reader})?.querySelector('h2')`;
+  for (const height of [844, 520]) {
+    await setViewport(tab, 390, height, true);
+    if ((await until(tab, `${readerWaiting} && ${visibleAgentFocus}`)).timed_out) {
+      throw new Error(`Activity or its way back to the file was obscured at 390×${height}.`);
+    }
+    if (captureDirectory && (await until(tab, `document.querySelector('#highbay-agents').getAnimations({ subtree: true })
+      .every((animation) => !Number.isFinite(animation.effect?.getComputedTiming().endTime) ||
+        (!animation.pending && animation.playState !== 'running'))`)).timed_out) {
+      throw new Error("Activity did not settle for the phone capture.");
+    }
+    await capture(`repair-terminal-all-agents-390x${height}`);
+  }
+
+  // The parked reader cannot receive keyboard focus from the visible Activity panel.
+  for (const modifiers of [0, 8]) {
+    await evaluate(tab, `(${returnControl}).focus(), true`);
+    for (let step = 0; step < 18; step++) {
+      const key = { key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers };
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...key }, tab.sessionId);
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...key }, tab.sessionId);
+      if (await evaluate(tab, `Boolean(document.activeElement?.closest('[data-baseline-output] .dp'))`)) {
+        throw new Error("Keyboard focus moved from Activity to the parked reader.");
+      }
+    }
+  }
+
+  await setViewport(tab, 390, 844, true);
+  await activateLogControl(tab, returnControl);
+  if ((await until(tab, `${atReadingPlace} && ${readerFocused}`)).timed_out) {
+    throw new Error("Back to TestTotal did not restore the checked file and focus: " + JSON.stringify(await evaluate(tab, state)));
+  }
+  await capture("repair-terminal-return-390x844");
+
   await setViewport(tab, 1280, 820);
-  await activateLogControl(tab, `document.querySelector('#highbay-dock-close')`);
-  const desktop = await until(tab, `${atReadingPlace} && document.activeElement?.id === 'highbay-agents-toggle' &&
-    !document.querySelector('#highbay-agents[data-state="open"]')`);
-  if (phone.timed_out || desktop.timed_out) {
+  if ((await until(tab, `${atReadingPlace} && ${readerFocused}`)).timed_out) {
     const afterResize = await evaluate(tab, state);
     throw new Error("Returning from the phone terminal lost the checked source or its reading position: " +
       JSON.stringify({ besideTerminal, behindTerminal, afterTerminal, afterResize }));
   }
+  // Open Agents next to the desktop reader, then close it at phone width.
+  const collapse = `document.querySelector('#highbay-dock-close')`;
+  await activateLogControl(tab, collapse);
+  if ((await until(tab, `document.activeElement === (${agents}) && ${atReadingPlace} &&
+    !document.querySelector('#highbay-agents[data-state="closing"]')`)).timed_out) {
+    throw new Error("The desktop dock did not return focus to Agents.");
+  }
   await capture("repair-terminal-return-1280x820");
+  await activateLogControl(tab, agents);
+  await setViewport(tab, 390, 844, true);
+  if ((await until(tab, `${readerWaiting} && ${visibleAgentFocus}`)).timed_out) {
+    throw new Error("The open phone Activity panel did not keep its focused surface.");
+  }
+  await activateLogControl(tab, collapse);
+  if ((await until(tab, `${atReadingPlace} && ${readerFocused} && !document.querySelector('#highbay-agents[data-state="closing"]')`)).timed_out) {
+    throw new Error("Closing phone Agents did not restore the checked file and focus: " + JSON.stringify(await evaluate(tab, state)));
+  }
+  await capture("repair-activity-closed-return-390x844");
+  await setViewport(tab, 1280, 820);
   await evaluate(tab, "delete window.__coveredStartingFile, true");
   await activateLogControl(tab, `(${reader}).querySelector('.dp-close')`);
   await setViewport(tab, 1440, 900);

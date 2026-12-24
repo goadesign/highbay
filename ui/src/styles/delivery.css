@@ -114,7 +114,7 @@
 }
 
 @media (min-width: 861px) and (max-width: 1599px) {
-  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]:not(:root[data-right-slot="agents"] .dp)) .brief-request-jump {
+  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]:not(:root[data-pane-slot="agents"] .dp)) .brief-request-jump {
     display: block;
   }
 }
