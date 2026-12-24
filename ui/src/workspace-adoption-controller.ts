@@ -844,6 +844,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     followAddress,
     runBaseline,
     rerunBaseline,
+    beginCheckAction: checks.beginAction,
     confirmationFor: checks.confirmationFor,
     confirmCheckStopped: checks.confirmCheckStopped,
     stopCheck: checks.stopCheck,

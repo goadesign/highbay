@@ -1335,17 +1335,19 @@ const UNCONFIRMED_CHECK_LABELS = {
 // paused step names. A confirmation from that request whose save cannot be
 // flushed takes effect: its notice leaves, and the server's answer stays
 // readable on the smallest phone and on a laptop, holds the focus, and is
-// followed by the request's retry.
+// followed by the request's retry. A workspace read keeps that answer. Retrying
+// replaces it with the new action, whether the server refuses or starts it.
 async function runUnconfirmedCheckScenario(dt, input, facts) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
   await navigate(tab, input.origin + "/views#link=" + input.link);
-  const act = async (key) => {
-    const response = await fetch(input.origin + "/__test/act", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }),
+  const fixture = async (name, body) => {
+    const response = await fetch(input.origin + "/__test/" + name, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
     });
-    if (!response.ok) throw new Error("The unconfirmed-check action " + key + " failed with " + response.status);
+    if (!response.ok) throw new Error("The unconfirmed-check fixture " + name + " failed with " + response.status);
   };
+  const act = (key) => fixture("act", { key });
   const control = (label) => `Array.from(document.querySelectorAll('button'))
     .find((item) => item.textContent.trim() === ${JSON.stringify(label)})`;
   const notice = `Array.from(document.querySelectorAll('section.adoption-card'))
@@ -1547,6 +1549,70 @@ async function runUnconfirmedCheckScenario(dt, input, facts) {
   }
   await evaluate(tab, `(${answer}).focus(), true`);
   await capture("unconfirmed-check-unflushed");
+
+  const retry = control(UNCONFIRMED_CHECK_LABELS.retry);
+  const changeID = await evaluate(tab, "new URLSearchParams(location.search).get('change')");
+  if (!changeID) throw new Error("The confirmation did not leave the saved request open");
+  const retryPath = "/workspace/adoption/briefs/" + encodeURIComponent(changeID) + "/start";
+  const isRetry = ({ method, url }) => method === "POST" && new URL(url).pathname === retryPath;
+  const isOverview = ({ method, url }) => method === "GET" && new URL(url).pathname === "/workspace/overview";
+  const beforeDiscover = new Set(tab.requests.filter(isOverview).map(({ id }) => id));
+  const refreshedDiscover = (entry) => isOverview(entry) && !beforeDiscover.has(entry.id);
+  const retries = tab.requests.filter(isRetry).length;
+
+  // Open Discover within the same page session. Its fresh workspace read
+  // leaves the answer and the saved request's Retry available.
+  await evaluate(tab, "document.querySelector('.workspace-where > a').click(), true");
+  if (!await settle(tab, refreshedDiscover, 1) ||
+      !tab.requests.some((entry) => refreshedDiscover(entry) && entry.status === 200) ||
+      (await until(tab, `document.querySelector('main[data-view="project"]') &&
+        Boolean(${answer}) && (${retry})?.disabled === false`)).timed_out ||
+      tab.requests.filter(isRetry).length !== retries) {
+    const newReads = tab.requests.filter(refreshedDiscover).map(({ status, failure }) => ({ status, failure }));
+    throw new Error("Reading Discover should keep the confirmation answer and start no check: " +
+      JSON.stringify({ newReads, page: await read() }));
+  }
+  const retryKey = "POST " + retryPath;
+  const refusal = "The workspace cannot start this dependency check.";
+  await fixture("hold", { key: retryKey });
+  await fixture("reply", {
+    key: retryKey, status: 422,
+    body: { name: "unprocessable", id: "retry-refused", message: refusal, temporary: false, timeout: false, fault: false },
+  });
+  await evaluate(tab, `(${retry}).click(), true`);
+  await fixture("wait-held", { key: retryKey });
+  const starting = control("Starting…");
+  if (!await evaluate(tab, `(${starting})?.disabled === true && !(${answer})`)) {
+    throw new Error("Discover's retry kept the previous answer or let the owner start it again: " + JSON.stringify(await read()));
+  }
+  await evaluate(tab, `(${starting}).click(), true`);
+  await fixture("release", { key: retryKey });
+  if ((await until(tab, `document.body.innerText.includes(${JSON.stringify(refusal)}) &&
+      !(${answer}) && (${retry})?.disabled === false`)).timed_out ||
+      tab.requests.filter(isRetry).length !== retries + 1) {
+    throw new Error("Discover did not show just the new retry refusal: " + JSON.stringify(await read()));
+  }
+
+  // Recreate the held check so the saved request can also start a retry while
+  // it shows the confirmation's answer. This call reaches the real server.
+  await act("lose-check-again");
+  await evaluate(tab, "history.back(), true");
+  if ((await until(tab, savedRequest)).timed_out) {
+    throw new Error("Back did not reopen the saved request with the check to confirm: " + JSON.stringify(await read()));
+  }
+  await act("fail-flush");
+  await evaluate(tab, `(${control(UNCONFIRMED_CHECK_LABELS.confirm)}).click(), true`);
+  if ((await until(tab, `Boolean(${answer}) && (${retry})?.disabled === false`)).timed_out) {
+    throw new Error("The saved request has no answer before retrying: " + JSON.stringify(await read()));
+  }
+  await act("restore-flush");
+  await evaluate(tab, `(${retry}).click(), true`);
+  await act("check-retry-running");
+  if (!await settle(tab, isRetry, retries + 2) ||
+      tab.requests.filter(isRetry).at(-1).status !== 202 ||
+      (await until(tab, `Boolean(${control("Stop dependency check")}) && !(${retry}) && !(${answer})`)).timed_out) {
+    throw new Error("The saved request's retry did not replace the old warning with the running check: " + JSON.stringify(await read()));
+  }
 }
 
 // CHECK_STOP_LABELS are the visible words the Stop journey reads and drives.

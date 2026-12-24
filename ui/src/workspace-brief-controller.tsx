@@ -9,7 +9,7 @@ import { AgentDiscoveryNotice, LaunchChoicesBox } from "./ui";
 import {
   adoptionBlocksStart, canStartRepositoryBrief, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
   checkSubject, hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
-  restartableCheck, shortCommit, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
+  restartableCheck, serviceCheckStep, shortCommit, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
 } from "./domain/adoption";
 import { agentIsRunning, installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { ROLE_TITLES } from "./domain/roles";
@@ -232,6 +232,12 @@ export function createBriefController(host: BriefControllerHost) {
     importCheckOpID?: string,
   ) {
     if (state.startingSaved || !host.canAct()) return;
+    const adoption = host.getAdoption();
+    const check = serviceCheckStep(adoption);
+    if (adoption?.next_action === "run_baseline" ||
+        (check !== undefined && check !== "checking_design_dependencies" && check !== "checking_service_imports")) {
+      host.adoption.beginCheckAction();
+    }
     state.startingSaved = true;
     state.startSavedMessage = null;
     host.render();

@@ -453,6 +453,37 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.match(launchNotice(), /role="alert">Could not check installed agents\.[\s\S]*Check installed agents/);
   Object.assign(host.agents.state, { installedChoices: { ...options, agents: [] }, installedChoicesError: null });
   assert.match(launchNotice(), /class="model-install"[\s\S]*Highbay found no supported coding agents\.[\s\S]*Check installed agents/);
+
+  // The saved request starts both first checks and retries through the same
+  // action. A request still waiting for a running check starts neither.
+  for (const [step, canAct, beginsCheck] of [
+    ["run_baseline", true, true],
+    ["check_design_dependencies", true, true],
+    ["retry_design_dependencies", true, true],
+    ["prepare_service_imports", true, true],
+    ["retry_service_imports", true, true],
+    ["checking_design_dependencies", true, false],
+    ["checking_service_imports", true, false],
+    ["retry_design_dependencies", false, false],
+  ]) {
+    const actions = [];
+    const saved = module.exports.createBriefController({
+      ...host,
+      getAdoption: () => ({ next_action: step }),
+      canAct: () => canAct,
+      adoption: { ...host.adoption, beginCheckAction: () => actions.push("check") },
+      request: async (operation) => {
+        actions.push(operation);
+        return serverReply(422, "unprocessable", "The workspace cannot start this check.");
+      },
+    });
+    await saved.startSavedBrief("change", "c".repeat(40), undefined, undefined);
+    assert.deepEqual(actions, [
+      ...(beginsCheck ? ["check"] : []),
+      ...(canAct ? ["start_saved_repository_brief"] : []),
+    ], `saved request for ${step}, allowed=${canAct}`);
+    assert.equal(saved.state.startSavedMessage, canAct ? "The workspace cannot start this check." : null);
+  }
 });
 
 // importReviewFixture describes a tested service with two uses of the same
@@ -5567,7 +5598,7 @@ test("a check Highbay lost track of names its start time and confirms only the c
   const unflushed = serverReply(500, "fault", "You confirmed the earlier commands stopped. You can continue now. A " +
     "disk error means Highbay may ask you again after this computer restarts.");
   const shuttingDown = serverReply(503, "unavailable", "The project server is shutting down.");
-  for (const { name, reply, shownAfter, error, announced, notice = null } of [
+  for (const { name, reply, shownAfter, error, announced, notice = null, noticeAfterPoll, sameCheckRead, beforePoll } of [
     { name: "confirmed", reply: { ok: true, result: undefined }, shownAfter: undefined, error: null,
       announced: "Highbay removed the check’s temporary files." },
     { name: "refused for the shown check", reply: conflict, shownAfter: opID, error: conflict.message, announced: undefined },
@@ -5581,6 +5612,18 @@ test("a check Highbay lost track of names its start time and confirms only the c
       announced: undefined, notice: shuttingDown.message },
     { name: "unavailable for the shown check", reply: shuttingDown, shownAfter: opID, error: shuttingDown.message,
       announced: undefined },
+    { name: "confirmation warning after a failed read", reply: unflushed, error: unflushed.message,
+      noticeAfterPoll: unflushed.message },
+    { name: "confirmation warning after a read still showing the same check", reply: unflushed, error: unflushed.message,
+      noticeAfterPoll: unflushed.message, sameCheckRead: true },
+    { name: "confirmation conflict after a failed read", reply: conflict, error: conflict.message,
+      noticeAfterPoll: null },
+    { name: "confirmation transport failure after a failed read", reply: { ok: false, kind: "network", message: "No connection" },
+      error: "No connection", noticeAfterPoll: null },
+    { name: "another check starts before confirmation is refreshed", reply: unflushed, error: unflushed.message,
+      noticeAfterPoll: null, beforePoll: (controller) => controller.runBaseline("c".repeat(40)) },
+    { name: "a new session starts before confirmation is refreshed", reply: unflushed, error: unflushed.message,
+      noticeAfterPoll: null, beforePoll: (controller) => controller.resetSession() },
   ]) {
     const calls = [];
     const statuses = [];
@@ -5590,7 +5633,11 @@ test("a check Highbay lost track of names its start time and confirms only the c
       getCheckedReviews: () => ({ repair: undefined, cleanup: undefined }),
       getAdoption: () => shown === undefined ? undefined : { unconfirmed_check: { op_id: shown } },
       request: async (op, payload) => { calls.push({ op, payload }); return reply; },
-      refresh: async () => { shown = shownAfter; return true; },
+      refresh: async () => {
+        if (noticeAfterPoll !== undefined) return sameCheckRead === true;
+        shown = shownAfter;
+        return true;
+      },
       render: () => {},
       canAct: () => true,
       announceStatus: (text) => statuses.push(text),
@@ -5607,6 +5654,14 @@ test("a check Highbay lost track of names its start time and confirms only the c
     assert.equal(controller.checkNotice(), notice, `${name}: the check notice`);
     assert.equal(controller.takeCheckNoticeFocus(), notice !== null, `${name}: the notice takes the focus`);
     assert.equal(controller.state.baseline.error, null, `${name}: the baseline section shows no confirm error`);
+    if (noticeAfterPoll !== undefined) {
+      await beforePoll?.(controller);
+      shown = undefined;
+      controller.reconcileWorkspace(undefined, undefined, undefined);
+      assert.equal(controller.confirmationFor(opID), undefined, `${name}: the old confirmation left the page`);
+      assert.equal(controller.checkNotice(), noticeAfterPoll, `${name}: the next read keeps only the eligible answer`);
+      assert.equal(controller.takeCheckNoticeFocus(), false, `${name}: a later read never moves focus`);
+    }
   }
 
   // How to check stays open only while the workspace shows its check. A
@@ -5665,7 +5720,7 @@ test("Stop and Restart act only on the check the page still offers them for", as
   // Each reply has one meaning: accepted, refused for the check still shown,
   // a check another tab or the check itself changed first, or the server's
   // own answer about this action once the page no longer offers it.
-  for (const { name, step, check, op, reply, after, error, announced, notice = null } of [
+  for (const { name, step, check, op, reply, after, error, announced, notice = null, afterFailedRead } of [
     { name: "stop accepted", step: "stop", check: "dependencies", op: "stop_repository_check", reply: { ok: true },
       after: { next_action: "checking_design_dependencies", dependency_check: { op_id: opID, state: "stopping" } },
       error: null, announced: "Stopping the dependency check." },
@@ -5694,6 +5749,14 @@ test("Stop and Restart act only on the check the page still offers them for", as
     // baseline tests again, and no panel of the stopped check remains.
     { name: "restart that started nothing", step: "restart", check: "baseline", op: "retry_repository_check",
       reply: unflushedRestart, after: { next_action: "run_baseline" }, error: null, notice: unflushedRestart.message },
+    { name: "Stop warning moves when the same check offers Restart", step: "stop", check: "dependencies",
+      op: "stop_repository_check", reply: unflushedStop, after: stopped(opID), error: unflushedStop.message,
+      afterFailedRead: unflushedStop.message },
+    { name: "Stop conflict leaves when the same check offers Restart", step: "stop", check: "dependencies",
+      op: "stop_repository_check", reply: conflict, after: stopped(opID), error: conflict.message, afterFailedRead: null },
+    { name: "Restart warning moves after a failed read", step: "restart", check: "baseline",
+      op: "retry_repository_check", reply: unflushedRestart, after: { next_action: "run_baseline" },
+      error: unflushedRestart.message, afterFailedRead: unflushedRestart.message },
   ]) {
     const calls = [];
     const statuses = [];
@@ -5703,7 +5766,11 @@ test("Stop and Restart act only on the check the page still offers them for", as
       getCheckedReviews: () => ({ repair: undefined, cleanup: undefined }),
       getAdoption: () => shown,
       request: async (operation, payload) => { calls.push({ operation, payload }); return reply; },
-      refresh: async () => { shown = after; return true; },
+      refresh: async () => {
+        if (afterFailedRead !== undefined) return false;
+        shown = after;
+        return true;
+      },
       render: () => {},
       canAct: () => true,
       announceStatus: (text) => statuses.push(text),
@@ -5726,6 +5793,13 @@ test("Stop and Restart act only on the check the page still offers them for", as
     // focus, and only once.
     assert.equal(controller.takeRestartFocus(opID), step === "stop" && reply.ok === true, `${name}: Restart takes the focus`);
     assert.equal(controller.takeRestartFocus(opID), false, `${name}: Restart takes the focus once`);
+    if (afterFailedRead !== undefined) {
+      shown = after;
+      controller.reconcileWorkspace(shown, undefined, undefined);
+      assert.equal(controller.checkChangeFor(opID), undefined, `${name}: the old control has no inline error`);
+      assert.equal(controller.checkNotice(), afterFailedRead, `${name}: the next read keeps only the eligible answer`);
+      assert.equal(controller.takeCheckNoticeFocus(), false, `${name}: a later read never moves focus`);
+    }
   }
 
   // A Stop or Restart belongs to its check. A refusal stays beside that check
