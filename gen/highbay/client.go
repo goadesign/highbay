@@ -95,6 +95,9 @@ type Client struct {
 	AddressBriefCorrectionEndpoint        goa.Endpoint
 	SubmitBriefCorrectionEndpoint         goa.Endpoint
 	WithdrawBriefCorrectionEndpoint       goa.Endpoint
+	StartRepositoryMigrationEndpoint      goa.Endpoint
+	StopRepositoryMigrationEndpoint       goa.Endpoint
+	ResumeRepositoryMigrationEndpoint     goa.Endpoint
 	BeginMigrationChangeEndpoint          goa.Endpoint
 	SkipLegacyCleanupEndpoint             goa.Endpoint
 	StartLegacyCleanupEndpoint            goa.Endpoint
@@ -168,7 +171,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, prepareMergeReview, listMergeReviewFiles, getMergeReviewFile, runBaselineCheck, rerunBaselineCheck, confirmCheckStopped, stopRepositoryCheck, retryRepositoryCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, recoverRepositoryDiff, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, listServiceCommitFiles, getServiceCommitFile, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignChangeRequest, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, prepareMergeReview, listMergeReviewFiles, getMergeReviewFile, runBaselineCheck, rerunBaselineCheck, confirmCheckStopped, stopRepositoryCheck, retryRepositoryCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, startRepositoryMigration, stopRepositoryMigration, resumeRepositoryMigration, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, recoverRepositoryDiff, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, listServiceCommitFiles, getServiceCommitFile, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignChangeRequest, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                    goldenPath,
 		ModelDiagramWritingEndpoint:           modelDiagramWriting,
@@ -250,6 +253,9 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		AddressBriefCorrectionEndpoint:        addressBriefCorrection,
 		SubmitBriefCorrectionEndpoint:         submitBriefCorrection,
 		WithdrawBriefCorrectionEndpoint:       withdrawBriefCorrection,
+		StartRepositoryMigrationEndpoint:      startRepositoryMigration,
+		StopRepositoryMigrationEndpoint:       stopRepositoryMigration,
+		ResumeRepositoryMigrationEndpoint:     resumeRepositoryMigration,
 		BeginMigrationChangeEndpoint:          beginMigrationChange,
 		SkipLegacyCleanupEndpoint:             skipLegacyCleanup,
 		StartLegacyCleanupEndpoint:            startLegacyCleanup,
@@ -1619,11 +1625,58 @@ func (c *Client) WithdrawBriefCorrection(ctx context.Context, p *WithdrawBriefCo
 	return ires.(*BriefCorrection), nil
 }
 
+// StartRepositoryMigration calls the "start_repository_migration" endpoint of
+// the "highbay" service.
+// StartRepositoryMigration may return the following errors:
+//   - "conflict" (type *goa.ServiceError): The checkout moved, a migration is already active, or the submission key saved different input.
+//   - "unprocessable" (type *goa.ServiceError): The current repository, service choice, or review does not allow a migration.
+//   - "unavailable" (type *goa.ServiceError): The project server is shutting down.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) StartRepositoryMigration(ctx context.Context, p *StartRepositoryMigrationPayload) (res *RepositoryMigration, err error) {
+	var ires any
+	ires, err = c.StartRepositoryMigrationEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*RepositoryMigration), nil
+}
+
+// StopRepositoryMigration calls the "stop_repository_migration" endpoint of
+// the "highbay" service.
+// StopRepositoryMigration may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The owner has no standalone migration with this identity.
+//   - "conflict" (type *goa.ServiceError): The Architect is being notified now or already framed the migration.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) StopRepositoryMigration(ctx context.Context, p *StopRepositoryMigrationPayload) (res *RepositoryMigration, err error) {
+	var ires any
+	ires, err = c.StopRepositoryMigrationEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*RepositoryMigration), nil
+}
+
+// ResumeRepositoryMigration calls the "resume_repository_migration" endpoint
+// of the "highbay" service.
+// ResumeRepositoryMigration may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The owner has no migration with this identity.
+//   - "conflict" (type *goa.ServiceError): The migration stopped or the checkout moved.
+//   - "unprocessable" (type *goa.ServiceError): The migration's checks or the Architect's launch options prevent retrying now.
+//   - "team_unavailable" (type *goa.ServiceError): Highbay could not deliver the notice to the Architect.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ResumeRepositoryMigration(ctx context.Context, p *ResumeRepositoryMigrationPayload) (err error) {
+	_, err = c.ResumeRepositoryMigrationEndpoint(ctx, p)
+	return
+}
+
 // BeginMigrationChange calls the "begin_migration_change" endpoint of the
 // "highbay" service.
 // BeginMigrationChange may return the following errors:
-//   - "not_found" (type *goa.ServiceError): The project has no saved migrate-first decision.
-//   - "conflict" (type *goa.ServiceError): The project records more than one migration or the selected branch moved.
+//   - "not_found" (type *goa.ServiceError): The project has no migration with this identity.
+//   - "conflict" (type *goa.ServiceError): The migration's authorized commit or checkout changed.
 //   - "unprocessable" (type *goa.ServiceError): The migration's starting baseline has not passed.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -1639,7 +1692,7 @@ func (c *Client) BeginMigrationChange(ctx context.Context, p *BeginMigrationChan
 // SkipLegacyCleanup calls the "skip_legacy_cleanup" endpoint of the "highbay"
 // service.
 // SkipLegacyCleanup may return the following errors:
-//   - "not_found" (type *goa.ServiceError): The saved feature has no migration.
+//   - "not_found" (type *goa.ServiceError): The owner has no migration with this identity.
 //   - "conflict" (type *goa.ServiceError): The migration or an active cleanup must finish before the owner can skip cleanup, or the branch moved.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -1655,7 +1708,7 @@ func (c *Client) SkipLegacyCleanup(ctx context.Context, p *SkipLegacyCleanupPayl
 // StartLegacyCleanup calls the "start_legacy_cleanup" endpoint of the
 // "highbay" service.
 // StartLegacyCleanup may return the following errors:
-//   - "not_found" (type *goa.ServiceError): There is no saved migration for that feature.
+//   - "not_found" (type *goa.ServiceError): The owner has no migration with this identity.
 //   - "conflict" (type *goa.ServiceError): The migration has not reached its starting branch or its cleanup was settled.
 //   - "unavailable" (type *goa.ServiceError): The configured project cannot start the cleanup worker now.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.

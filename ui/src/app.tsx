@@ -15,7 +15,6 @@ import { ProjectTabsHeader } from "./features/project/project-view";
 import { hasAgentAttentionWaiting, hasLiveManagedWork } from "./domain/roles";
 import { selectStageActivity } from "./workspace-stage-activity";
 import { isUnblockedNewWorkspace } from "./domain/adoption";
-import { baselineRepairUnderway } from "./domain/test-repair";
 import type { AgentModels } from "./domain/launch-choices";
 import type { SubjectReadError } from "./domain/subject-read";
 import {
@@ -689,8 +688,7 @@ function openWorkspace(
     );
     const verdict = address.kind === "verdict" && verdictRead?.runKey === verdictRunKey(address) ? verdictRead : null;
     const hasCurrentDesign = workspace.has_current_design;
-    const composer = brief.renderComposer(disabled,
-      baselineRepairUnderway(workspace.test_repair, workspace.adoption) !== undefined);
+    const composer = brief.projectComposer(workspace, disabled);
     const missingAgreementTitle = hasMissingAgreementTitle(workspace, target?.agreements, agreementTitles);
     const {
       agreementRow, included, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements,
@@ -824,6 +822,7 @@ function openWorkspace(
         )}
           <WorkspaceStageBody
             draftScope={draftScope}
+            projectName={session.project_name}
           {...review.forSelection(address, selected, showBuild)} proposalArrival={proposalArrival}
           mergeNotice={mergeNotice === undefined ? undefined : {
             ...mergeNotice,

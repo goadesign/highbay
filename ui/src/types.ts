@@ -1139,6 +1139,7 @@ export interface RepositoryFindingPath {
 }
 
 export interface RepositoryInspection {
+  branch?: string;
   class: "new" | "not_go" | "scan_incomplete" | "go" | "goa_off_path" | "goa_golden_path";
   commit?: string;
   dependency_floor_block?: DependencyFloorBlock;
@@ -1151,14 +1152,15 @@ export interface RepositoryInspection {
 }
 
 export interface RepositoryMigration {
+  can_stop: boolean;
   checkout_commit: string;
   cleanup?: LegacyCleanup;
-  feature_change_id: string;
+  feature_change_id?: string;
   feature_commit?: string;
-  migration_change_id?: string;
+  migration_change_id: string;
   migration_commit?: string;
   starting_commit: string;
-  state: "waiting_for_baseline" | "waiting_for_architect" | "retry_architect" | "restart" | "review_service_imports" | "unowned_files" | "designing" | "cleanup" | "checkout_changed" | "original_folder_required" | "ready";
+  state: "waiting_for_baseline" | "waiting_for_architect" | "retry_architect" | "restart" | "review_service_imports" | "unowned_files" | "designing" | "cleanup" | "checkout_changed" | "original_folder_required" | "ready" | "stopped";
   target_branch: string;
 }
 
@@ -1431,6 +1433,14 @@ export interface StartRepositoryBriefRequestBody {
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
   skeptic_choice?: RoleAgentModel;
   strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
+  submission_key: string;
+}
+
+export interface StartRepositoryMigrationRequestBody {
+  branch: string;
+  commit: string;
+  import_check_op_id?: string;
+  service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
   submission_key: string;
 }
 
@@ -2614,12 +2624,22 @@ export type StartRepositoryBriefRequest = StartRepositoryBriefRequestBody;
 
 export type StartSavedRepositoryBriefRequest = StartSavedRepositoryBriefRequestBody & { "change_id": string };
 
+export type StartRepositoryMigrationRequest = StartRepositoryMigrationRequestBody;
+
+export interface StopRepositoryMigrationRequest {
+  "change_id": string;
+}
+
+export interface ResumeRepositoryMigrationRequest {
+  "change_id": string;
+}
+
 export interface SkipLegacyCleanupRequest {
-  "feature_change_id": string;
+  "migration_change_id": string;
 }
 
 export interface StartLegacyCleanupRequest {
-  "feature_change_id": string;
+  "migration_change_id": string;
 }
 
 export type ApproveLegacyCleanupRequest = ApproveLegacyCleanupRequestBody & { "cleanup_id": string };
@@ -2947,6 +2967,9 @@ export interface Operations {
   get_service_import_file: { request: GetServiceImportFileRequest; result: ServiceImportFile; failure: ServerError };
   start_repository_brief: { request: StartRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
   start_saved_repository_brief: { request: StartSavedRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
+  start_repository_migration: { request: StartRepositoryMigrationRequest; result: RepositoryMigration; failure: ServerError };
+  stop_repository_migration: { request: StopRepositoryMigrationRequest; result: RepositoryMigration; failure: ServerError };
+  resume_repository_migration: { request: ResumeRepositoryMigrationRequest; result: undefined; failure: ServerError };
   skip_legacy_cleanup: { request: SkipLegacyCleanupRequest; result: RepositoryMigration; failure: ServerError };
   start_legacy_cleanup: { request: StartLegacyCleanupRequest; result: LegacyCleanup; failure: ServerError };
   approve_legacy_cleanup: { request: ApproveLegacyCleanupRequest; result: LegacyCleanup; failure: ServerError };
@@ -3198,12 +3221,24 @@ function encodeStartSavedRepositoryBrief(request: StartSavedRepositoryBriefReque
   return { path: "/workspace/adoption/briefs/" + encodeURIComponent(String(request.change_id)) + "/start", body: JSON.stringify(payload) };
 }
 
+function encodeStartRepositoryMigration(request: StartRepositoryMigrationRequest): EncodedRequest {
+  return { path: "/workspace/adoption/migrations", body: JSON.stringify(request) };
+}
+
+function encodeStopRepositoryMigration(request: StopRepositoryMigrationRequest): EncodedRequest {
+  return { path: "/workspace/adoption/migrations/" + encodeURIComponent(String(request.change_id)), body: undefined };
+}
+
+function encodeResumeRepositoryMigration(request: ResumeRepositoryMigrationRequest): EncodedRequest {
+  return { path: "/workspace/adoption/migrations/" + encodeURIComponent(String(request.change_id)) + "/resume", body: undefined };
+}
+
 function encodeSkipLegacyCleanup(request: SkipLegacyCleanupRequest): EncodedRequest {
-  return { path: "/workspace/adoption/migrations/" + encodeURIComponent(String(request.feature_change_id)) + "/skip-cleanup", body: undefined };
+  return { path: "/workspace/adoption/migrations/" + encodeURIComponent(String(request.migration_change_id)) + "/skip-cleanup", body: undefined };
 }
 
 function encodeStartLegacyCleanup(request: StartLegacyCleanupRequest): EncodedRequest {
-  return { path: "/workspace/adoption/migrations/" + encodeURIComponent(String(request.feature_change_id)) + "/cleanup", body: undefined };
+  return { path: "/workspace/adoption/migrations/" + encodeURIComponent(String(request.migration_change_id)) + "/cleanup", body: undefined };
 }
 
 function encodeApproveLegacyCleanup(request: ApproveLegacyCleanupRequest): EncodedRequest {
@@ -3766,6 +3801,18 @@ function decodeStartSavedRepositoryBriefFailure(_status: number, value: unknown)
   return isServerError(value);
 }
 
+function decodeStartRepositoryMigrationFailure(_status: number, value: unknown): value is Operations["start_repository_migration"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeStopRepositoryMigrationFailure(_status: number, value: unknown): value is Operations["stop_repository_migration"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeResumeRepositoryMigrationFailure(_status: number, value: unknown): value is Operations["resume_repository_migration"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeSkipLegacyCleanupFailure(_status: number, value: unknown): value is Operations["skip_legacy_cleanup"]["failure"] {
   return isServerError(value);
 }
@@ -4148,6 +4195,9 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_service_import_file: { method: "GET", success: 200, encode: encodeGetServiceImportFile, decode: isServiceImportFile, decodeFailure: decodeGetServiceImportFileFailure },
   start_repository_brief: { method: "POST", success: 202, encode: encodeStartRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartRepositoryBriefFailure },
   start_saved_repository_brief: { method: "POST", success: 202, encode: encodeStartSavedRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartSavedRepositoryBriefFailure },
+  start_repository_migration: { method: "POST", success: 202, encode: encodeStartRepositoryMigration, decode: isRepositoryMigration, decodeFailure: decodeStartRepositoryMigrationFailure },
+  stop_repository_migration: { method: "DELETE", success: 200, encode: encodeStopRepositoryMigration, decode: isRepositoryMigration, decodeFailure: decodeStopRepositoryMigrationFailure },
+  resume_repository_migration: { method: "POST", success: 204, encode: encodeResumeRepositoryMigration, decode: isNoContent, decodeFailure: decodeResumeRepositoryMigrationFailure },
   skip_legacy_cleanup: { method: "POST", success: 200, encode: encodeSkipLegacyCleanup, decode: isRepositoryMigration, decodeFailure: decodeSkipLegacyCleanupFailure },
   start_legacy_cleanup: { method: "POST", success: 202, encode: encodeStartLegacyCleanup, decode: isLegacyCleanup, decodeFailure: decodeStartLegacyCleanupFailure },
   approve_legacy_cleanup: { method: "POST", success: 200, encode: encodeApproveLegacyCleanup, decode: isLegacyCleanup, decodeFailure: decodeApproveLegacyCleanupFailure },
@@ -11395,6 +11445,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "findings"
     ],
     "properties": {
+      "branch": {
+        "type": "string"
+      },
       "class": {
         "type": "string",
         "enum": [
@@ -11446,13 +11499,17 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "RepositoryMigration": {
     "type": "object",
     "required": [
-      "feature_change_id",
+      "migration_change_id",
       "starting_commit",
       "target_branch",
       "checkout_commit",
-      "state"
+      "state",
+      "can_stop"
     ],
     "properties": {
+      "can_stop": {
+        "type": "boolean"
+      },
       "checkout_commit": {
         "type": "string"
       },
@@ -11487,7 +11544,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "cleanup",
           "checkout_changed",
           "original_folder_required",
-          "ready"
+          "ready",
+          "stopped"
         ]
       },
       "target_branch": {
@@ -13033,6 +13091,73 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "adopt_with_request",
           "migrate_first",
           "leave_as_is"
+        ]
+      },
+      "submission_key": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StartRepositoryMigrationRequestBody": {
+    "type": "object",
+    "required": [
+      "submission_key",
+      "branch",
+      "commit"
+    ],
+    "properties": {
+      "branch": {
+        "type": "string"
+      },
+      "commit": {
+        "type": "string"
+      },
+      "import_check_op_id": {
+        "type": "string"
+      },
+      "service": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "existing"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ExistingService"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "new_service"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/NewService"
+              }
+            },
+            "additionalProperties": false
+          }
         ]
       },
       "submission_key": {

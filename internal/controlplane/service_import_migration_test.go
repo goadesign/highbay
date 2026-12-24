@@ -113,9 +113,9 @@ func TestMigrateFirstRefusedForFilesWithoutOwner(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, "unprocessable", goaErrorName(err))
 	assert.ErrorContains(t, err, "1 Go file belongs to no service in the design")
-	_, migrating, err := reopened.savedRepositoryMigration()
+	starts, err := reopened.migrationAuthorizations()
 	require.NoError(t, err)
-	assert.False(t, migrating, "a refused migration saves no hold")
+	assert.Empty(t, starts, "a refused migration saves no hold")
 	again, err := reopened.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Empty(t, again.Designing, "a refused request saves nothing")
@@ -160,9 +160,9 @@ func TestHeldMigrationWaitsForEveryFileToHaveAService(t *testing.T) {
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
 	assert.Contains(t, fixture.calls, "wake:"+feature.ChangeID)
-	_, migrating, err := cp.savedRepositoryMigration()
+	starts, err := cp.migrationAuthorizations()
 	require.NoError(t, err)
-	assert.False(t, migrating, "leaving the exceptions as is removes the migration hold")
+	assert.Empty(t, starts, "leaving the exceptions as is removes the migration hold")
 	saved, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: feature.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, feature.Brief, saved.Brief)
@@ -205,7 +205,9 @@ func TestRerunMigrationNeedsTheNewImportReview(t *testing.T) {
 	assert.Equal(t, genhighbay.WorkspaceNextAction("review_service_imports"), workspace.Adoption.NextAction)
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
 	assert.NotContains(t, fixture.calls, "wake-migration")
-	_, err = cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{Brief: "Migrate."})
+	_, err = cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{
+		ChangeID: workspace.Migration.MigrationChangeID, StartingCommit: target.Commit, Brief: "Migrate.",
+	})
 	assert.Equal(t, "unprocessable", goaErrorName(err))
 
 	newRequest := heldMigrationRequest(target.Commit)
@@ -250,11 +252,10 @@ func TestRerunMigrationNeedsTheNewImportReview(t *testing.T) {
 	assert.Equal(t, "conflict", goaErrorName(err), "a replay cannot claim to have changed the saved service")
 	cp.work.wait(checkWork)
 	assert.Equal(t, 1, slicesCount(fixture.calls, "wake-migration"))
-	saved, found, err := cp.savedRepositoryMigration()
+	saved, err := cp.loadMigrationAuthorization(workspace.Migration.MigrationChangeID)
 	require.NoError(t, err)
-	require.True(t, found)
-	assert.Equal(t, rerun.OpID, saved.Delivery.ImportCheck)
-	assert.Equal(t, "sent", saved.Delivery.Migration.Notice)
+	assert.Equal(t, rerun.OpID, saved.importCheck())
+	assert.Equal(t, "sent", saved.binding.Notice)
 }
 
 // TestRerunMigrationReviewShowsUnownedFiles keeps the original service when
@@ -442,7 +443,13 @@ func TestMigrationRestartWaitsForEveryFileToHaveAService(t *testing.T) {
 	_, err = cp.StartSavedRepositoryBrief(user, restart)
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
-	begin := &genhighbay.BeginMigrationChangePayload{Brief: "Move existing behavior onto designed services."}
+	begin := &genhighbay.BeginMigrationChangePayload{
+		ChangeID: workspace.Migration.MigrationChangeID, StartingCommit: owned,
+		Brief: "Move existing behavior onto designed services.",
+	}
+	_, err = cp.BeginMigrationChange(guide, begin)
+	assert.Equal(t, "conflict", goaErrorName(err), "the original notice cannot frame a restarted migration")
+	begin.StartingCommit = fixed
 	opened, err := cp.BeginMigrationChange(guide, begin)
 	require.NoError(t, err)
 
@@ -537,7 +544,9 @@ func assertHeldByUnownedFiles(
 	work, err := cp.NextArchitectTask(guide)
 	require.NoError(t, err)
 	assert.Equal(t, ArchitectTask{}, work)
-	_, err = cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{Brief: "Migrate."})
+	_, err = cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{
+		ChangeID: workspace.Migration.MigrationChangeID, StartingCommit: workspace.Migration.StartingCommit, Brief: "Migrate.",
+	})
 	assert.Equal(t, beginRefusal, goaErrorName(err))
 }
 
@@ -623,7 +632,7 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, wrongBranch.Migration)
 	assert.Equal(t, "checkout_changed", wrongBranch.Migration.State)
-	assert.Nil(t, wrongBranch.Migration.MigrationChangeID)
+	assert.NotEmpty(t, wrongBranch.Migration.MigrationChangeID)
 	assert.Equal(t, "main", wrongBranch.Migration.TargetBranch)
 	assert.Equal(t, held, wrongBranch.Migration.StartingCommit)
 	assert.Equal(t, bare, wrongBranch.Migration.CheckoutCommit)
@@ -640,9 +649,9 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	require.NotNil(t, workspace.Adoption)
 	assert.Equal(t, genhighbay.WorkspaceNextAction("prepare_service_imports"), workspace.Adoption.NextAction)
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
-	_, migrating, err := cp.savedRepositoryMigration()
+	starts, err := cp.migrationAuthorizations()
 	require.NoError(t, err)
-	assert.True(t, migrating, "missing evidence keeps the migrate-first hold")
+	assert.Len(t, starts, 1, "missing evidence keeps the migrate-first hold")
 
 	// This design-only project removes its two placeholder source files but
 	// still has no inventory. Only the accepted check evaluates its design.
@@ -699,10 +708,12 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	cp.work.wait(checkWork)
 	assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+feature.ChangeID))
 	assert.NotContains(t, fixture.calls, "wake-migration")
-	_, migrating, err = cp.savedRepositoryMigration()
+	starts, err = cp.migrationAuthorizations()
 	require.NoError(t, err)
-	assert.False(t, migrating)
-	_, err = cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{Brief: "Migrate."})
+	assert.Empty(t, starts)
+	_, err = cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{
+		ChangeID: workspace.Migration.MigrationChangeID, StartingCommit: workspace.Migration.StartingCommit, Brief: "Migrate.",
+	})
 	assert.Equal(t, "not_found", goaErrorName(err))
 	saved, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: feature.ChangeID})
 	require.NoError(t, err)

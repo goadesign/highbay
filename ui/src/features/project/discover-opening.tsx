@@ -1,0 +1,207 @@
+// Discover asks what the owner wants to do before it asks for a request.
+import React, { useLayoutEffect, useRef, useState } from "react";
+import { draftKey, saveStoredValue, storedValue } from "../../browser-storage";
+import { currentServiceImports, needsServiceChoice, resolveServiceSelection, shortCommit, type AdoptionService } from "../../domain/adoption";
+import type { WorkspaceAdoption } from "../../types";
+import type { AdoptionController } from "../../workspace-adoption-controller";
+import { Button, DetailPane, Icon, LinkButton } from "../../ui";
+import { ServiceBoundaryReview, ServiceChoiceSection } from "./adoption-panel";
+
+// DiscoverGoal selects the inputs shown before the owner authorizes work.
+type DiscoverGoal = "start" | "feature" | "migration";
+
+// ExistingRepositoryOpening connects observed repository facts to preview,
+// feature entry and standalone migration without changing a feature draft.
+export function ExistingRepositoryOpening({
+  scope, projectName, adoption, controller, disabled, renderComposer,
+}: {
+  scope: string;
+  projectName: string;
+  adoption: WorkspaceAdoption;
+  controller: AdoptionController;
+  disabled: boolean;
+  renderComposer: (keepImportsAt?: string) => React.ReactNode;
+}) {
+  const viewKey = draftKey(scope, "discover-goal");
+  const [goal, setGoal] = useState<DiscoverGoal>(() => {
+    const saved = storedValue(viewKey);
+    return saved === "feature" || saved === "migration" ? saved : "start";
+  });
+  const [service, setService] = useState<AdoptionService>();
+  const [comparison, setComparison] = useState<HTMLButtonElement>();
+  const container = useRef<HTMLDivElement>(null);
+  const featureButton = useRef<HTMLButtonElement>(null);
+  const migrationButton = useRef<HTMLButtonElement>(null);
+  const focus = useRef<DiscoverGoal>(undefined);
+  const { repository } = adoption;
+  const review = adoption.next_action === "review_service_imports" ? currentServiceImports(adoption) : undefined;
+  const outside = repository.outside_service_design_packages;
+  const plain = repository.class === "go";
+  const layoutChoice = plain || repository.class === "goa_off_path";
+  const canOfferMigration = review === undefined ? layoutChoice : review.findings.migration.type === "available";
+  const direct = !layoutChoice && review === undefined;
+  const view = direct ? "feature" : goal === "migration" && !canOfferMigration ? "start" : goal;
+  const serviceChoice = needsServiceChoice(adoption);
+  const commit = repository.commit;
+  const branch = repository.branch;
+  const baselinePassed = adoption.baseline?.commit === commit && adoption.baseline?.state === "passed";
+  const serviceRequired = serviceChoice && repository.main_packages.length > 0 &&
+    (service === undefined || service.type === "existing" && !repository.main_packages.includes(service.value.package_dir));
+  const action = controller.state.migration;
+
+  useLayoutEffect(() => {
+    if (focus.current === undefined) return;
+    if (view === "start") {
+      const button = focus.current === "feature" ? featureButton.current : migrationButton.current;
+      (button ?? featureButton.current)?.focus();
+    } else {
+      container.current?.querySelector<HTMLElement>("h1[tabindex='-1']")?.focus();
+    }
+    focus.current = undefined;
+  }, [view]);
+
+  function show(next: DiscoverGoal) {
+    focus.current = next === "start" ? view : next;
+    setGoal(next);
+    saveStoredValue(viewKey, next);
+  }
+
+  async function startMigration() {
+    if (commit === undefined || branch === undefined || serviceRequired || !canOfferMigration || disabled || action.pending !== null) return;
+    const selectedService = serviceChoice ? resolveServiceSelection(repository.main_packages, service) : undefined;
+    const check = review?.baseline.op_id;
+    // This identity survives a reload or lost reply for the same exact input.
+    const key = draftKey(scope, `migration.${JSON.stringify([branch, commit, selectedService, check])}`);
+    const submissionKey = storedValue(key) ?? crypto.randomUUID();
+    saveStoredValue(key, submissionKey);
+    const result = await controller.startMigration({
+      submission_key: submissionKey, branch, commit, service: selectedService, import_check_op_id: check,
+    });
+    if (result?.ok || result?.status === 400 || result?.status === 422) {
+      if (storedValue(key) === submissionKey) saveStoredValue(key, null);
+    }
+    if (result?.ok && result.result.state !== "stopped") saveStoredValue(viewKey, null);
+  }
+
+  const example = outside === undefined ? undefined : outside.example_dir === "." ? "the module root" : <code>{outside.example_dir}/</code>;
+  const layoutHeading = plain ? "This Go module has no Goa design"
+    : outside === undefined ? "This Goa project is missing part of Highbay’s Golden Path layout"
+      : `${outside.count === 1 ? "One Goa design folder is" : `${outside.count} Goa design folders are`} outside Highbay’s Golden Path`;
+  const compare = <LinkButton variant="text" onClick={(event) => setComparison(event.currentTarget)}>Compare layouts</LinkButton>;
+  const featureLabel = review === undefined ? "Request a change" : "Keep and describe a change";
+  const migrationLabel = review !== undefined ? "Fix imports first" : plain ? "Plan a Goa design" : "Plan a move to the Golden Path";
+  const featureDetail = review !== undefined ? "Keep the reviewed imports in place and start a feature or fix."
+    : plain ? "Describe a feature or fix. Draft the Goa design with your change, or review it first."
+      : "Describe a feature or fix. Include the layout move with it, or migrate first.";
+  const migrationDetail = review !== undefined ? "Review a separate plan to fix the existing imports."
+    : plain ? "Review a Goa design for an existing Go program or a new service. Nothing changes yet."
+      : "Review file moves on their own, without a feature request. Nothing changes yet.";
+
+  return (
+    <div className="discover-opening" data-repository-discover={!direct || undefined} ref={container}>
+      <header className="discover-repository">
+        <strong>{projectName}</strong>
+        {branch === undefined ? null : <code>{branch}</code>}
+        {branch === undefined || commit === undefined ? null : <span aria-hidden="true">·</span>}
+        {commit === undefined ? null : <code title={commit}>{shortCommit(commit)}</code>}
+      </header>
+      {view !== "start" && !direct ? (
+        <div className="discover-return"><LinkButton variant="text" onClick={() => show("start")}>
+          ← Back
+        </LinkButton>{layoutChoice ? compare : null}</div>
+      ) : null}
+      {view === "start" ? (
+        <section className="discover-choices" aria-label="Choose how to start">
+          <h1>{review === undefined ? layoutHeading : "Review existing imports"}</h1>
+          {review === undefined ? (
+            <p className="discover-finding">
+              {plain ? "Highbay uses a Goa design to generate API code. Start with a change request, or plan the Goa design on its own."
+                : <>Highbay groups each service’s Goa design with its code.
+                    {example === undefined ? null : <> In {projectName}, one design lives in {example}.</>}</>}
+              {" "}{compare}
+            </p>
+          ) : (
+            <p className="discover-finding">Highbay found {review.findings.total} {review.findings.total === 1 ? "import" : "imports"} across service boundaries.</p>
+          )}
+          <div className="discover-goals">
+            <Button ref={featureButton} variant="secondary" onClick={() => show("feature")}>
+              <strong>{featureLabel} <Icon name="arrow" /></strong>
+              <span>{featureDetail}</span>
+            </Button>
+            {canOfferMigration ? <Button ref={migrationButton} variant="secondary" onClick={() => show("migration")}>
+              <strong>{migrationLabel} <Icon name="arrow" /></strong>
+              <span>{migrationDetail}</span>
+            </Button> : null}
+          </div>
+          {review === undefined ? null : <ServiceBoundaryReview review={review} continuingRequest={false} omitHeading
+            disabled={disabled} outputOpen={controller.isOutputOpen(review.baseline.op_id)}
+            onOpenFiles={controller.openAffectedFiles} onOpenOutput={controller.openOutput} />}
+        </section>
+      ) : view === "feature" ? renderComposer(review?.baseline.op_id) : (
+        <section>
+          <h1 tabIndex={-1}>{review === undefined ? migrationLabel : "Plan service import fixes"}</h1>
+          <div className="discover-preview">
+            {serviceChoice ? <ServiceChoiceSection mainPackages={repository.main_packages} value={service}
+              disabled={disabled || action.pending !== null} requireSelection={serviceRequired} onChange={setService} /> : null}
+            <dl>
+              <div>
+                <dt>{review !== undefined ? "Review boundary fixes on their own"
+                  : plain ? "Review the Goa design on its own" : "Review layout changes on their own"}</dt>
+                <dd>{review !== undefined ? "Highbay plans how each affected service can replace imports that cross service boundaries while preserving existing behavior."
+                  : plain ? "Highbay drafts a Goa design for the program you adopt or the new service you choose."
+                    : <>Highbay plans how to move each service’s Goa design beside its code in <code>services/&lt;service&gt;/design/</code>.</>}</dd>
+              </div>
+              <div>
+                <dt>What starts</dt>
+                <dd>{baselinePassed ? <>Highbay uses the passing test results for commit <code>{shortCommit(commit)}</code> and finishes any remaining repository checks.</>
+                  : <>Highbay waits for passing repository checks on commit <code>{shortCommit(commit)}</code>.</>}
+                  {" "}You review the plan and approve the files before Highbay applies changes{branch === undefined ? null : <> on <code>{branch}</code></>}.</dd>
+              </div>
+            </dl>
+            {action.error === null ? null : <p className="workspace-error" role="alert">{action.error}</p>}
+            {branch === undefined ? <p>Switch to a local Git branch to start migration.</p> : null}
+            <Button type="button" variant="primary" disabled={disabled || commit === undefined || branch === undefined || serviceRequired || action.pending !== null}
+              onClick={() => void startMigration()}>{action.pending === "start" ? "Starting migration…" : "Start migration"}</Button>
+          </div>
+        </section>
+      )}
+      {comparison === undefined ? null : (
+        <DetailPane place="side" title="Compare layouts" returnTo="Discover" returnFocusTo={comparison} onClose={() => setComparison(undefined)}>
+          <div className="discover-comparison">
+            {plain ? null : <section><h3>Custom Goa layout · this project</h3>
+              <p>{outside === undefined ? "The repository does not have the expected project and service design folders."
+                : outside.count === 1 ? "One Goa design directory is outside Highbay’s service layout."
+                  : `${outside.count} Goa design directories are outside Highbay’s service layout. Here’s one example:`}</p>
+              {outside === undefined ? null : <pre><code>{projectName}/{outside.example_dir === "." ? "" : `\n└── ${outside.example_dir}/`}</code></pre>}
+              <p>Include the layout move with a feature, or migrate first so layout moves stay separate from behavior changes.</p>
+            </section>}
+            <section><h3>Highbay layout (Golden Path)</h3>
+              <p>Each service has its own folder under <code>services/</code>. Its Goa design lives in the <code>design/</code> subfolder. Adopted services keep their existing entry points.</p>
+              <pre><code>{`${projectName}/\n└── services/\n    └── <service>/\n        └── design/`}</code></pre>
+              <p>A project that already fits goes straight to feature design after checks. The migration plan shows the exact moves.</p>
+            </section>
+            <section><h3>Go without a Goa design</h3>
+              <p>Highbay uses a Goa design to generate API code and typed clients. You can draft that design around an existing Go program or add a new service alongside it.</p>
+            </section>
+          </div>
+        </DetailPane>
+      )}
+    </div>
+  );
+}
+
+// UnsentFeatureDraft gives the owner access to an unrelated draft while a
+// standalone migration is active. The composer keeps editing available.
+export function UnsentFeatureDraft({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const container = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (open) container.current?.querySelector<HTMLElement>("h1[tabindex='-1']")?.focus();
+  }, [open]);
+  return <div className="discover-opening" ref={container}>
+    <LinkButton variant="text" aria-expanded={open} onClick={() => setOpen(!open)}>
+      {open ? "Close feature draft" : "Open your unsent feature draft"}
+    </LinkButton>
+    {open ? children : null}
+  </div>;
+}

@@ -182,11 +182,11 @@ func (c *ControlPlane) retiredFileSelection(id genhighbay.LegacyCleanupID,
 ) (retiredFileSelection, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	feature, err := c.legacyCleanupByID(id)
+	start, err := c.legacyCleanupByID(id)
 	if err != nil {
 		return retiredFileSelection{}, err
 	}
-	migration := feature.Delivery.Migration
+	migration := start.binding
 	cleanup := migration.Cleanup
 	if cleanup.Candidate == nil || cleanup.State == "discarding" || cleanup.State == "discarded" {
 		return retiredFileSelection{}, genhighbay.MakeNotFound(errors.New("there is no saved cleanup file to inspect"))

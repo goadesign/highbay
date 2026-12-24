@@ -234,6 +234,10 @@ type (
 	BeginMigrationChangePayloadTransport struct {
 		// Describe the existing behavior this migration must preserve.
 		Brief *string `json:"brief"`
+		// Stable identifier of the migration, available before its behavior is framed.
+		ChangeID *string `json:"change_id"`
+		// The checked commit from which the owner authorized this migration.
+		StartingCommit *RepositoryCommitTransport `json:"starting_commit"`
 	}
 	// BeginMigrationChangeResultTransport is the internal JSON transport type for BeginMigrationChangeResult.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -1215,6 +1219,10 @@ type (
 		Changes []*ChangeSummaryTransport `json:"changes"`
 		// Saved briefs without a Change Card, most recently submitted first.
 		Designing []*DesigningChangeTransport `json:"designing"`
+		// For the Architect, the accepted migration ready to frame on its checked
+		// starting commit. Absent before its checks pass or after the Architect frames
+		// it.
+		MigrationToFrame *MigrationAssignmentTransport `json:"migration_to_frame,omitempty"`
 		// Saved Change Cards and pending briefs that could not be read and are omitted
 		// from changes and designing. Each entry carries the change_id established
 		// from its matching brief or, when the card itself read but its original brief
@@ -2493,13 +2501,13 @@ type (
 		KeptServiceImports *int `json:"kept_service_imports,omitempty"`
 		// Notification progress. Retry means the server could not confirm delivery.
 		State *string `json:"state"`
-		// Commit shown in Discover when the owner requests design.
-		Commit *RepositoryCommitTransport `json:"commit"`
 		// For review_service_imports choose leave_as_is, or migrate_first when
 		// service_imports.migration is available. Omit after review of this commit.
 		// Without a review choose adopt_with_request or migrate_first outside Golden
 		// Path and omit for Golden Path.
 		Strategy *RepositoryStrategyTransport `json:"strategy,omitempty"`
+		// Commit shown in Discover when the owner requests design or a migration.
+		Commit *RepositoryCommitTransport `json:"commit"`
 		// Adopt an existing process or add a new service.
 		Service *AdoptionService `json:"service,omitempty"`
 	}
@@ -4015,6 +4023,16 @@ type (
 		// Exact branch and resulting commit when Highbay recorded the integration.
 		Landing *BranchCommitTransport `json:"landing,omitempty"`
 	}
+	// MigrationAssignmentTransport is the internal JSON transport type for MigrationAssignmentTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	MigrationAssignmentTransport struct {
+		// Stable identifier of the migration, available before its behavior is framed.
+		ChangeID *string `json:"change_id"`
+		// The checked commit from which the owner authorized this migration.
+		StartingCommit *RepositoryCommitTransport `json:"starting_commit"`
+	}
 	// MigrationAvailableTransport is the internal JSON transport type for MigrationAvailableTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4732,19 +4750,22 @@ type (
 		// Selected versions that block design evaluation, when a committed Go module
 		// has them.
 		DependencyFloorBlock *DependencyFloorBlockTransport `json:"dependency_floor_block,omitempty"`
+		// Checked-out local branch, absent when the repository has no branch at the
+		// inspected commit.
+		Branch *string `json:"branch,omitempty"`
 	}
 	// RepositoryScopeTransport is the internal JSON transport type for RepositoryScopeTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	RepositoryScopeTransport struct {
-		// Commit shown in Discover when the owner requests design.
-		Commit *RepositoryCommitTransport `json:"commit"`
 		// For review_service_imports choose leave_as_is, or migrate_first when
 		// service_imports.migration is available. Omit after review of this commit.
 		// Without a review choose adopt_with_request or migrate_first outside Golden
 		// Path and omit for Golden Path.
 		Strategy *RepositoryStrategyTransport `json:"strategy,omitempty"`
+		// Commit shown in Discover when the owner requests design or a migration.
+		Commit *RepositoryCommitTransport `json:"commit"`
 		// Adopt an existing process or add a new service.
 		Service *AdoptionService `json:"service,omitempty"`
 	}

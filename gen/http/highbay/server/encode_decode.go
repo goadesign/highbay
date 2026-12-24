@@ -8662,6 +8662,321 @@ func EncodeWithdrawBriefCorrectionError(encoder func(context.Context, http.Respo
 	}
 }
 
+// EncodeStartRepositoryMigrationResponse returns an encoder for responses
+// returned by the highbay start_repository_migration endpoint.
+func EncodeStartRepositoryMigrationResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.RepositoryMigration)
+		enc := encoder(ctx, w)
+		body := NewStartRepositoryMigrationResponseBody(res)
+		w.WriteHeader(http.StatusAccepted)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeStartRepositoryMigrationRequest returns a decoder for requests sent to
+// the highbay start_repository_migration endpoint.
+func DecodeStartRepositoryMigrationRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.StartRepositoryMigrationPayload, error) {
+	return func(r *http.Request) (*highbay.StartRepositoryMigrationPayload, error) {
+		var payload *highbay.StartRepositoryMigrationPayload
+		var (
+			body StartRepositoryMigrationRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateStartRepositoryMigrationRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+		payload = NewStartRepositoryMigrationPayload(&body)
+
+		return payload, nil
+	}
+}
+
+// EncodeStartRepositoryMigrationError returns an encoder for errors returned
+// by the start_repository_migration highbay endpoint.
+func EncodeStartRepositoryMigrationError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartRepositoryMigrationConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartRepositoryMigrationUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartRepositoryMigrationUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartRepositoryMigrationForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeStopRepositoryMigrationResponse returns an encoder for responses
+// returned by the highbay stop_repository_migration endpoint.
+func EncodeStopRepositoryMigrationResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.RepositoryMigration)
+		enc := encoder(ctx, w)
+		body := NewStopRepositoryMigrationResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeStopRepositoryMigrationRequest returns a decoder for requests sent to
+// the highbay stop_repository_migration endpoint.
+func DecodeStopRepositoryMigrationRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.StopRepositoryMigrationPayload, error) {
+	return func(r *http.Request) (*highbay.StopRepositoryMigrationPayload, error) {
+		var payload *highbay.StopRepositoryMigrationPayload
+		var (
+			changeID string
+			err      error
+
+			params = mux.Vars(r)
+		)
+		changeID = params["change_id"]
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewStopRepositoryMigrationPayload(changeID)
+
+		return payload, nil
+	}
+}
+
+// EncodeStopRepositoryMigrationError returns an encoder for errors returned by
+// the stop_repository_migration highbay endpoint.
+func EncodeStopRepositoryMigrationError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStopRepositoryMigrationNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStopRepositoryMigrationConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStopRepositoryMigrationForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeResumeRepositoryMigrationResponse returns an encoder for responses
+// returned by the highbay resume_repository_migration endpoint.
+func EncodeResumeRepositoryMigrationResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+}
+
+// DecodeResumeRepositoryMigrationRequest returns a decoder for requests sent
+// to the highbay resume_repository_migration endpoint.
+func DecodeResumeRepositoryMigrationRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.ResumeRepositoryMigrationPayload, error) {
+	return func(r *http.Request) (*highbay.ResumeRepositoryMigrationPayload, error) {
+		var payload *highbay.ResumeRepositoryMigrationPayload
+		var (
+			changeID string
+			err      error
+
+			params = mux.Vars(r)
+		)
+		changeID = params["change_id"]
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewResumeRepositoryMigrationPayload(changeID)
+
+		return payload, nil
+	}
+}
+
+// EncodeResumeRepositoryMigrationError returns an encoder for errors returned
+// by the resume_repository_migration highbay endpoint.
+func EncodeResumeRepositoryMigrationError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewResumeRepositoryMigrationNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewResumeRepositoryMigrationConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewResumeRepositoryMigrationUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "team_unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewResumeRepositoryMigrationTeamUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewResumeRepositoryMigrationForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeBeginMigrationChangeResponse returns an encoder for responses returned
 // by the highbay begin_migration_change endpoint.
 func EncodeBeginMigrationChangeResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -8790,19 +9105,19 @@ func DecodeSkipLegacyCleanupRequest(mux goahttp.Muxer, decoder func(*http.Reques
 	return func(r *http.Request) (*highbay.SkipLegacyCleanupPayload, error) {
 		var payload *highbay.SkipLegacyCleanupPayload
 		var (
-			featureChangeID string
-			err             error
+			migrationChangeID string
+			err               error
 
 			params = mux.Vars(r)
 		)
-		featureChangeID = params["feature_change_id"]
-		if utf8.RuneCountInString(featureChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("feature_change_id", featureChangeID, utf8.RuneCountInString(featureChangeID), 1, true))
+		migrationChangeID = params["migration_change_id"]
+		if utf8.RuneCountInString(migrationChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("migration_change_id", migrationChangeID, utf8.RuneCountInString(migrationChangeID), 1, true))
 		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewSkipLegacyCleanupPayload(featureChangeID)
+		payload = NewSkipLegacyCleanupPayload(migrationChangeID)
 
 		return payload, nil
 	}
@@ -8881,19 +9196,19 @@ func DecodeStartLegacyCleanupRequest(mux goahttp.Muxer, decoder func(*http.Reque
 	return func(r *http.Request) (*highbay.StartLegacyCleanupPayload, error) {
 		var payload *highbay.StartLegacyCleanupPayload
 		var (
-			featureChangeID string
-			err             error
+			migrationChangeID string
+			err               error
 
 			params = mux.Vars(r)
 		)
-		featureChangeID = params["feature_change_id"]
-		if utf8.RuneCountInString(featureChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("feature_change_id", featureChangeID, utf8.RuneCountInString(featureChangeID), 1, true))
+		migrationChangeID = params["migration_change_id"]
+		if utf8.RuneCountInString(migrationChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("migration_change_id", migrationChangeID, utf8.RuneCountInString(migrationChangeID), 1, true))
 		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewStartLegacyCleanupPayload(featureChangeID)
+		payload = NewStartLegacyCleanupPayload(migrationChangeID)
 
 		return payload, nil
 	}
@@ -21663,6 +21978,7 @@ func marshalHighbayRepositoryInspectionToRepositoryInspectionResponseBody(v *hig
 		Source:     v.Source,
 		Dirty:      v.Dirty,
 		ModulePath: v.ModulePath,
+		Branch:     v.Branch,
 	}
 	if v.Commit != nil {
 		commit := string(*v.Commit)
@@ -22249,6 +22565,7 @@ func marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody(v *highb
 		StartingCommit:    string(v.StartingCommit),
 		TargetBranch:      v.TargetBranch,
 		CheckoutCommit:    string(v.CheckoutCommit),
+		CanStop:           v.CanStop,
 		State:             v.State,
 	}
 	if v.MigrationCommit != nil {
@@ -22402,6 +22719,18 @@ func marshalHighbayDesigningChangeToDesigningChangeResponseBody(v *highbay.Desig
 	}
 	if v.Delivery != nil {
 		res.Delivery = marshalHighbayBriefDeliveryToBriefDeliveryResponseBody(v.Delivery)
+	}
+
+	return res
+}
+
+// marshalHighbayMigrationAssignmentToMigrationAssignmentResponseBody builds a
+// value of type *MigrationAssignmentResponseBody from a value of type
+// *highbay.MigrationAssignment.
+func marshalHighbayMigrationAssignmentToMigrationAssignmentResponseBody(v *highbay.MigrationAssignment) *MigrationAssignmentResponseBody {
+	res := &MigrationAssignmentResponseBody{
+		ChangeID:       v.ChangeID,
+		StartingCommit: string(v.StartingCommit),
 	}
 
 	return res

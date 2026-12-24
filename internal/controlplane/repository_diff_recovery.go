@@ -114,11 +114,11 @@ func (c *ControlPlane) repositoryDiffRecoveryFor(p *genhighbay.RecoverRepository
 	if !ok {
 		return repositoryDiffRecovery{}, genhighbay.MakeUnprocessable(errors.New("select a repair or cleanup review"))
 	}
-	feature, err := c.legacyCleanupByID(cleanupID)
+	start, err := c.legacyCleanupByID(cleanupID)
 	if err != nil {
 		return repositoryDiffRecovery{}, err
 	}
-	migration := *feature.Delivery.Migration
+	migration := *start.binding
 	cleanup := migration.Cleanup
 	if cleanup.diffOperation() == "" {
 		return repositoryDiffRecovery{}, genhighbay.MakeNotFound(errors.New("there is no saved cleanup to review"))
@@ -126,7 +126,7 @@ func (c *ControlPlane) repositoryDiffRecoveryFor(p *genhighbay.RecoverRepository
 	if cleanup.Candidate.Commit != p.CandidateCommit || cleanup.diffOperation() != p.CheckOpID {
 		return repositoryDiffRecovery{}, moved
 	}
-	state, _ := c.legacyCleanupProof(feature)
+	state, _ := c.legacyCleanupProof(start)
 	if state != "ready_for_approval" && state != "merged" {
 		return repositoryDiffRecovery{}, genhighbay.MakeConflict(errors.New("the cleanup check is not settled"))
 	}

@@ -185,21 +185,32 @@ func (brief *briefRecord) claimBriefNotice(explicit bool) (briefNotice, bool) {
 // each team call after the hold.
 func (c *ControlPlane) releaseForNotices(
 	held *checkHandoff, commit genhighbay.RepositoryCommit, target adoptionTarget,
-) ([]briefRecord, error) {
+) (briefsToNotify []briefRecord, migrationToNotify string, err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.handOn(held)
 	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, nil, nil)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	var waiting []briefRecord
 	for _, brief := range briefs.pending {
 		if repositoryBriefQueuedFor(brief, commit) && c.belongsToTarget(brief, target) {
-			waiting = append(waiting, brief)
+			briefsToNotify = append(briefsToNotify, brief)
 		}
 	}
-	return waiting, nil
+	starts, err := c.migrationAuthorizationsFor(briefs.pending)
+	if err != nil {
+		return nil, "", err
+	}
+	migration, err := activeMigration(starts)
+	if err != nil {
+		return nil, "", err
+	}
+	if migration.standalone != nil && migration.binding.Notice == "queued" &&
+		c.sameAdoptionTarget(migration.binding.Target, target) {
+		migrationToNotify = migration.changeID
+	}
+	return briefsToNotify, migrationToNotify, nil
 }
 
 // deliverRepositoryBrief persists the exclusive right to post before calling

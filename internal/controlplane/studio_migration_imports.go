@@ -21,27 +21,32 @@ type studioMigrationScope struct {
 // importMigration finds the active migration for the checked starting commit.
 // The caller holds the card lock and matches the separate migration card
 // before reading any evidence.
-func (c *ControlPlane) importMigration(commit string) (briefRecord, savedAdoption, error) {
+func (c *ControlPlane) importMigration(commit string) (migrationAuthorization, savedAdoption, error) {
 	saved, err := c.cards.loadAdoption()
 	if err != nil || string(saved.BaselineTarget.Commit) != commit {
-		return briefRecord{}, savedAdoption{}, err
+		return migrationAuthorization{}, savedAdoption{}, err
 	}
-	feature, err := c.migrationForReviewedAdoption(saved)
-	return feature, saved, err
+	start, err := c.migrationForReviewedAdoption(saved)
+	return start, saved, err
 }
 
 // migrationForReviewedAdoption matches the passing check to the owner's
 // saved intent. It reads no live Git state. The caller holds the card lock.
-func (c *ControlPlane) migrationForReviewedAdoption(saved savedAdoption) (briefRecord, error) {
+func (c *ControlPlane) migrationForReviewedAdoption(saved savedAdoption) (migrationAuthorization, error) {
 	if saved.ServiceImports == nil || saved.Baseline == nil || saved.Baseline.State != "passed" ||
 		saved.Baseline.Commit != saved.BaselineTarget.Commit {
-		return briefRecord{}, nil
+		return migrationAuthorization{}, nil
 	}
-	feature, found, err := c.savedRepositoryMigration()
-	if err != nil || !found || !briefNeedsMigration(feature) || !c.sameAdoptionTarget(feature.Delivery.Migration.Target, saved.BaselineTarget) {
-		return briefRecord{}, err
+	starts, err := c.migrationAuthorizations()
+	if err != nil {
+		return migrationAuthorization{}, err
 	}
-	return feature, nil
+	start, err := activeMigration(starts)
+	if err != nil || start.binding == nil || start.feature != nil && !briefNeedsMigration(*start.feature) ||
+		!c.sameAdoptionTarget(start.binding.Target, saved.BaselineTarget) {
+		return migrationAuthorization{}, err
+	}
+	return start, nil
 }
 
 // migrationSpecificationScope reads requirements for the exact migration card
@@ -55,8 +60,8 @@ func (c *ControlPlane) migrationSpecificationScope(revision storedRevision) (stu
 	if err != nil {
 		return studioMigrationScope{}, err
 	}
-	feature, err := c.migrationForReviewedAdoption(saved)
-	if err != nil || feature.Delivery == nil || migrationChangeID(feature) != revision.card.ChangeID {
+	start, err := c.migrationForReviewedAdoption(saved)
+	if err != nil || start.binding == nil || start.changeID != revision.card.ChangeID {
 		return studioMigrationScope{}, err
 	}
 	issues, err := c.reviewedSourceIssues(saved)
@@ -68,7 +73,7 @@ func (c *ControlPlane) migrationSpecificationScope(revision storedRevision) (stu
 		return studioMigrationScope{}, err
 	}
 	return studioMigrationScope{
-		binding: feature.Delivery.Migration, services: migrationServices(issues, workflow.Services.Keys()),
+		binding: start.binding, services: migrationServices(issues, workflow.Services.Keys()),
 	}, nil
 }
 
@@ -103,18 +108,17 @@ func (c *ControlPlane) migrationSourceIssues(
 	repo, prefix string, target buildTarget,
 ) ([]importguard.SourceIssue, error) {
 	c.mu.RLock()
-	feature, saved, err := c.importMigration(target.ProjectCommit)
+	start, saved, err := c.importMigration(target.ProjectCommit)
 	c.mu.RUnlock()
-	if err != nil || feature.Delivery == nil {
+	if err != nil || start.binding == nil {
 		return nil, err
 	}
-	migration := feature.Delivery.Migration
+	migration := start.binding
 	if migration.Repo != repo || migration.Prefix != strings.TrimSuffix(prefix, "/") ||
 		migration.Ref != "refs/heads/"+target.ProjectBranch {
 		return nil, nil
 	}
-	id := migrationChangeID(feature)
-	if !slices.ContainsFunc(target.Agreements, func(a buildAgreement) bool { return a.ChangeID == id }) {
+	if !slices.ContainsFunc(target.Agreements, func(a buildAgreement) bool { return a.ChangeID == start.changeID }) {
 		return nil, nil
 	}
 	return c.migrationEvidence(saved)

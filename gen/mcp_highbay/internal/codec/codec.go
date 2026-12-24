@@ -5229,6 +5229,9 @@ type BeginChangeResultRepositoryInspectionTransport struct {
 	// Selected versions that block design evaluation, when a committed Go module
 	// has them.
 	DependencyFloorBlock *BeginChangeResultDependencyFloorBlockTransport `json:"dependency_floor_block,omitempty"`
+	// Checked-out local branch, absent when the repository has no branch at the
+	// inspected commit.
+	Branch *string `json:"branch,omitempty"`
 }
 
 // ValidateBeginChangeResultRepositoryInspectionTransport checks decoded JSON before it becomes a service value.
@@ -5673,10 +5676,23 @@ func ValidateBeginChangeResultWorkspaceNextActionTransport(value BeginChangeResu
 	return err
 }
 
+// BeginMigrationChangePayloadRepositoryCommitTransport stores JSON fields until they have been validated.
+type BeginMigrationChangePayloadRepositoryCommitTransport string
+
+// ValidateBeginMigrationChangePayloadRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangePayloadRepositoryCommitTransport(value BeginMigrationChangePayloadRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
 // BeginMigrationChangePayloadTransport stores JSON fields until they have been validated.
 type BeginMigrationChangePayloadTransport struct {
 	// Describe the existing behavior this migration must preserve.
 	Brief *string `json:"brief"`
+	// Stable identifier of the migration, available before its behavior is framed.
+	ChangeID *string `json:"change_id"`
+	// The checked commit from which the owner authorized this migration.
+	StartingCommit *BeginMigrationChangePayloadRepositoryCommitTransport `json:"starting_commit"`
 }
 
 // ValidateBeginMigrationChangePayloadTransport checks decoded JSON before it becomes a service value.
@@ -5687,8 +5703,22 @@ func ValidateBeginMigrationChangePayloadTransport(value *BeginMigrationChangePay
 	if value.Brief == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("brief", "body"))
 	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.StartingCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", "body"))
+	}
 	if value.Brief != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.brief", *value.Brief, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.StartingCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", string(*value.StartingCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return err
 }
@@ -6709,6 +6739,9 @@ type BeginMigrationChangeResultRepositoryInspectionTransport struct {
 	// Selected versions that block design evaluation, when a committed Go module
 	// has them.
 	DependencyFloorBlock *BeginMigrationChangeResultDependencyFloorBlockTransport `json:"dependency_floor_block,omitempty"`
+	// Checked-out local branch, absent when the repository has no branch at the
+	// inspected commit.
+	Branch *string `json:"branch,omitempty"`
 }
 
 // ValidateBeginMigrationChangeResultRepositoryInspectionTransport checks decoded JSON before it becomes a service value.
@@ -15125,6 +15158,9 @@ type GetBriefResultRepositoryInspectionTransport struct {
 	// Selected versions that block design evaluation, when a committed Go module
 	// has them.
 	DependencyFloorBlock *GetBriefResultDependencyFloorBlockTransport `json:"dependency_floor_block,omitempty"`
+	// Checked-out local branch, absent when the repository has no branch at the
+	// inspected commit.
+	Branch *string `json:"branch,omitempty"`
 }
 
 // ValidateGetBriefResultRepositoryInspectionTransport checks decoded JSON before it becomes a service value.
@@ -15182,13 +15218,13 @@ func ValidateGetBriefResultRepositoryInspectionTransport(value *GetBriefResultRe
 
 // GetBriefResultRepositoryScopeTransport stores JSON fields until they have been validated.
 type GetBriefResultRepositoryScopeTransport struct {
-	// Commit shown in Discover when the owner requests design.
-	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
 	// service_imports.migration is available. Omit after review of this commit.
 	// Without a review choose adopt_with_request or migrate_first outside Golden
 	// Path and omit for Golden Path.
 	Strategy *GetBriefResultRepositoryStrategyTransport `json:"strategy,omitempty"`
+	// Commit shown in Discover when the owner requests design or a migration.
+	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
 	// Adopt an existing process or add a new service.
 	Service *GetBriefResultAdoptionServiceTransport `json:"service,omitempty"`
 }
@@ -15201,13 +15237,13 @@ func ValidateGetBriefResultRepositoryScopeTransport(value *GetBriefResultReposit
 	if value.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
-	if value.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
 	if value.Strategy != nil {
 		if !(string(*value.Strategy) == "adopt_with_request" || string(*value.Strategy) == "migrate_first" || string(*value.Strategy) == "leave_as_is") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", string(*value.Strategy), []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if value.Service != nil {
 
@@ -26759,13 +26795,13 @@ type ListChangesResultBriefDeliveryTransport struct {
 	KeptServiceImports *int `json:"kept_service_imports,omitempty"`
 	// Notification progress. Retry means the server could not confirm delivery.
 	State *string `json:"state"`
-	// Commit shown in Discover when the owner requests design.
-	Commit *ListChangesResultRepositoryCommitTransport `json:"commit"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
 	// service_imports.migration is available. Omit after review of this commit.
 	// Without a review choose adopt_with_request or migrate_first outside Golden
 	// Path and omit for Golden Path.
 	Strategy *ListChangesResultRepositoryStrategyTransport `json:"strategy,omitempty"`
+	// Commit shown in Discover when the owner requests design or a migration.
+	Commit *ListChangesResultRepositoryCommitTransport `json:"commit"`
 	// Adopt an existing process or add a new service.
 	Service *ListChangesResultAdoptionServiceTransport `json:"service,omitempty"`
 }
@@ -26791,13 +26827,13 @@ func ValidateListChangesResultBriefDeliveryTransport(value *ListChangesResultBri
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"queued", "sending", "sent", "retry"}))
 		}
 	}
-	if value.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
 	if value.Strategy != nil {
 		if !(string(*value.Strategy) == "adopt_with_request" || string(*value.Strategy) == "migrate_first" || string(*value.Strategy) == "leave_as_is") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", string(*value.Strategy), []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if value.Service != nil {
 
@@ -27037,6 +27073,36 @@ func ValidateListChangesResultMergedChangeTransport(value *ListChangesResultMerg
 	return err
 }
 
+// ListChangesResultMigrationAssignmentTransport stores JSON fields until they have been validated.
+type ListChangesResultMigrationAssignmentTransport struct {
+	// Stable identifier of the migration, available before its behavior is framed.
+	ChangeID *string `json:"change_id"`
+	// The checked commit from which the owner authorized this migration.
+	StartingCommit *ListChangesResultRepositoryCommitTransport `json:"starting_commit"`
+}
+
+// ValidateListChangesResultMigrationAssignmentTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultMigrationAssignmentTransport(value *ListChangesResultMigrationAssignmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.StartingCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.StartingCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", string(*value.StartingCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // ListChangesResultNewServiceTransport stores JSON fields until they have been validated.
 type ListChangesResultNewServiceTransport struct {
 }
@@ -27106,6 +27172,10 @@ type ListChangesResultTransport struct {
 	Changes []*ListChangesResultChangeSummaryTransport `json:"changes"`
 	// Saved briefs without a Change Card, most recently submitted first.
 	Designing []*ListChangesResultDesigningChangeTransport `json:"designing"`
+	// For the Architect, the accepted migration ready to frame on its checked
+	// starting commit. Absent before its checks pass or after the Architect frames
+	// it.
+	MigrationToFrame *ListChangesResultMigrationAssignmentTransport `json:"migration_to_frame,omitempty"`
 	// Saved Change Cards and pending briefs that could not be read and are omitted
 	// from changes and designing. Each entry carries the change_id established
 	// from its matching brief or, when the card itself read but its original brief
@@ -27181,6 +27251,11 @@ func ValidateListChangesResultTransport(value *ListChangesResultTransport) (err 
 			if err2 := ValidateListChangesResultDesigningChangeTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.MigrationToFrame != nil {
+		if err2 := ValidateListChangesResultMigrationAssignmentTransport(value.MigrationToFrame); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.DraftState != nil {
@@ -65797,7 +65872,9 @@ func DecodeBeginMigrationChangePayload(data []byte) (out *highbay.BeginMigration
 	}
 	{
 		out = &highbay.BeginMigrationChangePayload{
-			Brief: *body.Brief,
+			Brief:          *body.Brief,
+			ChangeID:       *body.ChangeID,
+			StartingCommit: highbay.RepositoryCommit(*body.StartingCommit),
 		}
 	}
 	return out, nil
@@ -67642,6 +67719,9 @@ func EncodeListChangesResult(in *highbay.ChangeList) ([]byte, error) {
 				continue
 			}
 			body.Designing[i] = encodeDesigningChangeToListChangesResultDesigningChangeTransport(val)
+		}
+		if in.MigrationToFrame != nil {
+			body.MigrationToFrame = encodeMigrationAssignmentToListChangesResultMigrationAssignmentTransport(in.MigrationToFrame)
 		}
 		body.UnreadableChanges = make([]*ListChangesResultUnreadableWorkspaceChangeTransport, len(in.UnreadableChanges))
 		for i, val := range in.UnreadableChanges {
@@ -73547,12 +73627,12 @@ func encodeBriefDeliveryToListChangesResultBriefDeliveryTransport(v *highbay.Bri
 		KeptServiceImports: v.KeptServiceImports,
 		State:              &v.State,
 	}
-	commit := ListChangesResultRepositoryCommitTransport(v.Commit)
-	res.Commit = &commit
 	if v.Strategy != nil {
 		strategy := ListChangesResultRepositoryStrategyTransport(*v.Strategy)
 		res.Strategy = &strategy
 	}
+	commit := ListChangesResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
 	if v.Service.Kind() != "" {
 		var serviceValue ListChangesResultAdoptionServiceTransport
 		switch string(v.Service.Kind()) {
@@ -81898,6 +81978,16 @@ func encodeMergedChangeToReviseChangeResultMergedChangeTransport(v *highbay.Merg
 	return res
 }
 
+func encodeMigrationAssignmentToListChangesResultMigrationAssignmentTransport(v *highbay.MigrationAssignment) *ListChangesResultMigrationAssignmentTransport {
+	res := &ListChangesResultMigrationAssignmentTransport{
+		ChangeID: &v.ChangeID,
+	}
+	startingCommit := ListChangesResultRepositoryCommitTransport(v.StartingCommit)
+	res.StartingCommit = &startingCommit
+
+	return res
+}
+
 func encodeMigrationAvailableToBeginChangeResultMigrationAvailableTransport(v *highbay.MigrationAvailable) *BeginChangeResultMigrationAvailableTransport {
 	res := &BeginChangeResultMigrationAvailableTransport{}
 
@@ -86392,6 +86482,7 @@ func encodeRepositoryInspectionToBeginChangeResultRepositoryInspectionTransport(
 		Source:     &v.Source,
 		Dirty:      &v.Dirty,
 		ModulePath: v.ModulePath,
+		Branch:     v.Branch,
 	}
 	if v.Commit != nil {
 		commit := BeginChangeResultRepositoryCommitTransport(*v.Commit)
@@ -86425,6 +86516,7 @@ func encodeRepositoryInspectionToBeginMigrationChangeResultRepositoryInspectionT
 		Source:     &v.Source,
 		Dirty:      &v.Dirty,
 		ModulePath: v.ModulePath,
+		Branch:     v.Branch,
 	}
 	if v.Commit != nil {
 		commit := BeginMigrationChangeResultRepositoryCommitTransport(*v.Commit)
@@ -86458,6 +86550,7 @@ func encodeRepositoryInspectionToGetBriefResultRepositoryInspectionTransport(v *
 		Source:     &v.Source,
 		Dirty:      &v.Dirty,
 		ModulePath: v.ModulePath,
+		Branch:     v.Branch,
 	}
 	if v.Commit != nil {
 		commit := GetBriefResultRepositoryCommitTransport(*v.Commit)
@@ -86487,12 +86580,12 @@ func encodeRepositoryInspectionToGetBriefResultRepositoryInspectionTransport(v *
 
 func encodeRepositoryScopeToGetBriefResultRepositoryScopeTransport(v *highbay.RepositoryScope) *GetBriefResultRepositoryScopeTransport {
 	res := &GetBriefResultRepositoryScopeTransport{}
-	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
-	res.Commit = &commit
 	if v.Strategy != nil {
 		strategy := GetBriefResultRepositoryStrategyTransport(*v.Strategy)
 		res.Strategy = &strategy
 	}
+	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
 	if v.Service.Kind() != "" {
 		var serviceValue GetBriefResultAdoptionServiceTransport
 		switch string(v.Service.Kind()) {

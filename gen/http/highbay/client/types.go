@@ -438,13 +438,13 @@ type StartRepositoryBriefRequestBody struct {
 	// Passing baseline shown in the service import review. Required for a choice
 	// after rerunning a failed baseline.
 	ImportCheckOpID *string `form:"import_check_op_id,omitempty" json:"import_check_op_id,omitempty" xml:"import_check_op_id,omitempty"`
-	// Commit shown in Discover when the owner requests design.
-	Commit string `form:"commit" json:"commit" xml:"commit"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
 	// service_imports.migration is available. Omit after review of this commit.
 	// Without a review choose adopt_with_request or migrate_first outside Golden
 	// Path and omit for Golden Path.
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
+	// Commit shown in Discover when the owner requests design or a migration.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceRequestBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
 }
@@ -455,13 +455,13 @@ type StartSavedRepositoryBriefRequestBody struct {
 	// Passing baseline shown in the service import review. Required for a choice
 	// after rerunning a failed baseline.
 	ImportCheckOpID *string `form:"import_check_op_id,omitempty" json:"import_check_op_id,omitempty" xml:"import_check_op_id,omitempty"`
-	// Commit shown in Discover when the owner requests design.
-	Commit string `form:"commit" json:"commit" xml:"commit"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
 	// service_imports.migration is available. Omit after review of this commit.
 	// Without a review choose adopt_with_request or migrate_first outside Golden
 	// Path and omit for Golden Path.
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
+	// Commit shown in Discover when the owner requests design or a migration.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceRequestBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
 }
@@ -519,11 +519,31 @@ type SubmitBriefCorrectionRequestBody struct {
 	Replaces *string `form:"replaces,omitempty" json:"replaces,omitempty" xml:"replaces,omitempty"`
 }
 
+// StartRepositoryMigrationRequestBody is the type of the "highbay" service
+// "start_repository_migration" endpoint HTTP request body.
+type StartRepositoryMigrationRequestBody struct {
+	// The browser's UUID for this standalone migration submission.
+	SubmissionKey string `form:"submission_key" json:"submission_key" xml:"submission_key"`
+	// The checked-out local branch the owner selected in Discover.
+	Branch string `form:"branch" json:"branch" xml:"branch"`
+	// Passing rerun shown with the service import findings, when the owner needs
+	// to review one.
+	ImportCheckOpID *string `form:"import_check_op_id,omitempty" json:"import_check_op_id,omitempty" xml:"import_check_op_id,omitempty"`
+	// Commit shown in Discover when the owner requests design or a migration.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Adopt an existing process or add a new service.
+	Service *AdoptionServiceRequestBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
+}
+
 // BeginMigrationChangeRequestBody is the type of the "highbay" service
 // "begin_migration_change" endpoint HTTP request body.
 type BeginMigrationChangeRequestBody struct {
 	// Describe the existing behavior this migration must preserve.
 	Brief string `form:"brief" json:"brief" xml:"brief"`
+	// Stable identifier of the migration, available before its behavior is framed.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// The checked commit from which the owner authorized this migration.
+	StartingCommit string `form:"starting_commit" json:"starting_commit" xml:"starting_commit"`
 }
 
 // ApproveLegacyCleanupRequestBody is the type of the "highbay" service
@@ -2388,6 +2408,10 @@ type ListChangesResponseBody struct {
 	Changes []*ChangeSummaryResponseBody `form:"changes,omitempty" json:"changes,omitempty" xml:"changes,omitempty"`
 	// Saved briefs without a Change Card, most recently submitted first.
 	Designing []*DesigningChangeResponseBody `form:"designing,omitempty" json:"designing,omitempty" xml:"designing,omitempty"`
+	// For the Architect, the accepted migration ready to frame on its checked
+	// starting commit. Absent before its checks pass or after the Architect frames
+	// it.
+	MigrationToFrame *MigrationAssignmentResponseBody `form:"migration_to_frame,omitempty" json:"migration_to_frame,omitempty" xml:"migration_to_frame,omitempty"`
 	// Saved Change Cards and pending briefs that could not be read and are omitted
 	// from changes and designing. Each entry carries the change_id established
 	// from its matching brief or, when the card itself read but its original brief
@@ -2658,25 +2682,14 @@ type WithdrawBriefCorrectionResponseBody struct {
 	Disposition *BriefCorrectionDispositionResponseBody `form:"disposition,omitempty" json:"disposition,omitempty" xml:"disposition,omitempty"`
 }
 
-// BeginMigrationChangeResponseBody is the type of the "highbay" service
-// "begin_migration_change" endpoint HTTP response body.
-type BeginMigrationChangeResponseBody struct {
-	// Server-issued identity to name in propose_change.
-	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// Current setup and next action for a first-use repository.
-	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
-	// Who acts next for this new change's repository setup and the exact step,
-	// derived from the adoption before any scope is saved.
-	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
-}
-
-// SkipLegacyCleanupResponseBody is the type of the "highbay" service
-// "skip_legacy_cleanup" endpoint HTTP response body.
-type SkipLegacyCleanupResponseBody struct {
-	// The original feature whose words and files remain saved.
+// StartRepositoryMigrationResponseBody is the type of the "highbay" service
+// "start_repository_migration" endpoint HTTP response body.
+type StartRepositoryMigrationResponseBody struct {
+	// The original feature whose words and files remain saved, present only when
+	// the owner accepted the migration with a feature.
 	FeatureChangeID *string `form:"feature_change_id,omitempty" json:"feature_change_id,omitempty" xml:"feature_change_id,omitempty"`
-	// The separate change that adopts the existing behavior once the Architect
-	// frames it.
+	// Stable identity of the migration, including before the Architect frames its
+	// existing behavior.
 	MigrationChangeID *string `form:"migration_change_id,omitempty" json:"migration_change_id,omitempty" xml:"migration_change_id,omitempty"`
 	// Commit whose existing behavior the migration must preserve.
 	StartingCommit *string `form:"starting_commit,omitempty" json:"starting_commit,omitempty" xml:"starting_commit,omitempty"`
@@ -2693,6 +2706,95 @@ type SkipLegacyCleanupResponseBody struct {
 	FeatureCommit *string `form:"feature_commit,omitempty" json:"feature_commit,omitempty" xml:"feature_commit,omitempty"`
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
+	// The owner can withdraw this standalone migration before framing or
+	// notification begins.
+	CanStop *bool `form:"can_stop,omitempty" json:"can_stop,omitempty" xml:"can_stop,omitempty"`
+	// Outstanding migration work before the saved feature can start. restart keeps
+	// the existing migration choice on the current passing commit.
+	// review_service_imports asks the owner to choose against the current passing
+	// rerun before continuing. original_folder_required asks the owner to restore
+	// the migration's original folder and reopen the project. unowned_files
+	// reports files that migration cannot assign to a service. The workspace
+	// review names them and still allows leaving the existing imports as is.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+}
+
+// StopRepositoryMigrationResponseBody is the type of the "highbay" service
+// "stop_repository_migration" endpoint HTTP response body.
+type StopRepositoryMigrationResponseBody struct {
+	// The original feature whose words and files remain saved, present only when
+	// the owner accepted the migration with a feature.
+	FeatureChangeID *string `form:"feature_change_id,omitempty" json:"feature_change_id,omitempty" xml:"feature_change_id,omitempty"`
+	// Stable identity of the migration, including before the Architect frames its
+	// existing behavior.
+	MigrationChangeID *string `form:"migration_change_id,omitempty" json:"migration_change_id,omitempty" xml:"migration_change_id,omitempty"`
+	// Commit whose existing behavior the migration must preserve.
+	StartingCommit *string `form:"starting_commit,omitempty" json:"starting_commit,omitempty" xml:"starting_commit,omitempty"`
+	// The original local branch the owner selected for migration.
+	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Commit the migration currently expects on the target branch. When the branch
+	// or commit changed, return to this commit to continue the saved request.
+	CheckoutCommit *string `form:"checkout_commit,omitempty" json:"checkout_commit,omitempty" xml:"checkout_commit,omitempty"`
+	// Commit where the migration landed and from which the owner can start cleanup
+	// or skip it.
+	MigrationCommit *string `form:"migration_commit,omitempty" json:"migration_commit,omitempty" xml:"migration_commit,omitempty"`
+	// Commit recorded after cleanup settles. The owner can start the feature when
+	// this commit is checked out on the target branch.
+	FeatureCommit *string `form:"feature_commit,omitempty" json:"feature_commit,omitempty" xml:"feature_commit,omitempty"`
+	// The isolated cleanup attempt after the owner starts one.
+	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
+	// The owner can withdraw this standalone migration before framing or
+	// notification begins.
+	CanStop *bool `form:"can_stop,omitempty" json:"can_stop,omitempty" xml:"can_stop,omitempty"`
+	// Outstanding migration work before the saved feature can start. restart keeps
+	// the existing migration choice on the current passing commit.
+	// review_service_imports asks the owner to choose against the current passing
+	// rerun before continuing. original_folder_required asks the owner to restore
+	// the migration's original folder and reopen the project. unowned_files
+	// reports files that migration cannot assign to a service. The workspace
+	// review names them and still allows leaving the existing imports as is.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+}
+
+// BeginMigrationChangeResponseBody is the type of the "highbay" service
+// "begin_migration_change" endpoint HTTP response body.
+type BeginMigrationChangeResponseBody struct {
+	// Server-issued identity to name in propose_change.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Current setup and next action for a first-use repository.
+	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
+	// Who acts next for this new change's repository setup and the exact step,
+	// derived from the adoption before any scope is saved.
+	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
+}
+
+// SkipLegacyCleanupResponseBody is the type of the "highbay" service
+// "skip_legacy_cleanup" endpoint HTTP response body.
+type SkipLegacyCleanupResponseBody struct {
+	// The original feature whose words and files remain saved, present only when
+	// the owner accepted the migration with a feature.
+	FeatureChangeID *string `form:"feature_change_id,omitempty" json:"feature_change_id,omitempty" xml:"feature_change_id,omitempty"`
+	// Stable identity of the migration, including before the Architect frames its
+	// existing behavior.
+	MigrationChangeID *string `form:"migration_change_id,omitempty" json:"migration_change_id,omitempty" xml:"migration_change_id,omitempty"`
+	// Commit whose existing behavior the migration must preserve.
+	StartingCommit *string `form:"starting_commit,omitempty" json:"starting_commit,omitempty" xml:"starting_commit,omitempty"`
+	// The original local branch the owner selected for migration.
+	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Commit the migration currently expects on the target branch. When the branch
+	// or commit changed, return to this commit to continue the saved request.
+	CheckoutCommit *string `form:"checkout_commit,omitempty" json:"checkout_commit,omitempty" xml:"checkout_commit,omitempty"`
+	// Commit where the migration landed and from which the owner can start cleanup
+	// or skip it.
+	MigrationCommit *string `form:"migration_commit,omitempty" json:"migration_commit,omitempty" xml:"migration_commit,omitempty"`
+	// Commit recorded after cleanup settles. The owner can start the feature when
+	// this commit is checked out on the target branch.
+	FeatureCommit *string `form:"feature_commit,omitempty" json:"feature_commit,omitempty" xml:"feature_commit,omitempty"`
+	// The isolated cleanup attempt after the owner starts one.
+	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
+	// The owner can withdraw this standalone migration before framing or
+	// notification begins.
+	CanStop *bool `form:"can_stop,omitempty" json:"can_stop,omitempty" xml:"can_stop,omitempty"`
 	// Outstanding migration work before the saved feature can start. restart keeps
 	// the existing migration choice on the current passing commit.
 	// review_service_imports asks the owner to choose against the current passing
@@ -10287,6 +10389,234 @@ type WithdrawBriefCorrectionForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// StartRepositoryMigrationConflictResponseBody is the type of the "highbay"
+// service "start_repository_migration" endpoint HTTP response body for the
+// "conflict" error.
+type StartRepositoryMigrationConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartRepositoryMigrationUnprocessableResponseBody is the type of the
+// "highbay" service "start_repository_migration" endpoint HTTP response body
+// for the "unprocessable" error.
+type StartRepositoryMigrationUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartRepositoryMigrationUnavailableResponseBody is the type of the "highbay"
+// service "start_repository_migration" endpoint HTTP response body for the
+// "unavailable" error.
+type StartRepositoryMigrationUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartRepositoryMigrationForbiddenResponseBody is the type of the "highbay"
+// service "start_repository_migration" endpoint HTTP response body for the
+// "forbidden" error.
+type StartRepositoryMigrationForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StopRepositoryMigrationNotFoundResponseBody is the type of the "highbay"
+// service "stop_repository_migration" endpoint HTTP response body for the
+// "not_found" error.
+type StopRepositoryMigrationNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StopRepositoryMigrationConflictResponseBody is the type of the "highbay"
+// service "stop_repository_migration" endpoint HTTP response body for the
+// "conflict" error.
+type StopRepositoryMigrationConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StopRepositoryMigrationForbiddenResponseBody is the type of the "highbay"
+// service "stop_repository_migration" endpoint HTTP response body for the
+// "forbidden" error.
+type StopRepositoryMigrationForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ResumeRepositoryMigrationNotFoundResponseBody is the type of the "highbay"
+// service "resume_repository_migration" endpoint HTTP response body for the
+// "not_found" error.
+type ResumeRepositoryMigrationNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ResumeRepositoryMigrationConflictResponseBody is the type of the "highbay"
+// service "resume_repository_migration" endpoint HTTP response body for the
+// "conflict" error.
+type ResumeRepositoryMigrationConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ResumeRepositoryMigrationUnprocessableResponseBody is the type of the
+// "highbay" service "resume_repository_migration" endpoint HTTP response body
+// for the "unprocessable" error.
+type ResumeRepositoryMigrationUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ResumeRepositoryMigrationTeamUnavailableResponseBody is the type of the
+// "highbay" service "resume_repository_migration" endpoint HTTP response body
+// for the "team_unavailable" error.
+type ResumeRepositoryMigrationTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ResumeRepositoryMigrationForbiddenResponseBody is the type of the "highbay"
+// service "resume_repository_migration" endpoint HTTP response body for the
+// "forbidden" error.
+type ResumeRepositoryMigrationForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // BeginMigrationChangeNotFoundResponseBody is the type of the "highbay"
 // service "begin_migration_change" endpoint HTTP response body for the
 // "not_found" error.
@@ -17754,13 +18084,13 @@ type BriefDeliveryResponseBody struct {
 	KeptServiceImports *int `form:"kept_service_imports,omitempty" json:"kept_service_imports,omitempty" xml:"kept_service_imports,omitempty"`
 	// Notification progress. Retry means the server could not confirm delivery.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
-	// Commit shown in Discover when the owner requests design.
-	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
 	// service_imports.migration is available. Omit after review of this commit.
 	// Without a review choose adopt_with_request or migrate_first outside Golden
 	// Path and omit for Golden Path.
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
+	// Commit shown in Discover when the owner requests design or a migration.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
 }
@@ -18405,6 +18735,9 @@ type RepositoryInspectionResponseBody struct {
 	// Selected versions that block design evaluation, when a committed Go module
 	// has them.
 	DependencyFloorBlock *DependencyFloorBlockResponseBody `form:"dependency_floor_block,omitempty" json:"dependency_floor_block,omitempty" xml:"dependency_floor_block,omitempty"`
+	// Checked-out local branch, absent when the repository has no branch at the
+	// inspected commit.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
 }
 
 // RepositoryFindingResponseBody is used to define fields on response body
@@ -18741,10 +19074,11 @@ type TesterCheckRecoveryResponseBody struct {
 // RepositoryMigrationResponseBody is used to define fields on response body
 // types.
 type RepositoryMigrationResponseBody struct {
-	// The original feature whose words and files remain saved.
+	// The original feature whose words and files remain saved, present only when
+	// the owner accepted the migration with a feature.
 	FeatureChangeID *string `form:"feature_change_id,omitempty" json:"feature_change_id,omitempty" xml:"feature_change_id,omitempty"`
-	// The separate change that adopts the existing behavior once the Architect
-	// frames it.
+	// Stable identity of the migration, including before the Architect frames its
+	// existing behavior.
 	MigrationChangeID *string `form:"migration_change_id,omitempty" json:"migration_change_id,omitempty" xml:"migration_change_id,omitempty"`
 	// Commit whose existing behavior the migration must preserve.
 	StartingCommit *string `form:"starting_commit,omitempty" json:"starting_commit,omitempty" xml:"starting_commit,omitempty"`
@@ -18761,6 +19095,9 @@ type RepositoryMigrationResponseBody struct {
 	FeatureCommit *string `form:"feature_commit,omitempty" json:"feature_commit,omitempty" xml:"feature_commit,omitempty"`
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
+	// The owner can withdraw this standalone migration before framing or
+	// notification begins.
+	CanStop *bool `form:"can_stop,omitempty" json:"can_stop,omitempty" xml:"can_stop,omitempty"`
 	// Outstanding migration work before the saved feature can start. restart keeps
 	// the existing migration choice on the current passing commit.
 	// review_service_imports asks the owner to choose against the current passing
@@ -18875,6 +19212,15 @@ type DesigningChangeResponseBody struct {
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
 	// Notification state when design was requested after a repository baseline.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
+}
+
+// MigrationAssignmentResponseBody is used to define fields on response body
+// types.
+type MigrationAssignmentResponseBody struct {
+	// Stable identifier of the migration, available before its behavior is framed.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// The checked commit from which the owner authorized this migration.
+	StartingCommit *string `form:"starting_commit,omitempty" json:"starting_commit,omitempty" xml:"starting_commit,omitempty"`
 }
 
 // OpenBuildSummaryResponseBody is used to define fields on response body types.
@@ -19107,13 +19453,13 @@ type ArchitectBriefFileResponseBody struct {
 
 // RepositoryScopeResponseBody is used to define fields on response body types.
 type RepositoryScopeResponseBody struct {
-	// Commit shown in Discover when the owner requests design.
-	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
 	// service_imports.migration is available. Omit after review of this commit.
 	// Without a review choose adopt_with_request or migrate_first outside Golden
 	// Path and omit for Golden Path.
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
+	// Commit shown in Discover when the owner requests design or a migration.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
 }
@@ -41714,11 +42060,50 @@ func NewSubmitBriefCorrectionRequestBody(p *highbay.SubmitBriefCorrectionPayload
 	return body
 }
 
+// NewStartRepositoryMigrationRequestBody builds the HTTP request body from the
+// payload of the "start_repository_migration" endpoint of the "highbay"
+// service.
+func NewStartRepositoryMigrationRequestBody(p *highbay.StartRepositoryMigrationPayload) *StartRepositoryMigrationRequestBody {
+	body := &StartRepositoryMigrationRequestBody{
+		SubmissionKey:   p.SubmissionKey,
+		Branch:          p.Branch,
+		ImportCheckOpID: p.ImportCheckOpID,
+		Commit:          string(p.Commit),
+	}
+	if p.Service.Kind() != "" {
+		var serviceValue AdoptionServiceRequestBody
+		switch string(p.Service.Kind()) {
+		case "existing":
+			actual, _ := p.Service.AsExisting()
+			var obj *ExistingServiceRequestBody
+			if actual != nil {
+				obj = marshalHighbayExistingServiceToExistingServiceRequestBody(actual)
+			}
+			u := serviceValue
+			u.SetExisting((*ExistingServiceRequestBody)(obj))
+			serviceValue = u
+		case "new_service":
+			actual, _ := p.Service.AsNewService()
+			var obj *NewServiceRequestBody
+			if actual != nil {
+				obj = marshalHighbayNewServiceToNewServiceRequestBody(actual)
+			}
+			u := serviceValue
+			u.SetNewService((*NewServiceRequestBody)(obj))
+			serviceValue = u
+		}
+		body.Service = &serviceValue
+	}
+	return body
+}
+
 // NewBeginMigrationChangeRequestBody builds the HTTP request body from the
 // payload of the "begin_migration_change" endpoint of the "highbay" service.
 func NewBeginMigrationChangeRequestBody(p *highbay.BeginMigrationChangePayload) *BeginMigrationChangeRequestBody {
 	body := &BeginMigrationChangeRequestBody{
-		Brief: p.Brief,
+		Brief:          p.Brief,
+		ChangeID:       p.ChangeID,
+		StartingCommit: string(p.StartingCommit),
 	}
 	return body
 }
@@ -48731,6 +49116,9 @@ func NewListChangesChangeListOK(body *ListChangesResponseBody) *highbay.ChangeLi
 		}
 		v.Designing[i] = unmarshalDesigningChangeResponseBodyToHighbayDesigningChange(val)
 	}
+	if body.MigrationToFrame != nil {
+		v.MigrationToFrame = unmarshalMigrationAssignmentResponseBodyToHighbayMigrationAssignment(body.MigrationToFrame)
+	}
 	v.UnreadableChanges = make([]*highbay.UnreadableWorkspaceChange, len(body.UnreadableChanges))
 	for i, val := range body.UnreadableChanges {
 		if val == nil {
@@ -49826,6 +50214,241 @@ func NewWithdrawBriefCorrectionForbidden(body *WithdrawBriefCorrectionForbiddenR
 	return v
 }
 
+// NewStartRepositoryMigrationRepositoryMigrationAccepted builds a "highbay"
+// service "start_repository_migration" endpoint result from a HTTP "Accepted"
+// response.
+func NewStartRepositoryMigrationRepositoryMigrationAccepted(body *StartRepositoryMigrationResponseBody) *highbay.RepositoryMigration {
+	v := &highbay.RepositoryMigration{
+		FeatureChangeID:   body.FeatureChangeID,
+		MigrationChangeID: *body.MigrationChangeID,
+		StartingCommit:    highbay.RepositoryCommit(*body.StartingCommit),
+		TargetBranch:      *body.TargetBranch,
+		CheckoutCommit:    highbay.RepositoryCommit(*body.CheckoutCommit),
+		CanStop:           *body.CanStop,
+		State:             *body.State,
+	}
+	if body.MigrationCommit != nil {
+		migrationCommit := highbay.RepositoryCommit(*body.MigrationCommit)
+		v.MigrationCommit = &migrationCommit
+	}
+	if body.FeatureCommit != nil {
+		featureCommit := highbay.RepositoryCommit(*body.FeatureCommit)
+		v.FeatureCommit = &featureCommit
+	}
+	if body.Cleanup != nil {
+		v.Cleanup = unmarshalLegacyCleanupResponseBodyToHighbayLegacyCleanup(body.Cleanup)
+	}
+
+	return v
+}
+
+// NewStartRepositoryMigrationConflict builds a highbay service
+// start_repository_migration endpoint conflict error.
+func NewStartRepositoryMigrationConflict(body *StartRepositoryMigrationConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartRepositoryMigrationUnprocessable builds a highbay service
+// start_repository_migration endpoint unprocessable error.
+func NewStartRepositoryMigrationUnprocessable(body *StartRepositoryMigrationUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartRepositoryMigrationUnavailable builds a highbay service
+// start_repository_migration endpoint unavailable error.
+func NewStartRepositoryMigrationUnavailable(body *StartRepositoryMigrationUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartRepositoryMigrationForbidden builds a highbay service
+// start_repository_migration endpoint forbidden error.
+func NewStartRepositoryMigrationForbidden(body *StartRepositoryMigrationForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStopRepositoryMigrationRepositoryMigrationOK builds a "highbay" service
+// "stop_repository_migration" endpoint result from a HTTP "OK" response.
+func NewStopRepositoryMigrationRepositoryMigrationOK(body *StopRepositoryMigrationResponseBody) *highbay.RepositoryMigration {
+	v := &highbay.RepositoryMigration{
+		FeatureChangeID:   body.FeatureChangeID,
+		MigrationChangeID: *body.MigrationChangeID,
+		StartingCommit:    highbay.RepositoryCommit(*body.StartingCommit),
+		TargetBranch:      *body.TargetBranch,
+		CheckoutCommit:    highbay.RepositoryCommit(*body.CheckoutCommit),
+		CanStop:           *body.CanStop,
+		State:             *body.State,
+	}
+	if body.MigrationCommit != nil {
+		migrationCommit := highbay.RepositoryCommit(*body.MigrationCommit)
+		v.MigrationCommit = &migrationCommit
+	}
+	if body.FeatureCommit != nil {
+		featureCommit := highbay.RepositoryCommit(*body.FeatureCommit)
+		v.FeatureCommit = &featureCommit
+	}
+	if body.Cleanup != nil {
+		v.Cleanup = unmarshalLegacyCleanupResponseBodyToHighbayLegacyCleanup(body.Cleanup)
+	}
+
+	return v
+}
+
+// NewStopRepositoryMigrationNotFound builds a highbay service
+// stop_repository_migration endpoint not_found error.
+func NewStopRepositoryMigrationNotFound(body *StopRepositoryMigrationNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStopRepositoryMigrationConflict builds a highbay service
+// stop_repository_migration endpoint conflict error.
+func NewStopRepositoryMigrationConflict(body *StopRepositoryMigrationConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStopRepositoryMigrationForbidden builds a highbay service
+// stop_repository_migration endpoint forbidden error.
+func NewStopRepositoryMigrationForbidden(body *StopRepositoryMigrationForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewResumeRepositoryMigrationNotFound builds a highbay service
+// resume_repository_migration endpoint not_found error.
+func NewResumeRepositoryMigrationNotFound(body *ResumeRepositoryMigrationNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewResumeRepositoryMigrationConflict builds a highbay service
+// resume_repository_migration endpoint conflict error.
+func NewResumeRepositoryMigrationConflict(body *ResumeRepositoryMigrationConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewResumeRepositoryMigrationUnprocessable builds a highbay service
+// resume_repository_migration endpoint unprocessable error.
+func NewResumeRepositoryMigrationUnprocessable(body *ResumeRepositoryMigrationUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewResumeRepositoryMigrationTeamUnavailable builds a highbay service
+// resume_repository_migration endpoint team_unavailable error.
+func NewResumeRepositoryMigrationTeamUnavailable(body *ResumeRepositoryMigrationTeamUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewResumeRepositoryMigrationForbidden builds a highbay service
+// resume_repository_migration endpoint forbidden error.
+func NewResumeRepositoryMigrationForbidden(body *ResumeRepositoryMigrationForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewBeginMigrationChangeBegunChangeCreated builds a "highbay" service
 // "begin_migration_change" endpoint result from a HTTP "Created" response.
 func NewBeginMigrationChangeBegunChangeCreated(body *BeginMigrationChangeResponseBody) *highbay.BegunChange {
@@ -49906,11 +50529,12 @@ func NewBeginMigrationChangeForbidden(body *BeginMigrationChangeForbiddenRespons
 // "skip_legacy_cleanup" endpoint result from a HTTP "OK" response.
 func NewSkipLegacyCleanupRepositoryMigrationOK(body *SkipLegacyCleanupResponseBody) *highbay.RepositoryMigration {
 	v := &highbay.RepositoryMigration{
-		FeatureChangeID:   *body.FeatureChangeID,
-		MigrationChangeID: body.MigrationChangeID,
+		FeatureChangeID:   body.FeatureChangeID,
+		MigrationChangeID: *body.MigrationChangeID,
 		StartingCommit:    highbay.RepositoryCommit(*body.StartingCommit),
 		TargetBranch:      *body.TargetBranch,
 		CheckoutCommit:    highbay.RepositoryCommit(*body.CheckoutCommit),
+		CanStop:           *body.CanStop,
 		State:             *body.State,
 	}
 	if body.MigrationCommit != nil {
@@ -60934,6 +61558,11 @@ func ValidateListChangesResponseBody(body *ListChangesResponseBody) (err error) 
 			}
 		}
 	}
+	if body.MigrationToFrame != nil {
+		if err2 := validateMigrationAssignmentResponseBody(body.MigrationToFrame, "body.migration_to_frame"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.DraftState != nil {
 		if !(*body.DraftState == "initialized" || *body.DraftState == "editing" || *body.DraftState == "evaluating_story" || *body.DraftState == "story_ready" || *body.DraftState == "story_failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.draft_state", *body.DraftState, []any{"initialized", "editing", "evaluating_story", "story_ready", "story_failed"}))
@@ -61492,6 +62121,98 @@ func ValidateWithdrawBriefCorrectionResponseBody(body *WithdrawBriefCorrectionRe
 	return
 }
 
+// ValidateStartRepositoryMigrationResponseBody runs the validations defined on
+// StartRepositoryMigrationResponseBody
+func ValidateStartRepositoryMigrationResponseBody(body *StartRepositoryMigrationResponseBody) (err error) {
+	if body.MigrationChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("migration_change_id", "body"))
+	}
+	if body.StartingCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", "body"))
+	}
+	if body.TargetBranch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
+	}
+	if body.CheckoutCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checkout_commit", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.CanStop == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("can_stop", "body"))
+	}
+	if body.StartingCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", *body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.CheckoutCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.checkout_commit", *body.CheckoutCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.MigrationCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.migration_commit", *body.MigrationCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.FeatureCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.feature_commit", *body.FeatureCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Cleanup != nil {
+		if err2 := validateLegacyCleanupResponseBody(body.Cleanup, "body.cleanup"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.State != nil {
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready" || *body.State == "stopped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
+		}
+	}
+	return
+}
+
+// ValidateStopRepositoryMigrationResponseBody runs the validations defined on
+// StopRepositoryMigrationResponseBody
+func ValidateStopRepositoryMigrationResponseBody(body *StopRepositoryMigrationResponseBody) (err error) {
+	if body.MigrationChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("migration_change_id", "body"))
+	}
+	if body.StartingCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", "body"))
+	}
+	if body.TargetBranch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
+	}
+	if body.CheckoutCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checkout_commit", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.CanStop == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("can_stop", "body"))
+	}
+	if body.StartingCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", *body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.CheckoutCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.checkout_commit", *body.CheckoutCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.MigrationCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.migration_commit", *body.MigrationCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.FeatureCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.feature_commit", *body.FeatureCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Cleanup != nil {
+		if err2 := validateLegacyCleanupResponseBody(body.Cleanup, "body.cleanup"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.State != nil {
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready" || *body.State == "stopped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
+		}
+	}
+	return
+}
+
 // ValidateBeginMigrationChangeResponseBody runs the validations defined on
 // BeginMigrationChangeResponseBody
 func ValidateBeginMigrationChangeResponseBody(body *BeginMigrationChangeResponseBody) (err error) {
@@ -61514,8 +62235,8 @@ func ValidateBeginMigrationChangeResponseBody(body *BeginMigrationChangeResponse
 // ValidateSkipLegacyCleanupResponseBody runs the validations defined on
 // SkipLegacyCleanupResponseBody
 func ValidateSkipLegacyCleanupResponseBody(body *SkipLegacyCleanupResponseBody) (err error) {
-	if body.FeatureChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("feature_change_id", "body"))
+	if body.MigrationChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("migration_change_id", "body"))
 	}
 	if body.StartingCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", "body"))
@@ -61528,6 +62249,9 @@ func ValidateSkipLegacyCleanupResponseBody(body *SkipLegacyCleanupResponseBody) 
 	}
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.CanStop == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("can_stop", "body"))
 	}
 	if body.StartingCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", *body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -61547,8 +62271,8 @@ func ValidateSkipLegacyCleanupResponseBody(body *SkipLegacyCleanupResponseBody) 
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready" || *body.State == "stopped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
 		}
 	}
 	return
@@ -74011,6 +74735,294 @@ func ValidateWithdrawBriefCorrectionConflictResponseBody(body *WithdrawBriefCorr
 // ValidateWithdrawBriefCorrectionForbiddenResponseBody runs the validations
 // defined on WithdrawBriefCorrectionForbiddenResponseBody
 func ValidateWithdrawBriefCorrectionForbiddenResponseBody(body *WithdrawBriefCorrectionForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartRepositoryMigrationConflictResponseBody runs the validations
+// defined on StartRepositoryMigrationConflictResponseBody
+func ValidateStartRepositoryMigrationConflictResponseBody(body *StartRepositoryMigrationConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartRepositoryMigrationUnprocessableResponseBody runs the
+// validations defined on StartRepositoryMigrationUnprocessableResponseBody
+func ValidateStartRepositoryMigrationUnprocessableResponseBody(body *StartRepositoryMigrationUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartRepositoryMigrationUnavailableResponseBody runs the validations
+// defined on StartRepositoryMigrationUnavailableResponseBody
+func ValidateStartRepositoryMigrationUnavailableResponseBody(body *StartRepositoryMigrationUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartRepositoryMigrationForbiddenResponseBody runs the validations
+// defined on StartRepositoryMigrationForbiddenResponseBody
+func ValidateStartRepositoryMigrationForbiddenResponseBody(body *StartRepositoryMigrationForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStopRepositoryMigrationNotFoundResponseBody runs the validations
+// defined on StopRepositoryMigrationNotFoundResponseBody
+func ValidateStopRepositoryMigrationNotFoundResponseBody(body *StopRepositoryMigrationNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStopRepositoryMigrationConflictResponseBody runs the validations
+// defined on StopRepositoryMigrationConflictResponseBody
+func ValidateStopRepositoryMigrationConflictResponseBody(body *StopRepositoryMigrationConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStopRepositoryMigrationForbiddenResponseBody runs the validations
+// defined on StopRepositoryMigrationForbiddenResponseBody
+func ValidateStopRepositoryMigrationForbiddenResponseBody(body *StopRepositoryMigrationForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateResumeRepositoryMigrationNotFoundResponseBody runs the validations
+// defined on ResumeRepositoryMigrationNotFoundResponseBody
+func ValidateResumeRepositoryMigrationNotFoundResponseBody(body *ResumeRepositoryMigrationNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateResumeRepositoryMigrationConflictResponseBody runs the validations
+// defined on ResumeRepositoryMigrationConflictResponseBody
+func ValidateResumeRepositoryMigrationConflictResponseBody(body *ResumeRepositoryMigrationConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateResumeRepositoryMigrationUnprocessableResponseBody runs the
+// validations defined on ResumeRepositoryMigrationUnprocessableResponseBody
+func ValidateResumeRepositoryMigrationUnprocessableResponseBody(body *ResumeRepositoryMigrationUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateResumeRepositoryMigrationTeamUnavailableResponseBody runs the
+// validations defined on ResumeRepositoryMigrationTeamUnavailableResponseBody
+func ValidateResumeRepositoryMigrationTeamUnavailableResponseBody(body *ResumeRepositoryMigrationTeamUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateResumeRepositoryMigrationForbiddenResponseBody runs the validations
+// defined on ResumeRepositoryMigrationForbiddenResponseBody
+func ValidateResumeRepositoryMigrationForbiddenResponseBody(body *ResumeRepositoryMigrationForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -89514,13 +90526,13 @@ func ValidateBriefDeliveryResponseBody(body *BriefDeliveryResponseBody) (err err
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"queued", "sending", "sent", "retry"}))
 		}
 	}
-	if body.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
 	if body.Strategy != nil {
 		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first" || *body.Strategy == "leave_as_is") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.Service != nil {
 
@@ -89561,13 +90573,13 @@ func validateBriefDeliveryResponseBody(body *BriefDeliveryResponseBody, path str
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"queued", "sending", "sent", "retry"}))
 		}
 	}
-	if body.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
 	if body.Strategy != nil {
 		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first" || *body.Strategy == "leave_as_is") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.Service != nil {
 
@@ -94105,8 +95117,8 @@ func validateTesterCheckRecoveryResponseBody(body *TesterCheckRecoveryResponseBo
 // ValidateRepositoryMigrationResponseBody runs the validations defined on
 // RepositoryMigration
 func ValidateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBody) (err error) {
-	if body.FeatureChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("feature_change_id", "body"))
+	if body.MigrationChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("migration_change_id", "body"))
 	}
 	if body.StartingCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", "body"))
@@ -94119,6 +95131,9 @@ func ValidateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 	}
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.CanStop == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("can_stop", "body"))
 	}
 	if body.StartingCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", *body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -94138,8 +95153,8 @@ func ValidateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready" || *body.State == "stopped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
 		}
 	}
 	return
@@ -94148,8 +95163,8 @@ func ValidateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 // validateRepositoryMigrationResponseBody checks RepositoryMigration and
 // reports errors using the path supplied by its caller
 func validateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBody, path string) (err error) {
-	if body.FeatureChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("feature_change_id", path))
+	if body.MigrationChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("migration_change_id", path))
 	}
 	if body.StartingCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", path))
@@ -94162,6 +95177,9 @@ func validateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 	}
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.CanStop == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("can_stop", path))
 	}
 	if body.StartingCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".starting_commit", *body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -94181,8 +95199,8 @@ func validateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready" || *body.State == "stopped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
 		}
 	}
 	return
@@ -94612,6 +95630,46 @@ func validateDesigningChangeResponseBody(body *DesigningChangeResponseBody, path
 		if err2 := validateBriefDeliveryResponseBody(body.Delivery, path+".delivery"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	return
+}
+
+// ValidateMigrationAssignmentResponseBody runs the validations defined on
+// MigrationAssignment
+func ValidateMigrationAssignmentResponseBody(body *MigrationAssignmentResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.StartingCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.StartingCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", *body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// validateMigrationAssignmentResponseBody checks MigrationAssignment and
+// reports errors using the path supplied by its caller
+func validateMigrationAssignmentResponseBody(body *MigrationAssignmentResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.StartingCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", path))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.StartingCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".starting_commit", *body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -95685,13 +96743,13 @@ func ValidateRepositoryScopeResponseBody(body *RepositoryScopeResponseBody) (err
 	if body.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
-	if body.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
 	if body.Strategy != nil {
 		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first" || *body.Strategy == "leave_as_is") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.Service != nil {
 
@@ -95719,13 +96777,13 @@ func validateRepositoryScopeResponseBody(body *RepositoryScopeResponseBody, path
 	if body.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
 	}
-	if body.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
 	if body.Strategy != nil {
 		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first" || *body.Strategy == "leave_as_is") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.Service != nil {
 

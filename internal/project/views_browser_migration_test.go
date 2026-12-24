@@ -3,12 +3,11 @@
 // This file verifies the migrate-first adoption flow in real Chromium against
 // a real local Git repository and project server: choosing a separate migration ->
 // Start migration -> passing baseline holding the saved feature -> Architect
-// calling brief-only begin_migration_change -> Discover displaying the active
+// calling begin_migration_change -> Discover displaying the active
 // migration link while keeping the feature queued.
 package project
 
 import (
-	"bytes"
 	"io"
 	"net/http"
 	"os"
@@ -28,7 +27,7 @@ import (
 // checkRepositoryMigrationInBrowser drives Discover on a custom-layout Goa repo
 // through choosing a separate migration, saving and holding the request across
 // a passing baseline check, opening the separate migration change through the
-// Architect's brief-only begin_migration_change route, and verifying live
+// Architect's begin_migration_change route, and verifying live
 // migration status, link, zero CSP violations, and zero responsive overflow.
 func checkRepositoryMigrationInBrowser(t *testing.T) {
 	executable := findBrowser(t)
@@ -124,15 +123,19 @@ rl.once("line", (line) => {
 
 	const reviewPath = "/__test/migration-branch/review"
 	const mainPath = "/__test/migration-branch/main"
+	const importsPath = "/__test/migration-branch/import-opening"
 	const advancePath = "/__test/migration-branch/advance"
 	const rerunPath = "/__test/migration-branch/advance-rerun"
 	upstream := *vp.handler.Load()
 	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost && (r.URL.Path == reviewPath || r.URL.Path == mainPath || r.URL.Path == advancePath || r.URL.Path == rerunPath) {
+		if r.Method == http.MethodPost && (r.URL.Path == reviewPath || r.URL.Path == mainPath || r.URL.Path == importsPath ||
+			r.URL.Path == advancePath || r.URL.Path == rerunPath) {
 			args := []string{"switch", "main"}
 			switch r.URL.Path {
 			case reviewPath:
 				args = []string{"switch", "-c", "boundary-review"}
+			case importsPath:
+				args = []string{"switch", "assignable-imports"}
 			case advancePath:
 				args = []string{"merge", "--ff-only", "assignable-imports"}
 			case rerunPath:
@@ -150,8 +153,7 @@ rl.once("line", (line) => {
 			return
 		}
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/architect-begin-migration" {
-			reqBody := []byte(`{"brief":"Preserve existing orders HTTP service behavior on the Golden Path."}`)
-			migReq, err := http.NewRequestWithContext(r.Context(), http.MethodPost, vp.state.Origin()+"/changes/migration", bytes.NewReader(reqBody))
+			migReq, err := http.NewRequestWithContext(r.Context(), http.MethodPost, vp.state.Origin()+"/changes/migration", r.Body)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return

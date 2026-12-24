@@ -44,6 +44,7 @@ interface AdoptionPanelProps {
   startingRepair?: boolean;
   repairError?: string | null;
   primaryBaselineAction?: boolean;
+  discoverOpening?: boolean;
   showBoundaryReviewBadge?: boolean;
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
@@ -121,6 +122,7 @@ export function AdoptionPanel({
   startingRepair = false,
   repairError = null,
   primaryBaselineAction = false,
+  discoverOpening = false,
   showBoundaryReviewBadge = true,
   hideServiceNotice = false,
   strategyChoiceShown = false,
@@ -188,7 +190,8 @@ export function AdoptionPanel({
   const restartBaseline = restartable?.check === "baseline" ? restartable : undefined;
   const shownBaseline = stopBaseline ?? restartBaseline;
   const baselineChangeError = shownBaseline === undefined ? null : checkControls?.changeFor(shownBaseline.opID)?.error ?? null;
-  const firstCommitTest = canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction;
+  const optionalOpeningTest = discoverOpening && canRunFirstBaseline(adoption);
+  const firstCommitTest = !discoverOpening && canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction;
   const continuesRequest = baselineContinuesRequest
     ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
     : undefined;
@@ -204,7 +207,7 @@ export function AdoptionPanel({
       ? "Retry check"
       : summary?.stale
         ? `Check commit ${commitShort}`
-        : "Test this commit";
+        : optionalOpeningTest ? "Run tests now" : "Test this commit";
   const baselineAction = canRunBaseline ? (
     <Button
       variant={primaryBaselineAction ? "primary" : "secondary"}
@@ -263,7 +266,7 @@ export function AdoptionPanel({
   );
   const openOutput = canViewOutput ? (
     <Button
-      variant={recovery ? "primary" : next === "fix_tests" ? "secondary" : "ghost"}
+      variant={recovery && !discoverOpening ? "primary" : next === "fix_tests" ? "secondary" : "ghost"}
       disabled={disabled}
       aria-pressed={outputOpen || undefined}
       onClick={(event) => openCheckOutput(baseline.op_id, outputPaneTitle, event.currentTarget, checkDetails)}
@@ -276,9 +279,10 @@ export function AdoptionPanel({
     <section
       className="adoption-card"
       data-placement={placement === "below" ? "below" : undefined}
+      data-optional-tests={optionalOpeningTest || undefined}
       aria-label="Repository readiness"
     >
-      {compactRecovery ? null : <header className="adoption-head">
+      {compactRecovery || discoverOpening ? null : <header className="adoption-head">
         <div className="adoption-title">
           <h2>{repositoryClassLabel(repository.class)}</h2>
           <div className="adoption-meta">
@@ -360,7 +364,9 @@ export function AdoptionPanel({
             </p>
           ) : (
             <>
-              {summary === undefined ? null : (
+              {optionalOpeningTest ? <div className="adoption-baseline-head">
+                <strong>Existing tests</strong><span>Optional</span>
+              </div> : summary === undefined ? null : (
                 <div className="adoption-baseline-head">
                   <strong>{summary.heading}</strong>
                   <Badge variant={summary.badgeVariant}>{summary.badgeLabel}</Badge>
@@ -369,7 +375,7 @@ export function AdoptionPanel({
               {baselineDetail === undefined ? null : (
                 <p id={baselineNoticeID} className="adoption-baseline-copy" tabIndex={-1}>
                   {failedCheck && requestSaved ? "Your request is saved. " : null}
-                  {diagnosticExcerpt === undefined ? baselineDetail : (
+                  {optionalOpeningTest ? "Run now to spot existing failures, or let Highbay check when you start." : diagnosticExcerpt === undefined ? baselineDetail : (
                     <>
                       <code className="check-diagnostic-excerpt">{diagnosticExcerpt}</code>
                       {canRunBaseline && continuesRequest !== undefined ? ` ${continuesRequest}` : null}
@@ -443,7 +449,7 @@ export function ServiceBoundaryReview({
   omitHeading?: boolean;
   disabled: boolean;
   outputOpen: boolean;
-  onChoose: (choice: BoundaryChoice) => void;
+  onChoose?: (choice: BoundaryChoice) => void;
   onOpenOutput: OpenCheckOutput;
   onOpenFiles: (selection: AffectedFilesSelection) => void;
 }) {
@@ -464,7 +470,7 @@ export function ServiceBoundaryReview({
           onClick={(event) => onOpenFiles({ kind: "imports", opID: baseline.op_id, commit: baseline.commit,
             opening: { kind: "list" }, opener: event.currentTarget })}>Review affected files</Button>
       </div>
-      <div className="adoption-boundary-outcomes">
+      {onChoose === undefined ? null : <div className="adoption-boundary-outcomes">
         <div className="adoption-boundary-outcome">
           <Button variant="primary" disabled={disabled} onClick={() => onChoose("leave_as_is")}>
             {continuingRequest ? "Keep existing exceptions" : "Keep and start design"}
@@ -480,8 +486,8 @@ export function ServiceBoundaryReview({
             <p>Review a separate migration first. Your request waits until it merges.</p>
           </div>
         ) : null}
-      </div>
-      {unowned === undefined || continuingRequest ? null : (
+      </div>}
+      {unowned === undefined || continuingRequest || onChoose === undefined ? null : (
         <p className="adoption-baseline-copy">
           {unowned.count === 1 ? "One Go file is" : `${unowned.count} Go files are`} outside every service in your
           design, so a migration can&apos;t fix {unowned.count === 1 ? "it" : "them"}. To migrate instead,
@@ -518,6 +524,7 @@ interface ServiceChoiceSectionProps {
   disabled: boolean;
   omitHeading?: boolean;
   embedded?: boolean;
+  requireSelection?: boolean;
   onChange: (next: AdoptionService) => void;
 }
 
@@ -526,7 +533,7 @@ interface ServiceChoiceSectionProps {
 // A pure library with zero main packages shows the direct new-service scope
 // with no empty dropdown or dead second option.
 export function ServiceChoiceSection({
-  mainPackages, value, disabled, omitHeading = false, embedded = false, onChange,
+  mainPackages, value, disabled, omitHeading = false, embedded = false, requireSelection = false, onChange,
 }: ServiceChoiceSectionProps) {
   const pickerID = useId();
   if (mainPackages.length === 0) {
@@ -540,7 +547,7 @@ export function ServiceChoiceSection({
     );
   }
   const resolved = resolveServiceSelection(mainPackages, value);
-  const currentMode = resolved.type;
+  const currentMode = requireSelection ? undefined : resolved.type;
   const selectedDir = resolved.type === "existing" ? resolved.value.package_dir : mainPackages[0];
   const options = mainPackages.map((pkg) => ({
     value: pkg,
@@ -596,27 +603,28 @@ interface StrategyChoiceSectionProps {
   value: AdoptionStrategy | undefined;
   disabled: boolean;
   embedded?: boolean;
+  showRepositoryReason?: boolean;
   onChange: (next: AdoptionStrategy) => void;
 }
 
 // StrategyChoiceSection shows observed layout differences beside the choice
 // to design the request now or review a separate migration first.
 export function StrategyChoiceSection({
-  repository, value, disabled, embedded = false, onChange,
+  repository, value, disabled, embedded = false, showRepositoryReason = true, onChange,
 }: StrategyChoiceSectionProps) {
   const choiceID = useId();
   const selected = resolveStrategySelection(value);
   const outsideServiceDesignPackages = repository.outside_service_design_packages;
   const missingProjectDesign = repository.findings.some(({ code }) => code === "missing_goa_project_design");
   const missingServiceDesign = repository.findings.some(({ code }) => code === "missing_goa_service_design");
-  const hasReason = outsideServiceDesignPackages !== undefined || repository.class === "go" ||
-    missingProjectDesign || missingServiceDesign;
+  const hasReason = showRepositoryReason && (outsideServiceDesignPackages !== undefined || repository.class === "go" ||
+    missingProjectDesign || missingServiceDesign);
   return (
     <div className="adoption-service" data-embedded={embedded || undefined} role="group" aria-labelledby={choiceID}
       aria-describedby={hasReason ? `${choiceID}-layout` : undefined}>
       <div className="adoption-service-head">
         <strong id={choiceID}>Where should Highbay start?</strong>
-        {outsideServiceDesignPackages !== undefined ? (
+        {!hasReason ? null : outsideServiceDesignPackages !== undefined ? (
           <p id={`${choiceID}-layout`}>
             {outsideServiceDesignPackages.count === 1
               ? "Your Goa service design is in "
@@ -630,14 +638,14 @@ export function StrategyChoiceSection({
           <p id={`${choiceID}-layout`}>
             This module has no Goa v3 design. Highbay needs a design to generate API code.
           </p>
-        ) : hasReason ? (
+        ) : (
           <p id={`${choiceID}-layout`}>
             This module is missing {missingProjectDesign ? <>a project design in <code>design/</code></> : null}
             {missingProjectDesign && missingServiceDesign ? " and " : null}
             {missingServiceDesign ? <>a service design in <code>services/&lt;service&gt;/design/</code></> : null}.
             {" "}Highbay uses Goa designs to generate API code.
           </p>
-        ) : null}
+        )}
       </div>
       <div className="adoption-strategy-options">
         <Button variant="secondary" aria-pressed={selected === "adopt_with_request"} disabled={disabled}

@@ -82,7 +82,7 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 		action := genhighbay.BriefAction("none")
 		if brief, found := saved[row.ChangeID]; found && err == nil && c.initPhase.Load() == nil {
 			var migration *genhighbay.RepositoryMigration
-			if overview.Migration != nil && overview.Migration.FeatureChangeID == row.ChangeID {
+			if overview.Migration != nil && overview.Migration.FeatureChangeID != nil && *overview.Migration.FeatureChangeID == row.ChangeID {
 				migration = overview.Migration
 			}
 			action = c.briefNextAction(brief, overview.Adoption, migration)
@@ -200,7 +200,7 @@ func workspaceTerminalRequests(state *projectChanges) []*genhighbay.WorkspaceAge
 		buildPaused:       state.target != nil && state.target.Paused,
 		activeTargetID:    activeTargetID,
 		restartingWorkers: state.workspaceTeam.RestartingWorkers,
-		architectOwesWork: architectOwesWork(state.pendingBriefs, state.records),
+		architectOwesWork: state.architectOwesWork,
 	}
 	var requests []*genhighbay.WorkspaceAgentRequest
 	for _, role := range state.workspaceTeam.Snapshot.Roles {

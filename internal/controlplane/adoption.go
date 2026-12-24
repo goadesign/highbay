@@ -560,7 +560,7 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (version string, che
 	}
 	var status []byte
 	if commit != "" {
-		status, err = runGitRead(ctx, ref, "status", "--porcelain", "-z", "--no-renames",
+		status, err = runGitRead(ctx, ref, "status", "--porcelain", "-z", "--branch", "--no-renames",
 			"--untracked-files=normal", "--ignore-submodules=none")
 	} else {
 		var tree string
@@ -613,6 +613,9 @@ func (c *ControlPlane) workspaceAdoption(
 	}
 	if target.Commit != "" {
 		repo.Commit = &target.Commit
+	}
+	if insp.Git.Branch != "" {
+		repo.Branch = &insp.Git.Branch
 	}
 	if target.Module != "" {
 		repo.ModulePath = &target.Module

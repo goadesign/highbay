@@ -132,6 +132,9 @@ var operationRoles = map[string][]CallerKind{
 	"get_service_import_file":        {CallerUser},
 	"start_repository_brief":         {CallerUser},
 	"start_saved_repository_brief":   {CallerUser},
+	"start_repository_migration":     {CallerUser},
+	"stop_repository_migration":      {CallerUser},
+	"resume_repository_migration":    {CallerUser},
 	"skip_legacy_cleanup":            {CallerUser},
 	"start_legacy_cleanup":           {CallerUser},
 	"approve_legacy_cleanup":         {CallerUser},
@@ -333,6 +336,9 @@ func applyOperationPolicy(
 	e.GetServiceImportFile = wrap("get_service_import_file", e.GetServiceImportFile)
 	e.StartRepositoryBrief = wrap("start_repository_brief", e.StartRepositoryBrief)
 	e.StartSavedRepositoryBrief = wrap("start_saved_repository_brief", e.StartSavedRepositoryBrief)
+	e.StartRepositoryMigration = wrap("start_repository_migration", e.StartRepositoryMigration)
+	e.StopRepositoryMigration = wrap("stop_repository_migration", e.StopRepositoryMigration)
+	e.ResumeRepositoryMigration = wrap("resume_repository_migration", e.ResumeRepositoryMigration)
 	e.SkipLegacyCleanup = wrap("skip_legacy_cleanup", e.SkipLegacyCleanup)
 	e.StartLegacyCleanup = wrap("start_legacy_cleanup", e.StartLegacyCleanup)
 	e.ApproveLegacyCleanup = wrap("approve_legacy_cleanup", e.ApproveLegacyCleanup)

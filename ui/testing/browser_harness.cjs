@@ -1402,7 +1402,7 @@ async function runUnconfirmedCheckScenario(dt, input, facts) {
   const check = `Highbay needs to finish the dependency check for ${input.waiting_check_module} at commit ${input.waiting_check_commit.slice(0, 7)}`;
   const offered = await evaluate(tab, `({
     save: Boolean(${control(UNCONFIRMED_CHECK_LABELS.save)}),
-    test: Boolean(${control("Test this commit")}),
+    test: Boolean(${control("Test this commit")} || ${control("Run tests now")}),
     confirm: Boolean(${control(UNCONFIRMED_CHECK_LABELS.confirm)}),
   })`);
   if (!waiting.includes(check) || !offered.save || offered.test || offered.confirm) {
@@ -5072,7 +5072,7 @@ async function checkFirstBaselineReadingPlace(tab, input, startButton, baselineB
     if (focus.start) visitedStart = true;
     if (focus.test && visitedStart) return;
   }
-  throw new Error("Tab from the request must reach Start, then Test this commit, before Designing");
+  throw new Error("Tab from the request must reach Start, then Run tests now, before Designing");
 }
 
 // runRepositoryAdoptionScenario drives Discover on an existing Go repository
@@ -5084,13 +5084,31 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await navigate(tab, input.origin + "/views#link=" + input.link);
 
   const classShown = await until(tab,
-    `Boolean(document.querySelector('.adoption-card h2')?.textContent === 'Existing Go repository' &&
-      document.querySelector('.adoption-card')?.textContent.includes('example.com/orders') &&
-      document.querySelector('[aria-label="Main package to adopt"]'))`);
+    `Boolean(document.querySelector('.discover-opening h1')?.textContent === 'This Go module has no Goa design' &&
+      !document.querySelector('[data-brief-form]'))`);
   if (classShown.timed_out) {
     throw new Error("Discover did not show existing Go repository card: " + await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
 
+  const planGoDesign = `Array.from(document.querySelectorAll('.discover-goals button')).find((button) =>
+    button.querySelector('strong')?.textContent.trim() === 'Plan a Goa design')`;
+  if ((await until(tab, `Boolean(${planGoDesign})`)).timed_out) throw new Error("A module without a Goa design did not offer to plan one");
+  await captureBriefScreens(tab, input.capture_directory, "discover-plain-go-opening");
+  await setViewport(tab, 1440, 900);
+  await evaluate(tab, `(${planGoDesign}).click()`);
+  if (!await evaluate(tab, `document.querySelector('.discover-preview')?.textContent.includes('program you adopt or the new service you choose') &&
+    document.querySelector('.discover-preview [data-primary-action]')?.disabled === true`)) {
+    throw new Error("The plain Go preview did not explain its plan and require a service choice");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "discover-plain-go-preview");
+  await setViewport(tab, 1440, 900);
+  await evaluate(tab, "document.querySelector('.discover-return button').click()");
+  if (!await evaluate(tab, `document.activeElement === ${planGoDesign}`)) throw new Error("Back lost the plain Go planning choice");
+
+  await evaluate(tab, `Array.from(document.querySelectorAll('.discover-goals button')).find((button) =>
+    button.querySelector('strong')?.textContent.trim() === 'Request a change').click()`);
+  const featureOpened = await until(tab, `Boolean(document.querySelector('[aria-label="Main package to adopt"]'))`);
+  if (featureOpened.timed_out) throw new Error("Request a change did not offer the detected Go programs");
   await checkRepositoryFindingInDiscover(tab, input);
 
   // Select cmd/worker through the themed Radix Select popup via real keyboard navigation.
@@ -5125,9 +5143,9 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   }
   const serviceSelected = true;
   const startButton = "document.querySelector('[data-brief-form] button[type=submit]')";
-  const baselineButton = "Array.from(document.querySelectorAll('.adoption-actions button')).find(button => button.textContent.trim() === 'Test this commit')";
+  const baselineButton = "Array.from(document.querySelectorAll('.adoption-actions button')).find(button => /^(Test this commit|Run tests now)$/.test(button.textContent.trim()))";
   const baselinePurpose = "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits.";
-  const firstCommit = await evaluate(tab, `document.querySelector('.adoption-meta span code')?.textContent`);
+  const firstCommit = await evaluate(tab, `document.querySelector('.discover-repository code[title]')?.textContent`);
   const savedRequests = await evaluate(tab, `document.querySelectorAll('section[aria-label="Designing"] .workspace-rows > li').length`);
   if (savedRequests < 16) throw new Error("Discover did not show the previously saved requests");
   await captureBriefScreens(tab, input.capture_directory, "adoption-discover");
@@ -5139,7 +5157,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
       features: [{ name: "prefers-color-scheme", value: theme }],
     }, tab.sessionId);
     for (const [name, button, copy] of [
-      ["check", baselineButton, "Commit " + firstCommit], ["start", startButton, baselinePurpose],
+      ["check", baselineButton, "Run now to spot existing failures, or let Highbay check when you start."], ["start", startButton, baselinePurpose],
     ]) {
       await evaluate(tab, `(${button})?.scrollIntoView({ block: 'center', behavior: 'instant' })`);
       const checkGuidance = await until(tab, `(() => {
@@ -5151,8 +5169,8 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
         };
         const guidance = Array.from(document.querySelectorAll('.brief-submit-note, .adoption-baseline-copy'))
           .filter(item => item.textContent.trim() === ${JSON.stringify(baselinePurpose)});
-        const nextToCommit = ${name === "check"} ? button?.closest('.adoption-head')?.contains(notice) : true;
-        return nextToCommit && guidance.length === 1 && notice?.textContent.trim() === ${JSON.stringify(copy)} &&
+        const nextToAction = ${name === "check"} ? button?.closest('.adoption-baseline')?.contains(notice) : true;
+        return nextToAction && guidance.length === 1 && notice?.textContent.trim() === ${JSON.stringify(copy)} &&
           (!notice || visible(notice)) && visible(button);
       })()`);
       if (checkGuidance.timed_out) throw new Error(`The ${name} action or its test guidance did not fit on the phone`);
@@ -5167,7 +5185,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   // Trigger standalone baseline check and observe failure + captured check output sheet.
   const beforeStandalone = tab.requests.length;
   await evaluate(tab,
-    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Test this commit')?.click(), true`);
+    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => /^(Test this commit|Run tests now)$/.test(b.textContent.trim()))?.click(), true`);
   try {
     const running = await until(tab,
       `document.querySelector('.adoption-baseline')?.textContent.includes('These tests show which failures were already present before your change.')`);
@@ -5529,9 +5547,19 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     throw new Error("Commit fix did not offer Start designing on new commit: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
+  const editStart = `Array.from(document.querySelectorAll('.brief-delivery button'))
+    .find(button => button.textContent.trim() === 'Edit options')`;
+  if ((await until(tab, `Boolean(${editStart} && document.querySelector('.discover-saved-options')?.textContent.includes('Adopt cmd/worker'))`)).timed_out) {
+    throw new Error("The stale request did not preserve its valid service choice in the summary");
+  }
   await captureBriefScreens(tab, input.capture_directory, "adoption-brief-stale");
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+  await evaluate(tab, `(${editStart}).click()`);
+  if ((await until(tab, `document.activeElement?.getAttribute('aria-label') === 'Start options' &&
+    document.querySelector('[aria-label="Main package to adopt"]')?.textContent.includes('cmd/worker')`)).timed_out) {
+    throw new Error("Editing the saved options did not focus the group and preserve cmd/worker");
+  }
 
   // Start the saved request on the fixed commit; server runs passing baseline and wakes Architect.
   await evaluate(tab,
@@ -5614,7 +5642,7 @@ async function checkStandaloneBaselineRecovery(tab, input) {
       Boolean(check.compareDocumentPosition(rows) & Node.DOCUMENT_POSITION_FOLLOWING);
   })()`;
   const start = `(${testCommit}) ?? Array.from(document.querySelectorAll('.adoption-card button'))
-    .find(button => button.textContent.trim() === 'Test this commit')`;
+    .find(button => /^(Test this commit|Run tests now)$/.test(button.textContent.trim()))`;
   if ((await until(tab, `Boolean(${start}) && ${nextToRequest}`)).timed_out) {
     throw new Error("Work did not offer a check on the failing commit");
   }
@@ -6339,6 +6367,8 @@ async function checkRepositoryFindingInDiscover(tab, input) {
       section.querySelector('.adoption-file-group code')?.textContent === 'a-broken.go';
   })()`);
   if (sourceFinding.timed_out) throw new Error("the unreadable-source blocker did not retain its regular file example");
+  await captureBriefScreens(tab, input.capture_directory, "adoption-incomplete-scan");
+  await setViewport(tab, 1440, 900);
   await showPaths();
   const unreadablePaths = await until(tab, `document.querySelectorAll('.dp .file-review-row').length === 2 &&
     document.querySelector('.dp [data-file-key="a-broken.go"]') &&
@@ -6364,15 +6394,16 @@ async function runTestRepairScenario(dt, input, facts) {
   await setViewport(tab, 1440, 900);
   await navigate(tab, input.origin + "/views#link=" + input.link);
 
-  const ready = await until(tab,
-    `Boolean(document.querySelector('.adoption-card h2')?.textContent === 'Existing Go repository' &&
-      Array.from(document.querySelectorAll('.adoption-actions button')).some((b) => b.textContent.trim() === 'Test this commit'))`);
+  const requestGoal = `Array.from(document.querySelectorAll('.discover-goals button')).find((button) =>
+    button.querySelector('strong')?.textContent.trim() === 'Request a change')`;
+  const ready = await until(tab, `Boolean(${requestGoal} &&
+      Array.from(document.querySelectorAll('.adoption-actions button')).some((b) => b.textContent.trim() === 'Run tests now'))`);
   if (ready.timed_out) {
     throw new Error("Discover did not show Test this commit: " + await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
 
   await evaluate(tab,
-    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Test this commit')?.click(), true`);
+    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => /^(Test this commit|Run tests now)$/.test(b.textContent.trim()))?.click(), true`);
   const startOffered = await until(tab,
     `Boolean(document.querySelector('.adoption-baseline')?.textContent.includes('Tests failed') &&
       Array.from(document.querySelectorAll('.adoption-actions button')).some((b) => b.textContent.trim() === 'Have Highbay fix tests'))`);
@@ -6380,6 +6411,7 @@ async function runTestRepairScenario(dt, input, facts) {
     throw new Error("Failed baseline did not offer Have Highbay fix tests: " +
       await evaluate(tab, "document.querySelector('.adoption-card')?.innerText"));
   }
+  await evaluate(tab, `(${requestGoal}).click()`);
   const saveRequest = `Array.from(document.querySelectorAll('main [data-brief-form] button')).find((button) =>
     button.textContent.trim() === 'Save request')`;
   if ((await until(tab, `Boolean(${saveRequest})`)).timed_out) {
@@ -6397,7 +6429,7 @@ async function runTestRepairScenario(dt, input, facts) {
   }
   await checkRepairActivity(tab, input.capture_directory);
   const strategiesVisible = await evaluate(tab,
-    "Boolean(document.querySelector('main [data-brief-form] .adoption-strategy-options'))");
+    "Boolean(document.querySelector('main [data-brief-form] .discover-migration-timing input[type=checkbox]'))");
   if (!strategiesVisible) throw new Error("Saving during repair hid the request's strategy choice");
   await captureBriefScreens(tab, input.capture_directory, "repair-underway-draft");
   await setViewport(tab, 1440, 900);
@@ -7144,53 +7176,89 @@ async function runMigrationScenario(dt, input, facts) {
   await setViewport(tab, 1440, 900, false);
   await navigate(tab, input.origin + "/views#link=" + input.link);
 
-  const strategyShown = await until(tab,
-    `(() => {
-      const choice = document.querySelector('.adoption-service:has(.adoption-strategy-options)');
-      const paths = Array.from(choice?.querySelectorAll('.adoption-service-head code') ?? [], (path) => path.textContent);
-      const labels = Array.from(choice?.querySelectorAll('.adoption-strategy-options button strong') ?? [], (label) => label.textContent);
-      return paths.includes('design/') && paths.includes('services/<service>/design/') &&
-        labels.includes('Design my change') && labels.includes('Plan a separate migration first') &&
-        Array.from(document.querySelectorAll('button[type="submit"]')).some((b) => b.textContent.trim() === 'Start designing');
-    })()`);
-  if (strategyShown.timed_out) {
-    throw new Error("Discover did not show the observed design folder and both choices: " +
-      await evaluate(tab, "document.querySelector('main')?.innerText"));
-  }
-  await checkMigrationChoiceMarker(tab, "Design my change", input.capture_directory, "design");
+  const goal = (label) => `Array.from(document.querySelectorAll('.discover-goals button')).find((button) =>
+    button.querySelector('strong')?.textContent.trim() === ${JSON.stringify(label)})`;
+  const strategyShown = await until(tab, `Boolean(${goal("Request a change")} &&
+    ${goal("Plan a move to the Golden Path")} &&
+    document.querySelector('.discover-finding code')?.textContent === 'design/' &&
+    !document.querySelector('textarea[name="brief"]'))`);
+  if (strategyShown.timed_out) throw new Error("Discover did not show the reason and launch choices");
   await captureBriefScreens(tab, input.capture_directory, "discover-repository-layout");
   await setViewport(tab, 1440, 900, false);
-
-  await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-actions button'))
-    .find(button => button.textContent.trim() === 'Test this commit').click()`);
-  const baseline = await until(tab, `document.querySelector('.adoption-baseline')?.textContent.includes('Passed')`);
-  if (baseline.timed_out) throw new Error("The migration fixture did not save a passing baseline: " +
-    await evaluate(tab, "document.querySelector('main')?.innerText"));
-
-  // Choose a separate migration and confirm the composer offers Start migration.
-  await evaluate(tab,
-    `Array.from(document.querySelectorAll('.adoption-strategy-options button')).find((button) =>
-      button.querySelector('strong')?.textContent === 'Plan a separate migration first')?.click(), true`);
-  const startMigrationLabel = await until(tab,
-    `Boolean(Array.from(document.querySelectorAll('button[type="submit"]')).some((b) => b.textContent.trim() === 'Start migration'))`);
-  if (startMigrationLabel.timed_out) {
-    throw new Error("Planning a separate migration did not change the submit label to Start migration: " +
-      await evaluate(tab, "document.querySelector('main')?.innerText"));
-  }
-  await checkMigrationChoiceMarker(tab, "Plan a separate migration first", input.capture_directory, "migration");
-  await captureBriefScreens(tab, input.capture_directory, "discover-repository-migrate-first");
+  await evaluate(tab, `document.querySelector('.discover-finding button').click()`);
+  const comparison = await until(tab, `document.querySelector('[aria-label="Compare layouts"]') ||
+    Array.from(document.querySelectorAll('h2')).some((heading) => heading.textContent === 'Compare layouts')`);
+  if (comparison.timed_out) throw new Error("Compare layouts did not open supporting evidence");
+  await captureBriefScreens(tab, input.capture_directory, "discover-compare-layouts");
   await setViewport(tab, 1440, 900, false);
-
-  // Type and submit the feature request under migrate_first.
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  if (!await evaluate(tab, "document.activeElement === document.querySelector('.discover-finding button')")) {
+    throw new Error("Closing Compare layouts did not return to its opener");
+  }
+  await evaluate(tab, `${goal("Request a change")}.click()`);
+  await captureBriefScreens(tab, input.capture_directory, "discover-feature-entry");
+  await setViewport(tab, 1440, 900, false);
+  const requestText = "Add overdue refund alerts for accounts payable.";
   await evaluate(tab, `(() => {
     const field = document.querySelector('textarea[name="brief"]');
     const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
-    setter.call(field, 'Add overdue refund alerts for accounts payable.');
+    setter.call(field, ${JSON.stringify(requestText)});
     field.dispatchEvent(new Event('input', { bubbles: true }));
-    return true;
   })()`);
-  await evaluate(tab,
-    `Array.from(document.querySelectorAll('button[type="submit"]')).find((b) => b.textContent.trim() === 'Start migration')?.click(), true`);
+  await evaluate(tab, "document.querySelector('.discover-return button').click()");
+  if (!await evaluate(tab, `document.activeElement === ${goal("Request a change")}`)) {
+    throw new Error("Back did not return focus to Request a change");
+  }
+
+  await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-actions button'))
+    .find(button => button.textContent.trim() === 'Run tests now').click()`);
+  const baseline = await until(tab, `document.querySelector('.adoption-baseline')?.textContent.includes('Passed')`);
+  if (baseline.timed_out) throw new Error("The migration fixture did not save a passing baseline");
+  await evaluate(tab, `${goal("Plan a move to the Golden Path")}.click()`);
+  await captureBriefScreens(tab, input.capture_directory, "discover-standalone-preview");
+  await setViewport(tab, 1440, 900, false);
+  const migrationOverview = `fetch('/workspace/overview', { headers: { Authorization: ${JSON.stringify(tab.session)} } })
+    .then(async (response) => {
+      if (!response.ok) throw new Error('Reading Discover failed: ' + response.status);
+      return response.json();
+    })`;
+  const previewState = await evaluate(tab, migrationOverview);
+  if (previewState.migration !== undefined || previewState.designing.length !== 0) {
+    throw new Error("Opening the preview accepted work");
+  }
+  await evaluate(tab, `document.querySelector('.discover-preview [data-primary-action]').click()`);
+  const standaloneStarted = await until(tab, `Boolean(document.querySelector('.repair-card')?.textContent.includes('Repository migration') &&
+    Array.from(document.querySelectorAll('.repair-card button')).some((b) => b.textContent.trim() === 'Stop migration'))`);
+  if (standaloneStarted.timed_out) throw new Error("Standalone migration did not reach its saved state");
+  const standaloneState = await evaluate(tab, migrationOverview);
+  if (!standaloneState.migration?.migration_change_id || standaloneState.migration.feature_change_id !== undefined ||
+      standaloneState.designing.length !== 0) {
+    throw new Error("Standalone migration created a feature or a premature brief");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "discover-standalone-started");
+  await setViewport(tab, 1440, 900, false);
+  await evaluate(tab, `Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Open your unsent feature draft').click()`);
+  if (!await evaluate(tab, `document.querySelector('textarea[name="brief"]').value === ${JSON.stringify(requestText)} &&
+    document.querySelector('[data-brief-form] button[type="submit"]').disabled`)) {
+    throw new Error("The unrelated draft was lost or could start while migration was active");
+  }
+  await evaluate(tab, `Array.from(document.querySelectorAll('.repair-card button')).find((b) => b.textContent.trim() === 'Stop migration').click()`);
+  const returned = await until(tab, `Boolean(${goal("Request a change")})`);
+  if (returned.timed_out) throw new Error("Stopping migration did not return to the opening choices");
+
+  await checkStandaloneBoundaryPreview(tab, input, migrationOverview);
+  await evaluate(tab, `${goal("Request a change")}.click()`);
+  await evaluate(tab, "document.querySelector('.discover-migration-timing input[type=checkbox]').click()");
+  const jointAction = `Array.from(document.querySelectorAll('button[type="submit"]')).find((b) =>
+    b.textContent.trim() === 'Migrate first, then design')`;
+  const startMigrationLabel = await until(tab, `Boolean(${jointAction} &&
+    document.querySelector('textarea[name="brief"]').value === ${JSON.stringify(requestText)})`);
+  if (startMigrationLabel.timed_out) {
+    throw new Error("Returning to the feature did not preserve the draft and offer the joint migration action");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "discover-repository-migrate-first");
+  await setViewport(tab, 1440, 900, false);
+  await evaluate(tab, `${jointAction}.click()`);
 
   const holdingShown = await until(tab,
     `Boolean(document.querySelector('.repair-card')?.textContent.includes('Migrate to Golden Path first') &&
@@ -7228,8 +7296,19 @@ async function runMigrationScenario(dt, input, facts) {
   await checkMigrationRerunCommit(tab, input, originalCommit);
   await checkMigrationRestartWithImports(tab, input, featureID, originalCommit);
 
-  // Call the real Architect credential's brief-only begin_migration_change endpoint.
-  const migResp = await fetch(input.origin + "/__test/architect-begin-migration", { method: "POST" });
+  const migrationAssignment = await evaluate(tab,
+    `fetch('/workspace/overview', { headers: { Authorization: ${JSON.stringify(tab.session)} } })
+      .then(async response => {
+        if (!response.ok) throw new Error('Reading the restarted migration failed: ' + response.status);
+        return (await response.json()).migration;
+      })`);
+  // Frame the exact migration and commit through the Architect's HTTP entry point.
+  const migResp = await fetch(input.origin + "/__test/architect-begin-migration", {
+    method: "POST",
+    body: JSON.stringify({ change_id: migrationAssignment.migration_change_id,
+      starting_commit: migrationAssignment.starting_commit,
+      brief: "Preserve existing orders HTTP service behavior on the Golden Path." }),
+  });
   if (!migResp.ok) throw new Error("begin_migration_change failed: " + migResp.status + " " + await migResp.text());
   const { change_id: migrationChangeID } = await migResp.json();
 
@@ -7317,6 +7396,53 @@ async function checkMigrationRerunCommit(tab, input, originalCommit) {
   }
 }
 
+// A passing check with assignable imports can open an independent repair plan.
+// The decision reuses that check, and leaving the plan restores the feature draft.
+async function checkStandaloneBoundaryPreview(tab, input, overview) {
+  const button = (label) => `Array.from(document.querySelectorAll('main button')).find(button =>
+    button.textContent.trim() === ${JSON.stringify(label)})`;
+  const checkBranch = async (path) => {
+    const switched = await fetch(input.origin + "/__test/migration-branch/" + path, { method: "POST" });
+    if (!switched.ok) throw new Error("Could not switch the migration fixture: " + await switched.text());
+    await reload(tab);
+    const state = await evaluate(tab, overview);
+    const check = button("Check commit " + state.adoption.repository.commit.slice(0, 7));
+    if ((await until(tab, `Boolean(${check})`)).timed_out) throw new Error("Discover did not offer to check the selected commit");
+    await evaluate(tab, `(${check}).click()`);
+  };
+
+  await checkBranch("import-opening");
+  const fixImports = button("Fix imports first");
+  if ((await until(tab, `Boolean(${fixImports} && ${button("Keep and describe a change")}) &&
+    document.querySelector('main')?.textContent.includes('Examples by policy')`)).timed_out) {
+    throw new Error("Discover did not offer the reviewed import choices and evidence");
+  }
+  const before = await evaluate(tab, overview);
+  await captureBriefScreens(tab, input.capture_directory, "discover-import-review");
+  await setViewport(tab, 1440, 900, false);
+  await evaluate(tab, `(${fixImports}).click()`);
+  if (!await evaluate(tab, `(() => {
+    const preview = document.querySelector('.discover-preview')?.textContent;
+    return preview?.includes('replace imports that cross service boundaries') && preview.includes('uses the passing test results');
+  })()`)) throw new Error("The preview did not describe repairing the reviewed imports and reusing the passing check");
+  if ((await evaluate(tab, overview)).migration !== undefined) throw new Error("Previewing the import plan authorized a migration");
+  await captureBriefScreens(tab, input.capture_directory, "discover-import-migration-preview");
+  await setViewport(tab, 1440, 900, false);
+  await evaluate(tab, `(${button("Start migration")}).click()`);
+  if ((await until(tab, `Boolean(${button("Stop migration")})`)).timed_out) throw new Error("The import plan did not offer Stop migration");
+  const after = await evaluate(tab, overview);
+  if (after.migration?.starting_commit !== before.adoption.baseline.commit || after.migration.feature_change_id !== undefined ||
+      after.adoption.baseline.op_id !== before.adoption.baseline.op_id || after.designing.length !== 0) {
+    throw new Error("Accepting the import plan did not retain the exact passing check and standalone scope");
+  }
+  await evaluate(tab, `(${button("Stop migration")}).click()`);
+  if ((await until(tab, `Boolean(${fixImports})`)).timed_out) throw new Error("Stopping returned no import review choices");
+  await checkBranch("main");
+  if ((await until(tab, `document.querySelector('.adoption-baseline')?.textContent.includes('Passed') && Boolean(${button("Request a change")})`)).timed_out) {
+    throw new Error("Returning from the import plan did not recover Discover on the original branch");
+  }
+}
+
 // The newer commit has a boundary exception a service owns. The saved
 // migration can restart on it without another strategy choice.
 async function checkMigrationRestartWithImports(tab, input, featureID, originalCommit) {
@@ -7372,39 +7498,6 @@ async function checkMigrationRestartWithImports(tab, input, featureID, originalC
     throw new Error("Ordinary restart sent a service-boundary decision");
   }
   await navigate(tab, input.origin + "/views");
-}
-
-// Check that the selected choice stays recognizable when the browser replaces its colors.
-async function checkMigrationChoiceMarker(tab, label, captureDirectory, captureName) {
-  const setColors = (features) => tab.dt.send("Emulation.setEmulatedMedia", { features }, tab.sessionId);
-  await setColors([{ name: "forced-colors", value: "active" }]);
-  try {
-    if (!await evaluate(tab, "matchMedia('(forced-colors: active)').matches")) {
-      throw new Error("Chromium did not enable forced colors for the Discover choices");
-    }
-    const markers = await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-strategy-options button'), (button) => {
-      const title = button.querySelector('strong');
-      const marker = getComputedStyle(title, '::before');
-      return {
-        label: title.textContent,
-        pressed: button.getAttribute('aria-pressed') === 'true',
-        ring: marker.content !== 'none' && marker.borderInlineStartStyle === 'solid',
-        stroke: parseFloat(marker.borderInlineStartWidth)
-      };
-    })`);
-    const selected = markers.find((marker) => marker.pressed);
-    const unselected = markers.find((marker) => !marker.pressed);
-    if (markers.length !== 2 || selected?.label !== label || !selected.ring || !unselected?.ring ||
-        selected.stroke < 2 * unselected.stroke) {
-      throw new Error(`Discover does not distinguish the selected approach in forced colors: ${JSON.stringify(markers)}`);
-    }
-    if (captureDirectory) {
-      fs.mkdirSync(captureDirectory, { recursive: true });
-      await captureScreenshot(tab, path.join(captureDirectory, `discover-repository-${captureName}-forced-colors.png`));
-    }
-  } finally {
-    await setColors([]);
-  }
 }
 
 // Measure the same stage anchor at desktop and phone size before each transition.

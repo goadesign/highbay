@@ -202,7 +202,11 @@ func (c *ControlPlane) projectStatusCard() (projectStatusSelection, error) {
 		return err != nil
 	}
 	selected.readable = slices.DeleteFunc(slices.Clone(ownedRecords), unreadableBrief)
-	selected.work.architectOwesWork = architectOwesWork(briefs.pending, selected.readable)
+	starts, err := c.migrationAuthorizationsFor(briefs.pending)
+	if err != nil {
+		return projectStatusSelection{}, err
+	}
+	selected.work.architectOwesWork = architectOwesWork(briefs.pending, selected.readable, starts)
 	return selected, nil
 }
 

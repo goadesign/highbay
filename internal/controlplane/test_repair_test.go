@@ -832,7 +832,11 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	assert.NotContains(t, fixture.calls, "wake:"+feature.ChangeID)
 
 	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerGuide, CallerID: "architect"})
+	changes, err := cp.ListChanges(guide)
+	require.NoError(t, err)
+	require.NotNil(t, changes.MigrationToFrame)
 	migration, err := cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{
+		ChangeID: changes.MigrationToFrame.ChangeID, StartingCommit: changes.MigrationToFrame.StartingCommit,
 		Brief: "Move the existing service without changing its behavior.",
 	})
 	require.NoError(t, err)

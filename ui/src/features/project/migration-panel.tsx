@@ -50,8 +50,11 @@ export interface RepositoryMigrationPanelProps {
   inFeatureBrief?: boolean;
   placement?: "above" | "below";
   attentionTerminal?: RepairAttentionTerminal;
-  onStartCleanup: (featureChangeID: string) => void;
-  onSkipCleanup: (featureChangeID: string) => void;
+  migrationActionPending?: boolean;
+  migrationActionError?: string | null;
+  onStopMigration: (changeID: string) => void;
+  onStartCleanup: (changeID: string) => void;
+  onSkipCleanup: (changeID: string) => void;
   onApproveCleanup: (cleanupID: string, candidateCommit: string, checkOpID: string) => void;
   onDiscardCleanup: (cleanupID: string) => void;
   onConfirmChange: (key: string, checked: boolean) => void;
@@ -60,7 +63,7 @@ export interface RepositoryMigrationPanelProps {
   onReadRestoredDiff: (cleanupID: string, candidateCommit: string, checkOpID: string) => void;
   onOpenOutput: OpenCheckOutput;
   onOpenStoryReport: (runID: string) => void;
-  onRetryArchitect?: (featureChangeID: string) => void;
+  onRetryArchitect: (changeID: string) => void;
   onNavigate: (address: WorkspaceAddress) => void;
   onRefresh: () => void;
 }
@@ -82,6 +85,9 @@ export function RepositoryMigrationPanel({
   inFeatureBrief = false,
   placement = "above",
   attentionTerminal,
+  migrationActionPending,
+  migrationActionError,
+  onStopMigration,
   onStartCleanup,
   onSkipCleanup,
   onApproveCleanup,
@@ -143,17 +149,18 @@ export function RepositoryMigrationPanel({
 
   const showTopResume = !canApproveCleanup && showCleanupResume;
   const showTopDiscard = !canApproveCleanup && showCleanupDiscard;
-  const showMigrationLink = migration.migration_change_id !== undefined &&
-    (migration.state === "designing" || migration.state === "waiting_for_architect");
-  const showFeatureLink = !inFeatureBrief && (migration.state === "ready" || migration.state === "restart" ||
-    migrationOffersImportReview(migration) || serviceCheck !== undefined);
+  const showMigrationLink = migration.state === "designing";
+  const featureChangeID = migration.feature_change_id;
+  const showFeatureLink = featureChangeID !== undefined && !inFeatureBrief &&
+    (migration.state === "ready" || migration.state === "restart" ||
+      migrationOffersImportReview(migration) || serviceCheck !== undefined);
   const checkingDesign = serviceCheck?.action === "checking_service_imports" ||
     serviceCheck?.action === "checking_design_dependencies";
   const showServiceAction = !inFeatureBrief && serviceCheck?.onRetry !== undefined && !checkingDesign;
   const showStop = !inFeatureBrief && checkingDesign && serviceCheck.onStop !== undefined;
-  const showRetryButton = !inFeatureBrief && migration.state === "retry_architect" && onRetryArchitect !== undefined;
+  const showRetryButton = !inFeatureBrief && migration.state === "retry_architect";
   const showTopActions = showCleanupChoice || showTopResume || canReviewFiles ||
-    showTopDiscard || showMigrationLink || showFeatureLink || showServiceAction || showStop || showRetryButton;
+    showTopDiscard || showMigrationLink || showFeatureLink || showServiceAction || showStop || showRetryButton || migration.can_stop;
 
   const storySummary = candidate === undefined ? null : cleanupStoryCheckSummary(candidate);
   const storyRunID = candidate?.story_run_id;
@@ -171,7 +178,7 @@ export function RepositoryMigrationPanel({
           <h2 id={headingID} ref={headingRef} tabIndex={-1}>
             {activeCleanup !== undefined && migration.state === "cleanup"
               ? "Legacy cleanup"
-              : "Migrate to Golden Path first"}
+              : featureChangeID === undefined ? "Repository migration" : "Migrate to Golden Path first"}
           </h2>
           <div className="adoption-meta">
             <span>Branch <code>{migration.target_branch}</code></span>
@@ -262,9 +269,10 @@ export function RepositoryMigrationPanel({
         </Alert>
       )}
 
+      {migrationActionError == null ? null : <p className="workspace-error" role="alert">{migrationActionError}</p>}
       {showTopActions ? (
         <div className="adoption-actions">
-          {showMigrationLink && migration.migration_change_id !== undefined ? (
+          {showMigrationLink ? (
             <WorkspaceLink
               variant="accent"
               address={{ kind: "change", id: migration.migration_change_id }}
@@ -300,7 +308,7 @@ export function RepositoryMigrationPanel({
           {showFeatureLink ? (
             <WorkspaceLink
               variant={showServiceAction ? undefined : "accent"}
-              address={{ kind: "change", id: migration.feature_change_id }}
+              address={{ kind: "change", id: featureChangeID }}
               onNavigate={onNavigate}
             >
               {!showServiceAction && (serviceCheck?.action === "retry_service_imports" || serviceCheck?.action === "retry_design_dependencies")
@@ -311,25 +319,29 @@ export function RepositoryMigrationPanel({
           {showRetryButton ? (
             <Button
               variant="primary"
-              disabled={busy}
-              onClick={() => onRetryArchitect(migration.feature_change_id)}
+              disabled={busy || migrationActionPending}
+              onClick={() => onRetryArchitect(migration.migration_change_id)}
             >
               Send to Architect
             </Button>
+          ) : null}
+          {migration.can_stop ? (
+            <Button variant="secondary" disabled={busy || migrationActionPending}
+              onClick={() => onStopMigration(migration.migration_change_id)}>Stop migration</Button>
           ) : null}
           {showCleanupChoice ? (
             <>
               <Button
                 variant="primary"
                 disabled={busy}
-                onClick={() => onStartCleanup(migration.feature_change_id)}
+                onClick={() => onStartCleanup(migration.migration_change_id)}
               >
                 {pending === "start" ? "Starting cleanup…" : "Clean up legacy code"}
               </Button>
               <Button
                 variant="secondary"
                 disabled={busy}
-                onClick={() => onSkipCleanup(migration.feature_change_id)}
+                onClick={() => onSkipCleanup(migration.migration_change_id)}
               >
                 {pending === "skip" ? "Keeping legacy code…" : "Keep legacy code"}
               </Button>
@@ -339,7 +351,7 @@ export function RepositoryMigrationPanel({
             <Button
               variant="secondary"
               disabled={busy}
-              onClick={() => onStartCleanup(migration.feature_change_id)}
+              onClick={() => onStartCleanup(migration.migration_change_id)}
             >
               {pending === "start"
                 ? "Starting…"

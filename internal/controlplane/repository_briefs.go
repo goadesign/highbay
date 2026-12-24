@@ -20,6 +20,9 @@ type queuedBaseline struct {
 	insp repoclass.Inspection
 	// target is the checkout, module and commit that inspection observed.
 	target adoptionTarget
+	// migrationID identifies the sole standalone authorization, when this
+	// step is waiting only for that migration.
+	migrationID string
 }
 
 // StartRepositoryBrief saves the original request and its authorization to
@@ -600,6 +603,26 @@ func (c *ControlPlane) resumeRepositoryBriefs() {
 	resumeDesignCheck := saved.needsDesignCheck() && saved.ImportCheckFailure == nil
 	queued := make(map[genhighbay.RepositoryCommit]struct{})
 	var released []briefRecord
+	starts, startErr := c.migrationAuthorizationsFor(briefs.pending)
+	if startErr == nil {
+		var active migrationAuthorization
+		active, startErr = activeMigration(starts)
+		if startErr == nil && active.standalone != nil {
+			migration := active.binding
+			switch migration.Notice {
+			case "queued":
+				if c.matchesStartupAdoption(migration.Target) {
+					queued[migration.Target.Commit] = struct{}{}
+				}
+			case "sending":
+				migration.Notice = "retry"
+				startErr = active.save(c.cards)
+			}
+		}
+	}
+	if startErr != nil {
+		otel.Handle(startErr)
+	}
 	for _, brief := range briefs.pending {
 		if brief.Delivery == nil {
 			continue
@@ -735,7 +758,7 @@ func (c *ControlPlane) advanceRepositoryBriefs(
 	}
 	ctx, cancel := context.WithTimeout(ctx, workspaceGitTimeout)
 	defer cancel()
-	err := c.takeFirstUseStep(ctx, firstUseAdmitsBaseline, next.insp, next.target, nil, held)
+	err := c.takeFirstUseStep(ctx, firstUseAdmitsBaseline, *next, nil, held)
 	if err != nil && !expectedRequestRefusal(err) && ctx.Err() == nil {
 		otel.Handle(err)
 	}
@@ -812,10 +835,27 @@ func (c *ControlPlane) stepQueuedBriefs(
 	c.mu.RLock()
 	saved, err := c.reviewedAdoption()
 	active := c.activeAdoptionBaseline
+	starts, migrationErr := c.migrationAuthorizationsFor(briefs.pending)
 	c.mu.RUnlock()
 	if err != nil {
 		otel.Handle(err)
 		return nil
+	}
+	if migrationErr != nil {
+		otel.Handle(migrationErr)
+		return nil
+	}
+	migration, err := activeMigration(starts)
+	if err != nil {
+		otel.Handle(err)
+		return nil
+	}
+	waitingMigration := migration.standalone != nil && migration.binding.Notice == "queued" &&
+		c.sameAdoptionTarget(migration.binding.Target, target)
+	next := queuedBaseline{insp: insp, target: target}
+	if waitingMigration && len(queued) == 0 && !authorizedDesign {
+		next.migrationID = migration.changeID
+		authorizedDesign = target.Class.IsGoa()
 	}
 	if active == held.opID {
 		active = ""
@@ -827,7 +867,7 @@ func (c *ControlPlane) stepQueuedBriefs(
 	}
 	// Without a request for this checkout, only a saved test result lets the
 	// commit move forward. Nothing authorizes a new baseline.
-	if len(queued) == 0 && !authorizedDesign && !checkedBaseline {
+	if len(queued) == 0 && !authorizedDesign && !checkedBaseline && !waitingMigration {
 		return nil
 	}
 	adoption := c.adoptionForDesign(insp, target, saved, active)
@@ -835,7 +875,7 @@ func (c *ControlPlane) stepQueuedBriefs(
 	case firstUseWaits:
 		return nil
 	case firstUseChecksDependencies, firstUseChecksImports:
-		if err := c.takeFirstUseStep(ctx, step, insp, target, saved.Baseline, held); err != nil &&
+		if err := c.takeFirstUseStep(ctx, step, next, saved.Baseline, held); err != nil &&
 			!expectedRequestRefusal(err) {
 			otel.Handle(err)
 		}
@@ -843,16 +883,21 @@ func (c *ControlPlane) stepQueuedBriefs(
 	case firstUseAdmitsBaseline:
 		// Admission starts a baseline for a request, or finishes the import
 		// scan of a saved pass; it reuses this inspection for either.
-		return &queuedBaseline{insp: insp, target: target}
+		return &next
 	}
 	// Delivery is no check: the saved sending claim keeps it to one notice.
 	// The requests are listed again in the hold that frees the slot: one saved
 	// while this step held it deferred to this step, and one saved after the
 	// release finds the slot free and schedules its own delivery.
-	queued, err = c.releaseForNotices(held, commit, target)
+	queued, standaloneToNotify, err := c.releaseForNotices(held, commit, target)
 	if err != nil {
 		otel.Handle(err)
 		return nil
+	}
+	if standaloneToNotify != "" {
+		if err := c.deliverMigrationNotice(ctx, standaloneToNotify, false); err != nil && !expectedRequestRefusal(err) {
+			otel.Handle(err)
+		}
 	}
 	for _, brief := range queued {
 		probe, finishProbe := context.WithTimeout(ctx, workspaceGitTimeout)
@@ -865,7 +910,7 @@ func (c *ControlPlane) stepQueuedBriefs(
 			break
 		}
 		if briefNeedsMigration(brief) {
-			if err := c.deliverMigrationNotice(ctx, brief.ChangeID, false); err != nil && !expectedRequestRefusal(err) {
+			if err := c.deliverMigrationNotice(ctx, migrationChangeID(brief), false); err != nil && !expectedRequestRefusal(err) {
 				otel.Handle(err)
 			}
 			continue

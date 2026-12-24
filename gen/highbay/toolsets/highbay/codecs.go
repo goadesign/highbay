@@ -7523,6 +7523,11 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		Description: "Exact version the Architect prepares for the dependency update.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "Checked-out local branch, absent when the repository has no branch at the inspected commit.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline")},
 		JSONType:    "object",
 		Description: "Latest baseline attempt, which can describe an earlier commit.",
@@ -8925,6 +8930,16 @@ var beginMigrationChangePayloadFields = []tools.FieldMetadata{
 		JSONType:    "string",
 		Description: "Describe the existing behavior this migration must preserve.",
 	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Stable identifier of the migration, available before its behavior is framed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("starting_commit")},
+		JSONType:    "string",
+		Description: "The checked commit from which the owner authorized this migration.",
+	},
 }
 var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
@@ -9156,6 +9171,11 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("floor")},
 		JSONType:    "string",
 		Description: "Exact version the Architect prepares for the dependency update.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "Checked-out local branch, absent when the repository has no branch at the inspected commit.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline")},
@@ -18316,6 +18336,11 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Description: "Exact version the Architect prepares for the dependency update.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "Checked-out local branch, absent when the repository has no branch at the inspected commit.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline")},
 		JSONType:    "object",
 		Description: "Latest baseline attempt, which can describe an earlier commit.",
@@ -19714,14 +19739,14 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Description: "The repository commit and any service the owner selected for this request. For a selected plain Go program, name its package_dir as commandPackage in the service's Model container and name a free implementationPackage for the new service.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("repository_scope"), tools.FixedField("commit")},
-		JSONType:    "string",
-		Description: "Commit shown in Discover when the owner requests design.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("repository_scope"), tools.FixedField("strategy")},
 		JSONType:    "string",
 		Description: "For review_service_imports choose leave_as_is, or migrate_first when service_imports.migration is available. Omit after review of this commit. Without a review choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_scope"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit shown in Discover when the owner requests design or a migration.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("repository_scope"), tools.FixedField("service")},
@@ -40592,14 +40617,14 @@ var listChangesResultFields = []tools.FieldMetadata{
 		Description: "Notification progress. Retry means the server could not confirm delivery.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("commit")},
-		JSONType:    "string",
-		Description: "Commit shown in Discover when the owner requests design.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("strategy")},
 		JSONType:    "string",
 		Description: "For review_service_imports choose leave_as_is, or migrate_first when service_imports.migration is available. Omit after review of this commit. Without a review choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit shown in Discover when the owner requests design or a migration.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("service")},
@@ -40646,6 +40671,21 @@ var listChangesResultFields = []tools.FieldMetadata{
 				Value:         "new_service",
 			},
 		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("migration_to_frame")},
+		JSONType:    "object",
+		Description: "For the Architect, the accepted migration ready to frame on its checked starting commit. Absent before its checks pass or after the Architect frames it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("migration_to_frame"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Stable identifier of the migration, available before its behavior is framed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("migration_to_frame"), tools.FixedField("starting_commit")},
+		JSONType:    "string",
+		Description: "The checked commit from which the owner authorized this migration.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unreadable_changes")},
@@ -66035,8 +66075,11 @@ func MarshalBeginMigrationChangePayload(v *BeginMigrationChangePayload) ([]byte,
 	_ = in
 	var out *toolhttp.BeginMigrationChangePayloadTransport
 	out = &toolhttp.BeginMigrationChangePayloadTransport{
-		Brief: &in.Brief,
+		Brief:    &in.Brief,
+		ChangeID: &in.ChangeID,
 	}
+	startingCommit := toolhttp.RepositoryCommitTransport(in.StartingCommit)
+	out.StartingCommit = &startingCommit
 	return json.Marshal(out)
 }
 
@@ -66061,7 +66104,9 @@ func UnmarshalBeginMigrationChangePayload(data []byte) (*BeginMigrationChangePay
 	_ = in
 	var out *BeginMigrationChangePayload
 	out = &BeginMigrationChangePayload{
-		Brief: *in.Brief,
+		Brief:          *in.Brief,
+		ChangeID:       *in.ChangeID,
+		StartingCommit: RepositoryCommit(*in.StartingCommit),
 	}
 	return out, nil
 }
@@ -69878,6 +69923,9 @@ func MarshalListChangesResult(v *ListChangesResult) ([]byte, error) {
 		}
 		out.Designing[i] = encodeDesigningChangeToDesigningChangeTransport(val)
 	}
+	if in.MigrationToFrame != nil {
+		out.MigrationToFrame = encodeMigrationAssignmentToMigrationAssignmentTransport(in.MigrationToFrame)
+	}
 	out.UnreadableChanges = make([]*toolhttp.UnreadableWorkspaceChangeTransport, len(in.UnreadableChanges))
 	for i, val := range in.UnreadableChanges {
 		if val == nil {
@@ -69934,6 +69982,9 @@ func UnmarshalListChangesResult(data []byte) (*ListChangesResult, error) {
 			continue
 		}
 		out.Designing[i] = decodeDesigningChangeTransportToDesigningChange(val)
+	}
+	if in.MigrationToFrame != nil {
+		out.MigrationToFrame = decodeMigrationAssignmentTransportToMigrationAssignment(in.MigrationToFrame)
 	}
 	out.UnreadableChanges = make([]*UnreadableWorkspaceChange, len(in.UnreadableChanges))
 	for i, val := range in.UnreadableChanges {
@@ -84469,6 +84520,13 @@ func validateListChangesResultJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "migration_to_frame":
+			if err := validateListChangesResultMigrationAssignmentTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "For the Architect, the accepted migration ready to frame on its checked starting commit. Absent before its checks pass or after the Architect frames it.",
+			); err != nil {
+				return err
+			}
 		case "open_build":
 			if err := validateListChangesResultOpenBuildSummaryTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -84504,6 +84562,7 @@ func validateListChangesResultJSONValue(path string, value any, description stri
 				"designing",
 				"draft_state",
 				"initializing_phase",
+				"migration_to_frame",
 				"open_build",
 				"target_branch",
 				"unreadable_changes",
@@ -84821,7 +84880,7 @@ func validateListChangesResultBriefDeliveryTransportJSONValue(path string, value
 		case "commit":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Commit shown in Discover when the owner requests design.",
+				typed[key], "Commit shown in Discover when the owner requests design or a migration.",
 			); err != nil {
 				return err
 			}
@@ -84933,6 +84992,50 @@ func validateListChangesResultExistingServiceTransportJSONValue(path string, val
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"package_dir",
+			})
+		}
+	}
+	return nil
+}
+
+// validateListChangesResultMigrationAssignmentTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateListChangesResultMigrationAssignmentTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable identifier of the migration, available before its behavior is framed.",
+			); err != nil {
+				return err
+			}
+		case "starting_commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The checked commit from which the owner authorized this migration.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"starting_commit",
 			})
 		}
 	}
@@ -85439,6 +85542,13 @@ func validateBeginChangeResultRepositoryInspectionTransportJSONValue(path string
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "branch":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Checked-out local branch, absent when the repository has no branch at the inspected commit.",
+			); err != nil {
+				return err
+			}
 		case "class":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -85504,6 +85614,7 @@ func validateBeginChangeResultRepositoryInspectionTransportJSONValue(path string
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"branch",
 				"class",
 				"commit",
 				"dependency_floor_block",
@@ -87606,7 +87717,7 @@ func validateGetBriefResultRepositoryScopeTransportJSONValue(path string, value 
 		case "commit":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Commit shown in Discover when the owner requests design.",
+				typed[key], "Commit shown in Discover when the owner requests design or a migration.",
 			); err != nil {
 				return err
 			}
@@ -88027,9 +88138,25 @@ func validateBeginMigrationChangePayloadJSONValue(path string, value any, descri
 			); err != nil {
 				return err
 			}
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable identifier of the migration, available before its behavior is framed.",
+			); err != nil {
+				return err
+			}
+		case "starting_commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The checked commit from which the owner authorized this migration.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"brief",
+				"change_id",
+				"starting_commit",
 			})
 		}
 	}
@@ -99166,6 +99293,7 @@ func decodeRepositoryInspectionTransportToRepositoryInspection(v *toolhttp.Repos
 		Source:     *v.Source,
 		Dirty:      *v.Dirty,
 		ModulePath: v.ModulePath,
+		Branch:     v.Branch,
 	}
 	if v.Commit != nil {
 		commit := RepositoryCommit(*v.Commit)
@@ -99460,6 +99588,7 @@ func encodeRepositoryInspectionToRepositoryInspectionTransport(v *RepositoryInsp
 		Source:     &v.Source,
 		Dirty:      &v.Dirty,
 		ModulePath: v.ModulePath,
+		Branch:     v.Branch,
 	}
 	if v.Commit != nil {
 		commit := toolhttp.RepositoryCommitTransport(*v.Commit)
@@ -100025,12 +100154,12 @@ func encodeArchitectBriefFileToArchitectBriefFileTransport(v *ArchitectBriefFile
 }
 func encodeRepositoryScopeToRepositoryScopeTransport(v *RepositoryScope) *toolhttp.RepositoryScopeTransport {
 	res := &toolhttp.RepositoryScopeTransport{}
-	commit := toolhttp.RepositoryCommitTransport(v.Commit)
-	res.Commit = &commit
 	if v.Strategy != nil {
 		strategy := toolhttp.RepositoryStrategyTransport(*v.Strategy)
 		res.Strategy = &strategy
 	}
+	commit := toolhttp.RepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
 	if v.Service.Kind() != "" {
 		var serviceValue toolhttp.AdoptionService
 		switch string(v.Service.Kind()) {
@@ -104017,6 +104146,14 @@ func decodeBriefDeliveryTransportToBriefDelivery(v *toolhttp.BriefDeliveryTransp
 
 	return res
 }
+func decodeMigrationAssignmentTransportToMigrationAssignment(v *toolhttp.MigrationAssignmentTransport) *MigrationAssignment {
+	res := &MigrationAssignment{
+		ChangeID:       *v.ChangeID,
+		StartingCommit: RepositoryCommit(*v.StartingCommit),
+	}
+
+	return res
+}
 func decodeUnreadableWorkspaceChangeTransportToUnreadableWorkspaceChange(v *toolhttp.UnreadableWorkspaceChangeTransport) *UnreadableWorkspaceChange {
 	res := &UnreadableWorkspaceChange{
 		ChangeID: v.ChangeID,
@@ -104105,12 +104242,12 @@ func encodeBriefDeliveryToBriefDeliveryTransport(v *BriefDelivery) *toolhttp.Bri
 		KeptServiceImports: v.KeptServiceImports,
 		State:              &v.State,
 	}
-	commit := toolhttp.RepositoryCommitTransport(v.Commit)
-	res.Commit = &commit
 	if v.Strategy != nil {
 		strategy := toolhttp.RepositoryStrategyTransport(*v.Strategy)
 		res.Strategy = &strategy
 	}
+	commit := toolhttp.RepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
 	if v.Service.Kind() != "" {
 		var serviceValue toolhttp.AdoptionService
 		switch string(v.Service.Kind()) {
@@ -104135,6 +104272,15 @@ func encodeBriefDeliveryToBriefDeliveryTransport(v *BriefDelivery) *toolhttp.Bri
 		}
 		res.Service = &serviceValue
 	}
+
+	return res
+}
+func encodeMigrationAssignmentToMigrationAssignmentTransport(v *MigrationAssignment) *toolhttp.MigrationAssignmentTransport {
+	res := &toolhttp.MigrationAssignmentTransport{
+		ChangeID: &v.ChangeID,
+	}
+	startingCommit := toolhttp.RepositoryCommitTransport(v.StartingCommit)
+	res.StartingCommit = &startingCommit
 
 	return res
 }

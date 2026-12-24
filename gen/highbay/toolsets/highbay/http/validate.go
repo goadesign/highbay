@@ -388,8 +388,22 @@ func ValidateBeginMigrationChangePayloadTransport(body *BeginMigrationChangePayl
 	if body.Brief == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("brief", "body"))
 	}
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.StartingCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", "body"))
+	}
 	if body.Brief != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.brief", *body.Brief, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.StartingCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", string(*body.StartingCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -1973,6 +1987,11 @@ func ValidateListChangesResultTransport(body *ListChangesResultTransport) (err e
 			if err2 := ValidateDesigningChangeTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.MigrationToFrame != nil {
+		if err2 := ValidateMigrationAssignmentTransport(body.MigrationToFrame); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.DraftState != nil {
@@ -4283,13 +4302,13 @@ func ValidateBriefDeliveryTransport(body *BriefDeliveryTransport) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"queued", "sending", "sent", "retry"}))
 		}
 	}
-	if body.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
 	if body.Strategy != nil {
 		if !(string(*body.Strategy) == "adopt_with_request" || string(*body.Strategy) == "migrate_first" || string(*body.Strategy) == "leave_as_is") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", string(*body.Strategy), []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.Service != nil {
 
@@ -7049,6 +7068,25 @@ func ValidateMergedChangeTransport(body *MergedChangeTransport) (err error) {
 	return
 }
 
+// ValidateMigrationAssignmentTransport runs the validations defined on MigrationAssignmentTransport.
+func ValidateMigrationAssignmentTransport(body *MigrationAssignmentTransport) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.StartingCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.StartingCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", string(*body.StartingCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
 // ValidateModelConnectionTransport runs the validations defined on ModelConnectionTransport.
 func ValidateModelConnectionTransport(body *ModelConnectionTransport) (err error) {
 	if body.Connection == nil {
@@ -8408,13 +8446,13 @@ func ValidateRepositoryScopeTransport(body *RepositoryScopeTransport) (err error
 	if body.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
-	if body.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
 	if body.Strategy != nil {
 		if !(string(*body.Strategy) == "adopt_with_request" || string(*body.Strategy) == "migrate_first" || string(*body.Strategy) == "leave_as_is") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", string(*body.Strategy), []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.Service != nil {
 

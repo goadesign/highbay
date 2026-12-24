@@ -52,6 +52,8 @@ interface BriefViewProps {
   importReview?: React.ReactNode;
   savedStrategySelector?: React.ReactNode;
   savedServiceSelector?: React.ReactNode;
+  savedStartSummary?: string;
+  startChoiceRequired?: boolean;
   team: TeamSnapshot | null;
   disabled: boolean;
   sending: boolean;
@@ -91,6 +93,8 @@ export function BriefView({
   importReview,
   savedStrategySelector,
   savedServiceSelector,
+  savedStartSummary,
+  startChoiceRequired = false,
   team,
   disabled,
   sending,
@@ -172,10 +176,16 @@ export function BriefView({
   const heldImportReview = heldByMigration && importReview !== undefined;
   const adoptionPending = (adoption !== undefined && !isUnblockedNewWorkspace(adoption)) || isActiveTestRepair(testRepair);
   const currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit;
+  const [editingStartCommit, setEditingStartCommit] = useState<string>();
+  const startOptions = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (editingStartCommit !== undefined && editingStartCommit === currentCommit) startOptions.current?.focus();
+  }, [editingStartCommit, currentCommit]);
   const currentCommitShort = shortCommit(currentCommit);
   const staleDelivery = !postMigrationReady && delivery !== undefined && currentCommit !== undefined && delivery.commit !== currentCommit;
   const canStartSaved = brief.action === "start" && currentCommit !== undefined &&
     (onStartSaved !== undefined || importReview !== undefined);
+  const moveRequestAfterStart = staleDelivery && canStartSaved && (savedStartSummary !== undefined || startChoiceRequired);
   const check = hasServiceCheck(adoption, heldByMigration ? migration : undefined) ? adoption : undefined;
   const dependencyFailure = dependencyCheckFailure(check);
   const noticeID = useId();
@@ -301,7 +311,7 @@ export function BriefView({
   const showDeliveryStatus = requestLeads && setupHeading === undefined && !waitingOnAdoption &&
     !staleDelivery && !canStartSaved && !architectNeedsStart && !showSend;
   const waitsToOpen = guideWork?.state.type === "current" && guideWork.state.value.status === "waiting_to_open";
-  const architectReport = guideWork === undefined || (showDeliveryStatus && waitsToOpen)
+  const architectReport = guideWork === undefined || (waitsToOpen && (showDeliveryStatus || staleDelivery || waitingOnAdoption))
     ? undefined : <ArchitectWork work={guideWork} />;
   // A request that waits on its commit's check says only how far it reached
   // the Architect, since the check's card says what waits. A start while the
@@ -497,7 +507,7 @@ export function BriefView({
           ? <p className="stage-subtitle" role="status">{notice}</p> : null}
         {canStartSaved ? null : checkNotice}
         {waitingOnAdoption && !canStartSaved ? adoptionPanel : null}
-        {requestInLead && setupHeading !== undefined ? <>{original}{requestStatus}</> : null}
+        {requestInLead && setupHeading !== undefined && !moveRequestAfterStart ? <>{original}{requestStatus}</> : null}
         {(blockedByTests && direction !== undefined) || savedDecision ? (
           <div className="brief-request-jump">
             <LinkButton variant="text" onClick={() => document.getElementById("highbay-saved-request")?.focus()}>
@@ -523,13 +533,16 @@ export function BriefView({
             ) : postMigrationReady ? (
               <p>Tests passed on commit <code>{currentCommitShort}</code> with no service boundary exceptions left. Start designing your saved request now.</p>
             ) : null}
-            {savedStrategySelector}
-            {savedServiceSelector}
+            {savedStartSummary !== undefined && editingStartCommit !== currentCommit ? (
+              <p className="discover-saved-options">{savedStartSummary}{" "}<LinkButton variant="text"
+                onClick={() => setEditingStartCommit(currentCommit)}>Edit options</LinkButton></p>
+            ) : savedStartSummary === undefined ? <>{savedStrategySelector}{savedServiceSelector}</>
+              : <div ref={startOptions} role="group" aria-label="Start options" tabIndex={-1}>{savedStrategySelector}{savedServiceSelector}</div>}
             {notice === undefined ? null : <p className="brief-submit-note" id={noticeID}>{notice}</p>}
             {importReview ?? (
               check?.next_action === "retry_service_imports" && !heldByMigration && onRefresh !== undefined ? (
                 <div className="adoption-actions">
-                  <Button variant="primary" disabled={disabled || startingSaved} onClick={onStartSaved}
+                  <Button variant="primary" disabled={disabled || startingSaved || startChoiceRequired} onClick={onStartSaved}
                     aria-describedby={notice === undefined ? undefined : noticeID}>
                     {startingSaved ? (migrationRestart ? "Restarting…" : "Starting…") : startSavedLabel}
                   </Button>
@@ -538,13 +551,13 @@ export function BriefView({
                   </Button>
                 </div>
               ) : (
-                <Button variant="primary" disabled={disabled || startingSaved} onClick={onStartSaved}
+                <Button variant="primary" disabled={disabled || startingSaved || startChoiceRequired} onClick={onStartSaved}
                   aria-describedby={notice === undefined ? undefined : noticeID}>
                   {startingSaved ? (migrationRestart ? "Restarting…" : "Starting…") : startSavedLabel}
                 </Button>
               )
             )}
-            {landedMigrationReady && migration.migration_change_id !== undefined && onNavigate !== undefined ? (
+            {landedMigrationReady && onNavigate !== undefined ? (
               <WorkspaceLink variant="quiet" address={{ kind: "change", id: migration.migration_change_id }} onNavigate={onNavigate}>
                 Open migration
               </WorkspaceLink>
@@ -552,6 +565,7 @@ export function BriefView({
             {startSavedMessage !== null ? <p className="workspace-error" role="alert">{startSavedMessage}</p> : null}
           </div>
         ) : null}
+        {requestInLead && setupHeading !== undefined && moveRequestAfterStart ? <>{original}{requestStatus}</> : null}
         {waitingOnAdoption && canStartSaved ? adoptionPanel : null}
         {showEarlierBaseline ? (
           <LinkButton variant="text" disabled={disabled}

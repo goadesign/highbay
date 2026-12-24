@@ -79,6 +79,7 @@ var RepositoryInspection = Type("RepositoryInspection", func() {
 	Attribute("findings", ArrayOf(RepositoryFinding), "Observed findings that affect the next step, in inspection order.")
 	Attribute("outside_service_design_packages", OutsideServiceDesignPackages, "Observed service design packages outside the service layout, when a complete inspection finds any.")
 	Attribute("dependency_floor_block", DependencyFloorBlock, "Selected versions that block design evaluation, when a committed Go module has them.")
+	Attribute("branch", String, "Checked-out local branch, absent when the repository has no branch at the inspected commit.")
 	Required("class", "source", "dirty", "main_packages", "findings")
 })
 
@@ -103,17 +104,23 @@ var RepositoryStrategy = Type("RepositoryStrategy", String, func() {
 	Enum("adopt_with_request", "migrate_first", "leave_as_is")
 })
 
-// RepositoryScope identifies the commit, service, and adoption decision for one accepted request.
-var RepositoryScope = Type("RepositoryScope", func() {
-	Description("The observed commit, the owner's adoption or service boundary decision, and the service choice for a module without a serving entry point.")
-	Attribute("commit", RepositoryCommit, "Commit shown in Discover when the owner requests design.")
-	Attribute("strategy", RepositoryStrategy, "For review_service_imports choose leave_as_is, or migrate_first when service_imports.migration is available. Omit after review of this commit. Without a review choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.")
+// RepositoryStartingPoint identifies the work and service the owner selected.
+var RepositoryStartingPoint = Type("RepositoryStartingPoint", func() {
+	Description("The observed repository commit and the service the owner chose when the module needs a serving entry point.")
+	Attribute("commit", RepositoryCommit, "Commit shown in Discover when the owner requests design or a migration.")
 	OneOf("service", "Adopt an existing process or add a new service.", func() {
 		TypeName("AdoptionService")
 		Attribute("existing", ExistingService)
 		Attribute("new_service", NewService)
 	})
 	Required("commit")
+})
+
+// RepositoryScope includes the adoption decision for an accepted feature request.
+var RepositoryScope = Type("RepositoryScope", func() {
+	Description("The observed commit, the owner's adoption or service boundary decision, and the service choice for a module without a serving entry point.")
+	Extend(RepositoryStartingPoint)
+	Attribute("strategy", RepositoryStrategy, "For review_service_imports choose leave_as_is, or migrate_first when service_imports.migration is available. Omit after review of this commit. Without a review choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.")
 })
 
 // BaselineFailureReason identifies an incomplete check's recorded cause so a

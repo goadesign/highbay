@@ -2250,12 +2250,12 @@ func BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBody *string) (
 		if body.ImportCheckOpID != nil {
 			err = goa.MergeErrors(err, goa.ValidatePattern("body.import_check_op_id", *body.ImportCheckOpID, "^[0-9a-f]{32}$"))
 		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 		if body.Strategy != nil {
 			if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first" || *body.Strategy == "leave_as_is") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 			}
 		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 		if body.Service != nil {
 
 			if err2 := body.Service.Validate(); err2 != nil {
@@ -2347,12 +2347,12 @@ func BuildStartSavedRepositoryBriefPayload(highbayStartSavedRepositoryBriefBody 
 		if body.ImportCheckOpID != nil {
 			err = goa.MergeErrors(err, goa.ValidatePattern("body.import_check_op_id", *body.ImportCheckOpID, "^[0-9a-f]{32}$"))
 		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 		if body.Strategy != nil {
 			if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first" || *body.Strategy == "leave_as_is") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 			}
 		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 		if body.Service != nil {
 
 			if err2 := body.Service.Validate(); err2 != nil {
@@ -2916,6 +2916,124 @@ func BuildWithdrawBriefCorrectionPayload(highbayWithdrawBriefCorrectionChangeID 
 	return v, nil
 }
 
+// BuildStartRepositoryMigrationPayload builds the payload for the highbay
+// start_repository_migration endpoint from CLI flags.
+func BuildStartRepositoryMigrationPayload(highbayStartRepositoryMigrationBody *string) (*highbay.StartRepositoryMigrationPayload, error) {
+	var err error
+	var body StartRepositoryMigrationRequestBody
+	{
+		if highbayStartRepositoryMigrationBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayStartRepositoryMigrationBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"branch\": \"\U000bbd11\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"import_check_op_id\": \"0b6453fe64f10dee6a03298931c05276\",\n      \"service\": {\n         \"type\": \"new_service\",\n         \"value\": {}\n      },\n      \"submission_key\": \"4d133e8d-6168-4823-9610-1c07791b36ee\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.submission_key", body.SubmissionKey, goa.FormatUUID))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.branch", body.Branch, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if body.ImportCheckOpID != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.import_check_op_id", *body.ImportCheckOpID, "^[0-9a-f]{32}$"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if body.Service != nil {
+
+			if err2 := body.Service.Validate(); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			} else {
+				switch string(body.Service.Kind()) {
+				case "existing":
+					actual, _ := body.Service.AsExisting()
+					if actual != nil {
+						if err2 := validateExistingServiceRequestBody(actual, "body.service.value"); err2 != nil {
+							err = goa.MergeErrors(err, err2)
+						}
+					}
+				}
+			}
+
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.StartRepositoryMigrationPayload{
+		SubmissionKey:   body.SubmissionKey,
+		Branch:          body.Branch,
+		ImportCheckOpID: body.ImportCheckOpID,
+		Commit:          highbay.RepositoryCommit(body.Commit),
+	}
+	if body.Service != nil {
+		switch string(body.Service.Kind()) {
+		case "existing":
+			actual, _ := body.Service.AsExisting()
+			var obj *highbay.ExistingService
+			if actual != nil {
+				obj = marshalExistingServiceRequestBodyToHighbayExistingService(actual)
+			}
+			u := v.Service
+			u.SetExisting((*highbay.ExistingService)(obj))
+			v.Service = u
+		case "new_service":
+			actual, _ := body.Service.AsNewService()
+			var obj *highbay.NewService
+			if actual != nil {
+				obj = marshalNewServiceRequestBodyToHighbayNewService(actual)
+			}
+			u := v.Service
+			u.SetNewService((*highbay.NewService)(obj))
+			v.Service = u
+		}
+	}
+
+	return v, nil
+}
+
+// BuildStopRepositoryMigrationPayload builds the payload for the highbay
+// stop_repository_migration endpoint from CLI flags.
+func BuildStopRepositoryMigrationPayload(highbayStopRepositoryMigrationChangeID *string) (*highbay.StopRepositoryMigrationPayload, error) {
+	var err error
+	var changeID string
+	{
+		if highbayStopRepositoryMigrationChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayStopRepositoryMigrationChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.StopRepositoryMigrationPayload{}
+	v.ChangeID = changeID
+
+	return v, nil
+}
+
+// BuildResumeRepositoryMigrationPayload builds the payload for the highbay
+// resume_repository_migration endpoint from CLI flags.
+func BuildResumeRepositoryMigrationPayload(highbayResumeRepositoryMigrationChangeID *string) (*highbay.ResumeRepositoryMigrationPayload, error) {
+	var err error
+	var changeID string
+	{
+		if highbayResumeRepositoryMigrationChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayResumeRepositoryMigrationChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ResumeRepositoryMigrationPayload{}
+	v.ChangeID = changeID
+
+	return v, nil
+}
+
 // BuildBeginMigrationChangePayload builds the payload for the highbay
 // begin_migration_change endpoint from CLI flags.
 func BuildBeginMigrationChangePayload(highbayBeginMigrationChangeBody *string) (*highbay.BeginMigrationChangePayload, error) {
@@ -2927,15 +3045,21 @@ func BuildBeginMigrationChangePayload(highbayBeginMigrationChangeBody *string) (
 		}
 		err = json.Unmarshal([]byte(*highbayBeginMigrationChangeBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"brief\": \"\U00033967\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"brief\": \"\U00033967\",\n      \"change_id\": \"zb\",\n      \"starting_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\"\n   }'")
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.brief", body.Brief, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 1, true))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 		if err != nil {
 			return nil, err
 		}
 	}
 	v := &highbay.BeginMigrationChangePayload{
-		Brief: body.Brief,
+		Brief:          body.Brief,
+		ChangeID:       body.ChangeID,
+		StartingCommit: highbay.RepositoryCommit(body.StartingCommit),
 	}
 
 	return v, nil
@@ -2943,46 +3067,46 @@ func BuildBeginMigrationChangePayload(highbayBeginMigrationChangeBody *string) (
 
 // BuildSkipLegacyCleanupPayload builds the payload for the highbay
 // skip_legacy_cleanup endpoint from CLI flags.
-func BuildSkipLegacyCleanupPayload(highbaySkipLegacyCleanupFeatureChangeID *string) (*highbay.SkipLegacyCleanupPayload, error) {
+func BuildSkipLegacyCleanupPayload(highbaySkipLegacyCleanupMigrationChangeID *string) (*highbay.SkipLegacyCleanupPayload, error) {
 	var err error
-	var featureChangeID string
+	var migrationChangeID string
 	{
-		if highbaySkipLegacyCleanupFeatureChangeID == nil {
-			return nil, fmt.Errorf("missing required flag --feature-change-id")
+		if highbaySkipLegacyCleanupMigrationChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --migration-change-id")
 		}
-		featureChangeID = *highbaySkipLegacyCleanupFeatureChangeID
-		if utf8.RuneCountInString(featureChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("feature_change_id", featureChangeID, utf8.RuneCountInString(featureChangeID), 1, true))
+		migrationChangeID = *highbaySkipLegacyCleanupMigrationChangeID
+		if utf8.RuneCountInString(migrationChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("migration_change_id", migrationChangeID, utf8.RuneCountInString(migrationChangeID), 1, true))
 		}
 		if err != nil {
 			return nil, err
 		}
 	}
 	v := &highbay.SkipLegacyCleanupPayload{}
-	v.FeatureChangeID = featureChangeID
+	v.MigrationChangeID = migrationChangeID
 
 	return v, nil
 }
 
 // BuildStartLegacyCleanupPayload builds the payload for the highbay
 // start_legacy_cleanup endpoint from CLI flags.
-func BuildStartLegacyCleanupPayload(highbayStartLegacyCleanupFeatureChangeID *string) (*highbay.StartLegacyCleanupPayload, error) {
+func BuildStartLegacyCleanupPayload(highbayStartLegacyCleanupMigrationChangeID *string) (*highbay.StartLegacyCleanupPayload, error) {
 	var err error
-	var featureChangeID string
+	var migrationChangeID string
 	{
-		if highbayStartLegacyCleanupFeatureChangeID == nil {
-			return nil, fmt.Errorf("missing required flag --feature-change-id")
+		if highbayStartLegacyCleanupMigrationChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --migration-change-id")
 		}
-		featureChangeID = *highbayStartLegacyCleanupFeatureChangeID
-		if utf8.RuneCountInString(featureChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("feature_change_id", featureChangeID, utf8.RuneCountInString(featureChangeID), 1, true))
+		migrationChangeID = *highbayStartLegacyCleanupMigrationChangeID
+		if utf8.RuneCountInString(migrationChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("migration_change_id", migrationChangeID, utf8.RuneCountInString(migrationChangeID), 1, true))
 		}
 		if err != nil {
 			return nil, err
 		}
 	}
 	v := &highbay.StartLegacyCleanupPayload{}
-	v.FeatureChangeID = featureChangeID
+	v.MigrationChangeID = migrationChangeID
 
 	return v, nil
 }

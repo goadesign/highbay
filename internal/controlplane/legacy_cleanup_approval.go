@@ -23,22 +23,22 @@ func (c *ControlPlane) ApproveLegacyCleanup(
 	c.workspaceMu.Lock()
 	defer c.workspaceMu.Unlock()
 	c.mu.Lock()
-	feature, resuming, err := c.admitLegacyCleanupApproval(ctx, p)
+	start, resuming, err := c.admitLegacyCleanupApproval(ctx, p)
 	c.mu.Unlock()
 	if err != nil {
 		return nil, err
 	}
-	if feature.Delivery.Migration.Cleanup.State != "merged" {
+	if start.binding.Cleanup.State != "merged" {
 		work, cancel := context.WithTimeout(context.WithoutCancel(ctx), mergeWriteTimeout)
 		defer cancel()
-		if err := c.applyLegacyCleanup(work, &feature, resuming); err != nil {
-			c.settleLegacyMergeError(work, feature, err)
+		if err := c.applyLegacyCleanup(work, &start, resuming); err != nil {
+			c.settleLegacyMergeError(work, start, err)
 			return nil, err
 		}
 	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	return c.legacyCleanupResult(ctx, feature), nil
+	return c.legacyCleanupResult(ctx, start), nil
 }
 
 // DiscardLegacyCleanup stops the exact attempt before removing its private
@@ -52,12 +52,12 @@ func (c *ControlPlane) DiscardLegacyCleanup(
 	c.workspaceMu.Lock()
 	defer c.workspaceMu.Unlock()
 	c.mu.Lock()
-	feature, task, err := c.admitLegacyCleanupDiscard(p.CleanupID)
+	start, task, err := c.admitLegacyCleanupDiscard(p.CleanupID)
 	c.mu.Unlock()
 	if err != nil {
 		return nil, err
 	}
-	if feature.Delivery.Migration.Cleanup.State != "discarded" {
+	if start.binding.Cleanup.State != "discarded" {
 		work, cancel := context.WithTimeout(context.WithoutCancel(ctx), mergeWriteTimeout)
 		defer cancel()
 		if task != nil {
@@ -68,13 +68,13 @@ func (c *ControlPlane) DiscardLegacyCleanup(
 				return nil, work.Err()
 			}
 		}
-		if err := c.finishLegacyCleanupDiscard(work, &feature); err != nil {
+		if err := c.finishLegacyCleanupDiscard(work, &start); err != nil {
 			return nil, err
 		}
 	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	return c.legacyCleanupResult(ctx, feature), nil
+	return c.legacyCleanupResult(ctx, start), nil
 }
 
 // GetLegacyCleanupDiff reads one bounded page with its cleanup, commit, and
@@ -87,36 +87,36 @@ func (c *ControlPlane) GetLegacyCleanupDiff(
 	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	feature, err := c.legacyCleanupByID(p.CleanupID)
+	start, err := c.legacyCleanupByID(p.CleanupID)
 	if err != nil {
 		return nil, err
 	}
-	cleanup := feature.Delivery.Migration.Cleanup
+	cleanup := start.binding.Cleanup
 	opID := cleanup.diffOperation()
 	if opID == "" {
 		return nil, genhighbay.MakeNotFound(errors.New("this cleanup has no commit to show"))
 	}
 	candidate := cleanup.Candidate
 	key := string(cleanup.ID) + "-" + string(candidate.Commit)
-	return c.readRepositoryDiff(opID, key, feature.Delivery.Migration.Prefix, candidate.Commit, p.Cursor)
+	return c.readRepositoryDiff(opID, key, start.binding.Prefix, candidate.Commit, p.Cursor)
 }
 
 // legacyCleanupByID selects the owner's exact saved attempt under the card lock.
-func (c *ControlPlane) legacyCleanupByID(id genhighbay.LegacyCleanupID) (briefRecord, error) {
+func (c *ControlPlane) legacyCleanupByID(id genhighbay.LegacyCleanupID) (migrationAuthorization, error) {
 	return c.findLegacyCleanup(func(cleanup legacyCleanupRecord) bool { return cleanup.ID == id })
 }
 
 // legacyCleanupResult joins observed proof with the same approval predicate
 // the owner action uses. The caller holds the workspace and card locks.
-func (c *ControlPlane) legacyCleanupResult(ctx context.Context, feature briefRecord) *genhighbay.LegacyCleanup {
-	cleanup := feature.Delivery.Migration.Cleanup
-	state, candidate := c.legacyCleanupProof(feature)
+func (c *ControlPlane) legacyCleanupResult(ctx context.Context, start migrationAuthorization) *genhighbay.LegacyCleanup {
+	cleanup := start.binding.Cleanup
+	state, candidate := c.legacyCleanupProof(start)
 	result := &genhighbay.LegacyCleanup{
 		CleanupID: cleanup.ID, BaseCommit: cleanup.Base, State: genhighbay.LegacyCleanupState(state), Candidate: candidate,
 		WorkerAction: "none", DiffAvailable: c.repositoryDiffAvailable(cleanup.diffOperation()),
 	}
 	if action := c.repositoryWorkerAction(CallerLegacyCleanup, cleanup.workerHandle(), state); action != "none" &&
-		c.requireMigrationCheckout(ctx, *feature.Delivery.Migration, cleanup.Base) == nil {
+		c.requireMigrationCheckout(ctx, *start.binding, cleanup.Base) == nil {
 		result.WorkerAction = action
 	}
 	// A merged cleanup has no failure left to explain, so its message is
@@ -128,7 +128,7 @@ func (c *ControlPlane) legacyCleanupResult(ctx context.Context, feature briefRec
 	if message != "" {
 		result.Message = &message
 	}
-	approvalErr := c.requireLegacyCleanupApproval(ctx, feature, state, candidate)
+	approvalErr := c.requireLegacyCleanupApproval(ctx, start, state, candidate)
 	if approvalErr == nil && !result.DiffAvailable {
 		approvalErr = errRepositoryDiffMissing
 	}
@@ -144,13 +144,13 @@ func (c *ControlPlane) legacyCleanupResult(ctx context.Context, feature briefRec
 // currently reviewable commit. The Story must be the same one that verified
 // the migration, with only the candidate and scratch directory replaced.
 func (c *ControlPlane) requireLegacyCleanupApproval(
-	ctx context.Context, feature briefRecord, state string, candidate *genhighbay.LegacyCleanupCandidate,
+	ctx context.Context, start migrationAuthorization, state string, candidate *genhighbay.LegacyCleanupCandidate,
 ) error {
 	if c.repositoryWork != nil || state != "ready_for_approval" || candidate == nil ||
 		candidate.ModuleCheck.State != "passed" || candidate.StoryState != "passed" {
 		return genhighbay.MakeUnprocessable(errors.New("the cleanup needs passing Go module tests and migration Story verification"))
 	}
-	migration := *feature.Delivery.Migration
+	migration := *start.binding
 	cleanup := *migration.Cleanup
 	if c.serverCtx.Err() != nil {
 		return genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
@@ -165,7 +165,7 @@ func (c *ControlPlane) requireLegacyCleanupApproval(
 	if tip != candidate.Commit {
 		return genhighbay.MakeConflict(errors.New("the cleanup changed; check its new commit before approving"))
 	}
-	_, original, err := c.migrationLanding(feature)
+	_, original, err := c.migrationLanding(start)
 	if err != nil {
 		return err
 	}
@@ -207,39 +207,39 @@ func (migration repositoryMigration) requireReviewedDeletions(ctx context.Contex
 // It reports whether the decision was already pending when this request arrived.
 func (c *ControlPlane) admitLegacyCleanupApproval(
 	ctx context.Context, p *genhighbay.ApproveLegacyCleanupPayload,
-) (briefRecord, bool, error) {
-	feature, err := c.legacyCleanupByID(p.CleanupID)
+) (migrationAuthorization, bool, error) {
+	start, err := c.legacyCleanupByID(p.CleanupID)
 	if err != nil {
-		return briefRecord{}, false, err
+		return migrationAuthorization{}, false, err
 	}
-	cleanup := feature.Delivery.Migration.Cleanup
+	cleanup := start.binding.Cleanup
 	if cleanup.Candidate == nil || cleanup.Candidate.Commit != p.CandidateCommit ||
 		cleanup.Candidate.ModuleCheck == nil || cleanup.Candidate.ModuleCheck.OpID != p.CheckOpID {
-		return briefRecord{}, false, genhighbay.MakeConflict(errors.New("the checked cleanup commit changed; open its current changes"))
+		return migrationAuthorization{}, false, genhighbay.MakeConflict(errors.New("the checked cleanup commit changed; open its current changes"))
 	}
 	if cleanup.State == "merged" || cleanup.State == "merging" {
-		return feature, cleanup.State == "merging", nil
+		return start, cleanup.State == "merging", nil
 	}
-	state, candidate := c.legacyCleanupProof(feature)
-	if err := c.requireLegacyCleanupApproval(ctx, feature, state, candidate); err != nil {
-		return briefRecord{}, false, err
+	state, candidate := c.legacyCleanupProof(start)
+	if err := c.requireLegacyCleanupApproval(ctx, start, state, candidate); err != nil {
+		return migrationAuthorization{}, false, err
 	}
 	if err := c.verifyRepositoryDiff(cleanup.diffOperation()); err != nil {
-		return briefRecord{}, false, err
+		return migrationAuthorization{}, false, err
 	}
 	cleanup.State, cleanup.Message = "merging", ""
-	if err := c.cards.replaceBriefManifest(feature); err != nil {
-		return briefRecord{}, false, err
+	if err := start.save(c.cards); err != nil {
+		return migrationAuthorization{}, false, err
 	}
-	return feature, false, nil
+	return start, false, nil
 }
 
 // applyLegacyCleanup completes the recorded merge or resumes after Git has
 // already advanced. It never rewrites another branch or rolls back its work.
 func (c *ControlPlane) applyLegacyCleanup(
-	ctx context.Context, feature *briefRecord, resuming bool,
+	ctx context.Context, start *migrationAuthorization, resuming bool,
 ) error {
-	migration := *feature.Delivery.Migration
+	migration := *start.binding
 	cleanup := migration.Cleanup
 	commit := cleanup.Candidate.Commit
 	_, _, head, err := currentProjectCommit(ctx, migration.Target.Directory)
@@ -275,7 +275,7 @@ func (c *ControlPlane) applyLegacyCleanup(
 	notice := c.cleanUpMergedCheckout(ctx, cleanup.checkout(c.cards.dir, migration), commit)
 	cleanup.State, cleanup.Commit, cleanup.Message, cleanup.KeptNotice = "merged", commit, "", notice
 	c.mu.Lock()
-	err = c.cards.replaceBriefManifest(*feature)
+	err = start.save(c.cards)
 	c.mu.Unlock()
 	return err
 }
@@ -316,10 +316,10 @@ func (c *ControlPlane) requireCleanCleanupBase(
 
 // settleLegacyMergeError restores review when Git confirms the candidate did
 // not land, or retains the decision for recovery if the write may have landed.
-func (c *ControlPlane) settleLegacyMergeError(ctx context.Context, feature briefRecord, mergeErr error) {
-	migration := feature.Delivery.Migration
+func (c *ControlPlane) settleLegacyMergeError(ctx context.Context, start migrationAuthorization, mergeErr error) {
+	migration := start.binding
 	tip, err := runGitRead(ctx, migration.Repo, "rev-parse", "--verify", migration.Ref)
-	c.updateLegacyCleanup(feature, "merging", func(cleanup *legacyCleanupRecord) {
+	c.updateLegacyCleanup(start, "merging", func(cleanup *legacyCleanupRecord) {
 		if err == nil && strings.TrimSpace(string(tip)) != string(cleanup.Candidate.Commit) {
 			cleanup.State = "verifying_story"
 		}
@@ -328,31 +328,31 @@ func (c *ControlPlane) settleLegacyMergeError(ctx context.Context, feature brief
 }
 
 // admitLegacyCleanupDiscard persists the owner's discard before stopping the worker.
-func (c *ControlPlane) admitLegacyCleanupDiscard(id genhighbay.LegacyCleanupID) (briefRecord, *repositoryWorkTask, error) {
-	feature, err := c.legacyCleanupByID(id)
+func (c *ControlPlane) admitLegacyCleanupDiscard(id genhighbay.LegacyCleanupID) (migrationAuthorization, *repositoryWorkTask, error) {
+	start, err := c.legacyCleanupByID(id)
 	if err != nil {
-		return briefRecord{}, nil, err
+		return migrationAuthorization{}, nil, err
 	}
-	cleanup := feature.Delivery.Migration.Cleanup
-	_, candidate := c.legacyCleanupProof(feature)
+	cleanup := start.binding.Cleanup
+	_, candidate := c.legacyCleanupProof(start)
 	if cleanup.State == "merging" || cleanup.State == "merged" {
-		return briefRecord{}, nil, genhighbay.MakeConflict(errors.New("the cleanup is being applied or has already landed"))
+		return migrationAuthorization{}, nil, genhighbay.MakeConflict(errors.New("the cleanup is being applied or has already landed"))
 	}
 	if candidate != nil && candidate.StoryState == "running" {
-		return briefRecord{}, nil, genhighbay.MakeConflict(errors.New("wait for the migration Story check to finish before discarding its checkout"))
+		return migrationAuthorization{}, nil, genhighbay.MakeConflict(errors.New("wait for the migration Story check to finish before discarding its checkout"))
 	}
 	if cleanup.State != "discarded" && cleanup.State != "discarding" {
 		cleanup.State, cleanup.Message = "discarding", ""
-		if err := c.cards.replaceBriefManifest(feature); err != nil {
-			return briefRecord{}, nil, err
+		if err := start.save(c.cards); err != nil {
+			return migrationAuthorization{}, nil, err
 		}
 	}
-	return feature, c.repositoryTask(string(cleanup.ID)), nil
+	return start, c.repositoryTask(string(cleanup.ID)), nil
 }
 
 // finishLegacyCleanupDiscard stops the worker and removes only its isolated copy.
-func (c *ControlPlane) finishLegacyCleanupDiscard(ctx context.Context, feature *briefRecord) error {
-	migration := *feature.Delivery.Migration
+func (c *ControlPlane) finishLegacyCleanupDiscard(ctx context.Context, start *migrationAuthorization) error {
+	migration := *start.binding
 	cleanup := migration.Cleanup
 	if err := c.team.Service.StopLegacyCleanupWorker(ctx, cleanup.workerHandle()); err != nil {
 		return err
@@ -364,5 +364,5 @@ func (c *ControlPlane) finishLegacyCleanupDiscard(ctx context.Context, feature *
 	cleanup.State, cleanup.Message = "discarded", message
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.cards.replaceBriefManifest(*feature)
+	return start.save(c.cards)
 }

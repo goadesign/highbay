@@ -4,8 +4,8 @@ import { flushSync } from "react-dom";
 import { draftKey } from "./browser-storage";
 import { type BriefDraft, briefSubmission, clearBriefDraft, newBriefDraft, restoreBriefDraft, storeBriefDraft } from "./features/brief/brief-model";
 import { BriefComposer } from "./features/brief/brief-composer";
-import { ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
-import { AgentDiscoveryNotice, LaunchChoicesBox } from "./ui";
+import { ServiceBoundaryReview, ServiceChoiceSection } from "./features/project/adoption-panel";
+import { AgentDiscoveryNotice, Checkbox, LaunchChoicesBox } from "./ui";
 import {
   adoptionBlocksStart, canStartRepositoryBrief, checkoutSetupStep, checkoutStoppedCheck, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
   checkSubject, hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
@@ -13,7 +13,8 @@ import {
 } from "./domain/adoption";
 import { agentIsRunning, installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { ROLE_TITLES } from "./domain/roles";
-import type { SubmittedBrief, TeamSnapshot, WorkspaceAdoption } from "./types";
+import { baselineRepairUnderway } from "./domain/test-repair";
+import type { SubmittedBrief, TeamSnapshot, WorkspaceAdoption, WorkspaceOverview } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { WorkspaceRequest } from "./workspace-route";
@@ -283,7 +284,7 @@ export function createBriefController(host: BriefControllerHost) {
     void host.refresh();
   }
 
-  function renderComposer(disabled: boolean, savingForRepair = false): React.ReactElement {
+  function renderComposer(disabled: boolean, savingForRepair = false, keepImportsAt?: string): React.ReactElement {
     const saving = action !== null;
     const launch = launchPlan();
     const architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : undefined;
@@ -292,6 +293,7 @@ export function createBriefController(host: BriefControllerHost) {
     const blocked = adoptionBlocksStart(adoption);
     const review = !state.draft.attempted && adoption?.next_action === "review_service_imports"
       ? currentServiceImports(adoption) : undefined;
+    const keepReviewedImports = keepImportsAt !== undefined && keepImportsAt === review?.baseline.op_id;
     const strategyRepository = firstRequestStrategyRepository(adoption);
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
     // While an earlier check waits for the owner's confirmation, a request
@@ -332,23 +334,25 @@ export function createBriefController(host: BriefControllerHost) {
         disabled={disabled || (!state.draft.attempted && (launch.unavailableRole !== undefined || blocked))}
         architect={architect}
         savingForRepair={savingForRepair}
-        submitLabel={saveOnly ? "Save request" : selectedStrategy === "migrate_first" ? "Start migration" : "Start designing"}
+        existingRepository={adoption?.repository.commit !== undefined}
+        submitLabel={saveOnly ? "Save request" : selectedStrategy === "migrate_first" ? "Migrate first, then design" : "Start designing"}
         submittingLabel={saveOnly ? "Saving…" : "Starting…"}
         startNotice={startNotice}
         submitHint={submitHint}
-        reviewActions={review === undefined ? undefined : (inactive) => (
+        reviewActions={review === undefined || keepReviewedImports ? undefined : (inactive) => (
           <ServiceBoundaryReview review={review} continuingRequest={false} disabled={inactive}
             outputOpen={host.adoption.isOutputOpen(review.baseline.op_id)}
             onOpenOutput={host.adoption.openOutput} onOpenFiles={host.adoption.openAffectedFiles}
             onChoose={(strategy) => void submitDraft(adoption, { strategy, importCheckOpID: review.baseline.op_id })} />
         )}
         strategySelector={strategyRepository === undefined ? undefined : (
-          <StrategyChoiceSection
-            repository={strategyRepository}
-            value={state.draft.strategy}
-            disabled={disabled || saving || state.draft.attempted}
-            onChange={(strategy) => editDraft({ ...state.draft, strategy })}
-          />
+          <div className="discover-migration-timing">
+            <label><Checkbox checked={selectedStrategy === "migrate_first"}
+              disabled={disabled || saving || state.draft.attempted}
+              onChange={(event) => editDraft({ ...state.draft,
+                strategy: event.currentTarget.checked ? "migrate_first" : "adopt_with_request" })} /> Review migration first</label>
+            {selectedStrategy !== "migrate_first" ? null : <p>Highbay saves your request, then prepares a separate migration for you to review. Feature design waits until the migration is merged and you decide what to do with the legacy files.</p>}
+          </div>
         )}
         serviceSelector={showServiceChoice && adoption !== undefined ? (
           <ServiceChoiceSection
@@ -385,9 +389,16 @@ export function createBriefController(host: BriefControllerHost) {
           state.files = next;
           editDraft({ ...state.draft, fileNames: [...next.map((file) => file.name), ...missingNames] });
         }}
-        onSubmit={() => void submitDraft(adoption)}
+        onSubmit={() => void submitDraft(adoption, keepReviewedImports ? { strategy: "leave_as_is", importCheckOpID: keepImportsAt } : undefined)}
       />
     );
+  }
+
+  // projectComposer preserves editing when migration temporarily holds a draft.
+  function projectComposer(workspace: WorkspaceOverview, disabled: boolean) {
+    const canEditOnly = workspace.migration !== undefined;
+    const repairInProgress = baselineRepairUnderway(workspace.test_repair, workspace.adoption) !== undefined;
+    return (keepImportsAt?: string) => renderComposer(disabled || canEditOnly, repairInProgress, keepImportsAt);
   }
 
   return {
@@ -400,6 +411,7 @@ export function createBriefController(host: BriefControllerHost) {
     startSavedBrief,
     sendBrief,
     renderComposer,
+    projectComposer,
   };
 }
 

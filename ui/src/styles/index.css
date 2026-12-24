@@ -30,5 +30,6 @@
 @import "./live-work.css" layer(layouts);
 @import "./models.css" layer(layouts);
 @import "./adoption.css" layer(layouts);
+@import "./discover.css" layer(layouts);
 @import "./check-output.css" layer(layouts);
 @import "./touch.css" layer(touch);

@@ -132,12 +132,26 @@ func (c *ControlPlane) reviewedAdoption() (savedAdoption, error) {
 	if err != nil {
 		return savedAdoption{}, err
 	}
+	starts, err := c.migrationAuthorizationsFor(briefs.pending)
+	if err != nil {
+		return savedAdoption{}, err
+	}
+	start, err := activeMigration(starts)
+	if err != nil {
+		return savedAdoption{}, err
+	}
+	if start.standalone != nil && c.sameAdoptionTarget(start.binding.Target, saved.BaselineTarget) &&
+		migrationBlocker(saved.ServiceImports) == nil &&
+		(!saved.Rerun || start.importCheck() == saved.Baseline.OpID) {
+		saved.ImportDecision = "migrate_first"
+		return saved, nil
+	}
 	for _, brief := range briefs.pending {
 		d := brief.Delivery
 		if d == nil || d.Strategy == nil {
 			continue
 		}
-		if briefNeedsMigration(brief) && c.rerunMigrationStep(*d, saved) != "" {
+		if briefNeedsMigration(brief) && c.rerunMigrationStep(d.Migration, d.ImportCheck, saved) != "" {
 			saved.ImportDecision = ""
 			return saved, nil
 		}

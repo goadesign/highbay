@@ -1,0 +1,145 @@
+.discover-opening {
+  display: grid;
+  gap: var(--s4);
+  min-inline-size: 0;
+}
+
+.discover-repository {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s3);
+  color: var(--text);
+  padding-block-end: var(--s3);
+  border-block-end: 1px solid var(--border);
+}
+
+.discover-repository > :is(code, span) {
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.discover-choices > h1 {
+  font-size: clamp(22px, 2.2cqi, 26px);
+  line-height: 1.22;
+  text-wrap: pretty;
+}
+
+.discover-finding {
+  max-inline-size: 68ch;
+  margin-block: var(--s3) var(--s5);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.discover-return {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4);
+}
+
+.discover-goals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s3);
+}
+
+.discover-goals > .ui-button {
+  display: grid;
+  align-content: start;
+  gap: var(--s2);
+  min-inline-size: 0;
+  padding: var(--s5);
+  border-radius: var(--r-lg);
+  text-align: start;
+  white-space: normal;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.discover-goals > .ui-button > strong {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s3);
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.discover-goals > .ui-button > strong > .icon {
+  color: var(--accent);
+}
+
+.discover-comparison,
+.discover-comparison > section {
+  display: grid;
+  gap: var(--s2);
+  min-inline-size: 0;
+}
+
+.discover-comparison {
+  gap: var(--s4);
+}
+
+.discover-comparison :is(h3, p, pre) {
+  margin: 0;
+}
+
+.discover-comparison p {
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.discover-comparison pre {
+  padding: var(--s3);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.discover-preview {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: var(--s4);
+  margin-block-start: var(--s3);
+}
+
+.discover-preview dl {
+  display: grid;
+  gap: var(--s3);
+  margin-block: 0 var(--s4);
+}
+
+.discover-preview dt {
+  font-weight: 650;
+}
+
+.discover-preview dd {
+  margin: var(--s1) 0 0;
+}
+
+.discover-migration-timing {
+  margin-block: var(--s3);
+}
+
+.discover-migration-timing label {
+  display: inline-flex;
+  gap: var(--s2);
+  align-items: center;
+  min-block-size: 44px;
+}
+
+.discover-saved-options {
+  margin-block: var(--s2);
+}
+
+@media (max-width: 660px) {
+  .discover-goals { grid-template-columns: minmax(0, 1fr); }
+  .discover-goals > .ui-button { padding: var(--s4); }
+}

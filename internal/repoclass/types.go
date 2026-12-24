@@ -97,6 +97,8 @@ type (
 		HasHead bool
 		// HeadCommit is the full 40-hex commit ID of HEAD when HasHead is true.
 		HeadCommit string
+		// Branch is the checked-out local branch, empty at a detached HEAD.
+		Branch string
 		// Dirty reports working-tree and index changes against HEAD. Before
 		// the first commit it reports staged files, so notes may stay untracked.
 		Dirty bool

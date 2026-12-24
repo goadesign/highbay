@@ -67,15 +67,15 @@ func legacyCleanupMethods() {
 	Method("start_legacy_cleanup", func() {
 		Description("Prepare an isolated cleanup of superseded files from before the verified migration. Repeat to resume the same attempt when its worker stops.")
 		Payload(func() {
-			Attribute("feature_change_id", String, "The feature waiting for this migration's cleanup.", func() { MinLength(1) })
-			Required("feature_change_id")
+			Attribute("migration_change_id", String, "The migration whose legacy files the owner wants to review.", func() { MinLength(1) })
+			Required("migration_change_id")
 		})
 		Result(LegacyCleanup)
-		Error("not_found", ErrorResult, "There is no saved migration for that feature.")
+		Error("not_found", ErrorResult, "The owner has no migration with this identity.")
 		Error("conflict", ErrorResult, "The migration has not reached its starting branch or its cleanup was settled.")
 		Error("unavailable", ErrorResult, "The configured project cannot start the cleanup worker now.")
 		HTTP(func() {
-			POST("/workspace/adoption/migrations/{feature_change_id}/cleanup")
+			POST("/workspace/adoption/migrations/{migration_change_id}/cleanup")
 			Response(StatusAccepted)
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)

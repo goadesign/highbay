@@ -14,7 +14,7 @@ import { WorkspaceDesignTab } from "./workspace-design-tab";
 import type { buildStageWork } from "./features/build/build-model";
 import type { GuideStageWork } from "./workspace-stage-activity";
 import {
-  WorkspaceAdoptionCards, WorkspaceBriefStage, type AdoptionCardsOptions, type WorkspaceBriefStageProps,
+  projectDiscoverEntry, WorkspaceAdoptionCards, WorkspaceBriefStage, type AdoptionCardsOptions, type WorkspaceBriefStageProps,
 } from "./workspace-adoption-cards";
 import { ProjectHome, type ProjectMergeNotice } from "./features/project/project-view";
 import { DependencyUpdate } from "./features/project/adoption-panel";
@@ -36,10 +36,7 @@ import {
   AgentDiscoveryNotice, Button, DesignMarkdown, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
   type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
-import {
-  adoptionLeadsProjectHome, canStartRepositoryBrief, firstRequestStrategyRepository,
-  isUnsupportedRepository, needsServiceChoice, repositoryBlockers, type AdoptionService, type AdoptionStrategy,
-} from "./domain/adoption";
+import type { AdoptionService, AdoptionStrategy } from "./domain/adoption";
 import { isActiveTestRepair } from "./domain/test-repair";
 import { serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
 import { installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
@@ -63,6 +60,7 @@ import {
 
 export interface WorkspaceStageBodyProps {
   draftScope: string;
+  projectName: string;
   reviewOpen: boolean;
   onToggleReview: () => void;
   mergeNotice?: ProjectMergeNotice;
@@ -146,7 +144,7 @@ export interface WorkspaceStageBodyProps {
   onChangeSavedStrategy: (changeID: string, strategy: AdoptionStrategy) => void;
   onStartSavedBrief: WorkspaceBriefStageProps["onStartSavedBrief"];
   onSendBrief: (changeID: string) => void;
-  composer: React.ReactNode;
+  composer: (keepImportsAt?: string) => React.ReactNode;
   hasUnsavedRequest: boolean;
   adoption: AdoptionController;
   serviceTitles: ReadonlyMap<string, string>;
@@ -169,7 +167,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, proposalError, proposalPending,
     questionDraft, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
-    draftScope, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
+    draftScope, projectName, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
     onAgreeProposal, onUpdateProposal, waking, wakeMessage, startingSavedBrief,
     startSavedBriefMessage, savedServiceChoices, savedStrategyChoices,
     onChangeSavedService, onChangeSavedStrategy, onStartSavedBrief,
@@ -186,7 +184,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const workspaceAdoption = workspace.adoption;
   const workspaceMigration = workspace.migration;
   const activeRepair = isActiveTestRepair(workspace.test_repair) ? workspace.test_repair : undefined;
-  const adoptionLeadsHome = adoptionLeadsProjectHome(workspaceAdoption, workspace.test_repair, workspaceMigration !== undefined);
   const renderAdoptionPanel = (options?: AdoptionCardsOptions, showMigration = true) => (
     <WorkspaceAdoptionCards
       workspaceAdoption={workspaceAdoption}
@@ -202,7 +199,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       startingSavedBrief={startingSavedBrief}
       startSavedBriefMessage={startSavedBriefMessage}
       onStartSavedBrief={onStartSavedBrief}
-      onRetryArchitect={onSendBrief}
       onOpenTerminal={agents.openTerminal}
       onNavigate={onNavigate}
       onRefresh={onRefresh}
@@ -264,29 +260,16 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       run: () => onUpdateBuild({ operation: "run_checks_again", payload: { target_id: merge.id } }),
       disabled: buildBusy || missingAgreementTitle,
     }));
-    const homeShowsServiceChoice = !adoptionLeadsHome &&
-      canStartRepositoryBrief(workspaceAdoption) && needsServiceChoice(workspaceAdoption);
-    const heldFeatureBrief = workspaceMigration === undefined
-      ? undefined
-      : workspace.designing.find((item) => item.change_id === workspaceMigration.feature_change_id);
-    const heldHasCurrentService = heldFeatureBrief?.delivery?.service !== undefined &&
-      (workspaceAdoption?.repository.commit === undefined ||
-        heldFeatureBrief.delivery.commit === workspaceAdoption.repository.commit);
-    const showComposer = !isUnsupportedRepository(workspaceAdoption) &&
-      repositoryBlockers(workspaceAdoption).length === 0 && workspaceMigration === undefined;
+    const discover = projectDiscoverEntry({
+      scope: draftScope, projectName, workspace, activeRepair, controller: adoption, disabled, composer, hasUnsavedRequest,
+    });
     return (
       <ProjectHome
         mergeNotice={mergeNotice}
         workspace={workspace}
-        adoptionFirst={adoptionLeadsHome}
-        adoptionPanel={renderAdoptionPanel({
-          hideServiceNotice: homeShowsServiceChoice || heldHasCurrentService,
-          strategyChoiceShown: showComposer && firstRequestStrategyRepository(workspaceAdoption) !== undefined,
-          requestSaved: workspaceMigration !== undefined,
-          hasUnsavedRequest,
-          placement: adoptionLeadsHome ? "above" : "below",
-        })}
-        composer={showComposer ? composer : null}
+        adoptionFirst={discover.adoptionFirst}
+        adoptionPanel={renderAdoptionPanel(discover.options)}
+        composer={discover.entry}
         onNavigate={onNavigate}
         build={workspace.tester_check_recovery === undefined || heading !== undefined ? build : <>
           <WorkspaceTesterCheck check={workspace.tester_check_recovery} adoption={adoption} disabled={disabled} />
