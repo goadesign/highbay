@@ -13,8 +13,110 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/client"
 	genmcpadapter "github.com/goadesign/highbay/gen/mcp_highbay"
+	goahttp "goa.design/goa/v3/http"
 )
+
+// TestFirstProposalRequiresAnOutcomesRevision checks that HTTP and MCP
+// accept an explicit zero for a brief with no saved direction and refuse
+// missing or stale revisions without creating a card.
+func TestFirstProposalRequiresAnOutcomesRevision(t *testing.T) {
+	t.Parallel()
+	const owner = "owner"
+	const words = "Track parcels."
+	guide := asCaller(owner, CallerGuide)
+	cp := newControlPlane(t, Options{})
+	payload := func(id string) *genhighbay.ProposeChangePayload {
+		return &genhighbay.ProposeChangePayload{ChangeID: id, Analysis: refundAnalysis(words)}
+	}
+	withoutRevision := func(t *testing.T, id string) json.RawMessage {
+		t.Helper()
+		var input map[string]json.RawMessage
+		require.NoError(t, json.Unmarshal(proposeArgs(t, payload(id)), &input))
+		delete(input, "outcomes_revision")
+		raw, err := json.Marshal(input)
+		require.NoError(t, err)
+		return raw
+	}
+	missingCard := func(t *testing.T, id string) {
+		t.Helper()
+		_, err := cp.GetChange(guide, &genhighbay.GetChangePayload{ChangeID: id})
+		assertServiceError(t, err, "not_found")
+	}
+	saveDirection := func(t *testing.T, id string) {
+		t.Helper()
+		saveBriefFixture(t, cp, owner, id, words)
+		_, err := cp.RecordBriefOutcomes(guide, &genhighbay.RecordBriefOutcomesPayload{
+			ChangeID: id,
+			Direction: &genhighbay.BriefDesignDirection{
+				SystemScope: "Track in-transit parcels.",
+				Outcomes:    []string{"See when the carrier last scanned a parcel."},
+			},
+		})
+		require.NoError(t, err)
+	}
+
+	t.Run("HTTP", func(t *testing.T) {
+		const id = "http-proposal"
+		saveBriefFixture(t, cp, owner, id, words)
+		srv := httptest.NewServer(NewHTTPHandler(cp, func(*http.Request) (Principal, error) {
+			return Principal{ID: owner, CallerID: "guide", Kind: CallerGuide}, nil
+		}))
+		t.Cleanup(srv.Close)
+		route := srv.URL + "/changes/propose"
+		status, body := postJSON(t, route, "guide-token", string(withoutRevision(t, id)))
+		require.Equal(t, http.StatusBadRequest, status, body)
+		assert.Contains(t, body, "outcomes_revision")
+		missingCard(t, id)
+
+		transport := genhighbayhttp.NewClient("http", strings.TrimPrefix(srv.URL, "http://"),
+			srv.Client(), goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
+		client := &genhighbay.Client{ProposeChangeEndpoint: transport.ProposeChange()}
+		result, err := client.ProposeChange(guide, payload(id))
+		require.NoError(t, err, "the generated HTTP client must send zero")
+		assert.Equal(t, id, result.ChangeID)
+
+		const changed = "http-changed-brief"
+		saveDirection(t, changed)
+		status, body = postJSON(t, route, "guide-token", string(proposeArgs(t, payload(changed))))
+		require.Equal(t, http.StatusConflict, status, body)
+		assert.Contains(t, body, "current outcomes revision from get_brief")
+		missingCard(t, changed)
+	})
+
+	t.Run("MCP", func(t *testing.T) {
+		const id = "mcp-proposal"
+		saveBriefFixture(t, cp, owner, id, words)
+		adapter := genmcpadapter.NewMCPAdapter(genhighbay.NewEndpoints(cp), nil)
+		call := func(args json.RawMessage, wantError string) {
+			t.Helper()
+			res, err := adapter.ToolsCall(guide, &genmcpadapter.ToolsCallPayload{
+				Name: "propose_change", Arguments: args,
+			})
+			require.NoError(t, err)
+			complete, ok := res.Outcome.AsComplete()
+			require.True(t, ok)
+			refused := complete.IsError != nil && *complete.IsError
+			if wantError == "" {
+				require.False(t, refused, "MCP must accept an explicit zero on a brief without direction")
+				return
+			}
+			require.True(t, refused)
+			require.NotEmpty(t, complete.Content)
+			require.NotNil(t, complete.Content[0].Text)
+			assert.Contains(t, *complete.Content[0].Text, wantError)
+		}
+		call(withoutRevision(t, id), "outcomes_revision")
+		missingCard(t, id)
+		call(proposeArgs(t, payload(id)), "")
+
+		const changed = "mcp-changed-brief"
+		saveDirection(t, changed)
+		call(proposeArgs(t, payload(changed)), "current outcomes revision from get_brief")
+		missingCard(t, changed)
+	})
+}
 
 // TestValidateAmbiguityAnswersReportsEveryProblemOnce verifies that
 // confirm_intent's answer check accepts exact option text and otherwise
@@ -296,8 +398,8 @@ func TestChangeCardHTTPErrorsAndMCPToolPreservation(t *testing.T) {
 	}{
 		{"configure_model provider without held settings on fixed host", fixedHostHandler, http.MethodPost, "/cp1/model", "alice-token", map[string]any{"provider": "anthropic", "model_name": "claude-sonnet-4-6"}, http.StatusUnprocessableEntity, false, "provider anthropic needs ANTHROPIC_API_KEY: export it"},
 		{"configure_model provider without held settings on configured host", handler, http.MethodPost, "/cp1/model", "alice-token", map[string]any{"provider": "openai", "model_name": "gpt-5.4-mini"}, http.StatusUnprocessableEntity, false, "provider openai needs OPENAI_API_KEY: export it"},
-		{"propose duplicate change_id", handler, http.MethodPost, "/changes/propose", "alice-token", map[string]any{"change_id": "chg", "analysis": proposalAnalysis}, http.StatusConflict, false, `change_id "chg" already exists`},
-		{"propose blank change_id", handler, http.MethodPost, "/changes/propose", "alice-token", map[string]any{"change_id": "  ", "analysis": proposalAnalysis}, http.StatusUnprocessableEntity, false, "change_id is required"},
+		{"propose duplicate change_id", handler, http.MethodPost, "/changes/propose", "alice-token", map[string]any{"change_id": "chg", "outcomes_revision": 0, "analysis": proposalAnalysis}, http.StatusConflict, false, `change_id "chg" already exists`},
+		{"propose blank change_id", handler, http.MethodPost, "/changes/propose", "alice-token", map[string]any{"change_id": "  ", "outcomes_revision": 0, "analysis": proposalAnalysis}, http.StatusUnprocessableEntity, false, "change_id is required"},
 		{"read a Studio revision without a change_id", handler, http.MethodGet, "/studio/snapshot?request_revision=revision", "alice-token", nil, http.StatusUnprocessableEntity, false, "reading request_revision requires change_id"},
 		{"revise unknown change_id", handler, http.MethodPost, "/changes/revise", "alice-token", map[string]any{"change_id": "missing", "request_revision": strings.Repeat("0", 64), "prompt": "p", "revision_note": "n", "analysis": revisionAnalysis("check_01")}, http.StatusNotFound, false, `unknown change_id "missing"`},
 		{"revise another owner's card", handler, http.MethodPost, "/changes/revise", "bob-token", map[string]any{"change_id": "chg", "request_revision": pending.RequestRevision, "prompt": "p", "revision_note": "n", "analysis": revisionAnalysis("check_01")}, http.StatusForbidden, false, `principal "bob@example.com" is not the owner of change_id "chg"`},

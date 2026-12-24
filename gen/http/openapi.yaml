@@ -5158,6 +5158,7 @@ paths:
                     $ref: '#/definitions/ProposeChangePayload'
                     required:
                         - change_id
+                        - outcomes_revision
                         - analysis
             responses:
                 "200":
@@ -55378,7 +55379,7 @@ definitions:
                 example: Omnis nesciunt vero aut.
             outcomes_revision:
                 type: integer
-                description: Revision of the scope, outcomes and corrections the Architect used in the analysis. Use zero for a brief without reported outcomes. Older callers may omit it for a brief with no accepted corrections.
+                description: Revision of the scope, outcomes and corrections the Architect used in the analysis. Use the saved direction revision from the brief or the result that saved it. Send zero for a brief without saved direction.
                 example: 2853325375914214508
                 format: int64
                 minimum: 0
@@ -55445,6 +55446,7 @@ definitions:
             story_refresh_op_id: Est debitis enim reiciendis quisquam eos.
         required:
             - change_id
+            - outcomes_revision
             - analysis
     ProposedRevision:
         title: ProposedRevision

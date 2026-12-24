@@ -51,6 +51,9 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
    its `change_id` with `get_brief`. A notice from the project channel already
    names a saved change. Call `get_brief` with that ID and read any relevant
    submitted files. Use this same `change_id` for `propose_change`.
+   Send the `outcomes_revision` you used for the analysis. Read it from
+   `get_brief`'s `outcomes.revision` or from the result that saved the
+   direction. Send zero if the brief has no saved direction.
    If the folder holds no project yet, call `init_project` with no arguments
    to initialize the project in place with a module path derived from the
    folder name. Pass `module_path` with `dir: "."` only when the user already

@@ -20,7 +20,9 @@ import (
 // which applies the same structural validation as the MCP and HTTP transports.
 func withProposalAnalysis(t *testing.T, p *genhighbay.ProposeChangePayload, analysisJSON string) *genhighbay.ProposeChangePayload {
 	t.Helper()
-	raw, err := json.Marshal(map[string]any{"change_id": p.ChangeID, "analysis": json.RawMessage(analysisJSON)})
+	raw, err := json.Marshal(map[string]any{
+		"change_id": p.ChangeID, "outcomes_revision": p.OutcomesRevision, "analysis": json.RawMessage(analysisJSON),
+	})
 	require.NoError(t, err)
 	decoded, err := genhighbay.DecodeProposeChangePayload(raw)
 	require.NoError(t, err)

@@ -84,15 +84,22 @@ func prepareAnswerFlow(ctx context.Context, ws *workspace) error {
 	// to check the draft, so while the check runs the reader sees the
 	// Architect's card with its current step, not a request still waiting to
 	// be opened.
-	if _, err := ws.guide.GetBrief()(ctx, &genhighbay.GetBriefPayload{ChangeID: ws.run.changeID}); err != nil {
+	brief, err := invoke[genhighbay.ArchitectBrief](ctx, ws.guide.GetBrief(), &genhighbay.GetBriefPayload{
+		ChangeID: ws.run.changeID,
+	})
+	if err != nil {
 		return err
+	}
+	var outcomesRevision int64
+	if brief.Outcomes != nil {
+		outcomesRevision = brief.Outcomes.Revision
 	}
 	draft, err := ws.prepareReservationQuestions(ctx)
 	if err != nil {
 		return err
 	}
 	_, err = invoke[genhighbay.ChangeCard](ctx, ws.guide.ProposeChange(), &genhighbay.ProposeChangePayload{
-		ChangeID: ws.run.changeID, StoryRefreshOpID: draft.OpID,
+		ChangeID: ws.run.changeID, StoryRefreshOpID: draft.OpID, OutcomesRevision: outcomesRevision,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:            "Explain how reservation holds expire",
 			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
