@@ -2191,7 +2191,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await wait(`(${checkoutDetails})?.hidden && document.activeElement === (${checkout})`, "Closing checkout details moved focus");
 
   await evaluate(tab, `(${browse}).focus(), (${browse}).click()`);
-  const row = `Array.from(document.querySelectorAll('.dp li button')).find(button => button.textContent.trim() === 'rate.txt')`;
+  const row = `document.querySelector('.dp .file-review-rows button[aria-label="Open rate.txt"]')`;
   await wait(`new Set(Array.from(document.querySelectorAll('.dp li button'), (button) => button.getAttribute('aria-label'))).size === 20 &&
     Boolean(${row})`, "The live list did not show all affected paths apart");
   await setViewport(tab, 824, 900);

@@ -10000,7 +10000,8 @@ test("adopted programs share one files pane that pages, opens a file, and return
     const root = createRoot(document.getElementById("root"));
     const button = (name) => [...document.querySelectorAll("button")].find((item) => item.textContent === name);
     const heading = () => document.querySelector(".dp h2")?.textContent;
-    const range = () => document.querySelector(".file-review-pager [role=status]")?.textContent;
+    const pageRange = () => document.querySelector(".file-review-pager [role=status]");
+    const range = () => pageRange()?.textContent;
     const rows = () => [...document.querySelectorAll('[aria-label="Existing command files"] button')];
     await React.act(async () => root.render(React.createElement(ProposalAgreement, agreement)));
     try {
@@ -10029,8 +10030,8 @@ test("adopted programs share one files pane that pages, opens a file, and return
       });
       assert.equal(range(), "File 51 of 51");
       assert.equal(rows().length, 1);
-      assert.ok(document.activeElement === next, "Next keeps focus after the page changes");
       assert.equal(next.getAttribute("aria-disabled"), "true", "the last page has no next page");
+      assert.ok(document.activeElement === pageRange(), "focus moves to the range when Next reaches the last page");
 
       await React.act(async () => rows()[0].click());
       assert.equal(heading(), "file_51.go");
@@ -10058,7 +10059,7 @@ test("adopted programs share one files pane that pages, opens a file, and return
         releaseList();
       });
       assert.equal(range(), "Files 1–50 of 51");
-      assert.ok(document.activeElement === back, "Previous keeps focus after the page changes");
+      assert.ok(document.activeElement === pageRange(), "focus moves to the range when Previous reaches the first page");
 
       failNextList = true;
       await React.act(async () => button("Next files").click());
@@ -13905,7 +13906,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   // WorkspaceAdoptionCards stays quiet when the worker's status is unavailable.
   const { WorkspaceAdoptionCards } = bundleModule("src/workspace-adoption-cards.tsx");
   const adoptionStub = {
-    state: { repair: { pending: null, error: null } },
+    state: { repair: { pending: null, error: null }, diff: { open: false } },
     checkChangeFor: () => undefined,
     checkNotice: () => null,
     candidateDiffProblem: () => undefined,
@@ -13995,7 +13996,10 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   assert.equal(reopenedDiscard(undefined), "", "a completed discard without a leftover stays quiet");
   assert.equal(reopenedDiscard(discardNotice).split(discardNotice).length - 1, 1,
     "a reopened discard reports the leftover once, even without a repository readiness card");
-  for (const reason of [baseRepair.reason, { type: "dependency_floor", value: { modules: [] } }]) {
+  for (const [reason, label] of [
+    [baseRepair.reason, "Open Test repair terminal"],
+    [{ type: "dependency_floor", value: { modules: [] } }, "Open dependency update terminal"],
+  ]) {
     const blockedRepairHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
       testRepair: { ...baseRepair, reason },
       roles: [{ role: "test_repair", handle: "repair-1", state: "needs_you", attention: "permission", terminal_managed: true, availability: "running", has_terminal: true }],
@@ -14008,7 +14012,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       onNavigate: () => {},
       onRefresh: () => {},
     }));
-    assert.match(blockedRepairHtml, /Open Test repair terminal/, `the ${reason.type} card names the worker it opens`);
+    assert.ok(blockedRepairHtml.includes(`>${label}</button>`), `the ${reason.type} card names the worker it opens`);
   }
 
   // team.css constrains .channel-body grid track so long quoted parents ellipsize instead of overflowing.
@@ -22321,8 +22325,9 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
     const next = button("Next files");
     next.focus();
     await React.act(async () => next.click());
-    assert.equal(document.activeElement, next, "paging keeps focus on its control");
     assert.equal(next.getAttribute("aria-disabled"), "true");
+    assert.ok(document.activeElement === document.querySelector(".file-review-pager [role=status]"),
+      "focus moves to the range when Next reaches the last page");
     assert.deepEqual(texts(".file-review-name"), ["g.go"], "only the current page is shown");
     await React.act(async () => button("Previous files").click());
     assert.deepEqual(texts(".file-review-name"), ["c.go"]);
