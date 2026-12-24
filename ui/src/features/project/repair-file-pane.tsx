@@ -30,13 +30,14 @@ interface RepairFilePaneProps {
   disabled: boolean;
   onClose: () => void;
   onReopen: () => void;
+  onRetry: () => void;
   onOpenSource: () => void;
   onBackToComparison: () => void;
   onOpenSavedDiff: (() => void) | undefined;
 }
 
 // RepairFilePane keeps the selected path visible while its comparison loads or needs a new review.
-export function RepairFilePane({ file, source, disabled, onClose, onReopen,
+export function RepairFilePane({ file, source, disabled, onClose, onReopen, onRetry,
   onOpenSource, onBackToComparison, onOpenSavedDiff }: RepairFilePaneProps) {
   const comparison = file.status === "ready" ? file.comparison : undefined;
   const showingSource = source !== undefined;
@@ -61,7 +62,8 @@ export function RepairFilePane({ file, source, disabled, onClose, onReopen,
     <DetailPane place="side" title={displayFilePath(file.selected.path)} returnTo={showingSource ? "file changes" : "repair review"}
       bodyRef={body} back={showingSource ? { onClick: onBackToComparison, ref: backButton } : undefined} onClose={onClose}>
       {source !== undefined ? (
-        <CheckedFileSourceContent read={source} disabled={disabled} onReopen={onReopen} onOpenSavedDiff={onOpenSavedDiff}
+        <CheckedFileSourceContent read={source} disabled={disabled} onReopen={onReopen} onRetry={onRetry}
+          onOpenSavedDiff={onOpenSavedDiff}
           commit={deleted ? comparison?.base_commit : comparison?.candidate_commit}
           versionLabel={deleted ? "Starting version before deletion" : "Checked repair"} />
       ) : (
@@ -98,7 +100,10 @@ export function RepairFilePane({ file, source, disabled, onClose, onReopen,
                 ) : <p>{omissionMessage[comparison.content.value]}</p>}
               </>
             ) : null}
-            {file.status === "unavailable" ? <p role="status">{file.message}</p> : null}
+            {file.status === "unavailable" ? <p className="workspace-error" role="alert">{file.message}</p> : null}
+            {file.status === "unavailable" && file.retryable ? (
+              <Button variant="secondary" disabled={disabled} onClick={onRetry}>Try again</Button>
+            ) : null}
             {onOpenSavedDiff !== undefined && (file.status === "unavailable" || comparison?.content.type === "omitted") ? (
               <Button variant="secondary" disabled={disabled} onClick={onOpenSavedDiff}>Open saved diff</Button>
             ) : null}

@@ -142,6 +142,7 @@ var operationRoles = map[string][]CallerKind{
 	"check_legacy_cleanup":           {CallerLegacyCleanup},
 	"start_test_repair":              {CallerUser},
 	"approve_test_repair":            {CallerUser},
+	"recover_repository_diff":        {CallerUser},
 	"discard_test_repair":            {CallerUser},
 	"get_test_repair_diff":           {CallerUser},
 	"get_test_repair_file":           {CallerUser},
@@ -342,6 +343,7 @@ func applyOperationPolicy(
 	e.CheckLegacyCleanup = wrap("check_legacy_cleanup", e.CheckLegacyCleanup)
 	e.StartTestRepair = wrap("start_test_repair", e.StartTestRepair)
 	e.ApproveTestRepair = wrap("approve_test_repair", e.ApproveTestRepair)
+	e.RecoverRepositoryDiff = wrap("recover_repository_diff", e.RecoverRepositoryDiff)
 	e.DiscardTestRepair = wrap("discard_test_repair", e.DiscardTestRepair)
 	e.GetTestRepairDiff = wrap("get_test_repair_diff", e.GetTestRepairDiff)
 	e.GetTestRepairFile = wrap("get_test_repair_file", e.GetTestRepairFile)

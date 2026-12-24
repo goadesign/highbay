@@ -3,6 +3,7 @@
 // `browser`). It needs only Node's built-in WebSocket and zero npm packages.
 "use strict";
 
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -6655,8 +6656,10 @@ async function runTestRepairScenario(dt, input, facts) {
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
   await checkSavedPatchFiles(tab, input.capture_directory);
+  const firstPatch = await evaluate(tab, `document.querySelector('#workspace-repair-diff .saved-patch')?.textContent`);
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
   await until(tab, `!document.querySelector('#workspace-repair-diff[open]')`);
+  await checkRestoredRepairDiff(tab, input, candidateCommit, firstPatch);
 
   // Capture review card light/dark screenshots across desktop, tablet, and phone.
   await captureBriefScreens(tab, input.capture_directory, "repair-review");
@@ -6745,6 +6748,68 @@ async function runTestRepairScenario(dt, input, facts) {
     responsive,
   };
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// checkRestoredRepairDiff restores the checked patch through the real server.
+// After its reply is interrupted, dismissing and returning to the same repair
+// reads the original patch without asking the server to restore it again.
+async function checkRestoredRepairDiff(tab, input, candidateCommit, firstPatch) {
+  const missing = await fetch(input.origin + "/__test/remove-saved-repair-diff", { method: "POST" });
+  if (!missing.ok) throw new Error("Could not remove the settled fixture patch: " + await missing.text());
+  const saved = await missing.json();
+  if (saved.candidate_commit !== candidateCommit || !firstPatch) throw new Error("The removed patch was not the reviewed candidate");
+  const first = tab.requests.length;
+  const card = `document.querySelector(${JSON.stringify(`[data-checked-review="repair-${saved.repair_id}"]`)})`;
+  const sheet = `document.querySelector('#workspace-repair-diff[open]')`;
+  const action = (root, label) => `Array.from((${root})?.querySelectorAll('button[data-checked-diff-action]') ?? [])
+    .find(button => button.textContent.trim() === ${JSON.stringify(label)} && !button.disabled)`;
+  const wait = async (condition, message) => {
+    if ((await until(tab, condition)).timed_out) throw new Error(message);
+  };
+  const activate = async (control) => {
+    await wait(`Boolean(${control})`, "The checked diff action was not available: " + control);
+    await evaluate(tab, `(${control}).focus()`);
+    await pressEnter(tab);
+  };
+  const closeTo = async (control) => {
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+    await wait(`!(${sheet}) && document.activeElement === (${control})`, "Escape did not return to the same repair action");
+  };
+  const patch = `(${sheet})?.querySelector('.saved-patch')?.textContent === ${JSON.stringify(firstPatch)}`;
+  const read = action(card, "Read saved diff");
+  const view = action(card, "View diff");
+  await reload(tab);
+  await wait(`(${card})?.textContent.includes('Cannot approve')`, "The missing diff did not block approval");
+  await captureBriefScreens(tab, input.capture_directory, "repair-saved-diff-missing");
+  await activate(action(card, "Restore diff"));
+  await wait(`Boolean(${action(sheet, "Read saved diff")})`, "The interrupted restore did not offer to read the saved diff");
+  await captureBriefScreens(tab, input.capture_directory, "repair-saved-diff-unconfirmed");
+  await closeTo(read);
+  await activate(read);
+  await wait(patch, "Reading the restored patch changed the checked comparison");
+  await closeTo(view);
+  await activate(view);
+  await wait(patch, "Reopening did not read the same first page");
+  await captureBriefScreens(tab, input.capture_directory, "repair-saved-diff-reopened");
+  await closeTo(view);
+
+  const requests = tab.requests.slice(first).filter(({ url }) => url);
+  const path = (request) => new URL(request.url).pathname;
+  const restores = requests.filter((request) => request.method === "POST" && path(request) === "/workspace/adoption/review-diff/recover");
+  const reads = requests.filter((request) => request.method === "GET" && path(request).endsWith(`/repairs/${saved.repair_id}/diff`));
+  if (restores.length !== 1 || reads.length !== 2 || reads.some(({ url }) => new URL(url).search !== "")) {
+    throw new Error(`The repair should restore once and read page one twice. Observed ${restores.length} restores and ${reads.length} reads.`);
+  }
+  const { postData } = await tab.dt.send("Network.getRequestPostData", { requestId: restores[0].id }, tab.sessionId);
+  assert.deepEqual(JSON.parse(postData), {
+    review: { type: "repair", value: saved.repair_id }, candidate_commit: candidateCommit, check_op_id: saved.check_op_id,
+  });
+  for (const request of reads) {
+    const { body, base64Encoded } = await tab.dt.send("Network.getResponseBody", { requestId: request.id }, tab.sessionId);
+    const result = JSON.parse(base64Encoded ? Buffer.from(body, "base64").toString("utf8") : body);
+    assert.equal(result.candidate_commit, candidateCommit);
+    assert.equal(result.check_op_id, saved.check_op_id);
+  }
 }
 
 // checkRepairFileFinder opens a duplicate basename from the second page of the

@@ -1,9 +1,10 @@
 // Pure presentation helpers for isolated baseline test repairs in Discover.
 import type {
-  BaselineCheck, CheckedFileSource, GetTestRepairFileRequest, RepairCandidate, RepairCheck, RepairDiffPage, RepairFileChange,
+  BaselineCheck, CheckedFileSource, GetTestRepairFileRequest, RepairCandidate, RepairCheck, RepairFileChange,
   RepairFileComparison, TestRepair, WorkspaceAdoption,
 } from "../types";
 import { checkoutSetupStep, shortCommit, type AdoptionBadgeVariant } from "./adoption";
+import { retryableRead, type Failure, type Outcome } from "../transport";
 
 export interface RepairDiffState {
   open: boolean;
@@ -11,10 +12,8 @@ export interface RepairDiffState {
   subjectID: string | null;
   candidateCommit: string | null;
   checkOpID: string | null;
-  // fileNames says how the loaded pages name files: the checked module's
-  // folder, and whether each "diff --git" line names its file exactly. It is
-  // null before the first page arrives.
-  fileNames: { moduleDirectory: string; headings: RepairDiffPage["file_headings"] } | null;
+  // moduleDirectory gives the checked module's folder once the first page arrives.
+  moduleDirectory: string | null;
   // files are the candidate's saved files the owner can open from the patch.
   files: readonly ReviewedFile[];
   // source is the file open in place of the patch, read at the patch's commit.
@@ -22,8 +21,35 @@ export interface RepairDiffState {
   loading: boolean;
   text: string;
   nextCursor: string | undefined;
-  error: string | null;
+  error: ReviewReadFailure | null;
   staleCandidate: boolean;
+}
+
+// ReviewDiffProblem is the action available when the checked patch cannot be read.
+export interface ReviewDiffProblem {
+  message: string;
+  action: "restore" | "restoring" | "read" | "refresh" | "files";
+}
+
+// ReviewReadFailure gives a reader the server's reason and whether it can
+// repeat the same read without changing the review.
+export interface ReviewReadFailure {
+  message: string;
+  retryable: boolean;
+}
+
+// checkedSourceRead keeps a stale selection distinct from a Git read failure.
+export function checkedSourceRead(result: Outcome<CheckedFileSource>): CheckedFileSourceRead {
+  if (result.ok) return { status: "ready", file: result.result };
+  if (result.status === 404 || result.status === 409) return { status: "stale" };
+  return { status: "unavailable", ...reviewReadFailure(result) };
+}
+
+// reviewReadFailure preserves the reason and lets the owner repeat an I/O
+// failure through the same read-only contract.
+export function reviewReadFailure(result: Failure): ReviewReadFailure {
+  const temporary = result.body !== undefined && "temporary" in result.body && result.body.temporary;
+  return { message: result.message, retryable: retryableRead(result) || result.status === 500 || temporary };
 }
 
 // ReviewedFile is one file a checked candidate saved, by its module-relative
@@ -40,13 +66,13 @@ export type CheckedFileSourceRead =
   | { status: "loading" }
   | { status: "ready"; file: CheckedFileSource }
   | { status: "stale" }
-  | { status: "unavailable"; message: string };
+  | ({ status: "unavailable" } & ReviewReadFailure);
 
 // RepairFileState keeps each response attached to the exact file the owner selected.
 export type RepairFileState = { selected: GetTestRepairFileRequest } & (
   | { status: "loading" | "stale" }
   | { status: "ready"; comparison: RepairFileComparison }
-  | { status: "unavailable"; message: string }
+  | ({ status: "unavailable" } & ReviewReadFailure)
 );
 
 export interface RepairStatusSummary {
@@ -186,10 +212,10 @@ export function requiresDeliberateRepairConfirmation(candidate: RepairCandidate)
 }
 
 // repairConfirmationKey binds the owner's deliberate acknowledgement checkbox
-// to one exact repair attempt and candidate commit so a new candidate resets it.
+// to one exact check, so a recheck of the same commit resets it.
 export function repairConfirmationKey(repair: TestRepair): string | null {
   if (repair.candidate === undefined) return null;
-  return `${repair.repair_id}:${repair.candidate.commit}`;
+  return `${repair.repair_id}:${repair.candidate.commit}:${repair.candidate.candidate_check.op_id}`;
 }
 
 // repairConfirmationLabel explains exactly what the owner is confirming before
@@ -206,8 +232,8 @@ export function repairConfirmationLabel(candidate: RepairCandidate): string {
   return "I reviewed the diff and why the original tests did not pass.";
 }
 
-// repairStatusSummary describes the overall lifecycle state of a TestRepair.
-export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
+// repairStatusSummary describes the repair and uses the review's current approval eligibility.
+export function repairStatusSummary(repair: TestRepair, canApprove: boolean): RepairStatusSummary {
   const dependencyUpdate = repair.reason.type === "dependency_floor";
   const baseShort = shortCommit(repair.base_commit) ?? repair.base_commit;
   const candidateShort = shortCommit(repair.candidate?.commit);
@@ -245,7 +271,7 @@ export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
             : `Running the tests in the fix on isolated commit ${candidateShort ?? "latest"} and saving the full diff.`,
       };
     case "ready_for_approval":
-      if (repair.approval.type === "available") {
+      if (canApprove) {
         return {
           badgeVariant: "success",
           badgeLabel: "Ready to review",

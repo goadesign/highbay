@@ -1229,6 +1229,7 @@ all act for that owner.
 | [`approve_test_repair`](#approve_test_repair) | ✓ |  | | | | | HTTP |
 | [`discard_test_repair`](#discard_test_repair) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_diff`](#get_test_repair_diff) | ✓ |  | | | | | HTTP |
+| [`recover_repository_diff`](#recover_repository_diff) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_file`](#get_test_repair_file) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_file_source`](#get_test_repair_file_source) | ✓ |  | | | | | HTTP |
 | [`list_build_working_copy_files`](#list_build_working_copy_files) | ✓ |  | | | | | HTTP |
@@ -1829,11 +1830,12 @@ as server merge.
 #### `approve_test_repair`
 
 `POST /workspace/adoption/repairs/{repair_id}/approve`, the browser user. Input
-is `repair_id` and the exact reviewed `candidate_commit`. Verifies that the
-candidate passed its own tests, completed the starting commit's unmodified
-original-test proof, has a complete saved diff, changes no file of a separate
-module (a directory with its own `go.mod` at `base_commit`), and that the local
-branch is still clean at `base_commit`. A dependency update also needs a
+is `repair_id`, `candidate_commit`, and `check_op_id` from the opened review.
+An earlier check of the same commit returns `conflict` (`409`). Highbay
+verifies the candidate's passing tests, the starting commit's unmodified
+original-test proof, and the complete saved diff. The candidate must leave
+separate modules alone (each has its own `go.mod` at `base_commit`) and the
+local branch must still be clean at `base_commit`. A dependency update also needs a
 passing evaluation of the committed design. Dependency versions must still
 meet the current minimum. Approval stops the repair worker,
 fast-forwards the original branch (`--ff-only`) to `candidate_commit`, and
@@ -1888,32 +1890,43 @@ opening the project.
 
 `GET /workspace/adoption/repairs/{repair_id}/diff?cursor=...`, the browser user.
 Returns one bounded `RepairDiffPage` (`candidate_commit`, `check_op_id`,
-`module_directory`, `file_headings`, `text`, optional `next_cursor`) of the
-saved diff between `base_commit` and `candidate_commit`. Git names the diff's
-files from the repository root, while the changed-file list and
-[`get_test_repair_file_source`](#get_test_repair_file_source) name them from
-the checked module. `module_directory` is that module's folder exactly as Git
-names it, `.` for the repository root: for a module in `svc`, the diff's
-`svc/internal/a.go` is the listed `internal/a.go`. Highbay saves the diff in
-one format whatever the repository's diff settings, so `file_headings` is
-`exact`: every file, a submodule included, starts with its own
-`diff --git a/<path> b/<path>` line, quoted when the name has bytes outside
-printable ASCII. A diff an earlier build saved returns `unproven`, because the
-repository's settings could have changed those lines. For example, with
-`diff.srcPrefix=a/x/` and `diff.dstPrefix=b/x/`, Git wrote the root `foo.go` as
-`diff --git a/x/foo.go b/x/foo.go`. In an `unproven` diff, each file keeps
-the line Git wrote as its heading and no heading opens a file; the sheet lists
-the candidate's saved files above the diff instead, and each opens at the
-checked commit. `text` is the saved diff as UTF-8 text: each saved byte that
-is not valid UTF-8 reads as U+FFFD.
-`TestRepair.diff_available` becomes true when the complete
-diff is saved, including while tests are still running. Approval still requires
-the applicable checks to finish and satisfy the repair's approval rules.
-Each cursor binds the repair, candidate commit, and check that saved the diff.
-If a retry replaces the diff, reopen it without a cursor. A cursor from the
-earlier check returns `unprocessable` (`422`). Returns `not_found` (`404`)
-when no candidate diff exists or `unavailable` (`503`) if the complete diff is
-not yet recorded.
+`module_directory`, `text`, optional `next_cursor`) of the saved diff between
+`base_commit` and `candidate_commit`. Git names files from the repository root.
+The saved file list and
+[`get_test_repair_file_source`](#get_test_repair_file_source) name files from
+the checked module. For a module in `svc`, `module_directory` is `svc` and the
+diff's `svc/internal/a.go` is the listed `internal/a.go`. At the repository root
+`module_directory` is `.`. Each file starts with a `diff --git` heading, with
+non-ASCII path bytes quoted. In `text`, invalid UTF-8 bytes read as U+FFFD.
+
+`TestRepair.diff_available` becomes true when the file has a valid header and
+the recorded length, even if tests are still running. Highbay verifies the
+full patch when opening its first page and before a new approval. Later pages
+match the saved capture ID and read only their portion. Each cursor binds the
+exact commit, check, and capture. Reopen without a cursor after a new check or
+recovery. An earlier cursor returns `unprocessable` (`422`). A repair with no
+candidate returns `not_found` (`404`). A missing patch or one that fails
+verification returns `unavailable` (`503`). Patches saved without the
+integrity header require an explicit restore from the original checked commits,
+even when the previous build could read them.
+
+#### `recover_repository_diff`
+
+`POST /workspace/adoption/review-diff/recover`, the browser user. Input is
+`review` with `type` of `repair` or `cleanup` and the corresponding attempt ID
+in `value`, plus the exact `candidate_commit` and `check_op_id`. For a settled
+review ready for approval or already merged, Highbay keeps a readable patch.
+If it is missing or incomplete, Highbay compares the recorded base and
+candidate trees, confirms the saved changed files, and replaces the complete
+patch from the same commits. The response is `204 No Content`. Reopen the
+review from its first page. The Go checks, Story verification and Git refs
+are preserved.
+
+A different candidate or check, an unfinished review, or evidence still in
+use returns `conflict` (`409`). If the attempt has no candidate, Highbay returns
+`not_found` (`404`). A mismatched file list or patch larger than 64 MiB returns
+`unprocessable` (`422`). If the server cannot read the commits or write the
+patch, it returns `unavailable` (`503`). Restore access and try again.
 
 #### `get_test_repair_file`
 
@@ -2124,16 +2137,18 @@ request becomes ready to start on the landed commit. Returns
 #### `approve_legacy_cleanup`
 
 `POST /workspace/adoption/cleanups/{cleanup_id}/approve`, the browser user.
-Input is `cleanup_id` and the exact reviewed `candidate_commit`. Verifies that
-only eligible pre-migration files were deleted, none in a separate module with
-its own `go.mod`, both Go module tests and a replay of the accepted migration
-Story passed on `candidate_commit`, and the target branch is still clean at
-`base_commit`, then fast-forwards the branch and unblocks the held feature
-request on `candidate_commit`. Like
+Input is `cleanup_id`, `candidate_commit`, and `check_op_id` from the opened
+review. An earlier check of the same commit returns `conflict` (`409`). Highbay
+verifies the complete saved diff, passing Go module tests, and a passing replay
+of the accepted migration Story on `candidate_commit`. The cleanup may delete
+only eligible pre-migration files outside separate modules, and the local
+branch must still be clean at `base_commit`. Highbay fast-forwards the branch
+and unblocks the held feature request on `candidate_commit`. Like
 [`approve_test_repair`](#approve_test_repair), it removes the cleanup's
 isolated worktree and branch only when that loses nothing, and otherwise keeps
 them and says why in `message`. Returns `LegacyCleanup` (`200 OK`), or
-`not_found` (`404`), `conflict` (`409`), or `unprocessable` (`422`).
+`not_found` (`404`), `conflict` (`409`), `unprocessable` (`422`), or
+`unavailable` (`503`).
 
 #### `discard_legacy_cleanup`
 
@@ -2151,9 +2166,10 @@ project, the saved result is shown with that decision. Returns `LegacyCleanup`
 `GET /workspace/adoption/cleanups/{cleanup_id}/diff?cursor=...`, the browser
 user. Returns one bounded [`RepairDiffPage`](#get_test_repair_diff) of the saved
 diff for the latest cleanup candidate. `LegacyCleanup.diff_available` becomes
-true when the complete diff is saved, including while the Go module or Story
-check is running. Cursors bind the cleanup, candidate commit, and check that
-saved the diff. Reopen without a cursor if a retry replaces the diff.
+true when the file has the recorded header and length, including during
+the Go module or Story check. Reopen without a cursor after a new check or
+[recovery](#recover_repository_diff). The same page and verification rules
+apply as for repair.
 
 #### `get_legacy_cleanup_file_source`
 
@@ -6122,9 +6138,8 @@ line and test declaration from the checked commit when the saved run can
 identify them. **Have Highbay fix tests**
 starts an isolated repair via [`start_test_repair`](#start_test_repair), **View
 diff** reads commit-bound diff pages via
-[`get_test_repair_diff`](#get_test_repair_diff), whose file headings (or, in a
-diff an earlier build saved, its list of saved files) open each listed file in
-the same sheet via
+[`get_test_repair_diff`](#get_test_repair_diff), whose file headings open each
+listed file in the same sheet via
 [`get_test_repair_file_source`](#get_test_repair_file_source), and **Approve and merge fix** /
 **Discard repair** use [`approve_test_repair`](#approve_test_repair) and
 [`discard_test_repair`](#discard_test_repair). When `adoption.next_action` is
@@ -6142,14 +6157,16 @@ request with `strategy: "migrate_first"`, **Clean up legacy code** / **Keep
 legacy code**
 call [`start_legacy_cleanup`](#start_legacy_cleanup) /
 [`skip_legacy_cleanup`](#skip_legacy_cleanup), **View diff** reads
-[`get_legacy_cleanup_diff`](#get_legacy_cleanup_diff), whose file headings (or,
-in a diff an earlier build saved, its list of saved files) open each retired
-file via
+[`get_legacy_cleanup_diff`](#get_legacy_cleanup_diff), whose file headings open
+each retired file via
 [`get_legacy_cleanup_file_source`](#get_legacy_cleanup_file_source), **View Story verification
 report** reads [`get_verification`](#get_verification), and **Approve and apply
 cleanup** / **Discard cleanup** call
 [`approve_legacy_cleanup`](#approve_legacy_cleanup) and
 [`discard_legacy_cleanup`](#discard_legacy_cleanup).
+When a settled repair or cleanup review loses its saved diff, **Restore diff**
+uses [`recover_repository_diff`](#recover_repository_diff) for the review's
+exact commit and check, then opens the first page of the restored patch.
 The workspace keeps the submission key with the draft until it knows the
 brief was saved. After a lost reply it can recover the brief with
 [`recover_brief_submission`](#recover_brief_submission).

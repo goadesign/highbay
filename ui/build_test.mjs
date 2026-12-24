@@ -2369,7 +2369,7 @@ test("Discover views derive manual actions strictly from server brief.action and
         cleanup: { pending: null, error: null },
         confirmedCleanupKey: null,
         evidence: null,
-        diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, checkOpID: null, fileNames: null, files: [], source: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
+        diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, checkOpID: null, moduleDirectory: null, files: [], source: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
         storyReport: { open: false, runID: null, loading: false, run: null, error: null },
       },
       checkChangeFor: () => undefined,
@@ -2475,7 +2475,8 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const { deliveryRowLabel } = bundleModule("src/domain/adoption.ts");
   const { createAdoptionController } = bundleModule("src/workspace-adoption-controller.ts");
   const { AdoptionPanel } = bundleModule("src/features/project/adoption-panel.tsx");
-  const { TestRepairPanel, RepairCheckCard, RepairDiffDialog } = bundleModule("src/features/project/test-repair-panel.tsx");
+  const { TestRepairPanel: RepairPanel, RepairCheckCard, RepairDiffDialog } = bundleModule("src/features/project/test-repair-panel.tsx");
+  const TestRepairPanel = (props) => React.createElement(RepairPanel, { canOpenDiff: props.repair.diff_available, ...props });
   const { RepairFilePane } = bundleModule("src/features/project/repair-file-pane.tsx");
   const { JSDOM } = uiRequire("jsdom");
 
@@ -2615,6 +2616,10 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
+  const repairWithMissingDiff = renderRepair({ ...readyRepair, diff_available: false,
+    approval: { type: "unavailable", value: { reason: "The saved diff is unavailable." } } });
+  assert.match(repairWithMissingDiff, /The saved diff is unavailable\.[\s\S]*>Refresh review<\/button>/);
+  assert.doesNotMatch(repairWithMissingDiff, />Check again<\/button>/);
   // An update can fail the design check before the candidate tests start.
   const checkingRepair = {
     ...readyRepair,
@@ -2765,6 +2770,10 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.match(confirmedHtml, /<button(?![^>]*disabled)[^>]*>Approve and merge fix<\/button>/,
     "Approve must enable once the exact candidate commit confirmation is checked");
 
+  assert.notEqual(repairConfirmationKey(readyRepair), repairConfirmationKey({
+    ...readyRepair,
+    candidate: { ...editedTestsCandidate, candidate_check: { ...editedTestsCandidate.candidate_check, op_id: "4".repeat(32) } },
+  }), "checking the same candidate again invalidates confirmation");
   // Switching to a newer candidate commit invalidates the old confirmation key.
   const movedCandidateHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
     repair: { ...readyRepair, candidate: { ...editedTestsCandidate, commit: candCommitB } },
@@ -3029,11 +3038,12 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   // cursors without concatenating diffs from two different candidates.
   const calls = [];
   let refreshes = 0;
+  let repairConnected = true;
   let currentRepair = checkingRepair;
   const replacementOp = "44444444444444444444444444444444";
   const responses = [
-    { ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, text: "diff page 1\n", next_cursor: "cur-1" } },
-    { ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, text: "diff page 2\n", next_cursor: "cur-2" } },
+    { ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, module_directory: ".", text: "diff page 1\n", next_cursor: "cur-1" } },
+    { ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, module_directory: ".", text: "diff page 2\n", next_cursor: "cur-2" } },
   ];
   const controller = createAdoptionController({
     closeReference: () => {},
@@ -3042,9 +3052,9 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       calls.push({ op, payload });
       return responses.shift();
     },
-    refresh: async () => { refreshes += 1; return true; },
+    refresh: async () => { refreshes += 1; return repairConnected; },
     render: () => {},
-    canAct: () => true,
+    canAct: () => repairConnected,
     announceStatus: () => {},
   });
   controller.openRepairDiff(repairID);
@@ -3069,13 +3079,13 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   };
   controller.reconcileWorkspace(failedAdoption, currentRepair, undefined);
   assert.equal(controller.state.diff.text, "", "same-commit retry clears the earlier check before its next page arrives");
-  resolveOldPage({ ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, text: "late old page\n" } });
+  resolveOldPage({ ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, module_directory: ".", text: "late old page\n" } });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(controller.state.diff.text, "");
   assert.equal(controller.state.diff.staleCandidate, true);
   assert.equal(controller.state.diff.nextCursor, undefined);
 
-  responses.push({ ok: true, result: { candidate_commit: candCommitA, check_op_id: replacementOp, text: "replacement page 1\n" } });
+  responses.push({ ok: true, result: { candidate_commit: candCommitA, check_op_id: replacementOp, module_directory: ".", text: "replacement page 1\n" } });
   controller.reloadRepairDiff();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(calls.at(-1).payload.cursor, undefined);
@@ -3083,12 +3093,179 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.equal(controller.state.diff.staleCandidate, false);
 
   // A single-page response can race even before the workspace learns of a new check.
-  responses.push({ ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, text: "unrelated first page\n" } });
+  responses.push({ ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, module_directory: ".", text: "unrelated first page\n" } });
   controller.reloadRepairDiff();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(controller.state.diff.text, "");
   assert.equal(controller.state.diff.staleCandidate, true);
   assert.equal(refreshes, 1);
+
+  // The same review can fail an initial read or a continuation. Retrying
+  // repeats only that page, and a missing artifact is distinct from a new check.
+  const settleDiff = () => new Promise((resolve) => setImmediate(resolve));
+  const readRefusal = { ok: false, kind: "server", status: 503, message: "Highbay did not answer this diff read." };
+  const missingDiff = {
+    ...readRefusal,
+    message: "The saved diff is incomplete. Restore it for this check.",
+    body: { name: "unavailable" },
+  };
+  const latestPage = (text, next_cursor) => ({ ok: true, result: {
+    candidate_commit: candCommitA, check_op_id: replacementOp, module_directory: ".", text, next_cursor,
+  } });
+  controller.closeRepairDiff();
+  currentRepair = { ...readyRepair, candidate: {
+    ...readyRepair.candidate, candidate_check: { ...readyRepair.candidate.candidate_check, op_id: replacementOp },
+  } };
+  responses.push(readRefusal, latestPage("first page\n", "next"), readRefusal, latestPage("second page\n", "tail"), missingDiff);
+  controller.openRepairDiff(repairID);
+  await settleDiff();
+  assert.equal(controller.state.diff.staleCandidate, false, "a read refusal does not replace the check");
+  assert.equal(controller.state.diff.error?.message, readRefusal.message);
+  controller.retryRepairDiff();
+  await settleDiff();
+  assert.equal(calls.at(-1).payload.cursor, undefined, "retry repeats the initial page");
+  controller.loadMoreRepairDiff();
+  await settleDiff();
+  assert.equal(controller.state.diff.text, "first page\n", "a temporary failure keeps loaded evidence");
+  assert.equal(controller.state.diff.nextCursor, "next");
+  controller.retryRepairDiff();
+  await settleDiff();
+  assert.equal(calls.at(-1).payload.cursor, "next", "retry repeats the refused continuation");
+  assert.equal(controller.state.diff.text, "first page\nsecond page\n");
+  controller.loadMoreRepairDiff();
+  await settleDiff();
+  controller.reconcileWorkspace(failedAdoption, currentRepair, undefined);
+  assert.equal(controller.state.diff.staleCandidate, false, "a removed artifact keeps the candidate identity");
+  assert.equal(controller.state.diff.candidateCommit, candCommitA);
+  assert.deepEqual({ ...controller.candidateDiffProblem("repair", repairID) }, {
+    message: missingDiff.message, action: "restore",
+  }, "a typed read refusal outranks the overview's available flag");
+  assert.equal(controller.state.diff.text, "", "confirmed missing evidence cannot still look complete");
+  assert.equal(controller.state.diff.nextCursor, undefined);
+  const beforeRestore = calls.length;
+  controller.retryRepairDiff();
+  controller.closeRepairDiff();
+  controller.openRepairDiff(repairID);
+  assert.equal(calls.length, beforeRestore, "closing and reopening preserves the typed refusal without reading or restoring again");
+
+  let resolveRestore;
+  responses.push(new Promise((resolve) => { resolveRestore = resolve; }));
+  const restore = controller.restoreCandidateDiff("repair", repairID, candCommitA, replacementOp);
+  assert.equal(controller.candidateDiffProblem("repair", repairID)?.action, "restoring");
+  await controller.restoreCandidateDiff("repair", repairID, candCommitA, replacementOp);
+  assert.equal(calls.length, beforeRestore + 1, "the restore button sends just one write while it is pending");
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), {
+    op: "recover_repository_diff",
+    payload: { review: { type: "repair", value: repairID }, candidate_commit: candCommitA, check_op_id: replacementOp },
+  });
+  resolveRestore({
+    ...readRefusal, body: { name: "unavailable" }, message: "Restore access to the recorded repository and try again.",
+  });
+  await restore;
+  assert.match(controller.candidateDiffProblem("repair", repairID)?.message, /Restore access/);
+  assert.equal(controller.candidateDiffProblem("repair", repairID)?.action, "restore");
+
+  responses.push({ ok: true, result: undefined }, latestPage("restored\n", "restored-next"));
+  await controller.restoreCandidateDiff("repair", repairID, candCommitA, replacementOp);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), {
+    op: "get_test_repair_diff", payload: { repair_id: repairID },
+  }, "a successful restore reads the first page of that same review");
+  assert.equal(controller.state.diff.text, "restored\n");
+  assert.equal(controller.candidateDiffProblem("repair", repairID), undefined);
+
+  responses.push({ ok: false, status: 422, message: "This page belongs to a replaced copy of the diff." });
+  controller.loadMoreRepairDiff();
+  await settleDiff();
+  assert.equal(calls.at(-1).payload.cursor, "restored-next");
+  assert.equal(controller.state.diff.staleCandidate, true);
+  assert.equal(controller.state.diff.text, "", "a different render must not append to the earlier render");
+
+  responses.push({ ...readRefusal, message: "Cannot approve while the diff is unavailable." }, missingDiff);
+  await controller.approveTestRepair(repairID, candCommitA, replacementOp);
+  assert.deepEqual(calls.slice(-2).map(({ op }) => op), ["approve_test_repair", "get_test_repair_diff"],
+    "the read operation identifies the missing diff after an approval refusal");
+  assert.equal(controller.candidateDiffProblem("repair", repairID)?.action, "restore");
+
+  let acceptObsoleteRestore;
+  responses.push(new Promise((resolve) => { acceptObsoleteRestore = resolve; }));
+  const obsolete = controller.restoreCandidateDiff("repair", repairID, candCommitA, replacementOp);
+  const beforeReplacement = calls.length;
+  currentRepair = { ...readyRepair, diff_available: false };
+  controller.reconcileWorkspace(failedAdoption, currentRepair, undefined);
+  acceptObsoleteRestore({ ok: true, result: undefined });
+  await obsolete;
+  await controller.restoreCandidateDiff("repair", repairID, candCommitA, replacementOp);
+  assert.equal(calls.length, beforeReplacement, "neither a late success nor an old button can act on a same-commit replacement check");
+  assert.equal(controller.state.diff.staleCandidate, true);
+  assert.equal(controller.candidateDiffProblem("repair", repairID)?.action, "restore", "the replacement has its own recovery");
+
+  responses.push({ ok: true, result: undefined });
+  const restoredBeforeDisconnect = controller.restoreCandidateDiff("repair", repairID, candCommitA, candOp);
+  repairConnected = false;
+  await restoredBeforeDisconnect;
+  assert.match(controller.state.diff.error?.message, /Reconnect to read the restored diff/);
+  repairConnected = true;
+  currentRepair = { ...currentRepair, diff_available: true };
+  responses.push({ ok: true, result: {
+    candidate_commit: candCommitA, check_op_id: candOp, module_directory: ".", text: "read after reconnect\n",
+  } });
+  controller.retryRepairDiff();
+  await settleDiff();
+  assert.equal(calls.at(-1).op, "get_test_repair_diff", "reconnecting after a successful restore repeats only the read");
+  assert.equal(controller.state.diff.text, "read after reconnect\n");
+
+  // The server published the patch, but the caller never received its reply.
+  // Keep its exact check readable even if the overview has not caught up.
+  currentRepair = { ...currentRepair, diff_available: false };
+  controller.closeRepairDiff();
+  const lostReply = { ok: false, kind: "network", status: 0, message: "The server did not answer." };
+  const beforeLostReply = calls.length;
+  responses.push(lostReply);
+  await controller.restoreCandidateDiff("repair", repairID, candCommitA, candOp);
+  assert.equal(controller.candidateDiffProblem("repair", repairID)?.action, "read");
+  await controller.restoreCandidateDiff("repair", repairID, candCommitA, candOp);
+  controller.closeRepairDiff();
+  controller.openRepairDiff(repairID);
+  assert.equal(controller.candidateDiffProblem("repair", repairID)?.action, "read", "close and reopen keep the unknown result");
+  controller.readRestoredDiff("repair", repairID, candCommitA, replacementOp);
+  assert.equal(calls.length, beforeLostReply + 1, "neither a stale read button nor retrying restore can replay the write");
+  responses.push({ ok: true, result: {
+    candidate_commit: candCommitA, check_op_id: candOp, module_directory: ".", text: "saved before the reply was lost\n",
+  } });
+  controller.readRestoredDiff("repair", repairID, candCommitA, candOp);
+  await settleDiff();
+  assert.deepEqual(calls.slice(beforeLostReply).map(({ op }) => op), ["recover_repository_diff", "get_test_repair_diff"]);
+  assert.equal(calls.at(-1).payload.cursor, undefined);
+  assert.equal(controller.state.diff.text, "saved before the reply was lost\n");
+  assert.equal(controller.candidateDiffProblem("repair", repairID), undefined, "a lagging overview cannot bring back Restore");
+  assert.equal(controller.canOpenCandidateDiff("repair", repairID), true, "the verified diff stays reachable");
+  controller.closeRepairDiff();
+  responses.push({ ok: true, result: {
+    candidate_commit: candCommitA, check_op_id: candOp, module_directory: ".", text: "reopened on the same check\n",
+  } });
+  controller.openRepairDiff(repairID);
+  await settleDiff();
+  assert.equal(controller.state.diff.text, "reopened on the same check\n");
+
+  // The patch can disappear again before any overview reports it available.
+  controller.closeRepairDiff();
+  responses.push(missingDiff);
+  controller.openRepairDiff(repairID);
+  await settleDiff();
+  assert.equal(controller.canOpenCandidateDiff("repair", repairID), false);
+  assert.equal(controller.candidateDiffProblem("repair", repairID)?.action, "restore");
+  assert.equal(currentRepair.diff_available, false);
+  responses.push(lostReply, lostReply, missingDiff);
+  await controller.restoreCandidateDiff("repair", repairID, candCommitA, candOp);
+  controller.readRestoredDiff("repair", repairID, candCommitA, candOp);
+  await settleDiff();
+  assert.equal(controller.state.diff.error?.message, lostReply.message);
+  assert.equal(controller.candidateDiffProblem("repair", repairID)?.action, "read",
+    "a read connection failure cannot turn the unknown write into a missing diff");
+  controller.retryRepairDiff();
+  await settleDiff();
+  assert.equal(controller.candidateDiffProblem("repair", repairID)?.action, "restore",
+    "a fresh typed missing result permits an explicit restore");
 
   // RepairDiffDialog hides Load more diff and offers Reload current diff when stale.
   const staleDiffHtml = renderToStaticMarkup(React.createElement(RepairDiffDialog, {
@@ -3098,7 +3275,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       subjectID: repairID,
       candidateCommit: candCommitA,
       checkOpID: candOp,
-      fileNames: { moduleDirectory: ".", headings: "exact" },
+      moduleDirectory: ".",
       files: [],
       source: null,
       loading: false,
@@ -3125,7 +3302,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const diffDialog = (kind, text, nextCursor) => renderToStaticMarkup(React.createElement(RepairDiffDialog, {
     diff: {
       open: true, kind, subjectID: repairID, candidateCommit: candCommitA, checkOpID: candOp,
-      fileNames: { moduleDirectory: ".", headings: "exact" },
+      moduleDirectory: ".",
       files: [], source: null, loading: false, text, nextCursor, error: null, staleCandidate: false,
     },
     canReload: false, disabled: false, onClose: () => {}, onLoadMore: () => {}, onReload: () => {},
@@ -3225,7 +3402,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const settle = () => new Promise((resolve) => setImmediate(resolve));
   sheet.openRepairDiff(repairID);
   sheetReads.shift().resolve({ ok: true, result: {
-    candidate_commit: candCommitA, check_op_id: candOp, module_directory: "svc", file_headings: "exact", text: nestedPatch,
+    candidate_commit: candCommitA, check_op_id: candOp, module_directory: "svc", text: nestedPatch,
     next_cursor: "cur-2",
   } });
   await settle();
@@ -3239,43 +3416,11 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   ], "only the module's folder comes off, once, and only saved files open");
   assert.equal(sheet.state.diff.text, nestedPatch, "the saved diff keeps Git's repository paths");
   assert.deepEqual(headings(renderToStaticMarkup(React.createElement(RepairDiffDialog, {
-    diff: { ...sheet.state.diff, fileNames: { moduleDirectory: ".", headings: "exact" } }, canReload: true, disabled: false,
+    diff: { ...sheet.state.diff, moduleDirectory: "." }, canReload: true, disabled: false,
     onClose: () => {}, onLoadMore: () => {}, onReload: () => {}, onOpenFile: () => {}, onCloseFile: () => {},
   }))).slice(0, 2), [["svc/svc/a.go", null], ["svc/a.go", "svc/a.go"]], "a root module keeps the repository path");
   // A diff an earlier build saved proves no file names, so each file keeps
   // the line Git wrote as its heading, with all of its lines, and opens nothing.
-  const earlierReads = [];
-  const earlierSheet = createAdoptionController({
-    closeReference: () => {},
-    getCheckedReviews: () => ({ repair: nestedRepair, cleanup: undefined }),
-    request: (op, payload) => new Promise((resolve) => earlierReads.push({ op, payload, resolve })),
-    refresh: async () => true,
-    render: () => {},
-    canAct: () => true,
-    announceStatus: () => {},
-  });
-  earlierSheet.openRepairDiff(repairID);
-  earlierReads.shift().resolve({ ok: true, result: {
-    candidate_commit: candCommitA, check_op_id: candOp, module_directory: "svc", file_headings: "unproven", text: nestedPatch,
-  } });
-  await settle();
-  const earlierMarkup = renderToStaticMarkup(React.createElement(RepairDiffDialog, {
-    diff: earlierSheet.state.diff, canReload: true, disabled: false, onClose: () => {}, onLoadMore: () => {},
-    onReload: () => {}, onOpenFile: () => {}, onCloseFile: () => {},
-  }));
-  const gitHeadings = nestedPatch.split("\n").filter((line) => line.startsWith("diff --git "));
-  assert.deepEqual(headings(earlierMarkup), gitHeadings.map((line) => [line, null]));
-  assert.equal(JSDOM.fragment(earlierMarkup).querySelectorAll(".saved-patch-file pre code").length, gitHeadings.length);
-  // Above that diff the sheet lists the candidate's saved files, taken from
-  // the review rather than the headings; an exact diff lists none.
-  const listedFiles = (html) => Array.from(JSDOM.fragment(html).querySelectorAll(".repair-file-group"), (group) => [
-    group.querySelector("h3")?.textContent,
-    Array.from(group.querySelectorAll(".repair-file-row button"), (button) => button.getAttribute("aria-label")).sort(),
-  ]);
-  assert.deepEqual(listedFiles(earlierMarkup), [["Changed files (4)",
-    nestedRepair.candidate.changed_files.map((file) => `Open ${file.path}`).sort()]]);
-  assert.deepEqual(listedFiles(sheetMarkup()), [], "an exact diff opens files from its headings only");
-
   // The file opens in the same sheet at the patch's commit, with Back in place
   // of the patch's own actions; the patch stays loaded behind it.
   const nestedOpen = sheet.openDiffFile("svc/a.go");
@@ -3372,7 +3517,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   // A read the server refuses because the candidate moved makes the sheet stale.
   sheet.reloadRepairDiff();
   sheetReads.shift().resolve({ ok: true, result: {
-    candidate_commit: candCommitA, check_op_id: replacementOp, module_directory: "svc", file_headings: "exact", text: nestedPatch,
+    candidate_commit: candCommitA, check_op_id: replacementOp, module_directory: "svc", text: nestedPatch,
   } });
   await settle();
   assert.equal(sheet.state.diff.staleCandidate, false);
@@ -3455,6 +3600,28 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.doesNotMatch(staleFileMarkup, /Open saved diff|return new|many lines away/);
   await files.reopenCheckedReview();
   assert.equal(files.state.evidence, null);
+
+  const firstFileFailure = files.openRepairFile(selectedFile);
+  repairFileReads[5].resolve(readRefusal);
+  await firstFileFailure;
+  assert.match(paneMarkup(files.state.evidence.file), /Try again/);
+  files.retryCheckedFile();
+  assert.equal(repairFileReads[6].op, "get_test_repair_file");
+  assert.deepEqual(repairFileReads[6].payload, selectedFile);
+  repairFileReads[6].resolve({ ok: true, result: comparison });
+  await settleDiff();
+  const firstSourceFailure = files.openRepairSource();
+  repairFileReads[7].resolve(readRefusal);
+  await firstSourceFailure;
+  files.retryCheckedFile();
+  assert.equal(repairFileReads[8].op, "get_test_repair_file_source");
+  assert.deepEqual(repairFileReads[8].payload, selectedFile);
+  files.showRepairComparison();
+  repairFileReads[8].resolve({ ok: true, result: {
+    commit: candCommitA, path: selectedFile.path, content: { type: "text", value: entireFile },
+  } });
+  await settleDiff();
+  assert.equal(files.state.evidence.source, undefined, "returning to the comparison ignores a late retry");
 
   // Discover links to the Test repair terminal only when the worker needs attention.
   assert.equal(unconfirmedHtml.includes("Open Test repair terminal"), false,
@@ -3554,8 +3721,11 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const { BriefComposer } = bundleModule("src/features/brief/brief-composer.tsx");
   const { StrategyChoiceSection } = bundleModule("src/features/project/adoption-panel.tsx");
   const {
-    RepositoryMigrationPanel, CleanupStoryReportDialog,
+    RepositoryMigrationPanel: MigrationPanel, CleanupStoryReportDialog,
   } = bundleModule("src/features/project/migration-panel.tsx");
+  const RepositoryMigrationPanel = (props) => React.createElement(MigrationPanel, {
+    canOpenDiff: props.migration.cleanup?.diff_available === true && props.diffProblem === undefined, ...props,
+  });
   const { WorkspaceAdoptionCards, WorkspaceBriefStage } = bundleModule("src/workspace-adoption-cards.tsx");
   const { WorkspaceStageBody } = bundleModule("src/workspace-stage-body.tsx");
 
@@ -3698,8 +3868,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
 
   // Ready cleanup with retired tests and workflows puts View diff before evidence,
   // lists both sensitive groups, links to the Story report, and gates Approve on exact commit confirmation.
-  const renderCleanupReview = (migration) => renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+  const renderCleanupReview = (migration, diffProblem) => renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
     migration,
+    diffProblem,
     disabled: false,
     pending: null,
     error: null,
@@ -3716,6 +3887,46 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onRefresh: () => {},
   }));
   const unconfirmedCleanupHtml = renderCleanupReview(cleanupMigration);
+  const cleanupWithMissingDiff = renderCleanupReview({ ...cleanupMigration, cleanup: { ...readyCleanup,
+    diff_available: false, approval: { type: "unavailable", value: { reason: "The saved diff is unavailable." } },
+  } });
+  assert.match(cleanupWithMissingDiff, /The saved diff is unavailable\.[\s\S]*>Refresh review<\/button>/);
+  assert.doesNotMatch(cleanupWithMissingDiff, />Check again<\/button>/);
+  const recoveryCalls = [];
+  let savedCleanup = { ...readyCleanup, state: "merged", worker_action: "none", diff_available: false };
+  const cleanupRecovery = createAdoptionController({
+    getCheckedReviews: () => ({ repair: undefined, cleanup: savedCleanup }),
+    request: async (op, payload) => {
+      recoveryCalls.push({ op, payload });
+      if (op === "recover_repository_diff") {
+        savedCleanup = { ...savedCleanup, diff_available: true };
+        return { ok: true, result: undefined };
+      }
+      return { ok: true, result: {
+        candidate_commit: cleanupCommitA, check_op_id: modOp, module_directory: ".", text: "restored deletion\n",
+      } };
+    },
+    refresh: async () => true,
+    render: () => {},
+    canAct: () => true,
+    announceStatus: () => {},
+  });
+  const retainedDiffProblem = cleanupRecovery.candidateDiffProblem("cleanup", cleanupID);
+  const retainedDiffHtml = renderCleanupReview({
+    ...cleanupMigration, state: "checkout_changed", cleanup: savedCleanup,
+  }, retainedDiffProblem);
+  assert.match(retainedDiffHtml, /The saved diff for this check is unavailable\.[\s\S]*>Restore diff<\/button>/);
+  assert.doesNotMatch(retainedDiffHtml, />View diff<\/button>/);
+  const corruptDiffHtml = renderCleanupReview(cleanupMigration, retainedDiffProblem);
+  assert.match(corruptDiffHtml, /Cannot approve/);
+  assert.doesNotMatch(corruptDiffHtml, /Ready to review|Approve and apply cleanup/);
+  await cleanupRecovery.restoreCandidateDiff("cleanup", cleanupID, cleanupCommitA, modOp);
+  assert.deepEqual(JSON.parse(JSON.stringify(recoveryCalls)), [
+    { op: "recover_repository_diff",
+      payload: { review: { type: "cleanup", value: cleanupID }, candidate_commit: cleanupCommitA, check_op_id: modOp } },
+    { op: "get_legacy_cleanup_diff", payload: { cleanup_id: cleanupID } },
+  ], "a retained cleanup still restores and reads without a worker");
+  assert.equal(cleanupRecovery.state.diff.text, "restored deletion\n");
   const runningCleanup = {
     ...readyCleanup, state: "checking", approval: { type: "unavailable", value: { reason: "Checks in progress" } },
     candidate: { ...sensitiveCandidate, module_check: { ...sensitiveCandidate.module_check, state: "running" } },
@@ -3778,6 +3989,18 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     content: { type: "text", value: "package main\n" } } });
   await readingRetired;
   assert.equal(retired.state.evidence.source.status, "stale", "late source from an earlier cleanup stays hidden");
+  const cleanupRefusal = { ok: false, status: 503, kind: "server", message: "The saved version is unavailable." };
+  const retryRetired = retired.openCleanupSource(deletion, migrationCommit);
+  retiredReads[1].resolve(cleanupRefusal);
+  await retryRetired;
+  assert.equal(retired.state.evidence.source.retryable, true, "a temporary read failure offers recovery without reopening the review");
+  retired.retryCheckedFile();
+  assert.equal(retiredReads[2].op, "get_legacy_cleanup_file_source");
+  assert.deepEqual(retiredReads[2].payload, deletion);
+  retiredReads[2].resolve({ ok: true, result: { commit: migrationCommit, path: deletion.path,
+    content: { type: "text", value: "package main\n" } } });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(retired.state.evidence.source.file.commit, migrationCommit);
   assertAppearsBefore(
     unconfirmedCleanupHtml,
     "View diff",
@@ -3811,6 +4034,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   }));
   assert.match(confirmedCleanupHtml, /<button(?![^>]*disabled)[^>]*>Approve and apply cleanup<\/button>/);
 
+  assert.notEqual(cleanupConfirmationKey(readyCleanup), cleanupConfirmationKey({
+    ...readyCleanup,
+    candidate: { ...sensitiveCandidate, module_check: { ...sensitiveCandidate.module_check, op_id: "4".repeat(32) } },
+  }), "checking the same cleanup commit again invalidates confirmation");
   // Moving candidate commit resets confirmation; pure code deletions need no checkbox.
   const movedCleanupHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
     migration: {
@@ -4056,6 +4283,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     messages: [],
     adoption: createAdoptionController({
       closeReference: () => {},
+      getCheckedReviews: () => ({ repair: undefined, cleanup: readyMigration.cleanup }),
       request: async () => ({ ok: true, result: {} }),
       refresh: async () => true,
       render: () => {},
@@ -5472,8 +5700,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   // Controller routes cleanup diff and Story verification report through the generated operations.
   const ctrlCalls = [];
   const ctrlResponses = [
-    { ok: true, result: { candidate_commit: cleanupCommitA, check_op_id: modOp, text: "diff --git a/cmd/legacy/main.go b/cmd/legacy/main.go\n", next_cursor: "cur-1" } },
+    { ok: true, result: { candidate_commit: cleanupCommitA, check_op_id: modOp, module_directory: ".", text: "diff --git a/cmd/legacy/main.go b/cmd/legacy/main.go\n", next_cursor: "cur-1" } },
     { ok: false, status: 404, kind: "server", message: "this cleanup no longer exists" },
+    cleanupRefusal,
     {
       ok: true,
       result: {
@@ -5541,7 +5770,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   });
   cleanupSheet.openCleanupDiff(cleanupID);
   cleanupReads.shift().resolve({ ok: true, result: {
-    candidate_commit: cleanupCommitA, check_op_id: modOp, module_directory: ".", file_headings: "exact",
+    candidate_commit: cleanupCommitA, check_op_id: modOp, module_directory: ".",
     text: "diff --git a/cmd/legacy/main.go b/cmd/legacy/main.go\ndeleted file mode 100644\n@@ -1 +0,0 @@\n-package main\n",
   } });
   await new Promise((resolve) => setImmediate(resolve));
@@ -5550,22 +5779,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onReload: () => {}, onOpenFile: () => {}, onCloseFile: () => {},
   }));
   assert.equal(JSDOM.fragment(cleanupMarkup()).querySelector("button[data-patch-file]")?.dataset.patchFile, "cmd/legacy/main.go");
-  // A cleanup diff an earlier build saved lists the files to delete instead.
-  const cleanupGroups = (html) => Array.from(JSDOM.fragment(html).querySelectorAll(".repair-file-group"), (group) => [
-    group.querySelector("h3")?.textContent,
-    Array.from(group.querySelectorAll(".repair-file-row button"), (button) => button.getAttribute("aria-label")),
-    Array.from(group.querySelectorAll("button:not(.repair-file-row button)"), (button) => button.textContent),
-  ]);
-  assert.deepEqual(cleanupGroups(cleanupMarkup()), []);
-  const earlierCleanup = renderToStaticMarkup(React.createElement(RepairDiffDialog, {
-    diff: { ...cleanupSheet.state.diff, fileNames: { moduleDirectory: ".", headings: "unproven" } }, canReload: true,
-    disabled: false, onClose: () => {}, onLoadMore: () => {}, onReload: () => {}, onOpenFile: () => {}, onCloseFile: () => {},
-  }));
-  const retiredFiles = readyCleanup.candidate.retired_files;
-  assert.deepEqual(cleanupGroups(earlierCleanup), [[`Files to delete (${retiredFiles.length})`,
-    retiredFiles.map((file) => `Open ${file}`), []]]);
-  assert.ok(JSDOM.fragment(earlierCleanup).querySelector("button[data-patch-file]") === null,
-    "the earlier cleanup uses the authoritative file list");
   const cleanupOpen = cleanupSheet.openDiffFile("cmd/legacy/main.go");
   assert.equal(cleanupReads[0].op, "get_legacy_cleanup_file_source");
   assert.deepEqual({ ...cleanupReads[0].payload },
@@ -5580,12 +5793,28 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   await ctrl.openCleanupStoryReport(storyRunID);
   assert.equal(ctrlCalls[2].op, "get_verification");
   assert.equal(ctrlCalls[2].payload.run_id, storyRunID);
+  assert.match(renderToStaticMarkup(React.createElement(CleanupStoryReportDialog, {
+    report: ctrl.state.storyReport, disabled: false, onClose: () => {}, onRetry: () => {},
+  })), /The saved version is unavailable\.[\s\S]*Try again/);
+  ctrl.retryCleanupStoryReport();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(ctrlCalls[3], ctrlCalls[2], "Story retry repeats the exact saved run read");
   const reportHtml = renderToStaticMarkup(React.createElement(CleanupStoryReportDialog, {
     report: ctrl.state.storyReport,
     onClose: () => {},
   }));
   assert.ok(reportHtml.includes("All Story scenarios passed"));
   assert.ok(reportHtml.includes("create-order"));
+  ctrlResponses.push(cleanupRefusal);
+  await ctrl.openCleanupStoryReport(storyRunID);
+  let finishReport;
+  ctrlResponses.push(new Promise((resolve) => { finishReport = resolve; }));
+  ctrl.retryCleanupStoryReport();
+  ctrl.reconcileWorkspace(undefined, undefined, { ...readyCleanup, candidate: { ...readyCleanup.candidate, story_run_id: "new-run" } });
+  finishReport({ ok: true, result: { run_id: storyRunID } });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(ctrl.state.storyReport.run, null, "replaced cleanup ignores a late Story reply");
+  assert.equal(ctrl.state.storyReport.error.retryable, false);
 
   // CleanupStoryReportDialog aligns with Validate outcome semantics: only failed is destructive;
   // not_run ("Did not run") and harness_error ("Could not run") render neutral outline badges.
@@ -11362,7 +11591,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
         repair: { pending: null, error: null }, confirmedRepairKey: null,
         cleanup: { pending: null, error: null }, confirmedCleanupKey: null,
         evidence: null,
-        diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, checkOpID: null, fileNames: null, files: [], source: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
+        diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, checkOpID: null, moduleDirectory: null, files: [], source: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
         storyReport: { open: false, runID: null, loading: false, run: null, error: null },
       },
       checkChangeFor: () => undefined,
@@ -13645,6 +13874,8 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     state: { repair: { pending: null, error: null } },
     checkChangeFor: () => undefined,
     checkNotice: () => null,
+    candidateDiffProblem: () => undefined,
+    canOpenCandidateDiff: () => false,
     runBaseline: async () => {},
     startTestRepair: async () => {},
     stopTestRepair: async () => {},
@@ -20249,7 +20480,7 @@ test("person-facing copy removes internal plumbing words", () => {
     state: "verifying_story",
     base_commit: "1111111111111111111111111111111111111111",
     candidate: { commit: "2222222222222222222222222222222222222222" },
-  }, "main");
+  }, "main", false);
   assert.ok(!verifying.detail.includes("evaluation suite"), verifying.detail);
   assert.ok(verifying.detail.includes("test suite"), verifying.detail);
   const passed = cleanupStoryCheckSummary({ story_state: "passed" });
@@ -20476,9 +20707,8 @@ test("a saved patch's Raw view shows the loaded text exactly, and Files keeps ea
     const root = createRoot(dom.window.document.getElementById("root"));
     // A page that ends inside a line: Files waits for the rest, Raw shows it.
     const text = "diff --git a/go.mod b/go.mod\nindex 1111111..2222222 100644\n--- a/go.mod\n+++ b/go.mod\n@@ -1 +1 @@\n-go 1.24\n+go 1.2";
-    const allExact = { moduleDirectory: ".", headings: "exact" };
     ReactDOM.flushSync(() => root.render(React.createElement(patchModule.exports.SavedPatch, {
-      title: "Changes in the fix", text, complete: false, fileNames: allExact, files: new Set(), onOpenFile: () => {},
+      title: "Changes in the fix", text, complete: false, moduleDirectory: ".", files: new Set(), onOpenFile: () => {},
     })));
     const document = dom.window.document;
     const section = document.querySelector(".saved-patch-file");
@@ -20507,7 +20737,7 @@ test("a saved patch's Raw view shows the loaded text exactly, and Files keeps ea
     ].join("\n");
     ReactDOM.flushSync(() => root.render(React.createElement(patchModule.exports.SavedPatch, {
       key: "distinct-paths", title: "Changes in the fix", text: distinctPaths, complete: true,
-      fileNames: allExact, files: new Set(), onOpenFile: () => {},
+      moduleDirectory: ".", files: new Set(), onOpenFile: () => {},
     })));
     const headings = Array.from(document.querySelectorAll(".saved-patch-path"), (heading) => heading.textContent);
     assert.deepEqual(headings, [
@@ -20525,28 +20755,21 @@ test("a saved patch's Raw view shows the loaded text exactly, and Files keeps ea
     const { cases } = JSON.parse(fs.readFileSync(path.join(dirname, "testing/saved_patch_headings.json"), "utf8"));
     const fixed = cases.map(({ heading }) => `${heading}\n@@ -1 +1 @@\n-before\n+after\n`).join("");
     const opened = [];
-    const showFixed = (key, fileNames, files) => ReactDOM.flushSync(() => root.render(React.createElement(
+    const showFixed = (key, moduleDirectory, files) => ReactDOM.flushSync(() => root.render(React.createElement(
       patchModule.exports.SavedPatch, {
-        key, title: "Changes in the fix", text: fixed, complete: true, fileNames, files: new Set(files),
+        key, title: "Changes in the fix", text: fixed, complete: true, moduleDirectory, files: new Set(files),
         onOpenFile: (file) => opened.push(file),
       })));
     const links = () => Array.from(document.querySelectorAll(".saved-patch-file"),
       (section) => section.querySelector("button[data-patch-file]")?.dataset.patchFile ?? null);
     const savedPaths = cases.map(({ path: file }) => file);
-    showFixed("fixed", allExact, savedPaths);
+    showFixed("fixed", ".", savedPaths);
     assert.deepEqual(links(), savedPaths);
-    showFixed("module", { moduleDirectory: String.raw`svc\v2`, headings: "exact" }, ["foo.go"]);
+    showFixed("module", String.raw`svc\v2`, ["foo.go"]);
     assert.deepEqual(links(), savedPaths.map((file) => file === String.raw`svc\v2/foo.go` ? "foo.go" : null),
       "a module folder with a backslash comes off its own files only");
     ReactDOM.flushSync(() => document.querySelector("button[data-patch-file]").click());
     assert.deepEqual(opened, ["foo.go"]);
-    // The same bytes from an earlier build prove nothing: with configured
-    // prefixes a/x/ and b/x/, "a/x/foo.go b/x/foo.go" named foo.go.
-    showFixed("earlier", { moduleDirectory: ".", headings: "unproven" }, savedPaths);
-    assert.deepEqual(links(), savedPaths.map(() => null));
-    assert.deepEqual(Array.from(document.querySelectorAll(".saved-patch-path"), (heading) => heading.textContent),
-      cases.map(({ heading }) => heading), "each file keeps the line Git wrote");
-    assert.equal(document.querySelectorAll(".saved-patch-file pre code").length, cases.length);
     ReactDOM.flushSync(() => root.unmount());
   } finally {
     Object.assign(globalThis, previous);

@@ -1,6 +1,8 @@
 package controlplane
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -260,7 +262,6 @@ func TestGetTestRepairFileReadsSavedLeaves(t *testing.T) {
 	assert.Equal(t, candidate, diff.CandidateCommit)
 	assert.Equal(t, repair.Candidate.CandidateCheck.OpID, diff.CheckOpID)
 	assert.Equal(t, "backend", diff.ModuleDirectory, "the owner's view strips this folder from the diff's repository paths")
-	assert.Equal(t, "exact", diff.FileHeadings)
 	assert.NotEmpty(t, diff.Text)
 	// The page names a saved module folder exactly as Git does.
 	repair.Prefix = `back\end`
@@ -308,7 +309,7 @@ func TestRepositoryDiffRefusesCursorFromReplacedCheck(t *testing.T) {
 	firstOp, secondOp := newOperationID(), newOperationID()
 	for op, line := range map[string]string{firstOp: "-before\n", secondOp: "+after\n"} {
 		evidence := filepath.Join(cp.checkWorkDir, op)
-		writeTree(t, evidence, map[string]string{repositoryDiffFile: strings.Repeat(line, maxCheckMessageBytes)})
+		writeTree(t, evidence, map[string]string{repositoryDiffFile: repositoryDiffFixture(strings.Repeat(line, maxCheckMessageBytes))})
 	}
 	commit := genhighbay.RepositoryCommit(strings.Repeat("a", 40))
 	key := newOperationID() + "-" + string(commit)
@@ -336,32 +337,8 @@ func TestRepositoryDiffRefusesCursorFromReplacedCheck(t *testing.T) {
 	assert.Equal(t, secondOp, reopened.CheckOpID)
 }
 
-// TestRepositoryDiffNamesItsFormatAndModuleFolder keeps a diff an earlier
-// build saved readable while only the fixed format's headings name files,
-// and names the saved module folder exactly as Git does, a backslash included.
-func TestRepositoryDiffNamesItsFormatAndModuleFolder(t *testing.T) {
-	cp := newControlPlane(t, Options{})
-	cp.checkWorkDir = t.TempDir()
-	commit := genhighbay.RepositoryCommit(strings.Repeat("a", 40))
-	for _, tc := range []struct {
-		name, prefix, module, headings, text string
-		saved                                map[string]string
-	}{
-		{"fixed format at the repository root", "", ".", "exact", "fixed\n",
-			map[string]string{repositoryDiffFile: "fixed\n"}},
-		{"earlier build's diff in a folder with a backslash", `svc\v2`, `svc\v2`, "unproven", "earlier\n",
-			map[string]string{unprovenDiffFile: "earlier\n"}},
-		{"fixed format beside an earlier diff", "svc", "svc", "exact", "fixed\n",
-			map[string]string{repositoryDiffFile: "fixed\n", unprovenDiffFile: "earlier\n"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			op := newOperationID()
-			writeTree(t, filepath.Join(cp.checkWorkDir, op), tc.saved)
-			page, err := cp.readRepositoryDiff(op, newOperationID()+"-"+string(commit), tc.prefix, commit, nil)
-			require.NoError(t, err)
-			assert.Equal(t, tc.module, page.ModuleDirectory)
-			assert.Equal(t, tc.headings, page.FileHeadings)
-			assert.Equal(t, tc.text, page.Text)
-		})
-	}
+// repositoryDiffFixture adds a valid capture header to a synthetic patch.
+func repositoryDiffFixture(body string) string {
+	return fmt.Sprintf("%s%s %016x %x\n%s",
+		repositoryDiffPrefix, newOperationID(), len(body), sha256.Sum256([]byte(body)), body)
 }

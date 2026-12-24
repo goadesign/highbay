@@ -12,7 +12,7 @@ import {
   canDiscardTestRepair, partitionRepairFiles,
   repairCheckSummary, repairConfirmationKey, repairConfirmationLabel, repairStartingBaseline,
   repairStatusSummary, requiresDeliberateRepairConfirmation, sharedOriginalTestProof,
-  type RepairCheckKind, type RepairDiffState,
+  type RepairCheckKind, type RepairDiffState, type ReviewDiffProblem,
 } from "../../domain/test-repair";
 
 export interface RepairAttentionTerminal {
@@ -27,13 +27,17 @@ export interface TestRepairPanelProps {
   pending: "start" | "approve" | "discard" | null;
   error: string | null;
   confirmedKey: string | null;
+  canOpenDiff: boolean;
+  diffProblem?: ReviewDiffProblem;
   placement?: "above" | "below";
   attentionTerminal?: RepairAttentionTerminal;
   onResume: (baseCommit: string) => void;
-  onApprove: (repairID: string, candidateCommit: string) => void;
+  onApprove: (repairID: string, candidateCommit: string, checkOpID: string) => void;
   onDiscard: (repairID: string) => void;
   onConfirmChange: (key: string, checked: boolean) => void;
   onOpenDiff: (repairID: string) => void;
+  onRestoreDiff: (repairID: string, candidateCommit: string, checkOpID: string) => void;
+  onReadRestoredDiff: (repairID: string, candidateCommit: string, checkOpID: string) => void;
   onOpenFile: (selected: GetTestRepairFileRequest) => void;
   onOpenOutput: OpenCheckOutput;
   onOpenBaselineOutput: OpenCheckOutput;
@@ -116,6 +120,8 @@ export function TestRepairPanel({
   pending,
   error,
   confirmedKey,
+  canOpenDiff,
+  diffProblem,
   placement = "above",
   attentionTerminal,
   onResume,
@@ -123,6 +129,8 @@ export function TestRepairPanel({
   onDiscard,
   onConfirmChange,
   onOpenDiff,
+  onRestoreDiff,
+  onReadRestoredDiff,
   onOpenFile,
   onOpenOutput,
   onOpenBaselineOutput,
@@ -130,7 +138,6 @@ export function TestRepairPanel({
 }: TestRepairPanelProps) {
   const headingID = useId();
   const confirmID = useId();
-  const status = repairStatusSummary(repair);
   const dependencyUpdate = repair.reason.type === "dependency_floor";
   const startingCheck = repairStartingBaseline(repair);
   const underwayCheck = underway ? startingCheck : undefined;
@@ -146,7 +153,8 @@ export function TestRepairPanel({
   const confirmed = confirmKey !== null && confirmedKey === confirmKey;
   const canApproveNow = repair.state === "ready_for_approval" &&
     repair.approval.type === "available" &&
-    candidate !== undefined;
+    candidate !== undefined && diffProblem === undefined;
+  const status = repairStatusSummary(repair, canApproveNow);
   const showUnavailableReason = repair.state === "ready_for_approval" &&
     repair.approval.type === "unavailable";
   const showResume = repair.worker_action !== "none";
@@ -155,7 +163,6 @@ export function TestRepairPanel({
   // A dependency update evaluates the design before running the tests.
   // The server publishes the design and test results together.
   const checkingCandidate = candidate?.candidate_check.state === "running";
-  const canOpenDiff = repair.diff_available;
   const showTopResume = !canApproveNow && showResume;
   const showTopDiscard = !canApproveNow && showDiscard;
   const showTopActions = startingCheck !== undefined || showTopResume || canOpenDiff || showTopDiscard;
@@ -171,12 +178,13 @@ export function TestRepairPanel({
       className="repair-card"
       data-placement={placement === "below" ? "below" : undefined}
       data-state={repair.state}
+      data-checked-review={"repair-" + repair.repair_id}
       aria-labelledby={headingID}
     >
       {underwayCheck === undefined ? (
         <header className="adoption-head">
           <div className="adoption-title">
-            <h2 id={headingID}>{dependencyUpdate ? "Dependency update" : "Baseline test repair"}</h2>
+            <h2 id={headingID} tabIndex={-1}>{dependencyUpdate ? "Dependency update" : "Baseline test repair"}</h2>
             <div className="adoption-meta">
               <span>Branch <code>{repair.target_branch}</code></span>
               {baseShort === undefined ? null : <span>Base <code>{baseShort}</code></span>}
@@ -189,7 +197,7 @@ export function TestRepairPanel({
           <Badge variant={status.badgeVariant}>{status.badgeLabel}</Badge>
         </header>
       ) : (
-        <h2 id={headingID}>{underwayCheck.module_path === "." ? "Failing baseline tests"
+        <h2 id={headingID} tabIndex={-1}>{underwayCheck.module_path === "." ? "Failing baseline tests"
           : <>Failing tests in <code>{underwayCheck.module_path}</code></>}</h2>
       )}
 
@@ -197,12 +205,17 @@ export function TestRepairPanel({
         <p className="repair-copy">Highbay works in a separate copy. Changes reach <code>{repair.target_branch}</code> only if you approve the fix.</p>
       )}
 
-      {showUnavailableReason && repair.approval.type === "unavailable" ? (
+      {diffProblem !== undefined && candidate !== undefined ? (
+        <ReviewDiffNotice problem={diffProblem} disabled={busy}
+          onRestore={() => onRestoreDiff(repair.repair_id, candidate.commit, candidate.candidate_check.op_id)}
+          onRead={() => onReadRestoredDiff(repair.repair_id, candidate.commit, candidate.candidate_check.op_id)}
+          onRefresh={onRefresh} />
+      ) : showUnavailableReason && repair.approval.type === "unavailable" ? (
         <Alert variant="warning">
           <div className="repair-alert-row">
             <span>{repair.approval.value.reason}</span>
             <Button variant="secondary" disabled={busy} onClick={onRefresh}>
-              Check again
+              Refresh review
             </Button>
           </div>
         </Alert>
@@ -245,6 +258,7 @@ export function TestRepairPanel({
             <Button
               variant="secondary"
               disabled={disabled}
+              data-checked-diff-action
               onClick={() => onOpenDiff(repair.repair_id)}
             >
               View diff
@@ -356,7 +370,7 @@ export function TestRepairPanel({
           <Button
             variant="primary"
             disabled={busy || (needsConfirmation && !confirmed)}
-            onClick={() => onApprove(repair.repair_id, candidate.commit)}
+            onClick={() => onApprove(repair.repair_id, candidate.commit, candidate.candidate_check.op_id)}
           >
             {pending === "approve" ? "Merging fix…" : "Approve and merge fix"}
           </Button>
@@ -377,38 +391,95 @@ export function TestRepairPanel({
 
 export interface RepairDiffDialogProps {
   diff: RepairDiffState;
+  diffProblem?: ReviewDiffProblem;
   canReload: boolean;
   disabled: boolean;
   onClose: () => void;
   onLoadMore: () => void;
   onReload: () => void;
+  onRetry: () => void;
+  onRestore: () => void;
+  onRead: () => void;
+  onRefresh: () => void;
   onOpenFile: (path: string) => void;
   onCloseFile: () => void;
+}
+
+// ReviewDiffNotice gives the exact checked review one applicable recovery action.
+export function ReviewDiffNotice({ problem, disabled, onRestore, onRead, onRefresh }: {
+  problem: ReviewDiffProblem;
+  disabled: boolean;
+  onRestore: () => void;
+  onRead: () => void;
+  onRefresh: () => void;
+}) {
+  const { action, message } = problem;
+  const restoring = action === "restoring";
+  return (
+    <Alert variant="warning">
+      <div className="repair-alert-row">
+        <span>{message}</span>
+        {action === "restore" || restoring ? (
+          <Button variant="secondary" disabled={disabled || restoring} data-checked-diff-action onClick={onRestore}>
+            {restoring ? "Restoring diff…" : "Restore diff"}
+          </Button>
+        ) : action === "read" ? (
+          <Button variant="secondary" disabled={disabled} data-checked-diff-action onClick={onRead}>Read saved diff</Button>
+        ) : action === "refresh" ? (
+          <Button variant="secondary" disabled={disabled} onClick={onRefresh}>Refresh review</Button>
+        ) : null}
+      </div>
+    </Alert>
+  );
 }
 
 // RepairDiffDialog displays pages from one saved check and asks the owner to
 // reload when that comparison becomes stale. A file opened from a heading
 // replaces the patch in the same sheet; the patch stays loaded behind it, and
-// Back to all changes returns to that file's heading. A diff an earlier build
-// saved names no file in its headings, so the sheet lists the candidate's
-// saved files above it to open the same way.
+// Back to all changes returns to that file's heading.
 export function RepairDiffDialog({
   diff,
+  diffProblem,
   canReload,
   disabled,
   onClose,
   onLoadMore,
   onReload,
+  onRetry,
+  onRestore,
+  onRead,
+  onRefresh,
   onOpenFile,
   onCloseFile,
 }: RepairDiffDialogProps) {
   const commitShort = shortCommit(diff.candidateCommit ?? undefined);
   const stale = diff.staleCandidate;
+  const error = diff.error;
+  const source = diff.source;
+  const problem = !stale && !diff.loading && error === null && diff.text === "" ? diffProblem : undefined;
+  const canRetry = error?.retryable === true;
+  const errorMessage = error === null ? null : <p className="workspace-error" role="alert">{error.message}</p>;
+  const continuationFailed = !stale && source === null && error !== null && diff.nextCursor !== undefined;
   const files = useMemo(() => new Set(diff.files.map((file) => file.path)), [diff.files]);
   const bodyRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const patchPlace = useRef<{ opener: Element | null; scrollTop: number } | undefined>(undefined);
+  const returnReview = useRef<string | null>(null);
   const openPath = diff.source?.file.path;
+
+  // A successful restore can replace the button that opened the sheet.
+  // Remember the review across close and look up the action it now offers.
+  useLayoutEffect(() => {
+    if (diff.open && diff.subjectID !== null) returnReview.current = diff.kind + "-" + diff.subjectID;
+  }, [diff.open, diff.kind, diff.subjectID]);
+
+  function reviewReturnFocus(): HTMLElement | null {
+    const review = returnReview.current;
+    if (review === null) return null;
+    const card = document.querySelector<HTMLElement>(`[data-checked-review="${CSS.escape(review)}"]`);
+    return card?.querySelector<HTMLButtonElement>("[data-checked-diff-action]:not(:disabled)") ??
+      card?.querySelector<HTMLElement>("h2") ?? null;
+  }
 
   // The heading or listed file that opens a file has focus; the sheet records
   // it with the reader's place before the file replaces the patch, which is
@@ -445,7 +516,14 @@ export function RepairDiffDialog({
       title={title}
       variant="sheet"
       onClose={onClose}
+      returnFocusTo={reviewReturnFocus}
       bodyRef={bodyRef}
+      footer={continuationFailed ? (
+        <div className="adoption-actions">
+          {errorMessage}
+          {canRetry ? <Button variant="secondary" disabled={disabled} onClick={onRetry}>Try again</Button> : null}
+        </div>
+      ) : undefined}
     >
       {stale || commitShort === undefined || diff.source !== null ? null : (
         <p className="adoption-output-meta">
@@ -464,39 +542,53 @@ export function RepairDiffDialog({
           </div>
         </Alert>
       ) : null}
-      {diff.error !== null && !stale ? (
-        <p className="workspace-error" role="alert">{diff.error}</p>
+      {error !== null && !stale && source === null && diff.nextCursor === undefined ? (
+        <>
+          {errorMessage}
+          {canRetry ? (
+            <div className="adoption-actions">
+              <Button variant="secondary" disabled={disabled || diff.loading} onClick={onRetry}>Try again</Button>
+            </div>
+          ) : null}
+        </>
       ) : null}
-      {stale ? null : diff.loading && diff.text === "" ? (
+      {problem === undefined ? null : (
+        <>
+          <ReviewDiffNotice problem={problem} disabled={disabled} onRestore={onRestore} onRead={onRead} onRefresh={onRefresh} />
+          {problem.action === "restore" ? <p className="adoption-baseline-copy">Highbay recreates the diff from the checked commits.</p> : null}
+          {problem.action === "files" ? <p className="adoption-baseline-copy">Return to the review to inspect individual files.</p> : null}
+        </>
+      )}
+      {stale || problem !== undefined ? null : diff.loading && diff.text === "" ? (
         <p role="status">Loading the changes…</p>
-      ) : diff.text !== "" && diff.fileNames !== null ? (
+      ) : diff.text !== "" && diff.moduleDirectory !== null ? (
         <div className="saved-patch-view" hidden={diff.source !== null}>
-          {diff.fileNames.headings === "exact" || diff.files.length === 0 ? null : (
-            <ReviewFileGroup key={diff.checkOpID} heading={diff.kind === "cleanup" ? "Files to delete" : "Changed files"}
-              files={diff.files.map((file) => file.path)} disabled={disabled} onOpen={openFile} />
-          )}
           <SavedPatch key={diff.checkOpID} title={title} text={diff.text} complete={diff.nextCursor === undefined}
-            fileNames={diff.fileNames} files={files} onOpenFile={openFile} />
+            moduleDirectory={diff.moduleDirectory} files={files} onOpenFile={openFile} />
         </div>
       ) : diff.error === null ? (
         <p className="adoption-baseline-copy">This commit changes no files.</p>
       ) : null}
-      {stale || diff.source === null ? null : (
+      {stale || source === null ? null : (
         <section className="saved-patch-source" aria-labelledby="workspace-repair-diff-file">
           <div className="adoption-actions">
             <Button ref={backRef} variant="secondary" onClick={onCloseFile}>Back to all changes</Button>
           </div>
           <h3 id="workspace-repair-diff-file" className="saved-patch-path">
-            <code>{displayFilePath(diff.source.file.path)}</code>
+            <code>{displayFilePath(source.file.path)}</code>
           </h3>
-          <CheckedFileSourceContent read={diff.source.read} disabled={disabled} onReopen={onReload}
-            commit={diff.source.file.commit}
+          <CheckedFileSourceContent read={source.read} disabled={disabled} onReopen={onReload}
+            onRetry={() => {
+              backRef.current?.focus({ preventScroll: true });
+              onOpenFile(source.file.path);
+            }}
+            commit={source.file.commit}
             versionLabel={diff.kind === "cleanup" ? "Migration version before deletion"
-              : diff.source.file.deleted ? "Starting version before deletion" : "Checked repair"}
+              : source.file.deleted ? "Starting version before deletion" : "Checked repair"}
             onOpenSavedDiff={undefined} />
         </section>
       )}
-      {!stale && diff.source === null && diff.nextCursor !== undefined ? (
+      {!stale && source === null && diff.nextCursor !== undefined && error === null ? (
         <div className="adoption-actions">
           <Button variant="secondary" disabled={disabled || diff.loading} onClick={onLoadMore}>
             {diff.loading ? "Loading…" : "Load more diff"}

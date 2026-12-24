@@ -9,7 +9,6 @@
 // page, so a file never shows half a line and a hunk is never misread.
 import React, { useId, useState } from "react";
 import { displayFilePath, moduleFilePath } from "../../domain/file-paths";
-import type { RepairDiffState } from "../../domain/test-repair";
 import { LinkButton, PillSwitch, SourceCode, patchLines } from "../../ui";
 
 // SavedPatchFile is one file of the patch: its "diff --git" line, the path
@@ -41,16 +40,15 @@ interface SavedPatchProps {
   text: string;
   // complete says no page remains.
   complete: boolean;
-  // fileNames gives the checked module's folder, "." for the repository root,
-  // and whether each "diff --git" line names its file exactly.
-  fileNames: NonNullable<RepairDiffState["fileNames"]>;
+  // moduleDirectory gives the checked module's folder, "." for the repository root.
+  moduleDirectory: string;
   // files are the module-relative paths the candidate saved, which can open.
   files: ReadonlySet<string>;
   onOpenFile: (path: string) => void;
 }
 
 // SavedPatch renders the loaded pages of one saved patch.
-export function SavedPatch({ title, text, complete, fileNames, files, onOpenFile }: SavedPatchProps) {
+export function SavedPatch({ title, text, complete, moduleDirectory, files, onOpenFile }: SavedPatchProps) {
   const id = useId();
   const [view, setView] = useState<"files" | "raw">("files");
   const raw = view === "raw" ? patchLines(text) : undefined;
@@ -62,8 +60,8 @@ export function SavedPatch({ title, text, complete, fileNames, files, onOpenFile
         { key: "raw", label: "Raw", selected: view === "raw", onSelect: () => setView("raw") },
       ]} />
       {raw !== undefined ? <SourceCode label={title} lines={raw.lines} finalNewline={raw.finalNewline} /> : (
-        patchFiles(loaded, fileNames.headings === "exact").map((file, index) => {
-          const modulePath = file.path === undefined ? undefined : moduleFilePath(file.path, fileNames.moduleDirectory);
+        patchFiles(loaded).map((file, index) => {
+          const modulePath = file.path === undefined ? undefined : moduleFilePath(file.path, moduleDirectory);
           const openable = modulePath !== undefined && files.has(modulePath) ? modulePath : undefined;
           const name = file.path === undefined ? file.header : displayFilePath(modulePath ?? file.path);
           return (
@@ -92,15 +90,14 @@ export function SavedPatch({ title, text, complete, fileNames, files, onOpenFile
 }
 
 // patchFiles splits complete patch lines into files at each "diff --git" line.
-// Lines before the first one form a file with no header. Only exact headings
-// name their files; otherwise every file keeps all of its lines.
-function patchFiles(text: string, exact: boolean): SavedPatchFile[] {
+// Lines before the first one form a file with no header.
+function patchFiles(text: string): SavedPatchFile[] {
   const { lines, finalNewline } = patchLines(text);
   const files: SavedPatchFile[] = [];
   let preamble: SavedPatchHeading | undefined;
   for (const line of lines) {
     if (line.kind === "header" && line.text.startsWith(fileHeader)) {
-      preamble = exact ? patchFileHeading(line.text.slice(fileHeader.length)) : undefined;
+      preamble = patchFileHeading(line.text.slice(fileHeader.length));
       files.push({ header: line.text, path: preamble?.name, lines: [], finalNewline: true });
       continue;
     }

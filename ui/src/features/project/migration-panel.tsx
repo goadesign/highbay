@@ -3,6 +3,7 @@
 import React, { useId } from "react";
 import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, WorkspaceLink } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
+import type { ReviewDiffProblem } from "../../domain/test-repair";
 import type { GetLegacyCleanupFileSourceRequest, RepositoryMigration } from "../../types";
 import { shortCommit, type AdoptionBadgeVariant, type CheckDetails, type OpenCheckOutput, type serviceCheckStep } from "../../domain/adoption";
 import {
@@ -15,7 +16,7 @@ import {
   formatShortDateTime, formatVerificationEnvironment,
   verificationScenarioBadgeVariant, verificationScenarioOutcomeLabel,
 } from "../../domain/roles";
-import { RepairCheckCard, type RepairAttentionTerminal } from "./test-repair-panel";
+import { RepairCheckCard, ReviewDiffNotice, type RepairAttentionTerminal } from "./test-repair-panel";
 import { ReviewFileGroup } from "./review-file-group";
 
 export interface MigrationServiceCheckState {
@@ -41,6 +42,8 @@ export interface RepositoryMigrationPanelProps {
   pending: "start" | "skip" | "approve" | "discard" | null;
   error: string | null;
   confirmedKey: string | null;
+  canOpenDiff: boolean;
+  diffProblem?: ReviewDiffProblem;
   failedBaselineCommit?: string;
   incompleteBaseline?: Pick<CheckDetails, "title">;
   serviceCheck?: MigrationServiceCheckState;
@@ -49,10 +52,12 @@ export interface RepositoryMigrationPanelProps {
   attentionTerminal?: RepairAttentionTerminal;
   onStartCleanup: (featureChangeID: string) => void;
   onSkipCleanup: (featureChangeID: string) => void;
-  onApproveCleanup: (cleanupID: string, candidateCommit: string) => void;
+  onApproveCleanup: (cleanupID: string, candidateCommit: string, checkOpID: string) => void;
   onDiscardCleanup: (cleanupID: string) => void;
   onConfirmChange: (key: string, checked: boolean) => void;
   onOpenCleanupDiff: (cleanupID: string) => void;
+  onRestoreCleanupDiff: (cleanupID: string, candidateCommit: string, checkOpID: string) => void;
+  onReadRestoredDiff: (cleanupID: string, candidateCommit: string, checkOpID: string) => void;
   onOpenCleanupSource: (selected: GetLegacyCleanupFileSourceRequest, baseCommit: string) => void;
   onOpenOutput: OpenCheckOutput;
   onOpenStoryReport: (runID: string) => void;
@@ -70,6 +75,8 @@ export function RepositoryMigrationPanel({
   pending,
   error,
   confirmedKey,
+  canOpenDiff,
+  diffProblem,
   failedBaselineCommit,
   incompleteBaseline,
   serviceCheck,
@@ -82,6 +89,8 @@ export function RepositoryMigrationPanel({
   onDiscardCleanup,
   onConfirmChange,
   onOpenCleanupDiff,
+  onRestoreCleanupDiff,
+  onReadRestoredDiff,
   onOpenCleanupSource,
   onOpenOutput,
   onOpenStoryReport,
@@ -98,9 +107,6 @@ export function RepositoryMigrationPanel({
   const showCheckoutMoved = migration.state === "checkout_changed";
   const retainedCleanup = activeCleanup ??
     ((showCheckoutMoved || restoreOriginalFolder) && cleanup?.candidate !== undefined ? cleanup : undefined);
-  const status = activeCleanup !== undefined && migration.state === "cleanup"
-    ? cleanupStatusSummary(activeCleanup, migration.target_branch)
-    : migrationStatusSummary(migration, failedBaselineCommit, incompleteBaseline);
   const startShort = shortCommit(migration.starting_commit);
   const migrationShort = shortCommit(migration.migration_commit);
   const featureShort = shortCommit(migration.feature_commit);
@@ -112,7 +118,10 @@ export function RepositoryMigrationPanel({
     migration.state === "cleanup" &&
     activeCleanup.state === "ready_for_approval" &&
     activeCleanup.approval.type === "available" &&
-    candidate !== undefined;
+    candidate !== undefined && diffProblem === undefined;
+  const status = activeCleanup !== undefined && migration.state === "cleanup"
+    ? cleanupStatusSummary(activeCleanup, migration.target_branch, canApproveCleanup)
+    : migrationStatusSummary(migration, failedBaselineCommit, incompleteBaseline);
   const showUnavailableApproval = activeCleanup !== undefined &&
     migration.state === "cleanup" &&
     activeCleanup.state === "ready_for_approval" &&
@@ -121,7 +130,7 @@ export function RepositoryMigrationPanel({
     migration.state === "cleanup" &&
     activeCleanup.worker_action !== "none";
   const showCleanupDiscard = activeCleanup !== undefined && canDiscardLegacyCleanup(activeCleanup);
-  const canOpenCleanupDiff = retainedCleanup?.diff_available === true;
+  const canOpenCleanupDiff = retainedCleanup !== undefined && canOpenDiff;
   const showCleanupChoice = migration.state === "cleanup" && activeCleanup === undefined;
   const retiredCount = candidate?.retired_files.length ?? 0;
   const partitionedRetired = candidate === undefined ? null : partitionRetiredFiles(candidate.retired_files);
@@ -156,11 +165,12 @@ export function RepositoryMigrationPanel({
       className="repair-card"
       data-placement={placement === "below" ? "below" : undefined}
       data-state={activeCleanup !== undefined && migration.state === "cleanup" ? activeCleanup.state : migration.state}
+      data-checked-review={retainedCleanup === undefined ? undefined : "cleanup-" + retainedCleanup.cleanup_id}
       aria-labelledby={headingID}
     >
       <header className="adoption-head">
         <div className="adoption-title">
-          <h2 id={headingID}>
+          <h2 id={headingID} tabIndex={-1}>
             {activeCleanup !== undefined && migration.state === "cleanup"
               ? "Legacy cleanup"
               : "Migrate to Golden Path first"}
@@ -222,12 +232,17 @@ export function RepositoryMigrationPanel({
         </Alert>
       ) : null}
 
-      {showUnavailableApproval && activeCleanup.approval.type === "unavailable" ? (
+      {retainedCleanup !== undefined && diffProblem !== undefined && candidate !== undefined ? (
+        <ReviewDiffNotice problem={diffProblem} disabled={busy}
+          onRestore={() => onRestoreCleanupDiff(retainedCleanup.cleanup_id, candidate.commit, candidate.module_check.op_id)}
+          onRead={() => onReadRestoredDiff(retainedCleanup.cleanup_id, candidate.commit, candidate.module_check.op_id)}
+          onRefresh={onRefresh} />
+      ) : showUnavailableApproval && activeCleanup.approval.type === "unavailable" ? (
         <Alert variant="warning">
           <div className="repair-alert-row">
             <span>{activeCleanup.approval.value.reason}</span>
             <Button variant="secondary" disabled={busy} onClick={onRefresh}>
-              Check again
+              Refresh review
             </Button>
           </div>
         </Alert>
@@ -334,6 +349,7 @@ export function RepositoryMigrationPanel({
             <Button
               variant="secondary"
               disabled={disabled}
+              data-checked-diff-action
               onClick={() => onOpenCleanupDiff(retainedCleanup.cleanup_id)}
             >
               View diff
@@ -431,7 +447,7 @@ export function RepositoryMigrationPanel({
           <Button
             variant="primary"
             disabled={busy || (needsConfirmation && !confirmed)}
-            onClick={() => onApproveCleanup(activeCleanup.cleanup_id, candidate.commit)}
+            onClick={() => onApproveCleanup(activeCleanup.cleanup_id, candidate.commit, candidate.module_check.op_id)}
           >
             {pending === "approve" ? "Applying cleanup…" : "Approve and apply cleanup"}
           </Button>
@@ -452,12 +468,14 @@ export function RepositoryMigrationPanel({
 
 export interface CleanupStoryReportDialogProps {
   report: CleanupStoryReportState;
+  disabled: boolean;
   onClose: () => void;
+  onRetry: () => void;
 }
 
 // CleanupStoryReportDialog displays the accepted migration Story verification
 // run returned by get_verification for one legacy cleanup candidate.
-export function CleanupStoryReportDialog({ report, onClose }: CleanupStoryReportDialogProps) {
+export function CleanupStoryReportDialog({ report, disabled, onClose, onRetry }: CleanupStoryReportDialogProps) {
   const run = report.run;
   const candidateShort = shortCommit(run?.candidate_commit);
   const suiteShort = shortCommit(run?.suite_commit);
@@ -473,7 +491,14 @@ export function CleanupStoryReportDialog({ report, onClose }: CleanupStoryReport
       {report.loading ? (
         <p role="status">Loading verification report…</p>
       ) : report.error !== null ? (
-        <p className="workspace-error" role="alert">{report.error}</p>
+        <>
+          <p className="workspace-error" role="alert">{report.error.message}</p>
+          {report.error.retryable ? (
+            <div className="adoption-actions">
+              <Button variant="secondary" disabled={disabled} onClick={onRetry}>Try again</Button>
+            </div>
+          ) : null}
+        </>
       ) : run === null ? (
         <p className="adoption-baseline-copy">No verification report was returned for this run.</p>
       ) : (

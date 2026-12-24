@@ -551,10 +551,59 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.Greater(t, received.Len(), gitReadMaxOutput)
 	assert.Contains(t, received.String()[received.Len()-120:], "// End of the large reviewed diff.")
 
+	approval := &genhighbay.ApproveTestRepairPayload{
+		RepairID: started.RepairID, CandidateCommit: diff.CandidateCommit, CheckOpID: diff.CheckOpID,
+	}
+	recovery := &genhighbay.RecoverRepositoryDiffPayload{
+		Review:          genhighbay.NewRepositoryReviewRepair(started.RepairID),
+		CandidateCommit: diff.CandidateCommit, CheckOpID: diff.CheckOpID,
+	}
+	assertServiceError(t, cp.RecoverRepositoryDiff(worker, recovery), "forbidden")
+	staleRecovery := *recovery
+	staleRecovery.CheckOpID = priorCheckID
+	assertServiceError(t, cp.RecoverRepositoryDiff(user, &staleRecovery), "conflict")
+	staleApproval := *approval
+	staleApproval.CheckOpID = priorCheckID
+	_, err = cp.ApproveTestRepair(user, &staleApproval)
+	assertServiceError(t, err, "conflict")
+
+	// A same-length change is still damaged evidence. Only an explicit
+	// recovery rebuilds it, with a new cursor and the original check results.
+	patchName := filepath.Join(cp.checkWorkDir, diff.CheckOpID, repositoryDiffFile)
+	initialBytes, err := os.ReadFile(patchName)
+	require.NoError(t, err)
+	damaged := slices.Clone(initialBytes)
+	damaged[repositoryDiffHeaderSize] ^= 1
+	require.NoError(t, os.WriteFile(patchName, damaged, 0o600))
+	_, err = cp.GetTestRepairDiff(user, &genhighbay.GetTestRepairDiffPayload{RepairID: started.RepairID})
+	assertServiceError(t, err, "unavailable")
+	_, err = cp.ApproveTestRepair(user, approval)
+	assertServiceError(t, err, "unavailable")
+	assert.Equal(t, string(base), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	require.NoError(t, cp.RecoverRepositoryDiff(user, recovery))
+	restoredBytes, err := os.ReadFile(patchName)
+	require.NoError(t, err)
+	assert.Equal(t, initialBytes[repositoryDiffHeaderSize:], restoredBytes[repositoryDiffHeaderSize:])
+	require.NoError(t, cp.RecoverRepositoryDiff(user, recovery))
+	replayedBytes, err := os.ReadFile(patchName)
+	require.NoError(t, err)
+	assert.Equal(t, restoredBytes, replayedBytes)
+	_, err = cp.GetTestRepairDiff(user, &genhighbay.GetTestRepairDiffPayload{
+		RepairID: started.RepairID, Cursor: diff.NextCursor,
+	})
+	assertServiceError(t, err, "unprocessable")
+	diff, err = cp.GetTestRepairDiff(user, &genhighbay.GetTestRepairDiffPayload{RepairID: started.RepairID})
+	require.NoError(t, err)
+	require.NotNil(t, diff.NextCursor)
+	assert.Equal(t, recovery.CheckOpID, diff.CheckOpID)
+	restored, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Equal(t, view.TestRepair.Candidate, restored.TestRepair.Candidate)
+	assert.EqualValues(t, 2, repairRuns.Load(), "restoring a diff does not run Go tests")
+
 	// The owner can keep reading the candidate on another branch, but cannot
 	// apply it there, even if the other branch happens to have the same tip.
 	adoptionTestGit(t, repo, "switch", "-c", "other")
-	approval := &genhighbay.ApproveTestRepairPayload{RepairID: started.RepairID, CandidateCommit: diff.CandidateCommit}
 	_, err = cp.ApproveTestRepair(user, approval)
 	require.ErrorContains(t, err, "check out the branch")
 	moved, err := cp.GetWorkspace(user)
@@ -581,6 +630,9 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	_, err = cp.ApproveTestRepair(user, approval)
 	require.ErrorContains(t, err, "checked fix changed")
 	approval.CandidateCommit = genhighbay.RepositoryCommit(adoptionTestGit(t, worktree, "rev-parse", "HEAD"))
+	currentDiff, err := cp.GetTestRepairDiff(user, &genhighbay.GetTestRepairDiffPayload{RepairID: started.RepairID})
+	require.NoError(t, err)
+	approval.CheckOpID = currentDiff.CheckOpID
 
 	// A saved review can list a separate module's file the commit never changed.
 	// The approval control and the action refuse it the same way, and the

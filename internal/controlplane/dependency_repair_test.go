@@ -263,7 +263,7 @@ var _ = Service("orders", func() {
 	assert.Equal(t, candidateResult.CandidateCheck.OpID, candidateResult.OriginalTestProof.OpID)
 	assert.EqualValues(t, 1, repairRuns.Load(), "unchanged tests share the dependency update's one execution")
 	merged, err := cp.ApproveTestRepair(user, &genhighbay.ApproveTestRepairPayload{
-		RepairID: repair.RepairID, CandidateCommit: head,
+		RepairID: repair.RepairID, CandidateCommit: head, CheckOpID: candidateResult.CandidateCheck.OpID,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestRepairState("merged"), merged.State)

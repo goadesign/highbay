@@ -239,6 +239,8 @@ export function WorkspaceOverlays({
   serviceTitles, singleServiceKey, settledWorkerHandles, adoption, request, agents, companion, onNavigate, onRender,
 }: WorkspaceOverlaysProps) {
   const { team } = workspace;
+  const diff = adoption.state.diff;
+  const diffProblem = diff.subjectID === null ? undefined : adoption.candidateDiffProblem(diff.kind, diff.subjectID);
   // Return to the precise displayed Build line while it exists. Once a
   // repair replaces it, open the saved check in Evidence on that attempt.
   function openVerificationLine(destination: VerdictAddress) {
@@ -362,6 +364,7 @@ export function WorkspaceOverlays({
           disabled={disabled}
           onClose={adoption.closeEvidence}
           onReopen={adoption.reopenCheckedReview}
+          onRetry={adoption.retryCheckedFile}
           onOpenSource={() => void adoption.openRepairSource()}
           onBackToComparison={adoption.showRepairComparison}
           onOpenSavedDiff={adoption.canOpenCandidateDiff("repair", evidence.file.selected.repair_id, evidence.file.selected.candidate_commit)
@@ -379,25 +382,37 @@ export function WorkspaceOverlays({
           returnTo="cleanup review" onClose={adoption.closeEvidence}>
           <CheckedFileSourceContent read={evidence.source} commit={evidence.baseCommit}
             versionLabel="Migration version before deletion" disabled={disabled} onReopen={adoption.reopenCheckedReview}
+            onRetry={adoption.retryCheckedFile}
             onOpenSavedDiff={adoption.canOpenCandidateDiff("cleanup", evidence.selected.cleanup_id, evidence.selected.candidate_commit)
               ? () => adoption.openCleanupDiff(evidence.selected.cleanup_id)
               : undefined} />
         </DetailPane>
       ) : null}
       <RepairDiffDialog
-        diff={adoption.state.diff}
-        canReload={adoption.state.diff.staleCandidate && adoption.state.diff.subjectID !== null &&
-          adoption.canOpenCandidateDiff(adoption.state.diff.kind, adoption.state.diff.subjectID)}
+        diff={diff}
+        diffProblem={diffProblem}
+        canReload={diff.subjectID !== null &&
+          (diffProblem !== undefined || adoption.canOpenCandidateDiff(diff.kind, diff.subjectID))}
         disabled={disabled}
         onClose={adoption.closeRepairDiff}
         onLoadMore={adoption.loadMoreRepairDiff}
         onReload={adoption.reloadRepairDiff}
+        onRetry={adoption.retryRepairDiff}
+        onRestore={() => {
+          if (diff.subjectID !== null) void adoption.restoreCandidateDiff(diff.kind, diff.subjectID, diff.candidateCommit, diff.checkOpID);
+        }}
+        onRead={() => {
+          if (diff.subjectID !== null) adoption.readRestoredDiff(diff.kind, diff.subjectID, diff.candidateCommit, diff.checkOpID);
+        }}
+        onRefresh={adoption.refreshDiffReview}
         onOpenFile={(path) => void adoption.openDiffFile(path)}
         onCloseFile={adoption.closeDiffFile}
       />
       <CleanupStoryReportDialog
         report={adoption.state.storyReport}
+        disabled={disabled}
         onClose={adoption.closeCleanupStoryReport}
+        onRetry={adoption.retryCleanupStoryReport}
       />
       <SetAsideDialog selection={verdictSetAside} busy={buildBusy} onClose={onCloseVerdictSetAside} />
       <CopyRecoveryDialog
