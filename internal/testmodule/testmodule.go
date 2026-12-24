@@ -52,10 +52,6 @@ const (
 	// MinimumGoaAIVersion requires, which lacks generator.CompleteSources.
 	MinimumGoaAIGoaVersion = "v3.35.1-0.20261102054348-8481e49a6c89"
 
-	// OlderThanGoaAIGoaVersion is a goa.design/goa/v3 version older than
-	// MinimumGoaAIVersion requires, used to verify upgrade refusal.
-	OlderThanGoaAIGoaVersion = "v3.21.0"
-
 	// ModelPluginVersion is the Goa Model plugin release the evaluator fixture
 	// uses to verify that Highbay keeps an existing project's selected version.
 	ModelPluginVersion = "v3.36.0"
@@ -110,6 +106,21 @@ func ModuleSeed(t testing.TB, modulePath, goaVersion string, files map[string]st
 		files,
 	)
 	return out
+}
+
+// FixtureManifests reads a committed test module's go.mod and go.sum. The
+// caller can load its design separately or construct test-specific sources.
+func FixtureManifests(t testing.TB, dir string) map[string]string {
+	t.Helper()
+	files := make(map[string]string, 2)
+	for _, name := range []string{"go.mod", "go.sum"} {
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatalf("read fixture %s: %v", filepath.Join(dir, name), err)
+		}
+		files[name] = string(data)
+	}
+	return files
 }
 
 // Tidy writes files, which must include go.mod, to a new module directory,

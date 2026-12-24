@@ -19,9 +19,9 @@ import (
 // generator.CompleteSources.
 const completeSourcesGoa = testmodule.CompleteSourcesGoaVersion
 
-// preCompleteSourcesGoa is the goa.design/goa/v3 version starters created
-// before generator.CompleteSources require.
-const preCompleteSourcesGoa = testmodule.StarterPreCompleteSourcesGoaVersion
+// preCompleteSourcesGoa is the oldest Goa version the evaluator can use with
+// its Goa-AI minimum, before Goa added generator.CompleteSources.
+const preCompleteSourcesGoa = testmodule.MinimumGoaAIGoaVersion
 
 // genDesign is a small design highbay gen regenerates.
 const genDesign = `package design
@@ -82,7 +82,10 @@ func TestGenRefusesAnInvalidDesignAndChangesNothing(t *testing.T) {
 	}
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)
-	dir := writeModule(t, testmodule.Snapshot(t, preCompleteSourcesGoa, genDesign+"\nvar _ = undefinedInDesign\n"))
+	snapshot := testmodule.FixtureManifests(t, "../../internal/testmodule/testdata/evaluator-minimum")
+	snapshot["design/design.go"] = genDesign + "\nvar _ = undefinedInDesign\n"
+	require.Contains(t, snapshot["go.mod"], "goa.design/goa/v3 "+preCompleteSourcesGoa)
+	dir := writeModule(t, snapshot)
 	layout(t, dir, map[string]string{"gen/orders/service.go": "old\n"})
 
 	err := runGen([]string{"-dir", dir}, io.Discard, io.Discard)
