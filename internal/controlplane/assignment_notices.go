@@ -134,7 +134,8 @@ func appendSkepticAssignment(
 
 // designUpdateGeneration retains the first queue item's identity after the
 // Architect takes it. A stale application or a request for the person's input
-// cannot be resumed by a reminder.
+// cannot be resumed by a reminder. An update that returns to the queue gets a
+// new identity, so its notice is not taken for the earlier one.
 func designUpdateGeneration(rec storedChangeCard) (AssignmentGeneration, error) {
 	update := rec.firstUnfinishedDesignUpdate()
 	if update == nil {
@@ -152,9 +153,7 @@ func designUpdateGeneration(rec storedChangeCard) (AssignmentGeneration, error) 
 	default:
 		return AssignmentGeneration{}, nil
 	}
-	task := ArchitectTask{
-		Kind: ArchitectDesignUpdate, ChangeID: rec.card.ChangeID, UpdateID: update.Item.UpdateID,
-	}
+	task := designUpdateTask(rec.card.ChangeID, update)
 	generation, err := assignmentGeneration(task)
 	return AssignmentGeneration{
 		Role: "guide", Generation: generation, Delivery: delivery, ArchitectTask: &task,

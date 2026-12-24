@@ -482,7 +482,7 @@ func TestDecliningProposalKeepsChangeRequest(t *testing.T) {
 		{name: "subject was introduced by the declined proposal", removedStep: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			cp := pageControlPlane(t, Options{})
+			cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}}})
 			owner := asCaller(studioOwner, CallerUser)
 			guide := asCaller(studioOwner, CallerGuide)
 			first := baseStudioSystemEval()
@@ -535,6 +535,9 @@ func TestDecliningProposalKeepsChangeRequest(t *testing.T) {
 			assert.Equal(t, requestedTitle, request.SubjectTitle)
 			require.NotNil(t, request.FlowTitle)
 			assert.Equal(t, flow.Title, *request.FlowTitle)
+			initialTask, err := cp.NextArchitectTask(t.Context())
+			require.NoError(t, err)
+			require.Equal(t, update.UpdateID, initialTask.UpdateID)
 			take := &genhighbay.TakeDesignUpdatePayload{ChangeID: agreed.ChangeID}
 			assignment, err := cp.TakeDesignUpdate(guide, take)
 			require.NoError(t, err)
@@ -566,6 +569,8 @@ func TestDecliningProposalKeepsChangeRequest(t *testing.T) {
 				return step.Key == requestedStep && step.Summary == requestedTitle
 			}))
 
+			returnedTask, err := cp.NextArchitectTask(t.Context())
+			require.NoError(t, err)
 			assignment, err = cp.TakeDesignUpdate(guide, take)
 			require.NoError(t, err)
 			if tc.removedStep {
@@ -575,6 +580,8 @@ func TestDecliningProposalKeepsChangeRequest(t *testing.T) {
 				assert.Equal(t, genhighbay.DesignUpdateWorkKindWaiting, assignment.Work.Kind())
 			} else {
 				assert.Equal(t, genhighbay.DesignUpdateStateKindPending, retained.Status.Kind())
+				assert.NotEqual(t, initialTask, returnedTask, "the declined proposal's update returns as a new task")
+				assert.Equal(t, update.UpdateID, returnedTask.UpdateID)
 				work, ok := assignment.Work.AsApplying()
 				require.True(t, ok)
 				assert.Equal(t, update.UpdateID, work.UpdateID)

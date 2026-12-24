@@ -3183,8 +3183,11 @@ opens a fresh copy after accepting newer words.
 
 Highbay announces the first pending update on each change. Taking it keeps
 the same work owed until the Architect applies it or asks the person for
-input. The [team reminder rules](#team-supervision) apply before and after
-the Architect takes the update.
+input. When the person responds to an update that waits for them, or
+declines the proposal that applied it, the update returns to the Architect
+and Highbay announces it again as new work. The
+[team reminder rules](#team-supervision) apply before and after the
+Architect takes the update.
 
 The Architect calls `take_design_update` and receives the prepared source,
 accepted input and the exact assignment: the update's `update_id`, the
