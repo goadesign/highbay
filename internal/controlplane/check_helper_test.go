@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -93,6 +94,16 @@ const (
 	// checkScratchFaultReceiptRemoved fails the removal after the active
 	// marker and the receipt, leaving files the server cannot find.
 	checkScratchFaultReceiptRemoved = "receipt removed"
+	// checkScratchFaultReplaced fails the removal after the active marker,
+	// with the check's temporary folder moved aside and another operation's
+	// folder at its name, both of which the server's recovery leaves alone.
+	checkScratchFaultReplaced = "replaced"
+	// checkScratchMovedSuffix ends the name the replaced fault moves the
+	// check's own temporary folder to.
+	checkScratchMovedSuffix = ".moved"
+	// checkScratchReplacementOwner is the owner record of the other
+	// operation's folder the replaced fault puts at the check's name.
+	checkScratchReplacementOwner = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
 	// checkScratchFault is the error the failed removal reports.
 	checkScratchFault = "unlinkat src: directory not empty"
 )
@@ -497,8 +508,10 @@ func readExportedSpans(t *testing.T, path string) []exportedSpan {
 
 // failCheckScratchRemoval is a check helper's removal of the files of the
 // operation lock holds that fails as fault says: it removes the active
-// marker, as the removal does first, and for checkScratchFaultReceiptRemoved
-// the receipt too, then reports checkScratchFault.
+// marker, as the removal does first, then reports checkScratchFault. For
+// checkScratchFaultReceiptRemoved it removes the receipt too, and for
+// checkScratchFaultReplaced it moves the temporary folder aside and puts a
+// folder of another operation at its name.
 func failCheckScratchRemoval(lock *os.File, fault string) error {
 	fd := int(lock.Fd())
 	if err := unix.Unlinkat(fd, activeCheckFile, 0); err != nil {
@@ -508,6 +521,21 @@ func failCheckScratchRemoval(lock *os.File, fault string) error {
 	case checkScratchFaultFilesLeft:
 	case checkScratchFaultReceiptRemoved:
 		if err := unix.Unlinkat(fd, checkScratchFile, 0); err != nil {
+			return err
+		}
+	case checkScratchFaultReplaced:
+		parent, err := abspath.Eval(tempLinkRoot)
+		if err != nil {
+			return err
+		}
+		dir := filepath.Join(parent, checkScratchLeaf(filepath.Base(lock.Name())))
+		if err := os.Rename(dir, dir+checkScratchMovedSuffix); err != nil {
+			return err
+		}
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(dir, checkScratchOwner), []byte(checkScratchReplacementOwner), 0o600); err != nil {
 			return err
 		}
 	default:

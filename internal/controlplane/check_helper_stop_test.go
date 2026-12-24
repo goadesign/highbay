@@ -117,10 +117,13 @@ func runStandInCheckHelper(result string) int {
 // could not remove the check's files. Once the helper exits, the server's
 // recovery removes the files the helper left and the verdict stands, with
 // the helper's failure on the trace. Without the receipt recovery reads, the
-// server finds nothing to remove, so the failure stays the answer.
+// server finds nothing to remove, so the failure stays the answer. So it
+// does when another operation's folder took the check's name: recovery
+// leaves that folder and its owner record as they are, and the check's own
+// folder where it was moved.
 func TestHelperResultStandsOnceItsFilesAreRecovered(t *testing.T) {
 	t.Parallel()
-	for _, fault := range []string{checkScratchFaultFilesLeft, checkScratchFaultReceiptRemoved} {
+	for _, fault := range []string{checkScratchFaultFilesLeft, checkScratchFaultReceiptRemoved, checkScratchFaultReplaced} {
 		t.Run(fault, func(t *testing.T) {
 			t.Parallel()
 			checkGo := newFakeCheckGo(t)
@@ -141,7 +144,10 @@ func TestHelperResultStandsOnceItsFilesAreRecovered(t *testing.T) {
 			result, err := cp.runExportedModuleCheck(ctx, id, checkToolBaseline, func(source string, evidence *os.Root) (string, error) {
 				if dir := filepath.Dir(source); dir != evidence.Name() {
 					scratch = dir
-					t.Cleanup(func() { assert.NoError(t, os.RemoveAll(dir)) })
+					t.Cleanup(func() {
+						assert.NoError(t, os.RemoveAll(dir))
+						assert.NoError(t, os.RemoveAll(dir+checkScratchMovedSuffix))
+					})
 				}
 				return "", os.WriteFile(filepath.Join(source, "go.mod"), []byte("module example.test/source\n"), 0o600)
 			})
@@ -149,10 +155,20 @@ func TestHelperResultStandsOnceItsFilesAreRecovered(t *testing.T) {
 			if scratch == "" {
 				t.Skip("the test host has no short executable directory on the data volume")
 			}
-			if fault == checkScratchFaultReceiptRemoved {
+			switch fault {
+			case checkScratchFaultReceiptRemoved:
 				require.ErrorContains(t, err, "could not remove its files: "+checkScratchFault)
 				assert.Equal(t, checkHelperResult{}, result, "no verdict is accepted")
 				assert.DirExists(t, scratch, "the files the helper left remain")
+				return
+			case checkScratchFaultReplaced:
+				require.ErrorContains(t, err, "no longer matches its receipt")
+				assert.Equal(t, checkHelperResult{}, result, "no verdict is accepted")
+				owner, readErr := os.ReadFile(filepath.Join(scratch, checkScratchOwner))
+				require.NoError(t, readErr, "the other operation's folder remains")
+				assert.Equal(t, checkScratchReplacementOwner, string(owner), "its owner record is not overwritten")
+				assert.DirExists(t, filepath.Join(scratch+checkScratchMovedSuffix, "src"), "the check's own files remain")
+				assert.FileExists(t, filepath.Join(cp.checkWorkDir, id, checkScratchFile), "the receipt remains")
 				return
 			}
 			require.NoError(t, err)

@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/sys/unix"
 )
 
 // TestCheckCleanupPreservesReplacedEvidence keeps the original directory
@@ -180,6 +181,36 @@ func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 			assert.Equal(t, "saved result", string(saved))
 		})
 	}
+}
+
+// TestCheckScratchKeepsItsOwnerWhenRemovalFails removes a check's emptied
+// temporary folder after a late writer added a file to it. The removal fails
+// and the folder keeps its owner record, so once that file is gone the next
+// attempt still verifies the folder as the operation's and removes it.
+func TestCheckScratchKeepsItsOwnerWhenRemovalFails(t *testing.T) {
+	t.Parallel()
+	parent, id := t.TempDir(), newOperationID()
+	leaf := checkScratchLeaf(id)
+	dir := filepath.Join(parent, leaf)
+	require.NoError(t, os.Mkdir(dir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, checkScratchOwner), []byte(id), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "late"), nil, 0o600))
+	parentFD, err := unix.Open(parent, openDirFlags, 0)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, unix.Close(parentFD)) })
+	fd, err := unix.Open(dir, openDirFlags, 0)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, unix.Close(fd)) })
+
+	require.ErrorIs(t, removeOwnedCheckScratch(parentFD, fd, leaf, id), unix.ENOTEMPTY)
+	owner, err := os.ReadFile(filepath.Join(dir, checkScratchOwner))
+	require.NoError(t, err, "the owner record is back")
+	assert.Equal(t, id, string(owner))
+	assert.FileExists(t, filepath.Join(dir, "late"))
+
+	require.NoError(t, os.Remove(filepath.Join(dir, "late")))
+	require.NoError(t, removeOwnedCheckScratch(parentFD, fd, leaf, id))
+	assert.NoDirExists(t, dir)
 }
 
 // TestCheckCompleteKeepsAReadyResult finishes operations whose result is

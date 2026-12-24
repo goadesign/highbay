@@ -247,10 +247,25 @@ func removeRecordedCheckScratch(dir string, operationFD int) (retErr error) {
 	if uint64(st.Dev) != liveDevice || st.Ino != record.Inode || !ownedCheckScratch(st) {
 		return errors.New("the check execution directory was replaced during cleanup")
 	}
+	return removeOwnedCheckScratch(parentFD, fd, leaf, id)
+}
+
+// removeOwnedCheckScratch removes leaf, the emptied directory fd holds, once
+// the caller verified it as the check's own except for its owner record.
+// The record must go first, because only an empty directory can be removed.
+// If the removal then fails, as when a late writer added a file, the record
+// is written back through fd, so a later attempt still verifies the
+// directory as this operation's instead of refusing it as one that lost its
+// owner.
+func removeOwnedCheckScratch(parentFD, fd int, leaf, id string) error {
 	if err := unix.Unlinkat(fd, checkScratchOwner, 0); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	return unix.Unlinkat(parentFD, leaf, unix.AT_REMOVEDIR)
+	if err := unix.Unlinkat(parentFD, leaf, unix.AT_REMOVEDIR); err != nil {
+		_, restoreErr := writeAtomic(fd, checkScratchOwner, []byte(id), true)
+		return errors.Join(err, restoreErr)
+	}
+	return nil
 }
 
 // verifyCheckExecution checks the inherited handle before the helper can run.
