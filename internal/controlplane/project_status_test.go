@@ -418,9 +418,12 @@ func TestProjectStatusAfterEarlierTargetLands(t *testing.T) {
 			require.NoError(t, err)
 			held, ok := closed.Build.AsStarted()
 			require.True(t, ok)
+			merged, ok := held.Taking.AsMerged()
+			require.True(t, ok)
 			cp.mu.RLock()
 			err = cp.checkReadyAgreements(t.Context(), Principal{ID: agreedOwner, Kind: CallerUser},
-				[]buildAgreement{{ChangeID: b.ChangeID, RequestRevision: b.RequestRevision}}, held)
+				[]buildAgreement{{ChangeID: b.ChangeID, RequestRevision: b.RequestRevision}},
+				&buildMerge{TargetID: string(merged.TargetID), RunID: merged.RunID})
 			cp.mu.RUnlock()
 			assert.NoError(t, err, "Start build accepts the agreement the take did not land")
 

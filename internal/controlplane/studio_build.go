@@ -227,6 +227,7 @@ func (c *ControlPlane) startStudioBuild(
 	open buildFile,
 	openFound bool,
 	openProgress *genhighbay.StartedBuild,
+	openMerge *buildMerge,
 	source testSource,
 	workspace, repo, prefix, base string,
 	number int,
@@ -310,7 +311,7 @@ func (c *ControlPlane) startStudioBuild(
 		c.mu.Unlock()
 		return nil, err
 	}
-	if err := c.checkReadyAgreements(work, principal, agreements, openProgress); err != nil {
+	if err := c.checkReadyAgreements(work, principal, agreements, openMerge); err != nil {
 		c.mu.Unlock()
 		return nil, err
 	}
@@ -356,7 +357,7 @@ func (c *ControlPlane) startStudioBuild(
 		}
 	}
 	if state.Current != nil {
-		state.finishCurrentBuild(observedBuildMerge(openProgress))
+		state.finishCurrentBuild(openMerge)
 	}
 	state.Current = &saved
 	err = c.cards.saveProjectBuilds(state)

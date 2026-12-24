@@ -30,11 +30,14 @@ type mergedBuildTarget struct {
 // segment of Waiting, in the same order, and stops at the first order blocker.
 // A current build in state is open: callers pass the record through
 // withObservedMerge, so a merge Git already shows counts only its target.
+// The workspace also supplies the older targets for which it offers checks,
+// so the titles in the result name exactly the agreements in those actions.
 func (c *ControlPlane) projectAgreements(
 	ctx context.Context,
 	records []storedChangeCard,
 	state projectBuilds,
 	provenance madeFromRecord,
+	checkable ...*buildTarget,
 ) (agreementPlacements, error) {
 	groups := agreementPlacements{
 		Ready:     []*genhighbay.BuildAgreement{},
@@ -48,6 +51,9 @@ func (c *ControlPlane) projectAgreements(
 		cards[record.card.ChangeID] = record
 	}
 	var visible []buildAgreement
+	for _, target := range checkable {
+		visible = append(visible, target.Agreements...)
+	}
 	var members []buildAgreement
 	var mergedTargets []mergedBuildTarget
 	member := map[buildAgreement]struct{}{}
@@ -59,9 +65,6 @@ func (c *ControlPlane) projectAgreements(
 			})
 			for _, agreement := range target.Agreements {
 				member[agreement] = struct{}{}
-			}
-			if build.ChecksOnly {
-				visible = append(visible, target.Agreements...)
 			}
 		}
 	}

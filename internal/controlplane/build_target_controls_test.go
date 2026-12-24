@@ -344,9 +344,8 @@ func TestRunChecksAgain(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, landing, history.MergedBranch)
 
-	// A checks-only build whose branch took its first target after Add
-	// published a second offers only the taken target before Highbay records
-	// the take, and checking it again checks exactly that target.
+	// Git took a checks-only target after Add published a second target
+	// that needs a Builder. The first target's own run governs fresh checks.
 	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	later := buildableChange(t, cp, "check-receipts")
 	taken := current
@@ -371,6 +370,10 @@ func TestRunChecksAgain(t *testing.T) {
 	})
 	taken.Targets = append(taken.Targets, publishedBuildTarget{buildTarget: second, BaseCommit: head})
 	taken.ChangeID, taken.RequestRevision = later.ChangeID, later.RequestRevision
+	taken.AttemptID, taken.AssembledCommit = second.ID, ""
+	taken.Roles, taken.TestWriterOnly = buildRolesBuilderAndTestWriter, false
+	taken.WorkerSlots, taken.Slices = services.WorkerSlots, services.Slices
+	taken.TestWriter, taken.ReportNumber = testWriterAssignment{State: testsAssigned}, 0
 	cp.mu.RLock()
 	builds, err := cp.cards.loadProjectBuilds()
 	cp.mu.RUnlock()
@@ -386,6 +389,9 @@ func TestRunChecksAgain(t *testing.T) {
 	assert.Equal(t, []genhighbay.BuildTargetID{
 		genhighbay.BuildTargetID(checks.AttemptID), genhighbay.BuildTargetID(first.ID),
 	}, checkable)
+	assert.Contains(t, view.AgreementSummaries, &genhighbay.AgreedChangeSummary{
+		ChangeID: checksCard.ChangeID, RequestRevision: checksCard.RequestRevision, Summary: checksCard.Summary,
+	})
 	_, err = cp.RunChecksAgain(user, &genhighbay.RunChecksAgainPayload{TargetID: genhighbay.BuildTargetID(second.ID)})
 	assertRefused(t, err, "conflict")
 	_, err = cp.RunChecksAgain(user, &genhighbay.RunChecksAgainPayload{TargetID: genhighbay.BuildTargetID(first.ID)})

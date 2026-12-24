@@ -549,15 +549,11 @@ func Execute(
 // is read, it is returned with any later error, so a caller can check who owns
 // the run before reporting that error.
 func Read(root, runID string) (Request, State, error) {
-	if !runIDPattern.MatchString(runID) {
-		return Request{}, State{}, fmt.Errorf("run ID %q is not 32 lowercase hex characters", runID)
-	}
-	dir := filepath.Join(root, runID)
-	req, err := readRequest(dir)
+	req, err := ReadRequest(root, runID)
 	if err != nil {
 		return req, State{}, err
 	}
-	state, err := readState(dir, req)
+	state, err := readState(filepath.Join(root, runID), req)
 	if err != nil {
 		return req, State{}, err
 	}
