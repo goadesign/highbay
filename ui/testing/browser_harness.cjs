@@ -5163,9 +5163,10 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
       const checkGuidance = await until(tab, `(() => {
         const button = ${button};
         const notice = document.getElementById(button?.getAttribute('aria-describedby') ?? '');
+        const shelf = document.querySelector('.workspace-activity-panel')?.getBoundingClientRect().top ?? innerHeight;
         const visible = (item) => {
           const bounds = item?.getBoundingClientRect();
-          return bounds?.height > 0 && bounds.top >= 0 && bounds.bottom <= innerHeight;
+          return bounds?.height > 0 && bounds.top >= 0 && bounds.bottom <= Math.min(shelf, innerHeight);
         };
         const guidance = Array.from(document.querySelectorAll('.brief-submit-note, .adoption-baseline-copy'))
           .filter(item => item.textContent.trim() === ${JSON.stringify(baselinePurpose)});
@@ -5178,6 +5179,14 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
         await captureScreenshot(tab, path.join(input.capture_directory, `adoption-action-${name}-phone-${theme}.png`));
       }
     }
+    const attach = `Array.from(document.querySelectorAll('[data-brief-form] button'))
+      .find(button => button.textContent.trim() === 'Attach files')`;
+    await evaluate(tab, `(${attach})?.scrollIntoView({ block: 'center', behavior: 'instant' })`);
+    if (!await evaluate(tab, `(() => {
+      const bounds = (${attach})?.getBoundingClientRect();
+      const shelf = document.querySelector('.workspace-activity-panel')?.getBoundingClientRect().top ?? innerHeight;
+      return bounds?.height > 0 && bounds.top >= 0 && bounds.bottom <= Math.min(shelf, innerHeight);
+    })()`)) throw new Error("Attach files did not scroll clear of the Agents shelf");
   }
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
@@ -7413,11 +7422,24 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
 
   await checkBranch("import-opening");
   const fixImports = button("Fix imports first");
+  const settled = await until(tab, `(${overview}).then(state => state.adoption.next_action === 'review_service_imports' && state)`);
+  if (settled.timed_out) {
+    const { adoption, migration, designing } = await evaluate(tab, overview);
+    throw new Error("The ordinary baseline did not lead to import review: " + JSON.stringify({
+      next: adoption.next_action, baseline: adoption.baseline?.state, dependency: adoption.dependency_check?.state,
+      findings: adoption.service_imports?.total, branch: adoption.repository.branch, migration: migration?.state,
+      requests: designing.length,
+    }));
+  }
   if ((await until(tab, `Boolean(${fixImports} && ${button("Keep and describe a change")}) &&
     document.querySelector('main')?.textContent.includes('Examples by policy')`)).timed_out) {
-    throw new Error("Discover did not offer the reviewed import choices and evidence");
+    const state = await evaluate(tab, overview);
+    throw new Error("Discover did not offer the reviewed import choices and evidence: " +
+      JSON.stringify({ next: state.adoption.next_action, findings: state.adoption.service_imports?.total,
+        migrationChoices: state.adoption.service_imports?.migration.type,
+        visible: await evaluate(tab, "document.querySelector('main')?.innerText.slice(0, 800)") }));
   }
-  const before = await evaluate(tab, overview);
+  const before = settled.value;
   await captureBriefScreens(tab, input.capture_directory, "discover-import-review");
   await setViewport(tab, 1440, 900, false);
   await evaluate(tab, `(${fixImports}).click()`);
@@ -7428,7 +7450,7 @@ async function checkStandaloneBoundaryPreview(tab, input, overview) {
   if ((await evaluate(tab, overview)).migration !== undefined) throw new Error("Previewing the import plan authorized a migration");
   await captureBriefScreens(tab, input.capture_directory, "discover-import-migration-preview");
   await setViewport(tab, 1440, 900, false);
-  await evaluate(tab, `(${button("Start migration")}).click()`);
+  await evaluate(tab, `(${button("Start planning import fixes")}).click()`);
   if ((await until(tab, `Boolean(${button("Stop migration")})`)).timed_out) throw new Error("The import plan did not offer Stop migration");
   const after = await evaluate(tab, overview);
   if (after.migration?.starting_commit !== before.adoption.baseline.commit || after.migration.feature_change_id !== undefined ||

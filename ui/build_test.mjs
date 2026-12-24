@@ -316,6 +316,9 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(composer().submitLabel, "Migrate first, then design");
   assert.equal(composer().startNotice, baselinePurpose);
   assert.equal(composer().submitHint, undefined);
+  host.getAdoption = () => ({ repository: { ...adoption.repository, class: "go" }, next_action: "run_baseline" });
+  assert.equal(composer().submitLabel, "Plan Goa design, then design");
+  assert.equal(composer().strategySelector.props.children[0].props.children[1], "Review a Goa design first");
 
   // Saving on a failed commit keeps the chosen strategy. The service check
   // notice belongs to starting on a later commit, where checks can run.
@@ -3780,7 +3783,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ...strategyProps,
     repository: { ...strategyRepository, class: "go" },
   }));
-  assert.match(plainStrategyHtml, /no Goa v3 design\. Highbay needs a design to generate API code[\s\S]*Design my change[\s\S]*Plan a separate migration first/);
+  assert.match(plainStrategyHtml, /no Goa v3 design\. Highbay needs a design to generate API code[\s\S]*Include a Goa design with this request[\s\S]*Review a Goa design first/);
 
   const migrateComposerHtml = renderToStaticMarkup(React.createElement(BriefComposer, {
     draft: { key: "k", words: "Add refund alerts", fileNames: [], attempted: false, strategy: "migrate_first" },
@@ -4515,6 +4518,16 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     `. Start migration uses the current commit, <code>${cleanupCommitA.slice(0, 7)}</code>.`));
   assert.match(staleMigrateMarkup, />Start migration</);
   assert.doesNotMatch(staleMigrateMarkup, /Start designing uses/);
+  const staleGoDesignMarkup = renderToStaticMarkup(WorkspaceBriefStage({
+    ...checkedCommit,
+    brief: { ...checkedCommit.brief, delivery: { ...checkedCommit.brief.delivery, strategy: "migrate_first" } },
+    workspaceAdoption: {
+      repository: { ...reviewAdoption.repository, class: "go", commit: cleanupCommitA, main_packages: [] },
+      baseline: undefined, next_action: "run_baseline",
+    },
+  }));
+  assert.match(staleGoDesignMarkup, /Review a Goa design first[\s\S]*>Plan Goa design, then design</);
+  assert.doesNotMatch(staleGoDesignMarkup, /Include the layout move|>Start migration</);
 
   const dependencyRetry = renderToStaticMarkup(WorkspaceBriefStage({
     ...checkedCommit,

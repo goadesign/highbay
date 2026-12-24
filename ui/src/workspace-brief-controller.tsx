@@ -295,6 +295,7 @@ export function createBriefController(host: BriefControllerHost) {
       ? currentServiceImports(adoption) : undefined;
     const keepReviewedImports = keepImportsAt !== undefined && keepImportsAt === review?.baseline.op_id;
     const strategyRepository = firstRequestStrategyRepository(adoption);
+    const plainGo = strategyRepository?.class === "go";
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
     // While an earlier check waits for the owner's confirmation, a request
     // is saved with this commit and waits, where the server accepts one. A
@@ -335,7 +336,8 @@ export function createBriefController(host: BriefControllerHost) {
         architect={architect}
         savingForRepair={savingForRepair}
         existingRepository={adoption?.repository.commit !== undefined}
-        submitLabel={saveOnly ? "Save request" : selectedStrategy === "migrate_first" ? "Migrate first, then design" : "Start designing"}
+        submitLabel={saveOnly ? "Save request" : selectedStrategy === "migrate_first" ? plainGo
+          ? "Plan Goa design, then design" : "Migrate first, then design" : "Start designing"}
         submittingLabel={saveOnly ? "Saving…" : "Starting…"}
         startNotice={startNotice}
         submitHint={submitHint}
@@ -350,8 +352,11 @@ export function createBriefController(host: BriefControllerHost) {
             <label><Checkbox checked={selectedStrategy === "migrate_first"}
               disabled={disabled || saving || state.draft.attempted}
               onChange={(event) => editDraft({ ...state.draft,
-                strategy: event.currentTarget.checked ? "migrate_first" : "adopt_with_request" })} /> Review migration first</label>
-            {selectedStrategy !== "migrate_first" ? null : <p>Highbay saves your request, then prepares a separate migration for you to review. Feature design waits until the migration is merged and you decide what to do with the legacy files.</p>}
+                strategy: event.currentTarget.checked ? "migrate_first" : "adopt_with_request" })} />
+              {plainGo ? "Review a Goa design first" : "Review migration first"}</label>
+            {selectedStrategy !== "migrate_first" ? null : <p>{plainGo
+              ? "Highbay saves your request and prepares a separate Goa design. Feature design waits until that work is merged and you decide what to do with any legacy files."
+              : "Highbay saves your request, then prepares a separate migration for you to review. Feature design waits until the migration is merged and you decide what to do with the legacy files."}</p>}
           </div>
         )}
         serviceSelector={showServiceChoice && adoption !== undefined ? (

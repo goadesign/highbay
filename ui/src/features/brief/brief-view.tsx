@@ -60,6 +60,7 @@ interface BriefViewProps {
   message: string | null;
   startingSaved: boolean;
   startSavedLabel?: string;
+  startsSeparateMigration?: boolean;
   startSavedMessage: string | null;
   activeNote: DesignNoteDraft | null;
   sendingNote: boolean;
@@ -101,6 +102,7 @@ export function BriefView({
   message,
   startingSaved,
   startSavedLabel = "Start designing",
+  startsSeparateMigration = false,
   startSavedMessage,
   activeNote,
   sendingNote,
@@ -190,7 +192,7 @@ export function BriefView({
   const dependencyFailure = dependencyCheckFailure(check);
   const noticeID = useId();
   const migrationIntent = check === undefined &&
-    ((!postMigrationReady && heldByMigration) || startSavedLabel === "Start migration");
+    ((!postMigrationReady && heldByMigration) || startsSeparateMigration);
   // The owner's stop holds the request until its restart, which the check's
   // panel names once, with its commit. The request says only that it is saved
   // and leaves out the start notice, which would repeat the panel.
@@ -323,7 +325,7 @@ export function BriefView({
       : direction !== undefined ? "The Architect reported the scope and outcomes."
       : sent ? "Sent to the Architect. It hasn’t been opened yet."
         : importReview !== undefined ? "Your request is saved."
-        : canStartSaved ? "Saved. Choose Start designing to send it to the Architect."
+        : canStartSaved ? `Saved. Choose ${startSavedLabel} to continue.`
           : waitingOnAdoption ? "Saved. Waiting for the repository checks."
             : architectStopped || showManualRetry || architect?.first_turn_without_tools === true
               ? "Saved. The Architect hasn’t opened this request."

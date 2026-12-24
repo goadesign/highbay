@@ -90,6 +90,7 @@ export function ExistingRepositoryOpening({
   const compare = <LinkButton variant="text" onClick={(event) => setComparison(event.currentTarget)}>Compare layouts</LinkButton>;
   const featureLabel = review === undefined ? "Request a change" : "Keep and describe a change";
   const migrationLabel = review !== undefined ? "Fix imports first" : plain ? "Plan a Goa design" : "Plan a move to the Golden Path";
+  const startLabel = review !== undefined ? "Start planning import fixes" : plain ? "Start planning the Goa design" : "Start migration";
   const featureDetail = review !== undefined ? "Keep the reviewed imports in place and start a feature or fix."
     : plain ? "Describe a feature or fix. Draft the Goa design with your change, or review it first."
       : "Describe a feature or fix. Include the layout move with it, or migrate first.";
@@ -161,7 +162,7 @@ export function ExistingRepositoryOpening({
             {action.error === null ? null : <p className="workspace-error" role="alert">{action.error}</p>}
             {branch === undefined ? <p>Switch to a local Git branch to start migration.</p> : null}
             <Button type="button" variant="primary" disabled={disabled || commit === undefined || branch === undefined || serviceRequired || action.pending !== null}
-              onClick={() => void startMigration()}>{action.pending === "start" ? "Starting migration…" : "Start migration"}</Button>
+              onClick={() => void startMigration()}>{action.pending === "start" ? "Starting…" : startLabel}</Button>
           </div>
         </section>
       )}

@@ -485,6 +485,8 @@ export function WorkspaceBriefStage({
   const chosenSavedStrategy = savedStrategyChoices[changeID] ?? brief.delivery?.strategy;
   const resolvedSavedStrategy = strategyRepository !== undefined ? resolveStrategySelection(chosenSavedStrategy)
     : migrationForBrief === undefined ? savedScope?.strategy : undefined;
+  const startsSeparateMigration = resolvedSavedStrategy === "migrate_first";
+  const plainGo = workspaceAdoption?.repository.class === "go";
   const showSavedService = savedScope === undefined && !postMigrationReady && brief.action === "start" && workspaceAdoption !== undefined &&
     needsServiceChoice(workspaceAdoption);
   const chosenSavedService = savedServiceChoices[changeID] ?? brief.delivery?.service;
@@ -501,8 +503,9 @@ export function WorkspaceBriefStage({
   const serviceSummary = showSavedService && resolvedSavedService !== undefined
     ? resolvedSavedService.type === "new_service" ? "Add a new Goa service" : `Adopt ${resolvedSavedService.value.package_dir === "." ? "the module root" : resolvedSavedService.value.package_dir}`
     : undefined;
-  const strategySummary = strategyRepository === undefined ? undefined : resolvedSavedStrategy === "migrate_first"
-    ? "Review migration first" : "Include the layout move with this request";
+  const strategySummary = strategyRepository === undefined ? undefined : startsSeparateMigration
+    ? plainGo ? "Review a Goa design first" : "Review migration first"
+    : plainGo ? "Include a Goa design with this request" : "Include the layout move with this request";
   const originalProof = testRepair?.candidate?.original_test_proof;
   const activeRepair = isActiveTestRepair(testRepair) ? testRepair : undefined;
   // A request that waits only on a check of its own commit is simply saved:
@@ -603,6 +606,7 @@ export function WorkspaceBriefStage({
       sending={waking}
       message={wakeMessage}
       startingSaved={startingSavedBrief}
+      startsSeparateMigration={startsSeparateMigration}
       startSavedLabel={serviceStep === "retry_design_dependencies" ? "Retry dependency check"
         : savedScope !== undefined && serviceStep === "retry_service_imports"
         ? "Retry boundary check"
@@ -610,8 +614,8 @@ export function WorkspaceBriefStage({
           ? "Check service boundaries"
           : migrationRestart
             ? "Restart migration"
-            : (!postMigrationReady && migrationForBrief !== undefined) || resolvedSavedStrategy === "migrate_first"
-              ? "Start migration"
+            : (!postMigrationReady && migrationForBrief !== undefined) || startsSeparateMigration
+              ? plainGo ? "Plan Goa design, then design" : "Start migration"
               : "Start designing"}
       startSavedMessage={startSavedBriefMessage}
       activeNote={activeNote}

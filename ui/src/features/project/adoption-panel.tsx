@@ -614,10 +614,11 @@ export function StrategyChoiceSection({
 }: StrategyChoiceSectionProps) {
   const choiceID = useId();
   const selected = resolveStrategySelection(value);
+  const plainGo = repository.class === "go";
   const outsideServiceDesignPackages = repository.outside_service_design_packages;
   const missingProjectDesign = repository.findings.some(({ code }) => code === "missing_goa_project_design");
   const missingServiceDesign = repository.findings.some(({ code }) => code === "missing_goa_service_design");
-  const hasReason = showRepositoryReason && (outsideServiceDesignPackages !== undefined || repository.class === "go" ||
+  const hasReason = showRepositoryReason && (outsideServiceDesignPackages !== undefined || plainGo ||
     missingProjectDesign || missingServiceDesign);
   return (
     <div className="adoption-service" data-embedded={embedded || undefined} role="group" aria-labelledby={choiceID}
@@ -634,7 +635,7 @@ export function StrategyChoiceSection({
               : <code>{outsideServiceDesignPackages.example_dir}/</code>}.
             {" "}Highbay looks for each service design in <code>services/&lt;service&gt;/design/</code>.
           </p>
-        ) : repository.class === "go" ? (
+        ) : plainGo ? (
           <p id={`${choiceID}-layout`}>
             This module has no Goa v3 design. Highbay needs a design to generate API code.
           </p>
@@ -651,14 +652,16 @@ export function StrategyChoiceSection({
         <Button variant="secondary" aria-pressed={selected === "adopt_with_request"} disabled={disabled}
           aria-labelledby={`${choiceID}-design`} aria-describedby={`${choiceID}-design-effect`}
           onClick={() => onChange("adopt_with_request")}>
-          <strong id={`${choiceID}-design`}>Design my change</strong>
-          <span id={`${choiceID}-design-effect`}>Review your feature and any repository changes it needs together.</span>
+          <strong id={`${choiceID}-design`}>{plainGo ? "Include a Goa design with this request" : "Design my change"}</strong>
+          <span id={`${choiceID}-design-effect`}>{plainGo ? "Review the Goa design and your requested change together."
+            : "Review your feature and any repository changes it needs together."}</span>
         </Button>
         <Button variant="secondary" aria-pressed={selected === "migrate_first"} disabled={disabled}
           aria-labelledby={`${choiceID}-migration`} aria-describedby={`${choiceID}-migration-effect`}
           onClick={() => onChange("migrate_first")}>
-          <strong id={`${choiceID}-migration`}>Plan a separate migration first</strong>
-          <span id={`${choiceID}-migration-effect`}>Review a migration that preserves existing behavior. Your request waits until it’s merged.</span>
+          <strong id={`${choiceID}-migration`}>{plainGo ? "Review a Goa design first" : "Plan a separate migration first"}</strong>
+          <span id={`${choiceID}-migration-effect`}>{plainGo ? "Review the Goa design on its own. Your request waits for that work to merge."
+            : "Review a migration that preserves existing behavior. Your request waits until it’s merged."}</span>
         </Button>
       </div>
     </div>
