@@ -157,7 +157,7 @@ func (c *ControlPlane) readWorkingCopyFiles(
 		defer func() { <-turn }()
 	default:
 		return genhighbay.MakeWorkingCopyBusy(errors.New(
-			"Highbay is using the Builder's copy for another operation. Refresh when it finishes.",
+			"The Builder’s files are busy. Try again in a moment.",
 		))
 	}
 	current, err := openWorkingCopyFiles(work, workspace, c.cards.dir, assignment)
