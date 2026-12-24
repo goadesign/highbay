@@ -36,7 +36,7 @@ var goaValidationLocation = regexp.MustCompile(`^\[(.+\.go):([0-9]+)\] (.+?): (.
 
 // verifyTestRepair checks the saved candidate and records how the original
 // tests fared. Only a distinct test execution receives a second output ID.
-func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRecord) {
+func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRecord, running *runningRepairCheck) {
 	candidate := *repair.Candidate
 	var designOutput *string
 	checkID := candidate.CandidateCheck.OpID
@@ -46,7 +46,7 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 	var shared bool
 	var unparsable error
 	checked := c.runRepairVerdict(ctx, checkID, func(work context.Context) (checkHelperResult, error) {
-		return c.runExportedModuleCheck(work, checkID, checkToolRepair, func(root string, evidence *os.Root) (string, error) {
+		return c.runExportedModuleCheck(work, checkID, checkToolRepair, running.observe, func(root string, evidence *os.Root) (string, error) {
 			if err := captureRepositoryDiff(work, repair.Repo, string(repair.Target.Commit),
 				string(repair.Candidate.Commit), evidence); err != nil {
 				return "", err
@@ -73,6 +73,7 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 				return "", err
 			}
 			if repair.DependencyFloor != nil {
+				running.observe(checkHelperProgress{Step: checkStepRepairDesign})
 				var stopped error
 				candidate.DesignCheck, designOutput, stopped = c.checkRepairDesign(work, repair, module)
 				if stopped != nil {
@@ -111,11 +112,15 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 	proof := checked.OriginalTestProof
 	if !shared {
 		originalID := newOperationID()
+		originalRunning := newRunningRepairCheck(originalID)
 		candidate.OriginalTestProof = repairSetupFailure(originalID, "Checking the starting commit's original tests and fixtures.")
 		candidate.OriginalTestProof.State = "running"
-		c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) { current.Candidate = &candidate })
+		c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) {
+			current.Candidate = &candidate
+			c.repositoryTask(string(repair.ID)).repairCheck = originalRunning
+		})
 		original := c.runRepairVerdict(ctx, originalID, func(work context.Context) (checkHelperResult, error) {
-			return c.runExportedModuleCheck(work, originalID, checkToolOriginalTests, func(root string, _ *os.Root) (string, error) {
+			return c.runExportedModuleCheck(work, originalID, checkToolOriginalTests, originalRunning.observe, func(root string, _ *os.Root) (string, error) {
 				if err := stageDeclaredTestModules(work, repair.Repo, root, originalFiles); err != nil {
 					return "", err
 				}
@@ -155,7 +160,7 @@ func (c *ControlPlane) runRepairModuleCheck(
 	export func(ctx context.Context, source string, evidence *os.Root) (string, error),
 ) *genhighbay.RepairCheck {
 	checked := c.runRepairVerdict(ctx, opID, func(work context.Context) (checkHelperResult, error) {
-		return c.runExportedModuleCheck(work, opID, tool, func(source string, evidence *os.Root) (string, error) {
+		return c.runExportedModuleCheck(work, opID, tool, nil, func(source string, evidence *os.Root) (string, error) {
 			return export(work, source, evidence)
 		})
 	})
@@ -371,6 +376,7 @@ func (op *checkOperation) checkRepair(
 	} else if err := op.reportServiceImports(); err != nil {
 		return checkHelperResult{}, op.finish(err)
 	}
+	op.report.step(checkStepModules)
 	if _, ok, err := op.prepareDeclaredTestModules(ctx); err != nil || !ok {
 		if err != nil {
 			return checkHelperResult{}, op.finish(err)
@@ -423,7 +429,8 @@ func (op *checkOperation) checkRepair(
 		}
 	}
 
-	events := &repairTestEvents{}
+	op.report.step(checkStepTests)
+	events := &repairTestEvents{report: op.report.packages}
 	op.commandOutput = io.MultiWriter(op.out, events)
 	_, passed, err := op.runGo(ctx, module, "test",
 		"test", "-count=1", "-json", "./...")

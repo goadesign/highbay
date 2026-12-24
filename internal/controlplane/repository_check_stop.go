@@ -50,12 +50,18 @@ var errCheckStoppedByOwner = errors.New("the project owner stopped the check")
 // ended: a baseline that could not confirm that saves cleanup_failed instead.
 const baselineStoppedMessage = "You stopped this baseline check. Restart it to test the same commit."
 
+// unfollowedCheckMessage explains why the current server cannot stop a check
+// whose earlier helper still holds its files.
+const unfollowedCheckMessage = "Highbay can't stop this check: it started before this Highbay server started, " +
+	"and this server can't reach its commands. Discover will update once the check's files are released."
+
 // StopRepositoryCheck stops the running first-use check named by p.OpID: the
 // design dependency check or the baseline check. Under the card lock it saves
 // the owner's decision for the checkout the check's own record names, then
 // signals the check. The check keeps the slot until its commands return, so
 // no other check overlaps them. A check that finished, is already stopping,
-// or was replaced by another one is refused as a conflict. A save that fails
+// or was replaced by another one is refused as a conflict. A running check
+// an earlier server started has its own refusal. A save that fails
 // before its rename signals nothing; one whose rename published the stop
 // signals the check as usual and answers with a fault that says so
 // (unflushedAdoptionFault).
@@ -70,7 +76,10 @@ func (c *ControlPlane) StopRepositoryCheck(ctx context.Context, p *genhighbay.St
 	}
 	notRunning := genhighbay.MakeConflict(errors.New(
 		"This check is no longer running: it finished, is already stopping, or another check replaced it."))
-	if c.activeAdoptionBaseline != p.OpID || c.stopActiveCheck == nil {
+	if !c.canStopRepositoryCheck(p.OpID) {
+		if c.activeAdoptionBaseline == p.OpID {
+			return c.unfollowedStopRefusal(p.OpID, notRunning)
+		}
 		return notRunning
 	}
 	saved, err := c.cards.loadAdoption()
@@ -222,4 +231,27 @@ func (c *ControlPlane) withoutStoppedCheck(entries []stoppedCheck, target adopti
 	return slices.DeleteFunc(slices.Clone(entries), func(entry stoppedCheck) bool {
 		return c.sameAdoptionTarget(entry.Target, target)
 	})
+}
+
+// canStopRepositoryCheck reports whether this server holds the cancel handle
+// for the operation. The workspace and Stop use this under the card lock.
+func (c *ControlPlane) canStopRepositoryCheck(opID string) bool {
+	return c.activeAdoptionBaseline == opID && c.stopActiveCheck != nil
+}
+
+// unfollowedStopRefusal names an earlier server's check only when its saved
+// record is still running and no stop has reached it. The caller holds mu.
+func (c *ControlPlane) unfollowedStopRefusal(opID string, notRunning error) error {
+	saved, err := c.cards.loadAdoption()
+	if err != nil {
+		return err
+	}
+	stopped := slices.ContainsFunc(saved.Stopped, func(entry stoppedCheck) bool { return entry.OpID == opID })
+	baseline, dependencies := saved.Baseline, saved.Dependencies
+	runningBaseline := baseline != nil && baseline.OpID == opID && baseline.State == "running"
+	runningDependencies := dependencies != nil && dependencies.OpID == opID && dependencies.State == "checking"
+	if !stopped && (runningBaseline || runningDependencies) {
+		return genhighbay.MakeConflict(errors.New(unfollowedCheckMessage))
+	}
+	return notRunning
 }

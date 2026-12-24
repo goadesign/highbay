@@ -129,6 +129,7 @@ var TestRepair = Type("TestRepair", func() {
 	Attribute("worker_action", RepairWorkerAction, "Action available now for this repair using Start test repair with its starting commit.")
 	Attribute("message", String, "Detail for the owner: why Highbay cannot continue, where a discard left files, or which working copy or branch Highbay kept after the merge and why.")
 	Attribute("candidate", RepairCandidate, "The latest candidate and its test evidence, once checked.")
+	Attribute("running_check", RunningRepositoryCheck, "Live progress of the candidate check or a separate original test execution, identified by its operation ID. Present while this server runs that check.")
 	Attribute("diff_available", Boolean, "Whether the candidate check has saved the complete diff for the owner to read. The check can still be running.")
 	OneOf("approval", "Whether the owner can approve the checked candidate now.", func() {
 		TypeName("RepairApproval")

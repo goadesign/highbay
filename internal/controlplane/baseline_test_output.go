@@ -66,6 +66,11 @@ type (
 		incomplete    bool
 		evidenceBytes int
 		failures      []baselineTestFailure
+		// report receives the package counts as Go reports package
+		// results; nil when the capture only reads saved output.
+		report *checkProgressReporter
+		// finishedPackages and failedPackages count package-level results.
+		finishedPackages, failedPackages int
 	}
 )
 
@@ -161,6 +166,11 @@ func (capture *baselineTestCapture) record(line []byte) error {
 		if event.Test == "" {
 			delete(capture.packages, event.Package)
 			capture.finished = true
+			capture.finishedPackages++
+			if event.Action == "fail" {
+				capture.failedPackages++
+			}
+			capture.reportPackages()
 			return nil
 		}
 		if tests == nil {
@@ -187,6 +197,14 @@ func (capture *baselineTestCapture) record(line []byte) error {
 	capture.incomplete = true
 	_, err := capture.output.Write(line)
 	return err
+}
+
+// reportPackages sends the package counts after a package finished. The
+// caller holds mu.
+func (capture *baselineTestCapture) reportPackages() {
+	if capture.report != nil {
+		capture.report.packages(goTestPackageCounts{Finished: capture.finishedPackages, Failed: capture.failedPackages})
+	}
 }
 
 // recordLocation leaves matching repeated reports usable but refuses to pick

@@ -12,7 +12,7 @@ import {
   adoptionLeadsProjectHome, adoptionReadinessBadge, canStartRepositoryBrief, checkoutSetupStep, currentBaselineRecovery,
   currentServiceImports, dependencyCheckFailure, designStartNotice, firstRequestStrategyRepository, hasServiceCheck,
   isUnblockedNewWorkspace, isUnsupportedRepository, needsAdoptionStrategy, needsServiceChoice, repositoryBlockers, requestWaitsOnCheck,
-  resolveServiceSelection, resolveStrategySelection, serviceCheckStep, shortCommit, stoppableCheck,
+  resolveServiceSelection, resolveStrategySelection, runningCheckFor, serviceCheckStep, shortCommit, stoppableCheck,
   type AdoptionService, type AdoptionStrategy, type OpenRequestCheck,
 } from "./domain/adoption";
 import type { WorkspaceAddress } from "./domain/journey";
@@ -316,6 +316,7 @@ export function WorkspaceAdoptionCards({
                   : `Tests passed on commit ${checkedCommit}. Your request stays saved while you check its service boundaries.`,
               failure: dependencyCheckFailure(migrationCheck) ?? migrationCheck.import_check_failure?.message,
               notice: designStartNotice(migrationCheck, { commit: checkedCommit }),
+              running: migrationPresentsCheck ? runningCheckFor(migrationCheck, migrationCheck.dependency_check?.op_id) : undefined,
               starting: migration.feature_change_id === undefined ? adoption.state.migration.pending === "resume" : startingSavedBrief,
               retryError: startSavedBriefMessage,
               onRetry: onRetryServiceCheck,

@@ -60,8 +60,18 @@ func TestSavedDependencyCheckResumesOnlyWhenItsGoCommandsStopped(t *testing.T) {
 		assert.Equal(t, s.pending.OpID, s.slot())
 		saved := s.load(t)
 		assert.Equal(t, s.pending, *saved.Dependencies)
-		assert.EqualValues(t, "checking_design_dependencies",
-			s.cp.adoptionForDesign(s.insp, s.target, saved, s.slot()).NextAction)
+		shown, err := s.cp.readWorkspaceAdoption(s.user)
+		require.NoError(t, err)
+		assert.EqualValues(t, "checking_design_dependencies", shown.NextAction)
+		if assert.NotNil(t, shown.RunningCheck) {
+			assert.Equal(t, s.pending.OpID, shown.RunningCheck.OpID)
+			_, unobserved := shown.RunningCheck.Progress.AsUnobserved()
+			assert.True(t, unobserved, "this server cannot follow the earlier check")
+		}
+		assertRefusalSays(t, s.cp.StopRepositoryCheck(s.user, &genhighbay.StopRepositoryCheckPayload{
+			OpID: s.pending.OpID,
+		}), "conflict", "it started before this Highbay server started")
+		assert.Empty(t, s.load(t).Stopped, "the refusal records no owner stop")
 		// A request saved meanwhile waits for the held check.
 		assert.EqualValues(t, "queued", s.saveRequest(t, s.target.Commit, "5c1d6e0b-2f9e-4a37-9d63-2b0f61c4a8e1").Delivery.State)
 

@@ -7,9 +7,10 @@ import { shortCommit, type CheckDetails, type OpenCheckOutput } from "../../doma
 import { SavedPatch } from "./saved-patch";
 import { CheckedFileSourceContent } from "./checked-file-source";
 import { useFocusOnRemoval } from "./review-focus";
+import { RunningCheckBadge, RunningCheckNotice } from "./running-check-status";
 import { displayFilePath } from "../../domain/file-paths";
 import {
-  canDiscardTestRepair, partitionRepairFiles,
+  canDiscardTestRepair, isRunningOriginalTestProof, partitionRepairFiles,
   repairCheckSummary, repairConfirmationKey, repairConfirmationLabel, repairStartingBaseline,
   repairStatusSummary, requiresDeliberateRepairConfirmation, sharedOriginalTestProof,
   type RepairCheckKind, type RepairDiffState, type ReviewDiffProblem,
@@ -135,6 +136,7 @@ export function TestRepairPanel({
   onRefresh,
 }: TestRepairPanelProps) {
   const headingID = useId();
+  const checkNoticeID = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const recoverFocus = useFocusOnRemoval(headingRef);
   const confirmID = useId();
@@ -145,6 +147,8 @@ export function TestRepairPanel({
   const underwayCheck = underway ? startingCheck : undefined;
   const baseShort = shortCommit(repair.base_commit);
   const candidate = repair.candidate;
+  const running = repair.running_check;
+  const checkingOriginal = isRunningOriginalTestProof(repair);
   const sharedProof = sharedOriginalTestProof(candidate);
   const candidateShort = shortCommit(candidate?.commit);
   const partitioned = candidate === undefined ? null : partitionRepairFiles(candidate.changed_files);
@@ -196,16 +200,20 @@ export function TestRepairPanel({
               ) : null}
             </div>
           </div>
-          {approvalReasonVisible ? null : <Badge variant={status.badgeVariant}>{status.badgeLabel}</Badge>}
+          {approvalReasonVisible ? null : running === undefined
+            ? <Badge variant={status.badgeVariant}>{status.badgeLabel}</Badge>
+            : <RunningCheckBadge running={running} />}
         </header>
       ) : (
         <h2 id={headingID} ref={headingRef} tabIndex={-1}>{underwayCheck.module_path === "." ? "Failing baseline tests"
           : <>Failing tests in <code>{underwayCheck.module_path}</code></>}</h2>
       )}
 
-      {underwayCheck === undefined ? approvalReasonVisible ? null : <p className="repair-copy">{status.detail}</p> : (
+      {underwayCheck === undefined ? approvalReasonVisible || running !== undefined ? null : <p className="repair-copy">{status.detail}</p> : (
         <p className="repair-copy">Highbay works in a separate copy. Changes reach <code>{repair.target_branch}</code> only if you approve the fix.</p>
       )}
+      {running === undefined ? null : <RunningCheckNotice running={running} id={checkNoticeID}
+        label={checkingOriginal ? `Original tests against the ${mergeName}.` : undefined} />}
 
       {diffProblem !== undefined && candidate !== undefined ? (
         <ReviewDiffNotice ref={recoverFocus} problem={diffProblem} disabled={busy} hideBehindDiff={diffOpen} canReviewFiles={canReviewFiles}
@@ -287,7 +295,7 @@ export function TestRepairPanel({
 
       {candidate !== undefined ? (
         <div className="repair-evidence">
-          {dependencyUpdate && checkingCandidate ? null : (
+          {checkingCandidate && (dependencyUpdate || running !== undefined) ? null : (
             <div className="repair-checks">
               {candidate.design_check === undefined ? null : (
                 <section className="repair-check">
@@ -315,7 +323,7 @@ export function TestRepairPanel({
                 disabled={disabled}
                 onOpenOutput={onOpenOutput}
               />}
-              {candidate.original_test_proof === undefined || sharedProof !== undefined ? null : (
+              {candidate.original_test_proof === undefined || sharedProof !== undefined || checkingOriginal ? null : (
                 <RepairCheckCard
                   heading={`Original tests against the ${mergeName}`}
                   kind="original"

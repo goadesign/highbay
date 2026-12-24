@@ -2648,6 +2648,15 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.match(renderRepair({ ...checkingUpdate, diff_available: false }), /Review files/);
   assert.doesNotMatch(updateHtml, /Tests in the update|View update test output/);
   assert.match(updateHtml, /evaluates the committed design before running tests/);
+  const designProgress = renderRepair({
+    ...checkingUpdate,
+    running_check: {
+      op_id: checkingUpdate.candidate.candidate_check.op_id,
+      progress: { type: "preparing", value: { step: "repair_design" } },
+    },
+  });
+  assert.match(designProgress, /Evaluating the committed design\./);
+  assert.doesNotMatch(designProgress, /Tests in the update|View update test output/);
 
   // A published result can identify which tests are running and expose completed output.
   const proofHtml = renderRepair({
@@ -2663,6 +2672,32 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.match(proofHtml, /Tests in the update passed/);
   assert.match(proofHtml, /View update test output/);
   assert.match(proofHtml, /The original tests from commit \w+ are running/);
+  const checkingOriginal = {
+    ...checkingUpdate,
+    candidate: {
+      ...checkingUpdate.candidate,
+      candidate_check: pureProdCandidate.candidate_check,
+      original_test_proof: { ...pureProdCandidate.original_test_proof, state: "running" },
+    },
+    running_check: {
+      op_id: pureProdCandidate.original_test_proof.op_id,
+      progress: { type: "testing", value: { finished: 3, failed: 1 } },
+    },
+  };
+  const originalProgress = renderRepair(checkingOriginal);
+  assert.match(originalProgress, /Original tests.*?3 packages finished.*?1 failed/s);
+  const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx");
+  const repairActivity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    showAgents: true, stageAgents: [], working: new Set(),
+    observed: [{ subject: { type: "project", value: {} }, work: [{ actor: { type: "highbay", value: "repair_check" } }] }],
+    workspace: {
+      designing: [], merged: [], waiting: [], test_repair: checkingOriginal,
+      team: { roles: [], recent_messages: [], channel: "#team" },
+    },
+    address: { kind: "project" }, changes: [], serviceTitles: new Map(),
+    agents: { state: { agentMessageDrafts: new Map() } }, disconnected: true,
+  }));
+  assert.match(repairActivity, /Checking the original tests · Running tests: 3 packages finished, 1 failed, when last heard/);
 
   // One execution has one output action, including when its original coverage is incomplete.
   const unchangedCandidate = {
@@ -4735,7 +4770,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const stopAdoption = (next, fields) => ({
     ...checkedCommit.workspaceAdoption, baseline: undefined, next_action: next, ...fields,
   });
-  const dependencyCheck = (state) => ({ dependency_check: { op_id: stopOp, commit: migrationCommit, state } });
+  const dependencyCheck = (state, progress = { type: "preparing", value: { step: "dependencies" } }) => ({
+    dependency_check: { op_id: stopOp, commit: migrationCommit, state },
+    running_check: state === "running" ? { op_id: stopOp, progress } : undefined,
+  });
   const testsCheck = (fields) => ({
     baseline: { op_id: stopOp, commit: migrationCommit, module_path: checkedCommit.workspaceAdoption.repository.module_path,
       ...fields },
@@ -4744,12 +4782,18 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     `If you stop ${subject}, design for every request saved on this commit waits until you restart ${pronoun}.`;
   const literal = (text) => new RegExp(text.replaceAll(".", "\\."));
   const testsPurpose = "These tests show which failures were already present before your change.";
-  const dependencyPurpose = "Highbay checks that this commit’s Go dependencies support its design.";
+  const dependencyPurpose = "Checking Go dependencies.";
+  const unobservedDependency = stopAdoption("checking_design_dependencies", dependencyCheck("running", {
+    type: "unobserved", value: {},
+  }));
   for (const { name, adoption, shown, hidden } of [
     { name: "a running dependency check", adoption: stopAdoption("checking_design_dependencies", dependencyCheck("running")),
-      shown: [literal(`${dependencyPurpose} ${stopHolds("the dependency check", "it")}`),
+      shown: [literal(dependencyPurpose), literal(stopHolds("the dependency check", "it")),
         /<button[^>]*aria-describedby="[^"]+"[^>]*>Stop dependency check</],
       hidden: /Restart|Stop tests/ },
+    { name: "a dependency helper from an earlier server", adoption: unobservedDependency,
+      shown: [/Started before this Highbay server started/, /This server can’t follow or stop it/],
+      hidden: />Stop dependency check<|>Restart dependency check</ },
     { name: "a stopping dependency check", adoption: stopAdoption("checking_design_dependencies", dependencyCheck("stopping")),
       shown: [/Stopping dependency check/, /Design for requests saved on this commit waits until you restart the dependency check\./],
       hidden: /Stop dependency check<|Restart|Highbay is stopping/ },
@@ -4816,6 +4860,14 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ...homeHeldProps, workspaceAdoption: stopAdoption("checking_design_dependencies", dependencyCheck("running")),
   }));
   assert.equal(migrationStop.match(/>Stop dependency check</g)?.length, 1);
+  for (const page of [
+    WorkspaceAdoptionCards({ ...homeHeldProps, workspaceAdoption: unobservedDependency }),
+    WorkspaceBriefStage({ ...checkedCommit, brief: heldBrief, workspaceAdoption: unobservedDependency }),
+  ]) {
+    const html = renderToStaticMarkup(page);
+    assert.match(html, /This server can’t follow or stop it/);
+    assert.doesNotMatch(html, />Stop dependency check<|>Restart dependency check</);
+  }
   // Each surface shows only its own check's Stop or Restart in flight or
   // refused: another check's change neither labels, disables nor explains it.
   const otherOp = "3".repeat(32);
@@ -6179,7 +6231,10 @@ test("Stop and Restart act only on the check the page still offers them for", as
   const { createAdoptionController } = module.exports;
   const opID = "66666666666666666666666666666666";
   const newer = "55555555555555555555555555555555";
-  const running = (op) => ({ next_action: "checking_design_dependencies", dependency_check: { op_id: op, state: "running" } });
+  const running = (op) => ({
+    next_action: "checking_design_dependencies", dependency_check: { op_id: op, state: "running" },
+    running_check: { op_id: op, progress: { type: "preparing", value: { step: "dependencies" } } },
+  });
   const stopped = (op) => ({ next_action: "restart_check", dependency_check: { op_id: op, state: "stopped" } });
   const stoppedTests = (op) => ({ next_action: "restart_check", baseline: { op_id: op, failure_reason: "stopped" } });
   const conflict = serverReply(409, "conflict", "This check is no longer running.");
@@ -6426,7 +6481,10 @@ test("a Restart pressed from the keyboard leaves the focus on its check's notice
     const { DependencyCheckSection } = bundleChannelModule("src/features/project/repository-check-actions.tsx", new Map(), runtime);
     const opID = "a".repeat(32);
     const stopped = (op) => ({ next_action: "restart_check", dependency_check: { op_id: op, state: "stopped" } });
-    const running = (op) => ({ next_action: "checking_design_dependencies", dependency_check: { op_id: op, state: "running" } });
+    const running = (op) => ({
+      next_action: "checking_design_dependencies", dependency_check: { op_id: op, state: "running" },
+      running_check: { op_id: op, progress: { type: "preparing", value: { step: "dependencies" } } },
+    });
     const restarts = [];
     const controls = {
       changeFor: () => undefined, onStop: () => {}, onRestart: (check) => restarts.push(check.opID),

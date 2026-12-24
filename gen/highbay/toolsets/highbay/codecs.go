@@ -7550,7 +7550,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved. stopping: the owner stopped it and Highbay is ending its commands.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("failure_reason")},
@@ -7561,6 +7561,96 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Original diagnostic or result from the operation, available beside its saved output.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check")},
+		JSONType:    "object",
+		Description: "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Operation ID of the running check this observation describes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress")},
+		JSONType:    "object",
+		Description: "What the check reported last, or that Highbay cannot observe it.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"preparing",
+			"testing",
+			"unobserved",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The current server is checking design dependencies or preparing the module for tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("step")},
+		JSONType:    "string",
+		Description: "The preparation the check reported last.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "go test is running.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "testing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("finished")},
+		JSONType:    "integer",
+		Description: "Packages go test reported as passed, failed or skipped, including packages without tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "testing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("failed")},
+		JSONType:    "integer",
+		Description: "Finished packages whose tests or build failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "testing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The current server cannot follow the earlier first-use check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "unobserved",
+			},
+		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline")},
@@ -7585,7 +7675,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved. stopping: the owner stopped it and Highbay is ending its commands.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("failure_reason")},
@@ -9200,7 +9290,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved. stopping: the owner stopped it and Highbay is ending its commands.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("failure_reason")},
@@ -9211,6 +9301,96 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Original diagnostic or result from the operation, available beside its saved output.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check")},
+		JSONType:    "object",
+		Description: "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Operation ID of the running check this observation describes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress")},
+		JSONType:    "object",
+		Description: "What the check reported last, or that Highbay cannot observe it.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"preparing",
+			"testing",
+			"unobserved",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The current server is checking design dependencies or preparing the module for tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("step")},
+		JSONType:    "string",
+		Description: "The preparation the check reported last.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "go test is running.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "testing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("finished")},
+		JSONType:    "integer",
+		Description: "Packages go test reported as passed, failed or skipped, including packages without tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "testing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("failed")},
+		JSONType:    "integer",
+		Description: "Finished packages whose tests or build failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "testing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The current server cannot follow the earlier first-use check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "unobserved",
+			},
+		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline")},
@@ -9235,7 +9415,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved. stopping: the owner stopped it and Highbay is ending its commands.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("failure_reason")},
@@ -18363,7 +18543,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved. stopping: the owner stopped it and Highbay is ending its commands.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("failure_reason")},
@@ -18374,6 +18554,96 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Original diagnostic or result from the operation, available beside its saved output.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check")},
+		JSONType:    "object",
+		Description: "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Operation ID of the running check this observation describes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress")},
+		JSONType:    "object",
+		Description: "What the check reported last, or that Highbay cannot observe it.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"preparing",
+			"testing",
+			"unobserved",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The current server is checking design dependencies or preparing the module for tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("step")},
+		JSONType:    "string",
+		Description: "The preparation the check reported last.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "go test is running.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "testing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("finished")},
+		JSONType:    "integer",
+		Description: "Packages go test reported as passed, failed or skipped, including packages without tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "testing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("failed")},
+		JSONType:    "integer",
+		Description: "Finished packages whose tests or build failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "testing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The current server cannot follow the earlier first-use check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("running_check"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "unobserved",
+			},
+		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline")},
@@ -18398,7 +18668,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved. stopping: the owner stopped it and Highbay is ending its commands.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("failure_reason")},
@@ -37094,7 +37364,7 @@ var getTestRepairAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("state")},
 		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.",
+		Description: "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved. stopping: the owner stopped it and Highbay is ending its commands.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
@@ -85319,6 +85589,13 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 			); err != nil {
 				return err
 			}
+		case "running_check":
+			if err := validateBeginChangeResultRunningRepositoryCheckTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it.",
+			); err != nil {
+				return err
+			}
 		case "service_imports":
 			if err := validateBeginChangeResultServiceImportReviewTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -85342,6 +85619,7 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 				"previous_baseline",
 				"repository",
 				"repository_check_wait",
+				"running_check",
 				"service_imports",
 				"unconfirmed_check",
 			})
@@ -85408,7 +85686,7 @@ func validateBeginChangeResultBaselineCheckTransportJSONValue(path string, value
 		case "state":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands.",
+				typed[key], "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved. stopping: the owner stopped it and Highbay is ending its commands.",
 			); err != nil {
 				return err
 			}
@@ -86170,6 +86448,169 @@ func validateBeginChangeResultEarlierRepositoryCheckTransportJSONValue(path stri
 				"check",
 				"commit",
 				"module_path",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultRunningRepositoryCheckTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultRunningRepositoryCheckTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "op_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Operation ID of the running check this observation describes.",
+			); err != nil {
+				return err
+			}
+		case "progress":
+			if err := validateBeginChangeResultRunningRepositoryCheckTransportProgressJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the check reported last, or that Highbay cannot observe it.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"op_id",
+				"progress",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultRunningRepositoryCheckTransportProgressJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultRunningRepositoryCheckTransportProgressJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	rawDiscriminator, discriminatorPresent := typed["type"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"preparing", "testing", "unobserved"})
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return missingJSONField(generatedJSONChildPath(path, "value", false))
+	}
+	switch discriminator {
+	case "preparing":
+		return validateBeginChangeResultRepositoryCheckPreparationTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "The current server is checking design dependencies or preparing the module for tests.")
+	case "testing":
+		return validateBeginChangeResultGoTestPackagesTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "go test is running.")
+	case "unobserved":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "The current server cannot follow the earlier first-use check.")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"preparing", "testing", "unobserved"})
+	}
+}
+
+// validateBeginChangeResultRepositoryCheckPreparationTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultRepositoryCheckPreparationTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "step":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The preparation the check reported last.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"step",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultGoTestPackagesTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultGoTestPackagesTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "failed":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Finished packages whose tests or build failed.",
+			); err != nil {
+				return err
+			}
+		case "finished":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Packages go test reported as passed, failed or skipped, including packages without tests.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"failed",
+				"finished",
 			})
 		}
 	}
@@ -99266,6 +99707,9 @@ func decodeWorkspaceAdoptionTransportToWorkspaceAdoption(v *toolhttp.WorkspaceAd
 	if v.Baseline != nil {
 		res.Baseline = decodeBaselineCheckTransportToBaselineCheck(v.Baseline)
 	}
+	if v.RunningCheck != nil {
+		res.RunningCheck = decodeRunningRepositoryCheckTransportToRunningRepositoryCheck(v.RunningCheck)
+	}
 	if v.PreviousBaseline != nil {
 		res.PreviousBaseline = decodeBaselineCheckTransportToBaselineCheck(v.PreviousBaseline)
 	}
@@ -99424,6 +99868,62 @@ func decodeBaselineCheckTransportToBaselineCheck(v *toolhttp.BaselineCheckTransp
 
 	return res
 }
+func decodeRunningRepositoryCheckTransportToRunningRepositoryCheck(v *toolhttp.RunningRepositoryCheckTransport) *RunningRepositoryCheck {
+	res := &RunningRepositoryCheck{
+		OpID: *v.OpID,
+	}
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *RepositoryCheckPreparation
+		if actual != nil {
+			obj = decodeRepositoryCheckPreparationTransportToRepositoryCheckPreparation(actual)
+		}
+		u := res.Progress
+		u.SetPreparing((*RepositoryCheckPreparation)(obj))
+		res.Progress = u
+	case "testing":
+		actual, _ := v.Progress.AsTesting()
+		var obj *GoTestPackages
+		if actual != nil {
+			obj = decodeGoTestPackagesTransportToGoTestPackages(actual)
+		}
+		u := res.Progress
+		u.SetTesting((*GoTestPackages)(obj))
+		res.Progress = u
+	case "unobserved":
+		actual, _ := v.Progress.AsUnobserved()
+		var obj *UnobservedRepositoryCheck
+		if actual != nil {
+			obj = decodeUnobservedRepositoryCheckTransportToUnobservedRepositoryCheck(actual)
+		}
+		u := res.Progress
+		u.SetUnobserved((*UnobservedRepositoryCheck)(obj))
+		res.Progress = u
+	}
+
+	return res
+}
+func decodeRepositoryCheckPreparationTransportToRepositoryCheckPreparation(v *toolhttp.RepositoryCheckPreparationTransport) *RepositoryCheckPreparation {
+	res := &RepositoryCheckPreparation{
+		Step: RepositoryCheckStep(*v.Step),
+	}
+
+	return res
+}
+func decodeGoTestPackagesTransportToGoTestPackages(v *toolhttp.GoTestPackagesTransport) *GoTestPackages {
+	res := &GoTestPackages{
+		Finished: *v.Finished,
+		Failed:   *v.Failed,
+	}
+
+	return res
+}
+func decodeUnobservedRepositoryCheckTransportToUnobservedRepositoryCheck(v *toolhttp.UnobservedRepositoryCheckTransport) *UnobservedRepositoryCheck {
+	res := &UnobservedRepositoryCheck{}
+
+	return res
+}
 func decodeDependencyCheckTransportToDependencyCheck(v *toolhttp.DependencyCheckTransport) *DependencyCheck {
 	res := &DependencyCheck{
 		OpID:    *v.OpID,
@@ -99560,6 +100060,9 @@ func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(v *WorkspaceAdoption) *
 	res.Repository = encodeRepositoryInspectionToRepositoryInspectionTransport(v.Repository)
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBaselineCheckTransport(v.Baseline)
+	}
+	if v.RunningCheck != nil {
+		res.RunningCheck = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport(v.RunningCheck)
 	}
 	if v.PreviousBaseline != nil {
 		res.PreviousBaseline = encodeBaselineCheckToBaselineCheckTransport(v.PreviousBaseline)
@@ -99721,6 +100224,64 @@ func encodeBaselineCheckToBaselineCheckTransport(v *BaselineCheck) *toolhttp.Bas
 		failureReason := toolhttp.BaselineFailureReasonTransport(*v.FailureReason)
 		res.FailureReason = &failureReason
 	}
+
+	return res
+}
+func encodeRunningRepositoryCheckToRunningRepositoryCheckTransport(v *RunningRepositoryCheck) *toolhttp.RunningRepositoryCheckTransport {
+	res := &toolhttp.RunningRepositoryCheckTransport{
+		OpID: &v.OpID,
+	}
+	var progressValue toolhttp.RepositoryCheckProgress
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *toolhttp.RepositoryCheckPreparationTransport
+		if actual != nil {
+			obj = encodeRepositoryCheckPreparationToRepositoryCheckPreparationTransport(actual)
+		}
+		u := progressValue
+		u.SetPreparing((*toolhttp.RepositoryCheckPreparationTransport)(obj))
+		progressValue = u
+	case "testing":
+		actual, _ := v.Progress.AsTesting()
+		var obj *toolhttp.GoTestPackagesTransport
+		if actual != nil {
+			obj = encodeGoTestPackagesToGoTestPackagesTransport(actual)
+		}
+		u := progressValue
+		u.SetTesting((*toolhttp.GoTestPackagesTransport)(obj))
+		progressValue = u
+	case "unobserved":
+		actual, _ := v.Progress.AsUnobserved()
+		var obj *toolhttp.UnobservedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnobservedRepositoryCheckToUnobservedRepositoryCheckTransport(actual)
+		}
+		u := progressValue
+		u.SetUnobserved((*toolhttp.UnobservedRepositoryCheckTransport)(obj))
+		progressValue = u
+	}
+	res.Progress = &progressValue
+
+	return res
+}
+func encodeRepositoryCheckPreparationToRepositoryCheckPreparationTransport(v *RepositoryCheckPreparation) *toolhttp.RepositoryCheckPreparationTransport {
+	res := &toolhttp.RepositoryCheckPreparationTransport{}
+	step := toolhttp.RepositoryCheckStepTransport(v.Step)
+	res.Step = &step
+
+	return res
+}
+func encodeGoTestPackagesToGoTestPackagesTransport(v *GoTestPackages) *toolhttp.GoTestPackagesTransport {
+	res := &toolhttp.GoTestPackagesTransport{
+		Finished: &v.Finished,
+		Failed:   &v.Failed,
+	}
+
+	return res
+}
+func encodeUnobservedRepositoryCheckToUnobservedRepositoryCheckTransport(v *UnobservedRepositoryCheck) *toolhttp.UnobservedRepositoryCheckTransport {
+	res := &toolhttp.UnobservedRepositoryCheckTransport{}
 
 	return res
 }

@@ -37,6 +37,10 @@ type (
 		packages  map[string]*repairTestPackage
 		nameBytes int
 		invalid   bool
+		// counts tracks the package verdicts Go has published so far.
+		counts goTestPackageCounts
+		// report receives the package counts when they change.
+		report func(goTestPackageCounts)
 	}
 
 	// repairTestOutcome includes the discovered packages for checking that the
@@ -118,9 +122,22 @@ func (events *repairTestEvents) record(line []byte) {
 			pkg.tests[event.Test] = struct{}{}
 		}
 	} else if event.Action != "start" {
+		before := events.counts
+		if pkg.state == "" {
+			events.counts.Finished++
+		}
+		if pkg.state == "fail" || pkg.state == "build_failed" {
+			events.counts.Failed--
+		}
+		if event.Action == "fail" {
+			events.counts.Failed++
+		}
 		pkg.state = event.Action
 		if event.Action == "fail" && event.FailedBuild != "" {
 			pkg.state = "build_failed"
+		}
+		if events.report != nil && events.counts != before {
+			events.report(events.counts)
 		}
 	}
 	events.invalid = events.nameBytes > maxRepairTestNameBytes

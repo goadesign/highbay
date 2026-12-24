@@ -28145,6 +28145,9 @@ func unmarshalWorkspaceAdoptionResponseBodyToHighbayWorkspaceAdoption(v *Workspa
 	if v.Baseline != nil {
 		res.Baseline = unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(v.Baseline)
 	}
+	if v.RunningCheck != nil {
+		res.RunningCheck = unmarshalRunningRepositoryCheckResponseBodyToHighbayRunningRepositoryCheck(v.RunningCheck)
+	}
 	if v.PreviousBaseline != nil {
 		res.PreviousBaseline = unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(v.PreviousBaseline)
 	}
@@ -28323,6 +28326,78 @@ func unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(v *BaselineCheckRe
 		failureReason := highbay.BaselineFailureReason(*v.FailureReason)
 		res.FailureReason = &failureReason
 	}
+
+	return res
+}
+
+// unmarshalRunningRepositoryCheckResponseBodyToHighbayRunningRepositoryCheck
+// builds a value of type *highbay.RunningRepositoryCheck from a value of type
+// *RunningRepositoryCheckResponseBody.
+func unmarshalRunningRepositoryCheckResponseBodyToHighbayRunningRepositoryCheck(v *RunningRepositoryCheckResponseBody) *highbay.RunningRepositoryCheck {
+	res := &highbay.RunningRepositoryCheck{
+		OpID: *v.OpID,
+	}
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *highbay.RepositoryCheckPreparation
+		if actual != nil {
+			obj = unmarshalRepositoryCheckPreparationResponseBodyToHighbayRepositoryCheckPreparation(actual)
+		}
+		u := res.Progress
+		u.SetPreparing((*highbay.RepositoryCheckPreparation)(obj))
+		res.Progress = u
+	case "testing":
+		actual, _ := v.Progress.AsTesting()
+		var obj *highbay.GoTestPackages
+		if actual != nil {
+			obj = unmarshalGoTestPackagesResponseBodyToHighbayGoTestPackages(actual)
+		}
+		u := res.Progress
+		u.SetTesting((*highbay.GoTestPackages)(obj))
+		res.Progress = u
+	case "unobserved":
+		actual, _ := v.Progress.AsUnobserved()
+		var obj *highbay.UnobservedRepositoryCheck
+		if actual != nil {
+			obj = unmarshalUnobservedRepositoryCheckResponseBodyToHighbayUnobservedRepositoryCheck(actual)
+		}
+		u := res.Progress
+		u.SetUnobserved((*highbay.UnobservedRepositoryCheck)(obj))
+		res.Progress = u
+	}
+
+	return res
+}
+
+// unmarshalRepositoryCheckPreparationResponseBodyToHighbayRepositoryCheckPreparation
+// builds a value of type *highbay.RepositoryCheckPreparation from a value of
+// type *RepositoryCheckPreparationResponseBody.
+func unmarshalRepositoryCheckPreparationResponseBodyToHighbayRepositoryCheckPreparation(v *RepositoryCheckPreparationResponseBody) *highbay.RepositoryCheckPreparation {
+	res := &highbay.RepositoryCheckPreparation{
+		Step: highbay.RepositoryCheckStep(*v.Step),
+	}
+
+	return res
+}
+
+// unmarshalGoTestPackagesResponseBodyToHighbayGoTestPackages builds a value of
+// type *highbay.GoTestPackages from a value of type
+// *GoTestPackagesResponseBody.
+func unmarshalGoTestPackagesResponseBodyToHighbayGoTestPackages(v *GoTestPackagesResponseBody) *highbay.GoTestPackages {
+	res := &highbay.GoTestPackages{
+		Finished: *v.Finished,
+		Failed:   *v.Failed,
+	}
+
+	return res
+}
+
+// unmarshalUnobservedRepositoryCheckResponseBodyToHighbayUnobservedRepositoryCheck
+// builds a value of type *highbay.UnobservedRepositoryCheck from a value of
+// type *UnobservedRepositoryCheckResponseBody.
+func unmarshalUnobservedRepositoryCheckResponseBodyToHighbayUnobservedRepositoryCheck(v *UnobservedRepositoryCheckResponseBody) *highbay.UnobservedRepositoryCheck {
+	res := &highbay.UnobservedRepositoryCheck{}
 
 	return res
 }
@@ -28510,6 +28585,9 @@ func unmarshalTestRepairResponseBodyToHighbayTestRepair(v *TestRepairResponseBod
 	}
 	if v.Candidate != nil {
 		res.Candidate = unmarshalRepairCandidateResponseBodyToHighbayRepairCandidate(v.Candidate)
+	}
+	if v.RunningCheck != nil {
+		res.RunningCheck = unmarshalRunningRepositoryCheckResponseBodyToHighbayRunningRepositoryCheck(v.RunningCheck)
 	}
 	switch string(v.Approval.Kind()) {
 	case "available":

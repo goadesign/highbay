@@ -1679,7 +1679,9 @@ outcome replaces that outcome; once the outcome is saved, the stop returns
 
 Anyone but the project owner gets `forbidden` (`403`). An `op_id` of a check
 that finished, is already stopping, or was replaced returns `conflict`
-(`409`). The call returns `unavailable` (`503`) during shutdown, and `fault`
+(`409`). So does a check that `adoption.running_check` marks `unobserved`.
+Discover updates once the earlier check releases its files. The call returns
+`unavailable` (`503`) during shutdown, and `fault`
 (`500`) when Highbay records the stop but cannot flush it; see
 [`confirm_check_stopped`](#confirm_check_stopped).
 
@@ -2464,6 +2466,30 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 `unreadable`, plus optional `open_build`,
 `target_branch`, `target_branch_commit`, `initializing_phase`, `adoption`,
 `test_repair`, `migration`, and `current_design_source`.
+
+While a baseline or design dependency check runs, `adoption.running_check` names its `op_id` and
+what Highbay observed of it in `progress`:
+
+- `preparing`, with `step` `source` while Highbay copies the committed
+  module and `modules` while Go downloads its modules. A design dependency
+  check reports `dependency_source` while Highbay prepares the checked
+  repository and `dependencies` while it checks the selected Go module graph.
+- `testing`, with the `finished` and `failed` package counts Go reported so
+  far. Counts arrive at most every five seconds.
+- `unobserved` when the check started before this server started. This
+  server can neither follow nor stop it.
+
+Highbay keeps this progress in memory and never saves it. A change in it
+changes the workspace version, so an open
+[`wait_for_changes`](#wait_for_changes) returns. The field is absent once
+the check stops reporting as running.
+
+While this server checks a Test Repair, `test_repair.running_check` follows
+the candidate's operation, then the original tests' operation if they need
+a separate run. A dependency update also reports the `repair_design` step
+while Highbay evaluates the committed design. The workspace uses these
+reports for the Highbay row in Activity. The repair's saved candidate and
+test evidence keep their own verdicts and output IDs.
 
 The workspace includes the cause of an incomplete baseline when Highbay
 recorded it. `time_limit` means an `interrupted` check reached its deadline.
