@@ -31,6 +31,8 @@ const (
 	// repairCleanupWarning tells the worker and owner how to replace a check
 	// whose outcome is readable but cannot be used for approval.
 	repairCleanupWarning = unverifiedCheckCleanup + " Run a fresh check before continuing."
+	// repairOwnerCleanupWarning names who can check the repair again.
+	repairOwnerCleanupWarning = unverifiedCheckCleanup + " The repair worker needs to run a fresh check before you can approve."
 )
 
 // goaValidationLocation matches the declaration prefix Goa prints for
@@ -105,7 +107,7 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 			current.State = "working"
 			if candidateNeedsFreshCheck {
 				candidate.OriginalTestProof = checked.OriginalTestProof
-				current.Message = repairCleanupWarning
+				current.Message = repairOwnerCleanupWarning
 			} else if check.State == "interrupted" && (ctx.Err() != nil || c.serverCtx.Err() != nil) {
 				current.State = "interrupted"
 			}
@@ -149,7 +151,7 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 	c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) {
 		current.State = "working"
 		if originalNeedsFreshCheck {
-			current.Message = repairCleanupWarning
+			current.Message = repairOwnerCleanupWarning
 		} else if originalRepairProofComplete(proof) {
 			current.State = "ready_for_approval"
 		} else if proof != nil && proof.State == "interrupted" && (ctx.Err() != nil || c.serverCtx.Err() != nil) {

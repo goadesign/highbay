@@ -3045,6 +3045,20 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.ok(runningWorkingHtml.includes("Fixing tests"));
   assert.equal(runningWorkingHtml.includes("Resume repair"), false);
 
+  const heldRepair = {
+    ...runningWorkingRepair,
+    candidate: unchangedCandidate,
+    message: "Highbay could not verify removal of this check's temporary files. The repair worker needs to run a fresh check before you can approve.",
+  };
+  const heldRepairHtml = renderRepair(heldRepair);
+  assert.match(heldRepairHtml, /Fixing tests/);
+  assert.match(heldRepairHtml, /The repair worker needs to run a fresh check before you can approve/);
+  assert.match(heldRepairHtml, /View fix test output/);
+  assert.doesNotMatch(heldRepairHtml, /Resume repair|Approve and merge fix/);
+  const stoppedHeldRepairHtml = renderRepair({ ...heldRepair, worker_action: "resume" });
+  assert.match(stoppedHeldRepairHtml, /Worker stopped/);
+  assert.match(stoppedHeldRepairHtml, /Resume repair/);
+
   const setupFailedRetryHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
     repair: { ...endedWorkingRepair, state: "setup_failed", worker_action: "retry" },
     disabled: false,

@@ -471,6 +471,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 		assert.EqualValues(t, "working", held.State)
 		require.NotNil(t, held.Message)
 		assert.Contains(t, *held.Message, "could not verify removal")
+		assert.Contains(t, *held.Message, "The repair worker needs to run a fresh check")
 		_, available := held.Approval.AsAvailable()
 		assert.False(t, available)
 		workerView, err := cp.GetTestRepairAssignment(worker)
