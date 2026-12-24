@@ -79,8 +79,8 @@ func TestCheckCleanupPreservesReplacedEvidence(t *testing.T) {
 // cannot nominate an unrelated directory or replace the original ownership.
 func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 	for _, state := range []string{
-		"idle", "active", "replaced", "wrong owner", "invalid receipt", "remounted absent", "remounted present",
-		"same volume new device",
+		"idle", "active", "replaced", "wrong owner", "lost owner", "invalid receipt", "remounted absent",
+		"remounted present", "same volume new device",
 	} {
 		t.Run(state, func(t *testing.T) {
 			cards := filepath.Join(realTempDir(t), "project data", "cards")
@@ -134,6 +134,14 @@ func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 				_, err := CheckOperationsInUse(cards)
 				require.ErrorContains(t, err, "belongs to another operation")
 				assert.FileExists(t, op.workPath("source.go"))
+				require.NoError(t, os.WriteFile(op.workPath(checkScratchOwner), []byte(op.id), 0o600))
+			case "lost owner":
+				require.NoError(t, os.Remove(op.workPath(checkScratchOwner)))
+				_, err := CheckOperationsInUse(cards)
+				require.ErrorContains(t, err, "lost its owner record")
+				assert.FileExists(t, op.workPath("source.go"))
+				assert.NoFileExists(t, op.workPath(checkScratchOwner), "recovery never restores an owner by name")
+				assert.FileExists(t, filepath.Join(op.dir, checkScratchFile))
 				require.NoError(t, os.WriteFile(op.workPath(checkScratchOwner), []byte(op.id), 0o600))
 			case "invalid receipt":
 				record, err := os.ReadFile(filepath.Join(op.dir, checkScratchFile))
