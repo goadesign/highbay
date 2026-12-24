@@ -139,6 +139,7 @@ func TestDesignChangeRequestHoldsAgreementUntilWithdrawal(t *testing.T) {
 // the assigned folder, reopens it after restart, and refuses its succeeded
 // evaluation after withdrawal. The workspace draft is separate throughout.
 func TestDesignChangeRequestRefreshUsesItsAssignment(t *testing.T) {
+	t.Parallel()
 	hold := &spanHold{
 		name: "highbay.controlplane.revise_change", started: make(chan struct{}), release: make(chan struct{}),
 	}

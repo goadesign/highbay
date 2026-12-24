@@ -18,6 +18,7 @@ import (
 // TestStudioDependencyTargetCarriesIntoAgreedDesign checks that tidying a
 // runtime dependency creates a target and a later design carries its manifests.
 func TestStudioDependencyTargetCarriesIntoAgreedDesign(t *testing.T) {
+	t.Parallel()
 
 	daemon := newFakeCheckGo(t)
 
