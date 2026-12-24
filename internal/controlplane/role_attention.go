@@ -237,14 +237,16 @@ func projectRoleErrorAttention(role string) string {
 // ProjectStatus call this single owner over the same saved records, so an
 // errored or blocked Architect is offered for recovery only while it owes
 // work, never while only Highbay or the person can act.
-func architectOwesWork(briefs []briefRecord, records []storedChangeCard) bool {
+func architectOwesWork(briefs []briefRecord, records []storedChangeCard, starts []migrationAuthorization) bool {
 	for _, brief := range briefs {
 		if brief.architectActsNext() {
 			return true
 		}
-		if brief.Delivery != nil && brief.Delivery.Migration != nil &&
-			(brief.Delivery.Migration.Notice == "sent" || brief.Delivery.Migration.Notice == "sending") &&
-			!migrationChangeOpened(migrationChangeID(brief), briefs, records) {
+	}
+	for _, start := range starts {
+		if (start.standalone == nil || !start.standalone.Stopped) &&
+			(start.binding.Notice == "sent" || start.binding.Notice == "sending") &&
+			!migrationChangeOpened(start.changeID, briefs, records) {
 			return true
 		}
 	}

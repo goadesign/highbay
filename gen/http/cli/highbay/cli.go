@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -367,14 +367,23 @@ func ParseEndpoint(
 		highbayWithdrawBriefCorrectionCorrectionIDFlag     = new(cliStringFlag)
 		highbayWithdrawBriefCorrectionOutcomesRevisionFlag = new(cliStringFlag)
 
+		highbayStartRepositoryMigrationFlags    = flag.NewFlagSet("start-repository-migration", flag.ExitOnError)
+		highbayStartRepositoryMigrationBodyFlag = new(cliStringFlag)
+
+		highbayStopRepositoryMigrationFlags        = flag.NewFlagSet("stop-repository-migration", flag.ExitOnError)
+		highbayStopRepositoryMigrationChangeIDFlag = new(cliStringFlag)
+
+		highbayResumeRepositoryMigrationFlags        = flag.NewFlagSet("resume-repository-migration", flag.ExitOnError)
+		highbayResumeRepositoryMigrationChangeIDFlag = new(cliStringFlag)
+
 		highbayBeginMigrationChangeFlags    = flag.NewFlagSet("begin-migration-change", flag.ExitOnError)
 		highbayBeginMigrationChangeBodyFlag = new(cliStringFlag)
 
-		highbaySkipLegacyCleanupFlags               = flag.NewFlagSet("skip-legacy-cleanup", flag.ExitOnError)
-		highbaySkipLegacyCleanupFeatureChangeIDFlag = new(cliStringFlag)
+		highbaySkipLegacyCleanupFlags                 = flag.NewFlagSet("skip-legacy-cleanup", flag.ExitOnError)
+		highbaySkipLegacyCleanupMigrationChangeIDFlag = new(cliStringFlag)
 
-		highbayStartLegacyCleanupFlags               = flag.NewFlagSet("start-legacy-cleanup", flag.ExitOnError)
-		highbayStartLegacyCleanupFeatureChangeIDFlag = new(cliStringFlag)
+		highbayStartLegacyCleanupFlags                 = flag.NewFlagSet("start-legacy-cleanup", flag.ExitOnError)
+		highbayStartLegacyCleanupMigrationChangeIDFlag = new(cliStringFlag)
 
 		highbayApproveLegacyCleanupFlags         = flag.NewFlagSet("approve-legacy-cleanup", flag.ExitOnError)
 		highbayApproveLegacyCleanupBodyFlag      = new(cliStringFlag)
@@ -725,9 +734,12 @@ func ParseEndpoint(
 	highbayWithdrawBriefCorrectionFlags.Var(highbayWithdrawBriefCorrectionChangeIDFlag, "change-id", "The submitted brief holding the correction.")
 	highbayWithdrawBriefCorrectionFlags.Var(highbayWithdrawBriefCorrectionCorrectionIDFlag, "correction-id", "The saved correction the person wants to withdraw.")
 	highbayWithdrawBriefCorrectionFlags.Var(highbayWithdrawBriefCorrectionOutcomesRevisionFlag, "outcomes-revision", "")
+	highbayStartRepositoryMigrationFlags.Var(highbayStartRepositoryMigrationBodyFlag, "body", "")
+	highbayStopRepositoryMigrationFlags.Var(highbayStopRepositoryMigrationChangeIDFlag, "change-id", "Identity of the standalone migration to stop.")
+	highbayResumeRepositoryMigrationFlags.Var(highbayResumeRepositoryMigrationChangeIDFlag, "change-id", "Identity of the migration to resume.")
 	highbayBeginMigrationChangeFlags.Var(highbayBeginMigrationChangeBodyFlag, "body", "")
-	highbaySkipLegacyCleanupFlags.Var(highbaySkipLegacyCleanupFeatureChangeIDFlag, "feature-change-id", "The saved feature waiting for the migration.")
-	highbayStartLegacyCleanupFlags.Var(highbayStartLegacyCleanupFeatureChangeIDFlag, "feature-change-id", "The feature waiting for this migration's cleanup.")
+	highbaySkipLegacyCleanupFlags.Var(highbaySkipLegacyCleanupMigrationChangeIDFlag, "migration-change-id", "The migration whose cleanup the owner is settling.")
+	highbayStartLegacyCleanupFlags.Var(highbayStartLegacyCleanupMigrationChangeIDFlag, "migration-change-id", "The migration whose legacy files the owner wants to review.")
 	highbayApproveLegacyCleanupFlags.Var(highbayApproveLegacyCleanupBodyFlag, "body", "")
 	highbayApproveLegacyCleanupFlags.Var(highbayApproveLegacyCleanupCleanupIDFlag, "cleanup-id", "The cleanup being reviewed.")
 	highbayDiscardLegacyCleanupFlags.Var(highbayDiscardLegacyCleanupCleanupIDFlag, "cleanup-id", "The attempt the owner wants to discard.")
@@ -935,6 +947,9 @@ func ParseEndpoint(
 	highbayAddressBriefCorrectionFlags.Usage = highbayAddressBriefCorrectionUsage
 	highbaySubmitBriefCorrectionFlags.Usage = highbaySubmitBriefCorrectionUsage
 	highbayWithdrawBriefCorrectionFlags.Usage = highbayWithdrawBriefCorrectionUsage
+	highbayStartRepositoryMigrationFlags.Usage = highbayStartRepositoryMigrationUsage
+	highbayStopRepositoryMigrationFlags.Usage = highbayStopRepositoryMigrationUsage
+	highbayResumeRepositoryMigrationFlags.Usage = highbayResumeRepositoryMigrationUsage
 	highbayBeginMigrationChangeFlags.Usage = highbayBeginMigrationChangeUsage
 	highbaySkipLegacyCleanupFlags.Usage = highbaySkipLegacyCleanupUsage
 	highbayStartLegacyCleanupFlags.Usage = highbayStartLegacyCleanupUsage
@@ -1315,6 +1330,15 @@ func ParseEndpoint(
 
 			case "withdraw-brief-correction":
 				epf = highbayWithdrawBriefCorrectionFlags
+
+			case "start-repository-migration":
+				epf = highbayStartRepositoryMigrationFlags
+
+			case "stop-repository-migration":
+				epf = highbayStopRepositoryMigrationFlags
+
+			case "resume-repository-migration":
+				epf = highbayResumeRepositoryMigrationFlags
 
 			case "begin-migration-change":
 				epf = highbayBeginMigrationChangeFlags
@@ -1796,15 +1820,24 @@ func ParseEndpoint(
 			case "withdraw-brief-correction":
 				endpoint = c.WithdrawBriefCorrection()
 				data, err = highbayc.BuildWithdrawBriefCorrectionPayload(highbayWithdrawBriefCorrectionChangeIDFlag.value, highbayWithdrawBriefCorrectionCorrectionIDFlag.value, highbayWithdrawBriefCorrectionOutcomesRevisionFlag.value)
+			case "start-repository-migration":
+				endpoint = c.StartRepositoryMigration()
+				data, err = highbayc.BuildStartRepositoryMigrationPayload(highbayStartRepositoryMigrationBodyFlag.value)
+			case "stop-repository-migration":
+				endpoint = c.StopRepositoryMigration()
+				data, err = highbayc.BuildStopRepositoryMigrationPayload(highbayStopRepositoryMigrationChangeIDFlag.value)
+			case "resume-repository-migration":
+				endpoint = c.ResumeRepositoryMigration()
+				data, err = highbayc.BuildResumeRepositoryMigrationPayload(highbayResumeRepositoryMigrationChangeIDFlag.value)
 			case "begin-migration-change":
 				endpoint = c.BeginMigrationChange()
 				data, err = highbayc.BuildBeginMigrationChangePayload(highbayBeginMigrationChangeBodyFlag.value)
 			case "skip-legacy-cleanup":
 				endpoint = c.SkipLegacyCleanup()
-				data, err = highbayc.BuildSkipLegacyCleanupPayload(highbaySkipLegacyCleanupFeatureChangeIDFlag.value)
+				data, err = highbayc.BuildSkipLegacyCleanupPayload(highbaySkipLegacyCleanupMigrationChangeIDFlag.value)
 			case "start-legacy-cleanup":
 				endpoint = c.StartLegacyCleanup()
-				data, err = highbayc.BuildStartLegacyCleanupPayload(highbayStartLegacyCleanupFeatureChangeIDFlag.value)
+				data, err = highbayc.BuildStartLegacyCleanupPayload(highbayStartLegacyCleanupMigrationChangeIDFlag.value)
 			case "approve-legacy-cleanup":
 				endpoint = c.ApproveLegacyCleanup()
 				data, err = highbayc.BuildApproveLegacyCleanupPayload(highbayApproveLegacyCleanupBodyFlag.value, highbayApproveLegacyCleanupCleanupIDFlag.value)
@@ -2288,8 +2321,11 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    address-brief-correction: Answer the next pending correction in the brief revision the Architect read. Highbay applies the response to that correction and adds any newly consulted private sources while keeping the rest of the direction. The result returns the saved direction and who acts next.`)
 	fmt.Fprintln(os.Stderr, `    submit-brief-correction: Save the person's correction to a scope or an outcome before the first proposal. Highbay checks the exact revision the person reviewed and wakes the Architect from the saved correction. Replaying the same key and input returns that correction and its current disposition.`)
 	fmt.Fprintln(os.Stderr, `    withdraw-brief-correction: Withdraw an open correction from the person's saved brief. This leaves the reported direction intact. Repeating a successful withdrawal returns the saved correction.`)
-	fmt.Fprintln(os.Stderr, `    begin-migration-change: Open the separate change for the owner's saved migrate-first decision. Highbay binds it to the selected repository and existing behavior. Repeating the request returns the same migration change.`)
-	fmt.Fprintln(os.Stderr, `    skip-legacy-cleanup: Keep the remaining legacy files after the migration reaches its original branch. Highbay records the owner's decision so the same saved feature can start on that commit.`)
+	fmt.Fprintln(os.Stderr, `    start-repository-migration: Accept the owner's decision to plan a standalone Golden Path migration on the observed commit. Highbay saves the authorization and schedules its repository checks. Repeating the same submission returns the saved migration, including if the owner stopped it.`)
+	fmt.Fprintln(os.Stderr, `    stop-repository-migration: Withdraw a standalone migration before the Architect frames it. Highbay keeps any existing repository check evidence and stops advancing this migration. Repeating the stop returns its saved stopped state.`)
+	fmt.Fprintln(os.Stderr, `    resume-repository-migration: Continue an accepted migration on its original checkout. Highbay retries a failed design check for a standalone migration or retries an unconfirmed Architect notification.`)
+	fmt.Fprintln(os.Stderr, `    begin-migration-change: Frame the exact migration the owner authorized. Highbay checks its identity and starting commit, then saves the Architect's description of existing behavior. Repeating the request returns the same migration change.`)
+	fmt.Fprintln(os.Stderr, `    skip-legacy-cleanup: Keep the remaining legacy files after the migration reaches its original branch. Highbay records the cleanup decision. A feature accepted with the migration can then start on that commit.`)
 	fmt.Fprintln(os.Stderr, `    start-legacy-cleanup: Prepare an isolated cleanup of superseded files from before the verified migration. Repeat to resume the same attempt when its worker stops.`)
 	fmt.Fprintln(os.Stderr, `    approve-legacy-cleanup: Apply the exact cleanup commit to the verified migration's original branch after both required checks pass.`)
 	fmt.Fprintln(os.Stderr, `    discard-legacy-cleanup: Stop the cleanup worker and discard the attempt. If a checkout replacement prevents verification of the isolated copy, the result reports where Highbay left its files. The migration stays in place and the feature waits for a cleanup decision.`)
@@ -2310,8 +2346,8 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    get-build: Return the usable open build of the owner's change, with its exact revision, assignments and whether its result is building, passed, merged or dropped. This can report a merge observed in Git before Highbay records it. When no usable open build serves the change, return merged if Highbay recorded a landing for the current agreed revision, with its revision, target, passed run, and branch and commit when available. Otherwise return not_started. Reading changes nothing. Live build status may read the project repository.`)
 	fmt.Fprintln(os.Stderr, `    get-test-findings: Return the text of Highbay's findings on the tests of a change's build, which get_build only counts, with the build's revision and start time, the number of the report Highbay checked and when it reached the verdict. A build whose tests do not need changes is refused. Reading changes nothing.`)
 	fmt.Fprintln(os.Stderr, `    get-builder-assignment: Read the current work for the authenticated Builder. A read joins a safe working copy to the assigned branch before returning its exact material. An obstructed copy is preserved. When there is no new work, the read waits up to about 30 seconds for a change.`)
-	fmt.Fprintln(os.Stderr, `    get-test-writer-assignment: Return the test writer's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated test writer session; it takes no payload. The call returns at once when the outcome needs action or carries news this session has not read, and otherwise waits up to about 30 seconds before returning the current outcome. If the build is paused or still preparing its working copies after that wait, the read returns waiting with the reason and no next calls. Assigned and findings outcomes carry the assignment in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the required tests with their candidate coverage IDs, and the findings text) and record that the test writer read it. Later revisions do not change what the build saved. A new build replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. The first material read of a new build joins the working copy to the build's branch, highbay/tests-<n> at the build's base, and writes the required tests' generated folder into the copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then. Serving assignment material, a verdict, a drop, or a replacement records the read for that cycle.`)
-	fmt.Fprintln(os.Stderr, `    report-tests-finished: The test writer reports that its tests for a change at the build's revision are finished. An accepted report raises the report number by one, clears the earlier verdict, and returns reported with its valid next calls and no assignment material. Highbay checks the tests against the saved Story and returns the verdict through get_test_writer_assignment. If an earlier test check is waiting for the project owner to confirm its commands stopped, the call refuses the report and saves nothing.`)
+	fmt.Fprintln(os.Stderr, `    get-test-writer-assignment: Return the test writer's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated test writer session; it takes no payload. The call returns at once when the outcome needs action or carries unread news, and otherwise waits up to about 30 seconds before returning the current outcome. If the build is paused or still preparing its working copies after that wait, the read returns waiting with the reason and no next calls. Assigned and findings outcomes carry the assignment in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the required tests with their candidate coverage IDs, and the findings text) and record that the test writer read it. Later revisions do not change what the build saved. A new build replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. When the owner confirms a stopped check and its cleanup finishes, the same assignment becomes unread again with its stopped verdict and saved coverage. The Tester can read that assignment again until submitting a report. The first material read of a new build joins the working copy to the build's branch, highbay/tests-<n> at the build's base, and writes the required tests' generated folder into the copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then. Serving assignment material, a verdict, a drop, or a replacement records the read for that cycle.`)
+	fmt.Fprintln(os.Stderr, `    report-tests-finished: The test writer reports that its tests for a change at the build's revision are finished. An accepted report raises the report number by one, clears the earlier verdict, and returns reported with its valid next calls and no assignment material. Highbay checks the tests against the saved Story and returns the verdict through get_test_writer_assignment. If the owner still needs to confirm or finish cleanup of an earlier test check, the call refuses the report and saves nothing. Once cleanup finishes, the Tester must read the reissued assignment before reporting again.`)
 	fmt.Fprintln(os.Stderr, `    defer-proposal: Take the exact proposal and its open questions out of Needs you so the owner can review it later. The proposal stays available to read, answer, and agree to.`)
 	fmt.Fprintln(os.Stderr, `    add-to-build: Add an ordered prefix of the waiting agreements to the build. Highbay checks the exact agreements and the newest accepted target, then saves the new target before carrying work to it. Starting without an open build takes the same action. A repeat of an accepted addition returns that target. A stale request returns the target to review.`)
 	fmt.Fprintln(os.Stderr, `    pause-build: Pause the named build target before stopping its managed Builders and Tester. Existing working copies, commits, checks and agreements stay available. Highbay reports user-owned workers still observed running so the person can stop them in their own terminals.`)
@@ -3859,6 +3895,60 @@ func highbayWithdrawBriefCorrectionUsage() {
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay withdraw-brief-correction --change-id \"z5h\" --correction-id \"by\" --outcomes-revision 3631945007857168633")
 }
 
+func highbayStartRepositoryMigrationUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay start-repository-migration", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Accept the owner's decision to plan a standalone Golden Path migration on the observed commit. Highbay saves the authorization and schedules its repository checks. Repeating the same submission returns the saved migration, including if the owner stopped it.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-repository-migration --body '{\n      \"branch\": \"\U000bbd11\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"import_check_op_id\": \"0b6453fe64f10dee6a03298931c05276\",\n      \"service\": {\n         \"type\": \"new_service\",\n         \"value\": {}\n      },\n      \"submission_key\": \"4d133e8d-6168-4823-9610-1c07791b36ee\"\n   }'")
+}
+
+func highbayStopRepositoryMigrationUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay stop-repository-migration", os.Args[0])
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Withdraw a standalone migration before the Architect frames it. Highbay keeps any existing repository check evidence and stops advancing this migration. Repeating the stop returns its saved stopped state.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Identity of the standalone migration to stop.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay stop-repository-migration --change-id \"w\"")
+}
+
+func highbayResumeRepositoryMigrationUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay resume-repository-migration", os.Args[0])
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Continue an accepted migration on its original checkout. Highbay retries a failed design check for a standalone migration or retries an unconfirmed Architect notification.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Identity of the migration to resume.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay resume-repository-migration --change-id \"m\"")
+}
+
 func highbayBeginMigrationChangeUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay begin-migration-change", os.Args[0])
@@ -3867,38 +3957,38 @@ func highbayBeginMigrationChangeUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Open the separate change for the owner's saved migrate-first decision. Highbay binds it to the selected repository and existing behavior. Repeating the request returns the same migration change.`)
+	fmt.Fprintln(os.Stderr, `Frame the exact migration the owner authorized. Highbay checks its identity and starting commit, then saves the Architect's description of existing behavior. Repeating the request returns the same migration change.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay begin-migration-change --body '{\n      \"brief\": \"\U00033967\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay begin-migration-change --body '{\n      \"brief\": \"\U00033967\",\n      \"change_id\": \"zb\",\n      \"starting_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\"\n   }'")
 }
 
 func highbaySkipLegacyCleanupUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay skip-legacy-cleanup", os.Args[0])
-	fmt.Fprint(os.Stderr, " -feature-change-id STRING")
+	fmt.Fprint(os.Stderr, " -migration-change-id STRING")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Keep the remaining legacy files after the migration reaches its original branch. Highbay records the owner's decision so the same saved feature can start on that commit.`)
+	fmt.Fprintln(os.Stderr, `Keep the remaining legacy files after the migration reaches its original branch. Highbay records the cleanup decision. A feature accepted with the migration can then start on that commit.`)
 
 	// Flags list
-	fmt.Fprintln(os.Stderr, `    -feature-change-id STRING: The saved feature waiting for the migration.`)
+	fmt.Fprintln(os.Stderr, `    -migration-change-id STRING: The migration whose cleanup the owner is settling.`)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay skip-legacy-cleanup --feature-change-id \"aim\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay skip-legacy-cleanup --migration-change-id \"8\"")
 }
 
 func highbayStartLegacyCleanupUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay start-legacy-cleanup", os.Args[0])
-	fmt.Fprint(os.Stderr, " -feature-change-id STRING")
+	fmt.Fprint(os.Stderr, " -migration-change-id STRING")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3906,11 +3996,11 @@ func highbayStartLegacyCleanupUsage() {
 	fmt.Fprintln(os.Stderr, `Prepare an isolated cleanup of superseded files from before the verified migration. Repeat to resume the same attempt when its worker stops.`)
 
 	// Flags list
-	fmt.Fprintln(os.Stderr, `    -feature-change-id STRING: The feature waiting for this migration's cleanup.`)
+	fmt.Fprintln(os.Stderr, `    -migration-change-id STRING: The migration whose legacy files the owner wants to review.`)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-legacy-cleanup --feature-change-id \"hry\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-legacy-cleanup --migration-change-id \"rt\"")
 }
 
 func highbayApproveLegacyCleanupUsage() {
@@ -4274,7 +4364,7 @@ func highbayGetTestWriterAssignmentUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Return the test writer's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated test writer session; it takes no payload. The call returns at once when the outcome needs action or carries news this session has not read, and otherwise waits up to about 30 seconds before returning the current outcome. If the build is paused or still preparing its working copies after that wait, the read returns waiting with the reason and no next calls. Assigned and findings outcomes carry the assignment in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the required tests with their candidate coverage IDs, and the findings text) and record that the test writer read it. Later revisions do not change what the build saved. A new build replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. The first material read of a new build joins the working copy to the build's branch, highbay/tests-<n> at the build's base, and writes the required tests' generated folder into the copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then. Serving assignment material, a verdict, a drop, or a replacement records the read for that cycle.`)
+	fmt.Fprintln(os.Stderr, `Return the test writer's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated test writer session; it takes no payload. The call returns at once when the outcome needs action or carries unread news, and otherwise waits up to about 30 seconds before returning the current outcome. If the build is paused or still preparing its working copies after that wait, the read returns waiting with the reason and no next calls. Assigned and findings outcomes carry the assignment in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the required tests with their candidate coverage IDs, and the findings text) and record that the test writer read it. Later revisions do not change what the build saved. A new build replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. When the owner confirms a stopped check and its cleanup finishes, the same assignment becomes unread again with its stopped verdict and saved coverage. The Tester can read that assignment again until submitting a report. The first material read of a new build joins the working copy to the build's branch, highbay/tests-<n> at the build's base, and writes the required tests' generated folder into the copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then. Serving assignment material, a verdict, a drop, or a replacement records the read for that cycle.`)
 
 	// Flags list
 
@@ -4292,7 +4382,7 @@ func highbayReportTestsFinishedUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `The test writer reports that its tests for a change at the build's revision are finished. An accepted report raises the report number by one, clears the earlier verdict, and returns reported with its valid next calls and no assignment material. Highbay checks the tests against the saved Story and returns the verdict through get_test_writer_assignment. If an earlier test check is waiting for the project owner to confirm its commands stopped, the call refuses the report and saves nothing.`)
+	fmt.Fprintln(os.Stderr, `The test writer reports that its tests for a change at the build's revision are finished. An accepted report raises the report number by one, clears the earlier verdict, and returns reported with its valid next calls and no assignment material. Highbay checks the tests against the saved Story and returns the verdict through get_test_writer_assignment. If the owner still needs to confirm or finish cleanup of an earlier test check, the call refuses the report and saves nothing. Once cleanup finishes, the Tester must read the reissued assignment before reporting again.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)

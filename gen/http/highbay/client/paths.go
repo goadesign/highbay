@@ -409,19 +409,34 @@ func WithdrawBriefCorrectionHighbayPath(changeID string, correctionID string) st
 	return fmt.Sprintf("/changes/briefs/%v/corrections/%v", changeID, correctionID)
 }
 
+// StartRepositoryMigrationHighbayPath returns the URL path to the highbay service start_repository_migration HTTP endpoint.
+func StartRepositoryMigrationHighbayPath() string {
+	return "/workspace/adoption/migrations"
+}
+
+// StopRepositoryMigrationHighbayPath returns the URL path to the highbay service stop_repository_migration HTTP endpoint.
+func StopRepositoryMigrationHighbayPath(changeID string) string {
+	return fmt.Sprintf("/workspace/adoption/migrations/%v", changeID)
+}
+
+// ResumeRepositoryMigrationHighbayPath returns the URL path to the highbay service resume_repository_migration HTTP endpoint.
+func ResumeRepositoryMigrationHighbayPath(changeID string) string {
+	return fmt.Sprintf("/workspace/adoption/migrations/%v/resume", changeID)
+}
+
 // BeginMigrationChangeHighbayPath returns the URL path to the highbay service begin_migration_change HTTP endpoint.
 func BeginMigrationChangeHighbayPath() string {
 	return "/changes/migration"
 }
 
 // SkipLegacyCleanupHighbayPath returns the URL path to the highbay service skip_legacy_cleanup HTTP endpoint.
-func SkipLegacyCleanupHighbayPath(featureChangeID string) string {
-	return fmt.Sprintf("/workspace/adoption/migrations/%v/skip-cleanup", featureChangeID)
+func SkipLegacyCleanupHighbayPath(migrationChangeID string) string {
+	return fmt.Sprintf("/workspace/adoption/migrations/%v/skip-cleanup", migrationChangeID)
 }
 
 // StartLegacyCleanupHighbayPath returns the URL path to the highbay service start_legacy_cleanup HTTP endpoint.
-func StartLegacyCleanupHighbayPath(featureChangeID string) string {
-	return fmt.Sprintf("/workspace/adoption/migrations/%v/cleanup", featureChangeID)
+func StartLegacyCleanupHighbayPath(migrationChangeID string) string {
+	return fmt.Sprintf("/workspace/adoption/migrations/%v/cleanup", migrationChangeID)
 }
 
 // ApproveLegacyCleanupHighbayPath returns the URL path to the highbay service approve_legacy_cleanup HTTP endpoint.

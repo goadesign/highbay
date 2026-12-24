@@ -1584,10 +1584,11 @@ For an acceptance-test check, Project and Build show the operation, build and
 report number from `tester_check_recovery` in `get_workspace`. Use **How to
 check** to identify the commands on the machine running Highbay. Confirm once
 they have ended. Highbay records the confirmation before releasing the Tester
-copy. A storage failure returns `fault` (`500`). If Project or Build still
-shows the check, confirm it again. If the warning says the Tester's working
-copy is available again, the Tester can send a fresh report. A computer restart before
-the final save reaches disk can bring back the confirmation step. If someone
+copy. Once cleanup finishes, the current Tester's assignment becomes unread
+again. The Tester receives the complete assignment and sends a fresh report
+when ready. A storage failure returns `fault` (`500`). If Project or Build still
+shows the check, confirm it again. A computer restart before the final save
+reaches disk can bring back the confirmation step. If someone
 else operates the computer running Highbay, share the build, report, start
 time, and operation ID from **How to check** and ask them to verify the
 commands ended. If the earlier Build was closed, start a Build with a Tester
@@ -2100,15 +2101,45 @@ notice is being sent, or for any other commit. Returns `SubmittedBrief`
 (`202 Accepted`), or `not_found` (`404`), `conflict` (`409`), `unprocessable`
 (`422`), `not_implemented` (`501`), or `unavailable` (`503`).
 
+#### `start_repository_migration`
+
+`POST /workspace/adoption/migrations`, the browser user. Pass a
+`submission_key` UUID and the observed `commit` and `branch`. Include `service` when the
+repository needs a service choice and `import_check_op_id` when confirming a
+passing rerun with service import findings. Highbay saves the standalone
+migration and schedules its checks. Replaying the exact submission returns its
+current state, including `stopped` after the owner withdraws it. Returns
+`RepositoryMigration` (`202 Accepted`), or `conflict` (`409`) for a changed
+checkout, changed submission, or another active migration, `unprocessable`
+(`422`) when the current repository cannot start it, or `unavailable` (`503`)
+during shutdown.
+
+#### `stop_repository_migration`
+
+`DELETE /workspace/adoption/migrations/{change_id}`, the browser user. Stop an
+accepted standalone migration before the Architect frames it. An already
+claimed repository check can finish and retain its result. A stopped migration
+cannot send a notice or be framed. Returns `RepositoryMigration` (`200 OK`),
+`not_found` (`404`) for an unknown standalone migration, or `conflict` (`409`)
+while a notice is being delivered or after framing.
+
+#### `resume_repository_migration`
+
+`POST /workspace/adoption/migrations/{change_id}/resume`, the browser user.
+Continue on the recorded branch and commit. Highbay retries a failed design
+check for a standalone migration or reattempts an unconfirmed Architect notice.
+Returns `204 No Content` after accepting the retry, or an error that describes
+what prevents it.
+
 #### `begin_migration_change`
 
-`POST /changes/migration`, the Architect (`guide`, MCP tool and HTTP). Input is
-only `brief` describing the existing behavior to preserve. Resolves the
-project's saved `migrate_first` feature on the server, opens one separate
-migration change bound to the selected repository commit and branch, and
-replays idempotently to the same migration `change_id` even after the held
-feature later starts. Before it opens, the same conditions as a restart apply:
-`conflict` (`409`) when the checkout left the migration's branch or commit, and
+`POST /changes/migration`, the Architect (`guide`, MCP tool and HTTP). Pass
+the `change_id` and `starting_commit` from the migration notice or
+`list_changes.migration_to_frame`, plus a `brief` describing the existing
+behavior to preserve. Highbay opens that migration on the owner-selected
+repository commit and branch. Repeating the call returns the same migration
+`change_id` after framing. A stopped migration, stale starting commit, or
+changed checkout returns `conflict` (`409`). Highbay returns
 `unprocessable` (`422`) when the baseline has not passed or its
 `service_imports.migration` is `unowned_files`. Returns `BegunChange`
 (`201 Created`), or `not_found` (`404`), `conflict` (`409`), or
@@ -2116,7 +2147,7 @@ feature later starts. Before it opens, the same conditions as a restart apply:
 
 #### `start_legacy_cleanup`
 
-`POST /workspace/adoption/migrations/{feature_change_id}/cleanup`, the browser
+`POST /workspace/adoption/migrations/{migration_change_id}/cleanup`, the browser
 user. Prepares an isolated worktree and branch from the landed migration commit
 and starts a dedicated `legacy_cleanup` worker credential scoped to retiring
 superseded pre-migration files outside protected Golden Path directories,
@@ -2128,10 +2159,10 @@ optional `candidate`, and server-computed `approval`.
 
 #### `skip_legacy_cleanup`
 
-`POST /workspace/adoption/migrations/{feature_change_id}/skip-cleanup`, the
+`POST /workspace/adoption/migrations/{migration_change_id}/skip-cleanup`, the
 browser user. Records the owner's decision to keep remaining pre-migration
-files after the migration lands on its target branch so the held feature
-request becomes ready to start on the landed commit. Returns
+files after the migration lands on its target branch. A feature accepted with
+that migration becomes ready to start on the landed commit. Returns
 `RepositoryMigration` (`200 OK`), or `not_found` (`404`) or `conflict` (`409`).
 
 #### `approve_legacy_cleanup`
@@ -2521,9 +2552,9 @@ project. It shows its ordinary reconnect state for a lost connection.
   `original_test_proof`), and live `approval` gate (`available` or
   `unavailable` with `reason`), even if the branch moved after the repair
   started.
-- When the owner chose `migrate_first`, `migration` reports the
-  `RepositoryMigration` workflow (`feature_change_id`, optional
-  `migration_change_id`, `starting_commit`, `target_branch`, `checkout_commit`, optional
+- When the owner authorized a migration, `migration` reports the
+  `RepositoryMigration` workflow (`migration_change_id`, optional
+  `feature_change_id`, `starting_commit`, `target_branch`, `checkout_commit`, `can_stop`, optional
   `migration_commit` and `feature_commit`, optional `cleanup`, and `state`:
   `waiting_for_baseline`, `waiting_for_architect`, `retry_architect`,
   `restart`, `review_service_imports`, `unowned_files`, `designing`, `cleanup`, `checkout_changed`,
@@ -5172,8 +5203,9 @@ even during shutdown. The earlier operation still holds the Tester copy if
 the verdict could not be saved or another report or Build replaced it. An
 automatic retry can reuse the copy once Highbay has established that the
 earlier commands stopped. Otherwise the owner uses
-[Confirm commands stopped](#confirm_check_stopped), then asks the Tester for
-a fresh report.
+[Confirm commands stopped](#confirm_check_stopped). After cleanup, Highbay
+offers the current Tester their assignment again. The Tester submits a fresh
+report to start the next check.
 
 Highbay never shows the output of the dependency download, which may hold
 proxy settings, so it decides whose failure a failed download is from what it
@@ -5376,7 +5408,7 @@ when it joins.
 
 | `work.state` | Meaning |
 | --- | --- |
-| `assigned` | New assignment material in `work.assignment`. `next_actions`: `report_tests_finished`, `report_progress`. |
+| `assigned` | The complete assignment in `work.assignment`, including when the owner has confirmed a stopped check and cleanup has finished. `next_actions`: `report_tests_finished`, `report_progress`. |
 | `findings` | The assignment material again, with `progress` `needs_changes` and the findings text. Same `next_actions` as `assigned`. |
 | `reported` | Highbay recorded the latest report and is checking it. `next_actions` is empty. |
 | `accepted` | The check accepted the tests: `commit` and `checked_at`. `next_actions`: `report_progress`. |
@@ -5433,7 +5465,9 @@ uses the local output record to identify obsolete files.
 Highbay marks the cycle read when its material or verdict is ready and the
 call is still open. If the Tester disconnects during preparation, Highbay
 can finish preparing the copy and save the verdict. The next read can still
-receive that result. `get_test_writer_assignment` refuses when the material steps
+receive that result. After a stopped check is confirmed and cleanup finishes,
+the reissued assignment stays available on subsequent reads until the Tester
+submits a report. `get_test_writer_assignment` refuses when the material steps
 fail: `copy_off_branch` (`409`), `working_copy_busy` (`409`) or
 `working_folder_missing` (`409`). No work, a dropped build and a replaced
 cycle are outcomes (`no_work`, `dropped`, `replaced`), not errors.
@@ -5481,7 +5515,7 @@ server can see the report and checks it once it can save its admission.
 | --- | --- |
 | `invalid_coverage` (`400`) | A statement repeats a scenario or reference, names no requirement, or names a question/example outside that scenario's candidate IDs in the assignment. Nothing is saved. |
 | `no_build` (`409`) | The open build was dropped. |
-| `assignment_unread` (`409`) | The Tester has not read the open build's assignment; call `get_test_writer_assignment` first. |
+| `assignment_unread` (`409`) | The current assignment still needs a read, or this report began before the assignment was reissued. Call `get_test_writer_assignment`, then report again. |
 | `copy_off_branch` (`409`) | `.highbay-tests` is not on `highbay/tests-<n>` or has a Git operation in progress. |
 | `working_folder_missing` (`409`) | The Tester's working folder in `.highbay-tests` is missing or not a directory. |
 | `conflict` (`409`) | The assignment is for another revision, the project uses stored verification settings, or an earlier Tester check still needs owner confirmation or cleanup. |

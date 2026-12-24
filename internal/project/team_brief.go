@@ -92,7 +92,7 @@ func architectLaunchTask(work controlplane.ArchitectTask, adoption *genhighbay.W
 		notice := fmt.Sprintf("A Design update is ready. Call take_design_update for change `%s`.", work.ChangeID)
 		return roleTask{key: launchTaskKey(work), instruction: notice}, notice
 	case controlplane.ArchitectMigration:
-		notice := "The owner chose to migrate this repository before starting their saved feature. Its starting tests passed. Inspect the existing Go module, then call begin_migration_change with a brief describing the existing behavior to preserve. Open the returned migration change to design it."
+		notice := fmt.Sprintf("The owner authorized a repository migration. Its starting tests passed. Inspect the existing Go module, then call begin_migration_change with change_id `%s`, starting_commit `%s`, and a brief describing the existing behavior to preserve. Open the returned migration change to design it.", work.ChangeID, work.StartingCommit)
 		return roleTask{key: launchTaskKey(work), instruction: notice}, notice
 	default:
 		return roleTask{}, ""

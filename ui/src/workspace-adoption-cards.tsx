@@ -3,13 +3,15 @@
 import React from "react";
 import { BriefView } from "./features/brief/brief-view";
 import { AdoptionPanel, ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
+import { ExistingRepositoryOpening, UnsentFeatureDraft } from "./features/project/discover-opening";
 import { RepositoryFindingFiles } from "./features/project/repository-finding-files";
 import { RepositoryMigrationPanel } from "./features/project/migration-panel";
 import { UnconfirmedCheckNotice } from "./features/project/unconfirmed-check";
 import { RepairCheckCard, TestRepairPanel, type RepairAttentionTerminal } from "./features/project/test-repair-panel";
 import {
-  adoptionReadinessBadge, checkoutSetupStep, currentBaselineRecovery, currentServiceImports, dependencyCheckFailure, designStartNotice, hasServiceCheck,
-  isUnblockedNewWorkspace, needsAdoptionStrategy, needsServiceChoice, requestWaitsOnCheck,
+  adoptionLeadsProjectHome, adoptionReadinessBadge, canStartRepositoryBrief, checkoutSetupStep, currentBaselineRecovery,
+  currentServiceImports, dependencyCheckFailure, designStartNotice, firstRequestStrategyRepository, hasServiceCheck,
+  isUnblockedNewWorkspace, isUnsupportedRepository, needsAdoptionStrategy, needsServiceChoice, repositoryBlockers, requestWaitsOnCheck,
   resolveServiceSelection, resolveStrategySelection, serviceCheckStep, shortCommit, stoppableCheck,
   type AdoptionService, type AdoptionStrategy, type OpenRequestCheck,
 } from "./domain/adoption";
@@ -26,7 +28,7 @@ import {
 } from "./domain/test-repair";
 import type {
   BriefCorrection, RepositoryMigration, SubmittedBrief, TeamRoleState,
-  TeamSnapshot, TestRepair, WorkspaceAdoption, WorkspaceChange,
+  TeamSnapshot, TestRepair, WorkspaceAdoption, WorkspaceChange, WorkspaceOverview,
 } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { DesignNoteDraft } from "./workspace-route";
@@ -34,6 +36,8 @@ import type { GuideStageWork } from "./workspace-stage-activity";
 import type { CorrectionRow, DiscoverCorrectionTarget } from "./domain/corrections";
 
 export interface AdoptionCardsOptions {
+  discoverOpening?: boolean;
+  importReviewEvidence?: React.ReactNode;
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
   requestSaved?: boolean;
@@ -44,6 +48,50 @@ export interface AdoptionCardsOptions {
   openRequest?: OpenRequestCheck;
   migrationDetailsShown?: boolean;
   placement?: "above" | "below";
+}
+
+// projectDiscoverEntry chooses the opening for the current repository and
+// places its check evidence. The composer retains its browser-owned draft.
+export function projectDiscoverEntry({
+  scope, projectName, workspace, activeRepair, controller, disabled, composer, hasUnsavedRequest, renderAdoptionPanel,
+}: {
+  scope: string;
+  projectName: string;
+  workspace: WorkspaceOverview;
+  activeRepair: TestRepair | undefined;
+  controller: AdoptionController;
+  disabled: boolean;
+  composer: (keepImportsAt?: string) => React.ReactNode;
+  hasUnsavedRequest: boolean;
+  renderAdoptionPanel: (options: AdoptionCardsOptions) => React.ReactNode;
+}): { entry: React.ReactNode; adoptionFirst: boolean; adoptionPanel: React.ReactNode } {
+  const { adoption, migration } = workspace;
+  const canStart = canStartRepositoryBrief(adoption);
+  const keepChecksFirst = adoptionLeadsProjectHome(adoption, workspace.test_repair, migration !== undefined);
+  const featureID = migration?.feature_change_id;
+  const heldDelivery = featureID === undefined ? undefined : workspace.designing.find((item) => item.change_id === featureID)?.delivery;
+  const heldService = heldDelivery?.service !== undefined &&
+    (adoption?.repository.commit === undefined || heldDelivery.commit === adoption.repository.commit);
+  const showComposer = !isUnsupportedRepository(adoption) && repositoryBlockers(adoption).length === 0 && migration === undefined;
+  const discoverOpening = showComposer && adoption !== undefined && activeRepair === undefined && canStart;
+  const adoptionFirst = keepChecksFirst && !discoverOpening;
+  const review = discoverOpening && adoption.next_action === "review_service_imports" ? currentServiceImports(adoption) : undefined;
+  const options: AdoptionCardsOptions = {
+    hideServiceNotice: discoverOpening || (!keepChecksFirst && canStart && needsServiceChoice(adoption)) || heldService,
+    strategyChoiceShown: showComposer && firstRequestStrategyRepository(adoption) !== undefined,
+    requestSaved: featureID !== undefined,
+    discoverOpening,
+    hasUnsavedRequest,
+    placement: adoptionFirst ? "above" : "below",
+  };
+  const entry = discoverOpening ? (
+    <ExistingRepositoryOpening key={scope} scope={scope} projectName={projectName}
+      adoption={adoption} controller={controller} disabled={disabled} review={review} renderComposer={composer}
+      renderReadiness={review === undefined ? undefined : (importReviewEvidence) =>
+        renderAdoptionPanel({ ...options, importReviewEvidence })} />
+  ) : showComposer ? composer() : migration !== undefined && featureID === undefined && hasUnsavedRequest
+    ? <UnsentFeatureDraft>{composer()}</UnsentFeatureDraft> : null;
+  return { entry, adoptionFirst, adoptionPanel: review === undefined ? renderAdoptionPanel(options) : null };
 }
 
 export interface WorkspaceAdoptionCardsProps {
@@ -66,7 +114,6 @@ export interface WorkspaceAdoptionCardsProps {
     service: AdoptionService | undefined,
     strategy: AdoptionStrategy | undefined,
   ) => void;
-  onRetryArchitect?: (featureChangeID: string) => void;
   onOpenTerminal: (role: TeamRoleState) => void;
   onNavigate: (address: WorkspaceAddress) => void;
   onRefresh: () => Promise<boolean>;
@@ -132,7 +179,6 @@ export function WorkspaceAdoptionCards({
   startingSavedBrief,
   startSavedBriefMessage,
   onStartSavedBrief,
-  onRetryArchitect,
   onOpenTerminal,
   onNavigate,
   onRefresh,
@@ -160,6 +206,13 @@ export function WorkspaceAdoptionCards({
   const showMigrationPanel = migration !== undefined &&
     !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== undefined ||
       migrationOffersImportReview(migration) || (migration.state === "ready" && migration.migration_commit === undefined)));
+  const standaloneImportReview = migration?.feature_change_id === undefined && migrationOffersImportReview(migration);
+  const importReview = standaloneImportReview ? currentServiceImports(workspaceAdoption) : undefined;
+  const importReviewEvidence = options?.importReviewEvidence ?? (importReview === undefined ? undefined : (
+    <ServiceBoundaryReview review={importReview} continuingRequest={false}
+      disabled={disabled} outputOpen={adoption.isOutputOpen(importReview.baseline.op_id)}
+      onOpenFiles={adoption.openAffectedFiles} onOpenOutput={adoption.openOutput} />
+  ));
   // The server's answer to the owner's last Confirm, Stop or Restart stays
   // readable when no panel for that check remains. The saved request page
   // places it before its own next step instead.
@@ -187,6 +240,8 @@ export function WorkspaceAdoptionCards({
           serviceCheckBrief?.delivery?.service,
           migration !== undefined ? undefined : serviceCheckBrief?.delivery?.strategy,
         );
+      } else if (migration !== undefined) {
+        void adoption.resumeMigration(migration.migration_change_id);
       }
     }
     : undefined;
@@ -255,11 +310,13 @@ export function WorkspaceAdoptionCards({
               action: migrationCheckAction,
               summary: migrationCheckAction === "check_design_dependencies" || migrationCheckAction === "checking_design_dependencies" ||
                 migrationCheckAction === "retry_design_dependencies"
-                ? "Your request stays saved while Highbay checks its design dependencies."
-                : `Tests passed on commit ${checkedCommit}. Your request stays saved while you check its service boundaries.`,
+                ? migration.feature_change_id === undefined ? "Highbay checks the design dependencies before planning the migration."
+                  : "Your request stays saved while Highbay checks its design dependencies."
+                : migration.feature_change_id === undefined ? `Tests passed on commit ${checkedCommit}. Highbay checks service boundaries before planning the migration.`
+                  : `Tests passed on commit ${checkedCommit}. Your request stays saved while you check its service boundaries.`,
               failure: dependencyCheckFailure(migrationCheck) ?? migrationCheck.import_check_failure?.message,
               notice: designStartNotice(migrationCheck, { commit: checkedCommit }),
-              starting: startingSavedBrief,
+              starting: migration.feature_change_id === undefined ? adoption.state.migration.pending === "resume" : startingSavedBrief,
               retryError: startSavedBriefMessage,
               onRetry: onRetryServiceCheck,
               onStop: migrationStop === undefined ? undefined : () => void adoption.stopCheck(migrationStop),
@@ -269,8 +326,11 @@ export function WorkspaceAdoptionCards({
           inFeatureBrief={options?.inFeatureBrief}
           placement={options?.placement}
           attentionTerminal={cleanupAttention}
-          onStartCleanup={(featureChangeID) => void adoption.startLegacyCleanup(featureChangeID)}
-          onSkipCleanup={(featureChangeID) => void adoption.skipLegacyCleanup(featureChangeID)}
+          migrationActionPending={adoption.state.migration.pending !== null}
+          migrationActionError={adoption.state.migration.error}
+          onStopMigration={(changeID) => void adoption.stopMigration(changeID)}
+          onStartCleanup={(changeID) => void adoption.startLegacyCleanup(changeID)}
+          onSkipCleanup={(changeID) => void adoption.skipLegacyCleanup(changeID)}
           onApproveCleanup={(cleanupID, candidateCommit, checkOpID) => void adoption.approveLegacyCleanup(cleanupID, candidateCommit, checkOpID)}
           onDiscardCleanup={(cleanupID) => void adoption.discardLegacyCleanup(cleanupID)}
           onConfirmChange={adoption.setCleanupConfirmed}
@@ -279,7 +339,7 @@ export function WorkspaceAdoptionCards({
           onReadRestoredDiff={(id, commit, check) => adoption.readRestoredDiff("cleanup", id, commit, check)}
           onOpenOutput={adoption.openOutput}
           onOpenStoryReport={(runID) => void adoption.openCleanupStoryReport(runID)}
-          onRetryArchitect={onRetryArchitect}
+          onRetryArchitect={(changeID) => void adoption.resumeMigration(changeID)}
           onNavigate={onNavigate}
           onRefresh={onRefresh}
         />
@@ -317,6 +377,8 @@ export function WorkspaceAdoptionCards({
           startingRepair={adoption.state.repair.pending === "start"}
           repairError={adoption.state.repair.error}
           primaryBaselineAction={primaryBaselineAction}
+          discoverOpening={options?.discoverOpening}
+          importReviewEvidence={importReviewEvidence}
           showBoundaryReviewBadge={migration === undefined}
           hideServiceNotice={options?.hideServiceNotice}
           strategyChoiceShown={options?.strategyChoiceShown}
@@ -344,7 +406,7 @@ export function WorkspaceAdoptionCards({
             />
           )}
         />
-      ) : null}
+      ) : importReviewEvidence}
       {showEarlierOutput ? (
         <LinkButton variant="text" disabled={disabled} aria-pressed={adoption.isOutputOpen(previous.op_id)}
           onClick={(event) => adoption.openBaselineOutput(previous.op_id, "Earlier baseline tests failed", event.currentTarget)}>
@@ -432,6 +494,8 @@ export function WorkspaceBriefStage({
   const chosenSavedStrategy = savedStrategyChoices[changeID] ?? brief.delivery?.strategy;
   const resolvedSavedStrategy = strategyRepository !== undefined ? resolveStrategySelection(chosenSavedStrategy)
     : migrationForBrief === undefined ? savedScope?.strategy : undefined;
+  const startsSeparateMigration = resolvedSavedStrategy === "migrate_first";
+  const plainGo = workspaceAdoption?.repository.class === "go";
   const showSavedService = savedScope === undefined && !postMigrationReady && brief.action === "start" && workspaceAdoption !== undefined &&
     needsServiceChoice(workspaceAdoption);
   const chosenSavedService = savedServiceChoices[changeID] ?? brief.delivery?.service;
@@ -440,6 +504,17 @@ export function WorkspaceBriefStage({
     : savedScope?.service;
   const staleSavedBrief = !postMigrationReady && brief.delivery !== undefined && currentCommit !== undefined &&
     brief.delivery.commit !== currentCommit;
+  const packages = workspaceAdoption?.repository.main_packages ?? [];
+  const serviceStillAvailable = chosenSavedService?.type === "new_service" ||
+    chosenSavedService?.type === "existing" && packages.includes(chosenSavedService.value.package_dir);
+  const needNewService = staleSavedBrief && showSavedService && packages.length > 0 && !serviceStillAvailable;
+  const canSummarizeOptions = staleSavedBrief && canStartSaved && (strategyRepository !== undefined || showSavedService);
+  const serviceSummary = showSavedService && resolvedSavedService !== undefined
+    ? resolvedSavedService.type === "new_service" ? "Add a new Goa service" : `Adopt ${resolvedSavedService.value.package_dir === "." ? "the module root" : resolvedSavedService.value.package_dir}`
+    : undefined;
+  const strategySummary = strategyRepository === undefined ? undefined : startsSeparateMigration
+    ? plainGo ? "Review a Goa design first" : "Review migration first"
+    : plainGo ? "Include a Goa design with this request" : "Include the layout move with this request";
   const originalProof = testRepair?.candidate?.original_test_proof;
   const activeRepair = isActiveTestRepair(testRepair) ? testRepair : undefined;
   // A request that waits only on a check of its own commit is simply saved:
@@ -468,7 +543,7 @@ export function WorkspaceBriefStage({
           hideServiceNotice: showSavedService || (brief.delivery?.service !== undefined &&
             (workspaceAdoption?.repository.commit === undefined ||
               brief.delivery.commit === workspaceAdoption.repository.commit)),
-          strategyChoiceShown: strategyRepository !== undefined,
+          strategyChoiceShown: strategyRepository !== undefined && !canSummarizeOptions,
           requestSaved: true,
           baselineContinuesRequest: migrationForBrief === undefined && brief.action === "none" &&
             brief.delivery?.state === "queued" && brief.delivery.commit === currentCommit,
@@ -477,7 +552,6 @@ export function WorkspaceBriefStage({
           migrationDetailsShown: canStartSaved && postMigrationReady && migrationForBrief.migration_commit !== undefined,
           placement: canStartSaved ? "below" : "above",
         }}
-        onRetryArchitect={onSendBrief}
         onOpenTerminal={onOpenTerminal}
         onNavigate={onNavigate}
         onRefresh={onRefresh}
@@ -505,7 +579,7 @@ export function WorkspaceBriefStage({
           disabled={disabled || disconnected} onOpenOutput={adoption.openOutput} />
       ) : undefined}
       importReview={review === undefined ? undefined : (
-        <ServiceBoundaryReview review={review} disabled={disabled || disconnected || startingSavedBrief}
+        <ServiceBoundaryReview review={review} disabled={disabled || disconnected || startingSavedBrief || needNewService}
           continuingRequest={continuingReview} omitHeading
           outputOpen={adoption.isOutputOpen(review.baseline.op_id)} onOpenFiles={adoption.openAffectedFiles}
           onOpenOutput={adoption.openOutput}
@@ -513,11 +587,14 @@ export function WorkspaceBriefStage({
             changeID, review.baseline.commit, resolvedSavedService, strategy, review.baseline.op_id,
           )} />
       )}
+      startChoiceRequired={needNewService}
+      savedStartSummary={canSummarizeOptions && !needNewService ? [strategySummary, serviceSummary].filter(Boolean).join(" · ") : undefined}
       savedStrategySelector={strategyRepository === undefined ? undefined : (
         <StrategyChoiceSection
           repository={strategyRepository}
           value={chosenSavedStrategy}
           disabled={disabled || startingSavedBrief}
+          showRepositoryReason={!canSummarizeOptions}
           embedded
           onChange={(strategy) => onChangeSavedStrategy(changeID, strategy)}
         />
@@ -528,6 +605,7 @@ export function WorkspaceBriefStage({
           value={chosenSavedService}
           disabled={disabled || startingSavedBrief}
           omitHeading={!staleSavedBrief}
+          requireSelection={needNewService}
           embedded
           onChange={(service) => onChangeSavedService(changeID, service)}
         />
@@ -537,6 +615,7 @@ export function WorkspaceBriefStage({
       sending={waking}
       message={wakeMessage}
       startingSaved={startingSavedBrief}
+      startsSeparateMigration={startsSeparateMigration}
       startSavedLabel={serviceStep === "retry_design_dependencies" ? "Retry dependency check"
         : savedScope !== undefined && serviceStep === "retry_service_imports"
         ? "Retry boundary check"
@@ -544,15 +623,15 @@ export function WorkspaceBriefStage({
           ? "Check service boundaries"
           : migrationRestart
             ? "Restart migration"
-            : (!postMigrationReady && migrationForBrief !== undefined) || resolvedSavedStrategy === "migrate_first"
-              ? "Start migration"
+            : (!postMigrationReady && migrationForBrief !== undefined) || startsSeparateMigration
+              ? plainGo ? "Plan Goa design, then design" : "Start migration"
               : "Start designing"}
       startSavedMessage={startSavedBriefMessage}
       activeNote={activeNote}
       sendingNote={sendingNote}
       onSend={() => onSendBrief(changeID)}
       onStartSaved={canStartSaved && !offersImportReview
-        ? () => onStartSavedBrief(changeID, currentCommit, resolvedSavedService, resolvedSavedStrategy)
+        ? () => { if (!needNewService) onStartSavedBrief(changeID, currentCommit, resolvedSavedService, resolvedSavedStrategy); }
         : undefined}
       onOpenModels={onOpenModels}
       onCorrect={onCorrect}

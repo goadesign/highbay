@@ -14,6 +14,7 @@ interface BriefComposerProps {
   strategySelector?: React.ReactNode;
   serviceSelector?: React.ReactNode;
   savingForRepair?: boolean;
+  existingRepository?: boolean;
   submitLabel: string;
   submittingLabel: string;
   startNotice?: string;
@@ -28,7 +29,7 @@ interface BriefComposerProps {
 // BriefComposer uses the same form for the first request and a later addition or change.
 export function BriefComposer({
   draft, files, saving, disabled, message, architect, strategySelector, serviceSelector, reviewActions,
-  savingForRepair = false, submitLabel, submittingLabel, startNotice, submitHint, launchOptions, onWords, onFiles, onSubmit,
+  savingForRepair = false, existingRepository = false, submitLabel, submittingLabel, startNotice, submitHint, launchOptions, onWords, onFiles, onSubmit,
 }: BriefComposerProps) {
   const field = useId();
   const noticeID = startNotice === undefined ? undefined : field + "-start";
@@ -53,6 +54,7 @@ export function BriefComposer({
       if (canSubmitDirectly) onSubmit();
     }}>
       {savingForRepair ? <h2><label htmlFor={field}>Your request</label></h2>
+        : existingRepository ? <><h1 tabIndex={-1}>Request a change</h1><label htmlFor={field}>What should change?</label></>
         : <h1><label htmlFor={field}>What do you want to build?</label></h1>}
       <div className="brief-field" onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {

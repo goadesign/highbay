@@ -1,6 +1,6 @@
 // Source from the starting commit, with the recorded failure and test declaration marked.
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
-import { Button, LinkButton, SourceCode } from "../../ui";
+import { Button, Icon, LinkButton, SourceCode } from "../../ui";
 import type { BaselineSourceRead } from "../../domain/adoption";
 import { displayFilePath } from "../../domain/file-paths";
 import type { BaselineSourceLocation, BaselineTestSourceFile } from "../../types";
@@ -87,7 +87,9 @@ function BaselineSourceFile({ file, position }: { file: BaselineTestSourceFile; 
         <h4>{canShowExcerpt ? (
           <LinkButton variant="text" aria-expanded={full} aria-controls={sourceID}
             aria-label={`${full ? "Show reported lines in" : "Show full checked file"} ${displayFilePath(file.path)}`}
-            onClick={() => setFull(!full)}><code>{displayFilePath(file.path)}</code></LinkButton>
+            onClick={() => setFull(!full)}>
+            <code>{displayFilePath(file.path)}</code><Icon name="caret" />
+          </LinkButton>
         ) : <code>{displayFilePath(file.path)}</code>}</h4>
         <div className="adoption-actions">
           {file.locations.map(({ line, kind }) => (

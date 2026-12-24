@@ -73,12 +73,27 @@ func (c *ControlPlane) nextFirstUseStep(
 // takeFirstUseStep claims step's check under the card lock; see
 // claimFirstUseStep.
 func (c *ControlPlane) takeFirstUseStep(
-	ctx context.Context, step firstUseStep, insp repoclass.Inspection, target adoptionTarget,
-	baseline *genhighbay.BaselineCheck, held *checkHandoff,
+	ctx context.Context, step firstUseStep, next queuedBaseline, baseline *genhighbay.BaselineCheck,
+	held *checkHandoff,
 ) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.claimFirstUseStep(ctx, step, insp, target, baseline, held)
+	if next.migrationID != "" {
+		start, err := c.loadMigrationAuthorization(next.migrationID)
+		if err != nil {
+			return err
+		}
+		if start.standalone.Stopped {
+			return nil
+		}
+		if _, framed, err := c.cards.loadBrief(start.changeID); err != nil || framed {
+			return err
+		}
+		if err := c.requireMigrationCheckout(ctx, *start.binding, next.target.Commit); err != nil {
+			return err
+		}
+	}
+	return c.claimFirstUseStep(ctx, step, next.insp, next.target, baseline, held)
 }
 
 // claimFirstUseStep claims the check step names for the inspected checkout,

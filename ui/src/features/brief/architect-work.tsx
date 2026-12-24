@@ -70,7 +70,7 @@ function currentStep(report: CurrentAgentActivity): string {
   switch (report.status) {
     case "starting": return "Starting";
     case "reading": return "Reading your request";
-    case "waiting_to_open": return "Your request is waiting to be opened";
+    case "waiting_to_open": return step.title ?? "Your request is waiting to be opened";
     case "between_steps": return "Between steps";
     default: return step.title ?? "Working";
   }

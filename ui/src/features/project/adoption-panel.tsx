@@ -15,7 +15,7 @@ import {
   type BoundaryChoice, type BoundaryReview, type OpenCheckOutput, type OpenRequestCheck,
 } from "../../domain/adoption";
 import { displayFilePath } from "../../domain/file-paths";
-import { BaselineTestFailures, CodeIdentifier } from "./baseline-test-failures";
+import { BaselineTestFailures, CodeIdentifier, revealFailureRow } from "./baseline-test-failures";
 import { BaselineTestSourceView, type BaselineSourcePosition } from "./baseline-test-source";
 import { CheckOutputLog } from "./check-output-log";
 import type { AffectedFilesSelection } from "./affected-files-pane";
@@ -44,6 +44,9 @@ interface AdoptionPanelProps {
   startingRepair?: boolean;
   repairError?: string | null;
   primaryBaselineAction?: boolean;
+  discoverOpening?: boolean;
+  // importReviewEvidence replaces the separate baseline summary for the result the owner is reviewing.
+  importReviewEvidence?: React.ReactNode;
   showBoundaryReviewBadge?: boolean;
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
@@ -121,6 +124,8 @@ export function AdoptionPanel({
   startingRepair = false,
   repairError = null,
   primaryBaselineAction = false,
+  discoverOpening = false,
+  importReviewEvidence,
   showBoundaryReviewBadge = true,
   hideServiceNotice = false,
   strategyChoiceShown = false,
@@ -188,7 +193,8 @@ export function AdoptionPanel({
   const restartBaseline = restartable?.check === "baseline" ? restartable : undefined;
   const shownBaseline = stopBaseline ?? restartBaseline;
   const baselineChangeError = shownBaseline === undefined ? null : checkControls?.changeFor(shownBaseline.opID)?.error ?? null;
-  const firstCommitTest = canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction;
+  const optionalOpeningTest = discoverOpening && canRunFirstBaseline(adoption);
+  const firstCommitTest = !discoverOpening && canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction;
   const continuesRequest = baselineContinuesRequest
     ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
     : undefined;
@@ -204,7 +210,7 @@ export function AdoptionPanel({
       ? "Retry check"
       : summary?.stale
         ? `Check commit ${commitShort}`
-        : "Test this commit";
+        : optionalOpeningTest ? "Run tests now" : "Test this commit";
   const baselineAction = canRunBaseline ? (
     <Button
       variant={primaryBaselineAction ? "primary" : "secondary"}
@@ -266,7 +272,7 @@ export function AdoptionPanel({
   );
   const openOutput = canViewOutput ? (
     <Button
-      variant={recovery ? "primary" : next === "fix_tests" ? "secondary" : "ghost"}
+      variant={recovery && !discoverOpening ? "primary" : "secondary"}
       disabled={disabled}
       aria-pressed={outputOpen || undefined}
       onClick={(event) => openCheckOutput(baseline.op_id, outputPaneTitle, event.currentTarget, checkDetails)}
@@ -279,9 +285,10 @@ export function AdoptionPanel({
     <section
       className="adoption-card"
       data-placement={placement === "below" ? "below" : undefined}
+      data-optional-tests={optionalOpeningTest || undefined}
       aria-label="Repository readiness"
     >
-      {compactRecovery ? null : <header className="adoption-head">
+      {compactRecovery || discoverOpening ? null : <header className="adoption-head">
         <div className="adoption-title">
           <h2>{repositoryClassLabel(repository.class)}</h2>
           <div className="adoption-meta">
@@ -350,7 +357,7 @@ export function AdoptionPanel({
         />
       )}
 
-      {showBaseline && (!firstCommitTest || baselineError !== null) ? (
+      {importReviewEvidence ?? (showBaseline && (!firstCommitTest || baselineError !== null) ? (
         <div className="adoption-baseline" data-recovery={compactRecovery || undefined}>
           {compactRecovery ? (
             <p id={baselineNoticeID} className="adoption-baseline-copy" tabIndex={-1}>
@@ -360,7 +367,9 @@ export function AdoptionPanel({
             </p>
           ) : (
             <>
-              {summary === undefined ? null : (
+              {optionalOpeningTest ? <div className="adoption-baseline-head">
+                <strong>Existing tests</strong><span>Optional</span>
+              </div> : summary === undefined ? null : (
                 <div className="adoption-baseline-head">
                   <strong>{summary.heading}</strong>
                   <Badge variant={summary.badgeVariant}>{summary.badgeLabel}</Badge>
@@ -369,7 +378,7 @@ export function AdoptionPanel({
               {baselineDetail === undefined ? null : (
                 <p id={baselineNoticeID} className="adoption-baseline-copy" tabIndex={-1}>
                   {failedCheck && requestSaved ? "Your request is saved. " : null}
-                  {diagnosticExcerpt === undefined ? baselineDetail : (
+                  {optionalOpeningTest ? "Run now to spot existing failures, or let Highbay check when you start." : diagnosticExcerpt === undefined ? baselineDetail : (
                     <>
                       <code className="check-diagnostic-excerpt">{diagnosticExcerpt}</code>
                       {canRunBaseline && continuesRequest !== undefined ? ` ${continuesRequest}` : null}
@@ -427,7 +436,7 @@ export function AdoptionPanel({
             Check again
           </Button>
         </div>
-      ) : null}
+      ) : null)}
       {compactRecovery ? repositoryFindings : null}
     </section>
   );
@@ -444,7 +453,7 @@ export function ServiceBoundaryReview({
   omitHeading?: boolean;
   disabled: boolean;
   outputOpen: boolean;
-  onChoose: (choice: BoundaryChoice) => void;
+  onChoose?: (choice: BoundaryChoice) => void;
   onOpenOutput: OpenCheckOutput;
   onOpenFiles: (selection: AffectedFilesSelection) => void;
 }) {
@@ -465,7 +474,7 @@ export function ServiceBoundaryReview({
           onClick={(event) => onOpenFiles({ kind: "imports", opID: baseline.op_id, commit: baseline.commit,
             opening: { kind: "list" }, opener: event.currentTarget })}>Review affected files</Button>
       </div>
-      <div className="adoption-boundary-outcomes">
+      {onChoose === undefined ? null : <div className="adoption-boundary-outcomes">
         <div className="adoption-boundary-outcome">
           <Button variant="primary" disabled={disabled} onClick={() => onChoose("leave_as_is")}>
             {continuingRequest ? "Keep existing exceptions" : "Keep and start design"}
@@ -481,8 +490,8 @@ export function ServiceBoundaryReview({
             <p>Review a separate migration first. Your request waits until it merges.</p>
           </div>
         ) : null}
-      </div>
-      {unowned === undefined || continuingRequest ? null : (
+      </div>}
+      {unowned === undefined || continuingRequest || onChoose === undefined ? null : (
         <p className="adoption-baseline-copy">
           {unowned.count === 1 ? "One Go file is" : `${unowned.count} Go files are`} outside every service in your
           design, so a migration can&apos;t fix {unowned.count === 1 ? "it" : "them"}. To migrate instead,
@@ -519,6 +528,7 @@ interface ServiceChoiceSectionProps {
   disabled: boolean;
   omitHeading?: boolean;
   embedded?: boolean;
+  requireSelection?: boolean;
   onChange: (next: AdoptionService) => void;
 }
 
@@ -527,7 +537,7 @@ interface ServiceChoiceSectionProps {
 // A pure library with zero main packages shows the direct new-service scope
 // with no empty dropdown or dead second option.
 export function ServiceChoiceSection({
-  mainPackages, value, disabled, omitHeading = false, embedded = false, onChange,
+  mainPackages, value, disabled, omitHeading = false, embedded = false, requireSelection = false, onChange,
 }: ServiceChoiceSectionProps) {
   const pickerID = useId();
   if (mainPackages.length === 0) {
@@ -541,7 +551,7 @@ export function ServiceChoiceSection({
     );
   }
   const resolved = resolveServiceSelection(mainPackages, value);
-  const currentMode = resolved.type;
+  const currentMode = requireSelection ? undefined : resolved.type;
   const selectedDir = resolved.type === "existing" ? resolved.value.package_dir : mainPackages[0];
   const options = mainPackages.map((pkg) => ({
     value: pkg,
@@ -597,27 +607,29 @@ interface StrategyChoiceSectionProps {
   value: AdoptionStrategy | undefined;
   disabled: boolean;
   embedded?: boolean;
+  showRepositoryReason?: boolean;
   onChange: (next: AdoptionStrategy) => void;
 }
 
 // StrategyChoiceSection shows observed layout differences beside the choice
 // to design the request now or review a separate migration first.
 export function StrategyChoiceSection({
-  repository, value, disabled, embedded = false, onChange,
+  repository, value, disabled, embedded = false, showRepositoryReason = true, onChange,
 }: StrategyChoiceSectionProps) {
   const choiceID = useId();
   const selected = resolveStrategySelection(value);
+  const plainGo = repository.class === "go";
   const outsideServiceDesignPackages = repository.outside_service_design_packages;
   const missingProjectDesign = repository.findings.some(({ code }) => code === "missing_goa_project_design");
   const missingServiceDesign = repository.findings.some(({ code }) => code === "missing_goa_service_design");
-  const hasReason = outsideServiceDesignPackages !== undefined || repository.class === "go" ||
-    missingProjectDesign || missingServiceDesign;
+  const hasReason = showRepositoryReason && (outsideServiceDesignPackages !== undefined || plainGo ||
+    missingProjectDesign || missingServiceDesign);
   return (
     <div className="adoption-service" data-embedded={embedded || undefined} role="group" aria-labelledby={choiceID}
       aria-describedby={hasReason ? `${choiceID}-layout` : undefined}>
       <div className="adoption-service-head">
         <strong id={choiceID}>Where should Highbay start?</strong>
-        {outsideServiceDesignPackages !== undefined ? (
+        {!hasReason ? null : outsideServiceDesignPackages !== undefined ? (
           <p id={`${choiceID}-layout`}>
             {outsideServiceDesignPackages.count === 1
               ? "Your Goa service design is in "
@@ -627,31 +639,33 @@ export function StrategyChoiceSection({
               : <code>{outsideServiceDesignPackages.example_dir}/</code>}.
             {" "}Highbay looks for each service design in <code>services/&lt;service&gt;/design/</code>.
           </p>
-        ) : repository.class === "go" ? (
+        ) : plainGo ? (
           <p id={`${choiceID}-layout`}>
             This module has no Goa v3 design. Highbay needs a design to generate API code.
           </p>
-        ) : hasReason ? (
+        ) : (
           <p id={`${choiceID}-layout`}>
             This module is missing {missingProjectDesign ? <>a project design in <code>design/</code></> : null}
             {missingProjectDesign && missingServiceDesign ? " and " : null}
             {missingServiceDesign ? <>a service design in <code>services/&lt;service&gt;/design/</code></> : null}.
             {" "}Highbay uses Goa designs to generate API code.
           </p>
-        ) : null}
+        )}
       </div>
       <div className="adoption-strategy-options">
         <Button variant="secondary" aria-pressed={selected === "adopt_with_request"} disabled={disabled}
           aria-labelledby={`${choiceID}-design`} aria-describedby={`${choiceID}-design-effect`}
           onClick={() => onChange("adopt_with_request")}>
-          <strong id={`${choiceID}-design`}>Design my change</strong>
-          <span id={`${choiceID}-design-effect`}>Review your feature and any repository changes it needs together.</span>
+          <strong id={`${choiceID}-design`}>{plainGo ? "Include a Goa design with this request" : "Design my change"}</strong>
+          <span id={`${choiceID}-design-effect`}>{plainGo ? "Review the Goa design and your requested change together."
+            : "Review your feature and any repository changes it needs together."}</span>
         </Button>
         <Button variant="secondary" aria-pressed={selected === "migrate_first"} disabled={disabled}
           aria-labelledby={`${choiceID}-migration`} aria-describedby={`${choiceID}-migration-effect`}
           onClick={() => onChange("migrate_first")}>
-          <strong id={`${choiceID}-migration`}>Plan a separate migration first</strong>
-          <span id={`${choiceID}-migration-effect`}>Review a migration that preserves existing behavior. Your request waits until it’s merged.</span>
+          <strong id={`${choiceID}-migration`}>{plainGo ? "Review a Goa design first" : "Plan a separate migration first"}</strong>
+          <span id={`${choiceID}-migration-effect`}>{plainGo ? "Review the Goa design on its own. Your request waits for that work to merge."
+            : "Review a migration that preserves existing behavior. Your request waits until it’s merged."}</span>
         </Button>
       </div>
     </div>
@@ -706,11 +720,12 @@ export function BaselineOutputPane({
   const diagnosticID = useId();
   const content = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const listPosition = useRef<EvidencePosition>(null);
   const logReturn = useRef<LogReturn>(null);
   const testReadingPosition = useRef<LogReturn>(null);
   const fullLogOpener = useRef<HTMLButtonElement>(null);
-  const pendingFocus = useRef<EvidencePosition | "content">(null);
+  const pendingFocus = useRef<EvidencePosition | "heading">(null);
   const selection = output.selection;
   const index = output.failures;
   const details = output.details;
@@ -733,21 +748,14 @@ export function BaselineOutputPane({
     if (viewport === null) return;
     const focus = pendingFocus.current;
     pendingFocus.current = null;
-    if (focus === "content") {
+    if (focus === "heading") {
       viewport.scrollTop = 0;
-      content.current?.focus({ preventScroll: true });
+      heading.current?.focus({ preventScroll: true });
     } else if (focus !== null) {
       viewport.scrollTop = focus.scrollTop;
       const target = focus.opener.isConnected ? focus.opener : fullLogOpener.current;
       target?.focus({ preventScroll: true });
-      // A shorter pane or a reflowed list can clip the same row. Footer
-      // controls sit outside the reading area and need no scroll adjustment.
-      if (target !== null && viewport.contains(target)) {
-        const bounds = target.getBoundingClientRect();
-        const visible = viewport.getBoundingClientRect();
-        if (bounds.top < visible.top) viewport.scrollTop -= visible.top - bounds.top;
-        else if (bounds.bottom > visible.bottom) viewport.scrollTop += bounds.bottom - visible.bottom;
-      }
+      if (target !== null && viewport.contains(target)) revealFailureRow(viewport, target);
     }
   }, [selection]);
 
@@ -788,7 +796,7 @@ export function BaselineOutputPane({
     if (!onReadFullOutput()) return false;
     testReadingPosition.current = null;
     logReturn.current = { position, test };
-    pendingFocus.current = "content";
+    pendingFocus.current = "heading";
     return true;
   }
 
@@ -823,11 +831,12 @@ export function BaselineOutputPane({
         place={expanded ? "sheet" : "side"}
         title={title}
         sub={subtitle}
-        returnTo={logReturn.current?.test !== undefined ? "test evidence" : details === undefined ? "failed tests" : "check details"}
+        returnTo={logReturn.current?.test !== undefined ? "test evidence" : details === undefined ? "all failed tests" : "check details"}
         onExpand={expanded ? undefined : () => setExpanded(true)}
         onCollapse={expanded ? () => setExpanded(false) : undefined}
         onClose={onClose}
         returnFocusTo={opener}
+        headingRef={heading}
         back={selection === undefined ? undefined : { onClick: navigateBack, ref: null,
           text: logReturn.current?.test !== undefined ? "Back to test" : details === undefined ? "All failed tests" : "Check details" }}
         bodyRef={body}
@@ -864,7 +873,7 @@ export function BaselineOutputPane({
           </div>
         ) : null}
         {showingLog || selectedTest !== undefined ? (
-          <div ref={content} role="region" aria-label={title} tabIndex={-1}
+          <div ref={content} role="region" aria-label={title}
             className="check-output-log" data-test-evidence={selectedTest !== undefined || undefined}>
             {selectedTest === undefined ? <CheckOutputLog output={output} disabled={disabled} onLoadMore={onLoadMore} /> : (
               <>
@@ -893,7 +902,7 @@ export function BaselineOutputPane({
                 if (!onOpenFailure(failure)) return;
                 setReturned(failure);
                 listPosition.current = position;
-                pendingFocus.current = "content";
+                pendingFocus.current = "heading";
               }}
             />
           </div>

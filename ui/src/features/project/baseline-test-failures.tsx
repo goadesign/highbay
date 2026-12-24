@@ -48,6 +48,12 @@ export function BaselineTestFailures({ evidence, modulePath, onLoad, viewport, .
     else rows.push({ failure, index });
   }
   const visiblePackages = [...packages].filter(([pkg]) => selectedPackage === undefined || selectedPackage === pkg);
+  const packageLabel = (pkg: string) => {
+    if (modulePath !== undefined && pkg.startsWith(`${modulePath}/`)) return `.${pkg.slice(modulePath.length)}`;
+    if (pkg === modulePath) return ".";
+    const short = shortName(pkg);
+    return shortNameCounts.get(short) === 1 ? short : pkg;
+  };
   return (
     <section className="baseline-test-failures" aria-label="Reported test failures">
       {loading && page === null ? <p role="status">Loading failed tests…</p> : null}
@@ -63,9 +69,7 @@ export function BaselineTestFailures({ evidence, modulePath, onLoad, viewport, .
       {packages.size < 2 ? null : <PillSwitch label="Filter by package" options={[
         { key: "all-packages", label: "All packages", selected: selectedPackage === undefined, onSelect: () => setSelectedPackage(undefined) },
         ...Array.from(packages, ([pkg, roots]) => {
-          const short = shortName(pkg);
-          const label = modulePath !== undefined && pkg.startsWith(`${modulePath}/`) ? `.${pkg.slice(modulePath.length)}`
-            : pkg === modulePath ? "." : shortNameCounts.get(short) === 1 ? short : pkg;
+          const label = packageLabel(pkg);
           const count = Array.from(roots.values()).reduce((sum, rows) => sum + rows.length, 0);
           return { key: `package:${pkg}`, label: complete ? `${label} (${count})` : label,
             selected: pkg === selectedPackage, onSelect: () => setSelectedPackage(pkg) };
@@ -78,7 +82,7 @@ export function BaselineTestFailures({ evidence, modulePath, onLoad, viewport, .
             <h4><CodeIdentifier value={pkg} /></h4>
             <ul>
               {Array.from(roots, ([root, rows]) => (
-                <BaselineFailureGroup key={root} root={root} rows={rows} {...actions} />
+                <BaselineFailureGroup key={root} root={root} packageLabel={packageLabel(pkg)} rows={rows} {...actions} />
               ))}
             </ul>
           </li>
@@ -141,7 +145,11 @@ class BaselineFailureRows extends React.Component<BaselineFailureRowsProps, obje
         firstNewRow = row;
         firstNewIndex = index;
       }
-      firstNewRow?.querySelector("button")?.focus();
+      const next = firstNewRow?.querySelector("button");
+      if (next != null) {
+        next.focus();
+        revealFailureRow(viewport, next);
+      }
       return;
     }
     if (active !== position.control) return;
@@ -156,15 +164,30 @@ class BaselineFailureRows extends React.Component<BaselineFailureRowsProps, obje
   }
 }
 
+// Keep a restored or newly focused result below its pinned package or parent heading.
+export function revealFailureRow(viewport: HTMLElement, control: HTMLElement) {
+  const group = control.closest(".baseline-failure-group");
+  const packageRow = group?.closest(".baseline-test-failure-list > li");
+  const context = group?.querySelector("h5") ?? packageRow?.querySelector("h4");
+  const visible = viewport.getBoundingClientRect();
+  const bounds = control.getBoundingClientRect();
+  const top = Math.max(visible.top, context?.getBoundingClientRect().bottom ?? visible.top);
+  if (bounds.top < top) viewport.scrollTop -= top - bounds.top;
+  else if (bounds.bottom > visible.bottom) viewport.scrollTop += bounds.bottom - visible.bottom;
+}
+
 // BaselineFailureGroup labels related subtests while keeping every result openable.
-function BaselineFailureGroup({ root, rows, disabled, returned, onOpen }: FailureActions & {
+function BaselineFailureGroup({ root, packageLabel, rows, disabled, returned, onOpen }: FailureActions & {
   root: string;
+  packageLabel: string;
   rows: ReportedFailure[];
 }) {
   const grouped = rows.filter(({ failure }) => failure.test !== root).length > 1;
   return (
     <li className="baseline-failure-group" data-grouped={grouped || undefined}>
-      {grouped ? <h5><CodeIdentifier value={root} /></h5> : null}
+      {grouped ? (
+        <h5><CodeIdentifier value={root} /><span>{packageLabel}</span></h5>
+      ) : null}
       <ul>
         {rows.map(({ failure, index }) => {
           const { package: pkg, test } = failure;

@@ -15,7 +15,7 @@ func (c *ControlPlane) resumeLegacyCleanup() {
 	defer c.workspaceMu.RUnlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	feature, err := c.findLegacyCleanup(func(cleanup legacyCleanupRecord) bool {
+	start, err := c.findLegacyCleanup(func(cleanup legacyCleanupRecord) bool {
 		return !cleanup.settled() && cleanup.State != "discarded"
 	})
 	if err != nil {
@@ -24,36 +24,36 @@ func (c *ControlPlane) resumeLegacyCleanup() {
 		}
 		return
 	}
-	cleanup := feature.Delivery.Migration.Cleanup
+	cleanup := start.binding.Cleanup
 	switch cleanup.State {
 	case "preparing", "working":
 		if c.repositoryWork != nil {
 			return
 		}
-		if err := c.requireRepositoryWorkWorkspace(feature.Delivery.Migration.Target, "cleanup"); err != nil {
+		if err := c.requireRepositoryWorkWorkspace(start.binding.Target, "cleanup"); err != nil {
 			cleanup.State, cleanup.Message = "setup_failed", err.Error()
-			if err := c.cards.replaceBriefManifest(feature); err != nil {
+			if err := start.save(c.cards); err != nil {
 				otel.Handle(err)
 			}
 			return
 		}
 		cleanup.State, cleanup.Message = "preparing", ""
-		if err := c.cards.replaceBriefManifest(feature); err != nil {
+		if err := start.save(c.cards); err != nil {
 			otel.Handle(err)
 			return
 		}
-		c.startRepositoryWork(c.serverCtx, string(cleanup.ID), func(ctx context.Context) { c.prepareLegacyCleanup(ctx, feature) })
+		c.startRepositoryWork(c.serverCtx, string(cleanup.ID), func(ctx context.Context) { c.prepareLegacyCleanup(ctx, start) })
 	case "checking":
-		c.suspendInterruptedCleanupCheck(feature)
+		c.suspendInterruptedCleanupCheck(start)
 	case "merging", "discarding":
-		c.work.start(checkWork, func() { c.reconcileLegacyCleanupWrite(feature) })
+		c.work.start(checkWork, func() { c.reconcileLegacyCleanupWrite(start) })
 	}
 }
 
 // suspendInterruptedCleanupCheck preserves accepted Story runs and otherwise
 // lets the worker check the same candidate again.
-func (c *ControlPlane) suspendInterruptedCleanupCheck(feature briefRecord) {
-	cleanup := feature.Delivery.Migration.Cleanup
+func (c *ControlPlane) suspendInterruptedCleanupCheck(start migrationAuthorization) {
+	cleanup := start.binding.Cleanup
 	cleanup.State = "interrupted"
 	if cleanup.Candidate != nil && cleanup.Candidate.StoryRunID != nil {
 		if _, _, err := verifyrun.Read(c.runsDir, *cleanup.Candidate.StoryRunID); err == nil {
@@ -67,23 +67,23 @@ func (c *ControlPlane) suspendInterruptedCleanupCheck(feature briefRecord) {
 			cleanup.Candidate.ModuleCheck.Message = &cleanup.Message
 		}
 	}
-	if err := c.cards.replaceBriefManifest(feature); err != nil {
+	if err := start.save(c.cards); err != nil {
 		otel.Handle(err)
 	}
 }
 
 // reconcileLegacyCleanupWrite resumes the exact owner's saved decision.
-func (c *ControlPlane) reconcileLegacyCleanupWrite(expected briefRecord) {
+func (c *ControlPlane) reconcileLegacyCleanupWrite(expected migrationAuthorization) {
 	c.workspaceMu.Lock()
 	defer c.workspaceMu.Unlock()
 	c.mu.RLock()
-	current, err := c.loadMigrationFeature(expected.ChangeID)
+	current, err := c.loadMigrationAuthorization(expected.changeID)
 	c.mu.RUnlock()
 	if err != nil {
 		otel.Handle(err)
 		return
 	}
-	want, cleanup := expected.Delivery.Migration.Cleanup, current.Delivery.Migration.Cleanup
+	want, cleanup := expected.binding.Cleanup, current.binding.Cleanup
 	if cleanup == nil || cleanup.ID != want.ID || cleanup.State != want.State {
 		return
 	}
