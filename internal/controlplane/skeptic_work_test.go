@@ -32,6 +32,9 @@ func TestDeriveSkepticOwed(t *testing.T) {
 	r1 := strings.Repeat("a", 64)
 	r2 := strings.Repeat("b", 64)
 	r3 := strings.Repeat("c", 64)
+	const firstReview = "review_aaaaaaaaaaaaaaaaaaaaaaaaaa"
+	const defectReview = "review_bbbbbbbbbbbbbbbbbbbbbbbbbb"
+	const waivedReview = "review_cccccccccccccccccccccccccc"
 
 	reviewRecord := storedChangeCard{
 		card:          skepticTestCard("chg-review", r1, StatusConfirmed),
@@ -41,7 +44,7 @@ func TestDeriveSkepticOwed(t *testing.T) {
 			card:          skepticTestCard("chg-review", r1, StatusNeedsConfirmation),
 			systemEval:    baseStudioSystemEval(),
 			skepticStatus: skepticStatusPending,
-			skepticPass:   savedSkepticPass{DraftSeq: 7},
+			skepticPass:   savedSkepticPass{ReviewID: firstReview, DraftSeq: 7},
 			draftSeq:      7,
 		},
 	}
@@ -49,6 +52,7 @@ func TestDeriveSkepticOwed(t *testing.T) {
 	require.Len(t, owed, 1)
 	assert.Equal(t, genhighbay.SkepticWorkKindReviewOwed, owed[0].kind)
 	assert.Equal(t, "chg-review", owed[0].changeID)
+	assert.Equal(t, firstReview, owed[0].reviewID)
 	assert.Equal(t, r1, owed[0].reviewedRevision)
 	assert.Empty(t, owed[0].basedOn, "a first review has no earlier submitted review to compare against")
 	assert.Empty(t, owed[0].defectIDs)
@@ -63,7 +67,7 @@ func TestDeriveSkepticOwed(t *testing.T) {
 			card:          skepticTestCard("chg-recheck", r3, StatusNeedsConfirmation),
 			systemEval:    baseStudioSystemEval(),
 			skepticStatus: skepticStatusPending,
-			skepticPass:   savedSkepticPass{DraftSeq: 9},
+			skepticPass:   savedSkepticPass{ReviewID: defectReview, DraftSeq: 9},
 			draftSeq:      9,
 			skepticFindings: []*genhighbay.SkepticFinding{{
 				ID:               "finding-1",
@@ -76,6 +80,7 @@ func TestDeriveSkepticOwed(t *testing.T) {
 	owed = deriveSkepticOwed([]storedChangeCard{recheckRecord})
 	require.Len(t, owed, 1)
 	assert.Equal(t, genhighbay.SkepticWorkKindRecheckOwed, owed[0].kind)
+	assert.Equal(t, defectReview, owed[0].reviewID)
 	assert.Equal(t, []string{"finding-1"}, owed[0].defectIDs)
 	assert.Equal(t, r2, owed[0].basedOn, "based_on is the latest submitted review, not the first")
 
@@ -83,11 +88,12 @@ func TestDeriveSkepticOwed(t *testing.T) {
 		card:                 skepticTestCard("chg-early", r1, StatusConfirmed),
 		owner:                studioOwner,
 		revisionOrder:        []string{r1},
-		earlyAgreementReview: savedEarlyAgreementReview{ProposalRevision: r1},
+		earlyAgreementReview: savedEarlyAgreementReview{ReviewID: waivedReview, ProposalRevision: r1},
 	}
 	owed = deriveSkepticOwed([]storedChangeCard{earlyRecord})
 	require.Len(t, owed, 1)
 	assert.Equal(t, genhighbay.SkepticWorkKindEarlyAgreementOwed, owed[0].kind)
+	assert.Equal(t, waivedReview, owed[0].reviewID)
 	assert.Equal(t, r1, owed[0].reviewedRevision)
 
 	doneRecord := storedChangeCard{
@@ -263,13 +269,20 @@ func TestGetSkepticAssignmentOutcomes(t *testing.T) {
 	assert.Equal(t, revised.RequestRevision, recheckOwed.ReviewedRevision)
 	assert.Equal(t, card.RequestRevision, recheckOwed.BasedOn)
 
-	// The no-work-to-recheck exit creates a Skeptic assignment generation,
-	// which is what makes the supervisor post a notice (fable #8004 proof).
+	// The recheck creates a Skeptic assignment without hiding the Architect's
+	// independent repair notice for the still-open defect.
 	assignments, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.True(t, assignments.SkepticHasWork)
-	require.NotEmpty(t, assignments.Unread)
-	assert.Equal(t, "skeptic", assignments.Unread[0].Role)
+	require.Len(t, assignments.Unread, 2)
+	byRole := make(map[string]AssignmentGeneration)
+	for _, notice := range assignments.Unread {
+		byRole[notice.Role] = notice
+	}
+	assert.Equal(t, NoticeSkepticFollowup, byRole["guide"].NoticeKind)
+	assert.Equal(t, card.ChangeID, byRole["guide"].ChangeID)
+	assert.True(t, byRole["skeptic"].Owed())
+	assert.NotEmpty(t, byRole["skeptic"].Generation)
 
 	verdict, err := submitDesignReviewFixture(t, cp, skeptic, &genhighbay.SubmitDesignReviewPayload{
 		ChangeID:         card.ChangeID,

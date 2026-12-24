@@ -77,18 +77,20 @@ func TestStudioSnapshotAndStubRefusals(t *testing.T) {
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "not_found", svcErr.GoaErrorName())
 
-	reviewRes, err := submitDesignReviewFixture(t, cp, skeptic, &genhighbay.SubmitDesignReviewPayload{
+	_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
 		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         card.ChangeID,
 		ReviewedRevision: card.RequestRevision,
+		ReviewID:         "review_aaaaaaaaaaaaaaaaaaaaaaaaaa",
 		Findings:         []*genhighbay.ReportedSkepticFinding{},
 	})
-	require.NoError(t, err)
-	_, reviewNoWork := reviewRes.Work.AsNoWork()
-	assert.True(t, reviewNoWork)
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "conflict", svcErr.GoaErrorName())
 	savedCard, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
-	assert.Equal(t, "reviewed", derefStr(savedCard.SkepticStatus))
+	assert.Equal(t, card.RequestRevision, savedCard.RequestRevision)
+	assert.Equal(t, card.SkepticStatus, savedCard.SkepticStatus)
+	assert.Empty(t, savedCard.SkepticFindings)
 
 	savedLayout, err := cp.SaveDiagramLayout(user, &genhighbay.SaveDiagramLayoutPayload{
 		ChangeID:       &card.ChangeID,
