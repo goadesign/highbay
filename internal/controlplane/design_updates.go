@@ -33,6 +33,10 @@ type savedDesignUpdate struct {
 	AppliedFrom string `json:"applied_from,omitempty"`
 	// ResolveAgainst records the proposal the user saw when choosing their edit.
 	ResolveAgainst string `json:"resolve_against,omitempty"`
+	// ReturnID names the update's latest return to the Architect's queue
+	// after the Architect took it or it waited for the person. Empty until
+	// the first return; see returnToQueue.
+	ReturnID string `json:"return_id,omitempty"`
 }
 
 // checkedDesignUpdate ties a publishable result to the assignment used when
@@ -141,7 +145,7 @@ func (c *ControlPlane) ResolveDesignUpdate(
 		}
 		switch p.Resolution {
 		case "use_user_edit":
-			update.Item.Status = genhighbay.NewDesignUpdateStatePending(&genhighbay.DesignUpdatePending{})
+			update.returnToQueue()
 		case "keep_architect_version":
 			update.Item.Status = genhighbay.NewDesignUpdateStateNotApplied(&genhighbay.DesignUpdateNotApplied{})
 			update.ResolveAgainst = ""
@@ -503,7 +507,7 @@ func (c *ControlPlane) ChangeDesignAnswer(
 			return genhighbay.MakeUnprocessable(errors.New("choose the response shown for this Decision"))
 		}
 		if status == genhighbay.DesignUpdateStateKindNeedsAttention {
-			update.Item.Status = genhighbay.NewDesignUpdateStatePending(&genhighbay.DesignUpdatePending{})
+			update.returnToQueue()
 		}
 		return nil
 	})
@@ -561,7 +565,7 @@ func (c *ControlPlane) acceptDecisionUpdate(
 		if waiting, ok := first.Item.Status.AsNeedsAttention(); ok {
 			if question, ok := waiting.Attention.AsOpenedQuestion(); ok && question.QuestionID == choice.DecisionKey {
 				first.Item.Reply = choice
-				first.Item.Status = genhighbay.NewDesignUpdateStatePending(&genhighbay.DesignUpdatePending{})
+				first.returnToQueue()
 				return first.Item.UpdateID, true, nil
 			}
 		}
@@ -705,6 +709,16 @@ func sameDesignUpdatePreparation(before, after *savedDesignUpdate) bool {
 	return before.ResolveAgainst == after.ResolveAgainst &&
 		reflect.DeepEqual(before.Item.Input, after.Item.Input) &&
 		reflect.DeepEqual(before.Item.Reply, after.Item.Reply)
+}
+
+// returnToQueue puts an update that the Architect took, or that waited for
+// the person, back in the Architect's queue under a new ReturnID. Every
+// writer that returns an update to pending calls it, so each return is a new
+// Architect task and wake notice, and a notice or launch from an earlier
+// delivery of the same update cannot stand in for it.
+func (u *savedDesignUpdate) returnToQueue() {
+	u.Item.Status = genhighbay.NewDesignUpdateStatePending(&genhighbay.DesignUpdatePending{})
+	u.ReturnID = newOperationID()
 }
 
 // proposedDecisionAnswers shows choices still in the queue without binding

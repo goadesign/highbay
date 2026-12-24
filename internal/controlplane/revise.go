@@ -666,7 +666,7 @@ func (c *ControlPlane) declineRevision(
 			retired = append(retired, &previous)
 			update.AppliedFrom = ""
 			if attention == nil {
-				update.Item.Status = genhighbay.NewDesignUpdateStatePending(&genhighbay.DesignUpdatePending{})
+				update.returnToQueue()
 			} else {
 				update.Item.Status = genhighbay.NewDesignUpdateStateNeedsAttention(&genhighbay.DesignUpdateAttention{
 					Attention: *attention,

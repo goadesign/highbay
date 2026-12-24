@@ -258,6 +258,63 @@ func TestWakeArchitectAfterFirstTurn(t *testing.T) {
 	assert.Contains(t, posts[0].Text, "The repository checks for change `change-1` passed.")
 	assert.Contains(t, posts[1].Text, "Call get_brief for change `change-1`.")
 	assert.Len(t, fakes.core.runs, 1, "both tasks reach the existing terminal")
+
+	// A Design update that returned to the queue is a new task. A launch that
+	// carried an earlier delivery of it, or a delivery whose saved return a
+	// rollback cleared, cannot stand in for the return; a launch carrying the
+	// return covers exactly that return.
+	initial := controlplane.ArchitectTask{Kind: controlplane.ArchitectDesignUpdate, ChangeID: "change-2", UpdateID: "update-1"}
+	returned, again := initial, initial
+	returned.ReturnID, again.ReturnID = "return-1", "return-2"
+	for _, test := range []struct {
+		launch          controlplane.ArchitectTask
+		label           string
+		carried, posted []controlplane.ArchitectTask
+	}{
+		{
+			launch: initial, label: "design-update:change-2:update-1",
+			carried: []controlplane.ArchitectTask{initial}, posted: []controlplane.ArchitectTask{returned},
+		},
+		{
+			launch: returned, label: "design-update:change-2:update-1:return-1",
+			carried: []controlplane.ArchitectTask{returned}, posted: []controlplane.ArchitectTask{initial, again},
+		},
+	} {
+		server, fakes := teamServer(t)
+		ctx := userContext(server.state)
+		require.NoError(t, server.WakeArchitect(ctx, controlplane.ArchitectNotice{Task: test.launch}, nil))
+		require.Len(t, fakes.core.runs, 1)
+		assert.Equal(t, test.label, fakes.core.runs[0].Labels[labelLaunchTask])
+		terminal, found := fakes.core.record("t1")
+		require.True(t, found)
+		terminal.Status, terminal.Reported = &hc.Status{State: "working"}, true
+		fakes.core.add(terminal)
+		observeCore(t, server, fakes)
+		for _, task := range test.carried {
+			require.NoError(t, server.WakeArchitect(ctx, controlplane.ArchitectNotice{Task: task}, nil))
+		}
+		assert.Empty(t, fakes.chorus.posted(), test.label)
+		for _, task := range test.posted {
+			require.NoError(t, server.WakeArchitect(ctx, controlplane.ArchitectNotice{Task: task}, nil))
+		}
+		assert.Len(t, fakes.chorus.posted(), len(test.posted), test.label)
+		assert.Len(t, fakes.core.runs, 1, test.label)
+	}
+}
+
+// TestDesignUpdateLaunchLabelsRejectOtherForms reads a Design update label
+// String could not have written as no task, so it matches no notice.
+func TestDesignUpdateLaunchLabelsRejectOtherForms(t *testing.T) {
+	t.Parallel()
+	for _, label := range []string{
+		"design-update:change-1",
+		"design-update::update-1",
+		"design-update:change-1:update-1:",
+		"design-update:change-1::return-1",
+		"design-update:change-1:update-1:return-1:more",
+	} {
+		assert.Equal(t, launchTaskKey{}, parseLaunchTaskKey(label), label)
+	}
 }
 
 // TestRetryArchitectDuringFirstTurn follows an undelivered notice through

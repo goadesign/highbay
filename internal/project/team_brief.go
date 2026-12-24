@@ -4,6 +4,7 @@ package project
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	genchorus "github.com/goadesign/chorus/gen/view"
@@ -15,6 +16,8 @@ import (
 type launchTaskKey controlplane.ArchitectTask
 
 // String returns the terminal label shared with existing managed sessions.
+// A Design update's label gains its return ID only once the update has
+// returned to the Architect's queue, so other labels keep their form.
 func (key launchTaskKey) String() string {
 	base := string(key.Kind) + ":" + key.ChangeID
 	switch key.Kind {
@@ -23,7 +26,10 @@ func (key launchTaskKey) String() string {
 	case controlplane.ArchitectBriefCorrection:
 		return base + ":" + key.CorrectionID
 	case controlplane.ArchitectDesignUpdate:
-		return base + ":" + key.UpdateID
+		if key.ReturnID == "" {
+			return base + ":" + key.UpdateID
+		}
+		return base + ":" + key.UpdateID + ":" + key.ReturnID
 	case controlplane.ArchitectMigration:
 		return base + ":" + string(key.StartingCommit)
 	default:
@@ -93,32 +99,42 @@ func architectLaunchTask(work controlplane.ArchitectTask, adoption *genhighbay.W
 	}
 }
 
-// parseLaunchTaskKey reads the exact work carried by an observed managed terminal.
+// parseLaunchTaskKey reads the exact work carried by an observed managed
+// terminal. A label String could not have written reads as no task, so it
+// never matches a notice.
 func parseLaunchTaskKey(label string) launchTaskKey {
 	kind, identity, ok := strings.Cut(label, ":")
 	if !ok || identity == "" {
 		return launchTaskKey{}
 	}
 	key := launchTaskKey{Kind: controlplane.ArchitectTaskKind(kind)}
-	if key.Kind == controlplane.ArchitectBrief {
+	switch key.Kind {
+	case controlplane.ArchitectBrief:
 		key.ChangeID = identity
 		return key
-	}
-	separator := strings.LastIndexByte(identity, ':')
-	if separator <= 0 || separator == len(identity)-1 {
-		return launchTaskKey{}
-	}
-	key.ChangeID = identity[:separator]
-	detail := identity[separator+1:]
-	switch key.Kind {
 	case controlplane.ArchitectDesignUpdate:
-		key.UpdateID = detail
+		// Change, update and return IDs never contain ':', so the label has
+		// two fields, or three once the update has returned to the queue.
+		fields := strings.Split(identity, ":")
+		if len(fields) > 3 || len(fields) < 2 || slices.Contains(fields, "") {
+			return launchTaskKey{}
+		}
+		key.ChangeID, key.UpdateID = fields[0], fields[1]
+		if len(fields) == 3 {
+			key.ReturnID = fields[2]
+		}
+		return key
 	case controlplane.ArchitectMigration:
-		key.StartingCommit = genhighbay.RepositoryCommit(detail)
+		separator := strings.LastIndexByte(identity, ':')
+		if separator <= 0 || separator == len(identity)-1 {
+			return launchTaskKey{}
+		}
+		key.ChangeID = identity[:separator]
+		key.StartingCommit = genhighbay.RepositoryCommit(identity[separator+1:])
+		return key
 	default:
 		return launchTaskKey{}
 	}
-	return key
 }
 
 // wakeArchitect starts an Architect if needed. A matching first instruction

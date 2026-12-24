@@ -22,6 +22,10 @@ type (
 		// CorrectionID names the saved correction an ArchitectBriefCorrection
 		// task addresses; a newer correction is a new task.
 		CorrectionID string
+		// ReturnID names the latest return of an ArchitectDesignUpdate task's
+		// update to the Architect's queue, so a returned update is a new task.
+		// It is empty until the update first returns.
+		ReturnID string
 	}
 	// ArchitectTaskKind names the owner operation the Architect can start.
 	ArchitectTaskKind string
@@ -102,7 +106,7 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 		}
 		if task.Kind == "" || accepted.Before(oldestUpdate) ||
 			(accepted.Equal(oldestUpdate) && card.card.ChangeID < task.ChangeID) {
-			task = ArchitectTask{Kind: ArchitectDesignUpdate, ChangeID: card.card.ChangeID, UpdateID: update.Item.UpdateID}
+			task = designUpdateTask(card.card.ChangeID, update)
 			oldestUpdate = accepted
 		}
 	}
@@ -201,6 +205,15 @@ func architectBriefTask(
 		}
 	}
 	return ArchitectTask{}, nil
+}
+
+// designUpdateTask is the one Architect task for update on changeID. The
+// Architect's first instruction and its wake notice both use it, so a launch
+// carries exactly the update and return that a later notice names.
+func designUpdateTask(changeID string, update *savedDesignUpdate) ArchitectTask {
+	return ArchitectTask{
+		Kind: ArchitectDesignUpdate, ChangeID: changeID, UpdateID: update.Item.UpdateID, ReturnID: update.ReturnID,
+	}
 }
 
 // architectTaskAdoption reads the repository requirements for opening a brief.
