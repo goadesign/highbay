@@ -2114,10 +2114,11 @@ async function runWorkingCopyReviewScenario(dt, input) {
   const checkAgain = `document.querySelector('[data-copy-review-check]')`;
   const checkout = `document.querySelector('[data-copy-review] [aria-controls][aria-expanded]')`;
   const checkoutDetails = `document.getElementById((${checkout})?.getAttribute('aria-controls'))`;
-  await wait(`Boolean((${savedPaths})?.compareDocumentPosition(${checkAgain}) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+  await wait(`Boolean((${checkAgain})?.compareDocumentPosition(${savedPaths}) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+    Boolean((${savedPaths})?.compareDocumentPosition(${checkout}) & Node.DOCUMENT_POSITION_FOLLOWING) &&
     (${checkoutDetails})?.hidden && (${checkout})?.textContent.trim() === 'Folder and branches' &&
     !document.querySelector('[data-copy-review]').innerText.includes(${JSON.stringify(input.checkout_folder)})`,
-    "The saved paths must precede Recheck while the long checkout details are closed");
+    "The recheck must precede the saved paths and closed checkout details");
   await captureBriefScreens(tab, input.capture_directory, "build-working-copy-review", async () => {
     const fits = await evaluate(tab, `(() => {
       const warning = document.querySelector('[data-copy-review]');
@@ -2192,16 +2193,15 @@ async function runWorkingCopyReviewScenario(dt, input) {
   const row = `Array.from(document.querySelectorAll('.dp li button')).find(button => button.textContent.trim() === 'rate.txt')`;
   await wait(`new Set(Array.from(document.querySelectorAll('.dp li button'), (button) => button.getAttribute('aria-label'))).size === 20 &&
     Boolean(${row})`, "The live list did not show all affected paths apart");
-  await captureBriefScreens(tab, input.capture_directory, "build-working-copy-files", async () => {
-    const singleLine = await evaluate(tab, `(() => {
-      const action = ${checkAgain};
-      if (!action?.checkVisibility({ visibilityProperty: true })) return true;
-      const text = document.createRange();
-      text.selectNodeContents(action);
-      return action.textContent.trim() === 'Check again' && text.getClientRects().length === 1;
-    })()`);
-    if (!singleLine) throw new Error("Check again wrapped next to an open file list");
-  });
+  await setViewport(tab, 824, 900);
+  await wait(`(() => {
+    const action = ${checkAgain};
+    if (!action?.checkVisibility({ visibilityProperty: true })) return false;
+    const text = document.createRange();
+    text.selectNodeContents(action);
+    return action.textContent.trim() === 'Check again' && text.getClientRects().length === 1;
+  })()`, "Check again did not fit on one line beside the open file list at 824px");
+  await captureBriefScreens(tab, input.capture_directory, "build-working-copy-files");
   await setViewport(tab, 1440, 900);
   // A tab name and a typed backslash-t name stay two rows; each opens its own file.
   const slashLabel = String.raw`other/notes\\tone.txt`;

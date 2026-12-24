@@ -4661,7 +4661,7 @@ service.
 
 The project owner calls
 `POST /build/target/{target_id}/working-copy-reviews/{review_id}/check`
-from **Check the copy again** in Build. The identifiers name the target and
+from **Check again** in Build. The identifiers name the target and
 review returned by the workspace. Highbay reads the same Git condition that
 blocked the Builder. It preserves the copy and returns current
 `BuildTargetProgress`. When the condition clears, the review leaves Build

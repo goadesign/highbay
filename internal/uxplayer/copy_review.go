@@ -61,7 +61,11 @@ func expandBuilderCopyReview(_ context.Context, ws *workspace) error {
 		return err
 	}
 	for _, name := range copyReviewFollowupFiles() {
-		if err := os.WriteFile(filepath.Join(worker.folder, name), []byte("Keep this note.\n"), 0o600); err != nil {
+		path := filepath.Join(worker.folder, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			return err
+		}
+		if err := os.WriteFile(path, []byte("Keep this note in "+name+".\n"), 0o600); err != nil {
 			return err
 		}
 	}
@@ -145,10 +149,11 @@ func awaitBuilderCopyNotice(ctx context.Context, ws *workspace, handle string) e
 // copyReviewFollowupFiles names only the extra files owned by this fixture.
 func copyReviewFollowupFiles() []string {
 	files := make([]string, 0, copyReviewFileCount-1)
-	for number := 1; number < copyReviewFileCount; number++ {
+	for number := 1; number <= copyReviewFileCount-3; number++ {
 		files = append(files, fmt.Sprintf("local-note-%02d.txt", number))
 	}
-	return files
+	// These sort beyond the saved preview and have the same basename.
+	return append(files, "review-a/rate.txt", "review-b/rate.txt")
 }
 
 // fixtureCopyReviewBuilder finds the one Builder in the two-service fixture.

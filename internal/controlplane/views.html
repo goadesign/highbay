@@ -1056,14 +1056,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-weight: 550;
     box-shadow: var(--shadow-card);
   }
-  .ui-button:hover:not(:disabled) {
+  .ui-button:hover:not(:disabled, :where([aria-busy=true][aria-disabled=true])) {
     background-color: var(--surface-2);
   }
   @media (prefers-reduced-motion: no-preference) {
     .ui-button {
       transition: transform 80ms var(--ease-standard);
     }
-    .ui-button:active:not(:disabled) {
+    .ui-button:active:not(:disabled, :where([aria-busy=true][aria-disabled=true])) {
       transform: scale(.985);
     }
   }
@@ -1073,7 +1073,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-  .ui-button:disabled {
+  .ui-button:is(:disabled, :where([aria-busy=true][aria-disabled=true])) {
     opacity: .55;
     cursor: not-allowed;
     box-shadow: none;
@@ -1088,11 +1088,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: 14.5px;
     font-weight: 600;
   }
-  .ui-button[data-variant=primary]:hover:not(:disabled) {
+  .ui-button[data-variant=primary]:hover:not(:disabled, :where([aria-busy=true][aria-disabled=true])) {
     opacity: .92;
     background-color: var(--accent);
   }
-  .ui-button[data-variant=primary]:disabled {
+  .ui-button[data-variant=primary]:is(:disabled, :where([aria-busy=true][aria-disabled=true])) {
     opacity: 1;
     background-color: var(--surface-2);
     border-color: var(--border-strong);
@@ -9940,16 +9940,17 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin: 0;
     font-size: 1rem;
   }
-  [data-copy-review] > .workspace-actions,
   .build-copy-evidence {
     margin-block-start: var(--s3);
   }
-  .build-copy-evidence {
+  .build-copy-evidence,
+  .build-copy-review-lead {
     display: grid;
     gap: var(--s2);
     overflow-wrap: anywhere;
   }
   .build-copy-evidence p,
+  .build-copy-review-lead p,
   .build-copy-location,
   .build-copy-location dd {
     margin: 0;
@@ -126302,7 +126303,7 @@ function filterServiceFailureReasons(reasons, serviceID, flowServices) {
 return reasons.filter((item) => item.service_key !== void 0 ? item.service_key === serviceID : item.flow_key !== void 0 && flowServices?.get(item.flow_key)?.has(serviceID) === !0);
 }
 var unshownBranch = "a name that is not shown";
-function BuilderCopyReview({ review, builder, checkFor, busy, checking, onCheck, onOpenPath, onBrowse, actions }) {
+function BuilderCopyReview({ review, builder, checkFor, busy, checking, checkRef, onCheck, onOpenPath, onBrowse, actions }) {
 let disclosureID = (0, import_react43.useId)(), [expanded, setExpanded] = (0, import_react43.useState)(!1), [copy, setCopy] = (0, import_react43.useState)(), copyAttempt = (0, import_react43.useRef)(0), { checkout, expected_branch: expectedBranch, commit, paths: paths2, path_count: pathCount } = review, detached = checkout.kind === "detached", checkedOutBranch = detached || checkout.name === unshownBranch ? void 0 : checkout.name, blocked = pathCount > 0 && (detached || checkout.name !== expectedBranch), folder = displayFilePath(review.folder), details2 = [
 { label: "Working copy folder", value: review.folder, shown: folder, action: "Copy folder" },
 checkedOutBranch === void 0 ? { label: "Checked-out commit", value: commit, shown: commit, action: "Copy commit" } : { label: "Checked-out branch", value: checkedOutBranch, shown: displayFilePath(checkedOutBranch), action: "Copy checked-out branch" },
@@ -126315,13 +126316,42 @@ let copied = await writeClipboardText(value);
 attempt !== copyAttempt.current || !opener.isConnected || (copied ? setCopy({ kind: "copied", label }) : canFocusCopyRecovery(opener, previousFocus) ? setCopy({ kind: "manual", label, value, opener }) : setCopy({ kind: "failed", label }));
 }
 return /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)(Alert, { variant: "warning", "data-copy-review": review.id, children: [
+/* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("div", { className: "build-copy-review-lead", children: [
 /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("h3", { className: "build-copy-review-title", "data-copy-review-heading": "", tabIndex: -1, children: blocked ? "Uncommitted changes block the branch switch" : "Review the working copy" }),
-/* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("div", { className: "build-copy-evidence", children: [
 builder === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("p", { children: [
 builder,
 "\u2019s copy"
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { children: pathCount > paths2.length ? "Showing ".concat(paths2.length, " of ").concat(pathCount, " affected paths from the last check") : "".concat(pathCount, " ").concat(pathCount === 1 ? "path" : "paths", " from the last check") }),
+blocked ? /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { children: detached ? "Create a branch and commit, or stash the changes, including new files. Then check again to resume." : "Commit or stash the changes, including new files, then check again to resume." }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("div", { className: "workspace-actions", children: [
+/* @__PURE__ */ (0, import_jsx_runtime68.jsx)(
+Button,
+{
+ref: checkRef,
+variant: "primary",
+disabled: busy && !checking,
+"aria-disabled": checking || void 0,
+"aria-busy": checking || void 0,
+"aria-label": checkLabel,
+"data-copy-review-check": "",
+onClick: busy || checking ? void 0 : onCheck,
+children: checking ? "Checking\u2026" : "Check again"
+}
+),
+onBrowse === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(
+Button,
+{
+variant: "secondary",
+disabled: busy,
+onClick: (event) => onBrowse(event.currentTarget),
+children: "Browse current files"
+}
+),
+actions
+] })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("div", { className: "build-copy-evidence", children: [
+/* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { children: pathCount > paths2.length ? "".concat(paths2.length, " of ").concat(pathCount, " paths from the last check") : "".concat(pathCount, " ").concat(pathCount === 1 ? "path" : "paths", " from the last check") }),
 paths2.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(
 FileReviewRows,
 {
@@ -126354,32 +126384,7 @@ copy?.kind === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("p", { 
 copy.label.toLowerCase(),
 ". Try again."
 ] }) : null
-] }),
-blocked ? /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { children: detached ? "Create a branch and commit, or stash the changes, including new files. Then check again to resume." : "Commit or stash the changes, including new files, then check again to resume." }) : null
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("div", { className: "workspace-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime68.jsx)(
-Button,
-{
-variant: "primary",
-disabled: busy,
-"aria-busy": checking || void 0,
-"aria-label": checkLabel,
-"data-copy-review-check": "",
-onClick: onCheck,
-children: checking ? "Checking\u2026" : "Check again"
-}
-),
-onBrowse === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(
-Button,
-{
-variant: "secondary",
-disabled: busy,
-onClick: (event) => onBrowse(event.currentTarget),
-children: "Browse current files"
-}
-),
-actions
+] })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(
 CopyRecoveryDialog,
@@ -127103,7 +127108,16 @@ recovery,
 controls,
 busy
 }) {
-let [checkingCopy, setCheckingCopy] = (0, import_react45.useState)(), [changeToSetAside, setChangeToSetAside] = (0, import_react45.useState)(), [buildToRebuild, setBuildToRebuild] = (0, import_react45.useState)(), [manualSelection, setManualSelection] = (0, import_react45.useState)(), [focusPinned, setFocusPinned] = (0, import_react45.useState)(), detailRef = (0, import_react45.useRef)(null), detailRequested = (0, import_react45.useRef)(!1), focusedDestination = (0, import_react45.useRef)(void 0), focusedWaitingGroup = (0, import_react45.useRef)(void 0), buildHeading2 = (0, import_react45.useRef)(null), waitingHeading = (0, import_react45.useRef)(null), addWaitingButton = (0, import_react45.useRef)(null), railRef = (0, import_react45.useRef)(null), railLayout = (0, import_react45.useRef)(void 0);
+let [checkingCopy, setCheckingCopy] = (0, import_react45.useState)(), removedFocusedCheck = (0, import_react45.useRef)(void 0), trackCheckingButton = (0, import_react45.useCallback)((button) => {
+if (button !== null)
+return () => {
+if (document.activeElement !== button) return;
+let bounds = button.getBoundingClientRect();
+removedFocusedCheck.current = {
+visible: button.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2))
+};
+};
+}, []), [changeToSetAside, setChangeToSetAside] = (0, import_react45.useState)(), [buildToRebuild, setBuildToRebuild] = (0, import_react45.useState)(), [manualSelection, setManualSelection] = (0, import_react45.useState)(), [focusPinned, setFocusPinned] = (0, import_react45.useState)(), detailRef = (0, import_react45.useRef)(null), detailRequested = (0, import_react45.useRef)(!1), focusedDestination = (0, import_react45.useRef)(void 0), focusedWaitingGroup = (0, import_react45.useRef)(void 0), buildHeading2 = (0, import_react45.useRef)(null), waitingHeading = (0, import_react45.useRef)(null), addWaitingButton = (0, import_react45.useRef)(null), railRef = (0, import_react45.useRef)(null), railLayout = (0, import_react45.useRef)(void 0);
 (0, import_react45.useLayoutEffect)(() => {
 let rail = railRef.current;
 if (rail === null) return;
@@ -127201,9 +127215,10 @@ heading2 != null && (focusedDestination.current = focus2, heading2.scrollIntoVie
 }), (0, import_react45.useLayoutEffect)(() => {
 let detail = detailRef.current;
 if (!busy && checkingCopy !== void 0) {
-if (document.activeElement === document.body) {
-let checked = detail?.querySelector('[data-copy-review="'.concat(checkingCopy, '"] [data-copy-review-check]')), destination2 = checked ?? detail?.querySelector("h2");
-checked === null && destination2?.scrollIntoView?.({ block: "nearest" }), destination2?.focus({ preventScroll: !0 });
+let removed = removedFocusedCheck.current;
+if (removed !== void 0 && focusLeftPage()) {
+let destination2 = detail?.querySelector("h2");
+removed.visible && destination2?.scrollIntoView?.({ block: "nearest" }), destination2?.focus({ preventScroll: !0 });
 }
 setCheckingCopy(void 0);
 }
@@ -127437,8 +127452,9 @@ builder: selectedService ? void 0 : builder,
 checkFor: copyReviews.requests.length > 1 ? builder : void 0,
 busy: busy || offline,
 checking: checkingCopy === review.id,
+checkRef: checkingCopy === review.id ? trackCheckingButton : void 0,
 onCheck: () => {
-setCheckingCopy(review.id), copyReviews.recheck(review.id);
+removedFocusedCheck.current = void 0, setCheckingCopy(review.id), copyReviews.recheck(review.id);
 },
 onOpenPath: onReviewFiles === void 0 || !canOpenPath ? void 0 : (path, opener) => onReviewFiles(serviceKey, path, opener),
 onBrowse: onReviewFiles === void 0 || selectedService || source === void 0 || canOpenPath && review.paths.length > 0 ? void 0 : (opener) => onReviewFiles(serviceKey, void 0, opener),

@@ -21765,13 +21765,13 @@ test("file path labels keep look-alike names apart in every Build and Discover l
   })));
   const build = buildForReview(review);
   const paths = '[aria-label="Files from the last check"]';
-  assert.ok(build.querySelector(paths).compareDocumentPosition(build.querySelector("[data-copy-review-check]")) &
-    dom.window.Node.DOCUMENT_POSITION_FOLLOWING, "the saved files precede Recheck");
+  assert.ok(build.querySelector("[data-copy-review-check]").compareDocumentPosition(build.querySelector(paths)) &
+    dom.window.Node.DOCUMENT_POSITION_FOLLOWING, "the recheck stays above the list of saved paths");
   assert.deepEqual(Array.from(build.querySelectorAll(`${paths} button`), (node) => node.getAttribute("aria-label")),
     [`Open ${plainLabel}`, `Open ${trailingLabel}`]);
   assert.equal(build.querySelector("[data-copy-review-heading]").textContent, "Review the working copy",
     "an already-correct checkout does not claim a blocked switch");
-  assert.match(build.querySelector("[data-copy-review]").textContent, /Showing 2 of 7 affected paths from the last check/);
+  assert.match(build.querySelector("[data-copy-review]").textContent, /2 of 7 paths from the last check/);
   const empty = buildForReview({ ...review, paths: [], path_count: 0, checkout: { kind: "on_branch", name: "topic" } });
   assert.equal(empty.querySelector("[data-copy-review-heading]").textContent, "Review the working copy",
     "an empty check does not claim a blocked switch");

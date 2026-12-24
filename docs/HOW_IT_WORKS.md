@@ -580,19 +580,19 @@ Open a file and choose **Diff**, **Before**, or **After**. If a check finishes
 while you're reading the working files, the pane keeps your place and offers
 **Open checked files**. Search by path or move between pages in either list.
 
-If a Builder's copy holds uncommitted changes that need review, **Build** and
-**Needs you** show the paths saved by the last completed check. Open a path in the warning to read
-that exact current file. If Highbay cannot match it to one file, choose
-**Browse current files** to inspect the copy. The service’s **Review files**
-button opens the whole list. Open **Folder and branches** to see or copy the
-exact working copy folder and branch names. In that folder, commit the changes
-on a branch you want to keep or stash them, including new files.
+If a Builder's copy holds uncommitted changes that need review, **Needs you**
+opens the saved warning in **Build**. The warning shows the paths from the last
+completed check. Open a path to read that exact current file. If Highbay cannot
+match it to one file, choose **Browse current files** to inspect the copy. The
+service’s **Review files** button opens the whole list. Open **Folder and branches**
+to see or copy the exact working copy folder and branch names. In that folder,
+commit the changes on a branch you want to keep or stash them, including new files.
 If the copy is detached, create a branch before committing. You can open the
 Builder’s terminal from the warning if it is available.
 Select **Check again** in the warning to recheck the working copy. If Git is busy,
 Highbay shows the operation or lock and keeps the previous review visible.
-Highbay notifies the Builder when its assignment can resume. The service's files stay available
-from its row after the review clears.
+Highbay notifies the Builder when its assignment can resume. The service’s files
+stay available from its row after the review clears.
 
 ### What a build adds
 

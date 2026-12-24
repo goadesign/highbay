@@ -420,18 +420,19 @@
   font-size: 1rem;
 }
 
-[data-copy-review] > .workspace-actions,
 .build-copy-evidence {
   margin-block-start: var(--s3);
 }
 
-.build-copy-evidence {
+.build-copy-evidence,
+.build-copy-review-lead {
   display: grid;
   gap: var(--s2);
   overflow-wrap: anywhere;
 }
 
 .build-copy-evidence p,
+.build-copy-review-lead p,
 .build-copy-location,
 .build-copy-location dd {
   margin: 0;

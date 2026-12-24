@@ -1053,7 +1053,7 @@ sequenceDiagram
     B->>H: Read or check the assigned copy
     H-->>B: Preserve ambiguous work and wait
     H-->>O: Show the saved review in Build and Needs you
-    O->>H: Check the copy again after preserving work
+    O->>H: Select Check again after preserving work
     alt Git operation or index lock
         H-->>O: Explain the conflict and keep the saved review
     else Completed Git observation

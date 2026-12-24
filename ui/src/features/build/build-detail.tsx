@@ -296,13 +296,15 @@ type CopyFeedback = { kind: "copied" | "failed"; label: string } |
 // with unprintable bytes. Git branch names cannot contain the marker's spaces.
 const unshownBranch = "a name that is not shown";
 
-// BuilderCopyReview shows the last check before the action that reads the copy again.
-export function BuilderCopyReview({ review, builder, checkFor, busy, checking, onCheck, onOpenPath, onBrowse, actions }: {
+// BuilderCopyReview puts the recheck with its instructions so a changed list
+// of saved paths cannot move the action. The paths open the current files.
+export function BuilderCopyReview({ review, builder, checkFor, busy, checking, checkRef, onCheck, onOpenPath, onBrowse, actions }: {
   review: WorkingCopyReview;
   builder?: string;
   checkFor?: string;
   busy: boolean;
   checking: boolean;
+  checkRef?: React.RefCallback<HTMLButtonElement>;
   onCheck: () => void;
   onOpenPath?: (path: string, opener: HTMLButtonElement) => void;
   onBrowse?: (opener: HTMLButtonElement) => void;
@@ -339,12 +341,26 @@ export function BuilderCopyReview({ review, builder, checkFor, busy, checking, o
   }
 
   return <Alert variant="warning" data-copy-review={review.id}>
-    <h3 className="build-copy-review-title" data-copy-review-heading="" tabIndex={-1}>
-      {blocked ? "Uncommitted changes block the branch switch" : "Review the working copy"}
-    </h3>
-    <div className="build-copy-evidence">
+    <div className="build-copy-review-lead">
+      <h3 className="build-copy-review-title" data-copy-review-heading="" tabIndex={-1}>
+        {blocked ? "Uncommitted changes block the branch switch" : "Review the working copy"}
+      </h3>
       {builder === undefined ? null : <p>{builder}’s copy</p>}
-      <p>{pathCount > paths.length ? `Showing ${paths.length} of ${pathCount} affected paths from the last check`
+      {blocked ? <p>{detached ? "Create a branch and commit, or stash the changes, including new files. Then check again to resume."
+        : "Commit or stash the changes, including new files, then check again to resume."}</p> : null}
+      <div className="workspace-actions">
+        <Button ref={checkRef} variant="primary" disabled={busy && !checking} aria-disabled={checking || undefined}
+          aria-busy={checking || undefined} aria-label={checkLabel} data-copy-review-check=""
+          onClick={busy || checking ? undefined : onCheck}>
+          {checking ? "Checking…" : "Check again"}
+        </Button>
+        {onBrowse === undefined ? null : <Button variant="secondary" disabled={busy}
+          onClick={(event) => onBrowse(event.currentTarget)}>Browse current files</Button>}
+        {actions}
+      </div>
+    </div>
+    <div className="build-copy-evidence">
+      <p>{pathCount > paths.length ? `${paths.length} of ${pathCount} paths from the last check`
         : `${pathCount} ${pathCount === 1 ? "path" : "paths"} from the last check`}</p>
       {paths.length === 0 ? null : <FileReviewRows label="Files from the last check"
         files={paths.map((path, index) => ({ key: String(index), name: displayFilePath(path) }))} disabled={busy}
@@ -366,17 +382,6 @@ export function BuilderCopyReview({ review, builder, checkFor, busy, checking, o
         {copy?.kind === "copied" ? <p role="status">Copied {copy.label.toLowerCase()}.</p> : null}
         {copy?.kind === "failed" ? <p role="status">Couldn't copy {copy.label.toLowerCase()}. Try again.</p> : null}
       </div>
-      {blocked ? <p>{detached ? "Create a branch and commit, or stash the changes, including new files. Then check again to resume."
-        : "Commit or stash the changes, including new files, then check again to resume."}</p> : null}
-    </div>
-    <div className="workspace-actions">
-      <Button variant="primary" disabled={busy} aria-busy={checking || undefined} aria-label={checkLabel}
-        data-copy-review-check="" onClick={onCheck}>
-        {checking ? "Checking…" : "Check again"}
-      </Button>
-      {onBrowse === undefined ? null : <Button variant="secondary" disabled={busy}
-        onClick={(event) => onBrowse(event.currentTarget)}>Browse current files</Button>}
-      {actions}
     </div>
     <CopyRecoveryDialog id={`${disclosureID}-copy`} title="Copy checkout value" label={recovery?.label ?? "Checkout value"}
       text={recovery?.value} opener={recovery?.opener} onClose={() => setCopy(undefined)} />

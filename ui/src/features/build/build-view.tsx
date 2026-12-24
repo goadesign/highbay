@@ -2,7 +2,7 @@
 // a stable left stage list (Prepare, Services, Acceptance tests, Verify) paired with a
 // calm right detail pane that keeps failed
 // verification reasons visible through repair, and shows an in-place completion hero.
-import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { BuildAddress, WorkspaceAddress } from "../../domain/journey";
 import { serviceBuilderTitle } from "../../domain/roles";
@@ -376,6 +376,19 @@ export function BuildView({
   testFeedback, notice, checkNotice, testerRecovery, onRetryRead, recovery, controls, busy,
 }: BuildViewProps) {
   const [checkingCopy, setCheckingCopy] = useState<WorkingCopyReview["id"]>();
+  const removedFocusedCheck = useRef<{ visible: boolean }>(undefined);
+  // React detaches the ref before removing the button. Only a check the
+  // person still focused can return focus to the service heading.
+  const trackCheckingButton = useCallback((button: HTMLButtonElement | null) => {
+    if (button === null) return;
+    return () => {
+      if (document.activeElement !== button) return;
+      const bounds = button.getBoundingClientRect();
+      removedFocusedCheck.current = {
+        visible: button.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)),
+      };
+    };
+  }, []);
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
   const [buildToRebuild, setBuildToRebuild] = useState<BuildRebuild & { title: string }>();
   // manualSelection is the row the person chose; focusPinned is the row
@@ -542,10 +555,10 @@ export function BuildView({
   useLayoutEffect(() => {
     const detail = detailRef.current;
     if (!busy && checkingCopy !== undefined) {
-      if (document.activeElement === document.body) {
-        const checked = detail?.querySelector<HTMLElement>(`[data-copy-review="${checkingCopy}"] [data-copy-review-check]`);
-        const destination = checked ?? detail?.querySelector<HTMLElement>("h2");
-        if (checked === null) destination?.scrollIntoView?.({ block: "nearest" });
+      const removed = removedFocusedCheck.current;
+      if (removed !== undefined && focusLeftPage()) {
+        const destination = detail?.querySelector<HTMLElement>("h2");
+        if (removed.visible) destination?.scrollIntoView?.({ block: "nearest" });
         destination?.focus({ preventScroll: true });
       }
       setCheckingCopy(undefined);
@@ -798,7 +811,9 @@ export function BuildView({
             return <BuilderCopyReview key={review.id} review={review}
               builder={selectedService ? undefined : builder}
               checkFor={copyReviews.requests.length > 1 ? builder : undefined}
-              busy={busy || offline} checking={checkingCopy === review.id} onCheck={() => {
+              busy={busy || offline} checking={checkingCopy === review.id}
+              checkRef={checkingCopy === review.id ? trackCheckingButton : undefined} onCheck={() => {
+                removedFocusedCheck.current = undefined;
                 setCheckingCopy(review.id);
                 copyReviews.recheck(review.id);
               }}
