@@ -164,8 +164,8 @@ func (brief *briefRecord) claimBriefNotice(explicit bool) (briefNotice, bool) {
 // card-lock hold, the requests on commit for the inspected checkout that wait
 // for an Architect notice: a first notice, or a follow-up owed once checks
 // pass. A request saved or told to wait before this hold is listed even when
-// its own pickup ran while the slot was held; one saved or told after it sees
-// the slot change and reads readiness again (see current). The caller makes
+// its own pickup ran while the slot was held. An Architect step recorded after
+// this hold sees the current readiness under the card lock. The caller makes
 // each team call after the hold.
 func (c *ControlPlane) releaseForNotices(
 	held *checkHandoff, commit genhighbay.RepositoryCommit, target adoptionTarget,

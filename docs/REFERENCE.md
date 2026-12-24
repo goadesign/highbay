@@ -2006,9 +2006,9 @@ When choosing how to handle service imports after a rerun, pass
 migration, choose how to handle those imports before restarting it.
 For a request already delivered on the same commit, submit `leave_as_is` with
 the saved service and the passing operation you reviewed. Highbay records
-that decision, preserves the Architect's read receipt and the saved work, and
-sends no additional notification. A missing or stale operation returns `409`
-while a decision is pending.
+the decision and preserves the Architect's read receipt and the saved work.
+If Highbay asked the Architect to wait, it sends one notice when design can
+continue. A missing or stale operation returns `409` while a decision is pending.
 For `check_design_dependencies`, `retry_design_dependencies`,
 `prepare_service_imports` or `retry_service_imports` on the same commit, reuse
 the saved service and strategy. Omit `strategy` for a migration already in
