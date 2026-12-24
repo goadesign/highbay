@@ -395,6 +395,15 @@ summary:focus-visible {
   animation: highbay-menu-in var(--dur-short) var(--ease-decel) both;
 }
 
+.ui-popover:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.ui-popover:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .ui-alert {
   border: 1px solid var(--border);
   border-radius: var(--r-md);

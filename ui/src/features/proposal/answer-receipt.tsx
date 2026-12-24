@@ -250,6 +250,7 @@ export function AnswerReceipt({
   const questionID = useId();
   const editorRef = useRef<HTMLDivElement>(null);
   const editing = editor?.key;
+  const [changesOpen, setChangesOpen] = useState(false);
   const [draft, setDraft] = useState<{
     storage: string; choice: ReceiptChoice; words: string; stored?: string;
     attempt?: DecisionSubmission;
@@ -393,7 +394,8 @@ export function AnswerReceipt({
             <Button variant="ghost" onClick={onOpenChannel}>Ask in Project channel</Button>
           ) : null}
           {applied !== undefined && links.length > 0 ? (
-            <Popover label={links.length === 1 ? "View 1 change" : `View ${links.length} changes`} triggerVariant="secondary" align="end">
+            <Popover label={links.length === 1 ? "View 1 change" : `View ${links.length} changes`}
+              triggerVariant="secondary" align="end" open={changesOpen} onOpenChange={setChangesOpen}>
               <p className="answer-receipt-changes-summary">{appliedSummary(links)}</p>
               <nav className="answer-receipt-links" aria-label="Applied design changes">
                 {links.map((change) => (
@@ -401,8 +403,12 @@ export function AnswerReceipt({
                     address={{ kind: "change", id: changeID, proposal: {
                       revision: applied.request_revision, saved: true, design: designChangePosition(change),
                     } }}
-                    onNavigate={onNavigate}>
-                    {change.kind === "doc" ? formatChangedDocTitle(change.title) : change.title} <Icon name="arrow" />
+                    onNavigate={(address) => {
+                      setChangesOpen(false);
+                      onNavigate(address);
+                    }}>
+                    <span>{change.kind === "doc" ? formatChangedDocTitle(change.title) : change.title}</span>
+                    <Icon name="arrow" />
                   </WorkspaceLink>
                 ))}
               </nav>
@@ -441,7 +447,7 @@ export function AnswerReceipt({
           {draft.conflict === undefined ? null : <AnswerConflictNotice title="This question was already answered" current={draft.conflict.current_answer} />}
           {draft.error !== undefined ? <p role="alert">{draft.error}</p> : draft.loading ? <p role="status">Checking the current proposal…</p>
             : draft.revision === undefined ? <p>The current proposal has changed this question. Your words are still saved here.</p>
-              : <p>Sending starts a new design update on the current proposal.</p>}
+              : draft.conflict === undefined ? <p>Sending starts a new design update on the current proposal.</p> : null}
         </>}
       </ModalDialog>
     </section>

@@ -1213,6 +1213,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .ui-popover[data-state=open] {
     animation: highbay-menu-in var(--dur-short) var(--ease-decel) both;
   }
+  .ui-popover:focus:not(:focus-visible) {
+    outline: none;
+  }
+  .ui-popover:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
   .ui-alert {
     border: 1px solid var(--border);
     border-radius: var(--r-md);
@@ -6528,8 +6535,22 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .answer-receipt-links {
     display: grid;
     gap: var(--s2);
-    justify-items: start;
     overflow-wrap: anywhere;
+  }
+  .answer-receipt-links > .workspace-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3);
+    min-block-size: 40px;
+  }
+  .answer-receipt-links > .workspace-link > .icon {
+    flex: none;
+  }
+  @media (pointer: coarse) {
+    .answer-receipt-links > .workspace-link {
+      min-block-size: 44px;
+    }
   }
   .answer-receipt-changes-summary {
     margin: 0 0 var(--s3);
@@ -139428,7 +139449,7 @@ onChange,
 onOpenChannel,
 onNavigate
 }) {
-let questionID = (0, import_react82.useId)(), editorRef = (0, import_react82.useRef)(null), editing = editor?.key, [draft, setDraft] = (0, import_react82.useState)(), status = update?.status, applied = status?.state === "applied" ? status : void 0, waiting = status?.state === "pending" || status?.state === "applying", links = applied?.changes ?? [], failure2 = status?.state === "needs_attention" && status.attention.kind === "cannot_apply" ? status.attention.reason : void 0, canChange = status === void 0 || status.state === "pending" || status.state === "applying", reviewable = failure2 === void 0 || update === void 0 ? void 0 : reviewableUpdateAnswers(update, decisions), failedChoices = reviewable === void 0 ? [] : choices.filter((choice) => choice.updateID === update?.update_id && reviewable.has(choice.key)), singleFailure = failedChoices.length === 1 ? failedChoices[0] : void 0;
+let questionID = (0, import_react82.useId)(), editorRef = (0, import_react82.useRef)(null), editing = editor?.key, [changesOpen, setChangesOpen] = (0, import_react82.useState)(!1), [draft, setDraft] = (0, import_react82.useState)(), status = update?.status, applied = status?.state === "applied" ? status : void 0, waiting = status?.state === "pending" || status?.state === "applying", links = applied?.changes ?? [], failure2 = status?.state === "needs_attention" && status.attention.kind === "cannot_apply" ? status.attention.reason : void 0, canChange = status === void 0 || status.state === "pending" || status.state === "applying", reviewable = failure2 === void 0 || update === void 0 ? void 0 : reviewableUpdateAnswers(update, decisions), failedChoices = reviewable === void 0 ? [] : choices.filter((choice) => choice.updateID === update?.update_id && reviewable.has(choice.key)), singleFailure = failedChoices.length === 1 ? failedChoices[0] : void 0;
 (0, import_react82.useLayoutEffect)(() => {
 let opened = editorRef.current;
 if (opened === null) return;
@@ -139546,7 +139567,15 @@ editor?.key === choice.key ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("div
 applied !== void 0 || waiting && !compact ? /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("div", { className: "answer-receipt-result", "data-outcome": applied === void 0 ? "waiting" : "applied", children: [
 /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("strong", { role: "status", children: applied !== void 0 ? "Applied" : status?.state === "applying" ? "The Architect has taken your answers" : "Saved \xB7 waiting for the Architect to pick it up" }),
 status?.state === "pending" && onOpenChannel !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(Button, { variant: "ghost", onClick: onOpenChannel, children: "Ask in Project channel" }) : null,
-applied !== void 0 && links.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(Popover2, { label: links.length === 1 ? "View 1 change" : "View ".concat(links.length, " changes"), triggerVariant: "secondary", align: "end", children: [
+applied !== void 0 && links.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(
+Popover2,
+{
+label: links.length === 1 ? "View 1 change" : "View ".concat(links.length, " changes"),
+triggerVariant: "secondary",
+align: "end",
+open: changesOpen,
+onOpenChange: setChangesOpen,
+children: [
 /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { className: "answer-receipt-changes-summary", children: appliedSummary(links) }),
 /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("nav", { className: "answer-receipt-links", "aria-label": "Applied design changes", children: links.map((change) => /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)(
 WorkspaceLink,
@@ -139557,16 +139586,19 @@ revision: applied.request_revision,
 saved: !0,
 design: designChangePosition(change)
 } },
-onNavigate,
+onNavigate: (address) => {
+setChangesOpen(!1), onNavigate(address);
+},
 children: [
-change.kind === "doc" ? formatChangedDocTitle(change.title) : change.title,
-" ",
+/* @__PURE__ */ (0, import_jsx_runtime112.jsx)("span", { children: change.kind === "doc" ? formatChangedDocTitle(change.title) : change.title }),
 /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(Icon, { name: "arrow" })
 ]
 },
 JSON.stringify([change.kind, change.parent_key, change.key])
 )) })
-] }) : null
+]
+}
+) : null
 ] }) : null,
 failure2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsxs)("div", { className: "answer-receipt-result", children: [
 /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("strong", { children: "Couldn\u2019t apply these answers" }),
@@ -139605,7 +139637,7 @@ setDraft({ ...draft, words, attempt: void 0, stored: saved.stored });
 }
 ),
 draft.conflict === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(AnswerConflictNotice, { title: "This question was already answered", current: draft.conflict.current_answer }),
-draft.error !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { role: "alert", children: draft.error }) : draft.loading ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { role: "status", children: "Checking the current proposal\u2026" }) : draft.revision === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { children: "The current proposal has changed this question. Your words are still saved here." }) : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { children: "Sending starts a new design update on the current proposal." })
+draft.error !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { role: "alert", children: draft.error }) : draft.loading ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { role: "status", children: "Checking the current proposal\u2026" }) : draft.revision === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { children: "The current proposal has changed this question. Your words are still saved here." }) : draft.conflict === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime112.jsx)("p", { children: "Sending starts a new design update on the current proposal." }) : null
 ] })
 }
 )

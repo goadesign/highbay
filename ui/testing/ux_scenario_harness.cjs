@@ -7974,6 +7974,7 @@ async function checkLongAppliedDesignLinks(reader, captureDir) {
     if ((await until(tab, `${menu}?.querySelectorAll("a").length === ${saved.status.changes.length}`)).timed_out) {
       throw new Error("answer-receipt: the long result did not show every changed place");
     }
+    await waitForFiniteAnimations(tab, `${menu}.closest(".ui-popover").getAnimations()`, "long applied design changes");
     const retained = await evaluate(tab, `(() => {
       const panel = ${menu}.closest(".ui-popover");
       const page = document.scrollingElement;
@@ -7991,13 +7992,87 @@ async function checkLongAppliedDesignLinks(reader, captureDir) {
     }
     if (captureDir !== "") await capturePNG(tab, path.join(captureDir, "answer-receipt", "applied-design-links-long-320x420-dark.png"));
     await evaluate(tab, `Array.from(${menu}.querySelectorAll("a")).find(link =>
-      new URL(link.href).searchParams.get("file") === ${JSON.stringify(documentPath)}).click()`);
+      new URL(link.href).searchParams.get("file") === ${JSON.stringify(documentPath)}).focus()`);
+    const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+    await send("Input.dispatchKeyEvent", { ...enter, type: "keyDown", text: "\r" });
+    await send("Input.dispatchKeyEvent", { ...enter, type: "keyUp" });
     if ((await until(tab, `new URL(location.href).searchParams.get("file") === ${JSON.stringify(documentPath)} &&
       ${menu} === null && document.body.innerText.includes("Reservation holds")`)).timed_out) {
       throw new Error("answer-receipt: the action did not close the links and open the saved reservation document");
     }
   } finally {
     await closeTab(tab);
+  }
+}
+
+// readAnswerReceipts reads the saved card using the current browser session.
+async function readAnswerReceipts(tab) {
+  return evaluate(tab, `(async () => {
+    const change = new URL(location.href).searchParams.get("change");
+    const session = localStorage.getItem("highbay.session");
+    const response = await fetch("/changes/" + encodeURIComponent(change), {
+      headers: { authorization: "Bearer " + session },
+    });
+    if (!response.ok) throw new Error("Could not read the saved Change Card (HTTP " + response.status + ")");
+    const card = await response.json();
+    return { revision: card.request_revision, updates: card.design_updates.items };
+  })()`);
+}
+
+// submitDraftWithPendingAnswer proves the old draft cannot replace the
+// waiting answer until the person reviews and confirms that exact receipt.
+async function submitDraftWithPendingAnswer(tab, dialog, appliedID, pendingID, words, captureDir) {
+  const before = await readAnswerReceipts(tab);
+  const applied = before.updates.find(item => item.update_id === appliedID);
+  const waiting = before.updates.find(item => item.update_id === pendingID);
+  if (applied?.status.state !== "applied" || waiting?.status.state !== "pending" ||
+      !applied.input.choices.some(choice => choice.decision_key === "hold_window" && choice.answer === "One full day") ||
+      !waiting.input.choices.some(choice => choice.decision_key === "hold_window" && choice.answer === "Three full days")) {
+    throw new Error("answer-receipt: the Change Card does not have the original and waiting answers expected by this scenario");
+  }
+  const sends = tab.decisionAnswerRequests;
+  const edits = tab.answerEditRequests;
+  const submit = `${dialog}.querySelector(".highbay-modal-footer button")`;
+  await evaluate(tab, `${submit}.click()`);
+  const review = await until(tab, `(${submit})?.textContent.trim() === "Review saved answer" &&
+    ${dialog}?.querySelector("textarea")?.value === ${JSON.stringify(words)} &&
+    !${dialog}?.innerText.includes("Sending starts a new design update")`);
+  if (review.timed_out || tab.decisionAnswerRequests !== sends + 1 || tab.answerEditRequests !== edits) {
+    throw new Error("answer-receipt: the waiting choice must be reviewed before sending the old draft again");
+  }
+  if (JSON.stringify(await readAnswerReceipts(tab)) !== JSON.stringify(before)) {
+    throw new Error("answer-receipt: the refused draft changed a saved record");
+  }
+  if (captureDir !== "") await capturePNG(tab, path.join(captureDir, "answer-receipt", "saved-draft-refused-desktop-light.png"));
+  await evaluate(tab, `${submit}.click()`);
+  const comparison = await until(tab, `(() => {
+    const receipt = document.querySelector(".answer-receipt");
+    const conflict = receipt?.querySelector(".answer-conflict");
+    return receipt?.dataset.answerUpdate === ${JSON.stringify(pendingID)} &&
+      conflict?.innerText.includes("Three full days") && conflict.innerText.includes(${JSON.stringify(words)});
+  })()`);
+  if (comparison.timed_out || tab.decisionAnswerRequests !== sends + 1 || tab.answerEditRequests !== edits) {
+    throw new Error("answer-receipt: Review saved answer did not compare the draft with its exact waiting choice");
+  }
+  if (captureDir !== "") await capturePNG(tab, path.join(captureDir, "answer-receipt", "saved-draft-review-waiting-answer.png"));
+  const replace = 'Array.from(document.querySelectorAll(".answer-receipt-editor button")).find(button => button.textContent.trim() === "Replace with your answer")';
+  await evaluate(tab, `${replace}.click()`);
+  const replaced = `(() => {
+    const receipt = document.querySelector(".answer-receipt");
+    return receipt?.dataset.answerUpdate === ${JSON.stringify(pendingID)} &&
+      receipt.innerText.includes(${JSON.stringify(words)}) && !receipt.querySelector(".answer-receipt-editor");
+  })()`;
+  if ((await until(tab, replaced)).timed_out || tab.answerEditRequests !== edits + 1 || tab.decisionAnswerRequests !== sends + 1) {
+    throw new Error("answer-receipt: the explicit replacement did not update the same waiting receipt");
+  }
+  await navigate(tab, await evaluate(tab, "location.href"));
+  if ((await until(tab, replaced)).timed_out) throw new Error("answer-receipt: the updated waiting receipt did not reopen");
+  const after = await readAnswerReceipts(tab);
+  const result = after.updates.find(item => item.update_id === pendingID);
+  if (!result?.input.choices.some(choice => choice.decision_key === "hold_window" && choice.answer === words &&
+      choice.seen_revision === before.revision) || after.updates.length !== before.updates.length ||
+      JSON.stringify(after.updates.find(item => item.update_id === appliedID)) !== JSON.stringify(applied)) {
+    throw new Error("answer-receipt: reopening did not show the current replacement and the unchanged original receipt");
   }
 }
 
@@ -8290,6 +8365,7 @@ async function changeTakenAnswer(tab) {
     throw new Error("answer-receipt: confirming the change did not queue a different saved update");
   }
   const laterURL = await evaluate(tab, "location.href");
+  const later = await evaluate(tab, 'document.querySelector(".answer-receipt").dataset.answerUpdate');
   await evaluate(tab, 'document.querySelector(".answer-receipt button").click()');
   const editLater = await until(tab, 'document.querySelector(".ui-question-card textarea") !== null');
   if (editLater.timed_out) throw new Error("answer-receipt: the later answer cannot be edited");
@@ -8324,6 +8400,7 @@ async function changeTakenAnswer(tab) {
   await evaluate(tab, `(${action("Cancel")}).click()`);
   const closed = await until(tab, '!document.querySelector(".answer-receipt-editor")');
   if (closed.timed_out) throw new Error("answer-receipt: closing the editor kept it open");
+  return later;
 }
 
 async function runScenario(dt, input, activeOrigin, scenarioName) {
@@ -8499,6 +8576,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
 
   let answerBefore;
   let answerDetailsBefore;
+  let waitingAnswerID;
   let repairAttemptBefore;
   const repairAttempt = "#build-stage-detail .build-attempt-card[data-tone='failed']";
   const repairViewports = [...viewports, { name: "narrow-phone", width: 340, height: 800, mobile: true }];
@@ -8538,7 +8616,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     }
     if (scenarioName === "answer-receipt" && state.step_name === "answers-taken") {
       await checkAnswerPickup(tab, viewports, themes, true);
-      await changeTakenAnswer(tab);
+      waitingAnswerID = await changeTakenAnswer(tab);
       [answerDetailsBefore] = await elementAnchors(tab, viewports, themes, ".walk-foot");
     }
     if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-awaiting-worker") {
@@ -9434,15 +9512,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         if (current.timed_out) throw new Error("answer-receipt: Review updated proposal did not reopen current feedback");
       }
     }
-    await evaluate(tab, `${dialog}.querySelector(".highbay-modal-footer button").click()`);
-    const sent = await until(tab, `(() => {
-      const receipt = document.querySelector(".answer-receipt");
-      return receipt?.dataset.answerUpdate && receipt.dataset.answerUpdate !== ${JSON.stringify(originalUpdate)} &&
-        receipt.innerText.includes(${JSON.stringify(originalWords)});
-    })()`);
-    if (sent.timed_out || tab.decisionAnswerRequests !== requests + 1) {
-      throw new Error("answer-receipt: sending a saved draft must create a new update on the current proposal");
-    }
+    await submitDraftWithPendingAnswer(tab, dialog, originalUpdate, waitingAnswerID, originalWords, captureDir);
   }
 
   if (scenarioName === "answer-receipt") {

@@ -299,8 +299,25 @@
 .answer-receipt-links {
   display: grid;
   gap: var(--s2);
-  justify-items: start;
   overflow-wrap: anywhere;
+}
+
+.answer-receipt-links > .workspace-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  min-block-size: 40px;
+}
+
+.answer-receipt-links > .workspace-link > .icon {
+  flex: none;
+}
+
+@media (pointer: coarse) {
+  .answer-receipt-links > .workspace-link {
+    min-block-size: 44px;
+  }
 }
 
 .answer-receipt-changes-summary {
