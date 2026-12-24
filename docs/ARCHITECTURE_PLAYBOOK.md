@@ -757,10 +757,15 @@ Highbay resolves the generated evaluator's own requirements in compiler
 scratch and loads both module graphs in read-only mode. Go still rejects
 missing required module checksums and inconsistent version selections.
 Highbay requests version metadata for the modules needed to compare the
-two builds and check the generators. Go's module patterns can also match
-nested modules. The first-use compatibility check validates the graph even
-when the project declares none of the modules with a minimum supported
-version.
+two builds and check the generators. The first-use compatibility check
+validates the graph even when the project declares none of the modules with
+a minimum supported version; it then queries the project's own module path.
+Go's module patterns also match modules nested under a queried path, such
+as `example.com/orders/integration` under `example.com/orders`, and Go reads
+their version metadata too, even when no loaded package uses them. A nested
+module replaced by a local directory needs none. When Go cannot fetch that
+metadata, for example offline or from a file proxy without the module's
+`.info` file, the check fails.
 
 For a test suite, Highbay loads the agreed system's authored packages under
 the suite's module settings before comparing selected versions and archive

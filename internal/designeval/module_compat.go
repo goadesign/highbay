@@ -111,9 +111,10 @@ func ModuleFloorBlocks(err error) []ModuleFloorBlock {
 
 // InspectModuleFloors selects dependencies from the project's committed
 // manifests, including its local replacement manifests. Go checks the full
-// dependency graph. When the manifest declares a floor module, the list
-// queries metadata only for the declared floor patterns. This check does
-// not load packages or execute authored Go code.
+// dependency graph and reads version information only for the modules that
+// match the declared floor paths, or the main module's path when none is
+// declared, including modules nested under them. This check does not load
+// packages or execute authored Go code.
 func (e *Evaluator) InspectModuleFloors(
 	ctx context.Context, manifests map[string]string, source ModuleSource,
 ) ([]ModuleFloorBlock, error) {

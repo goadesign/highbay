@@ -444,9 +444,12 @@ func sameReplacement(a, b listedModule) bool {
 // listModulePaths reads the selected versions for the supplied module paths.
 // Each path is queried as a pattern, so Go loads the module graph in
 // read-only mode and still rejects missing required module checksums and
-// inconsistent version selections. Go requests version metadata only for the
-// modules a pattern matches, which can include a nested module whose path
-// starts with a queried path. Callers look up exact paths.
+// inconsistent version selections. Go reads version information for every
+// module a pattern matches. That includes a module nested under a queried
+// path, such as example.com/orders/integration under example.com/orders,
+// even when no loaded package uses it. When Go cannot fetch that
+// information, for example offline, the listing fails. Callers look up
+// exact paths.
 func (g goCommand) listModulePaths(
 	ctx context.Context, dir, logPath, firstPath string, otherPaths ...string,
 ) (map[string]listedModule, error) {

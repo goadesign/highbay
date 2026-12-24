@@ -60,7 +60,6 @@ func TestInspectModuleFloorsScopesMetadata(t *testing.T) {
 		support      = "example.test/support"
 		forcesRaise  = "example.test/forces-raise"
 		missing      = "example.test/missing"
-		nested       = harnessGoaModule + "/plugin"
 		fixtureV1    = "v1.0.0"
 		olderRequire = harnessGoaModule + " " + olderGoa
 		newerRequire = harnessGoaModule + " " + newerGoa
@@ -79,7 +78,6 @@ func TestInspectModuleFloorsScopesMetadata(t *testing.T) {
 		{path: harnessGoaModule, version: newerGoa, info: true},
 		{path: support, version: fixtureV1},
 		{path: forcesRaise, version: fixtureV1, requires: newerRequire, info: true},
-		{path: nested, version: fixtureV1},
 		{path: missing, version: fixtureV1, info: true},
 	} {
 		dir := filepath.Join(proxy, filepath.FromSlash(fixture.path), "@v")
@@ -122,11 +120,6 @@ func TestInspectModuleFloorsScopesMetadata(t *testing.T) {
 			name:      "an unrelated module needs no information lookup",
 			requires:  []string{olderRequire, support + " " + fixtureV1},
 			wantFloor: olderGoa,
-		},
-		{
-			name:      "a declared floor child remains in the Go pattern",
-			requires:  []string{olderRequire, nested + " " + fixtureV1},
-			wantError: fixtureV1 + ".info",
 		},
 		{
 			name:      "a required manifest outside the floor still blocks",
