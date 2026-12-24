@@ -7376,8 +7376,21 @@ async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
       focus: document.activeElement?.id || document.activeElement?.tagName,
       visibility: current && getComputedStyle(current).visibility };
   })()`;
-  if ((await until(tab, `Boolean(${liveTerminal}) && (${reader})?.checkVisibility({ visibilityProperty: true })`)).timed_out) {
-    throw new Error("The terminal did not open below the checked source on desktop.");
+  const sourceVisible = `(${reader})?.checkVisibility({ visibilityProperty: true }) === true`;
+  if ((await until(tab, `Boolean(${liveTerminal}) && ${sourceVisible}`)).timed_out) {
+    const observed = await evaluate(tab, `(() => {
+      const dock = document.getElementById('highbay-agents');
+      const pane = ${reader};
+      const input = ${liveTerminal};
+      const focus = document.activeElement;
+      const focusArea = focus === null ? 'none' : focus === input ? 'terminal input' :
+        dock?.contains(focus) ? 'Agents' : pane?.contains(focus) ? 'checked source' : 'elsewhere';
+      return { width: innerWidth, height: innerHeight, dockState: dock?.dataset.state ?? 'absent',
+        dockTab: dock?.dataset.tab ?? null, terminalSelected: dock?.hasAttribute('data-terminal') === true,
+        terminalMounted: Boolean(dock?.querySelector('.workspace-terminal')), terminalInput: Boolean(input),
+        sourcePresent: Boolean(pane), sourceVisible: ${sourceVisible}, focus: focusArea };
+    })()`);
+    throw new Error("The desktop repair terminal and checked source did not appear together: " + JSON.stringify(observed));
   }
   const besideTerminal = await evaluate(tab, state);
 
