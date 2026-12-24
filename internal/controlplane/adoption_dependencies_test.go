@@ -181,6 +181,7 @@ func TestSavedDependencyCheckResumesOnlyWhenItsGoCommandsStopped(t *testing.T) {
 // slot, and a later pass could free the slot of the check the owner started
 // next.
 func TestDependencyCheckWhoseGoCommandsMayStillRunWaitsForThePerson(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		before func(t *testing.T, s *savedDependencyCheck)
@@ -221,6 +222,7 @@ func TestDependencyCheckWhoseGoCommandsMayStillRunWaitsForThePerson(t *testing.T
 // flushed one does, also when startup found the check: the owner can confirm
 // from then on, so no later pass may act on the slot.
 func TestUnconfirmedDependencyCheckIsSavedOnceStorageRecovers(t *testing.T) {
+	t.Parallel()
 	t.Run("while serving", testUnconfirmedDependencyCheckSavedWhileServing)
 	for _, check := range []string{"dependency check", "baseline"} {
 		t.Run("a "+check+" found at startup and saved without a flush", func(t *testing.T) {
@@ -332,6 +334,7 @@ func testUnconfirmedDependencyCheckSavedWhileServing(t *testing.T) {
 // run waiting for the owner, and with no such check resumes the deferred work
 // once: the import scan of the passed baseline and the queued request.
 func TestServerWaitsUntilItReadsItsSavedDependencyCheck(t *testing.T) {
+	t.Parallel()
 	t.Run("a readable check that is still settling keeps the baseline waiting", func(t *testing.T) {
 		s := newSavedDependencyCheck(t, func() *exec.Cmd {
 			t.Error("a baseline started before its saved check could be settled")
@@ -497,6 +500,7 @@ func TestConfirmCheckStoppedReleasesOnlyThatCheck(t *testing.T) {
 // checkout's own step admits a new request, never one that would answer a
 // pending service import review.
 func TestUnconfirmedCheckAcceptsRequestsWhereTheCheckoutDoes(t *testing.T) {
+	t.Parallel()
 	unconfirmed := savedAdoption{Dependencies: &adoptionDependencies{
 		OpID: newOperationID(), State: "cleanup_failed", StartedAt: dependencyCheckStart,
 	}}
@@ -531,6 +535,7 @@ func TestUnconfirmedCheckAcceptsRequestsWhereTheCheckoutDoes(t *testing.T) {
 // folder replaced since the server opened it, a saved check of another
 // folder, and a server shutting down.
 func TestConfirmCheckStoppedRefusesAReplacedFolderOrShutdown(t *testing.T) {
+	t.Parallel()
 	t.Run("the project folder was replaced", func(t *testing.T) {
 		s := newUnconfirmedDependencyCheck(t)
 		moved := s.repo + "-moved"
@@ -581,6 +586,7 @@ func TestConfirmCheckStoppedRefusesAReplacedFolderOrShutdown(t *testing.T) {
 // read asks the owner to restore access, and a file that does not decode says
 // so instead. A missing file is no saved setup at all.
 func TestSavedAdoptionReadErrorsNameTheirCause(t *testing.T) {
+	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	path := filepath.Join(cp.cards.dir, adoptionFile)
 	cp.mu.Lock()
@@ -681,6 +687,7 @@ func TestLoadAdoptionValidatesSavedChecks(t *testing.T) {
 // decodable but incomplete check goes through the existing unread-state
 // hold, then waits for confirmation of the original check after repair.
 func TestServerHoldsInvalidDependencyCheckUntilRestored(t *testing.T) {
+	t.Parallel()
 	s := newSavedDependencyCheck(t, func() *exec.Cmd {
 		t.Error("a check started before the owner confirmed the saved one ended")
 		return exec.Command("false")
@@ -726,6 +733,7 @@ func TestServerHoldsInvalidDependencyCheckUntilRestored(t *testing.T) {
 // check: the next run still asks for the confirmation, and confirming again
 // finishes.
 func TestConfirmedCheckStaysUnconfirmedUntilSaved(t *testing.T) {
+	t.Parallel()
 	s := newUnconfirmedDependencyCheck(t)
 	require.NoError(t, clearConfirmedCheck(s.dir))
 	require.NoFileExists(t, filepath.Join(s.dir, activeCheckFile))
@@ -744,6 +752,7 @@ func TestConfirmedCheckStaysUnconfirmedUntilSaved(t *testing.T) {
 // refuses a Git root path that no longer contains the checkout's verified
 // folder, as when another repository replaced the path after inspection.
 func TestDependencyCheckReadsOnlyTheVerifiedRepository(t *testing.T) {
+	t.Parallel()
 	s := newSavedDependencyCheck(t, func() *exec.Cmd {
 		t.Error("the check started a helper on another repository")
 		return exec.Command("false")

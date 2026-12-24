@@ -296,6 +296,7 @@ func TestStopBaselineHoldsThatCommitUntilTheOwnerRestartsIt(t *testing.T) {
 // meanwhile is saved and waits: no check starts and no early notice wakes
 // the Architect, as for a running check.
 func TestStoppingCheckStartsNothingAndWakesNoArchitect(t *testing.T) {
+	t.Parallel()
 	for _, check := range []string{stoppedDependencies, stoppedBaseline} {
 		t.Run(check, func(t *testing.T) {
 			s := newSavedDependencyCheck(t, func() *exec.Cmd {
@@ -348,6 +349,7 @@ func TestStoppingCheckStartsNothingAndWakesNoArchitect(t *testing.T) {
 // to confirm; a stop after the outcome is saved is refused and changes
 // nothing, also for a verdict waiting for its files.
 func TestStopDecidesAgainstTheOutcomeInTheSameHold(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name      string
 		check     string
@@ -450,6 +452,7 @@ func TestStopDecidesAgainstTheOutcomeInTheSameHold(t *testing.T) {
 // owner's run starts the tests again. A request on another current commit
 // takes its own step at once.
 func TestUnconfirmedBaselineWaitsForTheOwner(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name                      string
 		ownerStopped, otherCommit bool
@@ -727,6 +730,7 @@ func settleChecks(t *testing.T, cp *ControlPlane) {
 // was stopped, comes before the restart in Discover and refuses it. Neither
 // that refusal nor one while another check holds the slot clears the stop.
 func TestRepositoryCheckRestartRefusals(t *testing.T) {
+	t.Parallel()
 	s := newSavedDependencyCheck(t, func() *exec.Cmd {
 		t.Error("a refused restart started a check")
 		return exec.Command("false")

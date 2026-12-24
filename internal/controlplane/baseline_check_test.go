@@ -104,6 +104,7 @@ if [ "$1" = %[2]s ]; then sleep %[3]s; echo "done $1" >> %[1]s; fi
 // TestInterruptedBaselineKeepsNamedFailures reopens a canceled check after
 // an earlier failed verdict, then retries without reusing either verdict.
 func TestInterruptedBaselineKeepsNamedFailures(t *testing.T) {
+	t.Parallel()
 	repo := realTempDir(t)
 	const testSource = "package main\nimport \"testing\"\nfunc TestShop(t *testing.T) {}\n"
 	writeTree(t, repo, map[string]string{
