@@ -404,7 +404,7 @@ func (f *workflowTeamFixture) BindAssignments(controlplane.AssignmentReader) {}
 // RecordRoleActivity ignores activity in the promotion fixture.
 func (f *workflowTeamFixture) RecordRoleActivity(
 	context.Context, controlplane.Principal, string, string, *controlplane.BuildIdentity,
-) func(bool, string, string) {
+) func(controlplane.RoleStepEnd, string, string) {
 	return nil
 }
 

@@ -505,11 +505,14 @@ func readManagedLaunch(labels map[string]string) *genhighbay.ManagedAgentLaunch 
 }
 
 // recordRoleActivity publishes the build identity read by the control plane,
-// without waiting for the team supervisor to observe the new build.
+// without waiting for the team supervisor to observe the new build. The
+// returned callback ends this step only while it is still the role's current
+// one, so a newer operation's step is never restored over, replaced or
+// cleared.
 func (o *teamObservation) recordRoleActivity(
 	now func() time.Time,
 	role, callerID, changeID, activity string, build *controlplane.BuildIdentity,
-) func(bool, string, string) {
+) func(controlplane.RoleStepEnd, string, string) {
 	key := activityKey(role, callerID)
 	o.mu.Lock()
 	previous := o.activity[key]
@@ -528,13 +531,14 @@ func (o *teamObservation) recordRoleActivity(
 	}
 	o.activity[key] = step
 	o.mu.Unlock()
-	return func(accepted bool, savedChangeID, completedActivity string) {
+	return func(end controlplane.RoleStepEnd, savedChangeID, completedActivity string) {
 		o.mu.Lock()
 		defer o.mu.Unlock()
 		if o.activity[key] != step {
 			return
 		}
-		if accepted {
+		switch {
+		case end == controlplane.RoleStepRetain:
 			next := *step
 			next.pending, next.previous = false, nil
 			if completedActivity != "" {
@@ -545,9 +549,11 @@ func (o *teamObservation) recordRoleActivity(
 				next.changeID = savedChangeID
 			}
 			o.activity[key] = &next
-		} else if step.previous != nil {
+		case end == controlplane.RoleStepRestore && step.previous != nil:
 			o.activity[key] = step.previous
-		} else {
+		default:
+			// A cleared step, or a refused one with no earlier step, leaves none:
+			// an earlier step is older work, not what the role does now.
 			delete(o.activity, key)
 		}
 	}

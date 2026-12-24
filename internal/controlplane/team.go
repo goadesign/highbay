@@ -36,14 +36,15 @@ type (
 		// RecordRoleActivity publishes one authenticated work step. caller names
 		// the registered handle, program, and relay terminal. Each Builder tracks
 		// independent activity. build identifies the worker's current build and
-		// is nil for the Architect and Skeptic. The returned callback commits the
-		// step with any completed label
-		// or restores the previous accepted step if the operation is still
-		// current. It is nil when the owner publishes no step, for example for a
-		// program that no longer runs the role.
+		// is nil for the Architect and Skeptic. The returned callback ends the
+		// step as end says, while the operation's step is still the role's
+		// current one: it never changes a step a newer operation published.
+		// savedChangeID and completedActivity apply only to RoleStepRetain. It
+		// is nil when the owner publishes no step, for example for a program
+		// that no longer runs the role.
 		RecordRoleActivity(
 			ctx context.Context, caller Principal, changeID, activity string, build *BuildIdentity,
-		) (finish func(accepted bool, savedChangeID, completedActivity string))
+		) (finish func(end RoleStepEnd, savedChangeID, completedActivity string))
 		// RecordRoleProgress publishes an authenticated agent's current plain-English
 		// work headline and checklist. program and terminal are the caller's
 		// Principal.Program and Principal.Terminal. Builder and Tester reports
