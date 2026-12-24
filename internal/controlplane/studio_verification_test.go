@@ -92,7 +92,7 @@ func TestStudioDependencyVerificationPreservesOperatorFault(t *testing.T) {
 //   - StartLiveTarget enforces checkStudioCandidateContracts before stopping an
 //     already-running live target.
 func TestStudioStarterPlanMultiBinaryAndContractGate(t *testing.T) {
-	localHighbayVer := configureStudioGateHighbayProxy(t)
+	manifests := studioVerificationManifests(t)
 
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
 		if opts.BuildCacheDir == "" {
@@ -112,47 +112,18 @@ var reply string
 `
 	writeWorkspaceFiles(t, repo, map[string]string{embedFile: twoFiles[embedFile], asset: guide})
 
-	// Add github.com/goadesign/highbay so generated services/<svc>/cmd/<svc>/main.go
-	// (importing verify/service) compiles cleanly under importguard.Check.
-	modInput := maps.Clone(twoFiles)
-	modInput[asset] = guide
-	modInput["go.mod"] = "module example.com/studiobuild\n\ngo 1.27.3\n\nrequire (\n" +
-		"\tgithub.com/goadesign/highbay " + localHighbayVer + "\n" +
-		"\tgithub.com/goadesign/highbay/story " + testmodule.HighbayVersion(t, "github.com/goadesign/highbay/story") + "\n" +
-		"\tgithub.com/kr/text " + testmodule.KRTextVersion + "\n" +
-		"\tgo.opentelemetry.io/contrib/instrumentation/net/http/otelhttp " + testmodule.HighbayVersion(t, "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp") + "\n" +
-		"\tgo.opentelemetry.io/otel " + testmodule.HighbayVersion(t, "go.opentelemetry.io/otel") + "\n" +
-		"\tgoa.design/clue " + testmodule.HighbayVersion(t, "goa.design/clue") + "\n" +
-		"\tgoa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n" +
-		"\tgoa.design/goa/v3 " + testmodule.HighbayVersion(t, "goa.design/goa/v3") + "\n" +
-		"\tgoa.design/model " + testmodule.HighbayVersion(t, "goa.design/model") + "\n" +
-		"\tgolang.org/x/sync " + testmodule.HighbayVersion(t, "golang.org/x/sync") + "\n" +
-		")\n"
-	modInput["cmd_dep_anchor.go"] = "package studiobuild\n\nimport (\n" +
-		"\t_ \"github.com/goadesign/highbay/verify/service\"\n" +
-		"\t_ \"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp\"\n" +
-		"\t_ \"go.opentelemetry.io/otel\"\n" +
-		"\t_ \"goa.design/clue/clue\"\n" +
-		"\t_ \"goa.design/clue/health\"\n" +
-		"\t_ \"golang.org/x/sync/errgroup\"\n" +
-		")\n"
-	tidied := testmodule.Tidy(t, modInput)
-	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte(tidied["go.mod"]), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.sum"), []byte(tidied["go.sum"]), 0o600))
+	writeWorkspaceFiles(t, repo, manifests)
 	productionBuildGit(t, repo, "add", "go.mod", "go.sum", embedFile, asset)
 	productionBuildGit(t, repo, "commit", "-m", "Include Highbay runtime and service design input")
 	head := strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "HEAD"))
 
 	source := gitread.NewModuleSource(t.Context(), repo, "", head)
-	sysEval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: twoFiles, Source: source, Manifests: map[string]string{
-		"go.mod": tidied["go.mod"],
-		"go.sum": tidied["go.sum"],
-	}})
+	sysEval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: twoFiles, Source: source, Manifests: manifests})
 	require.NoError(t, source.Close())
 	require.NoError(t, err)
 
 	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
-	card := confirmStudioChange(t, cp, "chg-studio-gate", head, twoFiles, tidied["go.mod"], sysEval.DesignDeps, sysEval)
+	card := confirmStudioChange(t, cp, "chg-studio-gate", head, twoFiles, manifests["go.mod"], sysEval.DesignDeps, sysEval)
 
 	_, err = addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        card.ChangeID,
@@ -1202,17 +1173,11 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 	assert.Equal(t, 2, reopenedEq.Slices[2].WorkerSlot, "idle Slot 2 takes non-checked-out audit without colliding with .highbay-build-1")
 }
 
-// configureStudioGateHighbayProxy serves the local Highbay tree from a
-// temporary file:// GOPROXY backed by the host module cache without adding
-// local replace directives to the test module. The host cache is shared,
-// never copied: fixture commands keep the ambient GOMODCACHE, whose
-// extracted trees need no writes, and cleanup removes only the synthetic
-// module version this test downloaded into it. The synthetic version is
-// unique per call (testmodule.UniqueSyntheticVersion) and versions older
-// than a day are swept at startup, so concurrent runs from different
-// working trees never read each other's module from the shared cache and
-// a killed run leaves no residue. It returns that version.
-func configureStudioGateHighbayProxy(t *testing.T) string {
+// studioVerificationManifests adds the current checkout's service listener to
+// the committed verification fixture. Go records the checksum for that one
+// synthetic archive. The fixture lists the published dependencies used when
+// the generated candidate commands compile and run.
+func studioVerificationManifests(t *testing.T) map[string]string {
 	t.Helper()
 	origCacheBytes, err := exec.CommandContext(t.Context(), "go", "env", "GOMODCACHE").Output()
 	require.NoError(t, err)
@@ -1267,21 +1232,17 @@ func configureStudioGateHighbayProxy(t *testing.T) string {
 	require.NoError(t, zipErr)
 	require.NoError(t, closeErr)
 
-	// Share the host cache instead of copying it into a temp GOMODCACHE:
-	// extracted trees serve every real module read-only, so a run writes
-	// only the synthetic module's download and extraction. Cleanup removes
-	// exactly that residue (chmod first: extracted trees are read-only).
-	origProxyBytes, err := exec.CommandContext(t.Context(), "go", "env", "GOPROXY").Output()
-	require.NoError(t, err)
-	origProxy := strings.TrimSpace(string(origProxyBytes))
-	proxy := "file://" + proxyDir + ",file://" + filepath.Join(origCache, "cache", "download")
-	if origProxy != "" && origProxy != "off" {
-		proxy += "," + origProxy
-	}
-	t.Setenv("GOPROXY", proxy)
-	t.Setenv("GONOSUMDB", "*")
-	t.Setenv("GOSUMDB", "off")
-	return ver
+	const runtimeModule = "github.com/goadesign/highbay"
+	manifests := testmodule.FixtureManifests(t, "testdata/studio-verification")
+	manifests["go.mod"] += "\nrequire " + runtimeModule + " " + ver + "\n"
+	dir := t.TempDir()
+	writeWorkspaceFiles(t, dir, manifests)
+	download := exec.CommandContext(t.Context(), "go", "mod", "download", runtimeModule+"@"+ver)
+	download.Dir = dir
+	download.Env = append(os.Environ(), "GOWORK=off", "GOPROXY=file://"+proxyDir, "GOSUMDB=off")
+	output, err := download.CombinedOutput()
+	require.NoError(t, err, "%s", output)
+	return testmodule.FixtureManifests(t, dir)
 }
 
 // commitStudioMutation exports baseCommit into a temporary staging tree, writes

@@ -46,7 +46,7 @@ func TestEvaluateSuiteUsesAgreedContract(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and compiles the staged Go modules")
 	}
-	root := testmodule.Module(t, "example.com/design", "", map[string]string{
+	root := map[string]string{
 		"design/design.go": grpcTestDesign(),
 		"diagram/view.go": `package diagram
 import (
@@ -66,7 +66,8 @@ func init() {
 		"services/extra/design/design.go": `package design
 import _ "github.com/davecgh/go-spew/spew"
 `,
-	})
+	}
+	maps.Copy(root, testmodule.FixtureManifests(t, "testdata/suite-parent"))
 	const diagramDependency = "github.com/kr/text"
 	const serviceDependency = "github.com/davecgh/go-spew"
 	const platformDependency = "example.com/design/platform"
@@ -225,7 +226,7 @@ func init() { panic("suite design must not have run") }
 	})
 }
 
-// stageSuiteFixture tidies the eval fixture beside its actual agreed parent.
+// stageSuiteFixture prepares the eval fixture beside its actual agreed parent.
 // Callers can compile generated files in the returned eval module directory.
 func stageSuiteFixture(t *testing.T, base ContractFilesClosure) (string, map[string]string) {
 	t.Helper()
@@ -250,11 +251,7 @@ func stageSuiteFixture(t *testing.T, base ContractFilesClosure) (string, map[str
 	require.NoError(t, stageSnapshot(staged, base.Manifests))
 	require.NoError(t, StageContractPackageInputs(t.Context(), staged, base.Files, base.Manifests, base.Source))
 	require.NoError(t, stageSnapshot(suiteDir, files))
-	tidy := exec.CommandContext(t.Context(), "go", "mod", "tidy")
-	tidy.Dir = suiteDir
-	tidy.Env = append(GoEnv(), "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
-	output, err := tidy.CombinedOutput()
-	require.NoError(t, err, "tidy the suite against its actual parent:\n%s", output)
+	resolveGeneratedFixturePackages(t, suiteDir, append(GoEnv(), "GOCACHE="+testmodule.CompilerCache(t)), "./design")
 	for _, name := range []string{"go.mod", "go.sum"} {
 		data, err := os.ReadFile(filepath.Join(suiteDir, name))
 		require.NoError(t, err)

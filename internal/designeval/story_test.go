@@ -485,14 +485,19 @@ var _ = Story("Returns", func() {
 	}
 }
 
-// storySnapshot builds a tidy module snapshot requiring github.com/goadesign/highbay/story
-// and goa.design/goa/v3 at goaVersion without requiring goa-ai or model unless
-// the provided files import them.
+// storySnapshot adds the manifest for the requested Story and Goa combination.
 func storySnapshot(t *testing.T, goaVersion string, files map[string]string) map[string]string {
 	t.Helper()
+	var fixture string
+	switch goaVersion {
+	case preCompleteSourcesGoa:
+		fixture = "testdata/story-minimum-goa"
+	case completeSourcesGoa:
+		fixture = "testdata/story-complete-sources-goa"
+	default:
+		t.Fatalf("no Story design fixture for Goa %s", goaVersion)
+	}
 	out := maps.Clone(files)
-	out["go.mod"] = "module example.com/story-design\n\ngo 1.27.3\n\nrequire (\n" +
-		"\t" + harnessStoryModule + " " + testmodule.HighbayVersion(t, harnessStoryModule) + "\n" +
-		"\t" + harnessGoaModule + " " + goaVersion + "\n)\n"
-	return testmodule.Tidy(t, out)
+	maps.Copy(out, testmodule.FixtureManifests(t, fixture))
+	return out
 }

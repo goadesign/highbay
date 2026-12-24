@@ -6478,6 +6478,14 @@ services and release them after execution.
 
 ### Committed test module profiles
 
+The root `go.test.modules` lists the fixture modules Highbay prepares before
+an offline baseline run. When a test adds a package to a separate module,
+refresh that fixture's `go.mod` and `go.sum` from the packages the test builds
+or runs and add its directory to the declaration if needed. For example,
+the C4 client fixture declares Redis because the test compiles a mock using
+`redis.Options`. To check the fixture, prepare the declared modules in an
+empty module cache, then run the test with `GOPROXY=off`.
+
 CI downloads the root module requirements and these committed profiles before
 running their respective full-suite partitions:
 

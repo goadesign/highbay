@@ -63,7 +63,7 @@ var (
 	// studioBuildSeed shares the module manifests across both designs. Tests
 	// that only edit source files need neither a repository nor an evaluation.
 	studioBuildSeed struct {
-		// module guards the single run of go mod tidy.
+		// module guards the read of both fixture manifests.
 		module sync.Once
 		// goMod and goSum pin every import shared by the two designs.
 		goMod, goSum string
@@ -977,21 +977,13 @@ func studioTwoServiceModule(t *testing.T) map[string]string {
 	return files
 }
 
-// studioManifests tidies the common imports once for both service counts.
+// studioManifests reads the committed design manifests for both service counts.
 func studioManifests(t *testing.T) (string, string) {
 	t.Helper()
 	studioBuildSeed.module.Do(func() {
-		modInput := studioTwoServiceFiles()
-		modInput["go.mod"] = "module example.com/studiobuild\n\ngo 1.24\n\nrequire (\n" +
-			"\tgithub.com/goadesign/highbay/story " + testmodule.HighbayVersion(t, "github.com/goadesign/highbay/story") + "\n" +
-			"\tgithub.com/kr/text " + testmodule.KRTextVersion + "\n" +
-			"\tgoa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n" +
-			"\tgoa.design/goa/v3 " + testmodule.HighbayVersion(t, "goa.design/goa/v3") + "\n" +
-			"\tgoa.design/model " + testmodule.HighbayVersion(t, "goa.design/model") + "\n" +
-			")\n"
-		tidied := testmodule.Tidy(t, modInput)
-		studioBuildSeed.goMod = tidied["go.mod"]
-		studioBuildSeed.goSum = tidied["go.sum"]
+		manifests := testmodule.FixtureManifests(t, "../testmodule/testdata/studio-build-design")
+		studioBuildSeed.goMod = manifests["go.mod"]
+		studioBuildSeed.goSum = manifests["go.sum"]
 	})
 	require.NotEmpty(t, studioBuildSeed.goMod, "Studio module setup failed")
 	return studioBuildSeed.goMod, studioBuildSeed.goSum
