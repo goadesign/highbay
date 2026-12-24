@@ -6496,6 +6496,10 @@ running their respective full-suite partitions:
   test.
 - `internal/testmodule/testdata/goa-goaai-evaluator` pins the evaluator graph
   for that target and replaces it with the adjacent target profile.
+- `internal/testmodule/testdata/legacy-model-plugin` exercises Model bindings
+  with Highbay's current Goa, Goa-AI, and Model requirements. Update those
+  three requirements and refresh the fixture's checksums when the root versions
+  change. Keep `goa.design/plugins/v3` at `v3.36.0` for the legacy plugin case.
 
 Each test copies its target into a private workspace, checks the design and
 module list with fetching disabled, and runs the real evaluator. Missing inputs
