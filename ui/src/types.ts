@@ -569,6 +569,12 @@ export interface EarlierPreservedReview {
   previous: RecordedPreservedBehavior;
 }
 
+export interface EarlierRepositoryCheck {
+  check: "dependencies" | "baseline";
+  commit: string;
+  module_path: string;
+}
+
 export interface EarlierRequest {
   change_id: string;
   request_revision: string;
@@ -949,6 +955,8 @@ export interface ReadCheckOutputPayload {
   op_id?: string;
 }
 
+export type ReadingSavedRepositoryCheck = Record<string, never>;
+
 export interface RecordedCommitment {
   commitment: string;
   option: string;
@@ -1052,6 +1060,12 @@ export interface RepairFileComparison {
 
 export interface ReportedAgentActivity {
   last_report: AgentReport;
+}
+
+export interface RepositoryCheckWait {
+  accepts_requests: boolean;
+  blocked_step: "run_baseline" | "restart_check" | "fix_tests" | "prepare_dependency_update";
+  reason: ({ "type": "earlier_check"; "value": EarlierRepositoryCheck } | { "type": "reading_saved_check"; "value": ReadingSavedRepositoryCheck });
 }
 
 export interface RepositoryDocumentCatalog {
@@ -2332,9 +2346,10 @@ export interface WorkspaceAdoption {
   baseline?: BaselineCheck;
   dependency_check?: DependencyCheck;
   import_check_failure?: ServiceImportCheckFailure;
-  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "check_design_dependencies" | "checking_design_dependencies" | "retry_design_dependencies" | "restart_check" | "confirm_check_stopped" | "prepare_service_imports" | "checking_service_imports" | "retry_service_imports" | "review_service_imports" | "send_request";
+  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "check_design_dependencies" | "checking_design_dependencies" | "retry_design_dependencies" | "restart_check" | "confirm_check_stopped" | "wait_for_repository_check" | "prepare_service_imports" | "checking_service_imports" | "retry_service_imports" | "review_service_imports" | "send_request";
   previous_baseline?: BaselineCheck;
   repository: RepositoryInspection;
+  repository_check_wait?: RepositoryCheckWait;
   service_imports?: ServiceImportReview;
   unconfirmed_check?: UnconfirmedCheck;
 }
@@ -8090,6 +8105,30 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "EarlierRepositoryCheck": {
+    "type": "object",
+    "required": [
+      "check",
+      "commit",
+      "module_path"
+    ],
+    "properties": {
+      "check": {
+        "type": "string",
+        "enum": [
+          "dependencies",
+          "baseline"
+        ]
+      },
+      "commit": {
+        "type": "string"
+      },
+      "module_path": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "EarlierRequest": {
     "type": "object",
     "required": [
@@ -10106,6 +10145,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ReadingSavedRepositoryCheck": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "RecordedCommitment": {
     "type": "object",
     "required": [
@@ -10564,6 +10607,72 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "properties": {
       "last_report": {
         "$ref": "#/$defs/AgentReport"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RepositoryCheckWait": {
+    "type": "object",
+    "required": [
+      "reason",
+      "blocked_step",
+      "accepts_requests"
+    ],
+    "properties": {
+      "accepts_requests": {
+        "type": "boolean"
+      },
+      "blocked_step": {
+        "type": "string",
+        "enum": [
+          "run_baseline",
+          "restart_check",
+          "fix_tests",
+          "prepare_dependency_update"
+        ]
+      },
+      "reason": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "earlier_check"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/EarlierRepositoryCheck"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "reading_saved_check"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ReadingSavedRepositoryCheck"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       }
     },
     "additionalProperties": false
@@ -17901,6 +18010,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "retry_design_dependencies",
           "restart_check",
           "confirm_check_stopped",
+          "wait_for_repository_check",
           "prepare_service_imports",
           "checking_service_imports",
           "retry_service_imports",
@@ -17913,6 +18023,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "repository": {
         "$ref": "#/$defs/RepositoryInspection"
+      },
+      "repository_check_wait": {
+        "$ref": "#/$defs/RepositoryCheckWait"
       },
       "service_imports": {
         "$ref": "#/$defs/ServiceImportReview"

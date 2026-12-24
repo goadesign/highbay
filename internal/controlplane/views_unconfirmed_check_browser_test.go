@@ -24,8 +24,8 @@ import (
 )
 
 // TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser opens Discover on a
-// plain Go module with a long module path while a dependency check from two
-// days ago waits for the owner's confirmation. The script reads the notice
+// new checkout while a dependency check from two days ago still holds the
+// slot. Once its outcome is saved the owner can confirm. The script reads the notice
 // and its guide by keyboard. Another tab confirms that check while the guide
 // is open. A second check, started today, is confirmed by another tab while
 // this tab's confirmation is on its way. While a third check waits, the
@@ -55,6 +55,9 @@ func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 		Team: &TeamBinding{Owner: pageOwner, Service: team},
 	})
 	owner := WithPrincipal(t.Context(), Principal{ID: pageOwner, Kind: CallerUser})
+	_, earlier, err := cp.inspectAdoption(owner)
+	require.NoError(t, err)
+	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Advance while checking dependencies")
 	_, target, err := cp.inspectAdoption(owner)
 	require.NoError(t, err)
 	retryGo := holdGoCommands(t, "list")
@@ -66,9 +69,9 @@ func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 		lost    []string
 		current string
 	)
-	// loseCheck saves a dependency check that started at started and left its
-	// active marker, as when its helper was killed, so it holds the slot.
-	loseCheck := func(started time.Time) {
+	// holdCheck presents the saved identity of a dependency check that owns
+	// the slot. Its active marker remains until the owner confirms the outcome.
+	holdCheck := func(checked adoptionTarget, started time.Time, state string) {
 		opID := newOperationID()
 		markOperationActive(t, filepath.Join(cp.checkWorkDir, opID))
 		cp.mu.Lock()
@@ -78,8 +81,8 @@ func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 			return
 		}
 		saved.Dependencies = &adoptionDependencies{
-			Target: target, Policy: cp.moduleFloorPolicy, OpID: opID,
-			StartedAt: started.UTC().Truncate(time.Minute), State: "cleanup_failed",
+			Target: checked, Policy: cp.moduleFloorPolicy, OpID: opID,
+			StartedAt: started.UTC().Truncate(time.Minute), State: state,
 		}
 		if !assert.NoError(t, cp.cards.saveAdoption(saved)) {
 			return
@@ -95,12 +98,22 @@ func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 		defer mu.Unlock()
 		return "POST /workspace/adoption/checks/" + current + "/confirm-stopped"
 	}
-	loseCheck(time.Now().Add(-48 * time.Hour))
+	holdCheck(earlier, time.Now().Add(-48*time.Hour), "checking")
 	first := current
 
 	ps := startPageServer(t, cp)
-	ps.act("lose-check-today", func() { loseCheck(time.Now()) })
-	ps.act("lose-check-again", func() { loseCheck(time.Now()) })
+	ps.act("publish-check-outcome", func() {
+		cp.mu.Lock()
+		defer cp.mu.Unlock()
+		saved, err := cp.cards.loadAdoption()
+		if !assert.NoError(t, err) || !assert.NotNil(t, saved.Dependencies) {
+			return
+		}
+		assert.Equal(t, first, saved.Dependencies.OpID)
+		assert.NoError(t, cp.saveUnconfirmedDependencyCheck(saved, *saved.Dependencies))
+	})
+	ps.act("lose-check-today", func() { holdCheck(target, time.Now(), "cleanup_failed") })
+	ps.act("lose-check-again", func() { holdCheck(target, time.Now(), "cleanup_failed") })
 	// checkSavedRequest reports, under the control plane's lock, that the one
 	// request the page saved still waits on the checked-out commit with the
 	// default strategy, that holder holds the check slot, and that no
@@ -225,6 +238,7 @@ func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 	defer stop()
 	raw, err := json.Marshal(map[string]any{
 		"devtools": devtools, "origin": ps.server.URL, "link": pageLink, "unconfirmed_check": true,
+		"waiting_check_commit": earlier.Commit, "waiting_check_module": earlier.Module,
 		// The notice names the check by its typed fields only.
 		"forbidden_text": []string{cp.checkWorkDir, first, "check-work", "mod download", "-modfile"},
 		// The answer to the unflushed confirmation names neither the cards

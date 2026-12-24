@@ -827,6 +827,31 @@ func TestTestRepairStartsWithTheReasonDiscoverShows(t *testing.T) {
 			require.NoError(t, err)
 			require.EqualValues(t, tc.next, overview.Adoption.NextAction)
 
+			if tc.block != nil {
+				// The saved dependency failure is readable again before
+				// the server's next recovery pass releases its slot.
+				s.opts.checkRecoveryRetry = time.Hour
+				path := s.unreadableRestart(t)
+				require.NoError(t, os.Chmod(path, 0o600))
+				waiting, err := s.cp.GetWorkspace(s.user)
+				require.NoError(t, err)
+				assert.EqualValues(t, "wait_for_repository_check", waiting.Adoption.NextAction)
+				require.NotNil(t, waiting.Adoption.RepositoryCheckWait)
+				assert.Equal(t, tc.next, waiting.Adoption.RepositoryCheckWait.BlockedStep)
+				assert.Equal(t, tc.block, waiting.Adoption.Repository.DependencyFloorBlock)
+				_, err = s.cp.StartTestRepair(s.user, &genhighbay.StartTestRepairPayload{Commit: s.target.Commit})
+				assertRefusalSays(t, err, "conflict", "wait for the repository check shown in Discover")
+				settled, err := s.cp.settleSavedDependencyCheck()
+				require.NoError(t, err)
+				require.True(t, settled)
+				resumed, err := s.cp.GetWorkspace(s.user)
+				require.NoError(t, err)
+				assert.EqualValues(t, tc.next, resumed.Adoption.NextAction)
+				// Stop the startup recovery timer before waiting for
+				// the repair's background work below.
+				s.restart(t)
+			}
+
 			repair, err := s.cp.StartTestRepair(s.user, &genhighbay.StartTestRepairPayload{Commit: s.target.Commit})
 			require.NoError(t, err)
 			s.cp.work.wait(checkWork)

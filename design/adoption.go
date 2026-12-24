@@ -139,9 +139,9 @@ var BaselineCheck = Type("BaselineCheck", func() {
 
 // WorkspaceNextAction names the one next step Discover offers for the bound workspace.
 var WorkspaceNextAction = Type("WorkspaceNextAction", String, func() {
-	Description("The single step the owner can take from the current workspace and saved evidence. The server derives it from the repository inspection and baseline; each value is a workspace step, never a per-request one. restart_check: the owner stopped this commit's dependency check or baseline, and only retry_repository_check starts it again.")
+	Description("The next workspace step from the repository inspection, saved checks and active check. restart_check: the owner stopped this commit's dependency check or baseline and only retry_repository_check starts it again. wait_for_repository_check: Highbay must settle a check before the owner can start a repository check or a new repair on the current checkout.")
 	Enum("write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update",
-		"check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped",
+		"check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check",
 		"prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request")
 })
 
@@ -305,17 +305,52 @@ var UnconfirmedCheck = Type("UnconfirmedCheck", func() {
 	Required("op_id", "check", "commit", "module_path", "started_at", "accepts_requests")
 })
 
+// EarlierRepositoryCheck names the check that holds the slot another checkout
+// needs to start a check or repair.
+var EarlierRepositoryCheck = Type("EarlierRepositoryCheck", func() {
+	Description("Highbay must settle this repository check before starting a check or repair on the selected checkout. Its commands may still run, or its outcome or follow-up may still be pending.")
+	Attribute("check", String, "The work Highbay must settle: dependencies for the design dependency check or baseline for baseline tests.", func() {
+		Enum("dependencies", "baseline")
+	})
+	Attribute("commit", RepositoryCommit, "Exact commit read by the earlier check.")
+	Attribute("module_path", String, "Go module read by the earlier check.")
+	Required("check", "commit", "module_path")
+})
+
+// ReadingSavedRepositoryCheck reports that Highbay is still reconciling its
+// saved check on startup and has not established the blocking check's identity.
+var ReadingSavedRepositoryCheck = Type("ReadingSavedRepositoryCheck", func() {
+	Description("Highbay reads and reconciles its saved repository check before it starts a check or repair.")
+})
+
+// RepositoryCheckWait explains which checkout step must wait and whether the
+// owner can save a request while Highbay settles the active check.
+var RepositoryCheckWait = Type("RepositoryCheckWait", func() {
+	Description("The selected checkout offers a check or a new repair once Highbay settles the active repository check. Saved outcomes remain readable.")
+	OneOf("reason", "What Highbay must settle before the current checkout can start another check or a new repair.", func() {
+		TypeName("RepositoryCheckWaitReason")
+		Attribute("earlier_check", EarlierRepositoryCheck)
+		Attribute("reading_saved_check", ReadingSavedRepositoryCheck)
+	})
+	Attribute("blocked_step", String, "The selected checkout's step whose operation must wait. A stopped check or failed baseline still owns its existing evidence.", func() {
+		Enum("run_baseline", "restart_check", "fix_tests", "prepare_dependency_update")
+	})
+	Attribute("accepts_requests", Boolean, "Whether the owner can save a request for the checked-out commit while it waits.")
+	Required("reason", "blocked_step", "accepts_requests")
+})
+
 // WorkspaceAdoption supplies Discover with repository facts and the next available action.
 var WorkspaceAdoption = Type("WorkspaceAdoption", func() {
 	Description("The repository inspection and baseline evidence before the project's first design.")
 	Attribute("repository", RepositoryInspection, "Facts about the currently bound workspace.")
 	Attribute("baseline", BaselineCheck, "Latest baseline attempt, which can describe an earlier commit.")
 	Attribute("previous_baseline", BaselineCheck, "Earlier failed baseline on the same commit when the owner starts a fresh check. Its operation ID still opens the original logs and test source.")
-	Attribute("dependency_check", DependencyCheck, "The design dependency check of the inspected commit. Present exactly when the next action is checking_design_dependencies or retry_design_dependencies, or restart_check for a stopped dependency check.")
+	Attribute("dependency_check", DependencyCheck, "The design dependency check of the inspected commit. Present when its action is checking_design_dependencies or retry_design_dependencies, or when a stopped dependency check needs restart_check, including while its restart must wait.")
 	Attribute("import_check_failure", ServiceImportCheckFailure, "Why the service check stopped. Present when the next action is retry_service_imports.")
 	Attribute("service_imports", ServiceImportReview, "Existing service source findings on this commit. When the next action is review_service_imports, choose whether to migrate or leave them in place before design.")
 	Attribute("unconfirmed_check", UnconfirmedCheck, "The check whose commands Highbay could not confirm ended, which can name an earlier commit. Present exactly when the next action is confirm_check_stopped, whatever commit is checked out.")
-	Attribute("next_action", WorkspaceNextAction, "The one next step for this workspace, derived by the server from the inspection and baseline.")
+	Attribute("repository_check_wait", RepositoryCheckWait, "Why Highbay is waiting before it can start a check or repair for this checkout. Present exactly when the next action is wait_for_repository_check.")
+	Attribute("next_action", WorkspaceNextAction, "The one next step for this workspace, derived by the server from the inspection and repository checks.")
 	Required("repository", "next_action")
 })
 

@@ -7580,7 +7580,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check")},
 		JSONType:    "object",
-		Description: "The design dependency check of the inspected commit. Present exactly when the next action is checking_design_dependencies or retry_design_dependencies, or restart_check for a stopped dependency check.",
+		Description: "The design dependency check of the inspected commit. Present when its action is checking_design_dependencies or retry_design_dependencies, or when a stopped dependency check needs restart_check, including while its restart must wait.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("op_id")},
@@ -7745,9 +7745,92 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		Description: "Whether start_repository_brief saves a new request on the checked-out commit now, to take its turn once the owner confirms. False when the checkout's own setup refuses a new request, or asks the owner to review service imports first, which saving a request never answers.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait")},
+		JSONType:    "object",
+		Description: "Why Highbay is waiting before it can start a check or repair for this checkout. Present exactly when the next action is wait_for_repository_check.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason")},
+		JSONType:    "object",
+		Description: "What Highbay must settle before the current checkout can start another check or a new repair.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"earlier_check",
+			"reading_saved_check",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay must settle this repository check before starting a check or repair on the selected checkout. Its commands may still run, or its outcome or follow-up may still be pending.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "earlier_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("check")},
+		JSONType:    "string",
+		Description: "The work Highbay must settle: dependencies for the design dependency check or baseline for baseline tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "earlier_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Exact commit read by the earlier check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "earlier_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("module_path")},
+		JSONType:    "string",
+		Description: "Go module read by the earlier check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "earlier_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay reads and reconciles its saved repository check before it starts a check or repair.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "reading_saved_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("blocked_step")},
+		JSONType:    "string",
+		Description: "The selected checkout's step whose operation must wait. A stopped check or failed baseline still owns its existing evidence.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("accepts_requests")},
+		JSONType:    "boolean",
+		Description: "Whether the owner can save a request for the checked-out commit while it waits.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
 		JSONType:    "string",
-		Description: "The one next step for this workspace, derived by the server from the inspection and baseline.",
+		Description: "The one next step for this workspace, derived by the server from the inspection and repository checks.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action")},
@@ -9132,7 +9215,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check")},
 		JSONType:    "object",
-		Description: "The design dependency check of the inspected commit. Present exactly when the next action is checking_design_dependencies or retry_design_dependencies, or restart_check for a stopped dependency check.",
+		Description: "The design dependency check of the inspected commit. Present when its action is checking_design_dependencies or retry_design_dependencies, or when a stopped dependency check needs restart_check, including while its restart must wait.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("op_id")},
@@ -9297,9 +9380,92 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 		Description: "Whether start_repository_brief saves a new request on the checked-out commit now, to take its turn once the owner confirms. False when the checkout's own setup refuses a new request, or asks the owner to review service imports first, which saving a request never answers.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait")},
+		JSONType:    "object",
+		Description: "Why Highbay is waiting before it can start a check or repair for this checkout. Present exactly when the next action is wait_for_repository_check.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason")},
+		JSONType:    "object",
+		Description: "What Highbay must settle before the current checkout can start another check or a new repair.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"earlier_check",
+			"reading_saved_check",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay must settle this repository check before starting a check or repair on the selected checkout. Its commands may still run, or its outcome or follow-up may still be pending.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "earlier_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("check")},
+		JSONType:    "string",
+		Description: "The work Highbay must settle: dependencies for the design dependency check or baseline for baseline tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "earlier_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Exact commit read by the earlier check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "earlier_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("module_path")},
+		JSONType:    "string",
+		Description: "Go module read by the earlier check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "earlier_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay reads and reconciles its saved repository check before it starts a check or repair.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "reading_saved_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("blocked_step")},
+		JSONType:    "string",
+		Description: "The selected checkout's step whose operation must wait. A stopped check or failed baseline still owns its existing evidence.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("accepts_requests")},
+		JSONType:    "boolean",
+		Description: "Whether the owner can save a request for the checked-out commit while it waits.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
 		JSONType:    "string",
-		Description: "The one next step for this workspace, derived by the server from the inspection and baseline.",
+		Description: "The one next step for this workspace, derived by the server from the inspection and repository checks.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action")},
@@ -18172,7 +18338,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check")},
 		JSONType:    "object",
-		Description: "The design dependency check of the inspected commit. Present exactly when the next action is checking_design_dependencies or retry_design_dependencies, or restart_check for a stopped dependency check.",
+		Description: "The design dependency check of the inspected commit. Present when its action is checking_design_dependencies or retry_design_dependencies, or when a stopped dependency check needs restart_check, including while its restart must wait.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check"), tools.FixedField("op_id")},
@@ -18337,9 +18503,92 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Description: "Whether start_repository_brief saves a new request on the checked-out commit now, to take its turn once the owner confirms. False when the checkout's own setup refuses a new request, or asks the owner to review service imports first, which saving a request never answers.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait")},
+		JSONType:    "object",
+		Description: "Why Highbay is waiting before it can start a check or repair for this checkout. Present exactly when the next action is wait_for_repository_check.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason")},
+		JSONType:    "object",
+		Description: "What Highbay must settle before the current checkout can start another check or a new repair.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"earlier_check",
+			"reading_saved_check",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay must settle this repository check before starting a check or repair on the selected checkout. Its commands may still run, or its outcome or follow-up may still be pending.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "earlier_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("check")},
+		JSONType:    "string",
+		Description: "The work Highbay must settle: dependencies for the design dependency check or baseline for baseline tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "earlier_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Exact commit read by the earlier check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "earlier_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("module_path")},
+		JSONType:    "string",
+		Description: "Go module read by the earlier check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "earlier_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay reads and reconciles its saved repository check before it starts a check or repair.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "reading_saved_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("blocked_step")},
+		JSONType:    "string",
+		Description: "The selected checkout's step whose operation must wait. A stopped check or failed baseline still owns its existing evidence.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("accepts_requests")},
+		JSONType:    "boolean",
+		Description: "Whether the owner can save a request for the checked-out commit while it waits.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
 		JSONType:    "string",
-		Description: "The one next step for this workspace, derived by the server from the inspection and baseline.",
+		Description: "The one next step for this workspace, derived by the server from the inspection and repository checks.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_action")},
@@ -84445,7 +84694,7 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 		case "dependency_check":
 			if err := validateBeginChangeResultDependencyCheckTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The design dependency check of the inspected commit. Present exactly when the next action is checking_design_dependencies or retry_design_dependencies, or restart_check for a stopped dependency check.",
+				typed[key], "The design dependency check of the inspected commit. Present when its action is checking_design_dependencies or retry_design_dependencies, or when a stopped dependency check needs restart_check, including while its restart must wait.",
 			); err != nil {
 				return err
 			}
@@ -84459,7 +84708,7 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 		case "next_action":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The one next step for this workspace, derived by the server from the inspection and baseline.",
+				typed[key], "The one next step for this workspace, derived by the server from the inspection and repository checks.",
 			); err != nil {
 				return err
 			}
@@ -84474,6 +84723,13 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 			if err := validateBeginChangeResultRepositoryInspectionTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Facts about the currently bound workspace.",
+			); err != nil {
+				return err
+			}
+		case "repository_check_wait":
+			if err := validateBeginChangeResultRepositoryCheckWaitTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Why Highbay is waiting before it can start a check or repair for this checkout. Present exactly when the next action is wait_for_repository_check.",
 			); err != nil {
 				return err
 			}
@@ -84499,6 +84755,7 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 				"next_action",
 				"previous_baseline",
 				"repository",
+				"repository_check_wait",
 				"service_imports",
 				"unconfirmed_check",
 			})
@@ -85178,6 +85435,147 @@ func validateBeginChangeResultOutsideServiceDesignPackagesTransportJSONValue(pat
 			return unknownJSONFieldError(path, key, []string{
 				"count",
 				"example_dir",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultRepositoryCheckWaitTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultRepositoryCheckWaitTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "accepts_requests":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the owner can save a request for the checked-out commit while it waits.",
+			); err != nil {
+				return err
+			}
+		case "blocked_step":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The selected checkout's step whose operation must wait. A stopped check or failed baseline still owns its existing evidence.",
+			); err != nil {
+				return err
+			}
+		case "reason":
+			if err := validateBeginChangeResultRepositoryCheckWaitTransportReasonJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What Highbay must settle before the current checkout can start another check or a new repair.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"accepts_requests",
+				"blocked_step",
+				"reason",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultRepositoryCheckWaitTransportReasonJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultRepositoryCheckWaitTransportReasonJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	rawDiscriminator, discriminatorPresent := typed["type"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"earlier_check", "reading_saved_check"})
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return missingJSONField(generatedJSONChildPath(path, "value", false))
+	}
+	switch discriminator {
+	case "earlier_check":
+		return validateBeginChangeResultEarlierRepositoryCheckTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "reading_saved_check":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"earlier_check", "reading_saved_check"})
+	}
+}
+
+// validateBeginChangeResultEarlierRepositoryCheckTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultEarlierRepositoryCheckTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "check":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The work Highbay must settle: dependencies for the design dependency check or baseline for baseline tests.",
+			); err != nil {
+				return err
+			}
+		case "commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact commit read by the earlier check.",
+			); err != nil {
+				return err
+			}
+		case "module_path":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Go module read by the earlier check.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"check",
+				"commit",
+				"module_path",
 			})
 		}
 	}
@@ -98125,6 +98523,9 @@ func decodeWorkspaceAdoptionTransportToWorkspaceAdoption(v *toolhttp.WorkspaceAd
 	if v.UnconfirmedCheck != nil {
 		res.UnconfirmedCheck = decodeUnconfirmedCheckTransportToUnconfirmedCheck(v.UnconfirmedCheck)
 	}
+	if v.RepositoryCheckWait != nil {
+		res.RepositoryCheckWait = decodeRepositoryCheckWaitTransportToRepositoryCheckWait(v.RepositoryCheckWait)
+	}
 
 	return res
 }
@@ -98351,6 +98752,48 @@ func decodeUnconfirmedCheckTransportToUnconfirmedCheck(v *toolhttp.UnconfirmedCh
 
 	return res
 }
+func decodeRepositoryCheckWaitTransportToRepositoryCheckWait(v *toolhttp.RepositoryCheckWaitTransport) *RepositoryCheckWait {
+	res := &RepositoryCheckWait{
+		BlockedStep:     *v.BlockedStep,
+		AcceptsRequests: *v.AcceptsRequests,
+	}
+	switch string(v.Reason.Kind()) {
+	case "earlier_check":
+		actual, _ := v.Reason.AsEarlierCheck()
+		var obj *EarlierRepositoryCheck
+		if actual != nil {
+			obj = decodeEarlierRepositoryCheckTransportToEarlierRepositoryCheck(actual)
+		}
+		u := res.Reason
+		u.SetEarlierCheck((*EarlierRepositoryCheck)(obj))
+		res.Reason = u
+	case "reading_saved_check":
+		actual, _ := v.Reason.AsReadingSavedCheck()
+		var obj *ReadingSavedRepositoryCheck
+		if actual != nil {
+			obj = decodeReadingSavedRepositoryCheckTransportToReadingSavedRepositoryCheck(actual)
+		}
+		u := res.Reason
+		u.SetReadingSavedCheck((*ReadingSavedRepositoryCheck)(obj))
+		res.Reason = u
+	}
+
+	return res
+}
+func decodeEarlierRepositoryCheckTransportToEarlierRepositoryCheck(v *toolhttp.EarlierRepositoryCheckTransport) *EarlierRepositoryCheck {
+	res := &EarlierRepositoryCheck{
+		Check:      *v.Check,
+		Commit:     RepositoryCommit(*v.Commit),
+		ModulePath: *v.ModulePath,
+	}
+
+	return res
+}
+func decodeReadingSavedRepositoryCheckTransportToReadingSavedRepositoryCheck(v *toolhttp.ReadingSavedRepositoryCheckTransport) *ReadingSavedRepositoryCheck {
+	res := &ReadingSavedRepositoryCheck{}
+
+	return res
+}
 func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(v *WorkspaceAdoption) *toolhttp.WorkspaceAdoptionTransport {
 	res := &toolhttp.WorkspaceAdoptionTransport{}
 	nextAction := toolhttp.WorkspaceNextActionTransport(v.NextAction)
@@ -98373,6 +98816,9 @@ func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(v *WorkspaceAdoption) *
 	}
 	if v.UnconfirmedCheck != nil {
 		res.UnconfirmedCheck = encodeUnconfirmedCheckToUnconfirmedCheckTransport(v.UnconfirmedCheck)
+	}
+	if v.RepositoryCheckWait != nil {
+		res.RepositoryCheckWait = encodeRepositoryCheckWaitToRepositoryCheckWaitTransport(v.RepositoryCheckWait)
 	}
 
 	return res
@@ -98606,6 +99052,51 @@ func encodeUnconfirmedCheckToUnconfirmedCheckTransport(v *UnconfirmedCheck) *too
 	}
 	commit := toolhttp.RepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+
+	return res
+}
+func encodeRepositoryCheckWaitToRepositoryCheckWaitTransport(v *RepositoryCheckWait) *toolhttp.RepositoryCheckWaitTransport {
+	res := &toolhttp.RepositoryCheckWaitTransport{
+		BlockedStep:     &v.BlockedStep,
+		AcceptsRequests: &v.AcceptsRequests,
+	}
+	var reasonValue toolhttp.RepositoryCheckWaitReason
+	switch string(v.Reason.Kind()) {
+	case "earlier_check":
+		actual, _ := v.Reason.AsEarlierCheck()
+		var obj *toolhttp.EarlierRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeEarlierRepositoryCheckToEarlierRepositoryCheckTransport(actual)
+		}
+		u := reasonValue
+		u.SetEarlierCheck((*toolhttp.EarlierRepositoryCheckTransport)(obj))
+		reasonValue = u
+	case "reading_saved_check":
+		actual, _ := v.Reason.AsReadingSavedCheck()
+		var obj *toolhttp.ReadingSavedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeReadingSavedRepositoryCheckToReadingSavedRepositoryCheckTransport(actual)
+		}
+		u := reasonValue
+		u.SetReadingSavedCheck((*toolhttp.ReadingSavedRepositoryCheckTransport)(obj))
+		reasonValue = u
+	}
+	res.Reason = &reasonValue
+
+	return res
+}
+func encodeEarlierRepositoryCheckToEarlierRepositoryCheckTransport(v *EarlierRepositoryCheck) *toolhttp.EarlierRepositoryCheckTransport {
+	res := &toolhttp.EarlierRepositoryCheckTransport{
+		Check:      &v.Check,
+		ModulePath: &v.ModulePath,
+	}
+	commit := toolhttp.RepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+func encodeReadingSavedRepositoryCheckToReadingSavedRepositoryCheckTransport(v *ReadingSavedRepositoryCheck) *toolhttp.ReadingSavedRepositoryCheckTransport {
+	res := &toolhttp.ReadingSavedRepositoryCheckTransport{}
 
 	return res
 }

@@ -108077,6 +108077,30 @@ $ref: "#/$defs/RecordedPreservedBehavior"
 },
 additionalProperties: !1
 },
+EarlierRepositoryCheck: {
+type: "object",
+required: [
+"check",
+"commit",
+"module_path"
+],
+properties: {
+check: {
+type: "string",
+enum: [
+"dependencies",
+"baseline"
+]
+},
+commit: {
+type: "string"
+},
+module_path: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
 EarlierRequest: {
 type: "object",
 required: [
@@ -110093,6 +110117,10 @@ type: "string"
 },
 additionalProperties: !1
 },
+ReadingSavedRepositoryCheck: {
+type: "object",
+additionalProperties: !1
+},
 RecordedCommitment: {
 type: "object",
 required: [
@@ -110551,6 +110579,72 @@ required: [
 properties: {
 last_report: {
 $ref: "#/$defs/AgentReport"
+}
+},
+additionalProperties: !1
+},
+RepositoryCheckWait: {
+type: "object",
+required: [
+"reason",
+"blocked_step",
+"accepts_requests"
+],
+properties: {
+accepts_requests: {
+type: "boolean"
+},
+blocked_step: {
+type: "string",
+enum: [
+"run_baseline",
+"restart_check",
+"fix_tests",
+"prepare_dependency_update"
+]
+},
+reason: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"earlier_check"
+]
+},
+value: {
+$ref: "#/$defs/EarlierRepositoryCheck"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"reading_saved_check"
+]
+},
+value: {
+$ref: "#/$defs/ReadingSavedRepositoryCheck"
+}
+},
+additionalProperties: !1
+}
+]
 }
 },
 additionalProperties: !1
@@ -117888,6 +117982,7 @@ enum: [
 "retry_design_dependencies",
 "restart_check",
 "confirm_check_stopped",
+"wait_for_repository_check",
 "prepare_service_imports",
 "checking_service_imports",
 "retry_service_imports",
@@ -117900,6 +117995,9 @@ $ref: "#/$defs/BaselineCheck"
 },
 repository: {
 $ref: "#/$defs/RepositoryInspection"
+},
+repository_check_wait: {
+$ref: "#/$defs/RepositoryCheckWait"
 },
 service_imports: {
 $ref: "#/$defs/ServiceImportReview"
@@ -120405,7 +120503,7 @@ function discardedRepairNotice(repair) {
 return repair?.state === "discarded" ? repair.message : void 0;
 }
 function baselineRepairUnderway(repair, adoption) {
-return repair?.reason.type === "failed_baseline" && adoption?.next_action === "fix_tests" && repair.base_commit === adoption.repository.commit && repair.worker_action === "none" && repair.message === void 0 && (repair.state === "preparing" || repair.state === "working" || repair.state === "checking") ? repair : void 0;
+return repair?.reason.type === "failed_baseline" && adoption !== void 0 && checkoutSetupStep(adoption) === "fix_tests" && repair.base_commit === adoption.repository.commit && repair.worker_action === "none" && repair.message === void 0 && (repair.state === "preparing" || repair.state === "working" || repair.state === "checking") ? repair : void 0;
 }
 function settledRepairForRequest(repair, currentCommit, savedCommit) {
 if (!(repair === void 0 || savedCommit !== repair.base_commit || currentCommit === void 0) && (repair.state === "merged" && currentCommit === repair.candidate?.commit || repair.state === "discarded" && currentCommit === repair.base_commit))
@@ -120919,17 +121017,20 @@ function repositoryBlockers(adoption) {
 return adoption?.repository.findings.filter((finding) => finding.severity === "blocker") ?? [];
 }
 function adoptionBlocksStart(adoption) {
-return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update" || adoption?.next_action === "confirm_check_stopped" && adoption.unconfirmed_check?.accepts_requests !== !0;
+return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update" || adoption?.next_action === "confirm_check_stopped" && adoption.unconfirmed_check?.accepts_requests !== !0 || adoption?.next_action === "wait_for_repository_check" && adoption.repository_check_wait?.accepts_requests !== !0;
 }
 function requestWaitsOnCheck(adoption, commit) {
 if (adoption === void 0 || commit === void 0 || adoption.repository.commit !== commit) return !1;
-switch (adoption.next_action) {
+switch (checkoutSetupStep(adoption)) {
 case "wait_for_baseline":
 case "checking_design_dependencies":
 case "restart_check":
 return !0;
 }
 return !1;
+}
+function checkoutSetupStep(adoption) {
+return adoption?.repository_check_wait?.blocked_step ?? adoption?.next_action;
 }
 function adoptionLeadsProjectHome(adoption, repair, hasMigration) {
 return isActiveTestRepair(repair) || hasMigration ? !0 : adoption !== void 0 && (adoptionBlocksStart(adoption) || adoption.next_action === "confirm_check_stopped" || adoption.next_action === "restart_check" || adoption.next_action === "retry_design_dependencies" || adoption.next_action === "retry_service_imports");
@@ -120957,7 +121058,7 @@ function resolveServiceSelection(mainPackages, choice) {
 return mainPackages.length === 0 ? { type: "new_service", value: {} } : choice?.type === "new_service" ? { type: "new_service", value: {} } : choice?.type === "existing" && mainPackages.includes(choice.value.package_dir) ? choice : { type: "existing", value: { package_dir: mainPackages[0] } };
 }
 function canStartRepositoryBrief(adoption) {
-return adoption === void 0 || adoption.repository.commit === void 0 || !isGoRepositoryClass(adoption.repository.class) ? !1 : adoption.next_action === "confirm_check_stopped" ? adoption.unconfirmed_check?.accepts_requests === !0 : adoption.next_action === "run_baseline" || adoption.next_action === "wait_for_baseline" || adoption.next_action === "restart_check" || adoption.next_action === "fix_tests" || hasServiceCheck(adoption) || adoption.next_action === "review_service_imports" || adoption.next_action === "send_request";
+return adoption === void 0 || adoption.repository.commit === void 0 || !isGoRepositoryClass(adoption.repository.class) ? !1 : adoption.next_action === "confirm_check_stopped" ? adoption.unconfirmed_check?.accepts_requests === !0 : adoption.next_action === "wait_for_repository_check" ? adoption.repository_check_wait?.accepts_requests === !0 : adoption.next_action === "run_baseline" || adoption.next_action === "wait_for_baseline" || adoption.next_action === "restart_check" || adoption.next_action === "fix_tests" || hasServiceCheck(adoption) || adoption.next_action === "review_service_imports" || adoption.next_action === "send_request";
 }
 function hasServiceCheck(adoption, migration) {
 return serviceCheckStep(adoption, migration) !== void 0;
@@ -121000,7 +121101,10 @@ return adoption.baseline?.state === "running" ? { opID: adoption.baseline.op_id,
 }
 }
 function restartableCheck(adoption) {
-if (adoption?.next_action === "restart_check") {
+return adoption?.next_action === "restart_check" ? checkoutStoppedCheck(adoption) : void 0;
+}
+function checkoutStoppedCheck(adoption) {
+if (!(adoption === void 0 || checkoutSetupStep(adoption) !== "restart_check")) {
 if (adoption.dependency_check?.state === "stopped") return { opID: adoption.dependency_check.op_id, check: "dependencies" };
 if (adoption.baseline?.failure_reason === "stopped") return { opID: adoption.baseline.op_id, check: "baseline" };
 }
@@ -121065,6 +121169,8 @@ case "fix_tests":
 return { variant: "destructive", label: "Baseline failed" };
 case "wait_for_baseline":
 return adoption.baseline?.state === "stopping" ? { variant: "accent", label: "Stopping tests" } : { variant: "accent", label: "Checking baseline" };
+case "wait_for_repository_check":
+return { variant: "outline", label: "Waiting for a repository check" };
 case "restart_check":
 return restartableCheck(adoption)?.check === "dependencies" ? { variant: "warning", label: "Dependency check stopped" } : { variant: "warning", label: "Tests stopped" };
 case "run_baseline":
@@ -121098,6 +121204,8 @@ case "fix_tests":
 return "Existing tests failed";
 case "wait_for_baseline":
 return adoption.baseline?.state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
+case "wait_for_repository_check":
+return "Waiting for a repository check";
 case "restart_check":
 return restartableCheck(adoption)?.check === "dependencies" ? "Dependency check stopped" : "Baseline tests stopped";
 case "prepare_dependency_update":
@@ -121172,8 +121280,24 @@ function baselineNotReadyDetail(adoption) {
 let { repository } = adoption;
 return isGoRepositoryClass(repository.class) ? "Highbay checks the baseline tests once the repository is ready." : "There are no Go tests to check in this repository.";
 }
+function repositoryCheckWaitDetail(wait) {
+let action = {
+run_baseline: "run baseline tests here",
+restart_check: "restart the stopped check",
+fix_tests: "rerun the tests here or start a repair",
+prepare_dependency_update: "prepare the dependency update"
+}[wait.blocked_step];
+if (wait.reason.type === "reading_saved_check")
+return "Highbay is recovering its saved repository check before you can ".concat(action, ".");
+let { check: check2, commit, module_path: modulePath } = wait.reason.value, subject = check2 === "dependencies" ? "the dependency check" : "the baseline check";
+return "Highbay needs to finish ".concat(subject, " for ").concat(modulePath, " at commit ").concat(shortCommit(commit), " before you can ").concat(action, ".");
+}
 function baselineSummary(adoption) {
-let { repository, baseline } = adoption, currentCommit = repository.commit, currentShort = shortCommit(currentCommit);
+let { repository, baseline, repository_check_wait: wait } = adoption, currentCommit = repository.commit, currentShort = shortCommit(currentCommit), differentModule = baseline !== void 0 && repository.module_path !== void 0 && baseline.module_path !== repository.module_path, stale = baseline !== void 0 && currentCommit !== void 0 && (baseline.commit !== currentCommit || differentModule);
+if (wait !== void 0) {
+let detail = repositoryCheckWaitDetail(wait);
+return wait.blocked_step === "fix_tests" ? { badgeVariant: "destructive", badgeLabel: "Tests failed", heading: "Baseline tests", detail, stale } : wait.blocked_step === "restart_check" ? { badgeVariant: "warning", badgeLabel: "Stopped", heading: checkoutStoppedCheck(adoption)?.check === "dependencies" ? "Design dependency check" : "Baseline tests", detail, stale } : { badgeVariant: "outline", badgeLabel: "Waiting", heading: "Baseline tests", detail, stale };
+}
 if (baseline === void 0)
 return currentShort !== void 0 && adoption.next_action === "run_baseline" ? void 0 : {
 badgeVariant: "outline",
@@ -121182,7 +121306,7 @@ heading: "Baseline tests",
 detail: currentShort === void 0 ? "Create an initial Git commit before running baseline tests." : baselineNotReadyDetail(adoption),
 stale: !1
 };
-let differentModule = repository.module_path !== void 0 && baseline.module_path !== repository.module_path, stale = currentCommit !== void 0 && (baseline.commit !== currentCommit || differentModule), checkedShort = shortCommit(baseline.commit) ?? baseline.commit;
+let checkedShort = shortCommit(baseline.commit) ?? baseline.commit;
 if (stale) {
 let subject = differentModule && baseline.commit === currentCommit ? "An earlier check of ".concat(baseline.module_path) : "The check on earlier commit ".concat(checkedShort), prior = baseline.state === "passed" ? "".concat(subject, " passed.") : baseline.state === "tests_failed" ? "".concat(subject, " found failing tests.") : baseline.state === "running" || baseline.state === "stopping" ? "".concat(subject, " is still finishing.") : baseline.failure_reason === "stopped" ? "".concat(subject, " was stopped.") : "".concat(subject, " did not finish.");
 return {
@@ -121244,7 +121368,7 @@ if (adoption !== void 0 && hasServiceCheck(adoption, held) && (change.delivery?.
 return adoptionReadinessBadge(adoption).label;
 if (held !== void 0) {
 let recovery = held.state === "waiting_for_baseline" ? currentBaselineRecovery(adoption) : void 0;
-return recovery !== void 0 && !isActiveTestRepair(testRepair) ? recovery.title : migrationRowLabel(held, change.action, testRepair, adoption?.next_action === "fix_tests");
+return recovery !== void 0 && !isActiveTestRepair(testRepair) ? recovery.title : migrationRowLabel(held, change.action, testRepair, checkoutSetupStep(adoption) === "fix_tests");
 }
 let currentCommit = adoption?.repository.commit;
 if (change.action === "start")
@@ -123981,7 +124105,8 @@ block,
 disabled,
 starting,
 error: error62,
-onPrepare
+onPrepare,
+waitDetail
 }) {
 return /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("section", { className: "adoption-card", "aria-label": "Dependency update", children: [
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("h2", { children: "The design needs newer dependencies" }),
@@ -123993,7 +124118,7 @@ module.resolved_version,
 module.floor,
 "."
 ] }, module.module)) }),
-/* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "adoption-finding-detail", children: "Highbay starts a separate agent with the Architect settings from Models when available. You can review the update before applying it." }),
+/* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "adoption-finding-detail", children: waitDetail ?? "Highbay starts a separate agent with the Architect settings from Models when available. You can review the update before applying it." }),
 error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { role: "alert", className: "workspace-error", children: error62 }),
 onPrepare === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Button, { variant: "primary", disabled: disabled || starting, onClick: onPrepare, children: starting ? "Preparing update\u2026" : "Prepare dependency update" }) })
 ] });
@@ -124037,7 +124162,8 @@ block: repository.dependency_floor_block,
 disabled,
 starting: startingRepair,
 error: repairError,
-onPrepare: prepare
+onPrepare: prepare,
+waitDetail: adoption.repository_check_wait === void 0 ? void 0 : repositoryCheckWaitDetail(adoption.repository_check_wait)
 }
 );
 }
@@ -124055,7 +124181,7 @@ onRefresh,
 renderFindingFiles
 }
 );
-let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, committedGo = showBaseline && repository.source === "committed_tree", failedCheck = next === "fix_tests", servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(committedGo && code === "uncommitted_changes") && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, checkDetails = baselineRecovery(baseline), incompleteCheck = checkDetails !== void 0 && !summary?.stale, diagnosticExcerpt2 = incompleteCheck && checkDetails.summary.kind === "diagnostic" ? checkDetails.summary.text : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", stoppable = checkControls?.onStop === void 0 ? void 0 : stoppableCheck(adoption), restartable = checkControls?.onRestart === void 0 ? void 0 : restartableCheck(adoption), stopBaseline = stoppable?.check === "baseline" ? stoppable : void 0, restartBaseline = restartable?.check === "baseline" ? restartable : void 0, shownBaseline = stopBaseline ?? restartBaseline, baselineChangeError = shownBaseline === void 0 ? null : checkControls?.changeFor(shownBaseline.opID)?.error ?? null, firstCommitTest = canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction, continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineHeld = restartBaseline !== void 0 || !summary?.stale && baseline?.state === "stopping", baselineDetail = firstCommitTest ? void 0 : canRunBaseline ? [summary?.detail, incompleteCheck ? void 0 : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ") : baselineHeld ? heldDesign("baseline", openRequest) : stopBaseline === void 0 ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" "), baselineButtonLabel = startingBaseline ? "Starting check\u2026" : incompleteCheck ? "Retry check" : summary?.stale ? "Check commit ".concat(commitShort) : "Test this commit", baselineAction = canRunBaseline ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
+let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, committedGo = showBaseline && repository.source === "committed_tree", failedCheck = next === "fix_tests", servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(committedGo && code === "uncommitted_changes") && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, checkDetails = baselineRecovery(baseline), incompleteCheck = next !== "wait_for_repository_check" && checkDetails !== void 0 && !summary?.stale, diagnosticExcerpt2 = incompleteCheck && checkDetails.summary.kind === "diagnostic" ? checkDetails.summary.text : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", stoppable = checkControls?.onStop === void 0 ? void 0 : stoppableCheck(adoption), restartable = checkControls?.onRestart === void 0 ? void 0 : restartableCheck(adoption), stopBaseline = stoppable?.check === "baseline" ? stoppable : void 0, restartBaseline = restartable?.check === "baseline" ? restartable : void 0, shownBaseline = stopBaseline ?? restartBaseline, baselineChangeError = shownBaseline === void 0 ? null : checkControls?.changeFor(shownBaseline.opID)?.error ?? null, firstCommitTest = canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction, continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineHeld = restartBaseline !== void 0 || !summary?.stale && baseline?.state === "stopping", baselineDetail = firstCommitTest ? void 0 : canRunBaseline ? [summary?.detail, incompleteCheck ? void 0 : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ") : baselineHeld ? heldDesign("baseline", openRequest) : stopBaseline === void 0 ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" "), baselineButtonLabel = startingBaseline ? "Starting check\u2026" : incompleteCheck ? "Retry check" : summary?.stale ? "Check commit ".concat(commitShort) : "Test this commit", baselineAction = canRunBaseline ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(
 Button,
 {
 variant: primaryBaselineAction ? "primary" : "secondary",
@@ -124668,7 +124794,7 @@ setReturned(failure2), openSource(failure2, opener2);
 
 var import_jsx_runtime65 = __toESM(require_jsx_runtime());
 function stoppedCheckName(adoption) {
-let check2 = restartableCheck(adoption)?.check;
+let check2 = checkoutStoppedCheck(adoption)?.check;
 return check2 === void 0 ? void 0 : checkSubject(check2);
 }
 function createBriefController(host) {
@@ -124703,10 +124829,10 @@ return state.draft = { ...state.draft, attempted }, restoreBriefDraft(storageKey
 }
 function acceptBrief(brief) {
 clearBriefDraft(storageKey, state.draft), state.draft = newBriefDraft(), state.files = [], state.draftMessage = null;
-let adoption = host.getAdoption();
+let adoption = host.getAdoption(), step = checkoutSetupStep(adoption);
 if (host.announceStatus(
-adoption?.next_action === "fix_tests" ? "Request saved." : adoption?.next_action === "confirm_check_stopped" ? "Request saved. It will wait for confirmation." : stoppedCheckName(adoption) !== void 0 ? "Request saved. It will wait until you restart ".concat(stoppedCheckName(adoption), ".") : brief.delivery?.strategy === "migrate_first" ? "Request saved \u2014 Highbay will migrate existing behavior to the Golden Path first." : brief.delivery?.state === "queued" && !hasServiceCheck(adoption) ? "Request saved. Design waits for the checks on this commit." : "Request saved."
-), adoption?.next_action !== "fix_tests") {
+step === "fix_tests" ? "Request saved." : adoption?.next_action === "confirm_check_stopped" ? "Request saved. It will wait for confirmation." : stoppedCheckName(adoption) !== void 0 ? "Request saved. It will wait until you restart ".concat(stoppedCheckName(adoption), ".") : adoption?.next_action === "wait_for_repository_check" ? "Request saved. It will wait for the earlier repository check." : brief.delivery?.strategy === "migrate_first" ? "Request saved \u2014 Highbay will migrate existing behavior to the Golden Path first." : brief.delivery?.state === "queued" && !hasServiceCheck(adoption) ? "Request saved. Design waits for the checks on this commit." : "Request saved."
+), step !== "fix_tests") {
 host.onBriefAccepted(brief);
 return;
 }
@@ -124794,7 +124920,7 @@ let result = await host.request("send_brief_to_architect", { change_id: changeID
 state.waking = !1, result.ok ? host.announceStatus("The Architect was notified.") : state.wakeMessage = result.message, host.render(), host.refresh();
 }
 function renderComposer(disabled, savingForRepair = !1) {
-let saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), review = !state.draft.attempted && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, strategyRepository = firstRequestStrategyRepository(adoption), showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), stopped = stoppedCheckName(adoption), waitsFor = adoption?.next_action === "confirm_check_stopped" ? "Your request will wait for confirmation." : stopped !== void 0 ? "Your request will wait until you restart ".concat(stopped, ".") : void 0, saveOnly = adoption?.next_action === "fix_tests" || waitsFor !== void 0, selectedStrategy = strategyRepository === void 0 ? void 0 : resolveStrategySelection(state.draft.strategy), startNotice = state.draft.attempted || waitsFor !== void 0 ? void 0 : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" }), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, submitHint = waitsFor !== void 0 ? state.draft.attempted ? void 0 : blocked ? "You can send this draft once the project checks allow it." : unavailableChoice ?? waitsFor : blocked ? void 0 : unavailableChoice ?? (saveOnly ? savingForRepair ? "After you merge the fix, start your request here." : "After you commit a fix for the failing tests, start your saved request." : void 0);
+let saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), review = !state.draft.attempted && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, strategyRepository = firstRequestStrategyRepository(adoption), showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), stopped = stoppedCheckName(adoption), waitsFor = adoption?.next_action === "confirm_check_stopped" ? "Your request will wait for confirmation." : stopped !== void 0 ? "Your request will wait until you restart ".concat(stopped, ".") : adoption?.next_action === "wait_for_repository_check" && checkoutSetupStep(adoption) === "run_baseline" ? "Your request will wait while Highbay finishes the earlier repository check." : void 0, saveOnly = checkoutSetupStep(adoption) === "fix_tests" || waitsFor !== void 0, selectedStrategy = strategyRepository === void 0 ? void 0 : resolveStrategySelection(state.draft.strategy), startNotice = state.draft.attempted || waitsFor !== void 0 ? void 0 : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" }), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, submitHint = waitsFor !== void 0 ? state.draft.attempted ? void 0 : blocked ? "You can send this draft once the project checks allow it." : unavailableChoice ?? waitsFor : blocked ? void 0 : unavailableChoice ?? (saveOnly ? savingForRepair ? "After you merge the fix, start your request here." : "After you commit a fix for the failing tests, start your saved request." : void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
 BriefComposer,
 {
@@ -131594,7 +131720,7 @@ continue;
 }
 earlierFeedback.push(correction);
 }
-let offersRequest = (row) => !hasDesign && replacing === void 0 && !pendingByRow.has(row), requestLeads = direction === void 0 && !hasDesign, blockedByTests = !hasDesign && adoption?.next_action === "fix_tests", repositoryHeading = hasDesign ? void 0 : repositorySetupHeading(adoption), incompleteCheck = !hasDesign && adoption?.next_action === "run_baseline" ? currentBaselineRecovery(adoption) : void 0, activeRepair = !hasDesign && isActiveTestRepair(testRepair) ? testRepair : void 0, delivery = brief.delivery, heldByMigration = migration !== void 0 && migration.feature_change_id === brief.change_id, postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== void 0, landedMigrationReady = postMigrationReady && migration.migration_commit !== void 0, migrationRestart = heldByMigration && migration.state === "restart", migrationCheckoutChanged = heldByMigration && (migration.state === "checkout_changed" || migration.state === "original_folder_required"), heldImportReview = heldByMigration && importReview !== void 0, adoptionPending = adoption !== void 0 && !isUnblockedNewWorkspace(adoption) || isActiveTestRepair(testRepair), currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit, currentCommitShort = shortCommit(currentCommit), staleDelivery = !postMigrationReady && delivery !== void 0 && currentCommit !== void 0 && delivery.commit !== currentCommit, canStartSaved = brief.action === "start" && currentCommit !== void 0 && (onStartSaved !== void 0 || importReview !== void 0), check2 = hasServiceCheck(adoption, heldByMigration ? migration : void 0) ? adoption : void 0, dependencyFailure = dependencyCheckFailure(check2), noticeID = (0, import_react63.useId)(), migrationIntent = check2 === void 0 && (!postMigrationReady && heldByMigration || startSavedLabel === "Start migration"), stopHeld = !hasDesign && (adoption?.next_action === "restart_check" || adoption?.baseline?.state === "stopping" || adoption?.dependency_check?.state === "stopping"), notice = postMigrationReady || stopHeld ? void 0 : designStartNotice(adoption, {
+let offersRequest = (row) => !hasDesign && replacing === void 0 && !pendingByRow.has(row), requestLeads = direction === void 0 && !hasDesign, checkoutStep = checkoutSetupStep(adoption), blockedByTests = !hasDesign && checkoutStep === "fix_tests", repositoryHeading = hasDesign ? void 0 : repositorySetupHeading(adoption), incompleteCheck = !hasDesign && adoption?.next_action === "run_baseline" ? currentBaselineRecovery(adoption) : void 0, activeRepair = !hasDesign && isActiveTestRepair(testRepair) ? testRepair : void 0, delivery = brief.delivery, heldByMigration = migration !== void 0 && migration.feature_change_id === brief.change_id, postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== void 0, landedMigrationReady = postMigrationReady && migration.migration_commit !== void 0, migrationRestart = heldByMigration && migration.state === "restart", migrationCheckoutChanged = heldByMigration && (migration.state === "checkout_changed" || migration.state === "original_folder_required"), heldImportReview = heldByMigration && importReview !== void 0, adoptionPending = adoption !== void 0 && !isUnblockedNewWorkspace(adoption) || isActiveTestRepair(testRepair), currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit, currentCommitShort = shortCommit(currentCommit), staleDelivery = !postMigrationReady && delivery !== void 0 && currentCommit !== void 0 && delivery.commit !== currentCommit, canStartSaved = brief.action === "start" && currentCommit !== void 0 && (onStartSaved !== void 0 || importReview !== void 0), check2 = hasServiceCheck(adoption, heldByMigration ? migration : void 0) ? adoption : void 0, dependencyFailure = dependencyCheckFailure(check2), noticeID = (0, import_react63.useId)(), migrationIntent = check2 === void 0 && (!postMigrationReady && heldByMigration || startSavedLabel === "Start migration"), stopHeld = !hasDesign && (checkoutStep === "restart_check" || adoption?.baseline?.state === "stopping" || adoption?.dependency_check?.state === "stopping"), notice = postMigrationReady || stopHeld ? void 0 : designStartNotice(adoption, {
 migration: migrationIntent,
 commit: staleDelivery ? currentCommitShort : void 0
 }), waitingOnAdoption = (adoptionPending || heldByMigration) && (check2 !== void 0 || canStartSaved || heldByMigration || repositoryHeading !== void 0 || activeRepair !== void 0 || !hasArchitectProgress && (delivery === void 0 || delivery.state === "queued" || delivery.state === "retry" || staleDelivery)), architect = team?.roles.find((role) => role.role === "guide"), offline = team?.chorus_status === "unavailable", running = agentIsRunning(architect), sent = delivery?.state === "sent" && !staleDelivery, retryMigrationNotice = brief.action === "retry" && delivery?.strategy === "migrate_first", retryingDelivery = delivery?.state === "retry", retryCheckNotice = brief.action === "retry" && delivery !== void 0 && !retryMigrationNotice && !retryingDelivery, checkingRequest = !heldByMigration && adoption !== void 0 && delivery !== void 0 && delivery.commit === adoption.repository.commit && (adoption.next_action === "wait_for_baseline" || adoption.next_action === "checking_design_dependencies" || adoption.next_action === "checking_service_imports"), architectStopped = !hasArchitectProgress && !hasDesign && !waitingOnAdoption && !staleDelivery && architect?.availability === "stopped" && (architect.state === "ended" || architect.state === "error" || sent), architectNeedsStart = !retryCheckNotice && brief.architect_read_at !== void 0 && !hasDesign && !waitingOnAdoption && sent && architect !== void 0 && canStartRoleSession(architect), showManualRetry = brief.action === "retry" && (retryMigrationNotice || retryCheckNotice || retryingDelivery || !architectStopped && (waitingOnAdoption || !running)), showSend = showManualRetry || sending && !running && !architectStopped, sendLabel = retryMigrationNotice ? "Retry migration notice" : retryCheckNotice ? "Retry test result notice" : retryingDelivery ? "Retry request delivery" : "Send to Architect", underway = !hasDesign && waitingOnAdoption ? baselineRepairUnderway(testRepair, adoption) : void 0, settledRepair = !hasDesign && waitingOnAdoption ? settledRepairForRequest(testRepair, currentCommit, delivery?.commit) : void 0, confirmHeld = !hasDesign && adoption?.next_action === "confirm_check_stopped", setupHeading = confirmHeld ? repositoryHeading : waitsOnCheck ? "Your request is saved" : underway !== void 0 ? "Highbay is fixing the failing tests" : check2 !== void 0 ? adoptionReadinessBadge(check2).label : heldByMigration && (activeRepair === void 0 || migration.state !== "waiting_for_baseline") ? (migration.state === "waiting_for_baseline" ? incompleteCheck?.title : void 0) ?? migrationHeadingForBrief(migration, brief.action, blockedByTests) : activeRepair !== void 0 ? repairHeadingForBrief(activeRepair) : canStartSaved ? void 0 : repositoryHeading, repairResult = settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update merged" : "Fix merged" : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update discarded" : "Test repair discarded" : void 0, repairLeads = setupHeading === void 0 && requestLeads && !hasArchitectProgress && repairResult !== void 0, earlierStartingCheck = hasDesign ? void 0 : earlierStartingBaselineForRequest(testRepair, delivery?.commit, adoption?.baseline), previousBaseline = hasDesign ? void 0 : adoption?.previous_baseline, showEarlierBaseline = previousBaseline !== void 0 && previousBaseline.op_id !== earlierStartingCheck?.op_id && previousBaseline.op_id !== repairStartingBaseline(activeRepair)?.op_id, showRepairHistory = !repairLeads && settledRepair !== void 0, showEarlierRepair = showRepairHistory || earlierStartingCheck !== void 0, original = /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
@@ -137290,7 +137416,7 @@ onOpenTerminal,
 onNavigate,
 onRefresh
 }) {
-let activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, startingCheck = repairStartingBaseline(activeRepair), repairShowsCurrentOutput = startingCheck !== void 0 && startingCheck.op_id === workspaceAdoption?.baseline?.op_id, previous = workspaceAdoption?.previous_baseline, showEarlierOutput = !options?.inFeatureBrief && previous !== void 0 && previous.op_id !== startingCheck?.op_id, discardedNotice = discardedRepairNotice(testRepair), underway = baselineRepairUnderway(activeRepair, workspaceAdoption) !== void 0, migrationCheckAction = migration === void 0 ? void 0 : serviceCheckStep(workspaceAdoption, migration), unconfirmedCheck = workspaceAdoption?.unconfirmed_check, confirmation = unconfirmedCheck === void 0 ? void 0 : adoption.confirmationFor(unconfirmedCheck.op_id), showAdoptionPanel = unconfirmedCheck === void 0 && !underway && workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption) && !(migration !== void 0 && migrationCheckAction === void 0 && hasServiceCheck(workspaceAdoption)) && !(activeRepair !== void 0 && activeRepair.reason.type !== "failed_baseline" && workspaceAdoption.next_action === "prepare_dependency_update"), migrationCheck = migrationCheckAction !== void 0 ? workspaceAdoption : void 0, showMigrationPanel = migration !== void 0 && !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== void 0 || migrationOffersImportReview(migration) || migration.state === "ready" && migration.migration_commit === void 0)), checkNotice = options?.inFeatureBrief ? null : adoption.checkNotice();
+let activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, startingCheck = repairStartingBaseline(activeRepair), repairShowsCurrentOutput = startingCheck !== void 0 && startingCheck.op_id === workspaceAdoption?.baseline?.op_id, previous = workspaceAdoption?.previous_baseline, showEarlierOutput = !options?.inFeatureBrief && previous !== void 0 && previous.op_id !== startingCheck?.op_id, discardedNotice = discardedRepairNotice(testRepair), underway = baselineRepairUnderway(activeRepair, workspaceAdoption) !== void 0, migrationCheckAction = migration === void 0 ? void 0 : serviceCheckStep(workspaceAdoption, migration), unconfirmedCheck = workspaceAdoption?.unconfirmed_check, confirmation = unconfirmedCheck === void 0 ? void 0 : adoption.confirmationFor(unconfirmedCheck.op_id), showAdoptionPanel = unconfirmedCheck === void 0 && !underway && workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption) && !(migration !== void 0 && migrationCheckAction === void 0 && hasServiceCheck(workspaceAdoption)) && !(activeRepair !== void 0 && activeRepair.reason.type !== "failed_baseline" && checkoutSetupStep(workspaceAdoption) === "prepare_dependency_update"), migrationCheck = migrationCheckAction !== void 0 ? workspaceAdoption : void 0, showMigrationPanel = migration !== void 0 && !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== void 0 || migrationOffersImportReview(migration) || migration.state === "ready" && migration.migration_commit === void 0)), checkNotice = options?.inFeatureBrief ? null : adoption.checkNotice();
 if (checkNotice === null && unconfirmedCheck === void 0 && !showAdoptionPanel && activeRepair === void 0 && !showMigrationPanel && discardedNotice === void 0 && !showEarlierOutput) return null;
 let repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal), evidence = adoption.state.evidence, selectedFindingFile = evidence?.kind === "repository_file" ? evidence.read.selected : void 0, cleanupAttention = workerAttentionTerminal(roles, roleAttention, "legacy_cleanup", "Legacy cleanup", onOpenTerminal), serviceCheckCommit = workspaceAdoption?.repository.commit, serviceCheckBrief = workspaceAdoption !== void 0 && hasServiceCheck(workspaceAdoption) && serviceCheckCommit !== void 0 ? designing?.find((item) => item.state !== "proposal" && item.delivery?.commit === serviceCheckCommit && (migration === void 0 || item.change_id === migration.feature_change_id)) : void 0, onRetryServiceCheck = onStartSavedBrief !== void 0 && serviceCheckCommit !== void 0 && (serviceCheckBrief !== void 0 ? serviceCheckBrief.action === "start" : migration !== void 0) ? () => {
 let id = serviceCheckBrief?.change_id ?? migration?.feature_change_id;
@@ -137340,7 +137466,7 @@ disabled,
 pending: adoption.state.cleanup.pending,
 error: adoption.state.cleanup.error,
 confirmedKey: adoption.state.confirmedCleanupKey,
-failedBaselineCommit: workspaceAdoption?.next_action === "fix_tests" ? workspaceAdoption.baseline?.commit : void 0,
+failedBaselineCommit: checkoutSetupStep(workspaceAdoption) === "fix_tests" ? workspaceAdoption?.baseline?.commit : void 0,
 incompleteBaseline: workspaceAdoption?.next_action === "run_baseline" ? currentBaselineRecovery(workspaceAdoption) : void 0,
 serviceCheck: migrationCheck === void 0 || migrationCheckAction === void 0 ? void 0 : {
 ...adoptionReadinessBadge(migrationCheck),

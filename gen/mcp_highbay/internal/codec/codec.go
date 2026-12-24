@@ -791,8 +791,8 @@ func ValidateAddressBriefCorrectionResultBriefWorkspaceActionTransport(value *Ad
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "restart_check" || string(*value.Action) == "confirm_check_stopped" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "restart_check" || string(*value.Action) == "confirm_check_stopped" || string(*value.Action) == "wait_for_repository_check" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -1013,8 +1013,8 @@ type AddressBriefCorrectionResultWorkspaceNextActionTransport string
 
 // ValidateAddressBriefCorrectionResultWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
 func ValidateAddressBriefCorrectionResultWorkspaceNextActionTransport(value AddressBriefCorrectionResultWorkspaceNextActionTransport) (err error) {
-	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "restart_check" || string(value) == "confirm_check_stopped" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "restart_check" || string(value) == "confirm_check_stopped" || string(value) == "wait_for_repository_check" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 	}
 	return err
 }
@@ -4611,8 +4611,8 @@ func ValidateBeginChangeResultBriefWorkspaceActionTransport(value *BeginChangeRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "restart_check" || string(*value.Action) == "confirm_check_stopped" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "restart_check" || string(*value.Action) == "confirm_check_stopped" || string(*value.Action) == "wait_for_repository_check" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -4746,6 +4746,42 @@ func ValidateBeginChangeResultDependencyFloorBlockTransport(value *BeginChangeRe
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return err
+}
+
+// BeginChangeResultEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
+type BeginChangeResultEarlierRepositoryCheckTransport struct {
+	// The work Highbay must settle: dependencies for the design dependency check
+	// or baseline for baseline tests.
+	Check *string `json:"check"`
+	// Exact commit read by the earlier check.
+	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit"`
+	// Go module read by the earlier check.
+	ModulePath *string `json:"module_path"`
+}
+
+// ValidateBeginChangeResultEarlierRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultEarlierRepositoryCheckTransport(value *BeginChangeResultEarlierRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
+	if value.Check != nil {
+		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return err
 }
@@ -4886,6 +4922,19 @@ func ValidateBeginChangeResultPendingBriefCorrectionTransport(value *BeginChange
 	return err
 }
 
+// BeginChangeResultReadingSavedRepositoryCheckTransport stores JSON fields until they have been validated.
+type BeginChangeResultReadingSavedRepositoryCheckTransport struct {
+}
+
+// ValidateBeginChangeResultReadingSavedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultReadingSavedRepositoryCheckTransport(value *BeginChangeResultReadingSavedRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // BeginChangeResultReadyToDraftTransport stores JSON fields until they have been validated.
 type BeginChangeResultReadyToDraftTransport struct {
 }
@@ -4909,6 +4958,58 @@ func ValidateBeginChangeResultRemovedBriefOutcomeTransport(value *BeginChangeRes
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// BeginChangeResultRepositoryCheckWaitTransport stores JSON fields until they have been validated.
+type BeginChangeResultRepositoryCheckWaitTransport struct {
+	// What Highbay must settle before the current checkout can start another check
+	// or a new repair.
+	Reason *BeginChangeResultRepositoryCheckWaitReasonTransport `json:"reason"`
+	// The selected checkout's step whose operation must wait. A stopped check or
+	// failed baseline still owns its existing evidence.
+	BlockedStep *string `json:"blocked_step"`
+	// Whether the owner can save a request for the checked-out commit while it
+	// waits.
+	AcceptsRequests *bool `json:"accepts_requests"`
+}
+
+// ValidateBeginChangeResultRepositoryCheckWaitTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRepositoryCheckWaitTransport(value *BeginChangeResultRepositoryCheckWaitTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.BlockedStep == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("blocked_step", "body"))
+	}
+	if value.AcceptsRequests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepts_requests", "body"))
+	}
+	if value.Reason != nil {
+
+		if err2 := value.Reason.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Reason.Kind()) {
+			case "earlier_check":
+				actual, _ := value.Reason.AsEarlierCheck()
+				if actual != nil {
+					if err2 := ValidateBeginChangeResultEarlierRepositoryCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if value.BlockedStep != nil {
+		if !(*value.BlockedStep == "run_baseline" || *value.BlockedStep == "restart_check" || *value.BlockedStep == "fix_tests" || *value.BlockedStep == "prepare_dependency_update") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.blocked_step", *value.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update"}))
+		}
+	}
 	return err
 }
 
@@ -5460,9 +5561,10 @@ type BeginChangeResultWorkspaceAdoptionTransport struct {
 	// Earlier failed baseline on the same commit when the owner starts a fresh
 	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *BeginChangeResultBaselineCheckTransport `json:"previous_baseline,omitempty"`
-	// The design dependency check of the inspected commit. Present exactly when
-	// the next action is checking_design_dependencies or
-	// retry_design_dependencies, or restart_check for a stopped dependency check.
+	// The design dependency check of the inspected commit. Present when its action
+	// is checking_design_dependencies or retry_design_dependencies, or when a
+	// stopped dependency check needs restart_check, including while its restart
+	// must wait.
 	DependencyCheck *BeginChangeResultDependencyCheckTransport `json:"dependency_check,omitempty"`
 	// Why the service check stopped. Present when the next action is
 	// retry_service_imports.
@@ -5475,8 +5577,11 @@ type BeginChangeResultWorkspaceAdoptionTransport struct {
 	// earlier commit. Present exactly when the next action is
 	// confirm_check_stopped, whatever commit is checked out.
 	UnconfirmedCheck *BeginChangeResultUnconfirmedCheckTransport `json:"unconfirmed_check,omitempty"`
+	// Why Highbay is waiting before it can start a check or repair for this
+	// checkout. Present exactly when the next action is wait_for_repository_check.
+	RepositoryCheckWait *BeginChangeResultRepositoryCheckWaitTransport `json:"repository_check_wait,omitempty"`
 	// The one next step for this workspace, derived by the server from the
-	// inspection and baseline.
+	// inspection and repository checks.
 	NextAction *BeginChangeResultWorkspaceNextActionTransport `json:"next_action"`
 }
 
@@ -5526,9 +5631,14 @@ func ValidateBeginChangeResultWorkspaceAdoptionTransport(value *BeginChangeResul
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.RepositoryCheckWait != nil {
+		if err2 := ValidateBeginChangeResultRepositoryCheckWaitTransport(value.RepositoryCheckWait); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if value.NextAction != nil {
-		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "check_design_dependencies" || string(*value.NextAction) == "checking_design_dependencies" || string(*value.NextAction) == "retry_design_dependencies" || string(*value.NextAction) == "restart_check" || string(*value.NextAction) == "confirm_check_stopped" || string(*value.NextAction) == "prepare_service_imports" || string(*value.NextAction) == "checking_service_imports" || string(*value.NextAction) == "retry_service_imports" || string(*value.NextAction) == "review_service_imports" || string(*value.NextAction) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "check_design_dependencies" || string(*value.NextAction) == "checking_design_dependencies" || string(*value.NextAction) == "retry_design_dependencies" || string(*value.NextAction) == "restart_check" || string(*value.NextAction) == "confirm_check_stopped" || string(*value.NextAction) == "wait_for_repository_check" || string(*value.NextAction) == "prepare_service_imports" || string(*value.NextAction) == "checking_service_imports" || string(*value.NextAction) == "retry_service_imports" || string(*value.NextAction) == "review_service_imports" || string(*value.NextAction) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -5539,8 +5649,8 @@ type BeginChangeResultWorkspaceNextActionTransport string
 
 // ValidateBeginChangeResultWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginChangeResultWorkspaceNextActionTransport(value BeginChangeResultWorkspaceNextActionTransport) (err error) {
-	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "restart_check" || string(value) == "confirm_check_stopped" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "restart_check" || string(value) == "confirm_check_stopped" || string(value) == "wait_for_repository_check" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 	}
 	return err
 }
@@ -5978,8 +6088,8 @@ func ValidateBeginMigrationChangeResultBriefWorkspaceActionTransport(value *Begi
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "restart_check" || string(*value.Action) == "confirm_check_stopped" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "restart_check" || string(*value.Action) == "confirm_check_stopped" || string(*value.Action) == "wait_for_repository_check" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -6113,6 +6223,42 @@ func ValidateBeginMigrationChangeResultDependencyFloorBlockTransport(value *Begi
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return err
+}
+
+// BeginMigrationChangeResultEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultEarlierRepositoryCheckTransport struct {
+	// The work Highbay must settle: dependencies for the design dependency check
+	// or baseline for baseline tests.
+	Check *string `json:"check"`
+	// Exact commit read by the earlier check.
+	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit"`
+	// Go module read by the earlier check.
+	ModulePath *string `json:"module_path"`
+}
+
+// ValidateBeginMigrationChangeResultEarlierRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultEarlierRepositoryCheckTransport(value *BeginMigrationChangeResultEarlierRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
+	if value.Check != nil {
+		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return err
 }
@@ -6253,6 +6399,19 @@ func ValidateBeginMigrationChangeResultPendingBriefCorrectionTransport(value *Be
 	return err
 }
 
+// BeginMigrationChangeResultReadingSavedRepositoryCheckTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultReadingSavedRepositoryCheckTransport struct {
+}
+
+// ValidateBeginMigrationChangeResultReadingSavedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultReadingSavedRepositoryCheckTransport(value *BeginMigrationChangeResultReadingSavedRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // BeginMigrationChangeResultReadyToDraftTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultReadyToDraftTransport struct {
 }
@@ -6276,6 +6435,58 @@ func ValidateBeginMigrationChangeResultRemovedBriefOutcomeTransport(value *Begin
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// BeginMigrationChangeResultRepositoryCheckWaitTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRepositoryCheckWaitTransport struct {
+	// What Highbay must settle before the current checkout can start another check
+	// or a new repair.
+	Reason *BeginMigrationChangeResultRepositoryCheckWaitReasonTransport `json:"reason"`
+	// The selected checkout's step whose operation must wait. A stopped check or
+	// failed baseline still owns its existing evidence.
+	BlockedStep *string `json:"blocked_step"`
+	// Whether the owner can save a request for the checked-out commit while it
+	// waits.
+	AcceptsRequests *bool `json:"accepts_requests"`
+}
+
+// ValidateBeginMigrationChangeResultRepositoryCheckWaitTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRepositoryCheckWaitTransport(value *BeginMigrationChangeResultRepositoryCheckWaitTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.BlockedStep == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("blocked_step", "body"))
+	}
+	if value.AcceptsRequests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepts_requests", "body"))
+	}
+	if value.Reason != nil {
+
+		if err2 := value.Reason.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Reason.Kind()) {
+			case "earlier_check":
+				actual, _ := value.Reason.AsEarlierCheck()
+				if actual != nil {
+					if err2 := ValidateBeginMigrationChangeResultEarlierRepositoryCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if value.BlockedStep != nil {
+		if !(*value.BlockedStep == "run_baseline" || *value.BlockedStep == "restart_check" || *value.BlockedStep == "fix_tests" || *value.BlockedStep == "prepare_dependency_update") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.blocked_step", *value.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update"}))
+		}
+	}
 	return err
 }
 
@@ -6827,9 +7038,10 @@ type BeginMigrationChangeResultWorkspaceAdoptionTransport struct {
 	// Earlier failed baseline on the same commit when the owner starts a fresh
 	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *BeginMigrationChangeResultBaselineCheckTransport `json:"previous_baseline,omitempty"`
-	// The design dependency check of the inspected commit. Present exactly when
-	// the next action is checking_design_dependencies or
-	// retry_design_dependencies, or restart_check for a stopped dependency check.
+	// The design dependency check of the inspected commit. Present when its action
+	// is checking_design_dependencies or retry_design_dependencies, or when a
+	// stopped dependency check needs restart_check, including while its restart
+	// must wait.
 	DependencyCheck *BeginMigrationChangeResultDependencyCheckTransport `json:"dependency_check,omitempty"`
 	// Why the service check stopped. Present when the next action is
 	// retry_service_imports.
@@ -6842,8 +7054,11 @@ type BeginMigrationChangeResultWorkspaceAdoptionTransport struct {
 	// earlier commit. Present exactly when the next action is
 	// confirm_check_stopped, whatever commit is checked out.
 	UnconfirmedCheck *BeginMigrationChangeResultUnconfirmedCheckTransport `json:"unconfirmed_check,omitempty"`
+	// Why Highbay is waiting before it can start a check or repair for this
+	// checkout. Present exactly when the next action is wait_for_repository_check.
+	RepositoryCheckWait *BeginMigrationChangeResultRepositoryCheckWaitTransport `json:"repository_check_wait,omitempty"`
 	// The one next step for this workspace, derived by the server from the
-	// inspection and baseline.
+	// inspection and repository checks.
 	NextAction *BeginMigrationChangeResultWorkspaceNextActionTransport `json:"next_action"`
 }
 
@@ -6893,9 +7108,14 @@ func ValidateBeginMigrationChangeResultWorkspaceAdoptionTransport(value *BeginMi
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.RepositoryCheckWait != nil {
+		if err2 := ValidateBeginMigrationChangeResultRepositoryCheckWaitTransport(value.RepositoryCheckWait); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if value.NextAction != nil {
-		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "check_design_dependencies" || string(*value.NextAction) == "checking_design_dependencies" || string(*value.NextAction) == "retry_design_dependencies" || string(*value.NextAction) == "restart_check" || string(*value.NextAction) == "confirm_check_stopped" || string(*value.NextAction) == "prepare_service_imports" || string(*value.NextAction) == "checking_service_imports" || string(*value.NextAction) == "retry_service_imports" || string(*value.NextAction) == "review_service_imports" || string(*value.NextAction) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "check_design_dependencies" || string(*value.NextAction) == "checking_design_dependencies" || string(*value.NextAction) == "retry_design_dependencies" || string(*value.NextAction) == "restart_check" || string(*value.NextAction) == "confirm_check_stopped" || string(*value.NextAction) == "wait_for_repository_check" || string(*value.NextAction) == "prepare_service_imports" || string(*value.NextAction) == "checking_service_imports" || string(*value.NextAction) == "retry_service_imports" || string(*value.NextAction) == "review_service_imports" || string(*value.NextAction) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -6906,8 +7126,8 @@ type BeginMigrationChangeResultWorkspaceNextActionTransport string
 
 // ValidateBeginMigrationChangeResultWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginMigrationChangeResultWorkspaceNextActionTransport(value BeginMigrationChangeResultWorkspaceNextActionTransport) (err error) {
-	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "restart_check" || string(value) == "confirm_check_stopped" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "restart_check" || string(value) == "confirm_check_stopped" || string(value) == "wait_for_repository_check" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 	}
 	return err
 }
@@ -14082,8 +14302,8 @@ func ValidateGetBriefResultBriefWorkspaceActionTransport(value *GetBriefResultBr
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "restart_check" || string(*value.Action) == "confirm_check_stopped" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "restart_check" || string(*value.Action) == "confirm_check_stopped" || string(*value.Action) == "wait_for_repository_check" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -14217,6 +14437,42 @@ func ValidateGetBriefResultDependencyFloorBlockTransport(value *GetBriefResultDe
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return err
+}
+
+// GetBriefResultEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
+type GetBriefResultEarlierRepositoryCheckTransport struct {
+	// The work Highbay must settle: dependencies for the design dependency check
+	// or baseline for baseline tests.
+	Check *string `json:"check"`
+	// Exact commit read by the earlier check.
+	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
+	// Go module read by the earlier check.
+	ModulePath *string `json:"module_path"`
+}
+
+// ValidateGetBriefResultEarlierRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultEarlierRepositoryCheckTransport(value *GetBriefResultEarlierRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
+	if value.Check != nil {
+		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return err
 }
@@ -14395,6 +14651,19 @@ func ValidateGetBriefResultPendingBriefCorrectionTransport(value *GetBriefResult
 	return err
 }
 
+// GetBriefResultReadingSavedRepositoryCheckTransport stores JSON fields until they have been validated.
+type GetBriefResultReadingSavedRepositoryCheckTransport struct {
+}
+
+// ValidateGetBriefResultReadingSavedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultReadingSavedRepositoryCheckTransport(value *GetBriefResultReadingSavedRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // GetBriefResultReadyToDraftTransport stores JSON fields until they have been validated.
 type GetBriefResultReadyToDraftTransport struct {
 }
@@ -14418,6 +14687,58 @@ func ValidateGetBriefResultRemovedBriefOutcomeTransport(value *GetBriefResultRem
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// GetBriefResultRepositoryCheckWaitTransport stores JSON fields until they have been validated.
+type GetBriefResultRepositoryCheckWaitTransport struct {
+	// What Highbay must settle before the current checkout can start another check
+	// or a new repair.
+	Reason *GetBriefResultRepositoryCheckWaitReasonTransport `json:"reason"`
+	// The selected checkout's step whose operation must wait. A stopped check or
+	// failed baseline still owns its existing evidence.
+	BlockedStep *string `json:"blocked_step"`
+	// Whether the owner can save a request for the checked-out commit while it
+	// waits.
+	AcceptsRequests *bool `json:"accepts_requests"`
+}
+
+// ValidateGetBriefResultRepositoryCheckWaitTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRepositoryCheckWaitTransport(value *GetBriefResultRepositoryCheckWaitTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.BlockedStep == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("blocked_step", "body"))
+	}
+	if value.AcceptsRequests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepts_requests", "body"))
+	}
+	if value.Reason != nil {
+
+		if err2 := value.Reason.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Reason.Kind()) {
+			case "earlier_check":
+				actual, _ := value.Reason.AsEarlierCheck()
+				if actual != nil {
+					if err2 := ValidateGetBriefResultEarlierRepositoryCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if value.BlockedStep != nil {
+		if !(*value.BlockedStep == "run_baseline" || *value.BlockedStep == "restart_check" || *value.BlockedStep == "fix_tests" || *value.BlockedStep == "prepare_dependency_update") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.blocked_step", *value.BlockedStep, []any{"run_baseline", "restart_check", "fix_tests", "prepare_dependency_update"}))
+		}
+	}
 	return err
 }
 
@@ -15188,9 +15509,10 @@ type GetBriefResultWorkspaceAdoptionTransport struct {
 	// Earlier failed baseline on the same commit when the owner starts a fresh
 	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *GetBriefResultBaselineCheckTransport `json:"previous_baseline,omitempty"`
-	// The design dependency check of the inspected commit. Present exactly when
-	// the next action is checking_design_dependencies or
-	// retry_design_dependencies, or restart_check for a stopped dependency check.
+	// The design dependency check of the inspected commit. Present when its action
+	// is checking_design_dependencies or retry_design_dependencies, or when a
+	// stopped dependency check needs restart_check, including while its restart
+	// must wait.
 	DependencyCheck *GetBriefResultDependencyCheckTransport `json:"dependency_check,omitempty"`
 	// Why the service check stopped. Present when the next action is
 	// retry_service_imports.
@@ -15203,8 +15525,11 @@ type GetBriefResultWorkspaceAdoptionTransport struct {
 	// earlier commit. Present exactly when the next action is
 	// confirm_check_stopped, whatever commit is checked out.
 	UnconfirmedCheck *GetBriefResultUnconfirmedCheckTransport `json:"unconfirmed_check,omitempty"`
+	// Why Highbay is waiting before it can start a check or repair for this
+	// checkout. Present exactly when the next action is wait_for_repository_check.
+	RepositoryCheckWait *GetBriefResultRepositoryCheckWaitTransport `json:"repository_check_wait,omitempty"`
 	// The one next step for this workspace, derived by the server from the
-	// inspection and baseline.
+	// inspection and repository checks.
 	NextAction *GetBriefResultWorkspaceNextActionTransport `json:"next_action"`
 }
 
@@ -15254,9 +15579,14 @@ func ValidateGetBriefResultWorkspaceAdoptionTransport(value *GetBriefResultWorks
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.RepositoryCheckWait != nil {
+		if err2 := ValidateGetBriefResultRepositoryCheckWaitTransport(value.RepositoryCheckWait); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if value.NextAction != nil {
-		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "check_design_dependencies" || string(*value.NextAction) == "checking_design_dependencies" || string(*value.NextAction) == "retry_design_dependencies" || string(*value.NextAction) == "restart_check" || string(*value.NextAction) == "confirm_check_stopped" || string(*value.NextAction) == "prepare_service_imports" || string(*value.NextAction) == "checking_service_imports" || string(*value.NextAction) == "retry_service_imports" || string(*value.NextAction) == "review_service_imports" || string(*value.NextAction) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "check_design_dependencies" || string(*value.NextAction) == "checking_design_dependencies" || string(*value.NextAction) == "retry_design_dependencies" || string(*value.NextAction) == "restart_check" || string(*value.NextAction) == "confirm_check_stopped" || string(*value.NextAction) == "wait_for_repository_check" || string(*value.NextAction) == "prepare_service_imports" || string(*value.NextAction) == "checking_service_imports" || string(*value.NextAction) == "retry_service_imports" || string(*value.NextAction) == "review_service_imports" || string(*value.NextAction) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -15267,8 +15597,8 @@ type GetBriefResultWorkspaceNextActionTransport string
 
 // ValidateGetBriefResultWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBriefResultWorkspaceNextActionTransport(value GetBriefResultWorkspaceNextActionTransport) (err error) {
-	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "restart_check" || string(value) == "confirm_check_stopped" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "restart_check" || string(value) == "confirm_check_stopped" || string(value) == "wait_for_repository_check" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 	}
 	return err
 }
@@ -32390,8 +32720,8 @@ func ValidateRecordBriefOutcomesResultBriefWorkspaceActionTransport(value *Recor
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "restart_check" || string(*value.Action) == "confirm_check_stopped" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "restart_check" || string(*value.Action) == "confirm_check_stopped" || string(*value.Action) == "wait_for_repository_check" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -32612,8 +32942,8 @@ type RecordBriefOutcomesResultWorkspaceNextActionTransport string
 
 // ValidateRecordBriefOutcomesResultWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
 func ValidateRecordBriefOutcomesResultWorkspaceNextActionTransport(value RecordBriefOutcomesResultWorkspaceNextActionTransport) (err error) {
-	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "restart_check" || string(value) == "confirm_check_stopped" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "restart_check" || string(value) == "confirm_check_stopped" || string(value) == "wait_for_repository_check" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "restart_check", "confirm_check_stopped", "wait_for_repository_check", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 	}
 	return err
 }
@@ -46252,6 +46582,104 @@ func (u BeginChangeResultBriefNextActionTransport) MarshalJSON() ([]byte, error)
 	}{Type: string(u.kind), Value: value})
 }
 
+// BeginChangeResultRepositoryCheckWaitReasonTransport stores exactly one selected Goa OneOf branch.
+type BeginChangeResultRepositoryCheckWaitReasonTransport struct {
+	kind              BeginChangeResultRepositoryCheckWaitReasonTransportKind
+	EarlierCheck      *BeginChangeResultEarlierRepositoryCheckTransport
+	ReadingSavedCheck *BeginChangeResultReadingSavedRepositoryCheckTransport
+}
+
+// BeginChangeResultRepositoryCheckWaitReasonTransportKind identifies the selected branch of BeginChangeResultRepositoryCheckWaitReasonTransport.
+type BeginChangeResultRepositoryCheckWaitReasonTransportKind string
+
+const (
+	BeginChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck      BeginChangeResultRepositoryCheckWaitReasonTransportKind = "earlier_check"
+	BeginChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck BeginChangeResultRepositoryCheckWaitReasonTransportKind = "reading_saved_check"
+)
+
+// Kind returns the selected branch.
+func (u BeginChangeResultRepositoryCheckWaitReasonTransport) Kind() BeginChangeResultRepositoryCheckWaitReasonTransportKind {
+	return u.kind
+}
+
+// NewBeginChangeResultRepositoryCheckWaitReasonTransportEarlierCheck creates BeginChangeResultRepositoryCheckWaitReasonTransport with its earlier_check branch selected.
+func NewBeginChangeResultRepositoryCheckWaitReasonTransportEarlierCheck(value *BeginChangeResultEarlierRepositoryCheckTransport) BeginChangeResultRepositoryCheckWaitReasonTransport {
+	return BeginChangeResultRepositoryCheckWaitReasonTransport{kind: BeginChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck, EarlierCheck: value}
+}
+
+// AsEarlierCheck returns the earlier_check branch when it is selected.
+func (u BeginChangeResultRepositoryCheckWaitReasonTransport) AsEarlierCheck() (_ *BeginChangeResultEarlierRepositoryCheckTransport, ok bool) {
+	if u.kind != BeginChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck {
+		return
+	}
+	return u.EarlierCheck, true
+}
+
+// SetEarlierCheck selects the earlier_check branch.
+func (u *BeginChangeResultRepositoryCheckWaitReasonTransport) SetEarlierCheck(value *BeginChangeResultEarlierRepositoryCheckTransport) {
+	u.kind = BeginChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck
+	u.EarlierCheck = value
+}
+
+// NewBeginChangeResultRepositoryCheckWaitReasonTransportReadingSavedCheck creates BeginChangeResultRepositoryCheckWaitReasonTransport with its reading_saved_check branch selected.
+func NewBeginChangeResultRepositoryCheckWaitReasonTransportReadingSavedCheck(value *BeginChangeResultReadingSavedRepositoryCheckTransport) BeginChangeResultRepositoryCheckWaitReasonTransport {
+	return BeginChangeResultRepositoryCheckWaitReasonTransport{kind: BeginChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck, ReadingSavedCheck: value}
+}
+
+// AsReadingSavedCheck returns the reading_saved_check branch when it is selected.
+func (u BeginChangeResultRepositoryCheckWaitReasonTransport) AsReadingSavedCheck() (_ *BeginChangeResultReadingSavedRepositoryCheckTransport, ok bool) {
+	if u.kind != BeginChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck {
+		return
+	}
+	return u.ReadingSavedCheck, true
+}
+
+// SetReadingSavedCheck selects the reading_saved_check branch.
+func (u *BeginChangeResultRepositoryCheckWaitReasonTransport) SetReadingSavedCheck(value *BeginChangeResultReadingSavedRepositoryCheckTransport) {
+	u.kind = BeginChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck
+	u.ReadingSavedCheck = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u BeginChangeResultRepositoryCheckWaitReasonTransport) Validate() error {
+	switch u.kind {
+	case BeginChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck:
+		if u.EarlierCheck == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultRepositoryCheckWaitReasonTransport")
+		}
+		return nil
+	case BeginChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck:
+		if u.ReadingSavedCheck == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultRepositoryCheckWaitReasonTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "BeginChangeResultRepositoryCheckWaitReasonTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck), string(BeginChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u BeginChangeResultRepositoryCheckWaitReasonTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case BeginChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck:
+		value = u.EarlierCheck
+	case BeginChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck:
+		value = u.ReadingSavedCheck
+	default:
+		return nil, fmt.Errorf("unexpected BeginChangeResultRepositoryCheckWaitReasonTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // BeginChangeResultRepositoryFindingFilesTransport stores exactly one selected Goa OneOf branch.
 type BeginChangeResultRepositoryFindingFilesTransport struct {
 	kind   BeginChangeResultRepositoryFindingFilesTransportKind
@@ -47099,6 +47527,104 @@ func (u BeginMigrationChangeResultBriefNextActionTransport) MarshalJSON() ([]byt
 		value = u.ClarifyCorrection
 	default:
 		return nil, fmt.Errorf("unexpected BeginMigrationChangeResultBriefNextActionTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// BeginMigrationChangeResultRepositoryCheckWaitReasonTransport stores exactly one selected Goa OneOf branch.
+type BeginMigrationChangeResultRepositoryCheckWaitReasonTransport struct {
+	kind              BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKind
+	EarlierCheck      *BeginMigrationChangeResultEarlierRepositoryCheckTransport
+	ReadingSavedCheck *BeginMigrationChangeResultReadingSavedRepositoryCheckTransport
+}
+
+// BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKind identifies the selected branch of BeginMigrationChangeResultRepositoryCheckWaitReasonTransport.
+type BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKind string
+
+const (
+	BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck      BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKind = "earlier_check"
+	BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKind = "reading_saved_check"
+)
+
+// Kind returns the selected branch.
+func (u BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) Kind() BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKind {
+	return u.kind
+}
+
+// NewBeginMigrationChangeResultRepositoryCheckWaitReasonTransportEarlierCheck creates BeginMigrationChangeResultRepositoryCheckWaitReasonTransport with its earlier_check branch selected.
+func NewBeginMigrationChangeResultRepositoryCheckWaitReasonTransportEarlierCheck(value *BeginMigrationChangeResultEarlierRepositoryCheckTransport) BeginMigrationChangeResultRepositoryCheckWaitReasonTransport {
+	return BeginMigrationChangeResultRepositoryCheckWaitReasonTransport{kind: BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck, EarlierCheck: value}
+}
+
+// AsEarlierCheck returns the earlier_check branch when it is selected.
+func (u BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) AsEarlierCheck() (_ *BeginMigrationChangeResultEarlierRepositoryCheckTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck {
+		return
+	}
+	return u.EarlierCheck, true
+}
+
+// SetEarlierCheck selects the earlier_check branch.
+func (u *BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) SetEarlierCheck(value *BeginMigrationChangeResultEarlierRepositoryCheckTransport) {
+	u.kind = BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck
+	u.EarlierCheck = value
+}
+
+// NewBeginMigrationChangeResultRepositoryCheckWaitReasonTransportReadingSavedCheck creates BeginMigrationChangeResultRepositoryCheckWaitReasonTransport with its reading_saved_check branch selected.
+func NewBeginMigrationChangeResultRepositoryCheckWaitReasonTransportReadingSavedCheck(value *BeginMigrationChangeResultReadingSavedRepositoryCheckTransport) BeginMigrationChangeResultRepositoryCheckWaitReasonTransport {
+	return BeginMigrationChangeResultRepositoryCheckWaitReasonTransport{kind: BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck, ReadingSavedCheck: value}
+}
+
+// AsReadingSavedCheck returns the reading_saved_check branch when it is selected.
+func (u BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) AsReadingSavedCheck() (_ *BeginMigrationChangeResultReadingSavedRepositoryCheckTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck {
+		return
+	}
+	return u.ReadingSavedCheck, true
+}
+
+// SetReadingSavedCheck selects the reading_saved_check branch.
+func (u *BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) SetReadingSavedCheck(value *BeginMigrationChangeResultReadingSavedRepositoryCheckTransport) {
+	u.kind = BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck
+	u.ReadingSavedCheck = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) Validate() error {
+	switch u.kind {
+	case BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck:
+		if u.EarlierCheck == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultRepositoryCheckWaitReasonTransport")
+		}
+		return nil
+	case BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck:
+		if u.ReadingSavedCheck == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultRepositoryCheckWaitReasonTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "BeginMigrationChangeResultRepositoryCheckWaitReasonTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck), string(BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck:
+		value = u.EarlierCheck
+	case BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck:
+		value = u.ReadingSavedCheck
+	default:
+		return nil, fmt.Errorf("unexpected BeginMigrationChangeResultRepositoryCheckWaitReasonTransport branch %q", u.kind)
 	}
 	return json.Marshal(struct {
 		Type  string `json:"type"`
@@ -51057,6 +51583,104 @@ func (u GetBriefResultBriefNextActionTransport) MarshalJSON() ([]byte, error) {
 		value = u.ClarifyCorrection
 	default:
 		return nil, fmt.Errorf("unexpected GetBriefResultBriefNextActionTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// GetBriefResultRepositoryCheckWaitReasonTransport stores exactly one selected Goa OneOf branch.
+type GetBriefResultRepositoryCheckWaitReasonTransport struct {
+	kind              GetBriefResultRepositoryCheckWaitReasonTransportKind
+	EarlierCheck      *GetBriefResultEarlierRepositoryCheckTransport
+	ReadingSavedCheck *GetBriefResultReadingSavedRepositoryCheckTransport
+}
+
+// GetBriefResultRepositoryCheckWaitReasonTransportKind identifies the selected branch of GetBriefResultRepositoryCheckWaitReasonTransport.
+type GetBriefResultRepositoryCheckWaitReasonTransportKind string
+
+const (
+	GetBriefResultRepositoryCheckWaitReasonTransportKindEarlierCheck      GetBriefResultRepositoryCheckWaitReasonTransportKind = "earlier_check"
+	GetBriefResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck GetBriefResultRepositoryCheckWaitReasonTransportKind = "reading_saved_check"
+)
+
+// Kind returns the selected branch.
+func (u GetBriefResultRepositoryCheckWaitReasonTransport) Kind() GetBriefResultRepositoryCheckWaitReasonTransportKind {
+	return u.kind
+}
+
+// NewGetBriefResultRepositoryCheckWaitReasonTransportEarlierCheck creates GetBriefResultRepositoryCheckWaitReasonTransport with its earlier_check branch selected.
+func NewGetBriefResultRepositoryCheckWaitReasonTransportEarlierCheck(value *GetBriefResultEarlierRepositoryCheckTransport) GetBriefResultRepositoryCheckWaitReasonTransport {
+	return GetBriefResultRepositoryCheckWaitReasonTransport{kind: GetBriefResultRepositoryCheckWaitReasonTransportKindEarlierCheck, EarlierCheck: value}
+}
+
+// AsEarlierCheck returns the earlier_check branch when it is selected.
+func (u GetBriefResultRepositoryCheckWaitReasonTransport) AsEarlierCheck() (_ *GetBriefResultEarlierRepositoryCheckTransport, ok bool) {
+	if u.kind != GetBriefResultRepositoryCheckWaitReasonTransportKindEarlierCheck {
+		return
+	}
+	return u.EarlierCheck, true
+}
+
+// SetEarlierCheck selects the earlier_check branch.
+func (u *GetBriefResultRepositoryCheckWaitReasonTransport) SetEarlierCheck(value *GetBriefResultEarlierRepositoryCheckTransport) {
+	u.kind = GetBriefResultRepositoryCheckWaitReasonTransportKindEarlierCheck
+	u.EarlierCheck = value
+}
+
+// NewGetBriefResultRepositoryCheckWaitReasonTransportReadingSavedCheck creates GetBriefResultRepositoryCheckWaitReasonTransport with its reading_saved_check branch selected.
+func NewGetBriefResultRepositoryCheckWaitReasonTransportReadingSavedCheck(value *GetBriefResultReadingSavedRepositoryCheckTransport) GetBriefResultRepositoryCheckWaitReasonTransport {
+	return GetBriefResultRepositoryCheckWaitReasonTransport{kind: GetBriefResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck, ReadingSavedCheck: value}
+}
+
+// AsReadingSavedCheck returns the reading_saved_check branch when it is selected.
+func (u GetBriefResultRepositoryCheckWaitReasonTransport) AsReadingSavedCheck() (_ *GetBriefResultReadingSavedRepositoryCheckTransport, ok bool) {
+	if u.kind != GetBriefResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck {
+		return
+	}
+	return u.ReadingSavedCheck, true
+}
+
+// SetReadingSavedCheck selects the reading_saved_check branch.
+func (u *GetBriefResultRepositoryCheckWaitReasonTransport) SetReadingSavedCheck(value *GetBriefResultReadingSavedRepositoryCheckTransport) {
+	u.kind = GetBriefResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck
+	u.ReadingSavedCheck = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetBriefResultRepositoryCheckWaitReasonTransport) Validate() error {
+	switch u.kind {
+	case GetBriefResultRepositoryCheckWaitReasonTransportKindEarlierCheck:
+		if u.EarlierCheck == nil {
+			return goa.MissingFieldError("value", "GetBriefResultRepositoryCheckWaitReasonTransport")
+		}
+		return nil
+	case GetBriefResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck:
+		if u.ReadingSavedCheck == nil {
+			return goa.MissingFieldError("value", "GetBriefResultRepositoryCheckWaitReasonTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "GetBriefResultRepositoryCheckWaitReasonTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(GetBriefResultRepositoryCheckWaitReasonTransportKindEarlierCheck), string(GetBriefResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetBriefResultRepositoryCheckWaitReasonTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetBriefResultRepositoryCheckWaitReasonTransportKindEarlierCheck:
+		value = u.EarlierCheck
+	case GetBriefResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck:
+		value = u.ReadingSavedCheck
+	default:
+		return nil, fmt.Errorf("unexpected GetBriefResultRepositoryCheckWaitReasonTransport branch %q", u.kind)
 	}
 	return json.Marshal(struct {
 		Type  string `json:"type"`
@@ -80062,6 +80686,39 @@ func encodeEarlierPreservedReviewToReviseChangeResultEarlierPreservedReviewTrans
 	return res
 }
 
+func encodeEarlierRepositoryCheckToBeginChangeResultEarlierRepositoryCheckTransport(v *highbay.EarlierRepositoryCheck) *BeginChangeResultEarlierRepositoryCheckTransport {
+	res := &BeginChangeResultEarlierRepositoryCheckTransport{
+		Check:      &v.Check,
+		ModulePath: &v.ModulePath,
+	}
+	commit := BeginChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeEarlierRepositoryCheckToBeginMigrationChangeResultEarlierRepositoryCheckTransport(v *highbay.EarlierRepositoryCheck) *BeginMigrationChangeResultEarlierRepositoryCheckTransport {
+	res := &BeginMigrationChangeResultEarlierRepositoryCheckTransport{
+		Check:      &v.Check,
+		ModulePath: &v.ModulePath,
+	}
+	commit := BeginMigrationChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeEarlierRepositoryCheckToGetBriefResultEarlierRepositoryCheckTransport(v *highbay.EarlierRepositoryCheck) *GetBriefResultEarlierRepositoryCheckTransport {
+	res := &GetBriefResultEarlierRepositoryCheckTransport{
+		Check:      &v.Check,
+		ModulePath: &v.ModulePath,
+	}
+	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
 func encodeEarlyAgreementReviewToApproveMergeResultEarlyAgreementReviewTransport(v *highbay.EarlyAgreementReview) *ApproveMergeResultEarlyAgreementReviewTransport {
 	res := &ApproveMergeResultEarlyAgreementReviewTransport{
 		ProposalRevision: &v.ProposalRevision,
@@ -83343,6 +84000,24 @@ func encodeQuestionCarryToReviseChangeResultQuestionCarryTransport2(v *highbay.Q
 	return res
 }
 
+func encodeReadingSavedRepositoryCheckToBeginChangeResultReadingSavedRepositoryCheckTransport(v *highbay.ReadingSavedRepositoryCheck) *BeginChangeResultReadingSavedRepositoryCheckTransport {
+	res := &BeginChangeResultReadingSavedRepositoryCheckTransport{}
+
+	return res
+}
+
+func encodeReadingSavedRepositoryCheckToBeginMigrationChangeResultReadingSavedRepositoryCheckTransport(v *highbay.ReadingSavedRepositoryCheck) *BeginMigrationChangeResultReadingSavedRepositoryCheckTransport {
+	res := &BeginMigrationChangeResultReadingSavedRepositoryCheckTransport{}
+
+	return res
+}
+
+func encodeReadingSavedRepositoryCheckToGetBriefResultReadingSavedRepositoryCheckTransport(v *highbay.ReadingSavedRepositoryCheck) *GetBriefResultReadingSavedRepositoryCheckTransport {
+	res := &GetBriefResultReadingSavedRepositoryCheckTransport{}
+
+	return res
+}
+
 func encodeReadyToDraftToAddressBriefCorrectionResultReadyToDraftTransport(v *highbay.ReadyToDraft) *AddressBriefCorrectionResultReadyToDraftTransport {
 	res := &AddressBriefCorrectionResultReadyToDraftTransport{}
 
@@ -84739,6 +85414,99 @@ func encodeRepairCheckToGetLegacyCleanupAssignmentResultRepairCheckTransport(v *
 	for i, val := range v.BuildFailedPackages {
 		res.BuildFailedPackages[i] = val
 	}
+
+	return res
+}
+
+func encodeRepositoryCheckWaitToBeginChangeResultRepositoryCheckWaitTransport(v *highbay.RepositoryCheckWait) *BeginChangeResultRepositoryCheckWaitTransport {
+	res := &BeginChangeResultRepositoryCheckWaitTransport{
+		BlockedStep:     &v.BlockedStep,
+		AcceptsRequests: &v.AcceptsRequests,
+	}
+	var reasonValue BeginChangeResultRepositoryCheckWaitReasonTransport
+	switch string(v.Reason.Kind()) {
+	case "earlier_check":
+		actual, _ := v.Reason.AsEarlierCheck()
+		var obj *BeginChangeResultEarlierRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeEarlierRepositoryCheckToBeginChangeResultEarlierRepositoryCheckTransport(actual)
+		}
+		u := reasonValue
+		u.SetEarlierCheck((*BeginChangeResultEarlierRepositoryCheckTransport)(obj))
+		reasonValue = u
+	case "reading_saved_check":
+		actual, _ := v.Reason.AsReadingSavedCheck()
+		var obj *BeginChangeResultReadingSavedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeReadingSavedRepositoryCheckToBeginChangeResultReadingSavedRepositoryCheckTransport(actual)
+		}
+		u := reasonValue
+		u.SetReadingSavedCheck((*BeginChangeResultReadingSavedRepositoryCheckTransport)(obj))
+		reasonValue = u
+	}
+	res.Reason = &reasonValue
+
+	return res
+}
+
+func encodeRepositoryCheckWaitToBeginMigrationChangeResultRepositoryCheckWaitTransport(v *highbay.RepositoryCheckWait) *BeginMigrationChangeResultRepositoryCheckWaitTransport {
+	res := &BeginMigrationChangeResultRepositoryCheckWaitTransport{
+		BlockedStep:     &v.BlockedStep,
+		AcceptsRequests: &v.AcceptsRequests,
+	}
+	var reasonValue BeginMigrationChangeResultRepositoryCheckWaitReasonTransport
+	switch string(v.Reason.Kind()) {
+	case "earlier_check":
+		actual, _ := v.Reason.AsEarlierCheck()
+		var obj *BeginMigrationChangeResultEarlierRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeEarlierRepositoryCheckToBeginMigrationChangeResultEarlierRepositoryCheckTransport(actual)
+		}
+		u := reasonValue
+		u.SetEarlierCheck((*BeginMigrationChangeResultEarlierRepositoryCheckTransport)(obj))
+		reasonValue = u
+	case "reading_saved_check":
+		actual, _ := v.Reason.AsReadingSavedCheck()
+		var obj *BeginMigrationChangeResultReadingSavedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeReadingSavedRepositoryCheckToBeginMigrationChangeResultReadingSavedRepositoryCheckTransport(actual)
+		}
+		u := reasonValue
+		u.SetReadingSavedCheck((*BeginMigrationChangeResultReadingSavedRepositoryCheckTransport)(obj))
+		reasonValue = u
+	}
+	res.Reason = &reasonValue
+
+	return res
+}
+
+func encodeRepositoryCheckWaitToGetBriefResultRepositoryCheckWaitTransport(v *highbay.RepositoryCheckWait) *GetBriefResultRepositoryCheckWaitTransport {
+	res := &GetBriefResultRepositoryCheckWaitTransport{
+		BlockedStep:     &v.BlockedStep,
+		AcceptsRequests: &v.AcceptsRequests,
+	}
+	var reasonValue GetBriefResultRepositoryCheckWaitReasonTransport
+	switch string(v.Reason.Kind()) {
+	case "earlier_check":
+		actual, _ := v.Reason.AsEarlierCheck()
+		var obj *GetBriefResultEarlierRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeEarlierRepositoryCheckToGetBriefResultEarlierRepositoryCheckTransport(actual)
+		}
+		u := reasonValue
+		u.SetEarlierCheck((*GetBriefResultEarlierRepositoryCheckTransport)(obj))
+		reasonValue = u
+	case "reading_saved_check":
+		actual, _ := v.Reason.AsReadingSavedCheck()
+		var obj *GetBriefResultReadingSavedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeReadingSavedRepositoryCheckToGetBriefResultReadingSavedRepositoryCheckTransport(actual)
+		}
+		u := reasonValue
+		u.SetReadingSavedCheck((*GetBriefResultReadingSavedRepositoryCheckTransport)(obj))
+		reasonValue = u
+	}
+	res.Reason = &reasonValue
 
 	return res
 }
@@ -92924,6 +93692,9 @@ func encodeWorkspaceAdoptionToBeginChangeResultWorkspaceAdoptionTransport(v *hig
 	if v.UnconfirmedCheck != nil {
 		res.UnconfirmedCheck = encodeUnconfirmedCheckToBeginChangeResultUnconfirmedCheckTransport(v.UnconfirmedCheck)
 	}
+	if v.RepositoryCheckWait != nil {
+		res.RepositoryCheckWait = encodeRepositoryCheckWaitToBeginChangeResultRepositoryCheckWaitTransport(v.RepositoryCheckWait)
+	}
 
 	return res
 }
@@ -92951,6 +93722,9 @@ func encodeWorkspaceAdoptionToBeginMigrationChangeResultWorkspaceAdoptionTranspo
 	if v.UnconfirmedCheck != nil {
 		res.UnconfirmedCheck = encodeUnconfirmedCheckToBeginMigrationChangeResultUnconfirmedCheckTransport(v.UnconfirmedCheck)
 	}
+	if v.RepositoryCheckWait != nil {
+		res.RepositoryCheckWait = encodeRepositoryCheckWaitToBeginMigrationChangeResultRepositoryCheckWaitTransport(v.RepositoryCheckWait)
+	}
 
 	return res
 }
@@ -92977,6 +93751,9 @@ func encodeWorkspaceAdoptionToGetBriefResultWorkspaceAdoptionTransport(v *highba
 	}
 	if v.UnconfirmedCheck != nil {
 		res.UnconfirmedCheck = encodeUnconfirmedCheckToGetBriefResultUnconfirmedCheckTransport(v.UnconfirmedCheck)
+	}
+	if v.RepositoryCheckWait != nil {
+		res.RepositoryCheckWait = encodeRepositoryCheckWaitToGetBriefResultRepositoryCheckWaitTransport(v.RepositoryCheckWait)
 	}
 
 	return res

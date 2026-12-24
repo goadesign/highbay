@@ -104,7 +104,9 @@ observed repository class, module path, commit, and any readiness findings:
   [Commands required by Go tests](REFERENCE.md#test-commands)
 - **Start designing** saves your request, files, and selected commit first.
   You can reopen the request while Highbay checks the commit's Goa
-  dependencies and runs or joins its baseline tests. While a check runs,
+  dependencies and runs or joins its baseline tests. If you switch commits
+  while an earlier check holds up the new commit's checks or a new repair,
+  Discover names that check while Highbay settles it. While a check runs,
   Discover offers **Stop dependency check** or **Stop tests** beside it. A
   stopped check holds the requests saved on that commit, through server
   restarts and checkouts of other commits, until you select **Restart

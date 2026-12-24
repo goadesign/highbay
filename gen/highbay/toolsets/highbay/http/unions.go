@@ -7927,6 +7927,164 @@ func (u *ReportedDesignUpdateObstacle) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// RepositoryCheckWaitReason holds exactly one of its branch values.
+type RepositoryCheckWaitReason struct {
+	kind              RepositoryCheckWaitReasonKind
+	earlierCheck      *EarlierRepositoryCheckTransport
+	readingSavedCheck *ReadingSavedRepositoryCheckTransport
+}
+
+// RepositoryCheckWaitReasonKind records which RepositoryCheckWaitReason branch is selected.
+type RepositoryCheckWaitReasonKind string
+
+const (
+	// RepositoryCheckWaitReasonKindEarlierCheck identifies the earlier_check branch.
+	RepositoryCheckWaitReasonKindEarlierCheck RepositoryCheckWaitReasonKind = "earlier_check"
+	// RepositoryCheckWaitReasonKindReadingSavedCheck identifies the reading_saved_check branch.
+	RepositoryCheckWaitReasonKindReadingSavedCheck RepositoryCheckWaitReasonKind = "reading_saved_check"
+)
+
+// Kind returns the selected branch.
+func (u RepositoryCheckWaitReason) Kind() RepositoryCheckWaitReasonKind {
+	return u.kind
+}
+
+// NewRepositoryCheckWaitReasonEarlierCheck constructs RepositoryCheckWaitReason with the earlier_check branch set.
+func NewRepositoryCheckWaitReasonEarlierCheck(v *EarlierRepositoryCheckTransport) RepositoryCheckWaitReason {
+	return RepositoryCheckWaitReason{
+		kind:         RepositoryCheckWaitReasonKindEarlierCheck,
+		earlierCheck: v,
+	}
+}
+
+// AsEarlierCheck returns the value when the earlier_check branch is selected.
+func (u RepositoryCheckWaitReason) AsEarlierCheck() (_ *EarlierRepositoryCheckTransport, ok bool) {
+	if u.kind != RepositoryCheckWaitReasonKindEarlierCheck {
+		return
+	}
+	return u.earlierCheck, true
+}
+
+// SetEarlierCheck selects the earlier_check branch and stores v.
+func (u *RepositoryCheckWaitReason) SetEarlierCheck(v *EarlierRepositoryCheckTransport) {
+	*u = RepositoryCheckWaitReason{
+		kind:         RepositoryCheckWaitReasonKindEarlierCheck,
+		earlierCheck: v,
+	}
+}
+
+// NewRepositoryCheckWaitReasonReadingSavedCheck constructs RepositoryCheckWaitReason with the reading_saved_check branch set.
+func NewRepositoryCheckWaitReasonReadingSavedCheck(v *ReadingSavedRepositoryCheckTransport) RepositoryCheckWaitReason {
+	return RepositoryCheckWaitReason{
+		kind:              RepositoryCheckWaitReasonKindReadingSavedCheck,
+		readingSavedCheck: v,
+	}
+}
+
+// AsReadingSavedCheck returns the value when the reading_saved_check branch is selected.
+func (u RepositoryCheckWaitReason) AsReadingSavedCheck() (_ *ReadingSavedRepositoryCheckTransport, ok bool) {
+	if u.kind != RepositoryCheckWaitReasonKindReadingSavedCheck {
+		return
+	}
+	return u.readingSavedCheck, true
+}
+
+// SetReadingSavedCheck selects the reading_saved_check branch and stores v.
+func (u *RepositoryCheckWaitReason) SetReadingSavedCheck(v *ReadingSavedRepositoryCheckTransport) {
+	*u = RepositoryCheckWaitReason{
+		kind:              RepositoryCheckWaitReasonKindReadingSavedCheck,
+		readingSavedCheck: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepositoryCheckWaitReason) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepositoryCheckWaitReason) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepositoryCheckWaitReasonKindEarlierCheck),
+			string(RepositoryCheckWaitReasonKindReadingSavedCheck),
+		})
+	case RepositoryCheckWaitReasonKindEarlierCheck:
+		if u.earlierCheck == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckWaitReason")
+		}
+		return u.earlierCheck, nil
+	case RepositoryCheckWaitReasonKindReadingSavedCheck:
+		if u.readingSavedCheck == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckWaitReason")
+		}
+		return u.readingSavedCheck, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepositoryCheckWaitReasonKindEarlierCheck),
+			string(RepositoryCheckWaitReasonKindReadingSavedCheck),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepositoryCheckWaitReason) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepositoryCheckWaitReason) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepositoryCheckWaitReason")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepositoryCheckWaitReasonKindEarlierCheck):
+		var v *EarlierRepositoryCheckTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetEarlierCheck(v)
+	case string(RepositoryCheckWaitReasonKindReadingSavedCheck):
+		var v *ReadingSavedRepositoryCheckTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReadingSavedCheck(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepositoryCheckWaitReason")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepositoryCheckWaitReasonKindEarlierCheck),
+			string(RepositoryCheckWaitReasonKindReadingSavedCheck),
+		})
+	}
+	return nil
+}
+
 // RepositoryFindingFiles holds exactly one of its branch values.
 type RepositoryFindingFiles struct {
 	kind   RepositoryFindingFilesKind

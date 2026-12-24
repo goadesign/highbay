@@ -7,7 +7,7 @@ import {
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
 import {
-  adoptionReadinessBadge, currentBaselineRecovery, dependencyCheckFailure, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
+  adoptionReadinessBadge, checkoutSetupStep, currentBaselineRecovery, dependencyCheckFailure, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
   needsServiceChoice, repositorySetupHeading, shortCommit, type OpenCheckOutput,
 } from "../../domain/adoption";
 import { migrationHeadingForBrief } from "../../domain/migration";
@@ -157,7 +157,8 @@ export function BriefView({
   // only where the row's own saved request is not already shown.
   const offersRequest = (row: number) => !hasDesign && replacing === undefined && !pendingByRow.has(row);
   const requestLeads = direction === undefined && !hasDesign;
-  const blockedByTests = !hasDesign && adoption?.next_action === "fix_tests";
+  const checkoutStep = checkoutSetupStep(adoption);
+  const blockedByTests = !hasDesign && checkoutStep === "fix_tests";
   const repositoryHeading = hasDesign ? undefined : repositorySetupHeading(adoption);
   const incompleteCheck = !hasDesign && adoption?.next_action === "run_baseline" ? currentBaselineRecovery(adoption) : undefined;
   const activeRepair = !hasDesign && isActiveTestRepair(testRepair) ? testRepair : undefined;
@@ -183,7 +184,7 @@ export function BriefView({
   // The owner's stop holds the request until its restart, which the check's
   // panel names once, with its commit. The request says only that it is saved
   // and leaves out the start notice, which would repeat the panel.
-  const stopHeld = !hasDesign && (adoption?.next_action === "restart_check" || adoption?.baseline?.state === "stopping" ||
+  const stopHeld = !hasDesign && (checkoutStep === "restart_check" || adoption?.baseline?.state === "stopping" ||
     adoption?.dependency_check?.state === "stopping");
   const notice = postMigrationReady || stopHeld
     ? undefined

@@ -21020,6 +21020,9 @@ func marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(v *highbay.W
 	if v.UnconfirmedCheck != nil {
 		res.UnconfirmedCheck = marshalHighbayUnconfirmedCheckToUnconfirmedCheckResponseBody(v.UnconfirmedCheck)
 	}
+	if v.RepositoryCheckWait != nil {
+		res.RepositoryCheckWait = marshalHighbayRepositoryCheckWaitToRepositoryCheckWaitResponseBody(v.RepositoryCheckWait)
+	}
 
 	return res
 }
@@ -21318,6 +21321,62 @@ func marshalHighbayUnconfirmedCheckToUnconfirmedCheckResponseBody(v *highbay.Unc
 		StartedAt:       v.StartedAt,
 		AcceptsRequests: v.AcceptsRequests,
 	}
+
+	return res
+}
+
+// marshalHighbayRepositoryCheckWaitToRepositoryCheckWaitResponseBody builds a
+// value of type *RepositoryCheckWaitResponseBody from a value of type
+// *highbay.RepositoryCheckWait.
+func marshalHighbayRepositoryCheckWaitToRepositoryCheckWaitResponseBody(v *highbay.RepositoryCheckWait) *RepositoryCheckWaitResponseBody {
+	res := &RepositoryCheckWaitResponseBody{
+		BlockedStep:     v.BlockedStep,
+		AcceptsRequests: v.AcceptsRequests,
+	}
+	if v.Reason.Kind() != "" {
+		switch string(v.Reason.Kind()) {
+		case "earlier_check":
+			actual, _ := v.Reason.AsEarlierCheck()
+			var obj *EarlierRepositoryCheckResponseBody
+			if actual != nil {
+				obj = marshalHighbayEarlierRepositoryCheckToEarlierRepositoryCheckResponseBody(actual)
+			}
+			u := res.Reason
+			u.SetEarlierCheck((*EarlierRepositoryCheckResponseBody)(obj))
+			res.Reason = u
+		case "reading_saved_check":
+			actual, _ := v.Reason.AsReadingSavedCheck()
+			var obj *ReadingSavedRepositoryCheckResponseBody
+			if actual != nil {
+				obj = marshalHighbayReadingSavedRepositoryCheckToReadingSavedRepositoryCheckResponseBody(actual)
+			}
+			u := res.Reason
+			u.SetReadingSavedCheck((*ReadingSavedRepositoryCheckResponseBody)(obj))
+			res.Reason = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayEarlierRepositoryCheckToEarlierRepositoryCheckResponseBody
+// builds a value of type *EarlierRepositoryCheckResponseBody from a value of
+// type *highbay.EarlierRepositoryCheck.
+func marshalHighbayEarlierRepositoryCheckToEarlierRepositoryCheckResponseBody(v *highbay.EarlierRepositoryCheck) *EarlierRepositoryCheckResponseBody {
+	res := &EarlierRepositoryCheckResponseBody{
+		Check:      v.Check,
+		Commit:     string(v.Commit),
+		ModulePath: v.ModulePath,
+	}
+
+	return res
+}
+
+// marshalHighbayReadingSavedRepositoryCheckToReadingSavedRepositoryCheckResponseBody
+// builds a value of type *ReadingSavedRepositoryCheckResponseBody from a value
+// of type *highbay.ReadingSavedRepositoryCheck.
+func marshalHighbayReadingSavedRepositoryCheckToReadingSavedRepositoryCheckResponseBody(v *highbay.ReadingSavedRepositoryCheck) *ReadingSavedRepositoryCheckResponseBody {
+	res := &ReadingSavedRepositoryCheckResponseBody{}
 
 	return res
 }

@@ -352,24 +352,75 @@ func checkSlotTarget(saved savedAdoption, op string) (adoptionTarget, bool) {
 		return adoptionTarget{}, false
 	case saved.Dependencies != nil && saved.Dependencies.OpID == op && saved.Dependencies.State == "cleanup_failed":
 		return adoptionTarget{}, false
-	case saved.Dependencies != nil && saved.Dependencies.OpID == op:
-		return saved.Dependencies.Target, true
-	case saved.Baseline != nil && saved.Baseline.OpID == op && !unconfirmedBaseline(saved):
-		return saved.BaselineTarget, true
+	case unconfirmedBaseline(saved) && saved.Baseline.OpID == op:
+		return adoptionTarget{}, false
 	}
-	return adoptionTarget{}, false
+	target, check := savedCheckAtSlot(saved, op)
+	return target, check != ""
+}
+
+// savedCheckAtSlot identifies the saved check that owns the slot, including
+// a check that has stopped running but still needs to settle.
+func savedCheckAtSlot(saved savedAdoption, op string) (adoptionTarget, string) {
+	switch {
+	case saved.Dependencies != nil && saved.Dependencies.OpID == op:
+		return saved.Dependencies.Target, stoppedDependencies
+	case saved.Baseline != nil && saved.Baseline.OpID == op:
+		return saved.BaselineTarget, stoppedBaseline
+	}
+	return adoptionTarget{}, ""
 }
 
 // adoptionForDesign projects the current commit's saved dependency and import
-// checks without running Go, then presents a saved check that waits for the
-// owner's confirmation; see presentUnconfirmedCheck. Baseline tests use
-// workspaceAdoption with the same presentation.
+// checks without running Go, then presents the repository check that can
+// hold up the checkout. Baseline tests use workspaceAdoption with the same
+// presentation.
 func (c *ControlPlane) adoptionForDesign(
 	insp repoclass.Inspection, target adoptionTarget, saved savedAdoption, active string,
 ) *genhighbay.WorkspaceAdoption {
 	state := c.designReadiness(insp, target, saved, active)
-	c.presentUnconfirmedCheck(state, saved)
+	c.presentRepositoryCheck(state, target, saved, active)
 	return state
+}
+
+// presentRepositoryCheck puts the active check ahead of steps that would start
+// a check or repair and need the same slot. It uses the operation and saved
+// checks from the same card-lock reading.
+func (c *ControlPlane) presentRepositoryCheck(
+	state *genhighbay.WorkspaceAdoption, target adoptionTarget, saved savedAdoption, active string,
+) {
+	c.presentUnconfirmedCheck(state, saved)
+	if active == "" {
+		return
+	}
+	switch state.NextAction {
+	case "run_baseline":
+		// Completing the static scan of a recorded pass starts no check.
+		if saved.needsImportScan() && c.sameAdoptionTarget(saved.BaselineTarget, target) {
+			return
+		}
+	case "restart_check", "fix_tests", "prepare_dependency_update":
+		// Restart, rerun and new repair each take the slot.
+	default:
+		return
+	}
+
+	var reason genhighbay.RepositoryCheckWaitReason
+	if active == savedCheckUnread {
+		reason = genhighbay.NewRepositoryCheckWaitReasonReadingSavedCheck(&genhighbay.ReadingSavedRepositoryCheck{})
+	} else {
+		checked, kind := savedCheckAtSlot(saved, active)
+		if kind == "" || c.sameAdoptionTarget(checked, target) {
+			return
+		}
+		reason = genhighbay.NewRepositoryCheckWaitReasonEarlierCheck(&genhighbay.EarlierRepositoryCheck{
+			Check: kind, Commit: checked.Commit, ModulePath: checked.Module,
+		})
+	}
+	state.RepositoryCheckWait = &genhighbay.RepositoryCheckWait{
+		Reason: reason, BlockedStep: string(state.NextAction), AcceptsRequests: c.adoptionAllowsBriefStart(state),
+	}
+	state.NextAction = "wait_for_repository_check"
 }
 
 // presentUnconfirmedCheck makes the owner's confirmation the next step on
@@ -660,6 +711,15 @@ func adoptionReady(state *genhighbay.WorkspaceAdoption) bool {
 	return state == nil || state.NextAction == "write_request" || state.NextAction == "send_request"
 }
 
+// checkoutSetupStep keeps setup outcomes such as a failure or stop available
+// to request admission while the active operation prevents the next check.
+func checkoutSetupStep(state *genhighbay.WorkspaceAdoption) genhighbay.WorkspaceNextAction {
+	if state.RepositoryCheckWait != nil {
+		return genhighbay.WorkspaceNextAction(state.RepositoryCheckWait.BlockedStep)
+	}
+	return state.NextAction
+}
+
 // briefSetupAction derives the one repository-setup step for a single brief
 // from the workspace adoption and the brief's saved scope (nil before any
 // scope is saved, as in begin_change). A known baseline failure takes precedence
@@ -681,7 +741,7 @@ func briefSetupAction(
 				&genhighbay.BriefWorkspaceAction{Action: adoption.NextAction}),
 		}
 	}
-	if adoption.NextAction != "fix_tests" && scope != nil && current != nil &&
+	if checkoutSetupStep(adoption) != "fix_tests" && scope != nil && current != nil &&
 		scope.Commit != "" && scope.Commit != *current {
 		return &genhighbay.BriefNextActionOutcome{
 			Actor: "person",
@@ -700,6 +760,11 @@ func briefSetupAction(
 		}
 	}
 	switch adoption.NextAction {
+	case "wait_for_repository_check":
+		return &genhighbay.BriefNextActionOutcome{
+			Actor: "highbay", Action: genhighbay.NewBriefNextActionWorkspace(
+				&genhighbay.BriefWorkspaceAction{Action: adoption.NextAction}),
+		}
 	case "write_request":
 		return &genhighbay.BriefNextActionOutcome{
 			Actor:  "architect",

@@ -296,6 +296,26 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEqual(t, running.Version, advanced.Version)
 	assert.Equal(t, beforeWait, inspections.Load(), "a Git commit wakes the browser without parsing")
+	waiting, err := client.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, waiting.Adoption.Repository.Commit)
+	current := *waiting.Adoption.Repository.Commit
+	assert.NotEqual(t, base, current)
+	assert.EqualValues(t, "wait_for_repository_check", waiting.Adoption.NextAction)
+	assert.Nil(t, waiting.Adoption.UnconfirmedCheck)
+	require.NotNil(t, waiting.Adoption.RepositoryCheckWait)
+	earlier, found := waiting.Adoption.RepositoryCheckWait.Reason.AsEarlierCheck()
+	require.True(t, found)
+	assert.Equal(t, &genhighbay.EarlierRepositoryCheck{
+		Check: "baseline", Commit: base, ModulePath: started.ModulePath,
+	}, earlier)
+	assert.False(t, waiting.Adoption.RepositoryCheckWait.AcceptsRequests)
+	setup := briefSetupAction(waiting.Adoption, nil)
+	require.NotNil(t, setup)
+	assert.Equal(t, "highbay", setup.Actor)
+	_, err = client.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: current})
+	assertRefusalSays(t, err, "conflict", "wait for the repository check shown in Discover")
+	beforeWait = inspections.Load()
 	releaseOnce()
 	cp.work.wait(checkWork)
 
@@ -311,7 +331,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	assert.Nil(t, after.Adoption.ServiceImports, "the previous commit cannot grant permission")
 	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), after.Adoption.NextAction, "the previous commit's pass does not count")
 	require.ErrorContains(t, cp.SendBriefToArchitect(user, input), "finish repository setup")
-	current := *after.Adoption.Repository.Commit
+	assert.Equal(t, current, *after.Adoption.Repository.Commit)
 	architect, err := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: brief.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), architect.Adoption.NextAction)

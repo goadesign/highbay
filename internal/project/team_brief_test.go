@@ -291,7 +291,8 @@ func TestReplaceArchitectRecoversUnopenedBrief(t *testing.T) {
 }
 
 // TestReplaceArchitectRecoversOtherSavedTasks follows a Design update and a
-// migration through a terminal stop before the Architect opens the task.
+// migration through a terminal stop before the Architect opens the task. The
+// replacement carries the task only during its first turn; a later wake posts.
 func TestReplaceArchitectRecoversOtherSavedTasks(t *testing.T) {
 	for _, test := range []struct {
 		name string
@@ -343,6 +344,19 @@ func TestReplaceArchitectRecoversOtherSavedTasks(t *testing.T) {
 			assert.Equal(t, fakes.core.runs[0].Labels[labelLaunchTask], fakes.core.runs[1].Labels[labelLaunchTask])
 			require.NoError(t, test.wake(ctx, server, test.task))
 			assert.Empty(t, fakes.chorus.posted(), "the replacement already carries that exact task")
+
+			// A wake after the replacement's first turn, such as the owner's
+			// retry or a Design update reminder, is a new notice.
+			terminal, exists = fakes.core.record("t2")
+			require.True(t, exists)
+			terminal.Turn, terminal.Status, terminal.Reported = 1, &hc.Status{State: "done"}, true
+			fakes.core.add(terminal)
+			observeCore(t, server, fakes)
+			require.NoError(t, test.wake(ctx, server, test.task))
+			posts := fakes.chorus.posted()
+			require.Len(t, posts, 1)
+			assert.Contains(t, posts[0].Text, test.want)
+			assert.Len(t, fakes.core.runs, 2, "the notice reaches the running replacement")
 		})
 	}
 }

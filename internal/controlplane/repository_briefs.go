@@ -255,7 +255,7 @@ func (c *ControlPlane) setSavedRepositoryScope(
 			return briefRecord{}, false, err
 		}
 		if c.briefNextAction(brief, adoption, nil) != "start" {
-			if adoption.NextAction == "fix_tests" {
+			if checkoutSetupStep(adoption) == "fix_tests" {
 				return briefRecord{}, false, genhighbay.MakeUnprocessable(errors.New("fix the baseline tests before starting this saved request"))
 			}
 			return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this brief already started with a different repository scope"))
@@ -393,7 +393,7 @@ func (c *ControlPlane) admitRepositoryBrief(
 	if err := c.admitRepositoryStrategy(ctx, insp, target, adoption, delivery, importCheck, requiresFreshReview); err != nil {
 		return nil, err
 	}
-	c.presentUnconfirmedCheck(adoption, saved)
+	c.presentRepositoryCheck(adoption, target, saved, c.activeAdoptionBaseline)
 	if !c.adoptionAllowsBriefStart(adoption) {
 		return nil, adoptionNotReady()
 	}
@@ -408,8 +408,8 @@ func (c *ControlPlane) admitRepositoryBrief(
 
 // adoptionAllowsBriefStart reports whether repository observations permit
 // accepting a new request now. A failed baseline still permits saving its
-// words and scope, and a check waiting for the owner's confirmation permits it
-// where the checkout's own step does. Starting an existing request also
+// words and scope, and waiting for another check permits it where the
+// checkout's own step does. Starting an existing request also
 // requires briefNextAction.
 func (c *ControlPlane) adoptionAllowsBriefStart(adoption *genhighbay.WorkspaceAdoption) bool {
 	switch adoption.NextAction {
@@ -417,6 +417,8 @@ func (c *ControlPlane) adoptionAllowsBriefStart(adoption *genhighbay.WorkspaceAd
 		return adoption.Baseline == nil || adoption.Baseline.State != "running"
 	case "confirm_check_stopped":
 		return adoption.UnconfirmedCheck.AcceptsRequests
+	case "wait_for_repository_check":
+		return adoption.RepositoryCheckWait.AcceptsRequests
 	case "wait_for_baseline", "send_request", "fix_tests", "review_service_imports", "restart_check",
 		"check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies",
 		"prepare_service_imports", "checking_service_imports", "retry_service_imports":
@@ -444,7 +446,7 @@ func (c *ControlPlane) briefNextAction(
 	if migration != nil && migration.State == migrationOriginalFolderRequired {
 		return "none"
 	}
-	if adoption != nil && (adoption.NextAction == "confirm_check_stopped" || adoption.NextAction == "restart_check") {
+	if adoption != nil && (adoption.NextAction == "confirm_check_stopped" || checkoutSetupStep(adoption) == "restart_check") {
 		// Discover's confirmation or restart is the one action until the
 		// owner takes it.
 		return "none"
@@ -482,7 +484,7 @@ func (c *ControlPlane) briefNextAction(
 		}
 		return "none"
 	}
-	if adoption.NextAction == "fix_tests" || !c.adoptionAllowsBriefStart(adoption) {
+	if checkoutSetupStep(adoption) == "fix_tests" || !c.adoptionAllowsBriefStart(adoption) {
 		return "none"
 	}
 	if delivery == nil || (adoption.NextAction == "review_service_imports" && delivery.State != "sending") {

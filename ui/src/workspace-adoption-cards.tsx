@@ -8,7 +8,7 @@ import { RepositoryMigrationPanel } from "./features/project/migration-panel";
 import { UnconfirmedCheckNotice } from "./features/project/unconfirmed-check";
 import { RepairCheckCard, TestRepairPanel, type RepairAttentionTerminal } from "./features/project/test-repair-panel";
 import {
-  adoptionReadinessBadge, currentBaselineRecovery, currentServiceImports, dependencyCheckFailure, designStartNotice, hasServiceCheck,
+  adoptionReadinessBadge, checkoutSetupStep, currentBaselineRecovery, currentServiceImports, dependencyCheckFailure, designStartNotice, hasServiceCheck,
   isUnblockedNewWorkspace, needsAdoptionStrategy, needsServiceChoice, requestWaitsOnCheck,
   resolveServiceSelection, resolveStrategySelection, serviceCheckStep, shortCommit, stoppableCheck,
   type AdoptionService, type AdoptionStrategy, type OpenRequestCheck,
@@ -155,7 +155,7 @@ export function WorkspaceAdoptionCards({
     !isUnblockedNewWorkspace(workspaceAdoption) &&
     !(migration !== undefined && migrationCheckAction === undefined && hasServiceCheck(workspaceAdoption)) &&
     !(activeRepair !== undefined && activeRepair.reason.type !== "failed_baseline" &&
-      workspaceAdoption.next_action === "prepare_dependency_update");
+      checkoutSetupStep(workspaceAdoption) === "prepare_dependency_update");
   const migrationCheck = migrationCheckAction !== undefined ? workspaceAdoption : undefined;
   const showMigrationPanel = migration !== undefined &&
     !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== undefined ||
@@ -239,7 +239,7 @@ export function WorkspaceAdoptionCards({
           pending={adoption.state.cleanup.pending}
           error={adoption.state.cleanup.error}
           confirmedKey={adoption.state.confirmedCleanupKey}
-          failedBaselineCommit={workspaceAdoption?.next_action === "fix_tests" ? workspaceAdoption.baseline?.commit : undefined}
+          failedBaselineCommit={checkoutSetupStep(workspaceAdoption) === "fix_tests" ? workspaceAdoption?.baseline?.commit : undefined}
           incompleteBaseline={workspaceAdoption?.next_action === "run_baseline" ? currentBaselineRecovery(workspaceAdoption) : undefined}
           serviceCheck={migrationCheck === undefined || migrationCheckAction === undefined
             ? undefined

@@ -132,11 +132,12 @@ export function repositoryBlockers(adoption: WorkspaceAdoption | undefined): Rep
 }
 
 // adoptionBlocksStart reports whether repository blockers prevent starting design.
-// While an earlier check waits for the owner's confirmation, the server says
-// whether this checkout's setup accepts a new request to wait for it.
+// While another check holds up the baseline, the server says whether this
+// checkout's setup accepts a new request to wait for it.
 export function adoptionBlocksStart(adoption: WorkspaceAdoption | undefined): boolean {
   return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update" ||
-    (adoption?.next_action === "confirm_check_stopped" && adoption.unconfirmed_check?.accepts_requests !== true);
+    (adoption?.next_action === "confirm_check_stopped" && adoption.unconfirmed_check?.accepts_requests !== true) ||
+    (adoption?.next_action === "wait_for_repository_check" && adoption.repository_check_wait?.accepts_requests !== true);
 }
 
 // requestWaitsOnCheck reports whether a request saved on commit waits only on
@@ -145,13 +146,19 @@ export function adoptionBlocksStart(adoption: WorkspaceAdoption | undefined): bo
 // request's page says only that it is saved.
 export function requestWaitsOnCheck(adoption: WorkspaceAdoption | undefined, commit: string | undefined): boolean {
   if (adoption === undefined || commit === undefined || adoption.repository.commit !== commit) return false;
-  switch (adoption.next_action) {
+  switch (checkoutSetupStep(adoption)) {
     case "wait_for_baseline":
     case "checking_design_dependencies":
     case "restart_check":
       return true;
   }
   return false;
+}
+
+// checkoutSetupStep preserves the selected checkout's stopped or failed
+// outcome while Highbay prevents the operation that could advance it.
+export function checkoutSetupStep(adoption: WorkspaceAdoption | undefined): WorkspaceAdoption["next_action"] | undefined {
+  return adoption?.repository_check_wait?.blocked_step ?? adoption?.next_action;
 }
 
 // adoptionLeadsProjectHome puts repository blockers and active repair above the request form.
@@ -237,6 +244,7 @@ export function canStartRepositoryBrief(adoption: WorkspaceAdoption | undefined)
   // A request saved while an earlier check waits for the owner's
   // confirmation keeps this commit and waits, where the server accepts one.
   if (adoption.next_action === "confirm_check_stopped") return adoption.unconfirmed_check?.accepts_requests === true;
+  if (adoption.next_action === "wait_for_repository_check") return adoption.repository_check_wait?.accepts_requests === true;
   return adoption.next_action === "run_baseline" ||
     adoption.next_action === "wait_for_baseline" ||
     adoption.next_action === "restart_check" ||
@@ -331,7 +339,12 @@ export function stoppableCheck(adoption: WorkspaceAdoption | undefined): Reposit
 // restartableCheck returns the check the owner stopped on the checked-out
 // commit, which only its restart starts again.
 export function restartableCheck(adoption: WorkspaceAdoption | undefined): RepositoryCheck | undefined {
-  if (adoption?.next_action !== "restart_check") return undefined;
+  return adoption?.next_action === "restart_check" ? checkoutStoppedCheck(adoption) : undefined;
+}
+
+// checkoutStoppedCheck names the saved stop even while a restart cannot run.
+export function checkoutStoppedCheck(adoption: WorkspaceAdoption | undefined): RepositoryCheck | undefined {
+  if (adoption === undefined || checkoutSetupStep(adoption) !== "restart_check") return undefined;
   if (adoption.dependency_check?.state === "stopped") return { opID: adoption.dependency_check.op_id, check: "dependencies" };
   if (adoption.baseline?.failure_reason === "stopped") return { opID: adoption.baseline.op_id, check: "baseline" };
 }
@@ -430,6 +443,8 @@ export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: 
       return adoption.baseline?.state === "stopping"
         ? { variant: "accent", label: "Stopping tests" }
         : { variant: "accent", label: "Checking baseline" };
+    case "wait_for_repository_check":
+      return { variant: "outline", label: "Waiting for a repository check" };
     case "restart_check":
       return restartableCheck(adoption)?.check === "dependencies"
         ? { variant: "warning", label: "Dependency check stopped" }
@@ -468,6 +483,7 @@ export function repositorySetupHeading(adoption: WorkspaceAdoption | undefined):
     case "fix_tests": return "Existing tests failed";
     case "wait_for_baseline":
       return adoption.baseline?.state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
+    case "wait_for_repository_check": return "Waiting for a repository check";
     case "restart_check":
       return restartableCheck(adoption)?.check === "dependencies" ? "Dependency check stopped" : "Baseline tests stopped";
     case "prepare_dependency_update": return "Update design dependencies";
@@ -568,13 +584,45 @@ function baselineNotReadyDetail(adoption: WorkspaceAdoption): string {
   return "Highbay checks the baseline tests once the repository is ready.";
 }
 
+// repositoryCheckWaitDetail names who can act next and what becomes available
+// when Highbay settles the check holding up this checkout.
+export function repositoryCheckWaitDetail(wait: NonNullable<WorkspaceAdoption["repository_check_wait"]>): string {
+  const action = {
+    run_baseline: "run baseline tests here",
+    restart_check: "restart the stopped check",
+    fix_tests: "rerun the tests here or start a repair",
+    prepare_dependency_update: "prepare the dependency update",
+  }[wait.blocked_step];
+  if (wait.reason.type === "reading_saved_check") {
+    return `Highbay is recovering its saved repository check before you can ${action}.`;
+  }
+  const { check, commit, module_path: modulePath } = wait.reason.value;
+  const subject = check === "dependencies" ? "the dependency check" : "the baseline check";
+  return `Highbay needs to finish ${subject} for ${modulePath} at commit ${shortCommit(commit)} before you can ${action}.`;
+}
+
 // baselineSummary explains the latest baseline check, keeping earlier-commit
 // evidence distinct from the current commit and setup failures distinct from test failures.
 // An available check with no previous result needs only its action.
 export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | undefined {
-  const { repository, baseline } = adoption;
+  const { repository, baseline, repository_check_wait: wait } = adoption;
   const currentCommit = repository.commit;
   const currentShort = shortCommit(currentCommit);
+  const differentModule = baseline !== undefined && repository.module_path !== undefined &&
+    baseline.module_path !== repository.module_path;
+  const stale = baseline !== undefined && currentCommit !== undefined && (baseline.commit !== currentCommit || differentModule);
+  if (wait !== undefined) {
+    const detail = repositoryCheckWaitDetail(wait);
+    if (wait.blocked_step === "fix_tests") {
+      return { badgeVariant: "destructive", badgeLabel: "Tests failed", heading: "Baseline tests", detail, stale };
+    }
+    if (wait.blocked_step === "restart_check") {
+      const dependencies = checkoutStoppedCheck(adoption)?.check === "dependencies";
+      const heading = dependencies ? "Design dependency check" : "Baseline tests";
+      return { badgeVariant: "warning", badgeLabel: "Stopped", heading, detail, stale };
+    }
+    return { badgeVariant: "outline", badgeLabel: "Waiting", heading: "Baseline tests", detail, stale };
+  }
   if (baseline === undefined) {
     if (currentShort !== undefined && adoption.next_action === "run_baseline") return undefined;
     return {
@@ -587,8 +635,6 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
       stale: false,
     };
   }
-  const differentModule = repository.module_path !== undefined && baseline.module_path !== repository.module_path;
-  const stale = currentCommit !== undefined && (baseline.commit !== currentCommit || differentModule);
   const checkedShort = shortCommit(baseline.commit) ?? baseline.commit;
   if (stale) {
     const subject = differentModule && baseline.commit === currentCommit
@@ -681,7 +727,7 @@ export function deliveryRowLabel(
   if (held !== undefined) {
     const recovery = held.state === "waiting_for_baseline" ? currentBaselineRecovery(adoption) : undefined;
     if (recovery !== undefined && !isActiveTestRepair(testRepair)) return recovery.title;
-    return migrationRowLabel(held, change.action, testRepair, adoption?.next_action === "fix_tests");
+    return migrationRowLabel(held, change.action, testRepair, checkoutSetupStep(adoption) === "fix_tests");
   }
   const currentCommit = adoption?.repository.commit;
   if (change.action === "start") {

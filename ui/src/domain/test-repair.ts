@@ -3,7 +3,7 @@ import type {
   BaselineCheck, CheckedFileSource, GetTestRepairFileRequest, RepairCandidate, RepairCheck, RepairDiffPage, RepairFileChange,
   RepairFileComparison, TestRepair, WorkspaceAdoption,
 } from "../types";
-import { shortCommit, type AdoptionBadgeVariant } from "./adoption";
+import { checkoutSetupStep, shortCommit, type AdoptionBadgeVariant } from "./adoption";
 
 export interface RepairDiffState {
   open: boolean;
@@ -106,7 +106,7 @@ export function discardedRepairNotice(repair: TestRepair | undefined): string | 
 export function baselineRepairUnderway(
   repair: TestRepair | undefined, adoption: WorkspaceAdoption | undefined,
 ): TestRepair | undefined {
-  return repair?.reason.type === "failed_baseline" && adoption?.next_action === "fix_tests" &&
+  return repair?.reason.type === "failed_baseline" && adoption !== undefined && checkoutSetupStep(adoption) === "fix_tests" &&
     repair.base_commit === adoption.repository.commit &&
     repair.worker_action === "none" && repair.message === undefined &&
     (repair.state === "preparing" || repair.state === "working" || repair.state === "checking") ? repair : undefined;
