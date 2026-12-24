@@ -43,6 +43,7 @@ export interface RepositoryMigrationPanelProps {
   error: string | null;
   confirmedKey: string | null;
   diffProblem?: ReviewDiffProblem;
+  diffOpen?: boolean;
   failedBaselineCommit?: string;
   incompleteBaseline?: Pick<CheckDetails, "title">;
   serviceCheck?: MigrationServiceCheckState;
@@ -74,6 +75,7 @@ export function RepositoryMigrationPanel({
   error,
   confirmedKey,
   diffProblem,
+  diffOpen = false,
   failedBaselineCommit,
   incompleteBaseline,
   serviceCheck,
@@ -231,14 +233,14 @@ export function RepositoryMigrationPanel({
       ) : null}
 
       {retainedCleanup !== undefined && diffProblem !== undefined && candidate !== undefined ? (
-        <ReviewDiffNotice ref={recoverFocus} problem={diffProblem} disabled={busy}
+        <ReviewDiffNotice ref={recoverFocus} problem={diffProblem} disabled={busy} hideBehindDiff={diffOpen} canReviewFiles={canReviewFiles}
           onRestore={() => onRestoreCleanupDiff(retainedCleanup.cleanup_id, candidate.commit, candidate.module_check.op_id)}
           onRead={() => onReadRestoredDiff(retainedCleanup.cleanup_id, candidate.commit, candidate.module_check.op_id)}
           onRefresh={() => {
             headingRef.current?.focus({ preventScroll: true });
             onRefresh();
           }} />
-      ) : showUnavailableApproval && activeCleanup.approval.type === "unavailable" ? (
+      ) : !diffOpen && showUnavailableApproval && activeCleanup.approval.type === "unavailable" ? (
         <Alert variant="warning">
           <div className="repair-alert-row">
             <span>{activeCleanup.approval.value.reason}</span>

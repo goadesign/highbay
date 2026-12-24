@@ -143,6 +143,7 @@ func TestGetTestRepairFileReadsSavedLeaves(t *testing.T) {
 			{"binary", "", "non_text", candidate},
 			{"link", "", "non_text", candidate},
 			{"large", "", "too_large", candidate},
+			{"patch-limit", strings.Repeat("changed line\n", maxCheckMessageBytes/8), "", candidate},
 		} {
 			result, err := client.GetTestRepairFileSource(owner, &genhighbay.GetTestRepairFileSourcePayload{
 				RepairID: repair.ID, CandidateCommit: candidate, Path: item.path,

@@ -37,6 +37,7 @@ export interface ReviewDiffProblem {
 export interface ReviewReadFailure {
   message: string;
   retryable: boolean;
+  details?: string;
 }
 
 // checkedSourceRead keeps a stale selection distinct from a Git read failure.
@@ -237,6 +238,8 @@ export function repairConfirmationLabel(candidate: RepairCandidate): string {
 // repairStatusSummary describes the repair and uses the review's current approval eligibility.
 export function repairStatusSummary(repair: TestRepair, canApprove: boolean): RepairStatusSummary {
   const dependencyUpdate = repair.reason.type === "dependency_floor";
+  const workName = dependencyUpdate ? "update" : "repair";
+  const mergeName = dependencyUpdate ? "update" : "fix";
   const baseShort = shortCommit(repair.base_commit) ?? repair.base_commit;
   const candidateShort = shortCommit(repair.candidate?.commit);
   switch (repair.state) {
@@ -252,7 +255,7 @@ export function repairStatusSummary(repair: TestRepair, canApprove: boolean): Re
           badgeVariant: "warning",
           badgeLabel: "Worker stopped",
           detail: repair.message ??
-            "The repair worker stopped before finishing. Resume repair to continue from the isolated worktree, or discard it to clean up.",
+            `The ${workName} worker stopped before finishing. Resume the ${workName} to continue from the isolated worktree, or discard it to clean up.`,
         };
       }
       return {
@@ -267,7 +270,7 @@ export function repairStatusSummary(repair: TestRepair, canApprove: boolean): Re
         badgeVariant: "accent",
         badgeLabel: dependencyUpdate ? "Checking update" : "Checking fix",
         detail: repair.candidate?.original_test_proof?.state === "running"
-          ? `Tests in the fix passed on commit ${candidateShort ?? "latest"}. Highbay is now running the original tests and fixtures against the fix.`
+          ? `Tests in the ${mergeName} passed on commit ${candidateShort ?? "latest"}. Highbay is now running the original tests and fixtures against the ${mergeName}.`
           : dependencyUpdate
             ? `Highbay evaluates the committed design before running tests on commit ${candidateShort ?? "latest"}.`
             : `Running the tests in the fix on isolated commit ${candidateShort ?? "latest"} and saving the full diff.`,
@@ -288,26 +291,26 @@ export function repairStatusSummary(repair: TestRepair, canApprove: boolean): Re
     case "merging":
       return {
         badgeVariant: "accent",
-        badgeLabel: "Merging fix",
+        badgeLabel: `Merging ${mergeName}`,
         detail: `Fast-forwarding ${repair.target_branch} to commit ${candidateShort ?? ""} and recording its passing baseline.`,
       };
     case "discarding":
       return {
         badgeVariant: "outline",
         badgeLabel: "Discarding",
-        detail: "Stopping the repair worker and removing its isolated branch and worktree.",
+        detail: `Stopping the ${workName} worker and removing its isolated branch and worktree.`,
       };
     case "interrupted":
       return {
         badgeVariant: "warning",
         badgeLabel: "Interrupted",
-        detail: repair.message ?? "The server stopped while this repair was running. Resume or discard the repair.",
+        detail: repair.message ?? `The server stopped while this ${workName} was running. Resume or discard the ${workName}.`,
       };
     case "setup_failed":
       return {
         badgeVariant: "warning",
         badgeLabel: "Setup failed",
-        detail: repair.message ?? "Highbay could not prepare the repair worker. Retry or discard this repair.",
+        detail: repair.message ?? `Highbay could not prepare the ${workName} worker. Retry or discard this ${workName}.`,
       };
     case "merged":
       return {
@@ -319,7 +322,7 @@ export function repairStatusSummary(repair: TestRepair, canApprove: boolean): Re
       return {
         badgeVariant: "outline",
         badgeLabel: "Discarded",
-        detail: "This repair was discarded without modifying your branch.",
+        detail: `This ${workName} was discarded without modifying your branch.`,
       };
   }
 }

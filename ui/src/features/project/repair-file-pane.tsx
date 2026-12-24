@@ -20,8 +20,8 @@ const fileKindLabel: Record<Exclude<RepairFileComparison["before_kind"], "regula
 // The checked-file read explains why its response has metadata without hunks.
 const omissionMessage = {
   metadata_only: "The file has no text changes.",
-  non_text: "This change has no text that Highbay can show here.",
-  too_large: "This file is too large to compare here.",
+  non_text: "Highbay couldn’t compare both versions as text.",
+  too_large: "The diff is too large to show here.",
   timed_out: "The file comparison did not finish.",
 };
 
@@ -52,6 +52,14 @@ export function RepairFilePane({ file, source, dependencyUpdate = false, disable
   const recoverFocus = useFocusOnRemoval(heading);
   const fullFileButton = useRef<HTMLButtonElement | null>(null);
   const comparisonScroll = useRef<number | undefined>(undefined);
+  const selectedKind = deleted ? comparison?.before_kind : comparison?.after_kind;
+  const omission = comparison?.content.type === "omitted" ? comparison.content.value : undefined;
+  // A comparison reads both versions but complete source reads only one.
+  // A one-sided non-text result identifies that selected version exactly.
+  const selectedHasNoText = selectedKind === "symlink" || selectedKind === "submodule" ||
+    (omission === "non_text" && comparison?.change !== "modified");
+  const versionName = deleted ? "starting version" : dependencyUpdate ? "source in the update" : "source in the fix";
+  const openSourceLabel = omission === undefined ? "Open complete file" : `Check ${versionName}`;
 
   useLayoutEffect(() => {
     if (showingSource) {
@@ -71,7 +79,7 @@ export function RepairFilePane({ file, source, dependencyUpdate = false, disable
 
   return (
     <DetailPane place="side" title={displayFilePath(file.selected.path)}
-      returnTo={showingSource ? "file changes" : onBackToFiles === undefined ? "repair review" : "files"}
+      returnTo={showingSource ? "file changes" : onBackToFiles !== undefined ? "files" : dependencyUpdate ? "update review" : "repair review"}
       bodyRef={body} headingRef={heading} back={showingSource ? { onClick: onBackToComparison, ref: backButton } :
         onBackToFiles === undefined ? undefined : { onClick: onBackToFiles, ref: backButton }} onClose={onClose}>
       {source !== undefined ? (
@@ -104,13 +112,15 @@ export function RepairFilePane({ file, source, dependencyUpdate = false, disable
             ) : null}
             {comparison !== undefined ? (
               <>
-                <Button ref={fullFileButton} variant="secondary" disabled={disabled} onClick={() => {
-                  comparisonScroll.current = body.current?.scrollTop ?? 0;
-                  onOpenSource();
-                }}>Open complete file</Button>
+                {selectedHasNoText ? null : (
+                  <Button ref={fullFileButton} variant="secondary" disabled={disabled} onClick={() => {
+                    comparisonScroll.current = body.current?.scrollTop ?? 0;
+                    onOpenSource();
+                  }}>{openSourceLabel}</Button>
+                )}
                 {comparison.content.type === "patch" ? (
                   <RepairPatch path={comparison.path} patch={comparison.content.value} />
-                ) : <p>{omissionMessage[comparison.content.value]}</p>}
+                ) : <p>{selectedHasNoText ? "This version has no readable text." : omissionMessage[comparison.content.value]}</p>}
               </>
             ) : null}
             {file.status === "unavailable" ? <p className="workspace-error" role="alert">{file.message}</p> : null}

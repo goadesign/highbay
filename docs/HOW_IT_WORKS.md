@@ -219,15 +219,15 @@ observed repository class, module path, commit, and any readiness findings:
   with the starting commit. **Back to files** returns to the same search and
   row. Select **Open complete file** to read the checked version,
   including lines outside the changes. For a deleted file, this opens the
-  starting version. From the file list, select **View full diff** to read the
-  full saved patch with a heading for each file. Select **Raw** to read the
-  loaded patch text.
+  starting version. A large diff can still have a readable complete file.
+  From the file list, select **View full diff** to read the full saved patch
+  with a heading for each file. Select **Raw** to read the loaded patch text.
   When a repair, dependency update, or legacy cleanup review has a missing or
   unreadable diff, select **Restore diff**. Highbay recreates the comparison
   from the checked commits and reopens it using the saved test and Story
   results. If the commits are unavailable, restore access to them and retry.
-  If the connection drops during a restore, select **Read saved diff** to check
-  whether it finished.
+  If Highbay couldn’t confirm the restore, select **Check restored diff**.
+  You can still review individual files while the saved diff is unavailable.
   Approve the fix to fast-forward your local branch. Confirm that you reviewed
   the changes whenever tests or fixtures changed or original tests did not pass.
   Discover returns to your saved request and keeps the original test output

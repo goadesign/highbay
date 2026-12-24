@@ -178,7 +178,7 @@ export function createReviewDiffController(host: ReviewDiffHost) {
       };
     }
     if (current.settled && !current.available) {
-      return { message: "The saved diff for this check is unavailable. The saved check result still applies.", action: "restore" };
+      return { message: "The saved diff is unavailable. Restore it from the checked commits without rerunning checks.", action: "restore" };
     }
     return undefined;
   }
@@ -234,7 +234,7 @@ export function createReviewDiffController(host: ReviewDiffHost) {
       const replyLost = result.kind === "network" || result.kind === "aborted" ||
         (result.status >= 500 && !serverDeclaresUnavailable(result));
       diffRecoveries[kind] = replyLost
-        ? { request, state: "restore_unconfirmed", message: "Read the saved diff to check whether the restore finished." }
+        ? { request, state: "restore_unconfirmed", message: "Highbay couldn’t confirm whether the restore finished. Check whether the diff is ready." }
         : { request, state: result.status === 422 ? "unprocessable" : "missing", message: result.message };
       host.render();
       return;
@@ -306,7 +306,7 @@ export function createReviewDiffController(host: ReviewDiffHost) {
       if (serverDeclaresUnavailable(result)) {
         diffRecoveries[kind] = {
           request: checkedDiffRequest(kind, subjectID, current.commit, current.checkOpID),
-          message: result.message, state: "missing",
+          message: `${result.message} Restore it from the checked commits without rerunning checks.`, state: "missing",
         };
         showDiffProblem(state.diff);
         void host.refresh();
@@ -314,7 +314,13 @@ export function createReviewDiffController(host: ReviewDiffHost) {
         clearStaleDiff();
         void host.refresh();
       } else {
-        state.diff = { ...state.diff, loading: false, error: reviewReadFailure(result) };
+        const failure = reviewReadFailure(result);
+        state.diff = {
+          ...state.diff, loading: false,
+          error: result.kind === "server" && result.body === undefined && result.status >= 500
+            ? { ...failure, message: "Highbay couldn’t load the saved diff.", details: `HTTP ${result.status}` }
+            : failure,
+        };
       }
       host.render();
       return;

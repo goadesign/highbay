@@ -408,7 +408,7 @@ export function WorkspaceOverlays({
       {finder === undefined ? filePane : (
         <ReviewFilesPane key={JSON.stringify([finder.kind, finder.id, finder.commit, finder.checkOpID])}
           title={finder.kind === "cleanup" ? "Files in the cleanup" : update ? "Files in the update" : "Files in the fix"}
-          returnTo={finder.kind === "cleanup" ? "cleanup review" : "repair review"}
+          returnTo={finder.kind === "cleanup" ? "cleanup review" : update ? "update review" : "repair review"}
           files={reviewed?.files()} opener={finder.opener} disabled={disabled}
           filePane={reviewed === undefined ? undefined : filePane}
           onClose={adoption.closeEvidence} onReopen={adoption.reopenCheckedReview}

@@ -191,6 +191,7 @@ export function WorkspaceAdoptionCards({
     }
     : undefined;
   const checkedCommit = shortCommit(migrationCheck?.baseline?.commit);
+  const diff = adoption.state.diff;
   // While a migration holds the request, its panel presents the running
   // dependency check in Discover, with its Stop.
   const migrationPresentsCheck = showMigrationPanel && migrationCheck !== undefined && !options?.inFeatureBrief;
@@ -220,6 +221,7 @@ export function WorkspaceAdoptionCards({
           confirmedKey={adoption.state.confirmedRepairKey}
           diffProblem={activeRepair.candidate === undefined ? undefined
             : adoption.candidateDiffProblem("repair", activeRepair.repair_id)}
+          diffOpen={diff.open && diff.kind === "repair" && diff.subjectID === activeRepair.repair_id}
           placement={options?.placement}
           attentionTerminal={repairAttention}
           onResume={(baseCommit) => void adoption.startTestRepair(baseCommit)}
@@ -243,6 +245,7 @@ export function WorkspaceAdoptionCards({
           confirmedKey={adoption.state.confirmedCleanupKey}
           diffProblem={migration.cleanup?.candidate === undefined ? undefined
             : adoption.candidateDiffProblem("cleanup", migration.cleanup.cleanup_id)}
+          diffOpen={diff.open && diff.kind === "cleanup" && diff.subjectID === migration.cleanup?.cleanup_id}
           failedBaselineCommit={checkoutSetupStep(workspaceAdoption) === "fix_tests" ? workspaceAdoption?.baseline?.commit : undefined}
           incompleteBaseline={workspaceAdoption?.next_action === "run_baseline" ? currentBaselineRecovery(workspaceAdoption) : undefined}
           serviceCheck={migrationCheck === undefined || migrationCheckAction === undefined

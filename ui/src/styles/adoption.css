@@ -297,8 +297,13 @@
   gap: var(--s3);
 }
 
-/* The patch stays mounted and is hidden while
-   a file takes its place. */
+/* The card's opener remains available before the native sheet opens and
+   as soon as it closes. The sheet alone shows recovery while it is open. */
+body:has(#workspace-repair-diff[open]) [data-hide-behind-diff] {
+  display: none;
+}
+
+/* The patch stays mounted while a file takes its place. */
 .saved-patch-view:not([hidden]) {
   display: grid;
   gap: var(--s3);

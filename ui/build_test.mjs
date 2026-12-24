@@ -2650,7 +2650,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     },
   });
   assert.match(proofHtml, /Design check passed/);
-  assert.match(proofHtml, /Tests in the fix passed/);
+  assert.match(proofHtml, /Tests in the update passed/);
   assert.match(proofHtml, /View update test output/);
   assert.match(proofHtml, /The original tests from commit \w+ are running/);
 
@@ -3112,7 +3112,8 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   controller.openRepairDiff(repairID);
   await settleDiff();
   assert.equal(controller.state.diff.staleCandidate, false, "a read refusal does not replace the check");
-  assert.equal(controller.state.diff.error?.message, readRefusal.message);
+  assert.equal(controller.state.diff.error?.message, "Highbay couldn’t load the saved diff.");
+  assert.equal(controller.state.diff.error?.details, "HTTP 503");
   controller.retryRepairDiff();
   await settleDiff();
   assert.equal(calls.at(-1).payload.cursor, undefined, "retry repeats the initial page");
@@ -3130,7 +3131,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.equal(controller.state.diff.staleCandidate, false, "a removed artifact keeps the candidate identity");
   assert.equal(controller.state.diff.candidateCommit, candCommitA);
   assert.deepEqual({ ...controller.candidateDiffProblem("repair", repairID) }, {
-    message: missingDiff.message, action: "restore",
+    message: missingDiff.message + " Restore it from the checked commits without rerunning checks.", action: "restore",
   }, "a typed read refusal outranks the overview's available flag");
   assert.equal(controller.state.diff.text, "", "confirmed missing evidence cannot still look complete");
   assert.equal(controller.state.diff.nextCursor, undefined);
@@ -3565,7 +3566,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     ["hunk", "removed", "added"]);
   assert.match(paneMarkup({ selected: selectedFile, status: "ready", comparison: {
     ...comparison, content: { type: "omitted", value: "too_large" },
-  } }), /This file is too large to compare here\..*Open saved diff/);
+  } }), /Check source in the fix.*The diff is too large to show here\..*Open saved diff/);
 
   assert.equal(repairFileReads.length, 3, "opening a diff does not fetch whole-file text");
   const entireFile = "package orders\n\n// many lines away from the change\n";
@@ -3885,9 +3886,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
 
   // Ready cleanup with retired tests and workflows puts Review files before evidence,
   // lists both sensitive groups, links to the Story report, and gates Approve on exact commit confirmation.
-  const renderCleanupReview = (migration, diffProblem) => renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+  const renderCleanupReview = (migration, diffProblem, diffOpen = false) => renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
     migration,
     diffProblem,
+    diffOpen,
     disabled: false,
     pending: null,
     error: null,
@@ -3932,11 +3934,18 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const retainedDiffHtml = renderCleanupReview({
     ...cleanupMigration, state: "checkout_changed", cleanup: savedCleanup,
   }, retainedDiffProblem);
-  assert.match(retainedDiffHtml, /The saved diff for this check is unavailable\.[\s\S]*>Restore diff<\/button>/);
+  assert.match(retainedDiffHtml, /The saved diff is unavailable\.[\s\S]*>Restore diff<\/button>/);
   assert.match(retainedDiffHtml, />Review files<\/button>/);
   const corruptDiffHtml = renderCleanupReview(cleanupMigration, retainedDiffProblem);
-  assert.equal(Array.from(corruptDiffHtml.matchAll(/The saved diff for this check is unavailable\./g)).length, 1);
+  assert.equal(Array.from(corruptDiffHtml.matchAll(/The saved diff is unavailable\./g)).length, 1);
   assert.doesNotMatch(corruptDiffHtml, /Ready to review|Approve and apply cleanup/);
+  const sheetOwnsRecovery = renderCleanupReview(cleanupMigration, retainedDiffProblem, true);
+  const sheetRecovery = JSDOM.fragment(sheetOwnsRecovery);
+  const restoreFromCard = Array.from(sheetRecovery.querySelectorAll("button"))
+    .find((button) => button.textContent === "Restore diff");
+  assert.ok(restoreFromCard?.closest("[data-hide-behind-diff]"), "only the sheet shows its recovery action");
+  assert.doesNotMatch(sheetOwnsRecovery, /Approve and apply cleanup/);
+  assert.match(sheetOwnsRecovery, />Review files<\/button>/);
   await cleanupRecovery.restoreCandidateDiff("cleanup", cleanupID, cleanupCommitA, modOp);
   assert.deepEqual(JSON.parse(JSON.stringify(recoveryCalls)), [
     { op: "recover_repository_diff",

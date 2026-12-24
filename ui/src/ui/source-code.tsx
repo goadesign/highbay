@@ -46,9 +46,12 @@ export function SourceCode({ label, lines, finalNewline }: SourceCodeProps) {
       <code>
         {lines.map((line, index) => {
           const start = (line.number === undefined ? 0 : gutterWidth) + indentWidth(line.text) + hangingIndent;
+          const lineStyle: React.CSSProperties & { "--source-wrap-indent": string } = {
+            "--source-wrap-indent": `${start}ch`,
+          };
           return (
             <span key={index} className="source-code-line" data-line={line.number} data-mark={line.mark}
-              style={{ paddingInlineStart: `${start}ch`, textIndent: `-${start}ch` }}>
+              style={lineStyle}>
               {(rows[index] ?? []).map((token) => (
                 <span key={token.column} data-token={token.kind}>
                   {token.kind === "string" ? breakAfterSlashes(token.text) : token.text}

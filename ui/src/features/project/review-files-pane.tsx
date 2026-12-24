@@ -61,6 +61,10 @@ export function ReviewFilesPane({
         </>
       ) : (
         <div className="file-review-list" ref={recoverFocus}>
+          {onOpenDiff === undefined ? null : (
+            <Button ref={recoverFocus} variant="secondary" disabled={disabled}
+              onClick={(event) => onOpenDiff(event.currentTarget)}>View full diff</Button>
+          )}
           <label className="repair-file-filter">
             Find a file
             <TextInput ref={search} type="search" value={query} onChange={(event) => {
@@ -69,10 +73,6 @@ export function ReviewFilesPane({
               position.current = undefined;
             }} />
           </label>
-          {onOpenDiff === undefined ? null : (
-            <Button ref={recoverFocus} variant="secondary" disabled={disabled}
-              onClick={(event) => onOpenDiff(event.currentTarget)}>View full diff</Button>
-          )}
           {matches.length === 0 ? (
             <p role="status">{term === "" ? "The review has no changed files." : "No files match this path."}</p>
           ) : (

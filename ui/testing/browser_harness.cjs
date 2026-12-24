@@ -6598,7 +6598,8 @@ async function runTestRepairScenario(dt, input, facts) {
   })()`);
   const omittedFile = await until(tab,
     `document.querySelector('.dp h2')?.textContent === 'internal/calc/snapshot.bin' &&
-      document.querySelector('.dp')?.textContent.includes('no text that Highbay can show here')`);
+      document.querySelector('.dp')?.textContent.includes('This version has no readable text.') &&
+      !(${reviewFilesAction("Open complete file")})`);
   if (omittedFile.timed_out) throw new Error("The binary repair file did not explain why its text was unavailable.");
   await captureBriefScreens(tab, input.capture_directory, "repair-file-without-text");
   await setViewport(tab, 1440, 900);
@@ -6787,7 +6788,7 @@ async function checkRestoredRepairDiff(tab, input, candidateCommit, firstPatch) 
   const card = `document.querySelector(${JSON.stringify(`[data-checked-review="repair-${saved.repair_id}"]`)})`;
   const sheet = `document.querySelector('#workspace-repair-diff[open]')`;
   const action = (root, label) => `Array.from((${root})?.querySelectorAll('button[data-checked-diff-action]') ?? [])
-    .find(button => button.textContent.trim() === ${JSON.stringify(label)} && !button.disabled)`;
+    .find(button => button.textContent.trim() === ${JSON.stringify(label)} && !button.disabled && button.getClientRects().length > 0)`;
   const wait = async (condition, message) => {
     if ((await until(tab, condition)).timed_out) throw new Error(message);
   };
@@ -6798,22 +6799,26 @@ async function checkRestoredRepairDiff(tab, input, candidateCommit, firstPatch) 
   };
   const closeTo = async (control) => {
     await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
-    await wait(`!(${sheet}) && document.activeElement === (${control})`, "Escape did not return to the same repair action");
+    if ((await until(tab, `!(${sheet}) && document.activeElement === (${control})`)).timed_out) {
+      throw new Error("Escape did not return to the same repair action. Focus: " +
+        await evaluate(tab, "document.activeElement?.outerHTML.slice(0, 400)"));
+    }
   };
   const patch = `(${sheet})?.querySelector('.saved-patch')?.textContent === ${JSON.stringify(firstPatch)}`;
-  const read = action(card, "Read saved diff");
+  const read = action(card, "Check restored diff");
   const view = action(card, "Review files");
   const full = reviewFilesAction("View full diff");
   await reload(tab);
-  await wait(`(${card})?.textContent.includes('The saved diff for this check is unavailable.') &&
+  await wait(`(${card})?.textContent.includes('The saved diff is unavailable.') &&
     !Array.from((${card})?.querySelectorAll('button') ?? []).some((button) => button.textContent.trim() === 'Approve and merge fix')`,
     "The missing diff did not block approval");
   await captureBriefScreens(tab, input.capture_directory, "repair-saved-diff-missing");
   await activate(action(card, "Restore diff"));
-  await wait(`Boolean(${action(sheet, "Read saved diff")})`, "The interrupted restore did not offer to read the saved diff");
+  await wait(`Boolean(${action(sheet, "Check restored diff")}) && !(${action(card, "Check restored diff")})`,
+    "The interrupted restore did not leave recovery only in the open sheet");
   await captureRepairDiff(tab, input.capture_directory, "repair-saved-diff-unconfirmed");
 
-  const sheetRead = action(sheet, "Read saved diff");
+  const sheetRead = action(sheet, "Check restored diff");
   const heading = `(${sheet})?.querySelector('h2')`;
   const close = `document.querySelector('#workspace-repair-diff-close')`;
   await evaluate(tab, `(() => {
@@ -6840,9 +6845,15 @@ async function checkRestoredRepairDiff(tab, input, candidateCommit, firstPatch) 
     await evaluate(tab, `(${close}).focus(), true`);
     assert.ok(await evaluate(tab, `document.activeElement === (${close})`));
     await evaluate(tab, "window.__restoredDiffRead.fail(), true");
-    await wait(`Boolean(${reviewFilesAction("Try again", "#workspace-repair-diff[open]")})`,
-      "The in-sheet read failure did not offer Try again");
+    await wait(`Boolean(${reviewFilesAction("Try again", "#workspace-repair-diff[open]")}) &&
+      (${sheet})?.querySelector('[role="alert"]')?.textContent === "Highbay couldn’t load the saved diff." &&
+      (${sheet})?.querySelector('.technical-details pre[hidden]')?.textContent === "HTTP 502"`,
+      "The in-sheet read failure did not offer retry with the technical status available separately");
     assert.ok(await evaluate(tab, `document.activeElement === (${close})`), "The failed read moved the reader's focus");
+    await activate(reviewFilesAction("Technical details", "#workspace-repair-diff[open]"));
+    await wait(`(${sheet})?.querySelector('.technical-details pre:not([hidden])')?.textContent === "HTTP 502"`,
+      "Technical details did not disclose the exact HTTP status");
+    await activate(reviewFilesAction("Technical details", "#workspace-repair-diff[open]"));
   } finally {
     await evaluate(tab, `(() => {
       const probe = window.__restoredDiffRead;
@@ -6911,7 +6922,8 @@ async function checkRepairFileFinder(tab, captureDirectory) {
   const firstRequest = tab.requests.length;
   const reviewAddress = await evaluate(tab, "location.href");
   const filter = `document.querySelector('.dp input[type=search]')`;
-  const status = `document.querySelector('.dp .file-review-pager [role=status]')?.textContent`;
+  const range = `document.querySelector('.dp .file-review-pager [role=status]')`;
+  const status = `(${range})?.textContent`;
   const row = (path) => `document.querySelector(${JSON.stringify(`.dp button[data-file-key="${path}"]`)})`;
   const wait = async (condition, message) => {
     if ((await until(tab, condition)).timed_out) throw new Error(message);
@@ -6934,6 +6946,8 @@ async function checkRepairFileFinder(tab, captureDirectory) {
   await wait(`${status} === 'Files 17–18 of 18' && Boolean(${seventeenth}) &&
     document.querySelector('.dp .file-review-rows button[data-file-key]') === (${seventeenth})`,
     "The seventeenth file was missing.");
+  assert.ok(await evaluate(tab, `document.activeElement === (${range})`),
+    "The last page did not move focus from the unavailable Next button to its visible range.");
   await captureBriefScreens(tab, captureDirectory, "repair-file-finder-page-three");
   await setViewport(tab, 390, 844, true);
   const backToFiles = `document.querySelector('.dp button[aria-label="Back to files"]')`;

@@ -1,7 +1,7 @@
 // Isolated baseline test repair status, candidate review evidence, owner
 // approval gate, and paged candidate diff sheet for Discover.
 import React, { useId, useLayoutEffect, useMemo, useRef } from "react";
-import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog } from "../../ui";
+import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, TechnicalDetails } from "../../ui";
 import type { RepairCheck, TestRepair } from "../../types";
 import { shortCommit, type CheckDetails, type OpenCheckOutput } from "../../domain/adoption";
 import { SavedPatch } from "./saved-patch";
@@ -28,6 +28,7 @@ export interface TestRepairPanelProps {
   error: string | null;
   confirmedKey: string | null;
   diffProblem?: ReviewDiffProblem;
+  diffOpen?: boolean;
   placement?: "above" | "below";
   attentionTerminal?: RepairAttentionTerminal;
   onResume: (baseCommit: string) => void;
@@ -119,6 +120,7 @@ export function TestRepairPanel({
   error,
   confirmedKey,
   diffProblem,
+  diffOpen = false,
   placement = "above",
   attentionTerminal,
   onResume,
@@ -137,6 +139,8 @@ export function TestRepairPanel({
   const recoverFocus = useFocusOnRemoval(headingRef);
   const confirmID = useId();
   const dependencyUpdate = repair.reason.type === "dependency_floor";
+  const workName = dependencyUpdate ? "update" : "repair";
+  const mergeName = dependencyUpdate ? "update" : "fix";
   const startingCheck = repairStartingBaseline(repair);
   const underwayCheck = underway ? startingCheck : undefined;
   const baseShort = shortCommit(repair.base_commit);
@@ -204,14 +208,14 @@ export function TestRepairPanel({
       )}
 
       {diffProblem !== undefined && candidate !== undefined ? (
-        <ReviewDiffNotice ref={recoverFocus} problem={diffProblem} disabled={busy}
+        <ReviewDiffNotice ref={recoverFocus} problem={diffProblem} disabled={busy} hideBehindDiff={diffOpen} canReviewFiles={canReviewFiles}
           onRestore={() => onRestoreDiff(repair.repair_id, candidate.commit, candidate.candidate_check.op_id)}
           onRead={() => onReadRestoredDiff(repair.repair_id, candidate.commit, candidate.candidate_check.op_id)}
           onRefresh={() => {
             headingRef.current?.focus({ preventScroll: true });
             onRefresh();
           }} />
-      ) : showUnavailableReason && repair.approval.type === "unavailable" ? (
+      ) : !diffOpen && showUnavailableReason && repair.approval.type === "unavailable" ? (
         <Alert variant="warning">
           <div className="repair-alert-row">
             <span>{repair.approval.value.reason}</span>
@@ -227,7 +231,7 @@ export function TestRepairPanel({
           <div className="repair-alert-row">
             <span>{attentionTerminal.detail}</span>
             <Button variant="secondary" disabled={disabled} onClick={attentionTerminal.onOpen}>
-              Open Test repair terminal
+              {dependencyUpdate ? "Open dependency update terminal" : "Open Test repair terminal"}
             </Button>
           </div>
         </Alert>
@@ -251,8 +255,8 @@ export function TestRepairPanel({
               {pending === "start"
                 ? "Starting…"
                 : repair.worker_action === "retry"
-                  ? "Retry repair"
-                  : "Resume repair"}
+                  ? `Retry ${workName}`
+                  : `Resume ${workName}`}
             </Button>
           ) : null}
           {canReviewFiles ? (
@@ -271,7 +275,7 @@ export function TestRepairPanel({
               disabled={busy}
               onClick={() => onDiscard(repair.repair_id)}
             >
-              {pending === "discard" ? "Discarding…" : "Discard repair"}
+              {pending === "discard" ? "Discarding…" : `Discard ${workName}`}
             </Button>
           ) : null}
         </div>
@@ -313,7 +317,7 @@ export function TestRepairPanel({
               />}
               {candidate.original_test_proof === undefined || sharedProof !== undefined ? null : (
                 <RepairCheckCard
-                  heading="Original tests against the fix"
+                  heading={`Original tests against the ${mergeName}`}
                   kind="original"
                   check={candidate.original_test_proof}
                   commit={repair.base_commit}
@@ -375,7 +379,7 @@ export function TestRepairPanel({
             disabled={busy || (needsConfirmation && !confirmed)}
             onClick={() => onApprove(repair.repair_id, candidate.commit, candidate.candidate_check.op_id)}
           >
-            {pending === "approve" ? "Merging fix…" : "Approve and merge fix"}
+            {pending === "approve" ? `Merging ${mergeName}…` : `Approve and merge ${mergeName}`}
           </Button>
           {showDiscard ? (
             <Button
@@ -383,7 +387,7 @@ export function TestRepairPanel({
               disabled={busy}
               onClick={() => onDiscard(repair.repair_id)}
             >
-              {pending === "discard" ? "Discarding…" : "Discard repair"}
+              {pending === "discard" ? "Discarding…" : `Discard ${workName}`}
             </Button>
           ) : null}
         </div>
@@ -410,10 +414,13 @@ export interface RepairDiffDialogProps {
 }
 
 // ReviewDiffNotice gives the exact checked review one applicable recovery action.
-export function ReviewDiffNotice({ ref, problem, disabled, onRestore, onRead, onRefresh }: {
+export function ReviewDiffNotice({ ref, problem, disabled, hideBehindDiff, canReviewFiles, onRestore, onRead, onRefresh }: {
   ref: React.RefCallback<HTMLElement>;
   problem: ReviewDiffProblem;
   disabled: boolean;
+  // Keep the card action available as an opener until the native dialog opens.
+  hideBehindDiff?: boolean;
+  canReviewFiles?: boolean;
   onRestore: () => void;
   onRead: () => void;
   onRefresh: () => void;
@@ -421,15 +428,15 @@ export function ReviewDiffNotice({ ref, problem, disabled, onRestore, onRead, on
   const { action, message } = problem;
   const restoring = action === "restoring";
   return (
-    <Alert variant="warning">
+    <Alert variant="warning" data-hide-behind-diff={hideBehindDiff || undefined}>
       <div className="repair-alert-row" ref={ref}>
-        <span>{message}</span>
+        <span>{message}{action === "restore" && canReviewFiles ? " You can still review individual files." : null}</span>
         {action === "restore" || restoring ? (
           <Button variant="secondary" disabled={disabled || restoring} data-checked-diff-action onClick={onRestore}>
             {restoring ? "Restoring diff…" : "Restore diff"}
           </Button>
         ) : action === "read" ? (
-          <Button variant="secondary" disabled={disabled} data-checked-diff-action onClick={onRead}>Read saved diff</Button>
+          <Button variant="secondary" disabled={disabled} data-checked-diff-action onClick={onRead}>Check restored diff</Button>
         ) : action === "refresh" ? (
           <Button variant="secondary" disabled={disabled} onClick={onRefresh}>Refresh review</Button>
         ) : null}
@@ -466,6 +473,7 @@ export function RepairDiffDialog({
   const problem = !stale && !diff.loading && error === null && diff.text === "" ? diffProblem : undefined;
   const canRetry = error?.retryable === true;
   const errorMessage = error === null ? null : <p className="workspace-error" role="alert">{error.message}</p>;
+  const errorDetails = error?.details === undefined ? null : <TechnicalDetails output={error.details} />;
   const continuationFailed = !stale && source === null && error !== null && diff.nextCursor !== undefined;
   const files = useMemo(() => new Set(diff.files.map((file) => file.path)), [diff.files]);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -545,6 +553,7 @@ export function RepairDiffDialog({
         <div className="adoption-actions" ref={recoverFocus}>
           {errorMessage}
           {canRetry ? <Button variant="secondary" disabled={disabled} onClick={focusHeadingBefore(onRetry)}>Try again</Button> : null}
+          {errorDetails}
         </div>
       ) : undefined}
     >
@@ -573,13 +582,13 @@ export function RepairDiffDialog({
               <Button variant="secondary" disabled={disabled || diff.loading} onClick={focusHeadingBefore(onRetry)}>Try again</Button>
             </div>
           ) : null}
+          {errorDetails}
         </>
       ) : null}
       {problem === undefined ? null : (
         <>
           <ReviewDiffNotice ref={recoverFocus} problem={problem} disabled={disabled} onRestore={focusHeadingBefore(onRestore)}
             onRead={focusHeadingBefore(onRead)} onRefresh={focusHeadingBefore(onRefresh)} />
-          {problem.action === "restore" ? <p className="adoption-baseline-copy">Highbay recreates the diff from the checked commits.</p> : null}
           {problem.action === "files" ? <p className="adoption-baseline-copy">Return to the review to inspect individual files.</p> : null}
         </>
       )}
