@@ -43,6 +43,7 @@ func (fixture earlyReviewPageFixture) GetWorkspace(ctx context.Context) (*genhig
 	if err != nil {
 		return nil, err
 	}
+	view.EarlyAgreementReview = record.agreementEarlyReview(view.RequestRevision)
 	open := &genhighbay.OpenBuildSummary{
 		ChangeID: record.card.ChangeID, RequestRevision: view.RequestRevision, StartedAt: view.StartedAt,
 	}

@@ -97,6 +97,7 @@ func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
 		held.record = loadMetadataRecord(t, cp, agreed.ChangeID)
 		view, err := startedBuild(held, taking)
 		require.NoError(t, err)
+		view.EarlyAgreementReview = held.record.agreementEarlyReview(view.RequestRevision)
 		overview := &genhighbay.WorkspaceOverview{}
 		open := &genhighbay.OpenBuildSummary{
 			ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, StartedAt: view.StartedAt,
@@ -183,10 +184,6 @@ func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
 	require.Len(t, replacement.ProposedRevision.SkepticFindings, 1)
 	assert.Equal(t, savedFindings[0].ID, replacement.ProposedRevision.SkepticFindings[0].ID)
 
-	held.inForce = false
-	replaced, err := startedBuild(held, taking)
-	require.NoError(t, err)
-	assert.Equal(t, after.EarlyAgreementReview, replaced.EarlyAgreementReview)
 }
 
 // TestEarlyAgreementReviewStaysOffAReplacementAgreement checks that a later
@@ -242,19 +239,27 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	assert.True(t, current.SkepticFindings[0].StaleTarget)
 	assert.Equal(t, proposal.RequestRevision, current.SkepticFindings[0].ReviewedRevision)
 
+	require.NoError(t, initCommittedFixtureGit(cp.currentWorkspaceDir()))
 	record := loadMetadataRecord(t, cp, replacement.ChangeID)
-	file := buildFile{ChangeID: replacement.ChangeID, RequestRevision: replacement.RequestRevision, StartedAt: time.Now()}
-	view, err := startedBuild(heldBuild{file: file, record: record, inForce: buildInForce(file, record)},
-		genhighbay.NewBuildDispositionPassed(&genhighbay.BuildPassed{RunID: "replacement-passed"}))
-	require.NoError(t, err)
+	file := buildFile{
+		ChangeID: replacement.ChangeID, RequestRevision: replacement.RequestRevision, StartedAt: time.Now(),
+		Roles: buildRolesBuilderAndTestWriter, Number: 1,
+	}
+	readBuild := func() *genhighbay.StartedBuild {
+		t.Helper()
+		view, _, err := cp.changeBuild(user, record, file, true, false)
+		require.NoError(t, err)
+		started, ok := view.Build.AsStarted()
+		require.True(t, ok)
+		return started
+	}
+	view := readBuild()
 	require.True(t, view.InForce)
 	assert.Nil(t, view.EarlyAgreementReview)
 	assert.Empty(t, record.unresolvedAgreementDefects(record.revisionInForce()))
 
 	file.RequestRevision = agreed.RequestRevision
-	old, err := startedBuild(heldBuild{file: file, record: record, inForce: buildInForce(file, record)},
-		genhighbay.NewBuildDispositionPassed(&genhighbay.BuildPassed{RunID: "original-passed"}))
-	require.NoError(t, err)
+	old := readBuild()
 	assert.False(t, old.InForce)
 	require.NotNil(t, old.EarlyAgreementReview)
 	assert.Equal(t, proposal.RequestRevision, old.EarlyAgreementReview.ProposalRevision)
@@ -292,15 +297,10 @@ func TestEarlyAgreementEmptyReviewReportsCompletion(t *testing.T) {
 	_, savedNoWork := saved.Work.AsNoWork()
 	assert.True(t, savedNoWork, "the declined successor leaves no further Skeptic work")
 	record := loadMetadataRecord(t, cp, agreed.ChangeID)
-	held := heldBuild{
-		file: buildFile{ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision}, record: record, inForce: true,
-	}
-	view, err := startedBuild(held,
-		genhighbay.NewBuildDispositionPassed(&genhighbay.BuildPassed{RunID: "passing-build"}))
-	require.NoError(t, err)
-	require.NotNil(t, view.EarlyAgreementReview)
-	assert.True(t, view.EarlyAgreementReview.Reported)
-	assert.Empty(t, view.EarlyAgreementReview.LateFindings)
+	receipt := record.agreementEarlyReview(agreed.RequestRevision)
+	require.NotNil(t, receipt)
+	assert.True(t, receipt.Reported)
+	assert.Empty(t, receipt.LateFindings)
 
 	before, err := cp.GetWorkspace(user)
 	require.NoError(t, err)

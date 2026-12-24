@@ -175,7 +175,8 @@ func uniqueSkepticFindings(findings []*genhighbay.SkepticFinding) []*genhighbay.
 // saved review pass. The current waiver may belong to a newer Agreement.
 func (record storedChangeCard) agreementEarlyReview(agreed string) *genhighbay.EarlyAgreementReview {
 	active := record.earlyAgreementReview
-	if active.AgreedRevision == agreed || (active.AgreedRevision == "" && agreed == record.agreedRevision()) {
+	if active.ProposalRevision != "" &&
+		(active.AgreedRevision == agreed || (active.AgreedRevision == "" && agreed == record.agreedRevision())) {
 		return earlyAgreementReviewItem(active)
 	}
 	if prior := record.designHistory[agreed].Revision; prior != nil {
