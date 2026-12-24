@@ -5974,7 +5974,7 @@ async function checkBaselineEvidenceAvailability(tab, input) {
         }
         await captureBriefScreens(tab, input.capture_directory, "adoption-incomplete-output");
         const back = `document.querySelector('[data-baseline-output] button[aria-label="Back to check details"]')`;
-        await evaluate(tab, `(${back}).focus()`, true);
+        await evaluate(tab, `(${back}).focus()`);
         await pressEnter(tab);
         if ((await until(tab, `document.activeElement === (${viewLog}) && (${viewport}).scrollTop === ${position}`)).timed_out) {
           throw new Error("Back from the saved log did not restore focus to View saved log and the check details reading position");
