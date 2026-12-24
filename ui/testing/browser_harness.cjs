@@ -855,6 +855,10 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       if (!checksPaneText.includes("Highbay hasn't checked the design yet.")) {
         throw new Error("detail-checks: the pane did not show the person's sentence for the unevaluated design");
       }
+      if ((await until(geometryTab, `!document.querySelector('.dp').getAnimations()
+          .some((animation) => animation.animationName === 'highbay-pane-in' && animation.playState === 'running')`)).timed_out) {
+        throw new Error(name + ": the Design checks pane did not finish opening");
+      }
       const selection = await evaluate(geometryTab, `(() => {
         const text = document.querySelector('.dp-body');
         const nodes = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
@@ -865,22 +869,21 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
           word.setStart(node, start);
           word.setEnd(node, start + "Highbay".length);
           const rect = word.getBoundingClientRect();
-          return { left: rect.left + 0.25, right: rect.right - 0.25, y: rect.top + rect.height / 2 };
+          const x = rect.left + rect.width / 2;
+          const y = rect.top + rect.height / 2;
+          return node.parentElement.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
         }
         return null;
       })()`);
       if (selection === null) throw new Error(name + ": the checks sentence had no selectable text");
-      await geometryTab.dt.send("Input.dispatchMouseEvent", {
-        type: "mousePressed", x: selection.left, y: selection.y, button: "left", buttons: 1, clickCount: 1,
-      }, geometryTab.sessionId);
-      await geometryTab.dt.send("Input.dispatchMouseEvent", {
-        type: "mouseMoved", x: selection.right, y: selection.y, buttons: 1,
-      }, geometryTab.sessionId);
-      await geometryTab.dt.send("Input.dispatchMouseEvent", {
-        type: "mouseReleased", x: selection.right, y: selection.y, button: "left", clickCount: 1,
-      }, geometryTab.sessionId);
-      if (!await evaluate(geometryTab, "window.getSelection()?.toString() === 'Highbay'")) {
-        throw new Error(name + ": the checks pane no longer lets the reader select its text");
+      for (const clickCount of [1, 2]) {
+        for (const type of ["mousePressed", "mouseReleased"]) {
+          await geometryTab.dt.send("Input.dispatchMouseEvent", { ...selection, type, button: "left", clickCount }, geometryTab.sessionId);
+        }
+      }
+      const selectedText = await evaluate(geometryTab, "window.getSelection()?.toString() ?? ''");
+      if (!selectedText.includes("Highbay")) {
+        throw new Error(name + ": the checks pane did not select its text: " + JSON.stringify(selectedText));
       }
       const blankPoint = await evaluate(geometryTab, `(() => {
         const body = document.querySelector('.dp-body');

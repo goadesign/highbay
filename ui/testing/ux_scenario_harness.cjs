@@ -7686,6 +7686,22 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
         && document.querySelector('.ui-question-pick') !== null && document.querySelector('.dp') === null`)).timed_out) {
       throw new Error("answer-receipt: Back did not restore the saved Overview with the review closed");
     }
+    // Back restored the original history entry. Use the Architecture tab
+    // and its Overview link to visit the proposal's explicit revision.
+    await clickReaderControl(architectureTab, "Architecture after Back");
+    if ((await until(tab, "document.querySelector('main[data-view=inspect][data-section=architecture]') !== null")).timed_out) {
+      throw new Error("answer-receipt: Architecture did not reopen after Back");
+    }
+    const overviewTab = 'Array.from(document.querySelectorAll(".overview-tabs a")).find((el) => el.textContent.trim() === "Overview")';
+    const proposalOverview = await evaluate(tab, `(${overviewTab})?.href`);
+    if (proposalOverview === undefined || !new URL(proposalOverview).searchParams.has("revision")) {
+      throw new Error("answer-receipt: Architecture did not link to the proposal’s exact Overview");
+    }
+    await clickReaderControl(overviewTab, "the proposal’s exact Overview");
+    if ((await until(tab, `location.href === ${JSON.stringify(proposalOverview)}
+        && document.querySelector('.ui-question-pick') !== null`)).timed_out) {
+      throw new Error("answer-receipt: clicking Overview did not open the explicit proposal revision");
+    }
     for (const { reader, viewport } of phones) {
       await activate(reader);
       await waitForRenderedVersion(reader, origin, "the live proposal on the open brief");
