@@ -65,28 +65,37 @@ func (c *ControlPlane) BeginMigrationChange(
 	defer c.workspaceMu.RUnlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	feature, found, err := c.savedRepositoryMigration()
+	start, err := c.loadMigrationAuthorization(p.ChangeID)
 	if err != nil {
 		return nil, err
 	}
-	if !found {
-		return nil, genhighbay.MakeNotFound(errors.New("the project has no saved migrate-first decision"))
+	if start.standalone != nil && start.standalone.Stopped {
+		return nil, genhighbay.MakeConflict(errors.New("the owner stopped this migration; read list_changes for current work"))
 	}
-	changeID := migrationChangeID(feature)
+	if start.binding.Target.Commit != p.StartingCommit {
+		return nil, genhighbay.MakeConflict(errors.New("the migration's starting commit changed; read list_changes for the current assignment"))
+	}
+	changeID := p.ChangeID
 	if _, found, err := c.cards.loadBrief(changeID); err != nil {
 		return nil, err
 	} else if found {
 		return &genhighbay.BegunChange{ChangeID: changeID}, nil
 	}
-	adoption, err := c.migrationStartingPoint(ctx, *feature.Delivery)
+	adoption, err := c.migrationStartingPoint(ctx, start)
 	if err != nil {
 		return nil, err
+	}
+	scope := briefRepositoryScope{Commit: start.binding.Target.Commit}
+	if start.feature != nil {
+		scope.Service = start.feature.Delivery.Service
+	} else {
+		scope.Service = start.standalone.Service
 	}
 	brief := briefRecord{
 		ChangeID: changeID, Owner: principal.ID, SubmissionKey: changeID,
 		Brief: p.Brief, Attachments: []briefAttachment{}, SubmittedAt: time.Now().UTC(),
 		Delivery: &briefDelivery{
-			briefRepositoryScope: briefRepositoryScope{Commit: feature.Delivery.Commit, Service: feature.Delivery.Service},
+			briefRepositoryScope: scope,
 			State:                "sent",
 		},
 	}
@@ -124,10 +133,14 @@ func (c *ControlPlane) admitRepositoryStrategy(
 	if delivery.Strategy == nil || *delivery.Strategy != "migrate_first" {
 		return nil
 	}
-	if _, exists, err := c.savedRepositoryMigration(); err != nil {
+	starts, err := c.migrationAuthorizations()
+	if err != nil {
 		return err
-	} else if exists {
-		return genhighbay.MakeConflict(errors.New("this project already has a saved migration; open its feature in Discover"))
+	}
+	if active, err := activeMigration(starts); err != nil {
+		return err
+	} else if active.binding != nil {
+		return genhighbay.MakeConflict(errors.New("this project already has a saved migration; open it in Discover"))
 	}
 	ref, err := existingStarterBranch(ctx, insp.GitRoot)
 	if err != nil {
@@ -165,32 +178,11 @@ func recordImportReview(
 	return nil
 }
 
-// savedRepositoryMigration finds this project's one first-use migration.
-// Its identity survives the feature's release so the Architect can replay.
-// The caller holds the card lock.
-func (c *ControlPlane) savedRepositoryMigration() (briefRecord, bool, error) {
-	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, nil, nil)
-	if err != nil {
-		return briefRecord{}, false, err
-	}
-	var saved briefRecord
-	for _, brief := range briefs.pending {
-		if brief.Delivery == nil || brief.Delivery.Migration == nil {
-			continue
-		}
-		if saved.ChangeID != "" {
-			return briefRecord{}, false, genhighbay.MakeConflict(errors.New("the project records more than one saved migration"))
-		}
-		saved = brief
-	}
-	return saved, saved.ChangeID != "", nil
-}
-
 // migrationStartingPoint returns readiness only for the saved module and
 // branch. A manually switched branch cannot inherit the migration decision.
 // The caller holds the workspace and card locks.
 func (c *ControlPlane) migrationStartingPoint(
-	ctx context.Context, delivery briefDelivery,
+	ctx context.Context, start migrationAuthorization,
 ) (*genhighbay.WorkspaceAdoption, error) {
 	insp, target, err := c.inspectAdoption(ctx)
 	if err != nil {
@@ -200,9 +192,9 @@ func (c *ControlPlane) migrationStartingPoint(
 	if err != nil {
 		return nil, err
 	}
-	adoption, err := c.migrationReady(ctx, delivery, insp, target, saved)
+	adoption, err := c.migrationReady(ctx, start, insp, target, saved)
 	if errors.Is(err, errMigrationCheckoutMoved) &&
-		target.Directory != "" && !c.sameAdoptionWorkspace(delivery.Migration.Target, target) {
+		target.Directory != "" && !c.sameAdoptionWorkspace(start.binding.Target, target) {
 		return nil, migrationFolderRequired()
 	}
 	return adoption, err
@@ -214,10 +206,10 @@ func (c *ControlPlane) migrationStartingPoint(
 // finding. Notices, BeginMigrationChange and the Architect's next task use it.
 // The caller holds the card lock.
 func (c *ControlPlane) migrationReady(
-	ctx context.Context, delivery briefDelivery, insp repoclass.Inspection, target adoptionTarget,
+	ctx context.Context, start migrationAuthorization, insp repoclass.Inspection, target adoptionTarget,
 	saved savedAdoption,
 ) (*genhighbay.WorkspaceAdoption, error) {
-	migration := *delivery.Migration
+	migration := start.binding
 	if !c.sameAdoptionTarget(migration.Target, target) || insp.GitRoot != migration.Repo {
 		return nil, migrationStartingPointChanged()
 	}
@@ -226,7 +218,7 @@ func (c *ControlPlane) migrationReady(
 		return nil, migrationStartingPointChanged()
 	}
 	adoption := c.adoptionForDesign(insp, target, saved, c.activeAdoptionBaseline)
-	switch c.rerunMigrationStep(delivery, saved) {
+	switch c.rerunMigrationStep(migration, start.importCheck(), saved) {
 	case migrationImportReviewRequired:
 		return nil, genhighbay.MakeUnprocessable(errors.New("review the service imports from the rerun before starting migration in Discover"))
 	case "ready":
@@ -245,8 +237,8 @@ func (c *ControlPlane) migrationReady(
 
 // rerunMigrationStep derives the owner action after a fresh passing run for
 // the migration's original module. The failed operation never approved imports.
-func (c *ControlPlane) rerunMigrationStep(delivery briefDelivery, saved savedAdoption) string {
-	original, target := delivery.Migration.Target, saved.BaselineTarget
+func (c *ControlPlane) rerunMigrationStep(migration *repositoryMigration, importCheck string, saved savedAdoption) string {
+	original, target := migration.Target, saved.BaselineTarget
 	if !saved.Rerun || saved.Baseline == nil || saved.Baseline.State != "passed" ||
 		saved.ImportScan != importsChecked || original.Module != target.Module || !c.sameAdoptionWorkspace(original, target) {
 		return ""
@@ -257,7 +249,7 @@ func (c *ControlPlane) rerunMigrationStep(delivery briefDelivery, saved savedAdo
 		}
 		return ""
 	}
-	if delivery.ImportCheck != saved.Baseline.OpID {
+	if importCheck != saved.Baseline.OpID {
 		return migrationImportReviewRequired
 	}
 	return ""
@@ -275,7 +267,7 @@ func (c *ControlPlane) reviewRerunMigration(
 	if err != nil {
 		return nil, false, err
 	}
-	step := c.rerunMigrationStep(*prior, saved)
+	step := c.rerunMigrationStep(prior.Migration, prior.ImportCheck, saved)
 	replay := step == "" && prior.Commit == delivery.Commit && saved.Rerun &&
 		importCheck != nil && saved.Baseline != nil && *importCheck == prior.ImportCheck &&
 		*importCheck == saved.Baseline.OpID && delivery.Strategy != nil && *delivery.Strategy == "migrate_first"
@@ -500,99 +492,108 @@ func (c *ControlPlane) migrationBaselineCheckout(
 
 // deliverMigrationNotice sends the Architect a separate request after the
 // original baseline passes. The caller holds the workspace lock.
-func (c *ControlPlane) deliverMigrationNotice(ctx context.Context, featureID string, explicit bool) error {
-	notice, err := c.claimMigrationNotice(ctx, featureID, explicit)
+func (c *ControlPlane) deliverMigrationNotice(ctx context.Context, changeID string, explicit bool) error {
+	notice, err := c.claimMigrationNotice(ctx, changeID, explicit)
 	if err != nil || notice.Task.Kind == "" {
 		return err
 	}
 	noticeErr := c.team.Service.WakeArchitect(ctx, notice, nil)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	feature, found, err := c.cards.loadBrief(featureID)
+	start, err := c.loadMigrationAuthorization(changeID)
 	if err != nil {
 		return errors.Join(noticeErr, err)
 	}
-	if !found || !briefNeedsMigration(feature) || feature.Delivery.Migration.Notice != "sending" {
+	if start.binding.Notice != "sending" {
 		return errors.Join(noticeErr, errors.New("the migration notice lost its saved identity"))
 	}
-	feature.Delivery.Migration.Notice = "sent"
+	start.binding.Notice = "sent"
 	if noticeErr != nil {
-		feature.Delivery.Migration.Notice = "retry"
+		start.binding.Notice = "retry"
 	}
-	return errors.Join(noticeErr, c.cards.replaceBriefManifest(feature))
+	return errors.Join(noticeErr, start.save(c.cards))
 }
 
 // claimMigrationNotice records one sender's right to notify the Architect.
 // A failed delivery is eligible for the owner's explicit retry.
 func (c *ControlPlane) claimMigrationNotice(
-	ctx context.Context, featureID string, explicit bool,
+	ctx context.Context, changeID string, explicit bool,
 ) (ArchitectNotice, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	feature, found, err := c.cards.loadBrief(featureID)
+	start, err := c.loadMigrationAuthorization(changeID)
 	if err != nil {
 		return ArchitectNotice{}, err
 	}
-	if !found || feature.Owner != c.team.Owner || !briefNeedsMigration(feature) {
-		return ArchitectNotice{}, genhighbay.MakeNotFound(errors.New("there is no repository migration for that saved feature"))
+	if start.standalone != nil && start.standalone.Stopped {
+		return ArchitectNotice{}, genhighbay.MakeConflict(errors.New("the owner stopped this migration"))
 	}
-	migration := feature.Delivery.Migration
+	if start.feature != nil && !briefNeedsMigration(*start.feature) {
+		return ArchitectNotice{}, nil
+	}
+	migration := start.binding
 	if migration.Notice != "queued" && !(explicit && migration.Notice == "retry") {
 		return ArchitectNotice{}, nil
 	}
-	if _, err := c.migrationStartingPoint(ctx, *feature.Delivery); err != nil {
+	if _, framed, err := c.cards.loadBrief(changeID); err != nil || framed {
+		return ArchitectNotice{}, err
+	}
+	if _, err := c.migrationStartingPoint(ctx, start); err != nil {
 		return ArchitectNotice{}, err
 	}
 	notice := ArchitectNotice{
 		Task: ArchitectTask{
-			Kind: ArchitectMigration, ChangeID: featureID, StartingCommit: migration.Target.Commit,
+			Kind: ArchitectMigration, ChangeID: changeID, StartingCommit: migration.Target.Commit,
 		},
 		FreshDelivery: migration.Notice == "retry",
 	}
 	migration.Notice = "sending"
-	if err := c.cards.replaceBriefManifest(feature); err != nil {
+	if err := start.save(c.cards); err != nil {
 		return ArchitectNotice{}, err
 	}
 	return notice, nil
 }
 
-// repositoryMigrationProgress projects the saved feature and its separate
-// card independently of first-use adoption, which can end before migration.
-func (c *ControlPlane) repositoryMigrationProgress(
-	ctx context.Context, pending []briefRecord,
-) (*genhighbay.RepositoryMigration, error) {
-	at := slices.IndexFunc(pending, briefNeedsMigration)
-	if at < 0 {
-		return nil, nil
-	}
-	return c.readRepositoryMigrationProgress(ctx, pending[at])
-}
-
-// readRepositoryMigrationProgress observes the same held feature for Discover
-// and for its saved brief.
+// readRepositoryMigrationProgress renders the exact saved migration, including
+// a stopped submission the browser is recovering after losing the reply.
 func (c *ControlPlane) readRepositoryMigrationProgress(
-	ctx context.Context, feature briefRecord,
+	ctx context.Context, changeID string,
 ) (*genhighbay.RepositoryMigration, error) {
-	migration := feature.Delivery.Migration
-	result := repositoryMigrationView(feature, "waiting_for_baseline")
-	changeID := migrationChangeID(feature)
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	_, found, err := c.cards.loadBrief(changeID)
+	start, err := c.loadMigrationAuthorization(changeID)
 	if err != nil {
 		return nil, err
 	}
+	return c.renderRepositoryMigration(ctx, start)
+}
+
+// renderRepositoryMigration reports the one current step from the accepted
+// starting point, saved check evidence and the framed migration's landing.
+// Its caller holds the workspace and card locks.
+func (c *ControlPlane) renderRepositoryMigration(
+	ctx context.Context, start migrationAuthorization,
+) (*genhighbay.RepositoryMigration, error) {
+	if start.standalone != nil && start.standalone.Stopped {
+		return repositoryMigrationView(start, "stopped"), nil
+	}
+	migration := start.binding
+	result := repositoryMigrationView(start, "waiting_for_baseline")
+	_, found, err := c.cards.loadBrief(start.changeID)
+	if err != nil {
+		return nil, err
+	}
+	result.CanStop = start.canStop(found)
 	if found {
-		result.MigrationChangeID = &changeID
 		result.State = "designing"
-		merge, _, err := c.migrationMerge(feature)
+		merge, _, err := c.migrationMerge(start)
 		if err != nil {
 			return nil, err
 		}
 		if merge != nil {
-			return c.landedMigrationView(ctx, feature, genhighbay.RepositoryCommit(merge.Landing.HeadCommit)), nil
+			return c.landedMigrationView(ctx, start, genhighbay.RepositoryCommit(merge.Landing.HeadCommit)), nil
 		}
 		return result, nil
 	}
@@ -607,8 +608,12 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 		return result, nil
 	}
 	var unowned unownedFilesError
-	step := c.rerunMigrationStep(*feature.Delivery, saved)
+	step := c.rerunMigrationStep(migration, start.importCheck(), saved)
 	if !c.sameAdoptionTarget(saved.BaselineTarget, migration.Target) {
+		if start.standalone != nil {
+			result.State = "checkout_changed"
+			return result, nil
+		}
 		if _, resolved, err := c.migrationRestartPoint(ctx, *migration, saved); err == nil && resolved {
 			result.State, result.FeatureCommit = "ready", &saved.BaselineTarget.Commit
 		} else if step == migrationImportReviewRequired && (err == nil || errors.As(err, &unowned)) {
@@ -635,9 +640,9 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 	if step != "" {
 		if insp, err := c.migrationBaselineCheckout(ctx, *migration, saved); err == nil {
 			adoption := c.adoptionForDesign(insp, saved.BaselineTarget, saved, c.activeAdoptionBaseline)
-			if step == "ready" && adoption.NextAction == "send_request" {
+			if step == "ready" && adoption.NextAction == "send_request" && start.feature != nil {
 				result.State, result.FeatureCommit = step, &saved.BaselineTarget.Commit
-			} else if step != "ready" && adoption.NextAction == "review_service_imports" {
+			} else if step == migrationImportReviewRequired && adoption.NextAction == "review_service_imports" {
 				result.State, result.CheckoutCommit = step, saved.BaselineTarget.Commit
 			}
 			return result, nil
@@ -648,7 +653,7 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 	if pendingDesign {
 		startErr = c.requireMigrationCheckout(ctx, *migration, saved.BaselineTarget.Commit)
 	} else {
-		_, startErr = c.migrationStartingPoint(ctx, *feature.Delivery)
+		_, startErr = c.migrationStartingPoint(ctx, start)
 	}
 	switch {
 	case errors.As(startErr, &unowned):
@@ -664,7 +669,7 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 		return result, nil
 	case startErr != nil && !expectedRequestRefusal(startErr):
 		return nil, startErr
-	case pendingDesign:
+	case startErr != nil || pendingDesign:
 		return result, nil
 	}
 	result.State = "waiting_for_architect"
@@ -677,21 +682,22 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 // landedMigrationView keeps the required checkout and any evidence visible
 // when the project folder or branch changes before or after settling cleanup.
 func (c *ControlPlane) landedMigrationView(
-	ctx context.Context, feature briefRecord, landed genhighbay.RepositoryCommit,
+	ctx context.Context, start migrationAuthorization, landed genhighbay.RepositoryCommit,
 ) *genhighbay.RepositoryMigration {
-	migration := feature.Delivery.Migration
-	result := repositoryMigrationView(feature, "cleanup")
-	result.MigrationChangeID = new(migrationChangeID(feature))
+	migration := start.binding
+	result := repositoryMigrationView(start, "cleanup")
 	result.MigrationCommit = &landed
 	expected := landed
 	if cleanup := migration.Cleanup; cleanup != nil {
 		if cleanup.settled() {
 			expected = cleanup.Commit
-			result.FeatureCommit = &cleanup.Commit
+			if start.feature != nil {
+				result.FeatureCommit = &cleanup.Commit
+			}
 			result.State = "ready"
 		}
 		if cleanup.ID != "" {
-			result.Cleanup = c.legacyCleanupResult(ctx, feature)
+			result.Cleanup = c.legacyCleanupResult(ctx, start)
 		}
 	}
 	result.CheckoutCommit = expected
@@ -705,13 +711,17 @@ func (c *ControlPlane) landedMigrationView(
 
 // repositoryMigrationView identifies the held feature and the repository its
 // owner selected without returning the server's private checkout paths.
-func repositoryMigrationView(feature briefRecord, state string) *genhighbay.RepositoryMigration {
-	migration := feature.Delivery.Migration
-	return &genhighbay.RepositoryMigration{
-		FeatureChangeID: feature.ChangeID, StartingCommit: migration.Target.Commit,
+func repositoryMigrationView(start migrationAuthorization, state string) *genhighbay.RepositoryMigration {
+	migration := start.binding
+	result := &genhighbay.RepositoryMigration{
+		MigrationChangeID: start.changeID, StartingCommit: migration.Target.Commit,
 		TargetBranch: strings.TrimPrefix(migration.Ref, "refs/heads/"), CheckoutCommit: migration.Target.Commit,
 		State: state,
 	}
+	if start.feature != nil {
+		result.FeatureChangeID = &start.feature.ChangeID
+	}
+	return result
 }
 
 // validateSavedRepositoryMigration checks that any saved decision owns the
@@ -724,6 +734,12 @@ func validateSavedRepositoryMigration(brief briefRecord) error {
 		}
 		return nil
 	}
+	return validateRepositoryMigration(migration)
+}
+
+// validateRepositoryMigration checks the original checkout and the states
+// that may be recovered from its owner's saved authorization.
+func validateRepositoryMigration(migration *repositoryMigration) error {
 	if !filepath.IsAbs(migration.Repo) || !filepath.IsAbs(migration.Target.Directory) ||
 		(migration.Prefix != "" && !fs.ValidPath(migration.Prefix)) ||
 		filepath.Join(migration.Repo, filepath.FromSlash(migration.Prefix)) != migration.Target.Directory ||

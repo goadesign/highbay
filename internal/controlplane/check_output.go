@@ -76,12 +76,12 @@ func (c *ControlPlane) ReadCheckOutput(ctx context.Context, p *genhighbay.ReadCh
 	}
 	if principal.Kind == CallerLegacyCleanup {
 		c.mu.RLock()
-		feature, err := c.ownedLegacyCleanup(ctx)
+		start, err := c.ownedLegacyCleanup(ctx)
 		c.mu.RUnlock()
 		if err != nil {
 			return nil, err
 		}
-		candidate := feature.Delivery.Migration.Cleanup.Candidate
+		candidate := start.binding.Cleanup.Candidate
 		if candidate == nil || candidate.ModuleCheck.OpID != opID {
 			return nil, genhighbay.MakeNotFound(errors.New("this cleanup has no check with the requested operation ID"))
 		}

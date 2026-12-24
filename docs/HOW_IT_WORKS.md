@@ -137,40 +137,37 @@ observed repository class, module path, commit, and any readiness findings:
   first Build takes that module from the agreed revision. A Build keeps an existing
   Highbay test module. If another package already occupies `eval/`, move it
   and commit the change, or configure an evaluator before starting design.
-- **Adoption approach (`Design my change` vs. `Plan a separate migration first`):** For an
-  existing Go module or custom-layout Goa repository outside the Golden Path,
-  Discover lets you either adopt the module while designing your request or
-  choose **Plan a separate migration first** (**Start migration**). Beside the
-  choice, Discover explains what Highbay found in the selected module. It may
-  name a service design folder outside the layout, show which expected design
-  locations Highbay did not find, or report that it did not find a Goa v3
-  design. If you migrate separately,
-  Highbay holds your feature request safely queued while the Architect frames a
-  separate migration preserving existing behavior on the Golden Path
-  (if a baseline test repair lands a newer passing commit on that branch before
-  the migration opens, Discover offers **Restart migration** on the new commit
-  while keeping your request queued). If the boundary check finds Go files that no
-  service in your design owns, the migration waits. Your request stays saved,
-  and Discover shows an example file and offers **Keep and start design**. To
-  continue with migration, move each file into a service or delete it, commit,
-  and select **Check commit**. If the passing commit needs
-  a service inventory, check out the branch where you chose migration, then
-  select **Check service boundaries** on the saved request. Highbay keeps
-  the request saved while you decide what to do with the result. On a
-  Golden Path project, a newer passing commit with no
-  service boundary exceptions left needs no migration: Discover shows **Ready
-  for feature**, and **Start designing** sends the same saved request to the
-  Architect on that commit.
-  Once that migration merges onto your branch, Discover lets you either **Clean
-  up legacy code** in an isolated worktree (retiring only pre-migration files
-  outside protected Golden Path paths, root `.gitignore`, and `LICENSE*`,
-  verified against both Go module tests and a replay of the accepted migration
-  Story before owner approval, with explicit confirmation whenever legacy tests,
-  fixtures, workflows, or README files are removed) or **Keep legacy code**,
-  after which you start your saved feature request on the landed commit. Select
-  **Review files** and open a retired file to read its complete text at the
-  migration commit, before cleanup deleted it. **Back to files** returns to the
-  same list position. **View full diff** opens the complete saved comparison.
+- **Choose what to do first.** Discover explains the repository layout and
+  offers **Compare layouts**. **Request a change** opens the feature or fix
+  form. Choose **Review migration first** there to save the feature while
+  Highbay plans a separate migration. **Plan a move to the Golden Path**
+  opens a migration preview before you enter a feature. **Start migration**
+  authorizes repository checks and a proposal for preserving existing
+  behavior. You can run **Existing tests** early or let Highbay check the
+  commit when you start. A repository already following the Golden Path
+  goes straight to the request form when its checks have no import findings
+  to review.
+- **Return to a saved migration.** Discover resumes the migration on the
+  branch and commit you chose. Before the Architect frames a standalone
+  migration, use **Stop migration** to return to the opening choices. The
+  completed check results and any unsent feature draft stay available. If you
+  need to move on a different branch or commit, stop the standalone
+  migration first, then start on the current checkout. A migration saved
+  with a feature can offer **Restart migration** on a newer passing commit
+  while keeping the original feature and its files. Where a passing check
+  finds no service boundary exceptions left on a Golden Path layout,
+  Discover offers **Start designing** for the saved feature.
+- **Review cleanup after the migration merges.** Choose **Clean up legacy
+  code** to see a checked removal of superseded pre-migration files in an
+  isolated working copy. Highbay runs the Go module tests and replays the
+  accepted migration checks before approval. You can inspect retired files
+  and confirm removal of tests, fixtures, workflows, or README files. Open
+  **Review files** to read a retired file at the migration commit. **Back to
+  files** returns to the same list position. **View full diff** opens the
+  complete saved comparison.
+  **Keep legacy code** settles cleanup without removing those files. If you
+  saved a feature with the migration, start that same feature from Discover
+  after deciding about cleanup.
 - **Service target:** When no server or worker entrypoint is detected
   automatically, Discover lets you choose per request whether to adopt an
   existing `main` package or add a new Goa service (pure libraries default

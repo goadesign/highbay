@@ -95,6 +95,9 @@ type Endpoints struct {
 	AddressBriefCorrection        goa.Endpoint
 	SubmitBriefCorrection         goa.Endpoint
 	WithdrawBriefCorrection       goa.Endpoint
+	StartRepositoryMigration      goa.Endpoint
+	StopRepositoryMigration       goa.Endpoint
+	ResumeRepositoryMigration     goa.Endpoint
 	BeginMigrationChange          goa.Endpoint
 	SkipLegacyCleanup             goa.Endpoint
 	StartLegacyCleanup            goa.Endpoint
@@ -260,6 +263,9 @@ func NewEndpoints(s Service) *Endpoints {
 		AddressBriefCorrection:        NewAddressBriefCorrectionEndpoint(s),
 		SubmitBriefCorrection:         NewSubmitBriefCorrectionEndpoint(s),
 		WithdrawBriefCorrection:       NewWithdrawBriefCorrectionEndpoint(s),
+		StartRepositoryMigration:      NewStartRepositoryMigrationEndpoint(s),
+		StopRepositoryMigration:       NewStopRepositoryMigrationEndpoint(s),
+		ResumeRepositoryMigration:     NewResumeRepositoryMigrationEndpoint(s),
 		BeginMigrationChange:          NewBeginMigrationChangeEndpoint(s),
 		SkipLegacyCleanup:             NewSkipLegacyCleanupEndpoint(s),
 		StartLegacyCleanup:            NewStartLegacyCleanupEndpoint(s),
@@ -415,6 +421,9 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.AddressBriefCorrection = m(e.AddressBriefCorrection)
 	e.SubmitBriefCorrection = m(e.SubmitBriefCorrection)
 	e.WithdrawBriefCorrection = m(e.WithdrawBriefCorrection)
+	e.StartRepositoryMigration = m(e.StartRepositoryMigration)
+	e.StopRepositoryMigration = m(e.StopRepositoryMigration)
+	e.ResumeRepositoryMigration = m(e.ResumeRepositoryMigration)
 	e.BeginMigrationChange = m(e.BeginMigrationChange)
 	e.SkipLegacyCleanup = m(e.SkipLegacyCleanup)
 	e.StartLegacyCleanup = m(e.StartLegacyCleanup)
@@ -1188,6 +1197,33 @@ func NewWithdrawBriefCorrectionEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*WithdrawBriefCorrectionPayload)
 		return s.WithdrawBriefCorrection(ctx, p)
+	}
+}
+
+// NewStartRepositoryMigrationEndpoint returns an endpoint function that calls
+// the method "start_repository_migration" of service "highbay".
+func NewStartRepositoryMigrationEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*StartRepositoryMigrationPayload)
+		return s.StartRepositoryMigration(ctx, p)
+	}
+}
+
+// NewStopRepositoryMigrationEndpoint returns an endpoint function that calls
+// the method "stop_repository_migration" of service "highbay".
+func NewStopRepositoryMigrationEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*StopRepositoryMigrationPayload)
+		return s.StopRepositoryMigration(ctx, p)
+	}
+}
+
+// NewResumeRepositoryMigrationEndpoint returns an endpoint function that calls
+// the method "resume_repository_migration" of service "highbay".
+func NewResumeRepositoryMigrationEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ResumeRepositoryMigrationPayload)
+		return nil, s.ResumeRepositoryMigration(ctx, p)
 	}
 }
 

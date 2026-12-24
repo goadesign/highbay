@@ -118,11 +118,12 @@ export function migrationStatusSummary(
   const checkedShort = shortCommit(failedBaselineCommit ?? migration.checkout_commit);
   const migrationShort = shortCommit(migration.migration_commit);
   const featureShort = shortCommit(migration.feature_commit);
+  const standalone = migration.feature_change_id === undefined;
   switch (migration.state) {
     case "waiting_for_baseline":
       if (incompleteBaseline !== undefined) {
         return { badgeVariant: "warning", badgeLabel: incompleteBaseline.title,
-          detail: "Your request is saved. Migration can continue after a passing check." };
+          detail: standalone ? "Migration can continue after a passing check." : "Your request is saved. Migration can continue after a passing check." };
       }
       if (failedBaselineCommit !== undefined) {
         return {
@@ -134,13 +135,13 @@ export function migrationStatusSummary(
       return {
         badgeVariant: "accent",
         badgeLabel: "Waiting for baseline",
-        detail: "Your feature request stays saved until baseline tests pass.",
+        detail: standalone ? "The Architect can plan the move after the repository checks pass." : "Your feature request stays saved until baseline tests pass.",
       };
     case "waiting_for_architect":
       return {
         badgeVariant: "accent",
         badgeLabel: "Starting migration",
-        detail: `Baseline tests passed on commit ${startShort}. The Architect is opening a separate migration to preserve existing behavior while your feature stays queued.`,
+        detail: `Baseline tests passed on commit ${startShort}. Next, the Architect opens a migration to preserve existing behavior.${standalone ? "" : " Your feature stays queued."}`,
       };
     case "retry_architect":
       return {
@@ -152,13 +153,15 @@ export function migrationStatusSummary(
       return {
         badgeVariant: "warning",
         badgeLabel: "Files need a service",
-        detail: "Tests passed, but some Go files are outside every service in your design, so the migration can't start. Your request stays saved. Give each file a service or delete it, then commit, or leave the existing exceptions as is.",
+        detail: standalone ? "Some Go files are outside every service in your design. Give each file a service or remove it, then commit. Stop this migration to start on the new commit."
+          : "Tests passed, but some Go files are outside every service in your design, so the migration can't start. Your request stays saved. Give each file a service or delete it, then commit, or leave the existing exceptions as is.",
       };
     case "review_service_imports":
       return {
         badgeVariant: "warning",
         badgeLabel: "Review boundaries",
-        detail: `Baseline tests passed on commit ${checkedShort}. Review the existing imports to continue.`,
+        detail: `Baseline tests passed on commit ${checkedShort}. ${standalone
+          ? "Stop this migration and review the current imports before starting again." : "Review the existing imports to continue."}`,
       };
     case "restart":
       return {
@@ -169,16 +172,15 @@ export function migrationStatusSummary(
     case "designing":
       return {
         badgeVariant: "accent",
-        badgeLabel: "Migrating first",
-        detail: "Highbay is moving existing behavior onto the Golden Path. Your feature request stays queued until the migration lands and cleanup settles.",
+        badgeLabel: standalone ? "Planning migration" : "Migrating first",
+        detail: standalone ? "Open the migration to see the design for preserving existing behavior."
+          : "Highbay is moving existing behavior onto the Golden Path. Your feature request stays queued until the migration lands and cleanup settles.",
       };
     case "cleanup":
       return {
         badgeVariant: "warning",
         badgeLabel: "Legacy cleanup",
-        detail: migrationShort !== undefined
-          ? `The Golden Path migration landed at commit ${migrationShort} on ${migration.target_branch}. Clean up superseded pre-migration files in an isolated worktree, or keep them and start your queued feature.`
-          : `The Golden Path migration landed on ${migration.target_branch}. Clean up superseded pre-migration files in an isolated worktree, or keep them and start your queued feature.`,
+        detail: `The Golden Path migration landed${migrationShort === undefined ? "" : ` at commit ${migrationShort}`} on ${migration.target_branch}. Review legacy files for cleanup, or keep them${standalone ? "" : " and start your queued feature"}.`,
       };
     case "checkout_changed":
       return {
@@ -186,17 +188,19 @@ export function migrationStatusSummary(
         badgeLabel: "Branch moved",
         detail: migration.cleanup?.candidate !== undefined
           ? "Your repository checkout moved away from the commit recorded for this migration. Any checked cleanup evidence remains available to inspect below."
-          : migration.migration_change_id === undefined
-            ? "Your request stays saved while you are on another branch."
+          : migration.migration_commit === undefined
+            ? standalone ? "Switch to the checked branch and commit, or stop this migration and start on the current checkout."
+              : "Your request stays saved while you are on another branch."
             : "Your repository checkout moved away from the commit recorded for this migration.",
       };
     case "original_folder_required":
       return {
         badgeVariant: "warning",
         badgeLabel: "Original folder required",
-        detail: "Your request and cleanup results are saved.",
+        detail: standalone ? "Restore the project folder to continue this migration." : "Your request and cleanup results are saved.",
       };
     case "ready":
+      if (standalone) return { badgeVariant: "success", badgeLabel: "Complete", detail: "Migration and legacy cleanup are complete." };
       if (migration.migration_commit === undefined) {
         return {
           badgeVariant: "success",
@@ -211,6 +215,8 @@ export function migrationStatusSummary(
           ? `Migration and legacy cleanup settled on commit ${featureShort} (${migration.target_branch}). Start designing your saved feature request now.`
           : `Migration and legacy cleanup settled on ${migration.target_branch}. Start designing your saved feature request now.`,
       };
+    case "stopped":
+      return { badgeVariant: "default", badgeLabel: "Stopped", detail: "The migration stopped before framing." };
   }
 }
 
@@ -400,6 +406,8 @@ export function migrationHeadingForBrief(
       return migration.migration_commit === undefined
         ? "No migration needed — ready to start your request"
         : "Migration finished — ready to start your request";
+    case "stopped":
+      return "Migration stopped";
   }
 }
 
@@ -431,6 +439,8 @@ export function migrationRowLabel(
       return "Branch moved";
     case "original_folder_required":
       return "Original folder required";
+    case "stopped":
+      return "Migration stopped";
     case "cleanup": {
       const cleanup = migration.cleanup;
       if (isActiveLegacyCleanup(cleanup)) {

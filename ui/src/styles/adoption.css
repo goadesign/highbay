@@ -119,7 +119,7 @@
   display: grid;
   gap: var(--s2);
 }
-.adoption-baseline:not([data-recovery]) {
+.adoption-baseline:not(:first-child, [data-recovery]) {
   padding-block-start: var(--s3);
   border-block-start: 1px solid var(--border);
 }
@@ -152,6 +152,48 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s2);
+}
+
+.adoption-card[data-optional-tests] {
+  margin-block-start: 0;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.adoption-card[data-optional-tests] .adoption-baseline {
+  padding-block-start: 0;
+  border-block-start: 0;
+  gap: var(--s1) var(--s5);
+}
+
+.adoption-card[data-optional-tests] .adoption-baseline-head {
+  justify-content: start;
+}
+
+.adoption-card[data-optional-tests] .adoption-baseline-head > span {
+  color: var(--faint);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.adoption-card[data-optional-tests] .adoption-actions > .ui-button {
+  min-block-size: 44px;
+}
+
+@container workspace (width > 660px) {
+  .adoption-card[data-optional-tests] .adoption-baseline {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .adoption-card[data-optional-tests] .adoption-actions {
+    grid-area: 1 / 2 / span 2;
+    align-self: center;
+  }
+
+  .adoption-card[data-optional-tests] .workspace-error {
+    grid-column: 1 / -1;
+  }
 }
 
 /* The Detail pane steps for checking that a check's commands ended. */
@@ -588,6 +630,12 @@ body:has(#workspace-repair-diff[open]) [data-hide-behind-diff] {
   padding-block-start: var(--s4);
   border-block-start: 1px solid var(--border);
   border-radius: 0;
+}
+
+.adoption-card > .adoption-boundary-review {
+  margin-block-start: 0;
+  padding-block-start: 0;
+  border-block-start: 0;
 }
 
 /* The two decisions on existing service boundary exceptions, each with its effect. */

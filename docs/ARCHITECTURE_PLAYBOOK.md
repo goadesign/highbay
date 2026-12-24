@@ -448,6 +448,16 @@ That operation's directory still owns its output and source evidence. A
 passing rerun binds any import choice to the new operation. Queued requests use
 the same delivery rule as the first run.
 
+The card store owns migration authorization. A migration accepted with a
+feature shares the feature's brief manifest and the atomic write that commits
+its words and attachment files. A standalone start saves just the authorization
+under its migration Change Card ID. The Architect frames either migration from
+its exact ID and checked starting commit. That action writes the migration's
+behavior brief. The same lock prevents a concurrent start or an Architect's
+stale notice from reopening a stopped migration. Stopping leaves the submitted
+identity and completed check evidence for retry and recovery. Both starts use
+the same notice delivery, verification, and cleanup paths.
+
 When the owner discards a repair or cleanup, Highbay
 stops its worker and removes its verified linked worktree and private branch.
 If the workspace identity changed and the isolated folder no longer has a

@@ -19,6 +19,14 @@ import (
 // TestLegacyCleanupDiscardRetainsDetachedWorktree checks that discard saves
 // the retained path and that only the original folder can settle the cleanup.
 func TestLegacyCleanupDiscardRetainsDetachedWorktree(t *testing.T) {
+	t.Run("with feature", func(t *testing.T) { checkDiscardedCleanupAfterCheckoutReplacement(t, true) })
+	t.Run("standalone", func(t *testing.T) { checkDiscardedCleanupAfterCheckoutReplacement(t, false) })
+}
+
+// checkDiscardedCleanupAfterCheckoutReplacement uses real linked worktrees
+// for both owners of the cleanup authorization.
+func checkDiscardedCleanupAfterCheckoutReplacement(t *testing.T, withFeature bool) {
+	t.Helper()
 	parent := realTempDir(t)
 	repo := filepath.Join(parent, "checkout")
 	original := filepath.Join(parent, "original")
@@ -37,25 +45,35 @@ func TestLegacyCleanupDiscardRetainsDetachedWorktree(t *testing.T) {
 	_, target, err := cp.inspectAdoption(user)
 	require.NoError(t, err)
 	cleanup := &legacyCleanupRecord{ID: genhighbay.LegacyCleanupID(newOperationID()), Base: target.Commit, State: "setup_failed"}
-	feature := briefRecord{
-		ChangeID: "feature", Owner: cp.team.Owner, SubmissionKey: "feature", Brief: "Add a report.",
-		Attachments: []briefAttachment{}, SubmittedAt: time.Now().UTC(),
-		Delivery: queuedRepositoryDelivery(target.Commit, genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."})),
-	}
-	feature.Delivery.Strategy = new(genhighbay.RepositoryStrategy("migrate_first"))
-	feature.Delivery.Migration = &repositoryMigration{
+	acceptedAt := time.Now().UTC()
+	binding := &repositoryMigration{
 		Repo: repo, Ref: "refs/heads/main", Target: target, Notice: "sent", Cleanup: cleanup,
 	}
-	require.NoError(t, cp.cards.saveBrief(feature, nil))
-	migrationID := migrationChangeID(feature)
+	migrationID := "standalone-migration"
+	const featureID = "feature"
+	if withFeature {
+		feature := briefRecord{
+			ChangeID: featureID, Owner: cp.team.Owner, SubmissionKey: featureID, Brief: "Add a report.",
+			Attachments: []briefAttachment{}, SubmittedAt: acceptedAt,
+			Delivery: queuedRepositoryDelivery(target.Commit, genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."})),
+		}
+		feature.Delivery.Strategy = new(genhighbay.RepositoryStrategy("migrate_first"))
+		feature.Delivery.Migration = binding
+		migrationID = migrationChangeID(feature)
+		require.NoError(t, cp.cards.saveBrief(feature, nil))
+	} else {
+		require.NoError(t, cp.cards.saveStandaloneMigration(standaloneMigration{
+			ChangeID: migrationID, Owner: cp.team.Owner, Migration: *binding,
+		}, true))
+	}
 	require.NoError(t, cp.cards.saveBrief(briefRecord{
-		ChangeID: migrationID, Owner: feature.Owner, SubmissionKey: migrationID, Brief: "Migrate the service.",
-		Attachments: []briefAttachment{}, SubmittedAt: feature.SubmittedAt,
+		ChangeID: migrationID, Owner: cp.team.Owner, SubmissionKey: migrationID, Brief: "Migrate the service.",
+		Attachments: []briefAttachment{}, SubmittedAt: acceptedAt,
 	}, nil))
 	targetID := strings.Repeat("a", 32)
 	revision := strings.Repeat("b", 64)
 	run := verifyrun.Request{
-		RunID: verifyrun.NewRunID(), Owner: feature.Owner, ChangeID: migrationID, AcceptedAt: feature.SubmittedAt,
+		RunID: verifyrun.NewRunID(), Owner: cp.team.Owner, ChangeID: migrationID, AcceptedAt: acceptedAt,
 		Plan: verify.Plan{
 			Tests: verify.TestsEvaluator, CandidateRepo: repo, CandidateCommit: string(target.Commit), CandidateModule: ".",
 			Binaries: map[string]string{"api": "./cmd/api"}, RequestRevision: revision,
@@ -63,7 +81,7 @@ func TestLegacyCleanupDiscardRetainsDetachedWorktree(t *testing.T) {
 			ReportDir: reports,
 		},
 		StoryContext: verifyrun.StoryContext{
-			State: verifyrun.StoryRecorded, BuildNumber: 1, BuildStartedAt: feature.SubmittedAt, TargetID: targetID,
+			State: verifyrun.StoryRecorded, BuildNumber: 1, BuildStartedAt: acceptedAt, TargetID: targetID,
 			BaseGeneration: new(0),
 			Agreements:     []verifyrun.AgreementEvidence{{ChangeID: migrationID, RequestRevision: revision, Summary: "Migrate the service."}},
 		},
@@ -71,7 +89,7 @@ func TestLegacyCleanupDiscardRetainsDetachedWorktree(t *testing.T) {
 	run.Plan.WorkDir = filepath.Join(runs, run.RunID, "work")
 	writePassedCleanupStory(t, run, runs, reports)
 	require.NoError(t, cp.cards.saveProjectBuilds(projectBuilds{Finished: []finishedBuild{{
-		Number: 1, ChangeID: migrationID, StartedAt: feature.SubmittedAt,
+		Number: 1, ChangeID: migrationID, StartedAt: acceptedAt,
 		Targets: []buildTarget{{ID: targetID, ProjectCommit: string(target.Commit), DesignCommit: string(target.Commit),
 			Agreements: []buildAgreement{{ChangeID: migrationID, RequestRevision: revision}}, Cause: buildTargetAgreement}},
 		Merge: &buildMerge{
@@ -79,7 +97,7 @@ func TestLegacyCleanupDiscardRetainsDetachedWorktree(t *testing.T) {
 			Landing: &genhighbay.BranchCommit{Branch: "main", HeadCommit: string(target.Commit)},
 		},
 	}}}))
-	checkout := cleanup.checkout(cp.cards.dir, *feature.Delivery.Migration)
+	checkout := cleanup.checkout(cp.cards.dir, *binding)
 	require.NoError(t, checkout.create(user, string(target.Commit)))
 	notes := filepath.Join(checkout.Directory, "worker-notes.txt")
 	require.NoError(t, os.WriteFile(notes, []byte("cleanup notes"), 0o600))
@@ -109,8 +127,10 @@ func TestLegacyCleanupDiscardRetainsDetachedWorktree(t *testing.T) {
 	assert.Equal(t, "original_folder_required", view.Migration.State)
 	assert.Equal(t, adoptionTestGit(t, repo, "branch", "--show-current"), view.Migration.TargetBranch)
 	assert.Equal(t, adoptionTestGit(t, repo, "rev-parse", "HEAD"), string(view.Migration.CheckoutCommit))
-	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "none")
-	skip := &genhighbay.SkipLegacyCleanupPayload{FeatureChangeID: feature.ChangeID}
+	if withFeature {
+		assertMigrationBriefAction(t, cp, user, featureID, "none")
+	}
+	skip := &genhighbay.SkipLegacyCleanupPayload{MigrationChangeID: migrationID}
 	_, err = cp.SkipLegacyCleanup(user, skip)
 	require.ErrorIs(t, err, ErrWorkspaceReplaced)
 	require.ErrorContains(t, err, "Restore the original project folder")
@@ -129,9 +149,22 @@ func TestLegacyCleanupDiscardRetainsDetachedWorktree(t *testing.T) {
 	settled, err := cp.SkipLegacyCleanup(user, skip)
 	require.NoError(t, err)
 	assert.Equal(t, "ready", settled.State)
-	assert.Equal(t, feature.ChangeID, settled.FeatureChangeID)
+	if !withFeature {
+		assert.Nil(t, settled.FeatureChangeID)
+		assert.Nil(t, settled.FeatureCommit)
+		require.NoError(t, cp.Close())
+		cp = newControlPlane(t, opts)
+		view, err = cp.GetWorkspace(user)
+		require.NoError(t, err)
+		assert.Nil(t, view.Migration, "the completed standalone migration releases its hold")
+		replayed, err := cp.SkipLegacyCleanup(user, skip)
+		require.NoError(t, err)
+		assert.Equal(t, settled, replayed)
+		return
+	}
+	assert.Equal(t, new(featureID), settled.FeatureChangeID)
 	assert.Equal(t, &target.Commit, settled.FeatureCommit)
-	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
+	assertMigrationBriefAction(t, cp, user, featureID, "start")
 
 	require.NoError(t, cp.Close())
 	require.NoError(t, os.Rename(repo, original))
@@ -142,7 +175,9 @@ func TestLegacyCleanupDiscardRetainsDetachedWorktree(t *testing.T) {
 	require.NotNil(t, view.Migration)
 	assert.Equal(t, "original_folder_required", view.Migration.State)
 	assert.Equal(t, settled.FeatureCommit, view.Migration.FeatureCommit)
-	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "none")
+	if withFeature {
+		assertMigrationBriefAction(t, cp, user, featureID, "none")
+	}
 }
 
 // TestLegacyCleanupRequiresTheMigrationStory follows a verified landing through
@@ -246,8 +281,8 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	require.NoError(t, scopeErr)
 	require.NoError(t, buildErr)
 
-	skip := &genhighbay.SkipLegacyCleanupPayload{FeatureChangeID: feature.ChangeID}
-	start := &genhighbay.StartLegacyCleanupPayload{FeatureChangeID: feature.ChangeID}
+	skip := &genhighbay.SkipLegacyCleanupPayload{MigrationChangeID: migrationID}
+	start := &genhighbay.StartLegacyCleanupPayload{MigrationChangeID: migrationID}
 	adoptionTestGit(t, repo, "switch", "-c", "different-branch")
 	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
@@ -336,10 +371,10 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	assert.Equal(t, original.RunID, history[0].Request.RunID)
 
 	cp.mu.RLock()
-	readback, err := cp.loadMigrationFeature(feature.ChangeID)
+	readback, err := cp.loadMigrationAuthorization(migrationID)
 	cp.mu.RUnlock()
 	require.NoError(t, err)
-	readback.Delivery.Migration.Cleanup.Candidate.StoryRunID = new(verifyrun.NewRunID())
+	readback.binding.Cleanup.Candidate.StoryRunID = new(verifyrun.NewRunID())
 	_, candidateWithoutRun := cp.legacyCleanupProof(readback)
 	assert.Nil(t, candidateWithoutRun.StoryRunID)
 	assert.Equal(t, "interrupted", candidateWithoutRun.StoryState)
@@ -417,13 +452,13 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	// candidate and its diff stay until the owner discards the cleanup.
 	branchBefore := adoptionTestGit(t, repo, "rev-parse", "refs/heads/main")
 	cp.mu.Lock()
-	saved, err := cp.loadMigrationFeature(feature.ChangeID)
+	saved, err := cp.loadMigrationAuthorization(migrationID)
 	require.NoError(t, err)
-	checkedCandidate := *saved.Delivery.Migration.Cleanup.Candidate
+	checkedCandidate := *saved.binding.Cleanup.Candidate
 	widened := checkedCandidate
 	widened.RetiredFiles = append(slices.Clone(checkedCandidate.RetiredFiles), "tools/old.go")
-	saved.Delivery.Migration.Cleanup.Candidate = &widened
-	require.NoError(t, cp.cards.replaceBriefManifest(saved))
+	saved.binding.Cleanup.Candidate = &widened
+	require.NoError(t, saved.save(cp.cards))
 	cp.mu.Unlock()
 	const mismatch = "the saved cleanup file list does not match the checked commit"
 	workspace, err = cp.GetWorkspace(user)
@@ -440,17 +475,17 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	assert.Equal(t, ".", diff.ModuleDirectory, "a module at the repository root is named by a dot")
 	// The page names a saved module folder exactly as Git does.
 	cp.mu.Lock()
-	rootDirectory := saved.Delivery.Migration.Target.Directory
-	saved.Delivery.Migration.Prefix = `svc\v2`
-	saved.Delivery.Migration.Target.Directory = filepath.Join(rootDirectory, `svc\v2`)
-	require.NoError(t, cp.cards.replaceBriefManifest(saved))
+	rootDirectory := saved.binding.Target.Directory
+	saved.binding.Prefix = `svc\v2`
+	saved.binding.Target.Directory = filepath.Join(rootDirectory, `svc\v2`)
+	require.NoError(t, saved.save(cp.cards))
 	cp.mu.Unlock()
 	diff, err = cp.GetLegacyCleanupDiff(user, &genhighbay.GetLegacyCleanupDiffPayload{CleanupID: started.CleanupID})
 	require.NoError(t, err)
 	assert.Equal(t, `svc\v2`, diff.ModuleDirectory)
 	cp.mu.Lock()
-	saved.Delivery.Migration.Prefix, saved.Delivery.Migration.Target.Directory = "", rootDirectory
-	require.NoError(t, cp.cards.replaceBriefManifest(saved))
+	saved.binding.Prefix, saved.binding.Target.Directory = "", rootDirectory
+	require.NoError(t, saved.save(cp.cards))
 	cp.mu.Unlock()
 	unrelated := *selectedSource
 	unrelated.Path = "tools/old.go"
@@ -461,8 +496,8 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	cp.mu.Lock()
 	empty := checkedCandidate
 	empty.RetiredFiles = []string{}
-	saved.Delivery.Migration.Cleanup.Candidate = &empty
-	require.NoError(t, cp.cards.replaceBriefManifest(saved))
+	saved.binding.Cleanup.Candidate = &empty
+	require.NoError(t, saved.save(cp.cards))
 	cp.mu.Unlock()
 	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
@@ -475,21 +510,21 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	cp.mu.Lock()
 	incomplete := checkedCandidate
 	incomplete.RetiredFiles = []string{"other.go"}
-	saved.Delivery.Migration.Cleanup.Candidate = &incomplete
-	saved.Delivery.Migration.Cleanup.State = "merging"
-	require.NoError(t, cp.cards.replaceBriefManifest(saved))
+	saved.binding.Cleanup.Candidate = &incomplete
+	saved.binding.Cleanup.State = "merging"
+	require.NoError(t, saved.save(cp.cards))
 	cp.mu.Unlock()
 	_, err = cp.ApproveLegacyCleanup(user, approval)
 	require.ErrorContains(t, err, "does not match the checked commit")
 	assert.Equal(t, branchBefore, adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
 	cp.mu.Lock()
-	saved, err = cp.loadMigrationFeature(feature.ChangeID)
+	saved, err = cp.loadMigrationAuthorization(migrationID)
 	require.NoError(t, err)
-	assert.Equal(t, "verifying_story", saved.Delivery.Migration.Cleanup.State)
-	assert.NotEmpty(t, saved.Delivery.Migration.Cleanup.Message, "the refused attempt's failure stays saved")
-	saved.Delivery.Migration.Cleanup.Candidate = &checkedCandidate
-	saved.Delivery.Migration.Cleanup.State = "merging"
-	require.NoError(t, cp.cards.replaceBriefManifest(saved))
+	assert.Equal(t, "verifying_story", saved.binding.Cleanup.State)
+	assert.NotEmpty(t, saved.binding.Cleanup.Message, "the refused attempt's failure stays saved")
+	saved.binding.Cleanup.Candidate = &checkedCandidate
+	saved.binding.Cleanup.State = "merging"
+	require.NoError(t, saved.save(cp.cards))
 	cp.mu.Unlock()
 
 	// A pending cleanup must not advance over an unrelated tracked edit.
@@ -534,24 +569,24 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	// A record an earlier build merged can still hold the failure of an
 	// attempt that later succeeded, and no kept notice. It reports nothing.
 	cp.mu.Lock()
-	earlierBuild, err := cp.loadMigrationFeature(feature.ChangeID)
+	earlierBuild, err := cp.loadMigrationAuthorization(migrationID)
 	require.NoError(t, err)
-	mergedRecord := *earlierBuild.Delivery.Migration.Cleanup
-	earlierBuild.Delivery.Migration.Cleanup.Message = "git merge failed: exit status 128"
-	earlierBuild.Delivery.Migration.Cleanup.KeptNotice = ""
-	require.NoError(t, cp.cards.replaceBriefManifest(earlierBuild))
+	mergedRecord := *earlierBuild.binding.Cleanup
+	earlierBuild.binding.Cleanup.Message = "git merge failed: exit status 128"
+	earlierBuild.binding.Cleanup.KeptNotice = ""
+	require.NoError(t, earlierBuild.save(cp.cards))
 	cp.mu.Unlock()
 	overview, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Nil(t, overview.Migration.Cleanup.Message, "a merged cleanup reports no earlier failure")
 	cp.mu.Lock()
-	*earlierBuild.Delivery.Migration.Cleanup = mergedRecord
-	require.NoError(t, cp.cards.replaceBriefManifest(earlierBuild))
+	*earlierBuild.binding.Cleanup = mergedRecord
+	require.NoError(t, earlierBuild.save(cp.cards))
 	cp.mu.Unlock()
 
 	// If Git already moved, later edits cannot prevent recording that fact.
 	cp.mu.Lock()
-	require.NoError(t, cp.cards.replaceBriefManifest(saved))
+	require.NoError(t, saved.save(cp.cards))
 	cp.mu.Unlock()
 	require.NoError(t, os.WriteFile(edited, []byte(draft), 0o600))
 	// The kept copy's branch gained a commit before the restart finished.
@@ -561,14 +596,14 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	laterTip := adoptionTestGit(t, cleanupCopy, "rev-parse", "HEAD")
 	cp.reconcileLegacyCleanupWrite(saved)
 	cp.mu.RLock()
-	recovered, err := cp.loadMigrationFeature(feature.ChangeID)
+	recovered, err := cp.loadMigrationAuthorization(migrationID)
 	cp.mu.RUnlock()
 	require.NoError(t, err)
-	assert.Equal(t, "merged", recovered.Delivery.Migration.Cleanup.State)
+	assert.Equal(t, "merged", recovered.binding.Cleanup.State)
 	assert.Equal(t, "Highbay kept this working copy and branch "+cleanupBranch+
 		" because the branch changed after the approval. Check both for work you want to keep.\n"+cleanupCopy,
-		recovered.Delivery.Migration.Cleanup.KeptNotice)
-	assert.Empty(t, recovered.Delivery.Migration.Cleanup.Message, "the merge clears the earlier attempt's failure")
+		recovered.binding.Cleanup.KeptNotice)
+	assert.Empty(t, recovered.binding.Cleanup.Message, "the merge clears the earlier attempt's failure")
 	assert.Equal(t, laterTip, adoptionTestGit(t, repo, "rev-parse", "refs/heads/"+cleanupBranch))
 	data, err = os.ReadFile(edited)
 	require.NoError(t, err)
@@ -624,7 +659,9 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	assert.Contains(t, fixture.calls, "wake:"+feature.ChangeID)
 
 	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerGuide, CallerID: "architect"})
-	replayed, err := cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{Brief: scope.Brief})
+	replayed, err := cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{
+		ChangeID: migrationID, StartingCommit: initial, Brief: scope.Brief,
+	})
 	require.NoError(t, err)
 	assert.Equal(t, migrationID, replayed.ChangeID)
 }

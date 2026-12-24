@@ -87,7 +87,7 @@ func TestLegacyCleanupKeepsAFinishedCheckWhenTheServerStops(t *testing.T) {
 		case <-t.Context().Done():
 		}
 	}()
-	cp.checkLegacyCandidate(cp.serverCtx, feature, verifyrun.Request{})
+	cp.checkLegacyCandidate(cp.serverCtx, jointMigrationAuthorization(feature), verifyrun.Request{})
 
 	require.NoError(t, cp.Close())
 	cp = newControlPlane(t, opts)

@@ -442,9 +442,9 @@ func TestArchitectOwesWorkFollowsItsLastStep(t *testing.T) {
 				brief.Outcomes = &genhighbay.BriefOutcomes{Revision: 1}
 				brief.Corrections = []briefCorrection{{ID: "correction-1", Original: "Refund within a day.", State: tc.correction}}
 			}
-			assert.Equal(t, tc.owes, architectOwesWork([]briefRecord{brief}, nil))
+			assert.Equal(t, tc.owes, architectOwesWork([]briefRecord{brief}, nil, nil))
 		})
 	}
-	assert.True(t, architectOwesWork([]briefRecord{{ChangeID: "begun"}}, nil),
+	assert.True(t, architectOwesWork([]briefRecord{{ChangeID: "begun"}}, nil, nil),
 		"a request without a delivery is the Architect's until it proposes")
 }

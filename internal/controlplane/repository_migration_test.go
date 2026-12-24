@@ -56,10 +56,11 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerGuide, CallerID: "architect"})
 	begin := &genhighbay.BeginMigrationChangePayload{
+		ChangeID: "change-unavailable", StartingCommit: commit,
 		Brief: "Preserve behavior of the service at its existing entry point.",
 	}
 	_, err := cp.BeginMigrationChange(guide, begin)
-	require.ErrorContains(t, err, "no saved migrate-first decision")
+	require.Equal(t, "not_found", goaErrorName(err))
 	request := &genhighbay.StartRepositoryBriefPayload{
 		SubmissionKey: "ed29bde1-6540-4e91-b861-ba7ce8a623ba",
 		Commit:        commit, Brief: "Add a report after migration.",
@@ -91,6 +92,10 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 
 	feature, err := cp.StartRepositoryBrief(user, request)
 	require.NoError(t, err)
+	workspace, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Migration)
+	begin.ChangeID = workspace.Migration.MigrationChangeID
 	select {
 	case <-running:
 	case <-time.After(15 * time.Second):
@@ -109,19 +114,22 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "retry")
 	work, err := cp.NextArchitectTask(guide)
 	require.NoError(t, err)
-	assert.Equal(t, ArchitectTask{Kind: ArchitectMigration, ChangeID: feature.ChangeID, StartingCommit: commit}, work)
+	assert.Equal(t, ArchitectTask{Kind: ArchitectMigration, ChangeID: begin.ChangeID, StartingCommit: commit}, work)
+	changes, err := cp.ListChanges(guide)
+	require.NoError(t, err)
+	assert.Equal(t, &genhighbay.MigrationAssignment{ChangeID: begin.ChangeID, StartingCommit: commit}, changes.MigrationToFrame)
 
 	// The Architect may have read the workspace record before initialization
 	// publishes the bound path. Its inspected target must suffice even when
 	// the saved migration points at a different inode.
 	cp.mu.Lock()
-	held, loadErr := cp.loadMigrationFeature(feature.ChangeID)
+	held, loadErr := cp.loadMigrationAuthorization(begin.ChangeID)
 	cp.mu.Unlock()
 	require.NoError(t, loadErr)
-	originalTarget := held.Delivery.Migration.Target
-	held.Delivery.Migration.Target.Inode++
+	originalTarget := held.binding.Target
+	held.binding.Target.Inode++
 	cp.mu.Lock()
-	saveErr := cp.cards.replaceBriefManifest(held)
+	saveErr := held.save(cp.cards)
 	cp.mu.Unlock()
 	require.NoError(t, saveErr)
 	var publishing sync.WaitGroup
@@ -137,9 +145,9 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	cp.workspaceMu.Unlock()
 	require.NoError(t, err)
 	assert.Empty(t, work, "the Architect cannot open the migration for a different saved folder")
-	held.Delivery.Migration.Target = originalTarget
+	held.binding.Target = originalTarget
 	cp.mu.Lock()
-	saveErr = cp.cards.replaceBriefManifest(held)
+	saveErr = held.save(cp.cards)
 	cp.mu.Unlock()
 	require.NoError(t, saveErr)
 
@@ -193,12 +201,15 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	assert.Equal(t, feature.Brief, saved.Brief)
 	assert.Equal(t, feature.Attachments, saved.Attachments)
 	assert.Nil(t, saved.ArchitectReadAt)
-	workspace, err := cp.GetWorkspace(user)
+	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.Migration)
-	assert.Equal(t, feature.ChangeID, workspace.Migration.FeatureChangeID)
-	assert.Equal(t, &migration.ChangeID, workspace.Migration.MigrationChangeID)
+	assert.Equal(t, &feature.ChangeID, workspace.Migration.FeatureChangeID)
+	assert.Equal(t, migration.ChangeID, workspace.Migration.MigrationChangeID)
 	assert.Equal(t, "designing", workspace.Migration.State)
+	changes, err = cp.ListChanges(guide)
+	require.NoError(t, err)
+	assert.Nil(t, changes.MigrationToFrame)
 }
 
 // assertMigrationBriefAction checks both places the owner can open the saved feature.

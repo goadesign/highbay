@@ -44,6 +44,7 @@ type projectChanges struct {
 	requiredFixes      []*genhighbay.WorkspaceProposal
 	workspaceTeam      WorkspaceTeam
 	terminalRequests   []*genhighbay.WorkspaceAgentRequest
+	architectOwesWork  bool
 	activity           []*genhighbay.WorkspaceActivity
 	testRepair         *genhighbay.TestRepair
 	testerRecovery     *genhighbay.TesterCheckRecovery
@@ -171,6 +172,14 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 		span.RecordError(state.unreadableBriefs[0].err)
 		span.SetStatus(codes.Error, "read submitted briefs")
 	}
+	if principal, _ := PrincipalFromContext(ctx); principal.Kind == CallerGuide && state.migration != nil {
+		switch state.migration.State {
+		case "waiting_for_architect", "retry_architect":
+			state.list.MigrationToFrame = &genhighbay.MigrationAssignment{
+				ChangeID: state.migration.MigrationChangeID, StartingCommit: state.migration.StartingCommit,
+			}
+		}
+	}
 	return state.list, nil
 }
 
@@ -279,6 +288,21 @@ func (c *ControlPlane) readProjectChanges(
 		submissions[id] = brief.SubmittedAt
 		return false
 	})
+	var architectWork bool
+	var currentMigration migrationAuthorization
+	if owner == c.team.Owner {
+		starts, err := c.migrationAuthorizationsFor(briefs.pending)
+		if err != nil {
+			c.mu.RUnlock()
+			return nil, err
+		}
+		architectWork = architectOwesWork(briefs.pending, records, starts)
+		currentMigration, err = activeMigration(starts)
+		if err != nil {
+			c.mu.RUnlock()
+			return nil, err
+		}
+	}
 	projectBuild, buildsErr := c.cards.loadProjectBuilds()
 	// The project build history is one file per project, so a damaged file
 	// cannot be attributed to one Change Card. Continue with no build
@@ -581,9 +605,11 @@ func (c *ControlPlane) readProjectChanges(
 			return nil, err
 		}
 		checkable = checkableMerges(placed, held)
-		migration, err = c.repositoryMigrationProgress(ctx, briefs.pending)
-		if err != nil {
-			return nil, err
+		if currentMigration.binding != nil && (currentMigration.feature == nil || briefNeedsMigration(*currentMigration.feature)) {
+			migration, err = c.readRepositoryMigrationProgress(ctx, currentMigration.changeID)
+			if err != nil && !expectedRequestRefusal(err) {
+				return nil, err
+			}
 		}
 		if target != nil && projectBuild.Current != nil {
 			c.mu.RLock()
@@ -604,8 +630,9 @@ func (c *ControlPlane) readProjectChanges(
 		checkableMerges: checkable, mergedChanges: merged, currentDesign: currentDesign, targetBranchCommit: targetBranchCommit,
 		waitingEnhancement: waitingEnhancement, requiredFixes: requiredFixes,
 		workspaceTeam: workspaceTeam, testRepair: testRepair, migration: migration, storyEvaluation: story,
-		testerRecovery:  c.testerCheckRecovery(ctx, projectBuild.TesterCheck),
-		unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
+		architectOwesWork: architectWork,
+		testerRecovery:    c.testerCheckRecovery(ctx, projectBuild.TesterCheck),
+		unreadableCards:   unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
 	}
 	if team != nil {
 		state.terminalRequests = workspaceTerminalRequests(state)
