@@ -3,10 +3,9 @@ package main
 import (
 	"bytes"
 	"io"
+	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -64,7 +63,7 @@ func TestGenStudioSuiteUsesItsParent(t *testing.T) {
 }
 
 // stageStudioGenFixture uses the compiler's existing three-service design
-// fixture and resolves the suite manifests beside that actual parent.
+// with committed parent and suite manifests.
 func stageStudioGenFixture(t *testing.T) (parent, eval string) {
 	t.Helper()
 	root, err := os.OpenRoot("../../internal/designeval/testdata/incidents_v2")
@@ -73,27 +72,13 @@ func stageStudioGenFixture(t *testing.T) (parent, eval string) {
 	require.NoError(t, err)
 	require.NoError(t, root.Close())
 
-	const module = "example.com/incidents"
-	authored["go.mod"] = "module " + module + "\n\ngo 1.24\n"
-	for _, dependency := range []string{
-		"github.com/goadesign/highbay/story", "goa.design/goa-ai", "goa.design/goa/v3", "goa.design/model",
-	} {
-		authored["go.mod"] += "require " + dependency + " " + testmodule.HighbayVersion(t, dependency) + "\n"
-	}
-	system := testmodule.Tidy(t, authored)
-	parent = writeModule(t, system)
+	const fixture = "testdata/studio-gen"
+	maps.Copy(authored, testmodule.FixtureManifests(t, fixture))
+	parent = writeModule(t, authored)
 	eval = filepath.Join(parent, "eval")
-	require.NoError(t, os.MkdirAll(filepath.Join(eval, "design"), 0o755))
-	suiteMod := strings.Replace(system["go.mod"], "module "+module+"\n", "module "+module+"/eval\n", 1) +
-		"\nrequire " + module + " v0.0.0\nreplace " + module + " => ..\n"
-	require.NoError(t, os.WriteFile(filepath.Join(eval, "go.mod"), []byte(suiteMod), 0o644))
-	require.NoError(t, os.WriteFile(filepath.Join(eval, "design/suite.go"), []byte(studioGenSuiteDesign), 0o644))
-
-	tidy := exec.CommandContext(t.Context(), "go", "mod", "tidy")
-	tidy.Dir = eval
-	tidy.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=mod", "GOTOOLCHAIN=local")
-	tidyOutput, err := tidy.CombinedOutput()
-	require.NoError(t, err, "%s", tidyOutput)
+	suite := testmodule.FixtureManifests(t, filepath.Join(fixture, "eval"))
+	suite["design/suite.go"] = studioGenSuiteDesign
+	layout(t, eval, suite)
 	return parent, eval
 }
 

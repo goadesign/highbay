@@ -565,8 +565,10 @@ var _ = Design("Shop", "Shop fixture.", func() {
 		authored := map[string]string{
 			"design/design.go": api, "services/shop/design/design.go": service, "diagram/model/model.go": diagram,
 		}
-		parent := testmodule.Module(t, module, "", authored)
-		manifests := map[string]string{"go.mod": parent["go.mod"], "go.sum": parent["go.sum"]}
+		const fixturePath = "testdata/studio-writer"
+		manifests := testmodule.FixtureManifests(t, fixturePath)
+		parent := maps.Clone(authored)
+		maps.Copy(parent, manifests)
 		parent["docs/design/index.md"] = "# Shop\n"
 		parent["docs/design/shop.md"] = "# Shop service\n\n@service:shop answers health checks.\n"
 		for name, content := range parent {
@@ -582,41 +584,14 @@ var _ = Design("Shop", "Shop fixture.", func() {
 		delete(authored, "docs/design/shop.md")
 		closure := designeval.ContractFilesClosure{Files: authored, Manifests: manifests, DesignDeps: system.DesignDeps}
 
-		stage := t.TempDir()
-		for name, content := range parent {
-			writeFixtureFile(t, stage, name, content)
-		}
-		evalDir := filepath.Join(stage, "eval")
-		goMod := "module " + module + "/eval\n\ngo 1.27.3\n\nrequire (\n" +
-			"\t" + module + " v0.0.0\n" +
-			"\tgoa.design/goa/v3 " + testmodule.HighbayVersion(t, "goa.design/goa/v3") + "\n" +
-			"\tgoa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n" +
-			")\n\nreplace " + module + " => ..\n"
-		design := strings.Replace(fixtureDesign, "import (", "import (\n\t_ \""+module+"/design\"", 1)
-		writeFixtureFile(t, evalDir, "go.mod", goMod)
-		writeFixtureFile(t, evalDir, "design/design.go", design)
-		runGoModTidyInDir(t, evalDir)
-		snapshot := map[string]string{"design/design.go": design, "acceptance/acceptance.go": fixtureAcceptance(quietInit)}
-		for _, name := range []string{"go.mod", "go.sum"} {
-			raw, err := os.ReadFile(filepath.Join(evalDir, name))
-			require.NoError(t, err)
-			snapshot[name] = string(raw)
-		}
+		snapshot := testmodule.FixtureManifests(t, filepath.Join(fixturePath, "eval"))
+		snapshot["design/design.go"] = strings.Replace(fixtureDesign, "import (", "import (\n\t_ \""+module+"/design\"", 1)
+		snapshot["acceptance/acceptance.go"] = fixtureAcceptance(quietInit)
 		generated, err := testEvaluator.GenerateSuite(t.Context(), closure, snapshot)
 		require.NoError(t, err)
 		require.Contains(t, generated, "gen/cmd/shop-evals/main.go")
 		for name, content := range generated {
 			snapshot[name] = string(content)
-		}
-		snapshot["go.mod"] += "\nrequire github.com/goadesign/highbay " + testmodule.StudioHighbayVersion + "\n"
-		for name, content := range snapshot {
-			writeFixtureFile(t, evalDir, name, content)
-		}
-		runGoModTidyInDir(t, evalDir)
-		for _, name := range []string{"go.mod", "go.sum"} {
-			raw, err := os.ReadFile(filepath.Join(evalDir, name))
-			require.NoError(t, err)
-			snapshot[name] = string(raw)
 		}
 		files := maps.Clone(parent)
 		files["README.md"] = "shop\n"
@@ -626,14 +601,6 @@ var _ = Design("Shop", "Shop fixture.", func() {
 		fixture.files = files
 	}
 	return maps.Clone(fixture.files)
-}
-
-// writeFixtureFile writes one module source or manifest into private staging.
-func writeFixtureFile(t *testing.T, root, name, content string) {
-	t.Helper()
-	file := filepath.Join(root, filepath.FromSlash(name))
-	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
-	require.NoError(t, os.WriteFile(file, []byte(content), 0o600))
 }
 
 // fixtureAcceptance gives the generated program its hooks. Its init function

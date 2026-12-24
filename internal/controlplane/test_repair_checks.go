@@ -56,6 +56,9 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 			if err != nil {
 				return "", err
 			}
+			if err := stageDeclaredTestModules(work, repair.Repo, root, originalFiles); err != nil {
+				return "", err
+			}
 			candidateFiles, err = listBaselineFiles(work, repair.Repo, repair.Prefix, string(repair.Candidate.Commit))
 			if err != nil {
 				return "", err
@@ -113,6 +116,9 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 		c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) { current.Candidate = &candidate })
 		original := c.runRepairVerdict(ctx, originalID, func(work context.Context) (checkHelperResult, error) {
 			return c.runExportedModuleCheck(work, originalID, checkToolOriginalTests, func(root string, _ *os.Root) (string, error) {
+				if err := stageDeclaredTestModules(work, repair.Repo, root, originalFiles); err != nil {
+					return "", err
+				}
 				if err := exportRepairTree(work, repair.Repo, originalFiles, filepath.Join(root, "base")); err != nil {
 					return "", err
 				}
@@ -364,6 +370,13 @@ func (op *checkOperation) checkRepair(
 		module = repairHybridModule
 	} else if err := op.reportServiceImports(); err != nil {
 		return checkHelperResult{}, op.finish(err)
+	}
+	if _, ok, err := op.prepareDeclaredTestModules(ctx); err != nil || !ok {
+		if err != nil {
+			return checkHelperResult{}, op.finish(err)
+		}
+		outcome := repairSetupFailure(op.id, "Highbay could not prepare the declared Go test modules. Read the check output.")
+		return checkHelperResult{Repair: outcome}, op.finish(nil)
 	}
 	shared := originalTestModule == repairCandidateModule
 	var coverageFailure *genhighbay.RepairCheck

@@ -1529,6 +1529,31 @@ If the project has a saved failure on the same module and commit but its
 checkout identity changed, the owner can start a check against the current
 checkout. The earlier failure stays available as `adoption.previous_baseline`.
 
+##### Prepare separate Go modules used by tests
+
+If your tests run Go in separate fixture modules, commit `go.test.modules`
+beside the selected module's `go.mod`. List each fixture directory on its own
+line, for example `testdata/starter`. Use exact relative paths with forward
+slashes. Each directory must contain a committed `go.mod`. Commit its
+`go.sum` when the fixture has one. The declaration and manifests must be
+regular files. A local `replace` in a listed fixture's `go.mod` must resolve
+to another listed fixture directory or to the selected module root. For
+example, `replace example.com/shop => ..` in `testdata/starter/eval` can refer
+to `testdata/starter` when both directories are listed. If a fixture refers to
+the selected module root, Highbay includes the root's committed manifests.
+Go applies each module's own replacements when running in that module as the
+main module.
+
+Highbay downloads the dependencies selected by each listed manifest and
+loads the module graph metadata before running the selected module's tests
+offline. A download can add archives for versions the root module does not
+use, along with version metadata and module files. Read the saved check
+output if a download fails. Highbay uses the selected commit for a baseline
+and the starting commit for Test Repair and Legacy cleanup. A fixture that
+replaces the selected module root during repair or cleanup uses the starting
+commit's root manifest for this download. The candidate's own dependencies
+still come from its committed root manifest.
+
 #### `rerun_baseline_check`
 
 `POST /workspace/adoption/baseline/rerun`, the project owner. Send the
