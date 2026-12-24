@@ -7900,10 +7900,108 @@ async function checkDecisionPreviewResize(tab, wide, narrow, theme, captureDir) 
     throw new Error("answer-receipt: the next keystroke did not reach the answer");
   }
   await shot("answer-editor-after-resize");
+  await checkQuestionAnswerFoot(tab, wide, narrow, theme, captureDir);
   await setViewportAndTheme(tab, wide, theme);
   if (!await evaluate(tab, `${editing(typed, 7)} && ${rail} === null`)) {
     throw new Error("answer-receipt: widening moved the editor or reopened its preview");
   }
+}
+
+// checkQuestionAnswerFoot proves the custom-answer footer preserves desktop
+// side-by-side placement while stacking at phone widths (390px and 320px) so
+// placeholder text and real multi-line answers stay unclipped and Send stays
+// keyboard- and touch-reachable even at keyboard-tight phone heights.
+async function checkQuestionAnswerFoot(tab, wide, narrow, theme, captureDir) {
+  const editor = 'document.querySelector(\'textarea[aria-label="Your answer"]\')';
+  const send = 'document.querySelector(\'.ui-question-foot button[type="submit"]\')';
+  const box = 'document.querySelector(\'.ui-question-card .ui-question-box\')';
+  const measure = () => evaluate(tab, `(() => {
+    const field = ${editor};
+    const button = ${send};
+    const card = ${box};
+    if (!field || !button || !card) return null;
+    const f = field.getBoundingClientRect();
+    const b = button.getBoundingClientRect();
+    const c = card.getBoundingClientRect();
+    const cx = b.left + b.width / 2;
+    const cy = b.top + b.height / 2;
+    const hit = document.elementFromPoint(cx, cy);
+    return {
+      field: { left: f.left, right: f.right, top: f.top, bottom: f.bottom, width: f.width, height: f.height,
+        clientHeight: field.clientHeight, scrollHeight: field.scrollHeight },
+      send: { left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, height: b.height,
+        disabled: button.disabled, hit: hit === button || button.contains(hit) },
+      box: { width: c.width },
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+    };
+  })()`);
+  const savedValue = await evaluate(tab, `(${editor})?.value ?? ""`);
+  const multiLine = "Notify the pickup desk when the hold expires.\nInclude the order number and customer name.\nKeep expired holds for 24 hours before cancelling.";
+
+  await setViewportAndTheme(tab, wide, theme);
+  const desktop = await measure();
+  if (!desktop || desktop.send.left < desktop.field.right - 1 || Math.abs(desktop.send.top - desktop.field.top) > 4) {
+    throw new Error(`answer-receipt: desktop answer foot did not keep Send beside the textarea: ${JSON.stringify(desktop)}`);
+  }
+
+  for (const viewport of [narrow, { name: "small-phone", width: 320, height: 844, mobile: true }]) {
+    await setViewportAndTheme(tab, viewport, theme);
+    await typeAnswerDraft(tab, "");
+    await evaluate(tab, 'document.querySelector(".ui-question-foot")?.scrollIntoView({ block: "nearest" })');
+    const empty = await measure();
+    if (!empty || empty.scrollWidth > empty.innerWidth + 1) {
+      throw new Error(`answer-receipt: empty answer foot overflowed at ${viewport.width}px: ${JSON.stringify(empty)}`);
+    }
+    if (empty.send.top < empty.field.bottom - 1 || empty.field.width < empty.box.width - 44) {
+      throw new Error(`answer-receipt: narrow answer foot did not stack full-width at ${viewport.width}px: ${JSON.stringify(empty)}`);
+    }
+    if (empty.field.scrollHeight > empty.field.clientHeight + 1 || empty.field.height < 54) {
+      throw new Error(`answer-receipt: narrow answer placeholder clipped at ${viewport.width}px: ${JSON.stringify(empty)}`);
+    }
+    if (empty.send.height < 44 || empty.send.right > empty.innerWidth + 1) {
+      throw new Error(`answer-receipt: narrow Send target is undersized or clipped at ${viewport.width}px: ${JSON.stringify(empty)}`);
+    }
+    if (captureDir) {
+      await capturePNG(tab, path.join(captureDir, "answer-receipt", `answer-foot-empty-${viewport.width}-${theme}.png`));
+    }
+
+    await typeAnswerDraft(tab, multiLine);
+    await evaluate(tab, `(${send}).scrollIntoView({ block: "nearest" })`);
+    const grown = await measure();
+    if (!grown || grown.scrollWidth > grown.innerWidth + 1) {
+      throw new Error(`answer-receipt: multi-line answer overflowed at ${viewport.width}px: ${JSON.stringify(grown)}`);
+    }
+    if (grown.field.height <= empty.field.height + 16 || grown.field.height > Math.round(viewport.height * 0.35)) {
+      throw new Error(`answer-receipt: multi-line answer height out of bounds at ${viewport.width}px: ${JSON.stringify({ empty: empty.field, grown: grown.field })}`);
+    }
+    if (grown.send.disabled || !grown.send.hit || grown.send.bottom > grown.innerHeight + 1) {
+      throw new Error(`answer-receipt: Send was not reachable after multi-line typing at ${viewport.width}px: ${JSON.stringify(grown)}`);
+    }
+    await evaluate(tab, `(${editor}).focus()`);
+    for (const type of ["rawKeyDown", "keyUp"]) {
+      await tab.dt.send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 }, tab.sessionId);
+    }
+    if ((await until(tab, `document.activeElement === (${send})`)).timed_out) {
+      throw new Error(`answer-receipt: Tab from narrow answer textarea did not reach Send at ${viewport.width}px`);
+    }
+    if (captureDir) {
+      await capturePNG(tab, path.join(captureDir, "answer-receipt", `answer-foot-multiline-${viewport.width}-${theme}.png`));
+    }
+  }
+
+  // Keyboard-tight phone viewport height: multi-line answer stays bounded and Send stays hit-testable.
+  await setViewportAndTheme(tab, { name: "small-phone-keyboard", width: 320, height: 420, mobile: true }, theme);
+  await evaluate(tab, `(${send}).scrollIntoView({ block: "nearest" })`);
+  const tight = await measure();
+  if (!tight || tight.scrollWidth > tight.innerWidth + 1 || tight.field.height > Math.round(420 * 0.35) ||
+    !tight.send.hit || tight.send.bottom > tight.innerHeight + 1) {
+    throw new Error(`answer-receipt: Send was not reachable at keyboard-tight 320x420 height: ${JSON.stringify(tight)}`);
+  }
+
+  await typeAnswerDraft(tab, savedValue);
+  await evaluate(tab, `(${editor}).focus(); (${editor}).setSelectionRange(7, 7)`);
 }
 
 // keepAndReopenProposal uses the focused proposal's Not now control and

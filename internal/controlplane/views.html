@@ -4551,6 +4551,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     overflow-wrap: anywhere;
   }
   .ui-question-box {
+    container-type: inline-size;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--r-lg);
@@ -4629,9 +4630,29 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .ui-question-foot > .ui-textarea {
     min-block-size: 40px;
+    max-block-size: min(10lh, 32dvh);
+    field-sizing: content;
+    scroll-margin-block-end: var(--s4);
   }
   .ui-question-foot > .ui-button {
     min-block-size: 40px;
+    scroll-margin-block-end: var(--s4);
+  }
+  @container (max-width: 440px) {
+    .ui-question-foot {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s2);
+      padding-inline: var(--s4);
+    }
+    .ui-question-foot > .ui-textarea {
+      min-block-size: 56px;
+      max-block-size: min(8lh, 28dvh);
+      resize: none;
+    }
+    .ui-question-foot > .ui-button {
+      justify-self: end;
+      min-block-size: 44px;
+    }
   }
   .ui-question-box > .workspace-actions {
     padding: 12px 16px;
