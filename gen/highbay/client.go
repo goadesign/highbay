@@ -106,6 +106,7 @@ type Client struct {
 	CheckLegacyCleanupEndpoint            goa.Endpoint
 	StartTestRepairEndpoint               goa.Endpoint
 	ApproveTestRepairEndpoint             goa.Endpoint
+	RecoverRepositoryDiffEndpoint         goa.Endpoint
 	DiscardTestRepairEndpoint             goa.Endpoint
 	GetTestRepairDiffEndpoint             goa.Endpoint
 	GetTestRepairFileEndpoint             goa.Endpoint
@@ -167,7 +168,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, prepareMergeReview, listMergeReviewFiles, getMergeReviewFile, runBaselineCheck, rerunBaselineCheck, confirmCheckStopped, stopRepositoryCheck, retryRepositoryCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, listServiceCommitFiles, getServiceCommitFile, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignChangeRequest, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, prepareMergeReview, listMergeReviewFiles, getMergeReviewFile, runBaselineCheck, rerunBaselineCheck, confirmCheckStopped, stopRepositoryCheck, retryRepositoryCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, recoverRepositoryDiff, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, listServiceCommitFiles, getServiceCommitFile, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignChangeRequest, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                    goldenPath,
 		ModelDiagramWritingEndpoint:           modelDiagramWriting,
@@ -260,6 +261,7 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		CheckLegacyCleanupEndpoint:            checkLegacyCleanup,
 		StartTestRepairEndpoint:               startTestRepair,
 		ApproveTestRepairEndpoint:             approveTestRepair,
+		RecoverRepositoryDiffEndpoint:         recoverRepositoryDiff,
 		DiscardTestRepairEndpoint:             discardTestRepair,
 		GetTestRepairDiffEndpoint:             getTestRepairDiff,
 		GetTestRepairFileEndpoint:             getTestRepairFile,
@@ -1673,6 +1675,7 @@ func (c *Client) StartLegacyCleanup(ctx context.Context, p *StartLegacyCleanupPa
 //   - "not_found" (type *goa.ServiceError): That cleanup no longer exists.
 //   - "conflict" (type *goa.ServiceError): The candidate or original branch changed.
 //   - "unprocessable" (type *goa.ServiceError): The candidate does not have both passing checks or the worktree is busy.
+//   - "unavailable" (type *goa.ServiceError): The complete cleanup diff is unavailable or the project server is stopping.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) ApproveLegacyCleanup(ctx context.Context, p *ApproveLegacyCleanupPayload) (res *LegacyCleanup, err error) {
@@ -1705,7 +1708,7 @@ func (c *Client) DiscardLegacyCleanup(ctx context.Context, p *DiscardLegacyClean
 // GetLegacyCleanupDiff may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The cleanup has no candidate diff.
 //   - "unprocessable" (type *goa.ServiceError): The cursor is invalid or belongs to an earlier check. Open the diff again.
-//   - "unavailable" (type *goa.ServiceError): The complete diff is unavailable.
+//   - "unavailable" (type *goa.ServiceError): The complete cleanup diff is pending, missing, or could not be verified. For a settled check, restore the saved diff from its recorded commits.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) GetLegacyCleanupDiff(ctx context.Context, p *GetLegacyCleanupDiffPayload) (res *RepairDiffPage, err error) {
@@ -1803,6 +1806,20 @@ func (c *Client) ApproveTestRepair(ctx context.Context, p *ApproveTestRepairPayl
 	return ires.(*TestRepair), nil
 }
 
+// RecoverRepositoryDiff calls the "recover_repository_diff" endpoint of the
+// "highbay" service.
+// RecoverRepositoryDiff may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The selected repair or cleanup no longer has a candidate to review.
+//   - "conflict" (type *goa.ServiceError): The candidate or check changed or its evidence is still in use. Open the current review.
+//   - "unprocessable" (type *goa.ServiceError): The checked changes are inconsistent or their complete patch exceeds the evidence budget.
+//   - "unavailable" (type *goa.ServiceError): The server is stopping or cannot read the recorded commits or save the patch.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) RecoverRepositoryDiff(ctx context.Context, p *RecoverRepositoryDiffPayload) (err error) {
+	_, err = c.RecoverRepositoryDiffEndpoint(ctx, p)
+	return
+}
+
 // DiscardTestRepair calls the "discard_test_repair" endpoint of the "highbay"
 // service.
 // DiscardTestRepair may return the following errors:
@@ -1824,7 +1841,7 @@ func (c *Client) DiscardTestRepair(ctx context.Context, p *DiscardTestRepairPayl
 // GetTestRepairDiff may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The repair has no candidate diff.
 //   - "unprocessable" (type *goa.ServiceError): The cursor is invalid or belongs to an earlier check. Open the diff again.
-//   - "unavailable" (type *goa.ServiceError): The candidate's complete diff is still being recorded or needs to be checked again.
+//   - "unavailable" (type *goa.ServiceError): The candidate's complete diff is pending, missing, or could not be verified. For a settled check, restore the saved diff from its recorded commits.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) GetTestRepairDiff(ctx context.Context, p *GetTestRepairDiffPayload) (res *RepairDiffPage, err error) {

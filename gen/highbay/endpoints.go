@@ -106,6 +106,7 @@ type Endpoints struct {
 	CheckLegacyCleanup            goa.Endpoint
 	StartTestRepair               goa.Endpoint
 	ApproveTestRepair             goa.Endpoint
+	RecoverRepositoryDiff         goa.Endpoint
 	DiscardTestRepair             goa.Endpoint
 	GetTestRepairDiff             goa.Endpoint
 	GetTestRepairFile             goa.Endpoint
@@ -270,6 +271,7 @@ func NewEndpoints(s Service) *Endpoints {
 		CheckLegacyCleanup:            NewCheckLegacyCleanupEndpoint(s),
 		StartTestRepair:               NewStartTestRepairEndpoint(s),
 		ApproveTestRepair:             NewApproveTestRepairEndpoint(s),
+		RecoverRepositoryDiff:         NewRecoverRepositoryDiffEndpoint(s),
 		DiscardTestRepair:             NewDiscardTestRepairEndpoint(s),
 		GetTestRepairDiff:             NewGetTestRepairDiffEndpoint(s),
 		GetTestRepairFile:             NewGetTestRepairFileEndpoint(s),
@@ -424,6 +426,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.CheckLegacyCleanup = m(e.CheckLegacyCleanup)
 	e.StartTestRepair = m(e.StartTestRepair)
 	e.ApproveTestRepair = m(e.ApproveTestRepair)
+	e.RecoverRepositoryDiff = m(e.RecoverRepositoryDiff)
 	e.DiscardTestRepair = m(e.DiscardTestRepair)
 	e.GetTestRepairDiff = m(e.GetTestRepairDiff)
 	e.GetTestRepairFile = m(e.GetTestRepairFile)
@@ -1282,6 +1285,15 @@ func NewApproveTestRepairEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*ApproveTestRepairPayload)
 		return s.ApproveTestRepair(ctx, p)
+	}
+}
+
+// NewRecoverRepositoryDiffEndpoint returns an endpoint function that calls the
+// method "recover_repository_diff" of service "highbay".
+func NewRecoverRepositoryDiffEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RecoverRepositoryDiffPayload)
+		return nil, s.RecoverRepositoryDiff(ctx, p)
 	}
 }
 

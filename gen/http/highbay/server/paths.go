@@ -464,6 +464,11 @@ func ApproveTestRepairHighbayPath(repairID string) string {
 	return fmt.Sprintf("/workspace/adoption/repairs/%v/approve", repairID)
 }
 
+// RecoverRepositoryDiffHighbayPath returns the URL path to the highbay service recover_repository_diff HTTP endpoint.
+func RecoverRepositoryDiffHighbayPath() string {
+	return "/workspace/adoption/review-diff/recover"
+}
+
 // DiscardTestRepairHighbayPath returns the URL path to the highbay service discard_test_repair HTTP endpoint.
 func DiscardTestRepairHighbayPath(repairID string) string {
 	return fmt.Sprintf("/workspace/adoption/repairs/%v/discard", repairID)

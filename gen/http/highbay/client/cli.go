@@ -2998,9 +2998,10 @@ func BuildApproveLegacyCleanupPayload(highbayApproveLegacyCleanupBody *string, h
 		}
 		err = json.Unmarshal([]byte(*highbayApproveLegacyCleanupBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"check_op_id\": \"cc9d8e08762b0edcaedf5b9e75e4b287\"\n   }'")
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.check_op_id", body.CheckOpID, "^[0-9a-f]{32}$"))
 		if err != nil {
 			return nil, err
 		}
@@ -3018,6 +3019,7 @@ func BuildApproveLegacyCleanupPayload(highbayApproveLegacyCleanupBody *string, h
 	}
 	v := &highbay.ApproveLegacyCleanupPayload{
 		CandidateCommit: highbay.RepositoryCommit(body.CandidateCommit),
+		CheckOpID:       body.CheckOpID,
 	}
 	v.CleanupID = highbay.LegacyCleanupID(cleanupID)
 
@@ -3165,9 +3167,10 @@ func BuildApproveTestRepairPayload(highbayApproveTestRepairBody *string, highbay
 		}
 		err = json.Unmarshal([]byte(*highbayApproveTestRepairBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"check_op_id\": \"43d8ff4dbd50d5def5822fa404755e4d\"\n   }'")
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.check_op_id", body.CheckOpID, "^[0-9a-f]{32}$"))
 		if err != nil {
 			return nil, err
 		}
@@ -3185,8 +3188,71 @@ func BuildApproveTestRepairPayload(highbayApproveTestRepairBody *string, highbay
 	}
 	v := &highbay.ApproveTestRepairPayload{
 		CandidateCommit: highbay.RepositoryCommit(body.CandidateCommit),
+		CheckOpID:       body.CheckOpID,
 	}
 	v.RepairID = highbay.TestRepairID(repairID)
+
+	return v, nil
+}
+
+// BuildRecoverRepositoryDiffPayload builds the payload for the highbay
+// recover_repository_diff endpoint from CLI flags.
+func BuildRecoverRepositoryDiffPayload(highbayRecoverRepositoryDiffBody *string) (*highbay.RecoverRepositoryDiffPayload, error) {
+	var err error
+	var body RecoverRepositoryDiffRequestBody
+	{
+		if highbayRecoverRepositoryDiffBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayRecoverRepositoryDiffBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"check_op_id\": \"ae3c97ab602ec60361602a7877cf6b24\",\n      \"review\": {\n         \"type\": \"cleanup\",\n         \"value\": \"358c772fba4fc858d00f5adc045b9885\"\n      }\n   }'")
+		}
+		if body.Review.Kind() == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("review", "body"))
+		}
+
+		if err2 := body.Review.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Review.Kind()) {
+			case "repair":
+				actual, _ := body.Review.AsRepair()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.review.value", actual, "^[0-9a-f]{32}$"))
+			case "cleanup":
+				actual, _ := body.Review.AsCleanup()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.review.value", actual, "^[0-9a-f]{32}$"))
+			}
+		}
+
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.check_op_id", body.CheckOpID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.RecoverRepositoryDiffPayload{
+		CandidateCommit: highbay.RepositoryCommit(body.CandidateCommit),
+		CheckOpID:       body.CheckOpID,
+	}
+	if body.Review.Kind() != "" {
+		switch string(body.Review.Kind()) {
+		case "repair":
+			actual, _ := body.Review.AsRepair()
+			obj := highbay.TestRepairID(actual)
+
+			u := v.Review
+			u.SetRepair((highbay.TestRepairID)(obj))
+			v.Review = u
+		case "cleanup":
+			actual, _ := body.Review.AsCleanup()
+			obj := highbay.LegacyCleanupID(actual)
+
+			u := v.Review
+			u.SetCleanup((highbay.LegacyCleanupID)(obj))
+			v.Review = u
+		}
+	}
 
 	return v, nil
 }

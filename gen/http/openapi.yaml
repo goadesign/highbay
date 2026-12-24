@@ -9345,6 +9345,7 @@ paths:
                     $ref: '#/definitions/HighbayApproveLegacyCleanupRequestBody'
                     required:
                         - candidate_commit
+                        - check_op_id
             responses:
                 "200":
                     description: OK response.
@@ -9405,6 +9406,18 @@ paths:
                             name: unprocessable
                             temporary: false
                             timeout: false
+                "503":
+                    description: 'unavailable: The complete cleanup diff is unavailable or the project server is stopping.'
+                    schema:
+                        $ref: '#/definitions/HighbayApproveLegacyCleanupUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
             schemes:
                 - http
     /workspace/adoption/cleanups/{cleanup_id}/diff:
@@ -9436,7 +9449,6 @@ paths:
                             - candidate_commit
                             - check_op_id
                             - module_directory
-                            - file_headings
                             - text
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -9475,7 +9487,7 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'unavailable: The complete diff is unavailable.'
+                    description: 'unavailable: The complete cleanup diff is pending, missing, or could not be verified. For a settled check, restore the saved diff from its recorded commits.'
                     schema:
                         $ref: '#/definitions/HighbayGetLegacyCleanupDiffUnavailableResponseBody'
                     examples:
@@ -10008,6 +10020,7 @@ paths:
                     $ref: '#/definitions/HighbayApproveTestRepairRequestBody'
                     required:
                         - candidate_commit
+                        - check_op_id
             responses:
                 "200":
                     description: OK response.
@@ -10113,7 +10126,6 @@ paths:
                             - candidate_commit
                             - check_op_id
                             - module_directory
-                            - file_headings
                             - text
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -10152,7 +10164,7 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'unavailable: The candidate''s complete diff is still being recorded or needs to be checked again.'
+                    description: 'unavailable: The candidate''s complete diff is pending, missing, or could not be verified. For a settled check, restore the saved diff from its recorded commits.'
                     schema:
                         $ref: '#/definitions/HighbayGetTestRepairDiffUnavailableResponseBody'
                     examples:
@@ -10600,6 +10612,88 @@ paths:
                     description: 'unavailable: Highbay could not check the current files.'
                     schema:
                         $ref: '#/definitions/HighbayListRepositoryFindingFilesUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/adoption/review-diff/recover:
+        post:
+            tags:
+                - highbay
+            summary: recover_repository_diff highbay
+            description: Recreate the complete patch for the exact settled repair or cleanup review from its recorded Git commits when its saved patch is unavailable. The owner reopens the diff to read it. An available patch is kept. The check, test results and Story verification are unchanged.
+            operationId: highbay#recover_repository_diff
+            parameters:
+                - name: recover_repository_diff_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayRecoverRepositoryDiffRequestBody'
+                    required:
+                        - review
+                        - candidate_commit
+                        - check_op_id
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayRecoverRepositoryDiffForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The selected repair or cleanup no longer has a candidate to review.'
+                    schema:
+                        $ref: '#/definitions/HighbayRecoverRepositoryDiffNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The candidate or check changed or its evidence is still in use. Open the current review.'
+                    schema:
+                        $ref: '#/definitions/HighbayRecoverRepositoryDiffConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The checked changes are inconsistent or their complete patch exceeds the evidence budget.'
+                    schema:
+                        $ref: '#/definitions/HighbayRecoverRepositoryDiffUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: The server is stopping or cannot read the recorded commits or save the patch.'
+                    schema:
+                        $ref: '#/definitions/HighbayRecoverRepositoryDiffUnavailableResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
@@ -25852,10 +25946,60 @@ definitions:
                 description: Exact cleanup commit the owner inspected.
                 example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            check_op_id:
+                type: string
+                description: Exact module check whose deletions the owner reviewed.
+                example: cc9d8e08762b0edcaedf5b9e75e4b287
+                pattern: ^[0-9a-f]{32}$
         example:
             candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            check_op_id: cc9d8e08762b0edcaedf5b9e75e4b287
         required:
             - candidate_commit
+            - check_op_id
+    HighbayApproveLegacyCleanupUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayApproveLegacyCleanupUnprocessableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -26523,10 +26667,17 @@ definitions:
                 description: Exact checked commit reviewed with its diff and test evidence.
                 example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            check_op_id:
+                type: string
+                description: Exact candidate check the owner reviewed.
+                example: 43d8ff4dbd50d5def5822fa404755e4d
+                pattern: ^[0-9a-f]{32}$
         example:
             candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            check_op_id: 43d8ff4dbd50d5def5822fa404755e4d
         required:
             - candidate_commit
+            - check_op_id
     HighbayApproveTestRepairUnavailableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -41084,6 +41235,276 @@ definitions:
             - timeout
             - fault
     HighbayRecoverBriefSubmissionForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRecoverRepositoryDiffConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRecoverRepositoryDiffForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRecoverRepositoryDiffNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRecoverRepositoryDiffRequestBody:
+        title: HighbayRecoverRepositoryDiffRequestBody
+        type: object
+        properties:
+            candidate_commit:
+                type: string
+                description: Exact commit displayed in the selected review.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            check_op_id:
+                type: string
+                description: Exact repository check displayed in the selected review.
+                example: ae3c97ab602ec60361602a7877cf6b24
+                pattern: ^[0-9a-f]{32}$
+            review:
+                type: object
+                description: The owner's repair or cleanup whose checked changes need a readable patch.
+                example:
+                    type: cleanup
+                    value: 358c772fba4fc858d00f5adc045b9885
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - repair
+                        value:
+                            type: string
+                            pattern: ^[0-9a-f]{32}$
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - cleanup
+                        value:
+                            type: string
+                            pattern: ^[0-9a-f]{32}$
+                      required:
+                        - type
+                        - value
+        example:
+            candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            check_op_id: ae3c97ab602ec60361602a7877cf6b24
+            review:
+                type: cleanup
+                value: 358c772fba4fc858d00f5adc045b9885
+        required:
+            - review
+            - candidate_commit
+            - check_op_id
+    HighbayRecoverRepositoryDiffUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRecoverRepositoryDiffUnprocessableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
         properties:
@@ -57424,13 +57845,6 @@ definitions:
                 description: Operation that saved these diff bytes. A new check of the same commit has a different operation ID.
                 example: 5c3e764602bfb00e3fbbc0dc98b0ecab
                 pattern: ^[0-9a-f]{32}$
-            file_headings:
-                type: string
-                description: 'Whether each file''s "diff --git" line names its file exactly. exact: Highbay saved this diff in its fixed format, in which every file, a submodule included, starts with its own "diff --git a/<path> b/<path>" line naming it from the repository root, whatever the repository''s diff settings. unproven: an earlier Highbay build saved this diff with the repository''s diff settings, which can change the prefixes or summarize a submodule without that line, so a file line only shows the text Git wrote.'
-                example: exact
-                enum:
-                    - exact
-                    - unproven
             module_directory:
                 type: string
                 description: Folder of the checked Go module relative to the repository root, named exactly as Git names it. A dot names the root. The diff names files relative to the repository root; the review's file lists and file reads name them relative to this folder.
@@ -57438,17 +57852,16 @@ definitions:
                 minLength: 1
             next_cursor:
                 type: string
-                description: Cursor for the next page of the diff captured by this same check.
+                description: Cursor for the next page of this exact saved rendering of the checked diff.
                 example: Quae sit commodi earum sit ut reprehenderit.
             text:
                 type: string
-                description: Page of the saved diff from the starting commit as UTF-8 text. Each saved byte that is not valid UTF-8 reads as U+FFFD.
+                description: Page of the saved diff as UTF-8 text. Each file starts with its own diff --git heading with repository-relative paths, quoted outside printable ASCII. Invalid UTF-8 reads as U+FFFD.
                 example: Animi quibusdam sed.
         description: One bounded page of the changes a repair or cleanup check saved between its starting and candidate commits.
         example:
             candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             check_op_id: 5c3e764602bfb00e3fbbc0dc98b0ecab
-            file_headings: exact
             module_directory: sy
             next_cursor: Quae sit commodi earum sit ut reprehenderit.
             text: Animi quibusdam sed.
@@ -57456,7 +57869,6 @@ definitions:
             - candidate_commit
             - check_op_id
             - module_directory
-            - file_headings
             - text
     RepairExampleLocation:
         title: RepairExampleLocation
