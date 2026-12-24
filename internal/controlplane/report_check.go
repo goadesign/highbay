@@ -131,9 +131,9 @@ const (
 		"then ask the test writer to report again."
 	stepFailure = "Make sure the project's git repository works (git status in the project folder) " +
 		"and the disk has free space, then ask the test writer to report again."
-	// stepUnconfirmedTestStop points the operator to the evidence for Tester
-	// preparation or checking when its Go commands may still use their files.
-	stepUnconfirmedTestStop = "Ask the project owner to open How to check in Project or Build and confirm that the earlier commands ended."
+	// stepConfirmTesterCheckStop points the Tester to the owner's confirmation
+	// for an admitted test check whose Go commands may still use their files.
+	stepConfirmTesterCheckStop = "Ask the project owner to open How to check in Project or Build and confirm that the earlier commands ended."
 	// stepTesterReportAgain tells the Tester how to resume after the owner
 	// has confirmed the earlier commands ended.
 	stepTesterReportAgain = "The project owner confirmed the earlier commands ended. Report the tests again when they are ready."
@@ -375,7 +375,7 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 	var verdict testWriterAssignment
 	if unconfirmed {
 		verdict = testWriterAssignment{
-			State: testsCouldNotRun, Step: stepUnconfirmedTestStop,
+			State: testsCouldNotRun, Step: stepConfirmTesterCheckStop,
 			Reason: "Highbay could not confirm that the test check's Go commands stopped, so it kept their files.",
 		}
 		span.RecordError(err)

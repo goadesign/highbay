@@ -10,6 +10,7 @@ package controlplane
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -19,6 +20,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 	"unicode/utf8"
 
@@ -1227,27 +1229,63 @@ func TestARecordWithAnOnBranchLockRetriesOnlyRecord(t *testing.T) {
 	})
 
 	t.Run("wait between retries ends when check context ends", func(t *testing.T) {
-		firstAttempt := make(chan struct{})
-		tests := &standInCopy{
-			check: accepting,
-			record: func(_ context.Context, call int, _ string) (string, error) {
-				if call == 1 {
-					close(firstAttempt)
-				}
-				return "", &testwriter.IndexLockError{Path: "/tmp/index.lock", Err: errors.New("index.lock")}
-			},
-		}
-		cp, revision := newReportFixture(t, Options{}, tests)
-		readBothAssignments(t, cp)
-		reportTests(t, cp, revision)
-		reported := readBuildFile(t, cp, "chg")
+		synctest.Test(t, func(t *testing.T) {
+			firstAttempt := make(chan struct{})
+			tests := &standInCopy{
+				check: accepting,
+				record: func(_ context.Context, call int, _ string) (string, error) {
+					if call == 1 {
+						close(firstAttempt)
+					}
+					return "", &testwriter.IndexLockError{Path: "index.lock", Err: errors.New("index.lock")}
+				},
+			}
+			cp, revision := newReportFixture(t, Options{}, tests)
+			readBothAssignments(t, cp)
+			workspace := cp.currentWorkspaceDir()
+			branch := testwriter.TestsRole.Branch(mustOpenBuildFile(t, cp).Number)
+			tip := productionBuildGit(t, workspace, "rev-parse", branch)
 
-		receive(t, firstAttempt)
-		time.Sleep(20 * time.Millisecond)
-		require.NoError(t, cp.Close())
-		assert.Equal(t, 1, tests.checked())
-		assert.Equal(t, 1, tests.recordCalls(), "canceling checkCtx during the retry wait must stop before a second Record attempt")
-		assert.Equal(t, reported, readBuildFile(t, cp, "chg"), "build file stays reported when stopped during Record retry wait")
+			// Capture the accepted report before the checker can claim the copy.
+			cp.workingCopyTurn <- struct{}{}
+			reportTests(t, cp, revision)
+			before, err := cp.cards.loadProjectBuilds()
+			<-cp.workingCopyTurn
+			require.NoError(t, err)
+			require.NotNil(t, before.Current)
+			require.Equal(t, testsReported, before.Current.TestWriter.State)
+			require.Nil(t, before.TesterCheck)
+
+			// Let Record return its lock error and the checker wait on the retry timer.
+			receive(t, firstAttempt)
+			synctest.Wait()
+			during, err := cp.cards.loadProjectBuilds()
+			require.NoError(t, err)
+			require.Equal(t, before.Current, during.Current)
+			operation := during.TesterCheck
+			require.NotNil(t, operation)
+			assert.Equal(t, reportIdentityOf(*before.Current), operation.Report)
+			assert.Equal(t, before.Current.Number, operation.BuildNumber)
+			state, err := cp.testerCheckState(operation)
+			require.NoError(t, err)
+			assert.Equal(t, checkOperationHeld, state)
+			_, err = os.Lstat(filepath.Join(cp.testerCheckDir(operation.ID), activeCheckFile))
+			assert.ErrorIs(t, err, os.ErrNotExist, "the Go commands have already stopped")
+			assert.Equal(t, tip, productionBuildGit(t, workspace, "rev-parse", branch))
+
+			require.NoError(t, cp.Close())
+			var stopped projectBuilds
+			require.NoError(t, json.Unmarshal(readBuildFile(t, cp, "chg"), &stopped))
+			assert.Equal(t, before.Current, stopped.Current, "the same report still awaits a verdict")
+			assert.Equal(t, operation, stopped.TesterCheck, "the pending report keeps its matching admission")
+			state, err = cp.testerCheckState(stopped.TesterCheck)
+			require.NoError(t, err)
+			assert.Equal(t, checkOperationIdle, state)
+			assert.Nil(t, cp.testerCheckRecovery(t.Context(), stopped.TesterCheck))
+			assert.Equal(t, tip, productionBuildGit(t, workspace, "rev-parse", branch))
+			assert.Equal(t, 1, tests.checked(), "closing does not run the check again")
+			assert.Equal(t, 1, tests.recordCalls(), "closing during the retry wait stops before a second Record")
+		})
 	})
 }
 
