@@ -17001,6 +17001,11 @@ test("Project channel and live workspace rows preserve reading and focus", async
 
     await t.test("DetailPane opens beside the work: heading focus, Escape closes, focus returns to the opener", () => {
       const { DetailPane } = bundleModule("src/ui/detail-pane.tsx", domGlobals);
+      const pressEscape = () => React.act(() => {
+        dom.window.document.activeElement.dispatchEvent(new dom.window.KeyboardEvent("keydown", {
+          key: "Escape", bubbles: true, cancelable: true,
+        }));
+      });
       function Harness({ place }) {
         const [open, setOpen] = React.useState(false);
         return React.createElement("div", {
@@ -17036,18 +17041,19 @@ test("Project channel and live workspace rows preserve reading and focus", async
           `${place} pane close button is named Close + title`);
         assert.ok(pane.querySelector(".dp-expand") === null,
           `${place} pane shows no Expand control without onExpand`);
+        React.act(() => opener.focus());
+        pressEscape();
+        assert.ok(host.querySelector(".dp") === pane,
+          `${place} pane stays open when Escape comes from the work beside it`);
+        React.act(() => heading.focus());
         const modal = dom.window.document.createElement("dialog");
         modal.setAttribute("open", "");
         host.appendChild(modal);
-        React.act(() => {
-          dom.window.document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-        });
+        pressEscape();
         assert.ok(host.querySelector(".dp") !== null,
           `${place} pane stays open while a modal dialog above it owns Escape`);
         modal.remove();
-        React.act(() => {
-          dom.window.document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-        });
+        pressEscape();
         assert.ok(host.querySelector(".dp") === null, `${place} pane Escape closes it`);
         assert.ok(dom.window.document.activeElement === opener,
           `${place} pane closing returns focus to the opener`);
