@@ -1325,8 +1325,9 @@ const UNCONFIRMED_CHECK_LABELS = {
   retry: "Retry dependency check",
 };
 
-// runUnconfirmedCheckScenario opens Discover on a check Highbay lost track
-// of. The confirmation is never focused on its own and the notice shows no
+// runUnconfirmedCheckScenario opens Discover while an earlier check holds
+// up baseline tests, then publishes that check's outcome. The confirmation
+// is never focused on its own and the notice shows no
 // folder or command. Keyboard users open How to check and return to it with
 // Escape. Another tab confirming the check while the guide is open closes the
 // guide with an announcement. A confirmation that reaches the server after
@@ -1390,12 +1391,30 @@ async function runUnconfirmedCheckScenario(dt, input, facts) {
   const changed = `${status}?.textContent === ${JSON.stringify(UNCONFIRMED_CHECK_LABELS.stale)} && !(${notice}) && !(${guide})
     && document.activeElement?.id === 'highbay-workspace-view'`;
 
+  // Discover shows the blocker before it can offer the owner's confirmation.
+  const readiness = `document.querySelector('section[aria-label="Repository readiness"]')`;
+  if ((await until(tab, `Boolean(${readiness})`)).timed_out) {
+    throw new Error("Discover did not show the repository step: " + JSON.stringify(await read()));
+  }
+  await capture("waiting-for-earlier-check");
+  const waiting = await evaluate(tab, `(${readiness}).innerText`);
+  const check = `Highbay needs to finish the dependency check for ${input.waiting_check_module} at commit ${input.waiting_check_commit.slice(0, 7)}`;
+  const offered = await evaluate(tab, `({
+    save: Boolean(${control(UNCONFIRMED_CHECK_LABELS.save)}),
+    test: Boolean(${control("Test this commit")}),
+    confirm: Boolean(${control(UNCONFIRMED_CHECK_LABELS.confirm)}),
+  })`);
+  if (!waiting.includes(check) || !offered.save || offered.test || offered.confirm) {
+    throw new Error("Discover did not show the earlier check as the only repository step: " + waiting);
+  }
+  await act("publish-check-outcome");
+
   // The notice names the check and nothing from its folder or commands, and
   // a check from an earlier day shows its date.
   if ((await until(tab, `Boolean(${notice})`)).timed_out) {
     throw new Error("Discover did not show the unconfirmed check: " + JSON.stringify(await read()));
   }
-  facts.unconfirmed_check = { opened: await read() };
+  facts.unconfirmed_check = { waiting, opened: await read() };
   if (facts.unconfirmed_check.opened.focused === UNCONFIRMED_CHECK_LABELS.confirm) {
     throw new Error("The confirmation took focus on its own");
   }

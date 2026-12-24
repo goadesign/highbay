@@ -1500,12 +1500,22 @@ boundary strategy, `adoption.next_action` becomes `review_service_imports` and
 queued briefs wait for the owner's choice instead of waking the Architect.
 Calling `run_baseline_check` alone never wakes the Architect. Use
 [`read_check_output`](#read_check_output) with `op_id` to page through the
-recorded output. Returns `conflict` (`409`) if `HEAD` moved or another baseline
-check is already running, `unprocessable` (`422`) when repository blockers must
+recorded output. Returns `conflict` (`409`) if `HEAD` moved or another repository
+check still holds the shared check slot, `unprocessable` (`422`) when repository blockers must
 be resolved first, `not_implemented` (`501`) when no check runner is configured,
 or `unavailable` (`503`) during shutdown. A check whose save Highbay cannot
 flush returns `fault` (`500`) and runs no tests; see
 [`confirm_check_stopped`](#confirm_check_stopped).
+When a repository check holds up the current checkout's next check or new
+repair, `get_workspace` and saved requests report
+`adoption.next_action: wait_for_repository_check`. The
+`adoption.repository_check_wait` reason names the check, commit and module,
+or says Highbay is still reconciling its saved check. The `blocked_step`
+identifies the checkout's own step whose operation must wait. A stopped
+check or saved failure remains available for review. The `accepts_requests`
+field says whether the owner can save a request for the current checkout
+while Highbay waits to start its baseline. Once a check needs the owner's
+confirmation, Discover presents that step instead.
 If setup fails because Go cannot fetch a private module, see
 [Using a local Go module proxy](#local-go-proxy).
 If the project has a saved failure on the same module and commit but its

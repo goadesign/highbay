@@ -3105,6 +3105,16 @@ type (
 		// proposal order; empty when the proposal adds none.
 		Current []string
 	}
+	// EarlierRepositoryCheck is a nested type used by the generated JSON contract.
+	EarlierRepositoryCheck = struct {
+		// The work Highbay must settle: dependencies for the design dependency check
+		// or baseline for baseline tests.
+		Check string
+		// Exact commit read by the earlier check.
+		Commit RepositoryCommit
+		// Go module read by the earlier check.
+		ModulePath string
+	}
 	// EarlyAgreementReview is a nested type used by the generated JSON contract.
 	EarlyAgreementReview = struct {
 		// Exact proposal revision the person accepted before its review finished.
@@ -3526,6 +3536,9 @@ type (
 	}
 	// QuestionSubjectChangeID is a nested type used by the generated JSON contract.
 	QuestionSubjectChangeID = string
+	// ReadingSavedRepositoryCheck is a nested type used by the generated JSON contract.
+	ReadingSavedRepositoryCheck = struct {
+	}
 	// ReadyToDraft is a nested type used by the generated JSON contract.
 	ReadyToDraft = struct {
 	}
@@ -3671,6 +3684,18 @@ type (
 		Outcome SkepticRecheckOutcome
 		// What the Skeptic checked and what still fails, if anything.
 		Observation string
+	}
+	// RepositoryCheckWait is a nested type used by the generated JSON contract.
+	RepositoryCheckWait = struct {
+		// What Highbay must settle before the current checkout can start another check
+		// or a new repair.
+		Reason RepositoryCheckWaitReason
+		// The selected checkout's step whose operation must wait. A stopped check or
+		// failed baseline still owns its existing evidence.
+		BlockedStep string
+		// Whether the owner can save a request for the checked-out commit while it
+		// waits.
+		AcceptsRequests bool
 	}
 	// RepositoryCommit is a nested type used by the generated JSON contract.
 	RepositoryCommit = string
@@ -4884,9 +4909,10 @@ type (
 		// Earlier failed baseline on the same commit when the owner starts a fresh
 		// check. Its operation ID still opens the original logs and test source.
 		PreviousBaseline *BaselineCheck
-		// The design dependency check of the inspected commit. Present exactly when
-		// the next action is checking_design_dependencies or
-		// retry_design_dependencies, or restart_check for a stopped dependency check.
+		// The design dependency check of the inspected commit. Present when its action
+		// is checking_design_dependencies or retry_design_dependencies, or when a
+		// stopped dependency check needs restart_check, including while its restart
+		// must wait.
 		DependencyCheck *DependencyCheck
 		// Why the service check stopped. Present when the next action is
 		// retry_service_imports.
@@ -4899,8 +4925,11 @@ type (
 		// earlier commit. Present exactly when the next action is
 		// confirm_check_stopped, whatever commit is checked out.
 		UnconfirmedCheck *UnconfirmedCheck
+		// Why Highbay is waiting before it can start a check or repair for this
+		// checkout. Present exactly when the next action is wait_for_repository_check.
+		RepositoryCheckWait *RepositoryCheckWait
 		// The one next step for this workspace, derived by the server from the
-		// inspection and baseline.
+		// inspection and repository checks.
 		NextAction WorkspaceNextAction
 	}
 	// WorkspaceNextAction is a nested type used by the generated JSON contract.

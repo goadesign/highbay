@@ -3801,6 +3801,19 @@ type (
 		// proposal order; empty when the proposal adds none.
 		Current []string `json:"current"`
 	}
+	// EarlierRepositoryCheckTransport is the internal JSON transport type for EarlierRepositoryCheckTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	EarlierRepositoryCheckTransport struct {
+		// The work Highbay must settle: dependencies for the design dependency check
+		// or baseline for baseline tests.
+		Check *string `json:"check"`
+		// Exact commit read by the earlier check.
+		Commit *RepositoryCommitTransport `json:"commit"`
+		// Go module read by the earlier check.
+		ModulePath *string `json:"module_path"`
+	}
 	// EarlyAgreementReviewTransport is the internal JSON transport type for EarlyAgreementReviewTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4357,6 +4370,12 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	QuestionSubjectChangeIDTransport string
+	// ReadingSavedRepositoryCheckTransport is the internal JSON transport type for ReadingSavedRepositoryCheckTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ReadingSavedRepositoryCheckTransport struct {
+	}
 	// ReadyToDraftTransport is the internal JSON transport type for ReadyToDraftTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4547,6 +4566,21 @@ type (
 		Outcome *SkepticRecheckOutcomeTransport `json:"outcome"`
 		// What the Skeptic checked and what still fails, if anything.
 		Observation *string `json:"observation"`
+	}
+	// RepositoryCheckWaitTransport is the internal JSON transport type for RepositoryCheckWaitTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RepositoryCheckWaitTransport struct {
+		// What Highbay must settle before the current checkout can start another check
+		// or a new repair.
+		Reason *RepositoryCheckWaitReason `json:"reason"`
+		// The selected checkout's step whose operation must wait. A stopped check or
+		// failed baseline still owns its existing evidence.
+		BlockedStep *string `json:"blocked_step"`
+		// Whether the owner can save a request for the checked-out commit while it
+		// waits.
+		AcceptsRequests *bool `json:"accepts_requests"`
 	}
 	// RepositoryCommitTransport is the internal JSON transport type for RepositoryCommitTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -6132,9 +6166,10 @@ type (
 		// Earlier failed baseline on the same commit when the owner starts a fresh
 		// check. Its operation ID still opens the original logs and test source.
 		PreviousBaseline *BaselineCheckTransport `json:"previous_baseline,omitempty"`
-		// The design dependency check of the inspected commit. Present exactly when
-		// the next action is checking_design_dependencies or
-		// retry_design_dependencies, or restart_check for a stopped dependency check.
+		// The design dependency check of the inspected commit. Present when its action
+		// is checking_design_dependencies or retry_design_dependencies, or when a
+		// stopped dependency check needs restart_check, including while its restart
+		// must wait.
 		DependencyCheck *DependencyCheckTransport `json:"dependency_check,omitempty"`
 		// Why the service check stopped. Present when the next action is
 		// retry_service_imports.
@@ -6147,8 +6182,11 @@ type (
 		// earlier commit. Present exactly when the next action is
 		// confirm_check_stopped, whatever commit is checked out.
 		UnconfirmedCheck *UnconfirmedCheckTransport `json:"unconfirmed_check,omitempty"`
+		// Why Highbay is waiting before it can start a check or repair for this
+		// checkout. Present exactly when the next action is wait_for_repository_check.
+		RepositoryCheckWait *RepositoryCheckWaitTransport `json:"repository_check_wait,omitempty"`
 		// The one next step for this workspace, derived by the server from the
-		// inspection and baseline.
+		// inspection and repository checks.
 		NextAction *WorkspaceNextActionTransport `json:"next_action"`
 	}
 	// WorkspaceNextActionTransport is the internal JSON transport type for WorkspaceNextActionTransport.

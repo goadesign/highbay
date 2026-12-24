@@ -1419,7 +1419,11 @@ first-use check waiting, and lets only the owner's
 scratch. It never signals the earlier processes. While a helper from an
 earlier run still holds the directory, the server waits for it to exit. While
 the saved adoption cannot be read, the server waits too and reads it again
-every minute.
+every minute. If the owner selects another checkout, the workspace reading
+and check admission use the same active operation and saved checks to
+decide whether a new check or repair can start. The next step names the earlier
+check where its record is known. A change to the active operation wakes the
+workspace even if the saved records stay the same.
 Go runs with the project server user's ordinary file and network access.
 Docker starts only declared verification service dependencies backed by an
 approved image.

@@ -15,6 +15,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhttpclient "github.com/goadesign/highbay/gen/http/highbay/client"
 	"github.com/goadesign/highbay/internal/repoclass"
+	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goahttp "goa.design/goa/v3/http"
@@ -77,6 +78,44 @@ func TestRerunBaselineChecksTheDisplayedFailure(t *testing.T) {
 	_, err = client.RerunBaselineCheck(user, request)
 	assert.Equal(t, "conflict", goaErrorName(err))
 	adoptionTestGit(t, repo, "switch", "main")
+
+	t.Run("an earlier check holds up rerun and new repair", func(t *testing.T) {
+		adoptionTestGit(t, repo, "switch", "-c", "check-design")
+		writeWorkspaceFiles(t, repo, testmodule.Module(t, "example.com/shop", "", map[string]string{
+			"design/design.go": "package design\nimport . \"goa.design/goa/v3/dsl\"\nvar _ = API(\"shop\", func() {})\n",
+		}))
+		adoptionTestGit(t, repo, "add", "go.mod", "go.sum", "design/design.go")
+		adoptionTestGit(t, repo, "commit", "-m", "Add design on another checkout")
+		insp, earlier, err := cp.inspectAdoption(user)
+		require.NoError(t, err)
+		require.True(t, earlier.Class.IsGoa())
+		held := holdGoCommands(t, "list")
+		defer held.release()
+		cp.workspaceMu.RLock()
+		cp.mu.Lock()
+		err = cp.claimAdoptionDependencyCheck(user, insp, earlier, "")
+		cp.mu.Unlock()
+		cp.workspaceMu.RUnlock()
+		require.NoError(t, err)
+		held.await(t)
+		adoptionTestGit(t, repo, "switch", "main")
+		waiting, err := cp.GetWorkspace(user)
+		require.NoError(t, err)
+		assert.EqualValues(t, "wait_for_repository_check", waiting.Adoption.NextAction)
+		require.NotNil(t, waiting.Adoption.RepositoryCheckWait)
+		assert.Equal(t, "fix_tests", waiting.Adoption.RepositoryCheckWait.BlockedStep)
+		assert.Equal(t, failed, waiting.Adoption.Baseline, "the failure still names the tested operation")
+		_, err = client.RerunBaselineCheck(user, request)
+		assertRefusalSays(t, err, "conflict", "wait for the current repository operation")
+		_, err = cp.StartTestRepair(user, &genhighbay.StartTestRepairPayload{Commit: commit})
+		assertRefusalSays(t, err, "conflict", "wait for the repository check shown in Discover")
+		held.release()
+		settleChecks(t, cp)
+		resumed, err := cp.GetWorkspace(user)
+		require.NoError(t, err)
+		assert.EqualValues(t, "fix_tests", resumed.Adoption.NextAction)
+		assert.Equal(t, failed, resumed.Adoption.Baseline)
+	})
 
 	// Set up an approved repair and a sent-and-read request from an earlier
 	// server. The request's old authorization stays in the same manifest.

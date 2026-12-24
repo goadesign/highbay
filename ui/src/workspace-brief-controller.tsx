@@ -7,9 +7,9 @@ import { BriefComposer } from "./features/brief/brief-composer";
 import { ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
 import { AgentDiscoveryNotice, LaunchChoicesBox } from "./ui";
 import {
-  adoptionBlocksStart, canStartRepositoryBrief, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
+  adoptionBlocksStart, canStartRepositoryBrief, checkoutSetupStep, checkoutStoppedCheck, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
   checkSubject, hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
-  restartableCheck, serviceCheckStep, shortCommit, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
+  serviceCheckStep, shortCommit, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
 } from "./domain/adoption";
 import { agentIsRunning, installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { ROLE_TITLES } from "./domain/roles";
@@ -36,7 +36,7 @@ export interface BriefControllerHost {
 // stoppedCheckName names the check the owner stopped on the checked-out
 // commit, whose restart a request saved there waits for.
 function stoppedCheckName(adoption: WorkspaceAdoption | undefined): string | undefined {
-  const check = restartableCheck(adoption)?.check;
+  const check = checkoutStoppedCheck(adoption)?.check;
   return check === undefined ? undefined : checkSubject(check);
 }
 
@@ -95,18 +95,21 @@ export function createBriefController(host: BriefControllerHost) {
     state.files = [];
     state.draftMessage = null;
     const adoption = host.getAdoption();
+    const step = checkoutSetupStep(adoption);
     host.announceStatus(
-      adoption?.next_action === "fix_tests" ? "Request saved."
+      step === "fix_tests" ? "Request saved."
         : adoption?.next_action === "confirm_check_stopped" ? "Request saved. It will wait for confirmation."
         : stoppedCheckName(adoption) !== undefined
           ? `Request saved. It will wait until you restart ${stoppedCheckName(adoption)}.`
+        : adoption?.next_action === "wait_for_repository_check"
+          ? "Request saved. It will wait for the earlier repository check."
         : brief.delivery?.strategy === "migrate_first"
         ? "Request saved — Highbay will migrate existing behavior to the Golden Path first."
         : brief.delivery?.state === "queued" && !hasServiceCheck(adoption)
           ? "Request saved. Design waits for the checks on this commit."
           : "Request saved.",
     );
-    if (adoption?.next_action !== "fix_tests") {
+    if (step !== "fix_tests") {
       host.onBriefAccepted(brief);
       return;
     }
@@ -297,8 +300,10 @@ export function createBriefController(host: BriefControllerHost) {
     // check's restart. The hint beside Save is then the form's only note.
     const stopped = stoppedCheckName(adoption);
     const waitsFor = adoption?.next_action === "confirm_check_stopped" ? "Your request will wait for confirmation."
-      : stopped !== undefined ? `Your request will wait until you restart ${stopped}.` : undefined;
-    const saveOnly = adoption?.next_action === "fix_tests" || waitsFor !== undefined;
+      : stopped !== undefined ? `Your request will wait until you restart ${stopped}.`
+      : adoption?.next_action === "wait_for_repository_check" && checkoutSetupStep(adoption) === "run_baseline"
+        ? "Your request will wait while Highbay finishes the earlier repository check." : undefined;
+    const saveOnly = checkoutSetupStep(adoption) === "fix_tests" || waitsFor !== undefined;
     const selectedStrategy = strategyRepository === undefined ? undefined : resolveStrategySelection(state.draft.strategy);
     const startNotice = state.draft.attempted || waitsFor !== undefined
       ? undefined

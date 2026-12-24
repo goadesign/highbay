@@ -263,6 +263,26 @@ func testUnconfirmedDependencyCheckSavedWhileServing(t *testing.T) {
 	assert.EqualValues(t, "checking_design_dependencies",
 		s.cp.adoptionForDesign(s.insp, s.target, saved, s.slot()).NextAction)
 
+	// On the other checkout, a save refused before publication still keeps
+	// the earlier check's slot. The owner cannot confirm it just yet.
+	current := s.advance(t)
+	waiting, err := s.cp.GetWorkspace(s.user)
+	require.NoError(t, err)
+	assert.Equal(t, &current, waiting.Adoption.Repository.Commit)
+	assert.EqualValues(t, "wait_for_repository_check", waiting.Adoption.NextAction)
+	assert.Nil(t, waiting.Adoption.UnconfirmedCheck)
+	require.NotNil(t, waiting.Adoption.RepositoryCheckWait)
+	earlier, found := waiting.Adoption.RepositoryCheckWait.Reason.AsEarlierCheck()
+	require.True(t, found)
+	assert.Equal(t, &genhighbay.EarlierRepositoryCheck{
+		Check: "dependencies", Commit: s.target.Commit, ModulePath: s.target.Module,
+	}, earlier)
+	assert.True(t, waiting.Adoption.RepositoryCheckWait.AcceptsRequests)
+	_, err = s.cp.RunBaselineCheck(s.user, &genhighbay.RunBaselineCheckPayload{Commit: current})
+	assertRefusalSays(t, err, "conflict", "wait for the repository check shown in Discover")
+	confirmation := &genhighbay.ConfirmCheckStoppedPayload{OpID: s.pending.OpID}
+	assertRefusalSays(t, s.cp.ConfirmCheckStopped(s.user, confirmation), "conflict", "waits for confirmation")
+
 	// The storage fault clears.
 	require.NoError(t, os.Chmod(s.opts.CardsDir, 0o700))
 	s.cp.work.wait(checkWork)
@@ -273,6 +293,16 @@ func testUnconfirmedDependencyCheckSavedWhileServing(t *testing.T) {
 	overview, err := s.cp.GetWorkspace(s.user)
 	require.NoError(t, err)
 	assert.EqualValues(t, "confirm_check_stopped", overview.Adoption.NextAction)
+	require.NotNil(t, overview.Adoption.UnconfirmedCheck)
+	assert.Equal(t, s.pending.OpID, overview.Adoption.UnconfirmedCheck.OpID)
+	assert.Equal(t, s.target.Commit, overview.Adoption.UnconfirmedCheck.Commit)
+	assert.Nil(t, overview.Adoption.RepositoryCheckWait)
+	require.NoError(t, s.cp.ConfirmCheckStopped(s.user, confirmation))
+	s.cp.work.wait(checkWork)
+	resumed, err := s.cp.GetWorkspace(s.user)
+	require.NoError(t, err)
+	assert.Equal(t, &current, resumed.Adoption.Repository.Commit)
+	assert.EqualValues(t, "run_baseline", resumed.Adoption.NextAction)
 }
 
 // TestServerWaitsUntilItReadsItsSavedDependencyCheck covers a saved adoption
@@ -282,6 +312,41 @@ func testUnconfirmedDependencyCheckSavedWhileServing(t *testing.T) {
 // run waiting for the owner, and with no such check resumes the deferred work
 // once: the import scan of the passed baseline and the queued request.
 func TestServerWaitsUntilItReadsItsSavedDependencyCheck(t *testing.T) {
+	t.Run("a readable check that is still settling keeps the baseline waiting", func(t *testing.T) {
+		s := newSavedDependencyCheck(t, func() *exec.Cmd {
+			t.Error("a baseline started before its saved check could be settled")
+			return exec.Command("false")
+		})
+		s.opts.checkRecoveryRetry = time.Hour
+		current := s.advance(t)
+		path := s.unreadableRestart(t)
+		require.NoError(t, os.Chmod(path, 0o600))
+		saved := s.load(t)
+
+		waiting, err := s.cp.GetWorkspace(s.user)
+		require.NoError(t, err)
+		assert.Equal(t, &current, waiting.Adoption.Repository.Commit)
+		assert.EqualValues(t, "wait_for_repository_check", waiting.Adoption.NextAction)
+		require.NotNil(t, waiting.Adoption.RepositoryCheckWait)
+		_, found := waiting.Adoption.RepositoryCheckWait.Reason.AsReadingSavedCheck()
+		assert.True(t, found)
+		assert.Nil(t, waiting.Adoption.UnconfirmedCheck)
+		_, err = s.cp.RunBaselineCheck(s.user, &genhighbay.RunBaselineCheckPayload{Commit: current})
+		assertRefusalSays(t, err, "conflict", "wait for the repository check shown in Discover")
+
+		settled, err := s.cp.settleSavedDependencyCheck()
+		require.NoError(t, err)
+		require.True(t, settled)
+		assert.Empty(t, s.slot())
+		assert.Equal(t, saved, s.load(t), "settling did not change the saved check")
+		changed, err := s.cp.WaitForChanges(s.user, &genhighbay.WaitForChangesPayload{Since: waiting.Version})
+		require.NoError(t, err)
+		assert.NotEqual(t, waiting.Version, changed.Version, "freeing the slot alone wakes Discover")
+		resumed, err := s.cp.GetWorkspace(s.user)
+		require.NoError(t, err)
+		assert.EqualValues(t, "run_baseline", resumed.Adoption.NextAction)
+		assert.Nil(t, resumed.Adoption.RepositoryCheckWait)
+	})
 	t.Run("a check whose Go commands may still run waits for the owner", func(t *testing.T) {
 		s := newSavedDependencyCheck(t, func() *exec.Cmd {
 			t.Error("a check started before the owner confirmed the saved one ended")
