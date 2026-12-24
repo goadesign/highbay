@@ -762,7 +762,7 @@ export function deliveryRowLabel(
 ): string | undefined {
   if (change.state === "proposal") return undefined;
   if (baselineAwaitsCleanup(adoption) && change.delivery?.commit === adoption?.repository.commit) {
-    return adoption?.next_action === "retry_check_cleanup" ? "Waiting for baseline cleanup" : "Baseline check needs a fresh run";
+    return repositorySetupHeading(adoption);
   }
   // A check that waits for the owner's confirmation holds every request,
   // migrations included, until the owner confirms its commands ended.

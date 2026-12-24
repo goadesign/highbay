@@ -122521,9 +122521,7 @@ stale: !1
 }
 function deliveryRowLabel(change, adoption, testRepair, migration) {
 if (change.state === "proposal") return;
-if (baselineAwaitsCleanup(adoption) && change.delivery?.commit === adoption?.repository.commit)
-return adoption?.next_action === "retry_check_cleanup" ? "Waiting for baseline cleanup" : "Baseline check needs a fresh run";
-if (adoption?.next_action === "confirm_check_stopped") return repositorySetupHeading(adoption);
+if (baselineAwaitsCleanup(adoption) && change.delivery?.commit === adoption?.repository.commit || adoption?.next_action === "confirm_check_stopped") return repositorySetupHeading(adoption);
 let held = migration?.feature_change_id === change.change_id ? migration : void 0;
 if (adoption !== void 0 && hasServiceCheck(adoption, held) && (change.delivery?.commit === adoption.repository.commit || held !== void 0))
 return adoptionReadinessBadge(adoption).label;

@@ -1580,11 +1580,14 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
     [staleBaseline, "Run baseline tests"],
     [nonGo, "Resolve repository blockers"],
     [{ ...staleBaseline, next_action: "prepare_dependency_update" }, "Update design dependencies"],
+    [held, "Waiting for cleanup"],
+    [{ ...held, baseline: { ...held.baseline, state: "cleanup_unverified" }, next_action: "rerun_baseline" }, "Needs fresh check"],
   ];
   for (const [setup, heading] of blockedSetup) {
     assert.equal(deliveryRowLabel(savedReader, setup), heading, `a read request waits for ${setup.next_action}`);
     assert.equal(deliveryRowLabel(unreadRequest, setup), heading, `a sent, unread request waits for ${setup.next_action}`);
     assert.equal(deliveryRowLabel(queuedRequest, setup), heading, `a queued request waits for ${setup.next_action}`);
+    assert.equal(deliveryRowLabel({ state: "brief_saved", action: "none" }, setup), heading);
   }
   assert.equal(deliveryRowLabel({ state: "reading", action: "none" }, failedCurrent), "Existing tests failed");
   assert.equal(deliveryRowLabel({ state: "brief_saved", action: "none" }, { ...failedCurrent, next_action: "resolve_findings" }), "Resolve repository blockers");
