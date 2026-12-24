@@ -15,14 +15,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestExportAgreedDesignViewUsesSavedDesign opens an archived agreement after
+// TestExportAgreedDesignViewUsesSavedDesignInARealBrowser opens an archived agreement after
 // an outside layout save and a later agreement. It checks the archived spatial
 // layout and the evaluated flow's sequence.
-func TestExportAgreedDesignViewUsesSavedDesign(t *testing.T) {
+func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
 		opts.CheckHelper = nil
 	})
 	const spatial = "containers"
+	const originalFlow = "Ping first service"
+	const laterFlow = "Record who sent the ping"
 	const layout = `{"containers":{
 		"alpha":{"x":500,"y":600},
 		"caller":{"x":2500,"y":600},
@@ -50,6 +52,7 @@ func TestExportAgreedDesignViewUsesSavedDesign(t *testing.T) {
 	require.True(t, ok)
 	next := applyAssignedDesignFixture(t, cp, repo, card, work, func(files map[string]string) {
 		const flows = "design/stories/flows.go"
+		files[flows] = strings.Replace(files[flows], originalFlow, laterFlow, 1)
 		files[flows] = strings.Replace(files[flows], `Expect("Alpha recorded item")`, `Expect("Alpha records who sent the ping")`, 1)
 	})
 	newAgreement, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
@@ -63,6 +66,8 @@ func TestExportAgreedDesignViewUsesSavedDesign(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.JSONEq(t, newLayout, current.LayoutJSON)
+	require.NotEmpty(t, current.Flows)
+	assert.Equal(t, laterFlow, current.Flows[0].Title)
 
 	snapshot, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
 		ChangeID: &card.ChangeID, RequestRevision: &card.RequestRevision,
@@ -72,29 +77,34 @@ func TestExportAgreedDesignViewUsesSavedDesign(t *testing.T) {
 	export := genhighbay.ExportAgreedDesignViewPayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, ViewKey: spatial, Presentation: "spatial",
 	}
-	spatialResult, err := cp.ExportAgreedDesignView(user, &export)
-	require.NoError(t, err)
-	_, tail, found := strings.Cut(spatialResult.Svg, `<script type="application/json"><![CDATA[`)
-	raw, _, closed := strings.Cut(tail, "]]></script>")
-	require.True(t, found && closed, "spatial SVG did not contain the rendered layout")
-	var diagram struct {
-		Layout map[string]json.RawMessage `json:"layout"`
-	}
-	require.NoError(t, json.Unmarshal([]byte(raw), &diagram))
-	assert.JSONEq(t, `{"x":500,"y":600}`, string(diagram.Layout["alpha"]))
-	var route []struct{ X, Y float64 }
-	require.NoError(t, json.Unmarshal(diagram.Layout["e-call_ping_edge"], &route))
-	require.NotEmpty(t, route)
-	assert.Equal(t, struct{ X, Y float64 }{X: 1500, Y: 200}, route[0])
+	t.Run("spatial layout", func(t *testing.T) {
+		result, err := cp.ExportAgreedDesignView(user, &export)
+		require.NoError(t, err)
+		_, tail, found := strings.Cut(result.Svg, `<script type="application/json"><![CDATA[`)
+		raw, _, closed := strings.Cut(tail, "]]></script>")
+		require.True(t, found && closed, "spatial SVG did not contain the rendered layout")
+		var diagram struct {
+			Layout map[string]json.RawMessage `json:"layout"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(raw), &diagram))
+		assert.JSONEq(t, `{"x":500,"y":600}`, string(diagram.Layout["alpha"]))
+		var route []struct{ X, Y float64 }
+		require.NoError(t, json.Unmarshal(diagram.Layout["e-call_ping_edge"], &route))
+		require.NotEmpty(t, route)
+		assert.Equal(t, struct{ X, Y float64 }{X: 1500, Y: 200}, route[0])
+	})
 
-	require.NotEmpty(t, snapshot.Flows)
-	require.NotNil(t, snapshot.Flows[0].DiagramViewKey)
-	export.ViewKey, export.Presentation = *snapshot.Flows[0].DiagramViewKey, "sequence"
-	sequenceResult, err := cp.ExportAgreedDesignView(user, &export)
-	require.NoError(t, err)
-	assert.Contains(t, sequenceResult.Svg, "sequence-lifeline")
-	assert.Contains(t, sequenceResult.Svg, "Ping first service")
-	export.ViewKey = spatial
-	_, err = cp.ExportAgreedDesignView(user, &export)
-	require.ErrorContains(t, err, "no sequence diagram")
+	t.Run("sequence", func(t *testing.T) {
+		require.NotEmpty(t, snapshot.Flows)
+		require.NotNil(t, snapshot.Flows[0].DiagramViewKey)
+		export.ViewKey, export.Presentation = *snapshot.Flows[0].DiagramViewKey, "sequence"
+		result, err := cp.ExportAgreedDesignView(user, &export)
+		require.NoError(t, err)
+		assert.Contains(t, result.Svg, "sequence-lifeline")
+		assert.Contains(t, result.Svg, originalFlow)
+		assert.NotContains(t, result.Svg, laterFlow)
+		export.ViewKey = spatial
+		_, err = cp.ExportAgreedDesignView(user, &export)
+		require.ErrorContains(t, err, "no sequence diagram")
+	})
 }
