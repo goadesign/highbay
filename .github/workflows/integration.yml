@@ -1,40 +1,18 @@
-# Native integration coverage complements the Linux PR workflow.
-# Nightly runs also execute the complete portable suites on macOS.
+# Disposable measurement branch. Keep ordinary Integration on the default branch.
 name: Integration
 
 on:
-  pull_request:
-    branches: [main]
-  push:
-    branches: [main]
-  schedule:
-    - cron: '17 7 * * *'
   workflow_dispatch:
     inputs:
       suite:
-        description: Integration checks to run
+        description: Run the single macOS compiler cache comparison
         type: choice
-        default: all
-        options:
-          - all
-          - ci
-          - native
-          - cache
-          - browser
-          - opt-in
-          - native-checks
-          - native-checks-macos
-          - dependency-services
-          - journey
-          - verifier
-          - starter
-          - generation
-          - protobuf
-          - incidents-acceptance
-          - pulse-redis
+        default: native
+        options: [native]
       cold:
-        description: Run tests with empty Go module and build caches
+        description: The paired comparison requires the same restored modules
         type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,742 +21,191 @@ defaults:
   run:
     shell: bash
 
-concurrency:
-  group: native-ci-${{ github.ref }}-${{ github.event_name }}-${{ inputs.suite || 'default' }}
-  cancel-in-progress: true
-
 env:
   CI: "true"
+  MEASURED_COMMIT: 85b3f13815fdf2e97c33851f23cf0488b79b8dc1
+  EXPECTED_MODULE_KEY: highbay-go-v4-modules-macOS-ARM64-1.27.3-b0a3eab29c73c1daf789c06d8c7421645ff638d31ba39cb91770ca9ade607fef-2faedfdb202432924f1f0347dfec076774dab3d5bd829f9033f70b9eaa1e0fa9
+  EXPECTED_COMPILER_KEY: highbay-go-v4-native-race-plain-macOS-ARM64-macos26-1.27.3-75322e71e090b252aa8142c3ce5ecae2128b00b9d5feb160c042b3e1a42113f3-2faedfdb202432924f1f0347dfec076774dab3d5bd829f9033f70b9eaa1e0fa9
 
 jobs:
-  compiler-inputs:
-    name: Full / compiler-inputs
+  native-compiler-comparison:
     if: >-
-      github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_dispatch' && (inputs.suite == 'cache' || (inputs.suite == 'native' && !inputs.cold)))
-    uses: ./.github/workflows/compiler-inputs.yml
-    with:
-      native-only: ${{ inputs.suite == 'native' }}
-
-  linux-checks:
-    name: Linux checks
-    if: >-
-      github.event_name == 'push' || github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_dispatch' && (inputs.suite == 'all' || inputs.suite == 'ci'))
-    uses: ./.github/workflows/ci.yml
-    with:
-      cold: ${{ inputs.cold == true }}
-
-  native-platform:
-    name: macOS / native-${{ matrix.group }}
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/compare-native-compiler-cache' &&
+      inputs.suite == 'native' && !inputs.cold
+    name: macOS / compare compiler cache for resources and CLI
     runs-on: macos-latest
-    if: >-
-      github.event_name == 'pull_request' || github.event_name == 'push' ||
-      (github.event_name == 'workflow_dispatch' && inputs.suite == 'all')
-    # This remains a cold/hang backstop; warm execution is measured separately.
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        group: [resources-and-cli, server]
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
-        id: go
-        with:
-          go-version-file: go.mod
-          cache: false
-      - uses: ./.github/actions/go-cache
-        with:
-          go-version: ${{ steps.go.outputs.go-version }}
-          cold: ${{ inputs.cold == true }}
-          reuse-compatible: 'true'
-      - name: Prefetch fixed compiler fixture inputs
-        id: prefetch
-        run: |
-          GOWORK=off go mod download </dev/null
-          GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod download all </dev/null
-          GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod download all </dev/null
-          GOWORK=off go -C internal/project/testdata/story-fixture mod download all </dev/null
-          GOWORK=off go -C internal/project/testdata/story-evaluator mod download all </dev/null
-      - name: Run native resource tests
-        if: matrix.group == 'resources-and-cli'
-        run: bash .github/scripts/test-native.sh resources </dev/null
-      - name: Run native CLI tests
-        if: ${{ !cancelled() && matrix.group == 'resources-and-cli' && steps.prefetch.outcome == 'success' }}
-        run: bash .github/scripts/test-native.sh cli </dev/null
-      - name: Run native server tests
-        if: matrix.group == 'server'
-        run: bash .github/scripts/test-native.sh server </dev/null
-      - name: Verify the pinned macOS protobuf toolchain
-        if: >-
-          ${{ !cancelled() && github.event_name != 'pull_request' &&
-          matrix.group == 'resources-and-cli' && steps.prefetch.outcome == 'success' }}
-        env:
-          HIGHBAY_TEST_DOWNLOAD_BUILD_TOOLS: "1"
-        # The parent downloads and verifies the tools, generates mixed
-        # HTTP/gRPC code and compiles the result. Linux runs the client journeys.
-        run: |
-          go test -race -count=1 -timeout 5m -json -run '^TestGenerateFinalizesGRPC$/^$' ./internal/designeval </dev/null \
-            | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
-
-  native-root:
-    name: macOS / root-${{ matrix.group }}
-    runs-on: macos-latest
-    # Existing full-root bounds remain cold/hang backstops, not timing claims.
-    needs: compiler-inputs
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite == 'native')) && (needs.compiler-inputs.result == 'success' || inputs.cold) }}
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        group: [pages, controlplane-first, controlplane-parallel, controlplane-build, controlplane-review, controlplane-remaining, compiler-first, testwriter-remaining, designeval-services, designeval, cli, other-plain, other-concurrency]
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
-        id: go
-        with:
-          go-version-file: go.mod
-          cache: false
-      - uses: ./.github/actions/go-cache
-        with:
-          go-version: ${{ steps.go.outputs.go-version }}
-          cold: ${{ inputs.cold == true }}
-      # The pages groups run controlplane page tests. The other-concurrency
-      # group runs project page tests.
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        if: >-
-          matrix.group == 'pages' ||
-          matrix.group == 'other-concurrency'
-        with:
-          node-version: 26.0.0
-          cache: npm
-          cache-dependency-path: ui/package-lock.json
-      - name: Install page test dependencies
-        if: >-
-          matrix.group == 'pages' ||
-          matrix.group == 'other-concurrency'
-        run: npm ci --prefix ui --no-audit --no-fund </dev/null
-      - name: Prefetch fixed compiler fixture inputs
-        if: startsWith(matrix.group, 'controlplane-') || matrix.group == 'other-concurrency'
-        env:
-          ROOT_GROUP: ${{ matrix.group }}
-        run: |
-          GOWORK=off go mod download </dev/null
-          if [[ "$ROOT_GROUP" == controlplane-* ]]; then
-            GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod download all </dev/null
-            GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod download all </dev/null
-          else
-            GOWORK=off go -C internal/project/testdata/story-fixture mod download all </dev/null
-            GOWORK=off go -C internal/project/testdata/story-evaluator mod download all </dev/null
-          fi
-      - name: Run the full root group
-        env:
-          ROOT_GROUP: ${{ matrix.group }}
-        run: |
-          bash .github/scripts/test-root.sh "$ROOT_GROUP" </dev/null \
-            | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
-
-  native-small-modules:
-    name: macOS / Story and Incidents evaluator
-    runs-on: macos-latest
-    needs: compiler-inputs
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite == 'native')) && (needs.compiler-inputs.result == 'success' || inputs.cold) }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
-        id: story-go
-        with:
-          go-version-file: story/go.mod
-          cache: false
-      - uses: ./.github/actions/go-cache
-        with:
-          go-version: ${{ steps.story-go.outputs.go-version }}
-          cold: ${{ inputs.cold == true }}
-      - name: Run all Story tests
-        working-directory: story
-        run: bash "$GITHUB_WORKSPACE/.github/scripts/go-test.sh" -vet=all -count=1 -timeout 3m -json -- ./... </dev/null
-      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
-        id: evaluator-go
-        with:
-          go-version-file: examples/incidents/eval/go.mod
-          cache: false
-      - name: Run all ordinary Incidents evaluator tests
-        working-directory: examples/incidents/eval
-        run: bash "$GITHUB_WORKSPACE/.github/scripts/go-test.sh" -vet=all -count=1 -timeout 20m -json -- ./... </dev/null
-
-  native-incidents:
-    name: macOS / Incidents
-    runs-on: macos-latest
-    needs: compiler-inputs
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite == 'native')) && (needs.compiler-inputs.result == 'success' || inputs.cold) }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
-        id: go
-        with:
-          go-version-file: examples/incidents/go.mod
-          cache: false
-      - uses: ./.github/actions/go-cache
-        with:
-          go-version: ${{ steps.go.outputs.go-version }}
-          cold: ${{ inputs.cold == true }}
-      - name: Run all ordinary Incidents tests
-        working-directory: examples/incidents
-        run: bash "$GITHUB_WORKSPACE/.github/scripts/go-test.sh" -vet=all -count=1 -timeout 20m -json -- ./... </dev/null
-
-  native-generated:
-    name: macOS / generated contracts
-    runs-on: macos-latest
-    needs: compiler-inputs
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite == 'native')) && (needs.compiler-inputs.result == 'success' || inputs.cold) }}
-    # A cold/hang backstop like the other macOS jobs, not a timing claim. The
-    # 5m bound this job had was the Linux PR job's: warm, macos-latest spends
-    # about 2m restoring the compiler inputs (three times Linux) and 2m
-    # generating, so the job ran at 4m24s-5m18s and was cancelled in its last
-    # step whenever a restore ran slow. Follow up by restoring only what
-    # generation needs, which is the larger share of that time.
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ env.MEASURED_COMMIT }}
+          persist-credentials: false
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
         id: go
         with:
           go-version-file: go.mod
           cache: false
-      - uses: ./.github/actions/go-cache
-        id: compiler-cache
+      - name: Confirm the measurement inputs
+        run: |
+          test "$(git rev-parse HEAD)" = "$MEASURED_COMMIT"
+          test "$(go version)" = "go version go1.27.3 darwin/arm64"
+          test "$ImageOS" = macos26
+      - name: Restore the exact module archive
+        id: modules
+        timeout-minutes: 2
+        uses: ./.github/actions/go-cache
         with:
           go-version: ${{ steps.go.outputs.go-version }}
-          cold: ${{ inputs.cold == true }}
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 26.0.0
-          cache: npm
-          cache-dependency-path: ui/package-lock.json
-      - name: Check production concurrency ownership
-        run: |
-          bash .github/scripts/go-test_test.sh </dev/null
-          go run ./.github/scripts/racecheck </dev/null
-          go test -count=1 ./.github/scripts/racecheck </dev/null
-          go test -count=1 -timeout 1m ./.github/scripts/testcheck </dev/null
-          go test -count=1 -timeout 1m ./.github/scripts/modprime </dev/null
-      - name: Check formatting
-        run: |
-          unformatted=$(gofmt -l $(git ls-files '*.go'))
-          if [ -n "$unformatted" ]; then
-            echo "These files need gofmt:"; echo "$unformatted"; exit 1
-          fi
-      - name: Type-check and regenerate
-        run: |
-          npm ci --prefix ui --no-audit --no-fund </dev/null
-          npm --prefix ui run typecheck </dev/null
-          # Build each generator once for both of its comparisons.
-          mkdir -p "$RUNNER_TEMP/gen-bin"
-          go build -o "$RUNNER_TEMP/gen-bin/goa" goa.design/goa/v3/cmd/goa </dev/null
-          go build -o "$RUNNER_TEMP/gen-bin/highbay" ./cmd/highbay </dev/null
-          "$RUNNER_TEMP/gen-bin/goa" gen github.com/goadesign/highbay/design </dev/null
-          "$RUNNER_TEMP/gen-bin/goa" gen github.com/goadesign/highbay/design/targetprompt -o internal/targetprompt </dev/null
-          "$RUNNER_TEMP/gen-bin/highbay" gen -yes -dir examples/incidents </dev/null
-          "$RUNNER_TEMP/gen-bin/highbay" gen -yes -dir examples/incidents/eval </dev/null
-          node ui/build.mjs --check </dev/null
-          if [ -n "$(git status --porcelain)" ]; then
-            echo "Generated files differ from the committed ones:"
-            git status --porcelain; git diff --stat; exit 1
-          fi
-
-      - name: Test generated page contract consumers
-        run: node --test ui/build_test.mjs </dev/null
-
-      - name: Test Highbay npm launcher
-        run: node --test npm/highbay/test_cli.mjs </dev/null
-
-      - name: Vet the native browser profile
-        run: go vet -tags browser ./internal/project </dev/null
-
-  native-checks:
-    name: Full / native checks (${{ matrix.check.name }}, ${{ matrix.os }})
-    if: >-
-      github.event_name == 'push' || github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","native","native-checks","native-checks-macos"]'), inputs.suite))
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || inputs.suite == 'native-checks-macos' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-24.04","macos-latest"]' || '["ubuntu-24.04"]') }}
-        check:
-          - name: dependency repair
-            packages: ./cmd/highbay ./internal/controlplane
-            tests: '^Test(CheckProjectRepairsDependenciesOnOneServer|CheckWithLocalModuleProxy)$'
-            test-timeout: 40m
-            job-timeout: 50
-          - name: three-service Studio
-            packages: ./cmd/highbay
-            tests: '^TestStudioThreeServiceJourney$'
-            test-timeout: 25m
-            job-timeout: 30
-    uses: ./.github/workflows/integration-go.yml
-    with:
-      cold: ${{ inputs.cold == true }}
-      runner: ${{ matrix.os }}
-      packages: ${{ matrix.check.packages }}
-      tests: ${{ matrix.check.tests }}
-      tags: e2e
-      test-timeout: ${{ matrix.check.test-timeout }}
-      job-timeout: ${{ matrix.check.job-timeout }}
-
-  dependency-services:
-    name: Full / approved dependency services
-    if: >-
-      github.event_name == 'push' || github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","dependency-services"]'), inputs.suite))
-    uses: ./.github/workflows/integration-go.yml
-    with:
-      cold: ${{ inputs.cold == true }}
-      runner: ubuntu-24.04
-      packages: ./verify/suite
-      tests: '^TestApprovedStartupKeepsRealDependenciesScoped$'
-      tags: e2e,docker
-      test-timeout: 20m
-      job-timeout: 25
-      docker: true
-
-  browser:
-    name: Full / browser (Linux)
-    if: github.event_name != 'workflow_dispatch' || contains(fromJSON('["all","browser"]'), inputs.suite)
-    runs-on: ubuntu-24.04
-    # Runs the real-Chrome layout, overlap, contrast, focus, and session checks
-    # on every pull request as well as pushes and scheduled runs.
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
-        id: go
-        with:
-          go-version-file: go.mod
-          cache: false
-      # These -race browser builds read the browser archive the UX scenario
-      # jobs read, not the root partitions' module and compiler archives.
-      - uses: ./.github/actions/browser-cache
-        with:
-          go-version: ${{ steps.go.outputs.go-version }}
-          restore: ${{ inputs.cold != true }}
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 26.0.0
-          cache: npm
-          cache-dependency-path: ui/package-lock.json
-      - name: Require the hosted browser
-        # A missing browser is setup failure, rather than skipped native proof.
-        run: |
-          google-chrome --version </dev/null
-          echo "HIGHBAY_TEST_BROWSER=$(command -v google-chrome)" >> "$GITHUB_ENV"
-      - name: Install the page's build tools
-        # The workspace journey uses the page's own browser tools.
-        run: npm ci --prefix ui --no-audit --no-fund </dev/null
-      - name: Run the native browser journeys and browser cleanup
-        # TestRealBrowserEndsWithItsTest invokes its child-only helper itself.
-        run: |
-          go test -race -count=1 -timeout 5m -json -tags browser \
-            -run '^Test(.*InARealBrowser|RealBrowserEndsWithItsTest)$' ./internal/project ./internal/controlplane </dev/null \
-              | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
-
-  ux-scenarios:
-    name: Full / ux-scenarios (${{ matrix.group }})
-    if: github.event_name != 'workflow_dispatch' || contains(fromJSON('["all","browser"]'), inputs.suite)
-    runs-on: ubuntu-24.04
-    # Run each group from views_browser_ux_test.go on its own Chrome runner.
-    strategy:
-      fail-fast: false
-      matrix:
-        group: [build-and-channel, verify-and-reopen, activity-and-design]
-    timeout-minutes: 15
-    env:
-      HIGHBAY_UX_SCENARIO_GROUP: ${{ matrix.group }}
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
-        id: go
-        with:
-          go-version-file: go.mod
-          cache: false
-      - uses: ./.github/actions/browser-cache
-        with:
-          go-version: ${{ steps.go.outputs.go-version }}
-          restore: ${{ inputs.cold != true }}
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 26.0.0
-      - name: Require the hosted browser
-        run: |
-          google-chrome --version </dev/null
-          echo "HIGHBAY_TEST_BROWSER=$(command -v google-chrome)" >> "$GITHUB_ENV"
-      - name: Run the zero-LLM UX scenarios in Chromium
-        run: bash .github/scripts/ux-scenarios.sh </dev/null
-
-  opt-in:
-    name: Full / opt-in (Linux)
-    if: >-
-      github.event_name == 'push' || github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","opt-in"]'), inputs.suite))
-    runs-on: ubuntu-24.04
-    # Headless Herdr lifetimes need the pinned native core binary.
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
-        id: go
-        with:
-          go-version-file: go.mod
-          cache: false
-      - uses: ./.github/actions/go-cache
-        with:
-          go-version: ${{ steps.go.outputs.go-version }}
-          cold: ${{ inputs.cold == true }}
-      - name: Install the pinned headless Herdr Core
-        run: |
-          herdr_archive="$RUNNER_TEMP/herdr-core-linux-x86_64.tar.gz"
-          herdr_bin="$RUNNER_TEMP/herdr-bin"
-          curl -fsSL --max-time 60 -o "$herdr_archive" \
-            https://releases.herdr.dev/core/0.1.22/herdr-core-linux-x86_64.tar.gz </dev/null
-          printf '%s  %s\n' '3054ec3992ce80c5715d721caa9dcefa6056721d15dc113f4750afce763ba5df' "$herdr_archive" \
-            | sha256sum -c -
-          mkdir -p "$herdr_bin"
-          tar -xzf "$herdr_archive" -C "$herdr_bin" herdr-core
-          ln -s herdr-core "$herdr_bin/hc"
-          echo "$herdr_bin" >> "$GITHUB_PATH"
-      - name: Install Chorus and Redis for the wake test
-        run: |
-          chorus_archive="$RUNNER_TEMP/chorus_1.17.0_linux_amd64.tar.gz"
-          curl -fsSL --max-time 60 -o "$chorus_archive" \
-            https://github.com/goadesign/chorus/releases/download/v1.17.0/chorus_1.17.0_linux_amd64.tar.gz </dev/null
-          printf '%s  %s\n' '19a209c03b104d9a71a37a8fcb422ee30a46b23010ab0e90d6f50f3043c476a6' "$chorus_archive" \
-            | sha256sum -c -
-          tar -xzf "$chorus_archive" -C "$RUNNER_TEMP/herdr-bin" chorus
-          if ! command -v redis-server; then
-            ubuntu_archive=(
-              -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
-              -o Dir::Etc::sourceparts=-
-            )
-            sudo -n apt-get "${ubuntu_archive[@]}" update </dev/null
-            sudo -n apt-get "${ubuntu_archive[@]}" install -y redis-server </dev/null
-          fi
-      - name: Run the isolated Herdr server lifecycle
-        # Require the wake test to pass even when the other Herdr tests run.
-        run: |
-          test "$(command -v hc)" = "$RUNNER_TEMP/herdr-bin/hc"
-          test "$(command -v chorus)" = "$RUNNER_TEMP/herdr-bin/chorus"
-          hc --version </dev/null
-          chorus version </dev/null
-          redis-server --version </dev/null
-          go test -race -count=1 -timeout 5m -json -tags herdr \
-            -run '^TestHC(Client|Wake)?$' ./internal/hc ./internal/project ./cmd/highbay </dev/null \
-              | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go" \
-              | tee "$RUNNER_TEMP/herdr-tests.json"
-          jq -es 'any(.[]; .Action == "pass" and .Test == "TestHCWake" and
-            .Package == "github.com/goadesign/highbay/internal/project")' "$RUNNER_TEMP/herdr-tests.json"
-
-
-  verifier:
-    name: Full / verifier (${{ matrix.os }})
-    if: >-
-      github.event_name == 'push' || github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","verifier","native"]'), inputs.suite))
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || '["ubuntu-24.04","macos-latest"]') }}
-    uses: ./.github/workflows/integration-go.yml
-    with:
-      cold: ${{ inputs.cold == true }}
-      runner: ${{ matrix.os }}
-      packages: ./internal/verify
-      tests: '^Test(RunVerifiesTheIncidentsReference|RunGivesWrittenTestsOnlyTheirRunsEnvironment|PrepareUsesCommittedModuleReplacements)$'
-      tags: e2e
-      test-timeout: 20m
-      job-timeout: 25
-      # The verifier owns no concurrent production logic. Its supervisors
-      # and candidate execution retain race coverage in their owning tests.
-      race: false
-      temporal: true
-      redis: true
-
-  generation:
-    name: Full / generation (${{ matrix.check.name }}, ${{ matrix.os }})
-    if: >-
-      github.event_name == 'push' || github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","generation","native"]'), inputs.suite))
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-24.04","macos-latest"]' || '["ubuntu-24.04"]') }}
-        check:
-          - name: CLI generation
-            tests: '^Test(GenMatchesGoaGenByteForByte|GenOnAFreshStarterChangesNothingAndKeepsModulesApart|HighbayInitBlankProjectCommitsAndRegeneratesUnchanged|IncidentsLiveCopyAppliesADraftThroughTheProjectServer|StdioGenerationVersion)$'
-            infrastructure: true
-          - name: build cache lifecycle
-            tests: '^TestProjectBuildCacheNativeLifecycle$'
-            infrastructure: false
-    uses: ./.github/workflows/integration-go.yml
-    with:
-      cold: ${{ inputs.cold == true }}
-      runner: ${{ matrix.os }}
-      packages: ./cmd/highbay
-      tests: ${{ matrix.check.tests }}
-      tags: e2e
-      test-timeout: 60m
-      job-timeout: 70
-      temporal: ${{ matrix.check.infrastructure }}
-      redis: ${{ matrix.check.infrastructure }}
-
-  protobuf:
-    name: Full / protobuf (${{ matrix.os }})
-    needs: compiler-inputs
-    # The check still runs when the archive producer fails or is skipped.
-    if: >-
-      ${{ !cancelled() && (
-        github.event_name == 'push' || github.event_name == 'schedule' ||
-        (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","protobuf","native"]'), inputs.suite))
-      ) }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-24.04","macos-latest"]' || '["ubuntu-24.04"]') }}
-    uses: ./.github/workflows/integration-go.yml
-    with:
-      cold: ${{ inputs.cold == true }}
-      runner: ${{ matrix.os }}
-      packages: ./internal/designeval ./verify/suite
-      tests: '^Test(GenerateFinalizesGRPC|NativeInfrastructureOutlivesStartup)$'
-      # The test compiles a generated evaluator and services with the real Go
-      # compiler. On the three-core macOS runner that took 130 to over 300
-      # seconds in nightly runs, whether or not compiled packages were
-      # restored. The limit still stops a hung test with a goroutine dump.
-      test-timeout: ${{ matrix.os == 'macos-latest' && '10m' || '5m' }}
-      job-timeout: ${{ matrix.os == 'macos-latest' && 20 || 10 }}
-      temporal: true
-      redis: true
-      protobuf-tools: true
-
-  pulse-redis:
-    name: Full / pulse-redis
-    if: >-
-      github.event_name == 'push' || github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","pulse-redis"]'), inputs.suite))
-    uses: ./.github/workflows/integration-go.yml
-    with:
-      cold: ${{ inputs.cold == true }}
-      # Compile the Pulse tests locally and keep the module archive restore.
-      restore-compiled-packages: false
-      runner: ubuntu-24.04
-      packages: ./internal/pulsedev
-      tests: '^TestPulse(StreamReclaimsAndAcknowledges|PoolDispatchesAndStopsJob)$'
-      tags: e2e
-      test-timeout: 2m
-      job-timeout: 8
-      redis: true
-
-  journey:
-    name: Full / journey (${{ matrix.check.name }})
-    if: >-
-      github.event_name == 'push' || github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","journey"]'), inputs.suite))
-    strategy:
-      fail-fast: false
-      matrix:
-        check:
-          - name: whole project
-            tests: '^TestWholeJourneyThroughTheProjectServer$'
-          - name: stored evaluator
-            tests: '^TestStudioStoredEvaluatorJourney$'
-    uses: ./.github/workflows/integration-go.yml
-    with:
-      cold: ${{ inputs.cold == true }}
-      runner: ubuntu-24.04
-      packages: ./cmd/highbay
-      tests: ${{ matrix.check.tests }}
-      tags: e2e
-      test-timeout: 40m
-      job-timeout: 50
-      temporal: true
-
-  starter:
-    name: Full / starter (${{ matrix.check.name }}, ${{ matrix.os }})
-    if: >-
-      github.event_name == 'push' || github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","starter","native"]'), inputs.suite))
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-24.04","macos-latest"]' || '["ubuntu-24.04"]') }}
-        check:
-          - name: deployed prompt
-            tests: '^TestStarterLiveTargetAppliesADraftToTheNextModelRequest$'
-          - name: generated suite
-            tests: '^TestInitCreatesAProjectWhoseSuitePasses$'
-          - name: names and prompt references
-            tests: '^Test(InitSendsRegisteredPromptReferences|InitBuildsForNamesThatCollideWithTemplatesOrGo)$'
-    uses: ./.github/workflows/integration-go.yml
-    with:
-      cold: ${{ inputs.cold == true }}
-      runner: ${{ matrix.os }}
-      packages: ./internal/scaffold
-      tests: ${{ matrix.check.tests }}
-      tags: scaffold
-      test-timeout: 60m
-      job-timeout: 65
-      temporal: true
-
-  incidents-acceptance:
-    name: Full / incidents-acceptance (${{ matrix.os }})
-    if: >-
-      github.event_name == 'push' || github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","incidents-acceptance","native"]'), inputs.suite))
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || '["ubuntu-24.04"]') }}
-    uses: ./.github/workflows/integration-go.yml
-    with: &incidents-acceptance-inputs
-      cold: ${{ inputs.cold == true }}
-      runner: ${{ matrix.os }}
-      module: examples/incidents/eval
-      packages: ./acceptance
-      tests: '^TestIncidentsAcceptanceSuiteAndLiveTarget$'
-      tags: e2e
-      test-timeout: 10m
-      job-timeout: 15
-      temporal: true
-      redis: true
-
-  scheduled-macos-incidents-acceptance:
-    name: Full / incidents-acceptance (macos-latest)
-    # Restore the archives prepared by this run when available. The test still
-    # runs if preparation fails.
-    needs: compiler-inputs
-    if: ${{ github.event_name == 'schedule' && !cancelled() }}
-    strategy:
-      matrix:
-        os: [macos-latest]
-    uses: ./.github/workflows/integration-go.yml
-    with: *incidents-acceptance-inputs
-
-  nightly-alert:
-    name: Report nightly Integration health
-    if: ${{ github.event_name == 'schedule' && !cancelled() }}
-    needs:
-      - compiler-inputs
-      - linux-checks
-      - native-root
-      - native-small-modules
-      - native-incidents
-      - native-generated
-      - native-checks
-      - dependency-services
-      - browser
-      - ux-scenarios
-      - opt-in
-      - verifier
-      - generation
-      - protobuf
-      - pulse-redis
-      - journey
-      - starter
-      - incidents-acceptance
-      - scheduled-macos-incidents-acceptance
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      issues: write
-    steps:
-      - name: Update the nightly failure issue
+          restore-compiled-packages: 'false'
+      - name: Prepare the common modules and test runner
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          GH_PROMPT_DISABLED: "1"
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
-          REPORT_JOB_ID: ${{ job.check_run_id }}
-          NEED_RESULTS: ${{ toJSON(needs.*.result) }}
+          MODULES_HIT: ${{ steps.modules.outputs.modules-hit }}
+          MODULE_KEY: ${{ steps.modules.outputs.modules-key }}
+          MODULE_DIR: ${{ steps.modules.outputs.modules-dir }}
+          COMPILER_DIR: ${{ steps.modules.outputs.build-dir }}
         run: |
+          test "$MODULES_HIT" = true
+          test "$MODULE_KEY" = "$EXPECTED_MODULE_KEY"
+          test "$(go env GOMODCACHE)" = "$MODULE_DIR"
+          test "$COMPILER_DIR" = "$RUNNER_TEMP/highbay-go-build"
+          comparison=$(mktemp -d "$RUNNER_TEMP/native-compiler-comparison.XXXXXXXX")
+          mkdir "$comparison/fresh-build" "$comparison/prefetch-build"
+          printf 'COMPARISON_DIR=%s\nMODULE_DIR=%s\n' "$comparison" "$MODULE_DIR" >> "$GITHUB_ENV"
+
+          # Keep both arms on the exact path and bytes the ordinary job uses.
+          # Prefetch once before measuring and keep its compiler files separate.
+          (
+            export GOWORK=off GOCACHE="$comparison/prefetch-build"
+            go mod download
+            go -C internal/testmodule/testdata/goa-goaai-dsl mod download all
+            go -C internal/testmodule/testdata/goa-goaai-evaluator mod download all
+            go -C internal/project/testdata/story-fixture mod download all
+            go -C internal/project/testdata/story-evaluator mod download all
+          ) </dev/null
+
+          cat > "$comparison/modules.py" <<'PY'
+          import hashlib
+          import os
+          import pathlib
+          import stat
+          import sys
+
+          def unreadable(error):
+              raise error
+
+          root = pathlib.Path(sys.argv[1])
+          digest = hashlib.sha256()
+          for directory, dirs, files in os.walk(root, onerror=unreadable):
+              dirs.sort()
+              for name in sorted(dirs + files):
+                  path = pathlib.Path(directory) / name
+                  mode = path.lstat().st_mode
+                  digest.update(os.fsencode(path.relative_to(root)) + b"\0")
+                  digest.update(f"{mode:o}".encode() + b"\0")
+                  if stat.S_ISLNK(mode):
+                      digest.update(os.fsencode(os.readlink(path)) + b"\0")
+                  elif stat.S_ISREG(mode):
+                      entry = hashlib.sha256()
+                      with path.open("rb") as source:
+                          for block in iter(lambda: source.read(1024 * 1024), b""):
+                              entry.update(block)
+                      digest.update(entry.digest())
+                  elif not stat.S_ISDIR(mode):
+                      sys.exit(f"Unexpected entry in module cache: {path.relative_to(root)}")
+          print(digest.hexdigest())
+          PY
+
+          cat > "$comparison/run-arm.bash" <<'BASH'
+          set -euo pipefail
           exec </dev/null
-          # A retry can skip a job that already failed. Only a later completed
-          # execution can resolve that job, and unrelated failures still count.
-          incomplete_jobs=$(gh api --paginate --slurp \
-            "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100" \
-            | jq -er --argjson report_id "$REPORT_JOB_ID" --argjson needs "$NEED_RESULTS" '
-              map(.jobs[]) as $jobs
-              | if .[0].total_count != ($jobs | length) then error("Incomplete nightly job list") else . end
-              | ($jobs | map(select(.id == $report_id))
-                | if length == 1 then .[0].name else error("Nightly report job missing from job list") end) as $report
-              | $jobs
-              | map(select(.name != $report))
-              | group_by(.name)
-              | map(
-                  if any(group_by(.run_attempt)[]; length > 1) then
-                    error("Multiple results for \(.[0].name) in one run attempt")
-                  else map(select(.conclusion != "skipped")) | max_by(.run_attempt) end
-                )
-              | map(select(. != null and (.status != "completed" or .conclusion != "success")))
-              | map("- \(.name) (\(if .status == "completed" then .conclusion // "outcome missing" else .status end))")
-              | if length == 0 and any($needs[]; . != "success" and . != "skipped") then
-                  ["GitHub reported an incomplete prerequisite without a matching job result."]
-                else . end
-              | join("\n")')
-
-          title='Nightly Integration failure'
-          issue=$(gh issue list --state all --search 'in:title "Nightly Integration failure"' --json number,state,title \
-            --jq 'map(select(.title == "Nightly Integration failure")) | if length > 1 then error("More than one nightly failure issue") else .[0] // {} end')
-          number=$(jq -r '.number // empty' <<< "$issue")
-          state=$(jq -r '.state // empty' <<< "$issue")
-          if [ -z "$incomplete_jobs" ] && [ "$state" != OPEN ]; then
-            exit 0
-          fi
-
-          # The shared issue belongs to the newest original schedule, even
-          # when an older run has a more recent retry.
-          run_identity=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID" \
-            | jq -er --argjson id "$GITHUB_RUN_ID" --argjson number "$GITHUB_RUN_NUMBER" '
-              if .id == $id and .run_number == $number and .event == "schedule"
-                and (.workflow_id | type) == "number" and (.created_at | type) == "string"
-              then [.workflow_id, .created_at] | @tsv
-              else error("Could not identify the scheduled workflow run") end')
-          IFS=$'\t' read -r workflow_id scheduled_at <<< "$run_identity"
-          newest_run=$(gh api --method GET --paginate --slurp \
-            "repos/$GH_REPO/actions/workflows/$workflow_id/runs" \
-            -f event=schedule -f "created=>=$scheduled_at" -F per_page=100 \
-            | jq -er --argjson id "$GITHUB_RUN_ID" --argjson number "$GITHUB_RUN_NUMBER" '
-              map(.workflow_runs[]) as $runs
-              | if .[0].total_count != ($runs | length)
-                or ($runs | map(.run_number) | unique | length) != ($runs | length)
-                or any($runs[]; .event != "schedule" or (.id | type) != "number" or (.run_number | type) != "number")
-                or all($runs[]; .id != $id or .run_number != $number)
-              then error("Could not establish the newest scheduled workflow run")
-              else $runs | max_by(.run_number).id end')
-          if [ "$newest_run" != "$GITHUB_RUN_ID" ]; then
-            echo "Scheduled run $newest_run owns the nightly report."
-            exit 0
-          fi
-
-          body=$(mktemp "$RUNNER_TEMP/highbay-nightly.XXXXXXXX")
-          trap 'rm -f -- "$body"' EXIT
-
-          if [ -n "$incomplete_jobs" ]; then
-            {
-              printf '[Nightly Integration failed](%s).\n\n' "$RUN_URL"
-              printf '%s\n' "$incomplete_jobs"
-            } > "$body"
-            if [ -z "$number" ]; then
-              gh issue create --title "$title" --body-file "$body"
+          arm=$1
+          export GOCACHE=$2 HIGHBAY_TEST_BUILD_CACHE=$2 GOMODCACHE="$MODULE_DIR"
+          python3 -c 'import time; print(time.monotonic())' > "$COMPARISON_DIR/$arm.start"
+          failed=0
+          for group in resources cli; do
+            printf '::group::%s %s\n' "$arm" "$group"
+            if bash .github/scripts/test-native.sh "$group" 2>&1 | tee "$COMPARISON_DIR/$arm-$group.log"; then
+              printf '%s %s passed\n' "$arm" "$group"
             else
-              if [ "$state" = CLOSED ]; then
-                gh issue reopen "$number"
-              fi
-              gh issue comment "$number" --body-file "$body"
+              result=$?
+              printf '::error::%s %s exited with status %s\n' "$arm" "$group" "$result"
+              failed=1
             fi
-          else
-            printf '[Nightly Integration passed](%s).\n' "$RUN_URL" > "$body"
-            gh issue comment "$number" --body-file "$body"
-            gh issue close "$number"
-          fi
+            printf '::endgroup::\n'
+          done
+          python3 -c 'import time; print(time.monotonic())' > "$COMPARISON_DIR/$arm.end"
+          exit "$failed"
+          BASH
+
+          python3 "$comparison/modules.py" "$MODULE_DIR" > "$comparison/modules.before"
+      - name: Run both native test groups with an empty compiler cache
+        timeout-minutes: 5
+        run: |
+          bash "$COMPARISON_DIR/run-arm.bash" fresh "$COMPARISON_DIR/fresh-build"
+      - name: Check the module inputs before starting the restore
+        run: |
+          python3 "$COMPARISON_DIR/modules.py" "$MODULE_DIR" > "$COMPARISON_DIR/modules.between"
+          cmp "$COMPARISON_DIR/modules.before" "$COMPARISON_DIR/modules.between"
+          test -z "$(find "$RUNNER_TEMP/highbay-go-build" -mindepth 1 -print -quit)"
+          python3 -c 'import time; print(time.monotonic())' > "$COMPARISON_DIR/restore.start"
+      - name: Restore the exact compiled packages
+        id: compiler
+        timeout-minutes: 3
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ${{ steps.modules.outputs.build-dir }}
+          key: ${{ env.EXPECTED_COMPILER_KEY }}
+          fail-on-cache-miss: true
+      - name: Run both native test groups with the restored compiler cache
+        timeout-minutes: 5
+        env:
+          COMPILER_HIT: ${{ steps.compiler.outputs.cache-hit }}
+          COMPILER_DIR: ${{ steps.modules.outputs.build-dir }}
+        run: |
+          python3 -c 'import time; print(time.monotonic())' > "$COMPARISON_DIR/restore.end"
+          test "$COMPILER_HIT" = true
+          bash "$COMPARISON_DIR/run-arm.bash" restored "$COMPILER_DIR"
+      - name: Compare the module inputs, named test outcomes, and wall times
+        run: |
+          python3 "$COMPARISON_DIR/modules.py" "$MODULE_DIR" > "$COMPARISON_DIR/modules.after"
+          cmp "$COMPARISON_DIR/modules.before" "$COMPARISON_DIR/modules.after"
+          python3 - "$COMPARISON_DIR" <<'PY'
+          import collections
+          import json
+          import pathlib
+          import sys
+
+          root = pathlib.Path(sys.argv[1])
+
+          def outcomes(arm, group):
+              counts = collections.Counter()
+              with (root / f"{arm}-{group}.log").open() as stream:
+                  for line in stream:
+                      if not line.startswith('{"Time"'):
+                          continue
+                      event = json.loads(line)
+                      if event.get("Test") and event["Action"] in {"pass", "fail", "skip"}:
+                          counts[event["Package"], event["Test"], event["Action"]] += 1
+              if not counts:
+                  sys.exit(f"{arm} {group} did not emit named outcomes")
+              return counts
+
+          for group in ("resources", "cli"):
+              fresh = outcomes("fresh", group)
+              restored = outcomes("restored", group)
+              if fresh != restored:
+                  sys.exit(f"{group} outcomes differ: fresh only {fresh - restored}; restored only {restored - fresh}")
+              print(f"{group}: {sum(fresh.values())} identical named outcomes, including skips")
+
+          def elapsed(step):
+              return float((root / f"{step}.end").read_text()) - float((root / f"{step}.start").read_text())
+
+          fresh = elapsed("fresh")
+          restored = elapsed("restored")
+          restore = elapsed("restore")
+          print(f"Fresh build cache, both groups: {fresh:.2f}s")
+          print(f"Compiled archive restore and step handoff: {restore:.2f}s")
+          print(f"Restored build cache, both groups: {restored:.2f}s")
+          print(f"Fresh-cache savings, including restore: {restore + restored - fresh:.2f}s")
+          PY
