@@ -27,10 +27,16 @@ type TrackedCheckAction<Step> = CheckAction<Step> & {
   answerSeq?: number;
 };
 
-// changedCheckStatus announces that the check the page showed was confirmed,
-// stopped, restarted or replaced elsewhere first, or ended on its own, so
-// Discover now shows another step.
-export const changedCheckStatus = "This check changed. Discover shows its current state.";
+// CheckSubject identifies where the owner can find a check after it changes.
+export type CheckSubject = "repository" | "tester";
+
+// changedCheckStatus points the owner to the surface that owns the check
+// when the action shown by the page is no longer available.
+export function changedCheckStatus(subject: CheckSubject): string {
+  return subject === "tester"
+    ? "This test check changed. Check Project or Build for the current state."
+    : "This check changed. Discover shows its current state.";
+}
 
 // serverAnswerAfterChange reports whether a failed Confirm, Stop or Restart
 // whose action the refreshed workspace no longer offers carries the server's
@@ -134,7 +140,7 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
   }
 
   // confirmationSubject binds a reply to the check whose resources it releases.
-  function confirmationSubject(opID: string): "repository" | "tester" | undefined {
+  function confirmationSubject(opID: string): CheckSubject | undefined {
     if (host.getAdoption()?.unconfirmed_check?.op_id === opID) return "repository";
     if (host.getTesterCheckRecovery?.()?.op_id === opID) return "tester";
     return undefined;
@@ -170,7 +176,7 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
         ? "Commands confirmed stopped. The Tester can submit a fresh report."
         : "Highbay removed the check’s temporary files.");
     } else if (serverAnswerAfterChange(result)) showNotice(seq, result.message);
-    else host.announceStatus(changedCheckStatus);
+    else host.announceStatus(changedCheckStatus(subject));
     host.render();
   }
 
@@ -210,7 +216,7 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
     if (result.ok) host.announceStatus(step === "stop" ? `Stopping the ${subject}.` : `Restarted the ${subject}.`);
     else if (offered?.opID === check.opID) checkChange = inlineRefusal(action, result, seq);
     else if (serverAnswerAfterChange(result)) showNotice(seq, result.message);
-    else host.announceStatus(changedCheckStatus);
+    else host.announceStatus(changedCheckStatus("repository"));
     host.render();
   }
 
@@ -238,6 +244,7 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
     reset,
     reconcile,
     confirmationFor,
+    confirmationSubject,
     confirmCheckStopped,
     stopCheck: (check: RepositoryCheck) => changeCheck("stop", check),
     restartCheck: (check: RepositoryCheck) => changeCheck("restart", check),

@@ -1569,9 +1569,10 @@ retry. On its checkout, `adoption.next_action` becomes
 `retry_design_dependencies` for a dependency check or `run_baseline` for
 baseline tests, saved as `interrupted` with `failure_reason`
 `cleanup_confirmed`. A service boundary check keeps its passing baseline
-and offers `retry_service_imports` on the saved request. Only you start that
-check again, with the retry Discover offers: a request saved on that checkout
-waits for it, also after a restart. A check you had
+and offers `retry_service_imports` on the saved request. Each attempt has its
+own confirmation `op_id`, even when it checks the same commit again. Only you
+start that check again with the retry Discover offers. A request saved on that
+checkout waits for it, also after a restart. A check you had
 [stopped](#stop_repository_check) stays stopped: its step is `restart_check`.
 After confirmation of a dependency check or baseline, a request saved on
 another current checkout takes its next step. For a service boundary check,

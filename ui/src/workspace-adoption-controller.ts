@@ -14,7 +14,7 @@ import type {
   BaselineTestFailure, CheckedFileSource, GetLegacyCleanupFileSourceRequest,
   GetTestRepairFileRequest, LegacyCleanup, Operations, TesterCheckRecovery, TestRepair, WorkspaceAdoption, WorkspaceOverview,
 } from "./types";
-import { changedCheckStatus, createCheckActions, type CheckActionsHost } from "./workspace-check-actions";
+import { changedCheckStatus, createCheckActions, type CheckActionsHost, type CheckSubject } from "./workspace-check-actions";
 
 export interface AdoptionControllerHost extends CheckActionsHost {
   acceptDiscard: (attempt: TestRepair | LegacyCleanup) => void;
@@ -56,7 +56,7 @@ export type Evidence =
   | { kind: "cleanup_source"; selected: GetLegacyCleanupFileSourceRequest; baseCommit: string; source: CheckedFileSourceRead }
   | { kind: "service_files"; selection: ServiceFilesSelection; opener?: HTMLElement }
   // check_guide is How to check for the unconfirmed check opID.
-  | { kind: "check_guide"; opID: string };
+  | { kind: "check_guide"; opID: string; subject: CheckSubject };
 
 // checkedSourceRead keeps a stale selection distinct from a Git read failure.
 function checkedSourceRead(result: Outcome<CheckedFileSource>): CheckedFileSourceRead {
@@ -253,7 +253,8 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   // How to check opens in the side place it shares with check output and
   // Reference. It stays open only while the workspace still shows its check.
   function openCheckGuide(opID: string) {
-    showEvidence({ kind: "check_guide", opID });
+    const subject = checks.confirmationSubject(opID);
+    if (subject !== undefined) showEvidence({ kind: "check_guide", opID, subject });
   }
 
   function isCheckGuideOpen(opID: string): boolean {
@@ -517,7 +518,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     const guide = state.evidence;
     if (guide?.kind === "check_guide" && !pendingChecks.includes(guide.opID)) {
       clearEvidence();
-      host.announceStatus(changedCheckStatus);
+      host.announceStatus(changedCheckStatus(guide.subject));
     }
     reconcileAffectedFiles(adoption);
     reconcileRepairReview(repair);

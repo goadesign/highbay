@@ -5777,7 +5777,7 @@ test("a check Highbay lost track of names its start time and confirms only the c
   const unflushed = serverReply(500, "fault", "You confirmed the earlier commands stopped. You can continue now. A " +
     "disk error means Highbay may ask you again after this computer restarts.");
   const shuttingDown = serverReply(503, "unavailable", "The project server is shutting down.");
-  for (const { name, reply, shownAfter, error, announced, notice = null, noticeAfterPoll, sameCheckRead, beforePoll } of [
+  for (const { name, reply, shownAfter, error, announced, notice = null, noticeAfterPoll, sameCheckRead, beforePoll, tester } of [
     { name: "confirmed", reply: { ok: true, result: undefined }, shownAfter: undefined, error: null,
       announced: "Highbay removed the check’s temporary files." },
     { name: "refused for the shown check", reply: conflict, shownAfter: opID, error: conflict.message, announced: undefined },
@@ -5785,6 +5785,8 @@ test("a check Highbay lost track of names its start time and confirms only the c
       announced: "This check changed. Discover shows its current state." },
     { name: "a newer check", reply: conflict, shownAfter: "88888888888888888888888888888888", error: null,
       announced: "This check changed. Discover shows its current state." },
+    { name: "stale Tester confirmation", tester: true, reply: conflict, shownAfter: undefined, error: null,
+      announced: "This test check changed. Check Project or Build for the current state." },
     { name: "saved but not flushed", reply: unflushed, shownAfter: undefined, error: null, announced: undefined,
       notice: unflushed.message },
     { name: "unavailable once the notice has gone", reply: shuttingDown, shownAfter: undefined, error: null,
@@ -5810,7 +5812,8 @@ test("a check Highbay lost track of names its start time and confirms only the c
     const controller = createAdoptionController({
       closeReference: () => {},
       getCheckedReviews: () => ({ repair: undefined, cleanup: undefined }),
-      getAdoption: () => shown === undefined ? undefined : { unconfirmed_check: { op_id: shown } },
+      getAdoption: () => tester || shown === undefined ? undefined : { unconfirmed_check: { op_id: shown } },
+      getTesterCheckRecovery: () => tester && shown !== undefined ? { op_id: shown } : undefined,
       request: async (op, payload) => { calls.push({ op, payload }); return reply; },
       refresh: async () => {
         if (noticeAfterPoll !== undefined) return sameCheckRead === true;
@@ -5847,13 +5850,16 @@ test("a check Highbay lost track of names its start time and confirms only the c
   // check confirmed or replaced elsewhere closes it with an announcement;
   // leaving the page or confirming here closes it silently.
   const withCheck = (op) => ({ next_action: "confirm_check_stopped", unconfirmed_check: { op_id: op } });
-  for (const { name, next, announced } of [
+  for (const { name, next, announced, tester } of [
     { name: "the same check", next: (c) => c.reconcileWorkspace(withCheck(opID), undefined, undefined), open: true },
     { name: "confirmed elsewhere", next: (c) => c.reconcileWorkspace({ next_action: "run_baseline" }, undefined, undefined),
       announced: "This check changed. Discover shows its current state." },
     { name: "replaced by another check",
       next: (c) => c.reconcileWorkspace(withCheck("88888888888888888888888888888888"), undefined, undefined),
       announced: "This check changed. Discover shows its current state." },
+    { name: "Tester guide confirmed elsewhere", tester: true,
+      next: (c) => c.reconcileWorkspace(undefined, undefined, undefined),
+      announced: "This test check changed. Check Project or Build for the current state." },
     { name: "another page", next: (c) => c.followAddress("discover", "work") },
     { name: "confirmed here", next: (c) => c.confirmCheckStopped(opID), announced: "Highbay removed the check’s temporary files." },
   ]) {
@@ -5862,7 +5868,8 @@ test("a check Highbay lost track of names its start time and confirms only the c
     const controller = createAdoptionController({
       closeReference: () => {},
       getCheckedReviews: () => ({ repair: undefined, cleanup: undefined }),
-      getAdoption: () => shown === undefined ? undefined : { unconfirmed_check: { op_id: shown } },
+      getAdoption: () => tester || shown === undefined ? undefined : { unconfirmed_check: { op_id: shown } },
+      getTesterCheckRecovery: () => tester && shown !== undefined ? { op_id: shown } : undefined,
       request: async () => ({ ok: true, result: undefined }),
       refresh: async () => { shown = undefined; controller.reconcileWorkspace({ next_action: "run_baseline" }, undefined, undefined); return true; },
       render: () => {},

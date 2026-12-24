@@ -229,7 +229,7 @@ func TestServiceImportSettlementReleasesTheOperation(t *testing.T) {
 		}
 	})
 	scan := serviceImportScan{
-		Outcome: needsDesignInventory, Generation: &serviceImportGeneration{StartedAt: time.Now().UTC()},
+		Outcome: needsDesignInventory, Generation: &serviceImportGeneration{ID: newOperationID(), StartedAt: time.Now().UTC()},
 	}
 	require.NoError(t, scan.saveLocked(lock))
 	opID := newOperationID()
@@ -289,7 +289,8 @@ func TestServiceCheckKeepsItsStopAcrossShutdown(t *testing.T) {
 		}
 	})
 	started := time.Now().UTC()
-	scan := serviceImportScan{Outcome: needsDesignInventory, Generation: &serviceImportGeneration{StartedAt: started}}
+	firstID := newOperationID()
+	scan := serviceImportScan{Outcome: needsDesignInventory, Generation: &serviceImportGeneration{ID: firstID, StartedAt: started}}
 	require.NoError(t, scan.saveLocked(lock))
 	cp.mu.Lock()
 	cp.activeAdoptionBaseline = check.OpID
@@ -304,7 +305,7 @@ func TestServiceCheckKeepsItsStopAcrossShutdown(t *testing.T) {
 	runningVersion, checking, err := cp.adoptionVersion(user)
 	require.NoError(t, err)
 	require.True(t, checking)
-	confirm := &genhighbay.ConfirmCheckStoppedPayload{OpID: check.OpID}
+	confirm := &genhighbay.ConfirmCheckStoppedPayload{OpID: firstID}
 	require.ErrorContains(t, cp.ConfirmCheckStopped(user, confirm), "still holds its files")
 
 	adoptionTestGit(t, repo, "switch", "-c", "another-commit")
@@ -375,13 +376,14 @@ func TestServiceCheckKeepsItsStopAcrossShutdown(t *testing.T) {
 		require.NoError(t, err)
 		require.EqualValues(t, "confirm_check_stopped", view.Adoption.NextAction)
 		require.NotNil(t, view.Adoption.UnconfirmedCheck)
-		assert.Equal(t, check.OpID, view.Adoption.UnconfirmedCheck.OpID)
+		assert.Equal(t, firstID, view.Adoption.UnconfirmedCheck.OpID)
 		assert.Equal(t, commit, view.Adoption.UnconfirmedCheck.Commit)
 		assert.Equal(t, "service_imports", view.Adoption.UnconfirmedCheck.Check)
 		assert.Equal(t, started.Format(time.RFC3339Nano), view.Adoption.UnconfirmedCheck.StartedAt)
 	}
 	reopen()
 	requireHeld()
+	assertRefused(t, cp.ConfirmCheckStopped(user, &genhighbay.ConfirmCheckStoppedPayload{OpID: check.OpID}), "conflict")
 	require.Error(t, cp.ConfirmCheckStopped(user, confirm), "save refused before adoption rename")
 	requireHeld()
 	require.DirExists(t, scratch)
@@ -426,4 +428,51 @@ func TestServiceCheckKeepsItsStopAcrossShutdown(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, needsDesignInventory, saved.Outcome)
 	assert.Nil(t, saved.Generation, "confirmation and reopening start no new generation")
+
+	// Retain a second interrupted attempt after the owner retries on the
+	// same baseline. Both attempts use the same directory and start time.
+	cp.mu.Lock()
+	retryErr := cp.acceptDesignCheckRetry(&briefDelivery{DesignTarget: &target})
+	cp.mu.Unlock()
+	require.NoError(t, retryErr)
+	lock, held, err = lockCheckOperation(dir)
+	require.NoError(t, err)
+	require.False(t, held)
+	require.NotNil(t, lock)
+	secondID := newOperationID()
+	retryScan := serviceImportScan{Outcome: needsDesignInventory, Generation: &serviceImportGeneration{ID: secondID, StartedAt: started}}
+	require.NoError(t, retryScan.saveLocked(lock))
+	require.NoError(t, os.Mkdir(scratch, 0o700))
+	settling = lock
+	lock = nil
+	require.ErrorIs(t, cp.settleDesignImports(user, target, check.OpID, settling, serviceImportScan{}, "", stuck), stuck)
+	reopen()
+	view, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, view.Adoption.UnconfirmedCheck)
+	require.Equal(t, secondID, view.Adoption.UnconfirmedCheck.OpID)
+	assert.NotEqual(t, firstID, secondID)
+	assert.Equal(t, started.Format(time.RFC3339Nano), view.Adoption.UnconfirmedCheck.StartedAt)
+	second := &genhighbay.ConfirmCheckStoppedPayload{OpID: view.Adoption.UnconfirmedCheck.OpID}
+	secondAdoption, err := os.ReadFile(adoption)
+	require.NoError(t, err)
+	assertRefused(t, cp.ConfirmCheckStopped(user, confirm), "conflict")
+	assert.DirExists(t, scratch)
+	stillSaved, err := readServiceImports(dir)
+	require.NoError(t, err)
+	assert.Equal(t, retryScan, stillSaved)
+	stillAdoption, err := os.ReadFile(adoption)
+	require.NoError(t, err)
+	assert.Equal(t, secondAdoption, stillAdoption)
+	view, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, view.Adoption.UnconfirmedCheck)
+	assert.Equal(t, secondID, view.Adoption.UnconfirmedCheck.OpID)
+	require.NoError(t, cp.ConfirmCheckStopped(user, second))
+	assert.NoDirExists(t, scratch)
+	view, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.EqualValues(t, "retry_service_imports", view.Adoption.NextAction)
+	assert.Nil(t, view.Adoption.UnconfirmedCheck)
+	assert.Equal(t, accepted.Adoption.Baseline, view.Adoption.Baseline)
 }

@@ -107,10 +107,6 @@ func (c *ControlPlane) ConfirmCheckStopped(ctx context.Context, p *genhighbay.Co
 	if err != nil {
 		return err
 	}
-	if c.checkWorkDir != "" && saved.needsDesignCheck() && saved.Baseline.OpID == p.OpID &&
-		c.sameAdoptionWorkspace(saved.BaselineTarget, target) {
-		return c.confirmServiceImportStop(ctx, saved, p.OpID)
-	}
 	// The requested check must be the saved one, have read this project
 	// folder, and hold the slot.
 	check := saved.Dependencies
@@ -119,6 +115,10 @@ func (c *ControlPlane) ConfirmCheckStopped(ctx context.Context, p *genhighbay.Co
 	baseline := unconfirmedBaseline(saved) && saved.Baseline.OpID == p.OpID &&
 		c.sameAdoptionWorkspace(saved.BaselineTarget, target)
 	if !dependencies && !baseline {
+		if c.checkWorkDir != "" && saved.needsDesignCheck() &&
+			c.sameAdoptionWorkspace(saved.BaselineTarget, target) {
+			return c.confirmServiceImportStop(ctx, saved, p.OpID)
+		}
 		return genhighbay.MakeConflict(errors.New(
 			"no check with this operation ID waits for confirmation; reload Discover for the current step"))
 	}

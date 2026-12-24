@@ -350,7 +350,7 @@ func (c *ControlPlane) currentInspectedAdoption(
 // owner stopped, which keeps the slot only until its commands end, and for a
 // check that keeps the slot only until the owner confirms its commands ended.
 func checkSlotTarget(saved savedAdoption, op string) (adoptionTarget, bool) {
-	if check := saved.unconfirmedCheck(); check != nil && check.OpID == op {
+	if check, slot := saved.unconfirmedCheck(); check != nil && slot == op {
 		return adoptionTarget{}, false
 	}
 	switch {
@@ -427,37 +427,37 @@ func (c *ControlPlane) presentRepositoryCheck(
 	state.NextAction = "wait_for_repository_check"
 }
 
-// unconfirmedCheck names the check that holds the slot for the owner.
-// Discover, the workspace activity and early request notices all use it.
-func (saved savedAdoption) unconfirmedCheck() *genhighbay.UnconfirmedCheck {
+// unconfirmedCheck returns the owner's exact confirmation subject and the
+// repository slot it holds. A service check shares the saved baseline's slot.
+func (saved savedAdoption) unconfirmedCheck() (*genhighbay.UnconfirmedCheck, string) {
 	switch dependencies := saved.Dependencies; {
 	case dependencies != nil && dependencies.State == "cleanup_failed":
 		return &genhighbay.UnconfirmedCheck{
 			OpID: dependencies.OpID, Check: stoppedDependencies,
 			Commit: dependencies.Target.Commit, ModulePath: dependencies.Target.Module,
 			StartedAt: dependencies.StartedAt.Format(time.RFC3339),
-		}
+		}, dependencies.OpID
 	case unconfirmedBaseline(saved):
 		return &genhighbay.UnconfirmedCheck{
 			OpID: saved.Baseline.OpID, Check: stoppedBaseline,
 			Commit: saved.Baseline.Commit, ModulePath: saved.Baseline.ModulePath,
 			StartedAt: saved.BaselineStartedAt.Format(time.RFC3339),
-		}
+		}, saved.Baseline.OpID
 	case saved.ImportGeneration != nil:
 		return &genhighbay.UnconfirmedCheck{
-			OpID: saved.Baseline.OpID, Check: "service_imports",
+			OpID: saved.ImportGeneration.ID, Check: "service_imports",
 			Commit: saved.Baseline.Commit, ModulePath: saved.Baseline.ModulePath,
 			StartedAt: saved.ImportGeneration.StartedAt.Format(time.RFC3339Nano),
-		}
+		}, saved.Baseline.OpID
 	}
-	return nil
+	return nil, ""
 }
 
 // presentUnconfirmedCheck offers the owner's confirmation on every checkout
 // while a saved check waits for it. The selected checkout's own readiness
 // decides whether a new request can wait for the confirmation.
 func (c *ControlPlane) presentUnconfirmedCheck(state *genhighbay.WorkspaceAdoption, saved savedAdoption) {
-	check := saved.unconfirmedCheck()
+	check, _ := saved.unconfirmedCheck()
 	if check == nil {
 		return
 	}
@@ -582,9 +582,9 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (version string, che
 		return "", false, err
 	}
 	sum := sha256.Sum256(raw)
-	unconfirmed := saved.unconfirmedCheck()
+	_, unconfirmedSlot := saved.unconfirmedCheck()
 	checking = active != "" && saved.Baseline != nil && saved.Baseline.OpID == active &&
-		(unconfirmed == nil || unconfirmed.OpID != active)
+		unconfirmedSlot != active
 	return hex.EncodeToString(sum[:]), checking, nil
 }
 

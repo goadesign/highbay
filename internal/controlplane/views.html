@@ -122172,7 +122172,9 @@ let across = joined.indexOf(query);
 return across !== -1 && across < prefixLength ? start + across : -1;
 }
 
-var changedCheckStatus = "This check changed. Discover shows its current state.";
+function changedCheckStatus(subject) {
+return subject === "tester" ? "This test check changed. Check Project or Build for the current state." : "This check changed. Discover shows its current state.";
+}
 function serverAnswerAfterChange(result) {
 return !result.ok && result.kind === "server" && result.body?.name !== "conflict";
 }
@@ -122222,7 +122224,7 @@ host.render();
 let result = await host.request("confirm_check_stopped", { op_id: opID });
 if (confirmation !== action || (confirmationSubject(opID) === subject && await host.refresh(), confirmation !== action)) return;
 let current = subject === "tester" ? host.getTesterCheckRecovery?.()?.op_id : host.getAdoption()?.unconfirmed_check?.op_id;
-confirmation = void 0, current === opID && !result.ok ? confirmation = inlineRefusal(action, result, seq) : result.ok && (current === void 0 || current === opID) ? host.announceStatus(subject === "tester" ? "Commands confirmed stopped. The Tester can submit a fresh report." : "Highbay removed the check\u2019s temporary files.") : serverAnswerAfterChange(result) ? showNotice(seq, result.message) : host.announceStatus(changedCheckStatus), host.render();
+confirmation = void 0, current === opID && !result.ok ? confirmation = inlineRefusal(action, result, seq) : result.ok && (current === void 0 || current === opID) ? host.announceStatus(subject === "tester" ? "Commands confirmed stopped. The Tester can submit a fresh report." : "Highbay removed the check\u2019s temporary files.") : serverAnswerAfterChange(result) ? showNotice(seq, result.message) : host.announceStatus(changedCheckStatus(subject)), host.render();
 }
 function checkChangeFor(opID) {
 return checkChange?.opID === opID ? checkChange : void 0;
@@ -122237,7 +122239,7 @@ let payload = { op_id: check2.opID }, result = step === "stop" ? await host.requ
 if (checkChange !== action || (await host.refresh(), checkChange !== action)) return;
 checkChange = void 0;
 let offered = offeredCheck(step, host.getAdoption()), subject = check2.check === "dependencies" ? "dependency check" : "tests";
-step === "stop" && !result.ok && restartFocus === check2.opID && (restartFocus = void 0), result.ok ? host.announceStatus(step === "stop" ? "Stopping the ".concat(subject, ".") : "Restarted the ".concat(subject, ".")) : offered?.opID === check2.opID ? checkChange = inlineRefusal(action, result, seq) : serverAnswerAfterChange(result) ? showNotice(seq, result.message) : host.announceStatus(changedCheckStatus), host.render();
+step === "stop" && !result.ok && restartFocus === check2.opID && (restartFocus = void 0), result.ok ? host.announceStatus(step === "stop" ? "Stopping the ".concat(subject, ".") : "Restarted the ".concat(subject, ".")) : offered?.opID === check2.opID ? checkChange = inlineRefusal(action, result, seq) : serverAnswerAfterChange(result) ? showNotice(seq, result.message) : host.announceStatus(changedCheckStatus("repository")), host.render();
 }
 function takeRestartFocus(opID) {
 return restartFocus !== opID ? !1 : (restartFocus = void 0, !0);
@@ -122251,6 +122253,7 @@ beginAction,
 reset,
 reconcile,
 confirmationFor: confirmationFor2,
+confirmationSubject,
 confirmCheckStopped,
 stopCheck: (check2) => changeCheck("stop", check2),
 restartCheck: (check2) => changeCheck("restart", check2),
@@ -122394,7 +122397,8 @@ return runAction(
 );
 }
 function openCheckGuide(opID) {
-showEvidence({ kind: "check_guide", opID });
+let subject = checks.confirmationSubject(opID);
+subject !== void 0 && showEvidence({ kind: "check_guide", opID, subject });
 }
 function isCheckGuideOpen(opID) {
 return state.evidence?.kind === "check_guide" && state.evidence.opID === opID;
@@ -122546,7 +122550,7 @@ checks.reconcile(adoption, pendingChecks);
 let output2 = shownOutput();
 output2?.failures !== void 0 && baselineEvidenceForOperation(output2.opID, adoption, repair) === void 0 && clearEvidence();
 let guide = state.evidence;
-guide?.kind === "check_guide" && !pendingChecks.includes(guide.opID) && (clearEvidence(), host.announceStatus(changedCheckStatus)), reconcileAffectedFiles(adoption), reconcileRepairReview(repair), reconcileCleanupReview(cleanup);
+guide?.kind === "check_guide" && !pendingChecks.includes(guide.opID) && (clearEvidence(), host.announceStatus(changedCheckStatus(guide.subject))), reconcileAffectedFiles(adoption), reconcileRepairReview(repair), reconcileCleanupReview(cleanup);
 let diff = state.diff;
 if (diff.subjectID !== null && !diff.staleCandidate) {
 let current = candidateDiffVersion(diff.kind, diff.subjectID, repair, cleanup);

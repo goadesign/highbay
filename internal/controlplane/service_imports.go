@@ -34,6 +34,8 @@ type (
 	// serviceImportGeneration binds a possibly running check to its passed
 	// baseline's operation directory. Its target comes from that baseline.
 	serviceImportGeneration struct {
+		// ID identifies this attempt when the owner confirms its commands stopped.
+		ID string `json:"id"`
 		// StartedAt gives the owner the earliest time its commands could start.
 		StartedAt time.Time `json:"started_at"`
 		// Confirmed records the owner's decision before temporary files are removed.
@@ -148,8 +150,9 @@ func readServiceImportsAt(fd int) (serviceImportScan, error) {
 	if err := decodeObject(data, &scan); err != nil {
 		return serviceImportScan{}, fmt.Errorf("read checked service imports: %w", err)
 	}
-	if scan.Generation != nil && (scan.Outcome != needsDesignInventory || scan.Generation.StartedAt.IsZero()) {
-		return serviceImportScan{}, errors.New("saved service import generation has an invalid outcome or start time")
+	if scan.Generation != nil && (scan.Outcome != needsDesignInventory ||
+		!opIDPattern.MatchString(scan.Generation.ID) || scan.Generation.StartedAt.IsZero()) {
+		return serviceImportScan{}, errors.New("saved service import generation has an invalid outcome, ID, or start time")
 	}
 	switch scan.Outcome {
 	case importsChecked:

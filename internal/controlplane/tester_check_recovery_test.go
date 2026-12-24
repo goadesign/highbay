@@ -36,7 +36,7 @@ func TestTesterCopyUsesItsOwnOperationWhileRepositoryCheckIsHeld(t *testing.T) {
 	require.False(t, held)
 	require.NotNil(t, lock)
 	scan := serviceImportScan{
-		Outcome: needsDesignInventory, Generation: &serviceImportGeneration{StartedAt: time.Now().UTC()},
+		Outcome: needsDesignInventory, Generation: &serviceImportGeneration{ID: newOperationID(), StartedAt: time.Now().UTC()},
 	}
 	require.NoError(t, scan.saveLocked(lock))
 	require.NoError(t, releaseCheckLock(lock))

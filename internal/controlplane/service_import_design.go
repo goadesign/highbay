@@ -112,14 +112,18 @@ func (c *ControlPlane) readServiceImportGeneration(saved savedAdoption) (*servic
 	return scan.Generation, false, errors.Join(err, releaseCheckLock(lock))
 }
 
-// confirmServiceImportStop records the owner's confirmation while holding
-// the passed baseline's operation. A failed cleanup or retry save leaves the
+// confirmServiceImportStop matches the owner's confirmation to the attempt
+// saved under the passed baseline's lock. A failed cleanup or retry save leaves the
 // confirmation available for another call. Confirmation never starts a check.
 // The caller holds both the workspace and card locks.
 func (c *ControlPlane) confirmServiceImportStop(
-	ctx context.Context, saved savedAdoption, opID string,
+	ctx context.Context, saved savedAdoption, attemptID string,
 ) (retErr error) {
-	dir := filepath.Join(c.checkWorkDir, opID)
+	baselineID := saved.Baseline.OpID
+	if !opIDPattern.MatchString(baselineID) {
+		return errors.New("the service check has an invalid baseline operation ID")
+	}
+	dir := filepath.Join(c.checkWorkDir, baselineID)
 	lock, held, err := lockCheckOperation(dir)
 	if err != nil {
 		return err
@@ -139,10 +143,10 @@ func (c *ControlPlane) confirmServiceImportStop(
 	if err != nil {
 		return err
 	}
-	if scan.Generation == nil {
+	if scan.Generation == nil || scan.Generation.ID != attemptID {
 		return genhighbay.MakeConflict(errors.New("no service check with this operation ID waits for confirmation"))
 	}
-	c.activeAdoptionBaseline = opID
+	c.activeAdoptionBaseline = baselineID
 	if !scan.Generation.Confirmed {
 		scan.Generation.Confirmed = true
 		if err := scan.saveLocked(lock); err != nil {
@@ -162,7 +166,7 @@ func (c *ControlPlane) confirmServiceImportStop(
 	if err := removeOperationScratch(lock); err != nil {
 		return err
 	}
-	err = c.clearServiceImportGeneration(lock, opID)
+	err = c.clearServiceImportGeneration(lock, baselineID)
 	if err != nil && c.activeAdoptionBaseline == "" {
 		return unflushedAdoptionFault(ctx, err,
 			"You confirmed the service boundary check's commands stopped. You can continue now. "+
@@ -203,6 +207,7 @@ func (c *ControlPlane) claimDesignImports(
 		c.activeAdoptionBaseline = opID
 		return errors.Join(err, releaseCheckLock(lock))
 	}
+	checkID := opID
 	if scan.Outcome != importsChecked {
 		if scan.Outcome != needsDesignInventory {
 			c.activeAdoptionBaseline = opID
@@ -213,7 +218,8 @@ func (c *ControlPlane) claimDesignImports(
 		if err := c.cards.syncAdoptionDir(c.cards.dir); err != nil {
 			return errors.Join(err, releaseCheckLock(lock))
 		}
-		scan.Generation = &serviceImportGeneration{StartedAt: time.Now().UTC()}
+		checkID = newOperationID()
+		scan.Generation = &serviceImportGeneration{ID: checkID, StartedAt: time.Now().UTC()}
 		if err := scan.saveLocked(lock); err != nil {
 			// A failed flush can leave the generation visible. No commands
 			// started, so restore the initial scan if the storage now allows it.
@@ -223,7 +229,7 @@ func (c *ControlPlane) claimDesignImports(
 	}
 	c.activeAdoptionBaseline = opID
 	c.work.start(checkWork, func() {
-		err := c.finishDesignImports(context.WithoutCancel(ctx), insp, target, opID, lock)
+		err := c.finishDesignImports(context.WithoutCancel(ctx), insp, target, opID, checkID, lock)
 		if savePublished(err) {
 			// A published summary is visible even if its directory flush
 			// failed. Give requests saved during generation their next step.
@@ -239,16 +245,16 @@ func (c *ControlPlane) claimDesignImports(
 // finishDesignImports runs without holding either workspace or card locks.
 // It publishes a report only while the same operation still owns the checkout.
 func (c *ControlPlane) finishDesignImports(
-	ctx context.Context, insp repoclass.Inspection, target adoptionTarget, opID string, lock *os.File,
+	ctx context.Context, insp repoclass.Inspection, target adoptionTarget, baselineID, checkID string, lock *os.File,
 ) (retErr error) {
 	defer c.advanceBriefsAfterCheckoutChange(target.Commit)
 	ctx, cancel := c.checkDeadline(ctx)
 	defer cancel()
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.check_design_imports")
-	span.SetAttributes(attribute.String("highbay.check.op_id", opID))
+	span.SetAttributes(attribute.String("highbay.check.op_id", checkID))
 	defer func() { endCheckRequestSpan(span, retErr) }()
 	scan, message, failure := c.generateDesignImports(ctx, insp, target, lock)
-	return c.settleDesignImports(ctx, target, opID, lock, scan, message, failure)
+	return c.settleDesignImports(ctx, target, baselineID, lock, scan, message, failure)
 }
 
 // settleDesignImports publishes the result for the passed baseline and its
