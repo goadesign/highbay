@@ -1,0 +1,9 @@
+cmd/highbay/testdata/studio-gen
+cmd/highbay/testdata/studio-gen/eval
+internal/designeval/testdata/incidents_v2
+internal/designeval/testdata/starter-pre-complete-sources
+internal/testmodule/testdata/evaluator-minimum
+internal/testmodule/testdata/goa-goaai-dsl
+internal/testmodule/testdata/legacy-tidy
+internal/testwriter/testdata/studio-writer
+internal/testwriter/testdata/studio-writer/eval

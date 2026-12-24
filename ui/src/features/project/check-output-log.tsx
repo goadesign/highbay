@@ -9,33 +9,31 @@ interface CheckOutputLogProps {
   output: BaselineOutputState;
   disabled: boolean;
   onLoadMore: () => void;
-  onReadFullOutput: () => void;
-  viewSource?: (opener: HTMLButtonElement) => void;
 }
 
 // CheckOutputLog shows the available evidence and the status of an unfinished read.
 export function CheckOutputLog({
-  output, disabled, onLoadMore, onReadFullOutput, viewSource,
+  output, disabled, onLoadMore,
 }: CheckOutputLogProps) {
   const { pages, selection, loading, error, droppedBytes, nextCursor } = output;
-  const cursor = selection?.kind === "test" ? selection.cursor : undefined;
-  const atTest = cursor !== undefined;
+  const atTest = selection?.kind === "test";
+  const cursor = atTest ? selection.failure.output_cursor : undefined;
+  if (atTest && cursor === undefined) {
+    return <>
+      <h3>Saved test output</h3>
+      <p className="adoption-baseline-copy">The saved log has no starting point for this test.</p>
+    </>;
+  }
   const missing = error?.status === 404;
   const complete = !atTest && nextCursor === undefined && error === null && !loading;
-  return (
+  const heading = atTest ? <h3>Saved test output</h3> : null;
+  const status = (
     <>
-      {!atTest ? null : (
-        <div className="check-output-context">
-          <span>From this test onward</span>
-          {viewSource === undefined ? null : (
-            <LinkButton variant="text" disabled={disabled} onClick={(event) => viewSource(event.currentTarget)}>
-              View source
-            </LinkButton>
-          )}
-        </div>
-      )}
-      {droppedBytes === 0 ? null : (
-        <p className="adoption-output-meta">Original output truncated. {formatBytes(droppedBytes)} omitted.</p>
+      {!atTest && droppedBytes === 0 ? null : (
+        <p className="adoption-output-meta">
+          {atTest ? "Starts at this test and can include later tests. " : null}
+          {droppedBytes === 0 ? null : <>Original output truncated. {formatBytes(droppedBytes)} omitted.</>}
+        </p>
       )}
       {error === null ? null : missing ? (
         <p className="adoption-baseline-copy">The saved check log is unavailable.</p>
@@ -46,12 +44,19 @@ export function CheckOutputLog({
         </div>
       )}
       {loading ? <p role="status" className="adoption-output-meta">Reading saved output…</p> : null}
+    </>
+  );
+  return (
+    <>
       {pages.length > 0 ? (
-        <LoadedOutput key={cursor ?? "full"} pages={pages} loading={loading} complete={complete} disabled={disabled}
-          onReadFullOutput={atTest ? onReadFullOutput : undefined} />
-      ) : !loading && error === null ? (
-        <p className="adoption-baseline-copy">This check saved no output.</p>
-      ) : null}
+        <LoadedOutput key={cursor ?? "full"} pages={pages} loading={loading} complete={complete}
+          scrollWithinLog={atTest} heading={heading} status={status} />
+      ) : (
+        <>
+          {heading}{status}
+          {loading || error !== null ? null : <p className="adoption-baseline-copy">This check saved no output.</p>}
+        </>
+      )}
       {atTest && nextCursor !== undefined && error === null ? (
         <div className="adoption-actions check-output-pagination">
           <Button variant="secondary" disabled={disabled || loading} onClick={onLoadMore}>Load more output</Button>
@@ -63,12 +68,13 @@ export function CheckOutputLog({
 
 // LoadedOutput keeps one scrollable log and lets the browser skip offscreen
 // layout. Find scans all received sections and Copy reads them in order.
-function LoadedOutput({ pages, complete, loading, disabled, onReadFullOutput }: {
+function LoadedOutput({ pages, complete, loading, scrollWithinLog, heading, status }: {
   pages: readonly CheckLogSection[];
   complete: boolean;
   loading: boolean;
-  disabled: boolean;
-  onReadFullOutput?: () => void;
+  scrollWithinLog: boolean;
+  heading: React.ReactNode;
+  status: React.ReactNode;
 }) {
   const [findOpen, setFindOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -113,6 +119,7 @@ function LoadedOutput({ pages, complete, loading, disabled, onReadFullOutput }: 
   return (
     <>
       <div className="check-output-tools">
+        {heading}
         <DropdownMenu label="Check log options" trigger={<Icon name="more" />}
           onClosed={() => {
             if (!focusSearch.current) return;
@@ -128,11 +135,9 @@ function LoadedOutput({ pages, complete, loading, disabled, onReadFullOutput }: 
           <DropdownItem disabled={loading} onSelect={() => void copyOutput()}>
             <Icon name="copy" /> Copy {complete ? "saved" : "loaded"} output
           </DropdownItem>
-          {onReadFullOutput === undefined ? null : (
-            <DropdownItem disabled={disabled} onSelect={onReadFullOutput}>Read log from start</DropdownItem>
-          )}
         </DropdownMenu>
       </div>
+      {status}
       {findOpen ? (
         <div className="check-output-search" onKeyDown={(event) => {
           if (event.key === "Escape") {
@@ -161,7 +166,7 @@ function LoadedOutput({ pages, complete, loading, disabled, onReadFullOutput }: 
       ) : null}
       {copyStatus === "" ? null : <p role="status" className="adoption-output-meta">{copyStatus}</p>}
       <CheckLogText pages={pages} match={match} matchLength={query.length}
-        outputRef={output} />
+        outputRef={output} scrollWithinLog={scrollWithinLog} />
     </>
   );
 }

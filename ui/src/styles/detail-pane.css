@@ -110,7 +110,7 @@
   width: auto;
 }
 
-.dp[data-place="side"] {
+.dp:where([data-place="side"]) {
   width: min(var(--dp-side-width), 100vw);
 }
 
@@ -121,13 +121,16 @@
    same frame, so nothing sits under the pane, wherever the host renders
    it (the pane is fixed to the window). Stage mains size themselves as
    min(100%, cap); the max-inline-size cap keeps that percentage from
-   overflowing under the pane. The baseline output pane joins on every
-   stage except the project column, which slides by transform below
-   instead of reflowing. Build's wide view sizes itself beside its
+   overflowing under the pane. The project keeps its usual center when
+   it fits beside the pane. Build's wide view sizes itself beside its
    startup review pane (frame.css), so it is left to that rule. On a
    phone every pane is the sheet, which covers the stage, so the stage
    keeps its width. */
 @media (min-width: 601px) {
+  #highbay-workspace-view:has(> .workspace-main[data-layout="project"]) .dp[data-place="side"] {
+    width: var(--dp-project-pane-width);
+  }
+
   /* Keep the whole request stepper visible above a supporting side pane. */
   #highbay-workspace-view:has(.dp[data-place="side"]:not(:root[data-right-slot="agents"] .dp)) > .change-header {
     position: sticky;
@@ -140,27 +143,19 @@
   }
 
   #highbay-workspace-view:has(.dp[data-place="side"]:not([data-baseline-output] .dp, :root[data-right-slot="agents"] .dp)) >
-    main:not([data-view="build"]:has(.startup-review [data-detail-pane]:not(:root[data-right-slot="agents"] *))),
+    main:not([data-layout="project"], [data-view="build"]:has(.startup-review [data-detail-pane]:not(:root[data-right-slot="agents"] *))),
   #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]:not(:root[data-right-slot="agents"] .dp)) >
-    main:not(.workspace-main[data-layout="project"]) {
+    main:not([data-layout="project"]) {
     min-width: 0;
     margin-right: calc(var(--dp-side-width) + 24px);
     max-inline-size: calc(100% - var(--dp-side-width) - 24px);
   }
 
-  /* The project column keeps its 760 px cap beside the pane only while
-     the stage is wider than the pane plus its gutter. */
-  #highbay-workspace-view:has(.dp[data-place="side"]:not([data-baseline-output] .dp, :root[data-right-slot="agents"] .dp)) >
+  #highbay-workspace-view:has(.dp[data-place="side"]:not(:root[data-right-slot="agents"] .dp)) >
     main.workspace-main[data-layout="project"] {
-    width: min(760px, calc(100vw - var(--dp-side-width) - 24px));
+    max-inline-size: calc(100% - var(--dp-project-reserve));
+    margin-inline-end: max(var(--dp-project-reserve), (100% - var(--workspace-project-width)) / 2);
   }
-}
-
-/* Baseline output docks beside the Work column (760 px, centred): the
-   column slides left by transform just enough to keep a 24 px gutter
-   before the pane; it is never resized. */
-#highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]:not(:root[data-right-slot="agents"] .dp)) .workspace-main[data-layout="project"] {
-  transform: translateX(calc(-1 * max(0px, calc(var(--dp-side-width) + 24px - (100vw - min(760px, 100vw)) / 2))));
 }
 
 .brief-request-jump { display: none; }
@@ -324,40 +319,35 @@
 }
 
 /* Reading navigation remains in reach while the evidence body scrolls. */
-.dp[data-reading-footer] .dp-head {
+.dp[data-reading-header] .dp-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   padding: 10px 18px;
 }
 
-.dp[data-reading-footer] .dp-sub {
+.dp[data-reading-header] .dp-sub {
   grid-column: 1;
   overflow-wrap: anywhere;
 }
 
-.dp[data-reading-footer] .dp-body {
-  padding-block: var(--s2);
+.dp[data-reading-header] .dp-sub > .ui-link-button {
+  margin-inline-start: var(--s2);
+}
+
+.dp[data-reading-header] .dp-body {
+  padding-block-end: var(--s2);
   scroll-padding-block: var(--s2);
 }
 
-.dp-reading-footer {
-  display: flex;
-  align-items: center;
-  flex: none;
-  gap: var(--s2);
-  padding: var(--s2) var(--s4) max(var(--s2), env(safe-area-inset-bottom));
-  border-top: 1px solid var(--border);
-}
-
-.dp-reading-close {
-  margin-inline-start: auto;
-}
-
-.dp-reading-footer .ui-button,
-.dp-reading-footer .ui-link-button,
+.dp[data-reading-header] .dp-head .ui-link-button,
+.dp[data-reading-header] .dp-close,
 .dp-reading-width .ui-button {
   min-block-size: 44px;
   min-inline-size: 44px;
+}
+
+.dp[data-reading-header] .dp-close {
+  display: inline-flex;
 }
 
 @media (max-width: 600px) {
@@ -513,7 +503,7 @@
 /* The sheet place at any width, and every place on a phone: one 56 px
    top app bar, a 48 px back-arrow icon button named from returnTo, and
    the title beside it; content starts right below. */
-.dp[data-place="sheet"]:not([data-reading-footer]) .dp-head {
+.dp[data-place="sheet"]:not([data-reading-header]) .dp-head {
   grid-template-columns: 48px minmax(0, 1fr);
   align-items: center;
   gap: 4px;
@@ -549,7 +539,7 @@
   letter-spacing: -0.01em;
 }
 
-.dp[data-place="sheet"]:not([data-reading-footer]) .dp-sub {
+.dp[data-place="sheet"]:not([data-reading-header]) .dp-sub {
   grid-column: 2;
 }
 
@@ -618,4 +608,13 @@
   .dp .dp-body {
     padding: 4px 16px 24px;
   }
+}
+
+/* Give the first view room without insetting sticky content from the header. */
+.dp[data-reading-header] .dp-body {
+  padding-block-start: 0;
+}
+
+.dp[data-reading-header] .dp-body > :first-child {
+  padding-block-start: var(--s2);
 }

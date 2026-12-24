@@ -180,11 +180,12 @@ observed repository class, module path, commit, and any readiness findings:
   where its source and command will go before you agree.
 - **Failing baseline, isolated repair, or newer commit:** If baseline tests fail,
   select **View test results** to see the reported tests grouped by package.
-  Choose a failed test to open its saved output, then **View source** to
-  inspect the reported line or test declaration at the checked commit.
-  Use **Back to results** to return to the same test. Choose **Full check log**
-  for every retained line, including package errors. If the check has no
-  named failures, the log opens directly. The log options let you find or
+  Filter by package and choose a failed test to read its saved output and the
+  reported line or test declaration from the checked commit. Select the
+  file path to expand a source excerpt to the full checked file.
+  Use **All failed tests** to return to the same row. Choose **Full check log**
+  for every retained line, including package errors when the check has no
+  named failures. The log options let you find or
   copy saved output. Highbay shows how much the original capture omitted
   when it was truncated. In a repair, choose **View starting test results** to
   reopen the check that prompted it. This action also appears under **Earlier
@@ -197,7 +198,7 @@ observed repository class, module path, commit, and any readiness findings:
   tests again with your file and network access. The earlier output and
   source stay available. If the passing run finds service boundary issues,
   review them before continuing.
-  Select **Have Highbay fix tests** to start a dedicated repair worker in an
+  Select **Prepare a fix** to start a dedicated repair worker in an
   isolated branch and worktree. Discover opens **Agents**
   on desktop when it sees the repair worker. Closing the panel saves your
   preference. On a phone, select **Agents** to see the worker. Select **Save

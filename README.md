@@ -50,6 +50,8 @@ In an existing Go or Goa repository, **Discover** inspects the committed source 
 
 On an existing Go or custom-layout Goa module, Discover explains what it found and lets you **Compare layouts**. Choose **Request a change** to describe a feature or fix, or **Plan a move to the Golden Path** to review a migration on its own. In the request form, select **Review migration first** to save the feature while Highbay prepares the migration. You can run the existing tests before choosing or let Highbay check the commit when you start. If no service entry point is detected, choose an existing main package or add a Goa service. On a non-Go folder, Highbay explains why it cannot adopt the folder.
 
+If the existing tests fail, select **View test results** to read a test’s saved output beside its checked source. You can fix the tests yourself or select **Prepare a fix** to start a repair on a separate branch. Review the changes and original test results before merging the fix.
+
 If the committed Goa design needs newer dependencies, select **Prepare dependency update** in Discover or Current design. Highbay checks the update on an isolated branch and shows you the diff and check results before you approve it. [Existing Go and Goa repositories](docs/HOW_IT_WORKS.md#existing-go-and-goa-repositories).
 
 You can also invoke `/highbay` (`$highbay` in Codex) in an open coding agent

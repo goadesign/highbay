@@ -401,11 +401,10 @@ export function WorkspaceOverlays({
           onClose={adoption.closeEvidence}
           onLoadMore={adoption.loadMoreOutput}
           onLoadFailures={() => void adoption.loadBaselineFailures()}
-          onReadFailure={adoption.readOutputFromFailure}
+          onOpenFailure={adoption.openBaselineFailure}
           onReadFullOutput={adoption.readFullOutput}
           onReturnToResults={adoption.returnToBaselineFailures}
-          onViewSource={(failure) => void adoption.viewBaselineSource(failure)}
-          onReturnToOutput={adoption.returnToBaselineOutput}
+          onReadSource={() => void adoption.readBaselineSource()}
         />
       ) : null}
       {finder === undefined ? filePane : (

@@ -8,11 +8,12 @@ const scrollHeightBudget = 16_000_000;
 
 // CheckLogText keeps every section in the same native reading region so
 // scrolling, keyboard navigation, text selection, and search share it.
-export function CheckLogText({ pages, match, matchLength, outputRef }: {
+export function CheckLogText({ pages, match, matchLength, outputRef, scrollWithinLog = false }: {
   pages: readonly CheckLogSection[];
   match: CheckLogMatch | null | undefined;
   matchLength: number;
   outputRef: React.RefObject<HTMLDivElement | null>;
+  scrollWithinLog?: boolean;
 }) {
   const [columns, setColumns] = useState(24);
   const highlight = useRef<HTMLElement>(null);
@@ -32,7 +33,8 @@ export function CheckLogText({ pages, match, matchLength, outputRef }: {
   // also catches height-only changes without chasing normal log scrolling.
   useLayoutEffect(() => {
     const marker = highlight.current;
-    const pane = outputRef.current?.closest(".dp-body");
+    const log = outputRef.current;
+    const pane = log === null ? null : logScrollport(log, scrollWithinLog);
     if (marker === null || pane == null) return;
     const reveal = () => marker.scrollIntoView({ block: "center", inline: "nearest" });
     reveal();
@@ -47,7 +49,7 @@ export function CheckLogText({ pages, match, matchLength, outputRef }: {
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [columns, match, outputRef]);
+  }, [columns, match, outputRef, scrollWithinLog]);
 
   // A 19px line and a 32px column conservatively account for wrapping
   // 12.5px monospace text, including double-width glyphs and four-space tabs.
@@ -56,7 +58,7 @@ export function CheckLogText({ pages, match, matchLength, outputRef }: {
   const heightBudgetPerSection = Math.floor(scrollHeightBudget / pages.length);
   useLayoutEffect(() => {
     const log = outputRef.current;
-    const root = log?.closest(".dp-body");
+    const root = log === null ? null : logScrollport(log, scrollWithinLog);
     if (!windowed || log == null || root == null) return;
     // For extreme logs, release measured heights after sections leave the
     // viewport. Native auto layout can keep enough measured sections to
@@ -70,12 +72,13 @@ export function CheckLogText({ pages, match, matchLength, outputRef }: {
       observer.disconnect();
       sections.forEach((section) => section.removeAttribute("data-log-near"));
     };
-  }, [outputRef, pages.length, windowed]);
+  }, [outputRef, pages.length, scrollWithinLog, windowed]);
 
   let highlightRemaining = 0;
   return (
     <div className="check-output-text" aria-label="Saved check output" role="region" tabIndex={0} ref={outputRef}
-      data-check-log-windowed={windowed || undefined} onKeyDown={readBoundary}>
+      data-check-log-windowed={windowed || undefined} data-scroll-within-log={scrollWithinLog || undefined}
+      onKeyDown={(event) => readBoundary(event, scrollWithinLog)}>
       {pages.map(({ text }, index) => {
         const startsMatch = match?.page === index;
         const start = startsMatch ? match.offset : 0;
@@ -99,12 +102,17 @@ export function CheckLogText({ pages, match, matchLength, outputRef }: {
   );
 }
 
+// The whole log uses the pane's scroll. A test log shares the pane with source.
+function logScrollport(log: HTMLDivElement, scrollWithinLog: boolean) {
+  return scrollWithinLog ? log : log.closest(".dp-body");
+}
+
 // readBoundary targets the real last or first text section even when its
 // intrinsic estimate had a different height from the laid out lines.
-function readBoundary(event: React.KeyboardEvent<HTMLDivElement>) {
+function readBoundary(event: React.KeyboardEvent<HTMLDivElement>, scrollWithinLog: boolean) {
   if (event.shiftKey || event.target !== event.currentTarget) return;
   if (event.key !== "Home" && event.key !== "End") return;
-  const pane = event.currentTarget.closest(".dp-body");
+  const pane = logScrollport(event.currentTarget, scrollWithinLog);
   if (pane === null) return;
   event.preventDefault();
   const atEnd = event.key === "End";

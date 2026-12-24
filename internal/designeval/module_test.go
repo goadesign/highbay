@@ -55,12 +55,10 @@ func TestEvaluateRejectsAnIncompleteModule(t *testing.T) {
 func TestEvaluateRefusesToUpgradeTheTargetsGenerator(t *testing.T) {
 	// The target requires only goa, at a version older than the evaluator's
 	// goa-ai needs; building the evaluator against it would upgrade goa.
-	old := testmodule.OlderThanGoaAIGoaVersion
-	files := testmodule.Tidy(t, map[string]string{
-		"go.mod":           "module example.com/design\n\ngo 1.24\n\nrequire goa.design/goa/v3 " + old + "\n",
-		"design/design.go": minimalDesign,
-	})
-	require.Contains(t, files["go.mod"], "goa.design/goa/v3 "+old, "tidy keeps the target's own goa version")
+	old := testmodule.StarterPreCompleteSourcesGoaVersion
+	files := testmodule.FixtureManifests(t, "testdata/starter-pre-complete-sources")
+	files["design/design.go"] = minimalDesign
+	require.Contains(t, files["go.mod"], "goa.design/goa/v3 "+old)
 	_, err := testEvaluator.Evaluate(t.Context(), ModuleSnapshot{Files: files})
 	require.Error(t, err, "goa %s is older than the evaluator needs, so evaluating it would upgrade goa", old)
 	assert.Contains(t, err.Error(), "goa.design/goa/v3: target selects "+old)

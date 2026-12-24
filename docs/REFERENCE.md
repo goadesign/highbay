@@ -1529,6 +1529,31 @@ If the project has a saved failure on the same module and commit but its
 checkout identity changed, the owner can start a check against the current
 checkout. The earlier failure stays available as `adoption.previous_baseline`.
 
+##### Prepare separate Go modules used by tests
+
+If your tests run Go in separate fixture modules, commit `go.test.modules`
+beside the selected module's `go.mod`. List each fixture directory on its own
+line, for example `testdata/starter`. Use exact relative paths with forward
+slashes. Each directory must contain a committed `go.mod`. Commit its
+`go.sum` when the fixture has one. The declaration and manifests must be
+regular files. A local `replace` in a listed fixture's `go.mod` must resolve
+to another listed fixture directory or to the selected module root. For
+example, `replace example.com/shop => ..` in `testdata/starter/eval` can refer
+to `testdata/starter` when both directories are listed. If a fixture refers to
+the selected module root, Highbay includes the root's committed manifests.
+Go applies each module's own replacements when running in that module as the
+main module.
+
+Highbay downloads the dependencies selected by each listed manifest and
+loads the module graph metadata before running the selected module's tests
+offline. A download can add archives for versions the root module does not
+use, along with version metadata and module files. Read the saved check
+output if a download fails. Highbay uses the selected commit for a baseline
+and the starting commit for Test Repair and Legacy cleanup. A fixture that
+replaces the selected module root during repair or cleanup uses the starting
+commit's root manifest for this download. The candidate's own dependencies
+still come from its committed root manifest.
+
 #### `rerun_baseline_check`
 
 `POST /workspace/adoption/baseline/rerun`, the project owner. Send the
@@ -6187,20 +6212,18 @@ commit. **Test this commit** uses [`run_baseline_check`](#run_baseline_check).
 **Rerun tests** uses [`rerun_baseline_check`](#rerun_baseline_check).
 **View test results** on a failed baseline and **View starting test results**
 in its repair use [`get_baseline_test_failures`](#get_baseline_test_failures) to
-list reported tests by package. A test opens the log at its saved position.
-**Full check log** reads all retained output via [`read_check_output`](#read_check_output).
-When a completed failure has no named tests, the log opens directly.
+list reported tests by package. Selecting a test opens the log at its saved
+position and uses [`get_baseline_test_source`](#get_baseline_test_source) to show
+the reported line or test declaration in the checked commit when identifiable.
+**Full check log** reads all retained output via [`read_check_output`](#read_check_output),
+including when the completed check reports no named tests.
 For an incomplete baseline, Work shows a known cause or the first line of the
 diagnostic. **View check details** shows the failures Go reported before the
 check ended and can open the original diagnostic. **View saved log** appears
 when Highbay has readable output. This partial evidence leaves the check incomplete,
 so retry the check for a verdict before starting a repair or using that baseline
 for new work.
-**View source** uses
-[`get_baseline_test_source`](#get_baseline_test_source) to open the reported
-line and test declaration from the checked commit when the saved run can
-identify them. **Have Highbay fix tests**
-starts an isolated repair via [`start_test_repair`](#start_test_repair).
+**Prepare a fix** starts an isolated repair via [`start_test_repair`](#start_test_repair).
 **Review files** opens the saved paths for the checked commit. Selecting a path
 calls [`get_test_repair_file`](#get_test_repair_file) for its comparison.
 **Open complete file** reads its committed source via
