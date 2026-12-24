@@ -136,6 +136,15 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	check("check", "Review the latest check.", confirmed)
 	writeListedRunAt(t, runsDir, owner, confirmed, strings.Repeat("3", 32), startedAt.Add(2*time.Second), true, candidate, story)
 	check("approve", "Review the passing check for approval.", confirmed)
+	// A revision of the built change asks its open question ahead of the
+	// build's step, and postponing that review gives the build's step back.
+	revision := proposeRevision(t, cp, confirmed.ChangeID, confirmed.RequestRevision, "Add a receipt after the refund.")
+	check("approve", "Answer the proposal’s questions.", confirmed)
+	_, err = cp.DeferProposal(user, &genhighbay.ChangeRevision{
+		ChangeID: confirmed.ChangeID, RequestRevision: revision.ProposedRevision.RequestRevision,
+	})
+	require.NoError(t, err)
+	check("approve", "Review the passing check for approval.", confirmed)
 
 	productionBuildGit(t, workspace, "merge", "--quiet", "--ff-only", candidate)
 	check("merged", "", confirmed)
@@ -145,8 +154,10 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 			ChangeID: confirmed.ChangeID, StartedAt: startedAt, Number: build.Number,
 		}},
 	}))
-	check("agree", "Review and confirm the change.", pending)
-	assert.Len(t, team.calls, 14)
+	// The postponed revision saved the built change last, so once its build
+	// is dropped the status follows that change, which asks nothing.
+	check("agree", "", confirmed)
+	assert.Len(t, team.calls, 17)
 	for _, call := range team.calls {
 		assert.Equal(t, "read", call)
 	}

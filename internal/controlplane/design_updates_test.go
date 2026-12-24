@@ -527,6 +527,14 @@ func TestOwnWordsDecisionHandoffAndStarterBaselineReadiness(t *testing.T) {
 	user := asCaller(studioOwner, CallerUser)
 	guide := asCaller(studioOwner, CallerGuide)
 	skeptic := asCaller(studioOwner, CallerSkeptic)
+	// statusAttention reads what the project status asks of the owner beside
+	// each workspace read, which must agree with Needs you.
+	statusAttention := func() string {
+		t.Helper()
+		status, err := cp.ProjectStatus(t.Context())
+		require.NoError(t, err)
+		return status.Attention
+	}
 
 	// Commit a starter with no complete flows and the command ownership that
 	// init_project publishes before the first proposal.
@@ -605,6 +613,7 @@ var _ = Story("starter", func() {
 	q0, ok := wsInitial.Waiting[0].Request.AsQuestion()
 	require.True(t, ok)
 	assert.Equal(t, decision, q0.DecisionKey)
+	assert.Equal(t, "Answer the proposal’s questions.", statusAttention())
 
 	// Person answers in their own words: while queued for the Architect, nothing waits on the person.
 	_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
@@ -620,6 +629,7 @@ var _ = Story("starter", func() {
 	require.NoError(t, err)
 	assert.Empty(t, wsQueued.ReadyProposals)
 	assert.Empty(t, wsQueued.Waiting, "queued own-words answer waits on the Architect, not the person")
+	assert.Empty(t, statusAttention(), "the status asks nothing while the Architect owes the update")
 
 	// Architect applies the queued answer with a finalized NoStructuralChange option + Commitment.
 	assignment, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: proposed.ChangeID})
@@ -692,6 +702,7 @@ var _ = Story("starter", func() {
 	qUpdated, ok := wsUpdated.Waiting[0].Request.AsQuestion()
 	require.True(t, ok)
 	assert.Equal(t, decision, qUpdated.DecisionKey)
+	assert.Equal(t, "Answer the proposal’s questions.", statusAttention())
 
 	// Confirming the finalized NoStructuralChange option confirms immediately;
 	// with zero open questions or blockers left, the proposal is ready to walk or agree.
@@ -714,6 +725,7 @@ var _ = Story("starter", func() {
 	require.NoError(t, err)
 	require.Len(t, wsSkepticRunning.ReadyProposals, 1)
 	require.Len(t, wsSkepticRunning.Waiting, 1)
+	assert.Equal(t, "Review and confirm the change.", statusAttention())
 
 	// Once Skeptic review completes cleanly, the proposal enters ReadyProposals and Waiting.
 	_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{

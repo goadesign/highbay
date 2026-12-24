@@ -15,6 +15,26 @@ import (
 	"github.com/goadesign/highbay/internal/repoclass"
 )
 
+type (
+	// proposalRequest is what a proposal waiting for confirmation asks of its
+	// owner now: the open questions that have no answer saved or queued, and
+	// whether the owner can confirm it.
+	proposalRequest struct {
+		questions []proposalQuestion
+		agreeable bool
+	}
+
+	// proposalQuestion is one open question of a proposal, keyed the way Needs
+	// you and a deferred proposal's Work row record it.
+	proposalQuestion struct {
+		key, prompt string
+		// reviewsAgreement marks a review of something the owner chose or
+		// agreed to earlier, such as a removed choice, rather than a new
+		// decision or ambiguity.
+		reviewsAgreement bool
+	}
+)
+
 // GetWorkspace returns the team's state, saved changes, and current requests
 // for the project owner. A card or pending brief that failed to load has a
 // warning, whose identity is available only from a readable matching brief.
@@ -141,7 +161,7 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 				ChangeID: latest.ChangeID, Summary: latest.Summary, State: "proposal",
 				RequestRevision: new(latest.RequestRevision),
 			}
-			if record.deferredProposalRevision == latest.RequestRevision {
+			if record.proposalDeferred() {
 				row.Deferral = &genhighbay.ProposalDeferral{QuestionKeys: []string{}}
 			}
 			overview.Designing = append(overview.Designing, row)
@@ -294,11 +314,50 @@ func (c *ControlPlane) appendProposalRequests(
 	record storedChangeCard,
 	deferral *genhighbay.ProposalDeferral,
 ) error {
+	card := record.latest().card
+	request, err := c.proposalRequest(ctx, state.records, state.storyEvaluation.State, record)
+	for _, question := range request.questions {
+		if deferral != nil {
+			deferral.QuestionKeys = append(deferral.QuestionKeys, question.key)
+			continue
+		}
+		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
+			Request: genhighbay.NewWorkspaceRequestQuestion(&genhighbay.WorkspaceQuestion{
+				ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision,
+				DecisionKey: question.key, Prompt: question.prompt,
+			}),
+		})
+	}
+	if err != nil || !request.agreeable {
+		return err
+	}
+	proposal := &genhighbay.WorkspaceProposal{ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision}
+	overview.ReadyProposals = append(overview.ReadyProposals, proposal)
+	// Keep the proposal reachable for review while Needs you shows its question.
+	if len(request.questions) == 0 && deferral == nil {
+		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
+			Request: genhighbay.NewWorkspaceRequestProposal(proposal),
+		})
+	}
+	return nil
+}
+
+// proposalRequest derives what record's latest revision, a proposal waiting
+// for confirmation, asks of its owner now. GetWorkspace lists the result in
+// Needs you and ready proposals, and ProjectStatus names it, so the two never
+// disagree. records are the scanned cards and storyState is the owner's
+// current Story evaluation state, which only the owner's active proposal
+// reads. When an agreement read fails, the questions found before it come
+// back with the error. The caller must not hold c.mu.
+func (c *ControlPlane) proposalRequest(
+	ctx context.Context, records []storedChangeCard, storyState string, record storedChangeCard,
+) (proposalRequest, error) {
+	var request proposalRequest
 	revision := record.latest()
 	card := revision.card
 	workflow, err := record.revisionWorkflow(revision)
 	if err != nil {
-		return err
+		return request, err
 	}
 	// A queued choice already records the user's response. An update's open
 	// question has its own request in Needs you.
@@ -321,28 +380,18 @@ func (c *ControlPlane) appendProposalRequests(
 			}
 		}
 	}
-	listedQuestion := false
-	question := func(key, prompt string) {
-		if handled[key] {
-			return
+	question := func(key, prompt string, reviewsAgreement bool) {
+		if !handled[key] {
+			request.questions = append(request.questions, proposalQuestion{
+				key: key, prompt: prompt, reviewsAgreement: reviewsAgreement,
+			})
 		}
-		listedQuestion = true
-		if deferral != nil {
-			deferral.QuestionKeys = append(deferral.QuestionKeys, key)
-			return
-		}
-		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
-			Request: genhighbay.NewWorkspaceRequestQuestion(&genhighbay.WorkspaceQuestion{
-				ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision,
-				DecisionKey: key, Prompt: prompt,
-			}),
-		})
 	}
 	c.mu.RLock()
 	assessment, err := c.assessWorkflowDecisions(record, revision, workflow)
 	c.mu.RUnlock()
 	if err != nil {
-		return err
+		return request, err
 	}
 	questionBlocksAgreement := false
 	if workflow != nil {
@@ -352,20 +401,20 @@ func (c *ControlPlane) appendProposalRequests(
 			}
 			questionBlocksAgreement = questionBlocksAgreement || assessment.blocks(decision)
 			if assessment.question(decision.Key) {
-				question(decision.Key, decision.Prompt)
+				question(decision.Key, decision.Prompt, false)
 			}
 		}
 	}
 	for _, removal := range assessment.removals {
 		questionBlocksAgreement = true
 		if assessment.question(removal.DecisionKey) {
-			question(removal.DecisionKey, fmt.Sprintf("Keep the earlier choice or remove this Decision? %s", removal.Prompt))
+			question(removal.DecisionKey, fmt.Sprintf("Keep the earlier choice or remove this Decision? %s", removal.Prompt), true)
 		}
 	}
 	for _, review := range record.earlierAnswerReviews() {
 		if review.Change == "removed" {
 			questionBlocksAgreement = true
-			question(review.Previous.QuestionID, "Keep the earlier choice or remove this question? "+review.Previous.Question)
+			question(review.Previous.QuestionID, "Keep the earlier choice or remove this question? "+review.Previous.Question, true)
 		}
 	}
 	if record.agreedObligationCount() > 0 {
@@ -390,7 +439,7 @@ func (c *ControlPlane) appendProposalRequests(
 			if obligations == 1 {
 				thing = "thing"
 			}
-			question("earlier-agreements", fmt.Sprintf("This revision changes %d %s you agreed to", obligations, thing))
+			question("earlier-agreements", fmt.Sprintf("This revision changes %d %s you agreed to", obligations, thing), true)
 		}
 	}
 	accepted, pending := record.answers.views(card.Ambiguities)
@@ -400,21 +449,21 @@ func (c *ControlPlane) appendProposalRequests(
 		}
 		questionBlocksAgreement = true
 		if _, waiting := pending[ambiguity.ID]; !waiting {
-			question(ambiguity.ID, ambiguity.Question)
+			question(ambiguity.ID, ambiguity.Question, false)
 		}
 	}
 	if len(pending) != 0 {
 		questionBlocksAgreement = true
 	}
 	if questionBlocksAgreement || record.designUpdateAgreementBlocker() != nil {
-		return nil
+		return request, nil
 	}
 	var opState string
-	if isActiveWorkspaceProposal(state.records, record.owner, card.ChangeID) {
-		opState = state.storyEvaluation.State
+	if isActiveWorkspaceProposal(records, record.owner, card.ChangeID) {
+		opState = storyState
 	}
 	if opState == storyRefreshStateRunning || opState == storyRefreshStateFailed {
-		return nil
+		return request, nil
 	}
 	if workflow != nil {
 		refreshState, diagnostics := effectiveWorkflowRefreshState(workflow, revision.designCommit != "", "", nil)
@@ -423,11 +472,11 @@ func (c *ControlPlane) appendProposalRequests(
 		baseline, err := c.studioAgreementBaseline(ctx, record, revision, record.proposed != nil)
 		c.mu.RUnlock()
 		if err != nil {
-			return err
+			return request, err
 		}
 		serviceChanges, err := c.agreementServiceChanges(ctx, baseline, revision, workflow)
 		if err != nil {
-			return err
+			return request, err
 		}
 		diagnostics = agreementDesignDiagnostics(baseline, workflow, serviceChanges, diagnostics)
 		readiness := computeAgreementFromWorkflow(
@@ -435,16 +484,9 @@ func (c *ControlPlane) appendProposalRequests(
 			refreshState, diagnostics, revision.skepticStatus, nil,
 		)
 		if readiness.State == "blocked" {
-			return nil
+			return request, nil
 		}
 	}
-	proposal := &genhighbay.WorkspaceProposal{ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision}
-	overview.ReadyProposals = append(overview.ReadyProposals, proposal)
-	// Keep the proposal reachable for review while Needs you shows its question.
-	if !listedQuestion && deferral == nil {
-		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
-			Request: genhighbay.NewWorkspaceRequestProposal(proposal),
-		})
-	}
-	return nil
+	request.agreeable = true
+	return request, nil
 }

@@ -130,6 +130,9 @@ func TestProposalReportsDroppedAndEditedAgreedExamples(t *testing.T) {
 		assert.Equal(t, agreed.RequestRevision, review.Previous.Source.RequestRevision)
 		assert.Empty(t, proposal.EarlierPreservedReviews)
 		assertProposalGateRefuses(t, cp, proposal, "1 earlier agreement")
+		status, err := cp.ProjectStatus(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, "Review the proposed changes.", status.Attention)
 	})
 
 	t.Run("edited example", func(t *testing.T) {
@@ -435,6 +438,9 @@ func TestSavedStudioProposalKeepsAgreementReadersConsistent(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, overview.ReadyProposals, 1)
 	assert.Equal(t, requestRevision, overview.ReadyProposals[0].RequestRevision)
+	status, err := cp.ProjectStatus(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, "Review the proposed revision.", status.Attention)
 	detail := readDecisionSnapshot(t, cp, agreedUser, card.ChangeID, requestRevision)
 	require.NotNil(t, detail.Agreement)
 	require.Equal(t, "skeptic_running", detail.Agreement.State, "%+v", detail.Agreement.Blockers)

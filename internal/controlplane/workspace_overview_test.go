@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhttpclient "github.com/goadesign/highbay/gen/http/highbay/client"
+	"github.com/goadesign/highbay/internal/designeval"
 	goahttp "goa.design/goa/v3/http"
 	goa "goa.design/goa/v3/pkg"
 )
@@ -124,6 +126,47 @@ func TestWorkspaceDeliversDistinctRequests(t *testing.T) {
 		assert.Equal(t, handle, question.Handle)
 		assert.Equal(t, &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: seq, SentAtMs: 1700000000000}, question.Message)
 	}
+
+	// The project status names the proposal's open questions ahead of the
+	// failed Architect, the repair agent's permission request and its
+	// questions to the owner.
+	attention := func(msg string) string {
+		t.Helper()
+		status, err := cp.ProjectStatus(t.Context())
+		require.NoError(t, err, msg)
+		return status.Attention
+	}
+	assert.Equal(t, "Answer the proposal’s questions.", attention("open questions"))
+	// Answers in the owner's own words wait on the Architect, so the
+	// proposal asks nothing and the status names the repair agent's request.
+	record := loadMetadataRecord(t, cp, proposal.ChangeID)
+	record.answers = &answerDraft{baseRevision: proposal.RequestRevision, answers: map[string]string{
+		proposal.Ambiguities[0].ID: "Whatever finance approves.",
+		proposal.Ambiguities[1].ID: "Whoever finance names.",
+	}}
+	saveMetadataRecord(t, cp, record)
+	assert.Equal(t, "The Test repair agent needs your attention.", attention("answers for the Architect"))
+	// When the earlier design the proposal builds on cannot be read, Needs you
+	// lists none of its questions, and the status still answers, so the
+	// project can still be managed and stopped.
+	record.answers = nil
+	record.card.BasedOn = []*genhighbay.ChangeRevision{{ChangeID: "removed", RequestRevision: strings.Repeat("e", 64)}}
+	record.systemEval = &designeval.SystemEvaluation{Outcome: designeval.OutcomeSucceeded}
+	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designCommit)
+	require.NoError(t, err)
+	saveMetadataRecord(t, cp, record)
+	unavailable, err := client.GetWorkspace(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, unavailable.Unreadable, "the card itself still reads")
+	assert.True(t, slices.ContainsFunc(unavailable.Designing, func(row *genhighbay.WorkspaceChange) bool {
+		return row.ChangeID == proposal.ChangeID
+	}), "the proposal stays in Work")
+	assert.Len(t, unavailable.Waiting, 4, "the agent requests and owner questions stay")
+	for _, item := range unavailable.Waiting {
+		_, isQuestion := item.Request.AsQuestion()
+		assert.False(t, isQuestion)
+	}
+	assert.Equal(t, "The Test repair agent needs your attention.", attention("unreadable earlier design"))
 }
 
 // TestDismissPersonQuestionAdvancesWorkspaceVersionAndForwardsOwner checks that

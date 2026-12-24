@@ -18,9 +18,11 @@ import (
 )
 
 // projectStatusSelection holds the selected card, its build placement, and
-// the work roles owe at the same read of project state.
+// the work roles owe at the same read of project state. records are the
+// scanned cards, which tell whether the card holds the active proposal.
 type projectStatusSelection struct {
 	record   storedChangeCard
+	records  []storedChangeCard
 	build    *buildFile
 	merged   bool
 	setAside bool
@@ -59,8 +61,8 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 	if record := selected.record; record.card != nil {
 		status.ChangeID = record.card.ChangeID
 		status.ChangeTitle = record.card.Summary
-		if record.proposed != nil {
-			status.Attention = "Review the proposed revision."
+		if attention := c.projectStatusProposalAttention(ctx, selected); attention != "" {
+			status.Attention = attention
 		}
 	}
 	for _, role := range team.Roles {
@@ -135,7 +137,7 @@ func (c *ControlPlane) projectStatusCard() (projectStatusSelection, error) {
 	if err != nil {
 		return projectStatusSelection{}, err
 	}
-	selected := projectStatusSelection{work: roleAttentionContext{
+	selected := projectStatusSelection{records: records, work: roleAttentionContext{
 		architectOwesWork: architectOwesWork(briefs.pending, ownedRecords),
 	}}
 	if build := state.Current; build != nil {
@@ -184,6 +186,41 @@ func (c *ControlPlane) projectStatusCard() (projectStatusSelection, error) {
 	return selected, nil
 }
 
+// projectStatusProposalAttention names what the selected card's proposal asks
+// of the owner, from the proposalRequest that GetWorkspace lists in Needs you
+// and ready proposals. A deferred proposal waits on its Work row and asks
+// nothing, nor does one blocked on the team's work. A failed agreement read is
+// recorded on ctx's span, and questions found before it are still named, as
+// Needs you lists them.
+func (c *ControlPlane) projectStatusProposalAttention(
+	ctx context.Context, selected projectStatusSelection,
+) string {
+	record := selected.record
+	if record.latest().card.Status != StatusNeedsConfirmation || record.proposalDeferred() {
+		return ""
+	}
+	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
+	storyState, _ := c.storyOpStateAt(record.owner, wsDir, wsDev, wsIno)
+	request, err := c.proposalRequest(ctx, selected.records, storyState, record)
+	if err != nil {
+		span := trace.SpanFromContext(ctx)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "read proposal agreement")
+	}
+	switch {
+	case slices.ContainsFunc(request.questions, func(q proposalQuestion) bool { return !q.reviewsAgreement }):
+		return "Answer the proposal’s questions."
+	case len(request.questions) > 0:
+		return "Review the proposed changes."
+	case !request.agreeable:
+		return ""
+	case record.agreedRevision() == "":
+		return "Review and confirm the change."
+	default:
+		return "Review the proposed revision."
+	}
+}
+
 // projectChangeStage follows the agreed revision of the selected card. An
 // open build stays active while a proposal waits. An exact agreement set
 // aside gives the person nothing to start. Only matching verification inputs
@@ -199,7 +236,7 @@ func (c *ControlPlane) projectChangeStage(
 	case record.card == nil:
 		return "describe", "", nil
 	case record.agreedRevision() == "":
-		return "agree", "Review and confirm the change.", nil
+		return "agree", "", nil
 	case build == nil || !buildInForce(*build, record):
 		if record.proposed != nil {
 			return "agree", "", nil

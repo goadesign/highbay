@@ -623,7 +623,7 @@ func (s *cardStore) save(record storedChangeCard) error {
 		EditableDocuments:       record.editableDocuments,
 		SavedAt:                 time.Now().UTC(),
 	}
-	if latest := record.latest().card; latest.Status == StatusNeedsConfirmation && latest.RequestRevision == record.deferredProposalRevision {
+	if record.proposalDeferred() {
 		file.DeferredProposalRevision = record.deferredProposalRevision
 	}
 	if p := record.proposed; p != nil {
