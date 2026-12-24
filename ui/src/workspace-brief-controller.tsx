@@ -112,7 +112,7 @@ export function createBriefController(host: BriefControllerHost) {
     }
     // The saved request must be mounted before moving focus out of its composer.
     flushSync(() => host.onBriefAccepted(brief));
-    const heading = document.getElementById("highbay-saved-repair-request");
+    const heading = document.getElementById("highbay-saved-request");
     if (heading?.dataset.changeId === brief.change_id) heading.focus();
   }
 

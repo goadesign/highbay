@@ -227,7 +227,7 @@ observed repository class, module path, commit, and any readiness findings:
 - **Service boundary exceptions:** When the checked code violates a service
   boundary policy, Discover pauses drafting and shows **Service boundary exceptions**
   (**Review boundaries** on a draft, or **Review existing service boundaries** on a saved
-  request). Each rule shows an example you can open. Select **Review affected
+  request). After the choices, each rule shows an example you can open. Select **Review affected
   files** to browse all affected files, choose a rule, or search the full
   selection with **Find a file**. Opening a file shows its findings and the
   source the check read, with each refused import highlighted. Select **Back to
@@ -271,7 +271,10 @@ one and select **Check installed agents**.
 
 Open the project name to return to the project list and start another request.
 Open **Your request** to read your original words and files while you follow
-the design. Open **Project channel** to read the agents' messages, pick or
+the design. When a saved request waits for your choice, such as the boundary
+review or where Highbay should start, Discover shows the choice first and
+**Your request** beside it, or below it on a narrow screen, where **Read your
+submitted request** takes you. Open **Project channel** to read the agents' messages, pick or
 mention a recipient with `@`,
 or send a note with `Command+Enter` (`Ctrl+Enter`). From any workspace screen,
 press `Command+J` (`Ctrl+J`) to open quick messaging without opening the full

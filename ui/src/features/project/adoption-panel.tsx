@@ -566,13 +566,16 @@ function BlockerEvidence({ finding, renderFindingFiles }: {
   );
 }
 
-// ServiceBoundaryReview shows the passing check and choices available for the
-// request. A delivered request can confirm the exceptions and retain its scope.
+// ServiceBoundaryReview shows the passing check, where to review it, each
+// choice with its effect and then one example file per policy, so no path comes
+// before a choice. A delivered request keeps its scope when it confirms the
+// exceptions. omitHeading leaves the review's name to the page that states it.
 export function ServiceBoundaryReview({
-  review, continuingRequest, disabled, outputOpen, onChoose, onOpenOutput, onOpenFiles,
+  review, continuingRequest, omitHeading = false, disabled, outputOpen, onChoose, onOpenOutput, onOpenFiles,
 }: {
   review: BoundaryReview;
   continuingRequest: boolean;
+  omitHeading?: boolean;
   disabled: boolean;
   outputOpen: boolean;
   onChoose: (choice: BoundaryChoice) => void;
@@ -586,22 +589,10 @@ export function ServiceBoundaryReview({
   return (
     <section className="adoption-service adoption-boundary-review" data-embedded="true" aria-label="Service boundary exceptions">
       <div className="adoption-baseline-head">
-        <strong>Service boundary exceptions</strong>
+        {omitHeading ? null : <strong>Service boundary exceptions</strong>}
         <Badge variant="warning">{total} {total === 1 ? "finding" : "findings"} in commit {shortCommit(baseline.commit)}</Badge>
       </div>
-      <p className="adoption-baseline-copy">
-        Tests passed. Only these existing exceptions can be left as is. Highbay always blocks new violations.
-      </p>
-      <ul className="adoption-findings" aria-label="Policy examples">
-        {groups.map(({ policy, file }) => <li key={policy}>
-          <div className="adoption-finding-head"><strong>{policy}</strong></div>
-          <LinkButton variant="text"
-            onClick={(event) => onOpenFiles({ kind: "imports", opID: baseline.op_id, commit: baseline.commit,
-              opening: { kind: "file", path: file }, opener: event.currentTarget })}>
-            <code>{displayFilePath(file)}</code>
-          </LinkButton>
-        </li>)}
-      </ul>
+      <p className="adoption-baseline-copy">Tests passed.</p>
       <div className="adoption-actions">
         <Button variant="secondary"
           onClick={(event) => onOpenFiles({ kind: "imports", opID: baseline.op_id, commit: baseline.commit,
@@ -618,12 +609,10 @@ export function ServiceBoundaryReview({
           <Button variant="primary" disabled={disabled} onClick={() => onChoose("leave_as_is")}>
             {continuingRequest ? "Keep existing exceptions" : "Keep and start design"}
           </Button>
-          {continuingRequest ? <p>
-            Review the exceptions found this time before continuing the saved request.
-          </p> : <p>
-            Design your request now. Only {total === 1 ? "this existing exception" : `these ${total} existing exceptions`} may
-            stay.
-          </p>}
+          <p>
+            Keep {total === 1 ? "this exception" : "these exceptions"} and {continuingRequest ? "continue" : "start"} design.
+            Highbay still blocks new violations.
+          </p>
         </div>
         {unowned === undefined && !continuingRequest ? (
           <div className="adoption-boundary-outcome">
@@ -642,6 +631,17 @@ export function ServiceBoundaryReview({
           and choose <strong>Check commit</strong> in Discover.
         </p>
       )}
+      <strong>Examples by policy</strong>
+      <ul className="adoption-findings" aria-label="Policy examples">
+        {groups.map(({ policy, file }) => <li key={policy}>
+          <div className="adoption-finding-head"><strong>{policy}</strong></div>
+          <LinkButton variant="text"
+            onClick={(event) => onOpenFiles({ kind: "imports", opID: baseline.op_id, commit: baseline.commit,
+              opening: { kind: "file", path: file }, opener: event.currentTarget })}>
+            <code>{displayFilePath(file)}</code>
+          </LinkButton>
+        </li>)}
+      </ul>
     </section>
   );
 }

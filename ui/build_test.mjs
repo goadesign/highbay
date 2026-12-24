@@ -1855,6 +1855,8 @@ test("Discover views derive manual actions strictly from server brief.action and
     },
   }));
   assert.ok(staleHtml.includes("Repository is at a different commit"));
+  // With nothing to choose but the start, the request keeps leading.
+  assert.match(staleHtml, /^<main class="workspace-main" data-layout="solo"[\s\S]*Add refund webhooks\.[\s\S]*Start designing/);
   assert.ok(staleHtml.includes("Start designing"), "start action on a different commit must show Start designing");
   assert.equal(staleHtml.includes("Send to Architect"), false);
 
@@ -4628,6 +4630,14 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(reviewHtml, /Fix imports first/);
   assert.match(reviewHtml, /Keep and start design/);
   assert.doesNotMatch(reviewHtml, />Start designing<|>Start migration<|Design my change/);
+  // The saved request moves beside the review, so the page leads with why
+  // design waits, then the review, each choice with its effect, and only then
+  // the example files. The page heading names the review, so the card doesn't.
+  const reviewLead = reviewHtml.slice(0, reviewHtml.indexOf("<aside"));
+  assert.match(reviewHtml, /^<main class="workspace-main" data-layout="split"/);
+  assert.match(reviewLead, /<h1>Review existing service boundaries<\/h1>[\s\S]*Read your submitted request[\s\S]*Design is waiting for your decision on imports that break the project’s rules\.[\s\S]*Review affected files[\s\S]*Keep and start design<\/button><p>Keep these exceptions and start design\. Highbay still blocks new violations\.<\/p>[\s\S]*Fix imports first[\s\S]*Examples by policy[\s\S]*services\/orders\/service\.go/);
+  assert.doesNotMatch(reviewLead, /Add refund alerts|<strong>Service boundary exceptions<\/strong>/);
+  assert.match(reviewHtml.slice(reviewLead.length), /<h2 id="highbay-saved-request"[^>]*>Your request<\/h2><p>Add refund alerts/);
   // A file no service owns leaves only Leave as is, names the file and says
   // what makes a migration possible.
   const unownedHtml = renderToStaticMarkup(WorkspaceBriefStage({
@@ -4639,7 +4649,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.doesNotMatch(unownedHtml, /Fix imports first/);
   assert.match(unownedHtml, /Keep and start design/);
   assert.match(unownedHtml, /3 Go files are outside every service in your design, so a migration can&#x27;t fix them/);
-  assert.match(unownedHtml, /Choose how to handle the existing service boundaries/);
+  assert.match(unownedHtml, /<aside[\s\S]*Your request is saved\./);
   assert.match(unownedHtml, /move each one into a service or delete it, commit your changes,[\s\S]*Check commit/);
   assert.equal(deliveryRowLabel({ ...pending.brief, state: "brief_saved" }, reviewAdoption), "Review existing service boundaries");
   queued.props.importReview.props.onChoose("leave_as_is");
@@ -4663,7 +4673,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   });
   const renewedReviewHtml = renderToStaticMarkup(needsRenewedReview);
   assert.match(renewedReviewHtml, />Keep existing exceptions</);
-  assert.match(renewedReviewHtml, /Review the exceptions found this time before continuing the saved request\./);
+  assert.match(renewedReviewHtml, /Keep these exceptions and continue design\. Highbay still blocks new violations\./);
+  // The rail says how far the request reached and names the earlier keep once, as history.
+  assert.match(renewedReviewHtml, /<aside[\s\S]*1 boundary exception kept at last review[\s\S]*The Architect read this request\./);
+  assert.equal(renewedReviewHtml.match(/kept at last review/g).length, 1);
   assert.doesNotMatch(renewedReviewHtml, /Keep and start design|Design your request now|Fix imports first|Open Models/);
   needsRenewedReview.props.importReview.props.onChoose("leave_as_is");
   assert.deepEqual(startedPayloads.pop(), [
@@ -4902,7 +4915,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const heldHtml = renderToStaticMarkup(heldElement);
   assert.match(heldHtml, /Give every Go file a service before migrating/);
   assert.doesNotMatch(heldHtml, /Migrate to Golden Path first/);
-  assert.match(heldHtml, /Your request is saved\.[\s\S]*Service boundary exceptions/);
+  assert.match(heldHtml, /Give every Go file a service before migrating[\s\S]*Design is waiting for your decision on imports that break the project’s rules\.[\s\S]*<aside[\s\S]*Your request is saved\./);
   assert.doesNotMatch(heldHtml, /Fix imports first|Restart migration|Start migration/);
   assert.match(heldHtml, /Keep and start design/);
   assert.match(heldHtml, /One Go file is outside every service in your design, so a migration can&#x27;t fix it\. To migrate instead, move it into a service or delete it/);
@@ -5054,6 +5067,29 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(startedPayloads[3][1], repairedCommit);
   assert.deepEqual(startedPayloads[3][2], { type: "existing", value: { package_dir: "cmd/legacy" } });
   assert.equal(startedPayloads[3][3], undefined);
+  // Every saved start that asks the owner to choose moves the request beside
+  // the choice, below it on narrow screens, with a link to it.
+  const savedStrategyElement = WorkspaceBriefStage({
+    ...briefStageProps, migration: undefined,
+    brief: { ...briefStageProps.brief, delivery: { commit: startCommit, state: "queued" } },
+    workspaceAdoption: {
+      repository: { class: "go", source: "committed_tree", commit: startCommit, dirty: false, module_path: "example.com/orders",
+        main_packages: ["cmd/legacy"], findings: [] },
+      next_action: "send_request",
+    },
+  });
+  assert.notEqual(savedStrategyElement.props.savedStrategySelector, undefined);
+  for (const [name, element, choice] of [
+    ["service", restartWithServiceElement, "Main package"],
+    ["strategy", savedStrategyElement, "Where should Highbay start?"],
+  ]) {
+    const html = renderToStaticMarkup(element);
+    const lead = html.slice(0, html.indexOf("<aside"));
+    assert.match(html, /^<main class="workspace-main" data-layout="split"/, name);
+    assert.match(lead, new RegExp(`Read your submitted request[\\s\\S]*${choice.replace("?", "\\?")}`), name);
+    assert.doesNotMatch(lead, /Add refund alerts/, name);
+    assert.match(html.slice(lead.length), /<h2 id="highbay-saved-request"[^>]*>Your request<\/h2><p>Add refund alerts/, name);
+  }
 
   // ProjectHome hides the new-request composer while a repository migration is active
   // so Start designing never competes with migration or legacy cleanup actions.

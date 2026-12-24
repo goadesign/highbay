@@ -249,6 +249,13 @@ export function BriefView({
       ? "Dependency update discarded" : "Test repair discarded"
       : undefined;
   const repairLeads = setupHeading === undefined && requestLeads && !hasArchitectProgress && repairResult !== undefined;
+  // A saved request whose start asks the owner to choose (the boundary
+  // review, the strategy or the service) moves to the side, below the choice
+  // on narrow screens, so the choice leads at every width. Repair views keep
+  // their order.
+  const savedDecision = canStartSaved && !blockedByTests && underway === undefined && !repairLeads &&
+    (importReview !== undefined || savedStrategySelector !== undefined || savedServiceSelector !== undefined);
+  const requestInLead = requestLeads && !savedDecision;
   const earlierStartingCheck = hasDesign ? undefined
     : earlierStartingBaselineForRequest(testRepair, delivery?.commit, adoption?.baseline);
   const previousBaseline = hasDesign ? undefined : adoption?.previous_baseline;
@@ -259,7 +266,7 @@ export function BriefView({
   const showEarlierRepair = showRepairHistory || earlierStartingCheck !== undefined;
   const original = <OriginalBrief brief={brief} stale={staleDelivery}
     repairView={underway !== undefined || repairLeads}
-    showHeading={blockedByTests || underway !== undefined || repairLeads} />;
+    showHeading={blockedByTests || underway !== undefined || repairLeads || savedDecision} />;
   const commitMoveNotice = staleDelivery && (!blockedByTests || underway !== undefined) && settledRepair === undefined &&
     check === undefined && !migrationRestart && !migrationCheckoutChanged && !heldImportReview &&
     delivery !== undefined && currentCommitShort !== undefined ? (
@@ -287,7 +294,7 @@ export function BriefView({
     : brief.architect_read_at !== undefined ? "The Architect read this request."
       : direction !== undefined ? "The Architect reported the scope and outcomes."
       : sent ? "Sent to the Architect. It hasn’t been opened yet."
-        : importReview !== undefined ? "Your request is saved. Choose how to handle the existing service boundaries."
+        : importReview !== undefined ? "Your request is saved."
         : canStartSaved ? "Saved. Choose Start designing to send it to the Architect."
           : waitingOnAdoption ? "Saved. Waiting for the repository checks."
             : architectStopped || showManualRetry || architect?.first_turn_without_tools === true
@@ -457,14 +464,14 @@ export function BriefView({
   }
 
   return (
-    <WorkspaceStage layout={requestLeads ? "solo" : "split"} view="brief">
+    <WorkspaceStage layout={requestInLead ? "solo" : "split"} view="brief">
       <StageLead>
         <h1>{heading}</h1>
         {showDeliveryStatus ? <p className="stage-subtitle brief-delivery-status">{deliveryStatus}</p> : null}
         {repairLeads && settledRepair?.state === "merged" ? (
           <p className="stage-subtitle">On branch <code>{settledRepair.target_branch}</code>.</p>
         ) : null}
-        {requestLeads && setupHeading === undefined ? <>{original}{requestStatus}</> : null}
+        {requestInLead && setupHeading === undefined ? <>{original}{requestStatus}</> : null}
         {commitMoveNotice}
         {check?.import_check_failure === undefined ? null : <p role="alert" className="workspace-error">{check.import_check_failure.message}</p>}
         {dependencyFailure === undefined ? null : <p role="alert" className="workspace-error">{dependencyFailure}</p>}
@@ -472,16 +479,19 @@ export function BriefView({
           ? <p className="stage-subtitle" role="status">{notice}</p> : null}
         {canStartSaved ? null : checkNotice}
         {waitingOnAdoption && !canStartSaved ? adoptionPanel : null}
-        {requestLeads && setupHeading !== undefined ? <>{original}{requestStatus}</> : null}
-        {blockedByTests && direction !== undefined ? (
+        {requestInLead && setupHeading !== undefined ? <>{original}{requestStatus}</> : null}
+        {(blockedByTests && direction !== undefined) || savedDecision ? (
           <div className="brief-request-jump">
-            <LinkButton variant="text" onClick={() => document.getElementById("highbay-saved-repair-request")?.focus()}>
+            <LinkButton variant="text" onClick={() => document.getElementById("highbay-saved-request")?.focus()}>
               Read your submitted request
             </LinkButton>
           </div>
         ) : null}
         {canStartSaved && currentCommitShort !== undefined ? (
           <div className="brief-delivery">
+            {importReview === undefined ? null : (
+              <p>Design is waiting for your decision on imports that break the project’s rules.</p>
+            )}
             {checkNotice}
             {migrationRestart ? (
               <p>
@@ -607,8 +617,9 @@ export function BriefView({
           </div>
         ) : null}
       </StageLead>
-      {requestLeads ? null : (
-        <StageRail title={blockedByTests || underway !== undefined ? undefined : "Your request"} label="Submitted request">
+      {requestInLead ? null : (
+        <StageRail title={blockedByTests || underway !== undefined || savedDecision ? undefined : "Your request"}
+          label="Submitted request">
           {original}
           {requestStatus}
         </StageRail>
@@ -629,7 +640,7 @@ export function OriginalBrief({ brief, stale, repairView = false, showHeading = 
   return (
     <section className="brief-original" aria-label="Submitted request">
       {showHeading ? (
-        <h2 id="highbay-saved-repair-request" data-change-id={brief.change_id} tabIndex={-1}>Your request</h2>
+        <h2 id="highbay-saved-request" data-change-id={brief.change_id} tabIndex={-1}>Your request</h2>
       ) : null}
       <p>{brief.brief}</p>
       {brief.attachments.length > 0 ? (

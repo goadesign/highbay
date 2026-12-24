@@ -6080,7 +6080,7 @@ async function runTestRepairScenario(dt, input, facts) {
   if ((await until(tab, `(${saveRequest})?.disabled === false`)).timed_out) throw new Error("Repair did not enable Save request");
   await evaluate(tab, `(${saveRequest}).click()`);
   const saved = `(${fixing}) && (${savedWords}) && !document.querySelector('main [data-brief-form]')`;
-  if ((await until(tab, `(${saved}) && document.activeElement?.id === 'highbay-saved-repair-request'`)).timed_out) {
+  if ((await until(tab, `(${saved}) && document.activeElement?.id === 'highbay-saved-request'`)).timed_out) {
     throw new Error("Saving during repair did not focus the read-only request: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
