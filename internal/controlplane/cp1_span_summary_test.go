@@ -274,6 +274,58 @@ func TestCP1ConcurrentChangesKeepTheWinningCard(t *testing.T) {
 		assert.Equal(t, winner.RequestRevision, got.RequestRevision)
 	})
 
+	t.Run("correction applied before a proposal saves", func(t *testing.T) {
+		s := newSetup(t, "highbay.controlplane.propose_change")
+		const id = "outcomes-race"
+		const words = "Track parcels."
+		guide := asCaller("alice@example.com", CallerGuide)
+		saveBriefFixture(t, s.cp, "alice@example.com", id, words)
+		direction, err := s.cp.RecordBriefOutcomes(guide, &genhighbay.RecordBriefOutcomesPayload{
+			ChangeID: id,
+			Direction: &genhighbay.BriefDesignDirection{
+				SystemScope: "Track in-transit parcels.",
+				Outcomes:    []string{"See when the carrier last scanned a parcel."},
+			},
+		})
+		require.NoError(t, err)
+		proposal := &genhighbay.ProposeChangePayload{
+			ChangeID: id, Analysis: refundAnalysis(words), OutcomesRevision: direction.Revision,
+		}
+		done := s.hold.run(t, func() error {
+			_, err := s.cp.ProposeChange(guide, proposal)
+			return err
+		})
+		defer s.hold.releaseOnce()
+		const corrected = "Only parcel owners can see the latest carrier scan."
+		_, err = s.cp.submitBriefCorrection(alice, id, briefCorrectionSubmission{
+			Revision: direction.Revision, Target: 1, Words: corrected, RetryKey: "parcel-owner-only",
+		})
+		require.NoError(t, err)
+		opened, err := s.cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: id})
+		require.NoError(t, err)
+		direction, err = s.cp.AddressBriefCorrection(guide, &genhighbay.AddressBriefCorrectionPayload{
+			ChangeID: id, PreviousRevision: opened.Outcomes.Revision,
+			Response: genhighbay.NewBriefCorrectionResponseReword(&genhighbay.BriefWordingEdit{Wording: corrected}),
+		})
+		require.NoError(t, err)
+		s.hold.releaseOnce()
+		err = awaitHeld(t, done)
+		assertServiceError(t, err, "conflict")
+		assert.ErrorContains(t, err, "current outcomes revision from get_brief")
+		_, err = s.cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: id})
+		assertServiceError(t, err, "not_found")
+
+		opened, err = s.cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: id})
+		require.NoError(t, err)
+		require.Equal(t, direction.Revision, opened.Outcomes.Revision)
+		require.Equal(t, []string{corrected}, opened.Outcomes.Direction.Outcomes)
+		proposal.OutcomesRevision = opened.Outcomes.Revision
+		proposal.Analysis = refundAnalysis(corrected)
+		saved, err := s.cp.ProposeChange(guide, proposal)
+		require.NoError(t, err)
+		assert.Equal(t, id, saved.ChangeID)
+	})
+
 	t.Run("refused analysis while another request saves", func(t *testing.T) {
 		s := newSetup(t, "highbay.controlplane.revise_change")
 		unknown := "check_09"

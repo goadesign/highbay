@@ -2663,7 +2663,7 @@ when the release binaries cannot be read.
 #### `propose_change`
 
 `POST /changes/propose`. **Input:** `change_id`, `story_refresh_op_id?`,
-`outcomes_revision?`, `analysis`. **Output:** `ChangeCard`.
+`outcomes_revision`, `analysis`. **Output:** `ChangeCard`.
 
 Saves the Architect's analysis of a request as a Change Card waiting for the
 user, populating `ChangeCard.prompt` from the saved brief's words. Use a saved
@@ -2691,12 +2691,13 @@ the working draft. A project folder with a `go.mod` requires
 `story_refresh_op_id` for a new card. With neither a `go.mod` nor
 `story_refresh_op_id`, the card records no design.
 
-Send the `outcomes_revision` used for the analysis, or zero if the brief has
-no saved direction. Earlier callers can omit it until the brief has accepted
-a correction. Highbay refuses a superseded revision or an open correction,
-including one that needs clarification. Reopen `get_brief` to read the
-current direction. If addressing the correction changes the design, edit
-the draft and refresh the Story before submitting the proposal.
+Send the `outcomes_revision` used for the analysis. Use
+`get_brief.outcomes.revision` or the revision returned when you saved the
+direction. Send zero if the brief has no saved direction. Highbay checks
+the revision when saving the proposal. If the direction changed or a
+correction is open, reopen `get_brief` to read the current direction and
+what to do next. If addressing a correction changes the design, edit the
+draft and refresh the Story before submitting the proposal.
 
 When the evaluated design is a system's, Highbay compares it with the design
 at the project commit the draft started from. If that design cannot be
@@ -2709,7 +2710,8 @@ until a later revision completes the draft (see
 
 | Refusal | When |
 | --- | --- |
-| `conflict` (`409`) | `change_id` already has a card. |
+| Invalid request (`400`) | `outcomes_revision` is missing or negative. |
+| `conflict` (`409`) | `change_id` already has a card, the saved direction's revision differs from `outcomes_revision`, or a correction is open. |
 | `drafted_before_drop` (`409`) | The user dropped a build after `story_refresh_op_id` was evaluated; call `refresh_story` to remake and evaluate the draft from the project folder, then propose again. |
 | `unprocessable` (`422`) | `change_id` is blank; the analysis breaks a rule that spans fields (message starting `invalid analysis:`, such as a question that repeats an option or names a `draft_option` that is not one of its `options`); `story_refresh_op_id` does not name the owner's current succeeded `refresh_story` operation (the message names `refresh_story`); or the project folder holds a `go.mod` and `story_refresh_op_id` is omitted. |
 

@@ -28308,9 +28308,9 @@ type ProposeChangePayloadTransport struct {
 	// Server-issued identifier of the submitted brief this proposal addresses.
 	ChangeID *string `json:"change_id"`
 	// Revision of the scope, outcomes and corrections the Architect used in the
-	// analysis. Use zero for a brief without reported outcomes. Older callers may
-	// omit it for a brief with no accepted corrections.
-	OutcomesRevision *ProposeChangePayloadInt64Transport `json:"outcomes_revision,omitempty"`
+	// analysis. Use the saved direction revision from the brief or the result that
+	// saved it. Send zero for a brief without saved direction.
+	OutcomesRevision *ProposeChangePayloadInt64Transport `json:"outcomes_revision"`
 	// op_id of a succeeded refresh_story operation whose evaluated draft this card
 	// adopts: its design, Stories, architecture, go.mod and made-from list.
 	// Required when the project folder holds a go.mod; Highbay reads no file.
@@ -28326,6 +28326,9 @@ func ValidateProposeChangePayloadTransport(value *ProposeChangePayloadTransport)
 	}
 	if value.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.OutcomesRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcomes_revision", "body"))
 	}
 	if value.Analysis == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("analysis", "body"))
@@ -67233,11 +67236,8 @@ func DecodeProposeChangePayload(data []byte) (out *highbay.ProposeChangePayload,
 	{
 		out = &highbay.ProposeChangePayload{
 			ChangeID:         *body.ChangeID,
+			OutcomesRevision: int64(*body.OutcomesRevision),
 			StoryRefreshOpID: body.StoryRefreshOpID,
-		}
-		if body.OutcomesRevision != nil {
-			outcomesRevision := int64(*body.OutcomesRevision)
-			out.OutcomesRevision = &outcomesRevision
 		}
 		out.Analysis = decodeProposeChangePayloadCP1AnalysisTransportToCP1Analysis(body.Analysis)
 	}

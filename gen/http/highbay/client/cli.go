@@ -33,10 +33,8 @@ func BuildProposeChangePayload(highbayProposeChangeBody *string) (*highbay.Propo
 		if body.Analysis == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("analysis", "body"))
 		}
-		if body.OutcomesRevision != nil {
-			if *body.OutcomesRevision < 0 {
-				err = goa.MergeErrors(err, goa.InvalidRangeError("body.outcomes_revision", *body.OutcomesRevision, 0, true))
-			}
+		if body.OutcomesRevision < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.outcomes_revision", body.OutcomesRevision, 0, true))
 		}
 		if body.Analysis != nil {
 			if err2 := validateCP1AnalysisRequestBody(body.Analysis, "body.analysis"); err2 != nil {

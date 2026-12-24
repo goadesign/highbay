@@ -362,7 +362,7 @@ func postQueueProposalQuestion(ctx context.Context, ws *workspace) error {
 		return err
 	}
 	if _, err := ws.guide.ProposeChange()(ctx, &genhighbay.ProposeChangePayload{
-		ChangeID: brief.ChangeID,
+		ChangeID: brief.ChangeID, OutcomesRevision: 0,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary: summary,
 			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{{

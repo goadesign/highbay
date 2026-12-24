@@ -5184,9 +5184,9 @@ type ProposeChangePayload struct {
 	// Server-issued identifier of the submitted brief this proposal addresses.
 	ChangeID string
 	// Revision of the scope, outcomes and corrections the Architect used in the
-	// analysis. Use zero for a brief without reported outcomes. Older callers may
-	// omit it for a brief with no accepted corrections.
-	OutcomesRevision *int64
+	// analysis. Use the saved direction revision from the brief or the result that
+	// saved it. Send zero for a brief without saved direction.
+	OutcomesRevision int64
 	// op_id of a succeeded refresh_story operation whose evaluated draft this card
 	// adopts: its design, Stories, architecture, go.mod and made-from list.
 	// Required when the project folder holds a go.mod; Highbay reads no file.
@@ -21929,9 +21929,9 @@ type jsonProposeChangePayloadTransport struct {
 	// Server-issued identifier of the submitted brief this proposal addresses.
 	ChangeID *string `json:"change_id"`
 	// Revision of the scope, outcomes and corrections the Architect used in the
-	// analysis. Use zero for a brief without reported outcomes. Older callers may
-	// omit it for a brief with no accepted corrections.
-	OutcomesRevision *proposeChangePayloadInt64Transport `json:"outcomes_revision,omitempty"`
+	// analysis. Use the saved direction revision from the brief or the result that
+	// saved it. Send zero for a brief without saved direction.
+	OutcomesRevision *proposeChangePayloadInt64Transport `json:"outcomes_revision"`
 	// op_id of a succeeded refresh_story operation whose evaluated draft this card
 	// adopts: its design, Stories, architecture, go.mod and made-from list.
 	// Required when the project folder holds a go.mod; Highbay reads no file.
@@ -21947,6 +21947,9 @@ func validatejsonProposeChangePayloadTransport(value *jsonProposeChangePayloadTr
 	}
 	if value.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.OutcomesRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcomes_revision", "body"))
 	}
 	if value.Analysis == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("analysis", "body"))
@@ -42831,10 +42834,8 @@ func validateProposeChangePayloadOriginal(value *ProposeChangePayload) (err erro
 	if value.Analysis == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("analysis", "value"))
 	}
-	if value.OutcomesRevision != nil {
-		if *value.OutcomesRevision < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("value.outcomes_revision", *value.OutcomesRevision, 0, true))
-		}
+	if value.OutcomesRevision < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.outcomes_revision", value.OutcomesRevision, 0, true))
 	}
 	if value.Analysis != nil {
 		if err2 := validateCP1AnalysisOriginal(value.Analysis); err2 != nil {
@@ -92335,10 +92336,8 @@ func EncodeProposeChangePayload(in *ProposeChangePayload) ([]byte, error) {
 			ChangeID:         &in.ChangeID,
 			StoryRefreshOpID: in.StoryRefreshOpID,
 		}
-		if in.OutcomesRevision != nil {
-			outcomesRevision := proposeChangePayloadInt64Transport(*in.OutcomesRevision)
-			body.OutcomesRevision = &outcomesRevision
-		}
+		outcomesRevision := proposeChangePayloadInt64Transport(in.OutcomesRevision)
+		body.OutcomesRevision = &outcomesRevision
 		body.Analysis = encodeCP1AnalysisToCP1AnalysisTransport(in.Analysis)
 	}
 	if err := validatejsonProposeChangePayloadTransport(body); err != nil {
@@ -92372,10 +92371,8 @@ func ValidateProposeChangePayloadValue(in *ProposeChangePayload) error {
 			ChangeID:         &in.ChangeID,
 			StoryRefreshOpID: in.StoryRefreshOpID,
 		}
-		if in.OutcomesRevision != nil {
-			outcomesRevision := proposeChangePayloadInt64Transport(*in.OutcomesRevision)
-			body.OutcomesRevision = &outcomesRevision
-		}
+		outcomesRevision := proposeChangePayloadInt64Transport(in.OutcomesRevision)
+		body.OutcomesRevision = &outcomesRevision
 		body.Analysis = encodeCP1AnalysisToCP1AnalysisTransport(in.Analysis)
 	}
 	if err := validatejsonProposeChangePayloadTransport(body); err != nil {
@@ -92411,11 +92408,8 @@ func DecodeProposeChangePayload(data []byte) (out *ProposeChangePayload, err err
 	{
 		out = &ProposeChangePayload{
 			ChangeID:         *body.ChangeID,
+			OutcomesRevision: int64(*body.OutcomesRevision),
 			StoryRefreshOpID: body.StoryRefreshOpID,
-		}
-		if body.OutcomesRevision != nil {
-			outcomesRevision := int64(*body.OutcomesRevision)
-			out.OutcomesRevision = &outcomesRevision
 		}
 		out.Analysis = decodeCP1AnalysisTransportToCP1Analysis(body.Analysis)
 	}
@@ -172066,7 +172060,7 @@ func validateProposeChangePayloadJSONValue(path string, value any, description s
 		case "outcomes_revision":
 			if err := validateArchitectBriefJSONValue49(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Revision of the scope, outcomes and corrections the Architect used in the analysis. Use zero for a brief without reported outcomes. Older callers may omit it for a brief with no accepted corrections.",
+				typed[key], "Revision of the scope, outcomes and corrections the Architect used in the analysis. Use the saved direction revision from the brief or the result that saved it. Send zero for a brief without saved direction.",
 			); err != nil {
 				return err
 			}
