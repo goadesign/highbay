@@ -385,13 +385,11 @@ var _ = Suite("second", func() {
 	})
 }
 
-// TestCheckLimitsTheBuildAndTheListing runs a complete copy with stand-ins
-// for the build and listing. A step that returns only after its own limit
-// ended its context is that step's finding, quoting that step's limit, even
-// when it succeeds; TestWithinLimitIsInclusiveAtTheDeadline owns the exact
-// clock boundary. A stand-in listing that leaves out a required scenario gives
-// that scenario's finding, and a build stopped at its limit keeps the
-// compilation it completed for the next check, which is accepted.
+// TestCheckLimitsTheBuildAndTheListing verifies that a build or listing
+// succeeding after its deadline still produces a finding. Check returns the
+// listing deadline and missing-scenario findings, removes a timed-out
+// attempt's files, and accepts a retry that reuses the completed compilation.
+// TestWithinLimitIsInclusiveAtTheDeadline covers the exact clock boundary.
 func TestCheckLimitsTheBuildAndTheListing(t *testing.T) {
 	t.Parallel()
 	skipInShortMode(t)
@@ -435,24 +433,35 @@ func TestCheckLimitsTheBuildAndTheListing(t *testing.T) {
 			return out, nil
 		}
 	}
+	t.Run("a build that succeeds after its limit", func(t *testing.T) {
+		// The retry case below checks that Check returns this build finding.
+		c := *testChecker
+		c.workDir = t.TempDir()
+		c.download = func(context.Context, string, string, func(*exec.Cmd) error) error { return nil }
+		c.buildLimit = expired
+		c.build = func(ctx context.Context, spec candidate.BuildSpec, run func(*exec.Cmd) error) error {
+			waitForLimit(t, ctx)
+			return buildStandIn(ctx, spec, run)
+		}
+		c.list = listing(complete)
+		tmp := t.TempDir()
+		t.Cleanup(func() { assert.NoError(t, candidate.RemoveStore(filepath.Join(tmp, "store"))) })
+		var keep bool
+		_, findings, err := c.listScenarios(
+			t.Context(), WorkingCopy{}, "", tmp, filepath.Join(tmp, "src"), "eval", ".",
+			designeval.ContractFilesClosure{}, &keep,
+		)
+		require.NoError(t, err)
+		require.Len(t, findings, 1)
+		assert.Equal(t, FindingBuild, findings[0].Kind)
+		assert.Contains(t, findings[0].Message, "did not finish building within 1ms")
+	})
 	cases := []struct {
 		name      string
 		setup     func(t *testing.T, c *Checker)
 		wantKind  FindingKind
 		wantWords string
 	}{
-		{
-			name: "a build that succeeds after its limit",
-			setup: func(t *testing.T, c *Checker) {
-				c.buildLimit = expired
-				c.build = func(ctx context.Context, spec candidate.BuildSpec, run func(*exec.Cmd) error) error {
-					waitForLimit(t, ctx)
-					return buildStandIn(ctx, spec, run)
-				}
-			},
-			wantKind:  FindingBuild,
-			wantWords: "did not finish building within 1ms",
-		},
 		{
 			name: "a listing that succeeds after its limit",
 			setup: func(t *testing.T, c *Checker) {
@@ -494,9 +503,10 @@ func TestCheckLimitsTheBuildAndTheListing(t *testing.T) {
 		c.buildCacheDir = t.TempDir()
 		c.buildLimit = expired
 		c.list = listing(complete)
-		var home string
+		var home, attemptDir string
 		c.build = func(ctx context.Context, spec candidate.BuildSpec, _ func(*exec.Cmd) error) error {
 			home = spec.WorkDir
+			attemptDir = filepath.Dir(spec.LogFile)
 			require.Equal(t, c.buildCacheDir, spec.BuildCacheDir)
 			cache := spec.BuildCacheDir
 			if err := os.MkdirAll(cache, 0o700); err != nil {
@@ -516,6 +526,7 @@ func TestCheckLimitsTheBuildAndTheListing(t *testing.T) {
 			"Report again: the retained build cache can reuse compilation that completed. "+
 			"If it still does not finish, make the test module build faster, for example with fewer or smaller dependencies.",
 			v.Findings[0].Message)
+		assert.NoDirExists(t, attemptDir, "the timed-out attempt's private files are removed before the retry")
 		// The next check runs under the Checker's own limits, reuses the
 		// completed compilation, and is accepted through both steps.
 		c.buildLimit = testChecker.buildLimit
@@ -844,8 +855,7 @@ func TestCheckFindsAListingThatLeavesAProcessHoldingItsOutput(t *testing.T) {
 	branch := TestsRole.Branch(1)
 	wc, err := MakeCopy(t.Context(), repo, TestsRole, branch, base)
 	require.NoError(t, err)
-	_, err = testChecker.Prepare(t.Context(), wc, fixtureSuite, branch, base, refundStories)
-	require.NoError(t, err)
+	require.NoFileExists(t, filepath.Join(wc.Project(), "eval", filepath.FromSlash(designeval.StoryTestsPath)))
 	pidFile := filepath.Join(t.TempDir(), "children")
 	writeFiles(t, filepath.Join(wc.Project(), "eval"), map[string]string{
 		"acceptance/acceptance.go": fixtureAcceptance(childInit(pidFile, true), "RefundOverLimit", "StoreCreditWithinLimit"),
