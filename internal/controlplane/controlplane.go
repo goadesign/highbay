@@ -574,6 +574,9 @@ type (
 		studioGenerate func(context.Context, designeval.ModuleSnapshot) (map[string][]byte, error)
 		// buildIdentityCheck replaces the host identity check in tests.
 		buildIdentityCheck func(context.Context, string) error
+		// svgBrowserPath optionally selects the browser executable for
+		// ExportAgreedDesignView in tests. Empty leaves Model's default discovery.
+		svgBrowserPath string
 		// builderCopyTurn reserves the builder's copy independently of test checks.
 		// Later copy operations take it without waiting before workingCopyTurn.
 		builderCopyTurn chan struct{}
