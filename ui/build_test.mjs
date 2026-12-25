@@ -1824,6 +1824,32 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
     deliveryRowLabel(queuedOnB, { ...baseUnobserved, baseline: { ...baseUnobserved.baseline, state: "stopping" }, running_check: undefined }, undefined, migWaiting),
     "Stopping baseline tests",
   );
+  // A request held by a migration that waits for its baseline names the
+  // repository step holding it, as a request the step holds directly does.
+  // Only a live run and failing tests keep the migration's own words.
+  const checkWait = (blocked_step, reason) => ({
+    ...staleBaseline, next_action: "wait_for_repository_check",
+    repository_check_wait: { blocked_step, accepts_requests: true, reason },
+  });
+  for (const [setup, heading] of [
+    [{ ...staleBaseline, next_action: "restart_check", baseline: undefined,
+      dependency_check: { op_id: depOp, commit: commitB, state: "stopped" } }, "Dependency check stopped"],
+    [{ ...staleBaseline, next_action: "restart_check",
+      baseline: { ...staleBaseline.baseline, op_id: baseOp, commit: commitB, state: "interrupted", failure_reason: "stopped" } },
+    "Baseline tests stopped"],
+    [held, "Waiting for cleanup"],
+    [{ ...held, baseline: { ...held.baseline, state: "cleanup_unverified" }, next_action: "rerun_baseline" }, "Needs fresh check"],
+    [checkWait("restart_check", { type: "earlier_check", value: { check: "dependencies", commit: commitA, module_path: "example.com/shop" } }),
+      "Waiting for a repository check"],
+    [checkWait("fix_tests", { type: "unsaved_check", value: { check: "baseline", commit: commitA, module_path: "example.com/shop", reason: "no_space" } }),
+      "Free up disk space"],
+  ]) {
+    assert.equal(deliveryRowLabel(queuedOnB, setup, undefined, migWaiting), heading, `a held migration waits for ${setup.next_action}`);
+    assert.equal(deliveryRowLabel(queuedOnB, setup), heading, `the same step holds a request directly: ${setup.next_action}`);
+  }
+  assert.equal(deliveryRowLabel(queuedOnB, {
+    ...baseUnobserved, running_check: { op_id: baseOp, progress: { type: "preparing", value: { step: "source" } } },
+  }, undefined, migWaiting), "Waiting for baseline");
   assert.match(
     baselineSummary({ ...baseUnsaved, baseline: { ...baseUnsaved.baseline, commit: commitA } }).detail,
     /finished, but its result isn’t saved yet\./,
@@ -5665,6 +5691,28 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         status, place);
     }
   }
+  // A request held by a migration that waits for its baseline: the stopped
+  // check names the page and its card keeps its one action, while the
+  // migration card names no check. Discover says the request is saved.
+  for (const [name, adoption, heading, action] of [
+    ["stopped tests", stopAdoption("restart_check", testsCheck({ state: "interrupted", failure_reason: "stopped" })),
+      "Baseline tests stopped", "Restart tests"],
+    ["a stopped dependency check", stopAdoption("restart_check", dependencyCheck("stopped")),
+      "Dependency check stopped", "Restart dependency check"],
+  ]) {
+    const page = renderToStaticMarkup(WorkspaceBriefStage({
+      ...checkedCommit, brief: heldBrief, workspaceAdoption: adoption, migration: queuedMigration,
+    }));
+    assert.deepEqual(page.match(/<h1[^>]*>[^<]*<\/h1>/g), [`<h1 tabindex="-1">${heading}</h1>`], name);
+    assert.ok(page.includes(`>${action}<`), `${name}: ${action}`);
+    assert.ok(page.includes(">Waiting for checks<"), `${name}: the migration waits for the checks`);
+    assert.equal(page.split("Highbay can plan the migration after the repository checks pass.").length - 1, 1, name);
+    assert.equal(page.split("Your request is saved").length - 1, 1, `${name}: the page says once that the request is saved`);
+    assert.doesNotMatch(page, /before migrating|Waiting for baseline|once the baseline tests pass/, name);
+    const home = renderToStaticMarkup(WorkspaceAdoptionCards({ ...homeHeldProps, workspaceAdoption: adoption }));
+    assert.ok(home.includes("Your request is saved. Highbay can plan the migration after the repository checks pass."), `${name}: Discover`);
+    assert.ok(home.includes(`>${action}<`), `${name}: Discover offers ${action}`);
+  }
   for (const adoption of [
     stopAdoption("restart_check", dependencyCheck("stopped")),
     stopAdoption("restart_check", testsCheck({ state: "interrupted", failure_reason: "stopped" })),
@@ -6171,9 +6219,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   }));
   assert.ok(failedBaselinePanelHtml.includes("Tests failed"));
   assert.ok(failedBaselinePanelHtml.includes(`Baseline tests failed on commit ${repairedCommit.slice(0, 7)}`));
-  assert.equal(failedBaselinePanelHtml.includes("Waiting for baseline"), false);
+  assert.equal(failedBaselinePanelHtml.includes("Waiting for checks"), false);
   const waitingBaselinePanelHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, waitingPanelProps));
-  assert.ok(waitingBaselinePanelHtml.includes("Your request is saved. Highbay can plan the migration once the baseline tests pass."));
+  assert.ok(waitingBaselinePanelHtml.includes(">Waiting for checks<"));
+  assert.ok(waitingBaselinePanelHtml.includes("Your request is saved. Highbay can plan the migration after the repository checks pass."));
   assert.doesNotMatch(waitingBaselinePanelHtml, /Your feature request|stays saved until/);
 
   // The server's answer to the owner's last Confirm, Stop or Restart shows

@@ -9,7 +9,7 @@ import { RepositoryMigrationPanel } from "./features/project/migration-panel";
 import { UnconfirmedCheckNotice } from "./features/project/unconfirmed-check";
 import { RepairCheckCard, TestRepairPanel, type RepairAttentionTerminal } from "./features/project/test-repair-panel";
 import {
-  adoptionLeadsProjectHome, adoptionReadinessBadge, canStartRepositoryBrief, checkoutSetupStep, currentBaselineRecovery,
+  adoptionLeadsProjectHome, adoptionReadinessBadge, canStartRepositoryBrief, checkoutSetupStep,
   currentServiceImports, dependencyCheckFailure, designStartNotice, firstRequestStrategyRepository, hasServiceCheck,
   isUnblockedNewWorkspace, isUnsupportedRepository, needsAdoptionStrategy, needsServiceChoice, repositoryBlockers, requestWaitsOnCheck,
   resolveServiceSelection, resolveStrategySelection, runningCheckFor, serviceCheckStep, shortCommit, stoppableCheck,
@@ -312,7 +312,6 @@ export function WorkspaceAdoptionCards({
             : adoption.candidateDiffProblem("cleanup", migration.cleanup.cleanup_id)}
           diffOpen={diff.open && diff.kind === "cleanup" && diff.subjectID === migration.cleanup?.cleanup_id}
           failedBaselineCommit={checkoutSetupStep(workspaceAdoption) === "fix_tests" ? workspaceAdoption?.baseline?.commit : undefined}
-          incompleteBaseline={workspaceAdoption?.next_action === "run_baseline" ? currentBaselineRecovery(workspaceAdoption) : undefined}
           serviceCheck={migrationCheck === undefined || migrationCheckAction === undefined
             ? undefined
             : {

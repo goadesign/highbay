@@ -5,7 +5,7 @@ import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, WorkspaceLink,
 import type { WorkspaceAddress } from "../../domain/journey";
 import type { ReviewDiffProblem } from "../../domain/test-repair";
 import type { RepositoryInspection, RepositoryMigration, RunningRepositoryCheck } from "../../types";
-import { shortCommit, stopHoldsDesign, type AdoptionBadgeVariant, type BoundaryReview, type CheckDetails, type OpenCheckOutput, type serviceCheckStep, type StartState } from "../../domain/adoption";
+import { shortCommit, stopHoldsDesign, type AdoptionBadgeVariant, type BoundaryReview, type OpenCheckOutput, type serviceCheckStep, type StartState } from "../../domain/adoption";
 import {
   canDiscardLegacyCleanup, cleanupConfirmationKey, cleanupConfirmationLabel,
   cleanupStatusSummary, cleanupStoryCheckSummary,
@@ -48,7 +48,6 @@ export interface RepositoryMigrationPanelProps {
   diffProblem?: ReviewDiffProblem;
   diffOpen?: boolean;
   failedBaselineCommit?: string;
-  incompleteBaseline?: Pick<CheckDetails, "title">;
   serviceCheck?: MigrationServiceCheckState;
   // repository is Highbay's inspection of the migration's starting commit,
   // when it holds one. A migration ready to plan states its layout reason.
@@ -106,7 +105,6 @@ export function RepositoryMigrationPanel({
   diffProblem,
   diffOpen = false,
   failedBaselineCommit,
-  incompleteBaseline,
   serviceCheck,
   repository,
   startingCommitShown = false,
@@ -159,7 +157,7 @@ export function RepositoryMigrationPanel({
     candidate !== undefined && diffProblem === undefined;
   const status = activeCleanup !== undefined && migration.state === "cleanup"
     ? cleanupStatusSummary(activeCleanup, migration.target_branch, canApproveCleanup)
-    : migrationStatusSummary(migration, failedBaselineCommit, incompleteBaseline);
+    : migrationStatusSummary(migration, failedBaselineCommit);
   const showUnavailableApproval = activeCleanup !== undefined &&
     migration.state === "cleanup" &&
     activeCleanup.state === "ready_for_approval" &&

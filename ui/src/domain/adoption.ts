@@ -598,6 +598,22 @@ export function repositorySetupHeading(adoption: WorkspaceAdoption | undefined):
   }
 }
 
+// migrationBaselineHold names what holds a request whose migration waits for
+// its baseline tests, in the words the repository card uses for that step:
+// a stopped check, a check waiting for cleanup or a fresh run, another
+// commit's check, an unsaved result, or a baseline that did not finish. The
+// request's heading and its Designing row both show it. It returns undefined
+// while the migration's own words are true: the baseline tests are running
+// with nothing more to report, or they failed.
+export function migrationBaselineHold(adoption: WorkspaceAdoption | undefined): string | undefined {
+  if (adoption === undefined || adoption.next_action === "fix_tests") return undefined;
+  if (adoption.next_action === "wait_for_baseline") {
+    return runningCheckWaitLabel("baseline", runningCheckFor(adoption, adoption.baseline?.op_id)) ??
+      (adoption.baseline?.state === "stopping" ? baselineCheckLabel("stopping") : undefined);
+  }
+  return repositorySetupHeading(adoption);
+}
+
 // currentBaselineRecovery applies a saved outcome only to the selected commit and module.
 export function currentBaselineRecovery(adoption: WorkspaceAdoption | undefined): CheckDetails | undefined {
   if (adoption === undefined) return undefined;
@@ -877,13 +893,8 @@ export function deliveryRowLabel(
   }
   if (held !== undefined) {
     if (held.state === "waiting_for_baseline" && !isActiveTestRepair(testRepair)) {
-      const recovery = currentBaselineRecovery(adoption);
-      if (recovery !== undefined) return recovery.title;
-      if (adoption?.next_action === "wait_for_baseline") {
-        const wait = runningCheckWaitLabel("baseline", runningCheckFor(adoption, adoption.baseline?.op_id));
-        if (wait !== undefined) return wait;
-        if (adoption.baseline?.state === "stopping") return baselineCheckLabel("stopping");
-      }
+      const hold = migrationBaselineHold(adoption);
+      if (hold !== undefined) return hold;
     }
     return migrationRowLabel(held, change.action, testRepair, checkoutSetupStep(adoption) === "fix_tests");
   }

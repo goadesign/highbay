@@ -7,8 +7,8 @@ import {
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
 import {
-  adoptionReadinessBadge, baselineCheckLabel, checkoutSetupStep, currentBaselineRecovery, dependencyCheckFailure, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
-  needsServiceChoice, repositorySetupHeading, runningCheckFor, shortCommit, type OpenCheckOutput, type StartState,
+  adoptionReadinessBadge, checkoutSetupStep, currentBaselineRecovery, dependencyCheckFailure, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
+  migrationBaselineHold, needsServiceChoice, repositorySetupHeading, runningCheckFor, shortCommit, type OpenCheckOutput, type StartState,
 } from "../../domain/adoption";
 import { runningCheckWaitLabel } from "../../domain/check-progress";
 import { migrationHeadingForBrief } from "../../domain/migration";
@@ -288,12 +288,7 @@ export function BriefView({
   // included, so its step names the request first.
   const confirmHeld = !hasDesign && adoption?.next_action === "confirm_check_stopped";
   const migrationBaselineHeading = heldByMigration && migration.state === "waiting_for_baseline"
-    ? incompleteCheck?.title
-      ?? (adoption?.next_action === "wait_for_baseline"
-        ? runningCheckWaitLabel("baseline", runningCheckFor(adoption, adoption.baseline?.op_id))
-          ?? (adoption.baseline?.state === "stopping" ? baselineCheckLabel("stopping") : undefined)
-        : undefined)
-    : undefined;
+    ? migrationBaselineHold(adoption) : undefined;
   const setupStage: StageHeading | undefined = confirmHeld
     ? repositoryHeading === undefined ? undefined : { text: repositoryHeading, names: "other" }
     : waitsOnCheck ? { text: "Your request is saved", names: "request" }
@@ -391,6 +386,10 @@ export function BriefView({
             : architectStopped || showManualRetry || architect?.first_turn_without_tools === true
               ? "Saved. The Architect hasn’t opened this request."
               : "Saved. Waiting to reach the Architect.";
+  // A migration waiting for its checks shows its card on this page, and the
+  // card says the request is saved. A check of the migration's own replaces
+  // that card, so the request's status says it then.
+  const migrationCardSaysSaved = heldByMigration && migration.state === "waiting_for_baseline" && check === undefined;
   const requestStatus = blockedByTests ? null : architectNeedsStart ? (
     <>
       <p className="stage-subtitle">The Architect read this request. Open Models, then choose Start Architect.</p>
@@ -404,7 +403,7 @@ export function BriefView({
     : architectReport ?? (showDeliveryStatus || commitMoveAcknowledgesSave || (waitsOnCheck && !reachedArchitect) ||
       ((continueNotice || (showManualRetry && retryingDelivery)) && !reachedArchitect) ||
       (landedMigrationReady && canStartSaved) ||
-      (heldByMigration && !showSavedStatus) ? null : <p className="stage-subtitle">{deliveryStatus}</p>);
+      (heldByMigration && (!showSavedStatus || migrationCardSaysSaved)) ? null : <p className="stage-subtitle">{deliveryStatus}</p>);
 
   const stage: StageHeading = setupStage ?? (repairLeads ? { text: repairResult, names: "other" }
     : canStartSaved
