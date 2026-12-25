@@ -75,7 +75,13 @@ func Start(ctx context.Context, executable, dir string) (server *Server, retErr 
 			return server, nil
 		}
 		retErr = err
-		if !errors.Is(err, errExitedBeforeReady) || ctx.Err() != nil {
+		if canceled := ctx.Err(); canceled != nil {
+			if !errors.Is(retErr, canceled) {
+				retErr = errors.Join(retErr, canceled)
+			}
+			break
+		}
+		if !errors.Is(retErr, errExitedBeforeReady) {
 			break
 		}
 	}
@@ -97,22 +103,19 @@ func (s *Server) ClientOptions() redis.Options {
 
 // Close stops and reaps the server. It is safe to call more than once.
 func (s *Server) Close() error {
-	if err := s.process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
-		return fmt.Errorf("stop Pulse Redis: %w", err)
+	if _, err := s.stopAndReap(); err != nil {
+		return err
 	}
-	<-s.done
 	var exit *exec.ExitError
-	if errors.As(s.waitErr, &exit) {
-		if status, ok := exit.Sys().(syscall.WaitStatus); ok && status.Signal() == syscall.SIGKILL {
-			return nil
-		}
+	if errors.As(s.waitErr, &exit) && killed(exit) {
+		return nil
 	}
 	return s.waitErr
 }
 
 // startOnLoopback owns one port selection and readiness attempt. It stops
 // and reaps its native process before returning a failed attempt.
-func startOnLoopback(ctx context.Context, executable, dir string, log *os.File) (_ *Server, retErr error) {
+func startOnLoopback(ctx context.Context, executable, dir string, log *os.File) (*Server, error) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, fmt.Errorf("choose Pulse Redis address: %w", err)
@@ -134,15 +137,20 @@ func startOnLoopback(ctx context.Context, executable, dir string, log *os.File) 
 	}
 	server := &Server{address: address, password: password, process: cmd.Process, done: make(chan struct{})}
 	go server.wait(cmd)
-	defer func() {
-		if retErr != nil && !errors.Is(retErr, errExitedBeforeReady) {
-			retErr = errors.Join(retErr, server.Close())
-		}
-	}()
-	if err := server.awaitReady(ctx); err != nil {
-		return nil, err
+	ready, err := server.awaitReady(ctx)
+	if !ready {
+		return nil, server.failedStartup(err)
+	}
+	if err != nil {
+		return nil, errors.Join(err, server.Close())
 	}
 	return server, nil
+}
+
+// killed identifies a reaped child that ended with SIGKILL.
+func killed(exit *exec.ExitError) bool {
+	status, ok := exit.Sys().(syscall.WaitStatus)
+	return ok && status.Signal() == syscall.SIGKILL
 }
 
 // wait is the only waiter on the native process.
@@ -151,8 +159,9 @@ func (s *Server) wait(cmd *exec.Cmd) {
 	close(s.done)
 }
 
-// awaitReady bounds one startup and aborts immediately if Redis exits.
-func (s *Server) awaitReady(ctx context.Context) (retErr error) {
+// awaitReady reports whether an authenticated PING succeeded. It also returns
+// any context or probe-client close error. The startup owner reaps failures.
+func (s *Server) awaitReady(ctx context.Context) (authenticated bool, retErr error) {
 	ready, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	opts := s.ClientOptions()
@@ -165,14 +174,50 @@ func (s *Server) awaitReady(ctx context.Context) (retErr error) {
 	defer tick.Stop()
 	for {
 		if err := client.Ping(ready).Err(); err == nil {
-			return nil
+			return true, nil
 		}
 		select {
 		case <-s.done:
-			return errors.Join(errExitedBeforeReady, s.waitErr, ready.Err())
+			return false, ready.Err()
 		case <-ready.Done():
-			return fmt.Errorf("wait for Pulse Redis readiness: %w", ready.Err())
+			return false, fmt.Errorf("wait for Pulse Redis readiness: %w", ready.Err())
 		case <-tick.C:
 		}
 	}
+}
+
+// failedStartup classifies the reaped result for Start. A readiness deadline
+// can arrive before the waiter publishes the child's own exit.
+func (s *Server) failedStartup(readinessErr error) error {
+	killRequested, err := s.stopAndReap()
+	if err != nil {
+		return errors.Join(readinessErr, err)
+	}
+	if s.waitErr != nil {
+		var exit *exec.ExitError
+		if !errors.As(s.waitErr, &exit) {
+			return errors.Join(readinessErr, s.waitErr)
+		}
+		// This status cannot establish a separate exit once cleanup sent SIGKILL.
+		if killRequested && killed(exit) {
+			return readinessErr
+		}
+	}
+	return errors.Join(errExitedBeforeReady, readinessErr, s.waitErr)
+}
+
+// stopAndReap requests SIGKILL if needed and waits for the sole reaper. When
+// it succeeds, callers can read the raw wait error and whether a kill was sent.
+func (s *Server) stopAndReap() (killRequested bool, stopErr error) {
+	select {
+	case <-s.done:
+		return false, nil
+	default:
+	}
+	err := s.process.Kill()
+	if err != nil && !errors.Is(err, os.ErrProcessDone) {
+		return false, fmt.Errorf("stop Pulse Redis: %w", err)
+	}
+	<-s.done
+	return err == nil, nil
 }
