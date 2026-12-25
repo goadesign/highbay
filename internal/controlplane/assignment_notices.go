@@ -115,21 +115,16 @@ func assignmentGeneration(identity any) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// appendSkepticAssignment announces the same review through summary edits and
+// skepticAssignmentGeneration identifies the same review through summary edits and
 // early Agreement, even when a different review has the same draft sequence.
-func appendSkepticAssignment(
-	unread []AssignmentGeneration, changeID, reviewID string,
-) ([]AssignmentGeneration, error) {
+func skepticAssignmentGeneration(changeID, reviewID string) (AssignmentGeneration, error) {
 	generation, err := assignmentGeneration(struct {
 		Change   string
 		ReviewID string
 	}{Change: changeID, ReviewID: reviewID})
-	if err != nil {
-		return nil, err
-	}
-	return append(unread, AssignmentGeneration{
+	return AssignmentGeneration{
 		Role: "skeptic", Generation: generation, Delivery: AssignmentUnreadWork,
-	}), nil
+	}, err
 }
 
 // designUpdateGeneration retains the first queue item's identity after the

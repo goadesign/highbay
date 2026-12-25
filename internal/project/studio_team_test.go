@@ -209,7 +209,7 @@ func TestStudioNotifyHoldoutAndRepairNotices(t *testing.T) {
 			{Role: "builder", Handle: h2, Generation: "gen-holdout-2", NoticeKind: controlplane.NoticeVerificationHoldout},
 		},
 	}
-	server.notifyAssignments(t.Context(), holdout)
+	server.notifyAssignments(t.Context(), holdout, 0)
 	require.Empty(t, fakes.chorus.posted(), "a notice posted before the first join can be behind the recipient's starting position")
 
 	server.team.observed.chorusRead(&genchorus.SwarmView{
@@ -220,7 +220,7 @@ func TestStudioNotifyHoldoutAndRepairNotices(t *testing.T) {
 	}, true)
 
 	// Joined members receive the same notice even when neither is watching.
-	server.notifyAssignments(t.Context(), holdout)
+	server.notifyAssignments(t.Context(), holdout, 0)
 	posts := fakes.chorus.posted()
 	require.Len(t, posts, 2)
 	assert.Contains(t, posts[0].Text, "@"+h1+" ")
@@ -236,7 +236,7 @@ func TestStudioNotifyHoldoutAndRepairNotices(t *testing.T) {
 		Unread: []controlplane.AssignmentGeneration{
 			{Role: "builder", Handle: h2, Generation: "gen-repair-2", NoticeKind: controlplane.NoticeVerificationRepair},
 		},
-	})
+	}, 0)
 	posts = fakes.chorus.posted()
 	require.Len(t, posts, 3)
 	assert.Contains(t, posts[2].Text, "@"+h2+" ")

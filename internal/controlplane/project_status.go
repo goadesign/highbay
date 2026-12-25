@@ -241,9 +241,7 @@ func (c *ControlPlane) observeProjectStatusBuild(
 					return err
 				}
 				if taken != nil {
-					selected.builds = selected.builds.withObservedMerge(&buildMerge{
-						TargetID: taken.Request.StoryContext.TargetID, RunID: taken.Request.RunID,
-					})
+					selected.builds = selected.builds.withObservedMerge(build.mergeForRun(*taken))
 					selected.record, selected.build, selected.history = selected.newest, nil, nil
 				}
 			}

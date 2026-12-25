@@ -6,6 +6,7 @@ package controlplane
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -35,6 +36,15 @@ func TestDeriveSkepticOwed(t *testing.T) {
 	const firstReview = "review_aaaaaaaaaaaaaaaaaaaaaaaaaa"
 	const defectReview = "review_bbbbbbbbbbbbbbbbbbbbbbbbbb"
 	const waivedReview = "review_cccccccccccccccccccccccccc"
+	noBuildRead := func() (*buildFile, error) {
+		t.Error("the build is only read for a matching superseded waiver")
+		return nil, errors.New("unexpected placement read")
+	}
+	derive := func(records ...storedChangeCard) []skepticOwedWork {
+		queue, err := deriveSkepticOwed(records, noBuildRead)
+		require.NoError(t, err)
+		return queue.work
+	}
 
 	reviewRecord := storedChangeCard{
 		card:          skepticTestCard("chg-review", r1, StatusConfirmed),
@@ -48,7 +58,7 @@ func TestDeriveSkepticOwed(t *testing.T) {
 			draftSeq:      7,
 		},
 	}
-	owed := deriveSkepticOwed([]storedChangeCard{reviewRecord})
+	owed := derive(reviewRecord)
 	require.Len(t, owed, 1)
 	assert.Equal(t, genhighbay.SkepticWorkKindReviewOwed, owed[0].kind)
 	assert.Equal(t, "chg-review", owed[0].changeID)
@@ -77,7 +87,7 @@ func TestDeriveSkepticOwed(t *testing.T) {
 			}},
 		},
 	}
-	owed = deriveSkepticOwed([]storedChangeCard{recheckRecord})
+	owed = derive(recheckRecord)
 	require.Len(t, owed, 1)
 	assert.Equal(t, genhighbay.SkepticWorkKindRecheckOwed, owed[0].kind)
 	assert.Equal(t, defectReview, owed[0].reviewID)
@@ -90,7 +100,7 @@ func TestDeriveSkepticOwed(t *testing.T) {
 		revisionOrder:        []string{r1},
 		earlyAgreementReview: savedEarlyAgreementReview{ReviewID: waivedReview, ProposalRevision: r1},
 	}
-	owed = deriveSkepticOwed([]storedChangeCard{earlyRecord})
+	owed = derive(earlyRecord)
 	require.Len(t, owed, 1)
 	assert.Equal(t, genhighbay.SkepticWorkKindEarlyAgreementOwed, owed[0].kind)
 	assert.Equal(t, waivedReview, owed[0].reviewID)
@@ -104,19 +114,121 @@ func TestDeriveSkepticOwed(t *testing.T) {
 		skepticStatus: skepticStatusReviewed,
 		draftSeq:      3,
 	}
-	assert.Empty(t, deriveSkepticOwed([]storedChangeCard{doneRecord}), "a completed review owes nothing")
+	assert.Empty(t, derive(doneRecord), "a completed review owes nothing")
 
 	// Ordering is oldest draft first: the longest-waiting proposal is
 	// reviewed first, matching the assignment-notice order. The snapshot
 	// counts what waits behind the returned item.
-	both := deriveSkepticOwed([]storedChangeCard{reviewRecord, recheckRecord})
+	both := derive(reviewRecord, recheckRecord)
 	require.Len(t, both, 2)
 	assert.Equal(t, "chg-review", both[0].changeID)
 	assert.Equal(t, "chg-recheck", both[1].changeID)
-	snap := skepticSnapshotFromRecords([]storedChangeCard{reviewRecord, recheckRecord})
+	queue, err := deriveSkepticOwed([]storedChangeCard{reviewRecord, recheckRecord}, noBuildRead)
+	require.NoError(t, err)
+	snap := queue.snapshot(skepticBuildObservation{})
 	require.NotNil(t, snap.owed)
 	assert.Equal(t, 1, snap.remainingOwed)
+}
 
+// TestDeriveSupersededSkepticWork exercises the exact Agreement occurrence
+// and its saved placement, including a build that has stopped preparing.
+func TestDeriveSupersededSkepticWork(t *testing.T) {
+	t.Parallel()
+	agreed, current := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	waivedProposal, latestProposal := strings.Repeat("c", 64), strings.Repeat("d", 64)
+	const changeID = "chg-waived"
+	const waivedID = "review_aaaaaaaaaaaaaaaaaaaaaaaaaa"
+	const nextID = "review_bbbbbbbbbbbbbbbbbbbbbbbbbb"
+	agreement := buildAgreement{ChangeID: changeID, RequestRevision: agreed}
+	currentAgreement := buildAgreement{ChangeID: changeID, RequestRevision: current}
+	oldTarget := buildTarget{ID: "earlier", Agreements: []buildAgreement{agreement}}
+	newTarget := buildTarget{ID: "latest", Agreements: []buildAgreement{currentAgreement}}
+	started := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	published := buildFile{ChangeID: changeID, StartedAt: started, Targets: []publishedBuildTarget{{buildTarget: oldTarget}}}
+	interrupted := buildFile{
+		TargetSetup:    buildTargetSetup{State: "stopped"},
+		PendingBaseGen: &pendingBaseGeneration{Target: &oldTarget},
+	}
+	newer := published
+	newer.PendingTargets = []buildTargetTransition{{buildTarget: newTarget}}
+	dropped := madeFromRecord{Start: madeFromStart{Dropped: &droppedBuild{ChangeID: changeID, StartedAt: started}}}
+	finished := finishedBuild{Targets: []buildTarget{oldTarget}, Merge: &buildMerge{TargetID: oldTarget.ID}, ChecksOnly: true}
+	checksAgain := buildFile{TestWriterOnly: true, Targets: published.Targets}
+	setAside := []buildAgreement{agreement}
+	unreadable := errors.New("build record unreadable")
+	for _, tc := range []struct {
+		name       string
+		builds     projectBuilds
+		provenance madeFromRecord
+		loadErr    error
+		repeated   bool
+		owed       bool
+	}{
+		{name: "no placement"},
+		{name: "published target", builds: projectBuilds{Current: &published}, owed: true},
+		{name: "stopped setup", builds: projectBuilds{Current: &interrupted}, owed: true},
+		{name: "target replaced", builds: projectBuilds{Current: &newer}},
+		{name: "dropped build", builds: projectBuilds{Current: &published}, provenance: dropped},
+		{name: "set aside after drop", builds: projectBuilds{Current: &published, SetAside: setAside}, provenance: dropped},
+		{name: "set aside without a build", builds: projectBuilds{SetAside: setAside}},
+		{name: "closed checks", builds: projectBuilds{Finished: []finishedBuild{finished}}},
+		{name: "accepted checks again", builds: projectBuilds{Current: &checksAgain, Finished: []finishedBuild{finished}}, owed: true},
+		{name: "same content agreed again", builds: projectBuilds{Current: &published}, repeated: true},
+		{name: "unreadable build record", loadErr: unreadable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			record := storedChangeCard{
+				card: skepticTestCard(changeID, current, StatusConfirmed),
+				proposed: &storedRevision{
+					card:          skepticTestCard(changeID, latestProposal, StatusNeedsConfirmation),
+					systemEval:    baseStudioSystemEval(),
+					skepticStatus: skepticStatusPending,
+					skepticPass:   savedSkepticPass{ReviewID: nextID, DraftSeq: 9},
+				},
+				designHistory: map[string]savedHistoricalDesign{
+					agreed: {Revision: &proposedFile{SkepticPass: savedSkepticPass{DraftSeq: 2}}},
+				},
+				waivedReviewHistory: map[string]savedEarlyAgreementReview{
+					waivedID: {ReviewID: waivedID, ProposalRevision: waivedProposal, AgreedRevision: agreed, DraftSeq: 2},
+				},
+			}
+			if tc.repeated {
+				record.designHistory[agreed].Revision.SkepticPass.DraftSeq = 7
+			}
+			reads := 0
+			queue, err := deriveSkepticOwed([]storedChangeCard{record}, func() (*buildFile, error) {
+				reads++
+				return tc.builds.savedOpenBuild(tc.provenance), tc.loadErr
+			})
+			if tc.loadErr != nil {
+				assert.ErrorIs(t, err, tc.loadErr)
+				require.Len(t, queue.work, 2)
+				assert.Equal(t, skepticReviewUnresolved, queue.work[0].eligibility(false, err))
+				assert.Equal(t, nextID, queue.work[1].reviewID)
+				assert.Equal(t, skepticReviewOwed, queue.work[1].eligibility(false, err))
+				return
+			}
+			require.NoError(t, err)
+			if tc.repeated {
+				assert.Zero(t, reads)
+			} else {
+				assert.Equal(t, 1, reads)
+			}
+			owed := queue.work
+			if tc.owed {
+				require.Len(t, owed, 2)
+				assert.Equal(t, genhighbay.SkepticWorkKindEarlyAgreementOwed, owed[0].kind)
+				assert.Equal(t, waivedID, owed[0].reviewID)
+				afterLanding := queue.snapshot(skepticBuildObservation{landed: true})
+				require.NotNil(t, afterLanding.owed)
+				assert.Equal(t, nextID, afterLanding.owed.reviewID)
+				assert.Zero(t, afterLanding.remainingOwed)
+			} else {
+				require.Len(t, owed, 1)
+				assert.Equal(t, nextID, owed[0].reviewID)
+			}
+		})
+	}
 }
 
 // pausedSkepticAnswerLookup holds the assignment between its wait snapshot

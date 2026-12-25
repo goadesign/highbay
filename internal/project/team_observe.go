@@ -48,6 +48,9 @@ type (
 		// notices records delivery for the exact generations the owner still
 		// reports as unread, opened, or temporarily unavailable.
 		notices map[assignmentNoticeKey]assignmentDelivery
+		// skepticQueue orders the current recovery against concurrent worker
+		// reads and Chorus posts.
+		skepticQueue skepticQueueDelivery
 		// requests records the activity of authenticated assignment recipients.
 		requests map[string]roleRequests
 		// launches follows the first assigned turn of each current managed session.
@@ -266,8 +269,12 @@ func (o *teamObservation) assignmentsRead(assignments controlplane.TeamAssignmen
 	if len(o.notices) == 0 {
 		return
 	}
-	stillPresent := make(map[assignmentNoticeKey]bool, len(assignments.Unread)+len(assignments.Opened))
+	stillPresent := make(map[assignmentNoticeKey]bool,
+		len(assignments.Unread)+len(assignments.Opened)+len(assignments.UnresolvedSkeptic))
 	for generation := range assignments.Generations {
+		stillPresent[noticeKey(generation)] = true
+	}
+	for _, generation := range assignments.UnresolvedSkeptic {
 		stillPresent[noticeKey(generation)] = true
 	}
 	build := assignments.BuildIdentity
@@ -783,6 +790,9 @@ func (o *teamObservation) workerAssignment(role teamRole) string {
 	case !o.assignmentsKnown:
 		return "unknown"
 	case !o.assignments.HasWorkForWorker(role.Role, role.Handle):
+		if role.Role == "skeptic" && len(o.assignments.UnresolvedSkeptic) > 0 {
+			return "unknown"
+		}
 		return "no_work"
 	}
 	for _, owed := range o.assignments.Unread {

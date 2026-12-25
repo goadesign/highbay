@@ -107,7 +107,7 @@ paths:
             tags:
                 - highbay
             summary: get_skeptic_assignment highbay
-            description: 'Return the Skeptic''s current work outcome and the calls valid from it, derived by Highbay from the caller''s authenticated Skeptic session; it takes no payload. The call returns at once when a review, defect recheck, or waived early-agreement review is owed, and otherwise waits up to about 30 seconds for work to appear before returning the current outcome. The outcome is derived from the saved proposals and submitted reviews alone: reading it marks nothing read, and every owed outcome carries the change, the exact revision to inspect, and how the original request is reached.'
+            description: Return the authenticated Skeptic's next review and the calls valid from it. The read returns when work is owed or waits up to about 30 seconds for work to appear. A waived review of a replaced Agreement is offered while the exact Agreement is in the open build's newest accepted target. A landing Highbay sees in Git closes the build for this decision. Reading it marks nothing read. Every owed outcome carries the change, exact revision, and how to reach the original request.
             operationId: highbay#get_skeptic_assignment
             responses:
                 "200":
@@ -151,6 +151,19 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: forbidden
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not establish the current Skeptic assignment. The caller can retry the read.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
                                 temporary: false
                                 timeout: false
     /assignments/test-writer:
@@ -10683,7 +10696,7 @@ paths:
             tags:
                 - highbay
             summary: submit_design_review highbay
-            description: 'Save the Skeptic''s findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A report on a proposal whose review was waived is recorded against the agreement that adopted it. The result returns the Skeptic''s next work outcome, the same envelope get_skeptic_assignment returns, derived from the saved state after this submission: the next owed review or recheck, or no_work when none remains.'
+            description: Save the Skeptic's findings and assigned defect rechecks for the exact revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A waived review is saved against the Agreement that adopted it. Highbay checks the next work before accepting a new report and returns that work in the same envelope as get_skeptic_assignment. An exact replay returns the current work or confirms prior acceptance if Highbay cannot read the next assignment.
             operationId: highbay#submit_design_review
             parameters:
                 - name: change_id
@@ -10815,6 +10828,19 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not determine the next assignment. The message distinguishes a report that was not saved from an exact replay of an accepted report.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
                                 temporary: false
                                 timeout: false
     /changes/{change_id}/design-review/{finding_id}/response:

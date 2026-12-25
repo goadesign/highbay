@@ -171,15 +171,29 @@ func targetLatestDamage(runs []Run, damaged []DamagedRun, targetID string) *Dama
 // read); older or unattributable damage is not reported here. Only the
 // returned runs have their lock, result.json, or report inspected.
 func LatestByChange(root, owner string) (map[string]Run, []DamagedRun, error) {
+	latest, _, damaged, err := LatestByChangeWithRequests(root, owner, nil)
+	return latest, damaged, err
+}
+
+// LatestByChangeWithRequests also retains the validated requests for the
+// owner's named run IDs from the same directory read. It does not inspect
+// those requests' results beyond what LatestByChange already reads.
+func LatestByChangeWithRequests(
+	root, owner string, runIDs map[string]struct{},
+) (map[string]Run, map[string]Request, []DamagedRun, error) {
 	if strings.TrimSpace(owner) == "" {
-		return nil, nil, errors.New("run owner is required")
+		return nil, nil, nil, errors.New("run owner is required")
 	}
 	reqs, damaged, err := publishedRequests(root, func(req Request) bool { return req.Owner == owner })
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	newest := make(map[string]Request)
+	requests := make(map[string]Request, len(runIDs))
 	for _, req := range reqs {
+		if _, wanted := runIDs[req.RunID]; wanted {
+			requests[req.RunID] = req
+		}
 		if current, ok := newest[req.ChangeID]; !ok || newestFirst(req, current) < 0 {
 			newest[req.ChangeID] = req
 		}
@@ -208,7 +222,7 @@ func LatestByChange(root, owner string) (map[string]Run, []DamagedRun, error) {
 		}
 		latest[changeID] = Run{Request: req, State: state}
 	}
-	return latest, holding, nil
+	return latest, requests, holding, nil
 }
 
 // matchingRuns reads state only for the requests admitted by match. A

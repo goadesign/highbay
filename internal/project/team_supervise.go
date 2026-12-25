@@ -26,8 +26,10 @@ type (
 	pendingNoticeBatch struct {
 		worker teamRole
 		text   string
-		repeat bool
+		kind   assignmentPost
 		work   []controlplane.AssignmentGeneration
+		// skepticReadBefore excludes observations that preceded a served read or failure.
+		skepticReadBefore uint64
 	}
 )
 
@@ -317,28 +319,36 @@ func (s *Server) followAssignments(ctx context.Context, read controlplane.Assign
 func (s *Server) refreshAssignments(
 	ctx context.Context, read controlplane.AssignmentReader,
 ) (controlplane.TeamAssignments, bool) {
+	skepticReadBefore := s.team.observed.skepticQueueRevision()
 	assignments, err := read(ctx)
 	if err != nil {
 		s.team.observed.assignmentsRead(controlplane.TeamAssignments{}, false)
 		return controlplane.TeamAssignments{}, false
 	}
 	s.team.observed.assignmentsRead(assignments, true)
+	if len(assignments.UnresolvedSkeptic) > 0 {
+		skepticReadBefore = s.team.observed.observeUnresolvedSkepticQueue(skepticReadBefore)
+	}
 	if build := assignments.BuildIdentity; build != nil && (assignments.Merged || assignments.Dropped) {
 		if err := s.StopWorkers(ctx, *build); err != nil && ctx.Err() == nil {
 			teamOutage(ctx, "highbay.team.stop_workers_failed", "hc", err)
 		}
 	}
-	s.notifyAssignments(ctx, assignments)
+	s.notifyAssignments(ctx, assignments, skepticReadBefore)
 	return assignments, true
 }
 
 // notifyAssignments delivers first notices and at most one reminder per exact
-// generation. A batch shares one Chorus message for the same role and text.
-func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane.TeamAssignments) {
+// generation. A Skeptic told to wait gets a fresh wake when the work can resume.
+// A batch shares one Chorus message for the same role and text.
+func (s *Server) notifyAssignments(
+	ctx context.Context, assignments controlplane.TeamAssignments, skepticReadBefore uint64,
+) {
 	record, roles := s.currentTeam()
 	channel := "#" + record.Team
 	guide := s.guide(record, roles)
 	s.team.observed.retainAssignmentRecipients(guide.Handle, roles)
+	skepticQueueRecovered := s.team.observed.skepticQueueRecovered(skepticReadBefore)
 	var batches []pendingNoticeBatch
 	for work := range assignments.Generations {
 		var worker teamRole
@@ -360,7 +370,7 @@ func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane
 					teamOutage(ctx, "highbay.team.design_update_notice", "team", err)
 				}
 			} else {
-				s.team.observed.assignmentPosted(work, false, started, seq)
+				s.team.observed.assignmentPosted(work, initialAssignmentPost, started, seq, skepticReadBefore)
 			}
 			continue
 		}
@@ -370,12 +380,23 @@ func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane
 		}
 		now := s.now()
 		delivery := s.team.observed.observeAssignment(work, now)
-		repeat := delivery.announced || !work.Unread()
+		kind := initialAssignmentPost
 		text := assignmentNotice(work)
-		if repeat {
+		switch {
+		case work.Role == "skeptic" && (skepticQueueRecovered ||
+			(delivery.wakeAgain && len(assignments.UnresolvedSkeptic) == 0)):
+			kind = skepticQueueAvailablePost
+			text = "Highbay: design review work is available. Call get_skeptic_assignment and follow its next_actions."
+		case work.Role == "skeptic" && len(assignments.UnresolvedSkeptic) > 0:
+			if delivery.announced {
+				continue
+			}
+			text = "Highbay: a design review is waiting. Highbay will notify you when it can read the assignment."
+		case delivery.announced || !work.Unread():
 			if !recipient.canRemind(now, delivery, work) {
 				continue
 			}
+			kind = reminderAssignmentPost
 			text = assignmentReminder(work)
 		}
 		if text == "" {
@@ -391,16 +412,17 @@ func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane
 		}
 		if !merged {
 			batches = append(batches, pendingNoticeBatch{
-				worker: worker,
-				text:   text,
-				repeat: repeat,
-				work:   []controlplane.AssignmentGeneration{work},
+				worker:            worker,
+				text:              text,
+				kind:              kind,
+				work:              []controlplane.AssignmentGeneration{work},
+				skepticReadBefore: skepticReadBefore,
 			})
 		}
 	}
 	for _, batch := range batches {
 		postCtx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.team.assignment_notice")
-		span.SetAttributes(attribute.String("team.role", batch.worker.Role), attribute.Bool("team.reminder", batch.repeat))
+		span.SetAttributes(attribute.String("team.role", batch.worker.Role), attribute.Bool("team.reminder", batch.kind == reminderAssignmentPost))
 		chorus, err := s.assignmentNoticeChorus(postCtx)
 		var now time.Time
 		var seq int
@@ -424,7 +446,10 @@ func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane
 		}
 		span.End()
 		for _, work := range batch.work {
-			s.team.observed.assignmentPosted(work, batch.repeat, now, seq)
+			s.team.observed.assignmentPosted(work, batch.kind, now, seq, batch.skepticReadBefore)
+		}
+		if batch.kind == skepticQueueAvailablePost {
+			s.team.observed.acknowledgeSkepticQueue(batch.skepticReadBefore)
 		}
 	}
 }

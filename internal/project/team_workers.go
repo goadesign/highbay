@@ -552,6 +552,9 @@ func (s *Server) startableRole(
 	if role == "skeptic" && assignments.SkepticHasWork {
 		return s.skeptic(record, roles), nil
 	}
+	if role == "skeptic" && len(assignments.UnresolvedSkeptic) > 0 {
+		return teamRole{}, userTeamError(stateUnavailable(ctx, "assignments", errAssignmentsUnavailable))
+	}
 	if assignments.BuildIdentity != nil && !assignments.Merged && !assignments.Dropped {
 		for _, current := range roles {
 			if current.Role != role || !assignments.HasWorkForWorker(role, current.Handle) {

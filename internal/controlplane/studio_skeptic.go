@@ -738,7 +738,21 @@ func (c *ControlPlane) recoverSkepticPasses() (bool, error) {
 		}
 		records[i] = record
 	}
-	return len(deriveSkepticOwed(records)) > 0, errors.Join(failures...)
+	queue, err := deriveSkepticOwed(records, c.loadSkepticOpenBuild)
+	if slices.ContainsFunc(queue.work, func(work skepticOwedWork) bool { return !work.requiresOpenBuild }) {
+		return true, errors.Join(append(failures, err)...)
+	}
+	if err != nil {
+		return false, errors.Join(append(failures, err)...)
+	}
+	var observed skepticBuildObservation
+	if queue.build != nil {
+		observed, err = c.observeSkepticBuild(c.serverCtx, c.team.Owner, queue.build)
+		if err != nil {
+			return false, errors.Join(append(failures, err)...)
+		}
+	}
+	return queue.snapshot(observed).owed != nil, errors.Join(failures...)
 }
 
 // resumeSkepticReview gives an existing owed review a listener after reopening

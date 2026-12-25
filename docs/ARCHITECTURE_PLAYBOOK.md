@@ -522,6 +522,22 @@ closed build holds the actual run and landing so the browser can reopen them.
 The repository records what the run tested, even when the destination branch
 has received other commits. [Verification and approval](REFERENCE.md#verification-and-approval).
 
+When Git already holds a passing result, the control plane identifies the
+target and run that landed. It uses that same result to decide whether the
+target's agreements changed a service and saves the decision in the project's
+build history when the landing is recorded. Workspace and **Run checks again**
+use the exact decision, including when a later target had different work.
+
+An older build whose last target landed can use its saved worker mode.
+For an earlier target, the control plane reads the exact verification
+request, the generated base ref Git retained for that target, and the
+issued report. It offers fresh checks when the report identifies the
+generated base as the tested candidate. Workspace reads the needed refs
+together and uses reports it already read for the same runs. The action
+reads the evidence for the requested landing. Both check that the exact
+agreed revisions and their saved workflows are readable before the action
+can start a build. [Build controls](REFERENCE.md#build-controls).
+
 ### The stdio connection and global setup
 
 `cmd/highbay/setup.go` owns registration of the installed `highbay stdio`
@@ -721,8 +737,15 @@ review. If the person later agrees to a different proposal, the card moves the
 earlier waiver and its receipt into review history. That record points to the
 saved authored design and evaluation and retains the baseline and choices
 inspected by that review. The previous Agreement remains readable after an
-update. A waiting legacy proposal with no proof of current coverage gets a new
-review when the project reopens.
+update. Its unfinished review stays in the assignment queue while the exact
+Agreement belongs to the newest accepted target of the open build. This
+includes an accepted target whose setup has stopped. The same Git observation
+that closes build work also closes its superseded reviews before the person
+records the landing. A Skeptic who already took the review can still submit
+it by ID. Highbay derives the next assignment before publishing a new report,
+so a failed read leaves its receipt and findings unsaved. A waiting legacy
+proposal with no proof of current coverage gets a new review when the project
+reopens.
 
 After the review completes, the control plane reports current, undismissed
 review notes that need decisions and lack a linked Decision as work for the

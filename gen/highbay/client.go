@@ -2621,6 +2621,7 @@ func (c *Client) ExportAgreedDesignView(ctx context.Context, p *ExportAgreedDesi
 // GetSkepticAssignment calls the "get_skeptic_assignment" endpoint of the
 // "highbay" service.
 // GetSkepticAssignment may return the following errors:
+//   - "unavailable" (type *goa.ServiceError): Highbay could not establish the current Skeptic assignment. The caller can retry the read.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) GetSkepticAssignment(ctx context.Context) (res *SkepticAssignmentOutcome, err error) {
@@ -2638,6 +2639,7 @@ func (c *Client) GetSkepticAssignment(ctx context.Context) (res *SkepticAssignme
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
 //   - "conflict" (type *goa.ServiceError): The recheck names an earlier proposal or no review is outstanding for this submission.
 //   - "unprocessable" (type *goa.ServiceError): A finding target or recheck does not match the reviewed proposal or assignment.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not determine the next assignment. The message distinguishes a report that was not saved from an exact replay of an accepted report.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) SubmitDesignReview(ctx context.Context, p *SubmitDesignReviewPayload) (res *SkepticAssignmentOutcome, err error) {

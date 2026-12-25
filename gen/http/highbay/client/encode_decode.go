@@ -20957,6 +20957,7 @@ func (c *Client) BuildGetSkepticAssignmentRequest(ctx context.Context, v any) (*
 // by the highbay get_skeptic_assignment endpoint. restoreBody controls whether
 // the response body should be restored after having been read.
 // DecodeGetSkepticAssignmentResponse may return the following errors:
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
 func DecodeGetSkepticAssignmentResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
@@ -20995,6 +20996,20 @@ func DecodeGetSkepticAssignmentResponse(decoder func(*http.Response) goahttp.Dec
 			}
 			res := NewGetSkepticAssignmentSkepticAssignmentOutcomeOK(&body)
 			return res, nil
+		case http.StatusServiceUnavailable:
+			var (
+				body GetSkepticAssignmentUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_skeptic_assignment", err)
+			}
+			err = ValidateGetSkepticAssignmentUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_skeptic_assignment", err)
+			}
+			return nil, NewGetSkepticAssignmentUnavailable(&body)
 		case http.StatusForbidden:
 			var (
 				body GetSkepticAssignmentForbiddenResponseBody
@@ -21074,6 +21089,7 @@ func EncodeSubmitDesignReviewRequest(encoder func(*http.Request) goahttp.Encoder
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
 func DecodeSubmitDesignReviewResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
@@ -21154,6 +21170,20 @@ func DecodeSubmitDesignReviewResponse(decoder func(*http.Response) goahttp.Decod
 				return nil, goahttp.ErrValidationError("highbay", "submit_design_review", err)
 			}
 			return nil, NewSubmitDesignReviewUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body SubmitDesignReviewUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "submit_design_review", err)
+			}
+			err = ValidateSubmitDesignReviewUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "submit_design_review", err)
+			}
+			return nil, NewSubmitDesignReviewUnavailable(&body)
 		case http.StatusForbidden:
 			var (
 				body SubmitDesignReviewForbiddenResponseBody

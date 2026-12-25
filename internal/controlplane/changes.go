@@ -210,10 +210,9 @@ func damagedRunIDs(damaged []verifyrun.DamagedRun) []string {
 	return ids
 }
 
-// readProjectChanges reads the owner's cards and canonical get_build renderings in one
-// read lock, deriving each newest run's input match from the same build rendering
-// and keeping only build digests for the version. It reads the newest verification
-// runs in one pass before taking the lock, since separate processes write them.
+// readProjectChanges snapshots the owner's cards and build together, then
+// reads verification outside the card lock. One pass keeps the newest run for
+// each change and exact requests needed to classify saved merges.
 // The version also covers approval availability, the owner's team and Story
 // evaluation, the live target, and the served workspace script.
 // A card or pending brief that cannot be read stays in the version and outside the readable
@@ -228,29 +227,6 @@ func (c *ControlPlane) readProjectChanges(
 	// between this read's look at its phase and its reads of the workspace.
 	c.initGate.RLock()
 	defer c.initGate.RUnlock()
-	var latest map[string]verifyrun.Run
-	var damagedChanges map[string]bool
-	var verificationHistoryUnreadable bool
-	if runsDir := c.runsDir; runsDir != "" {
-		var err error
-		var damaged []verifyrun.DamagedRun
-		latest, damaged, err = verifyrun.LatestByChange(runsDir, owner)
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, "read verification runs")
-			verificationHistoryUnreadable = true
-		}
-		if len(damaged) > 0 {
-			span.RecordError(damaged[0].Err)
-			span.SetStatus(codes.Error, "read verification runs")
-			damagedChanges = make(map[string]bool, len(damaged))
-			for _, d := range damaged {
-				if d.ChangeID != "" {
-					damagedChanges[d.ChangeID] = true
-				}
-			}
-		}
-	}
 	c.mu.RLock()
 	records, unreadable, err := c.cards.scan()
 	if err != nil {
@@ -336,6 +312,36 @@ func (c *ControlPlane) readProjectChanges(
 		span.SetStatus(codes.Error, "read made-from records")
 		return nil, errors.New("list changes: saved made-from records could not be read")
 	}
+	var latest map[string]verifyrun.Run
+	var mergeRequests map[string]verifyrun.Request
+	var damagedChanges map[string]bool
+	var verificationHistoryUnreadable bool
+	canRunChecksAgain := owner == c.team.Owner && !c.storedEvaluator()
+	if runsDir := c.runsDir; runsDir != "" {
+		var runIDs map[string]struct{}
+		if canRunChecksAgain {
+			runIDs = projectBuild.checksAgainRequestIDs()
+		}
+		var damaged []verifyrun.DamagedRun
+		latest, mergeRequests, damaged, err = verifyrun.LatestByChangeWithRequests(runsDir, owner, runIDs)
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "read verification runs")
+			verificationHistoryUnreadable = true
+		}
+		if len(damaged) > 0 {
+			span.RecordError(damaged[0].Err)
+			span.SetStatus(codes.Error, "read verification runs")
+			damagedChanges = make(map[string]bool, len(damaged))
+			for _, d := range damaged {
+				// Reuse this view's failed exact result reads when offering fresh checks.
+				delete(mergeRequests, d.RunID)
+				if d.ChangeID != "" {
+					damagedChanges[d.ChangeID] = true
+				}
+			}
+		}
+	}
 	slices.SortFunc(records, func(a, b storedChangeCard) int {
 		return submissions.compare(a.card.ChangeID, b.card.ChangeID)
 	})
@@ -344,10 +350,11 @@ func (c *ControlPlane) readProjectChanges(
 	var held *genhighbay.StartedBuild
 	var heldRecord storedChangeCard
 	var heldRuns []verifyrun.Run
+	var heldMerge *buildMerge
 	var openBuild *genhighbay.OpenBuildSummary
 	items := make([]*genhighbay.ChangeSummary, 0, len(records))
 	for _, record := range records {
-		build, runs, err := c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance))
+		build, evidence, err := c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance))
 		if err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, "read builds")
@@ -370,7 +377,7 @@ func (c *ControlPlane) readProjectChanges(
 		studioVersions = append(studioVersions, studioVer)
 		if started, ok := build.Build.AsStarted(); ok && activeFound && saved.ChangeID == record.card.ChangeID {
 			held = started
-			heldRecord, heldRuns = record, runs
+			heldRecord, heldRuns, heldMerge = record, evidence.runs, evidence.merge
 			if kind := started.Taking.Kind(); kind != genhighbay.BuildDispositionKindMerged && kind != genhighbay.BuildDispositionKindDropped {
 				openBuild = &genhighbay.OpenBuildSummary{
 					ChangeID: saved.ChangeID, RequestRevision: saved.RequestRevision,
@@ -583,7 +590,7 @@ func (c *ControlPlane) readProjectChanges(
 	// A merge Git already shows closes the held build here as recording it
 	// will: Merged, placement and Run checks again count only its target.
 	// The Change Card's last merge stays the one Highbay recorded.
-	placed := projectBuild.withObservedMerge(observedBuildMerge(held))
+	placed := projectBuild.withObservedMerge(heldMerge)
 	recorded := projectBuild.mergedAgreements()
 	landings := placed.mergedAgreements()
 	for i, record := range records {
@@ -600,11 +607,18 @@ func (c *ControlPlane) readProjectChanges(
 		)
 	})
 	if c.team.Owner == owner {
-		agreements, err = c.projectAgreements(ctx, records, placed, provenance)
+		var targets []*buildTarget
+		if canRunChecksAgain && !isOpenTarget(held) {
+			targets = c.checkableMerges(ctx, owner, records, placed, mergeRequests, latest)
+		}
+		agreements, err = c.projectAgreements(ctx, records, placed, provenance, targets...)
 		if err != nil {
 			return nil, err
 		}
-		checkable = checkableMerges(placed, held)
+		checkable = make([]*genhighbay.BuildTarget, 0, len(targets))
+		for _, target := range targets {
+			checkable = append(checkable, buildTargetResult(target))
+		}
 		if currentMigration.binding != nil && (currentMigration.feature == nil || briefNeedsMigration(*currentMigration.feature)) {
 			migration, err = c.readRepositoryMigrationProgress(ctx, currentMigration.changeID)
 			if err != nil && !expectedRequestRefusal(err) {

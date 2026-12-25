@@ -15320,6 +15320,25 @@ type ExportAgreedDesignViewForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// GetSkepticAssignmentUnavailableResponseBody is the type of the "highbay"
+// service "get_skeptic_assignment" endpoint HTTP response body for the
+// "unavailable" error.
+type GetSkepticAssignmentUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // GetSkepticAssignmentForbiddenResponseBody is the type of the "highbay"
 // service "get_skeptic_assignment" endpoint HTTP response body for the
 // "forbidden" error.
@@ -15379,6 +15398,25 @@ type SubmitDesignReviewConflictResponseBody struct {
 // service "submit_design_review" endpoint HTTP response body for the
 // "unprocessable" error.
 type SubmitDesignReviewUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// SubmitDesignReviewUnavailableResponseBody is the type of the "highbay"
+// service "submit_design_review" endpoint HTTP response body for the
+// "unavailable" error.
+type SubmitDesignReviewUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -58826,6 +58864,21 @@ func NewExportAgreedDesignViewForbiddenResponseBody(res *goa.ServiceError) *Expo
 	return body
 }
 
+// NewGetSkepticAssignmentUnavailableResponseBody builds the HTTP response body
+// from the result of the "get_skeptic_assignment" endpoint of the "highbay"
+// service.
+func NewGetSkepticAssignmentUnavailableResponseBody(res *goa.ServiceError) *GetSkepticAssignmentUnavailableResponseBody {
+	body := &GetSkepticAssignmentUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewGetSkepticAssignmentForbiddenResponseBody builds the HTTP response body
 // from the result of the "get_skeptic_assignment" endpoint of the "highbay"
 // service.
@@ -58874,6 +58927,21 @@ func NewSubmitDesignReviewConflictResponseBody(res *goa.ServiceError) *SubmitDes
 // service.
 func NewSubmitDesignReviewUnprocessableResponseBody(res *goa.ServiceError) *SubmitDesignReviewUnprocessableResponseBody {
 	body := &SubmitDesignReviewUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewSubmitDesignReviewUnavailableResponseBody builds the HTTP response body
+// from the result of the "submit_design_review" endpoint of the "highbay"
+// service.
+func NewSubmitDesignReviewUnavailableResponseBody(res *goa.ServiceError) *SubmitDesignReviewUnavailableResponseBody {
+	body := &SubmitDesignReviewUnavailableResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,

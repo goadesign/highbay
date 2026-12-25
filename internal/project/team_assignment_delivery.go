@@ -25,7 +25,22 @@ type (
 		firstSeq   int
 		announced  bool
 		reminded   bool
+		// wakeAgain means the Skeptic was served no work after this review was
+		// excluded by landing. Only this exact review can owe the extra wake.
+		wakeAgain bool
+		// skepticReadRevision orders served reads against notice reads and posts.
+		skepticReadRevision uint64
 	}
+
+	// skepticQueueDelivery tracks whether an unavailable queue still needs a
+	// recovery wake. Revision orders that fact against exact reads and posts.
+	skepticQueueDelivery struct {
+		revision uint64
+		pending  bool
+	}
+
+	// assignmentPost determines which delivery fact a successful post records.
+	assignmentPost uint8
 
 	// roleRequests records the real Highbay activity of one authenticated handle.
 	roleRequests struct {
@@ -38,6 +53,12 @@ type (
 		requests roleRequests
 		readSeq  int
 	}
+)
+
+const (
+	initialAssignmentPost assignmentPost = iota
+	reminderAssignmentPost
+	skepticQueueAvailablePost
 )
 
 // BeginOperation holds a reminder while a role uses a Highbay operation.
@@ -149,6 +170,121 @@ func (o *teamObservation) observeAssignment(
 	return delivery
 }
 
+// SkepticQueueReadBlocked starts a new recovery when the Skeptic could not
+// read its queue, even between two observations by the team supervisor.
+func (s *Server) SkepticQueueReadBlocked() {
+	observation := &s.team.observed
+	observation.mu.Lock()
+	defer observation.mu.Unlock()
+	observation.skepticQueue.revision++
+	observation.skepticQueue.pending = true
+}
+
+// BeginSkepticQueueRead captures the delivery facts the Skeptic's next work
+// read can supersede. The caller records the outcome it serves.
+func (s *Server) BeginSkepticQueueRead() controlplane.SkepticQueueRead {
+	observation := &s.team.observed
+	revision := observation.skepticQueueRevision()
+	return controlplane.SkepticQueueRead{
+		Assignment: func(work controlplane.AssignmentGeneration) {
+			observation.serveSkepticWork(revision, work)
+		},
+		NoWork: func(ended []controlplane.AssignmentGeneration) bool {
+			return observation.serveSkepticNoWork(revision, ended)
+		},
+	}
+}
+
+// serveSkepticWork satisfies a wake for the exact review returned to the
+// worker and any queue failure observed before the read.
+func (o *teamObservation) serveSkepticWork(revision uint64, work controlplane.AssignmentGeneration) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	key := noticeKey(work)
+	delivery, found := o.notices[key]
+	currentReview := found && delivery.skepticReadRevision <= revision
+	currentQueue := o.skepticQueue.revision == revision
+	if !currentReview && !currentQueue {
+		return
+	}
+	o.skepticQueue.revision++
+	if currentQueue {
+		o.skepticQueue.pending = false
+	}
+	if currentReview {
+		delivery.wakeAgain = false
+		delivery.skepticReadRevision = o.skepticQueue.revision
+		o.notices[key] = delivery
+	}
+}
+
+// serveSkepticNoWork marks previously observed notices for the exact reviews
+// excluded by landing. An observation after this read must see a marked
+// review owed again before the team sends the wake.
+func (o *teamObservation) serveSkepticNoWork(
+	revision uint64, ended []controlplane.AssignmentGeneration,
+) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	next := o.skepticQueue.revision + 1
+	changed := false
+	for _, work := range ended {
+		key := noticeKey(work)
+		delivery, found := o.notices[key]
+		if !found || delivery.skepticReadRevision > revision {
+			continue
+		}
+		delivery.wakeAgain = true
+		delivery.skepticReadRevision = next
+		o.notices[key] = delivery
+		changed = true
+	}
+	if changed {
+		o.skepticQueue.revision = next
+	}
+	return changed
+}
+
+// skepticQueueRevision identifies the delivery state before a read.
+func (o *teamObservation) skepticQueueRevision() uint64 {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	return o.skepticQueue.revision
+}
+
+// observeUnresolvedSkepticQueue makes an observed partial queue eligible for
+// a recovery wake even when the Skeptic has not attempted to read the work.
+func (o *teamObservation) observeUnresolvedSkepticQueue(revision uint64) uint64 {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.skepticQueue.revision == revision && !o.skepticQueue.pending {
+		o.skepticQueue.revision++
+		o.skepticQueue.pending = true
+		return o.skepticQueue.revision
+	}
+	return revision
+}
+
+// acknowledgeSkepticQueue records a posted recovery wake. A failure during
+// the post needs a fresh observation.
+func (o *teamObservation) acknowledgeSkepticQueue(revision uint64) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.skepticQueue.revision == revision && o.skepticQueue.pending {
+		o.skepticQueue.revision++
+		o.skepticQueue.pending = false
+	}
+}
+
+// skepticQueueRecovered reports whether a delivered review needs a wake
+// because the owning work read can determine the queue again.
+func (o *teamObservation) skepticQueueRecovered(readBefore uint64) bool {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	return o.skepticQueue.revision == readBefore && o.skepticQueue.pending &&
+		o.assignmentsKnown && len(o.assignments.UnresolvedSkeptic) == 0
+}
+
 // currentNoticeWork checks channel membership, the read position, request
 // activity and reminder eligibility under the same lock. The work slice
 // belongs to this batch.
@@ -161,13 +297,32 @@ func (o *teamObservation) currentNoticeWork(
 	if !joined {
 		return nil
 	}
-	if !batch.repeat {
-		return batch.work
+	if batch.worker.Role == "skeptic" && batch.skepticReadBefore != o.skepticQueue.revision &&
+		(batch.kind == skepticQueueAvailablePost || o.skepticQueue.pending || len(o.assignments.UnresolvedSkeptic) > 0) {
+		return nil
+	}
+	if batch.kind == skepticQueueAvailablePost {
+		if len(o.assignments.UnresolvedSkeptic) > 0 || recipient.requests.active != 0 {
+			return nil
+		}
 	}
 	eligible := batch.work[:0]
 	for _, generation := range batch.work {
-		if recipient.canRemind(now, o.notices[noticeKey(generation)], generation) {
+		delivery := o.notices[noticeKey(generation)]
+		if batch.worker.Role == "skeptic" && delivery.skepticReadRevision > batch.skepticReadBefore {
+			continue
+		}
+		switch batch.kind {
+		case initialAssignmentPost:
 			eligible = append(eligible, generation)
+		case reminderAssignmentPost:
+			if recipient.canRemind(now, delivery, generation) {
+				eligible = append(eligible, generation)
+			}
+		case skepticQueueAvailablePost:
+			if o.skepticQueue.pending || delivery.wakeAgain {
+				eligible = append(eligible, generation)
+			}
 		}
 	}
 	return eligible
@@ -183,7 +338,8 @@ func (o *teamObservation) notifiedOf(work controlplane.AssignmentGeneration) boo
 // assignmentPosted records a successful Chorus post or the Architect's
 // first instruction delivered by its managed terminal.
 func (o *teamObservation) assignmentPosted(
-	work controlplane.AssignmentGeneration, repeat bool, now time.Time, seq int,
+	work controlplane.AssignmentGeneration, kind assignmentPost, now time.Time, seq int,
+	skepticReadBefore uint64,
 ) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -191,15 +347,24 @@ func (o *teamObservation) assignmentPosted(
 		o.notices = make(map[assignmentNoticeKey]assignmentDelivery)
 	}
 	key := noticeKey(work)
-	if repeat {
-		delivery := o.notices[key]
+	delivery := o.notices[key]
+	if work.Role == "skeptic" && delivery.wakeAgain && delivery.skepticReadRevision > skepticReadBefore {
+		return
+	}
+	if kind == reminderAssignmentPost {
 		delivery.reminded = true
 		o.notices[key] = delivery
 		return
 	}
-	o.notices[key] = assignmentDelivery{
-		observedAt: now, firstSeq: seq, announced: true,
+	if kind == skepticQueueAvailablePost {
+		delivery.wakeAgain = false
+		if delivery.announced {
+			o.notices[key] = delivery
+			return
+		}
 	}
+	delivery.observedAt, delivery.firstSeq, delivery.announced = now, seq, true
+	o.notices[key] = delivery
 }
 
 // beginRoleRequest records the recipient before its authorized handler starts.

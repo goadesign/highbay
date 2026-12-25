@@ -3,6 +3,8 @@ package controlplane
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -28,6 +30,21 @@ func savedSkepticFindings(
 	snap, err := cp.GetStudioSnapshot(caller, payload)
 	require.NoError(t, err)
 	return snap.SkepticFindings
+}
+
+// holdCurrentSkepticDetail makes the next assignment's detail unreadable
+// without changing the card's authoritative report receipt.
+func holdCurrentSkepticDetail(t *testing.T, cp *ControlPlane, record storedChangeCard) func() {
+	t.Helper()
+	ref := record.latest().evaluation.ref
+	require.NotNil(t, ref)
+	path := filepath.Join(cp.cards.dir, cardEvidenceDirectory, ref.Detail.Digest+".json")
+	held := path + ".held"
+	require.NoError(t, os.Rename(path, held))
+	return func() {
+		t.Helper()
+		require.NoError(t, os.Rename(held, path))
+	}
 }
 
 // TestSkepticDefectRecheckBindsCurrentProposal proves the design owner keeps
@@ -273,6 +290,7 @@ func TestSkepticReopensReviewWhenProposalContentReturns(t *testing.T) {
 	}
 	unsafe := baseStudioSystemEval()
 	unsafe.Decisions = nil
+	unsafe.ModelJSON = `{"name":"Incident Platform","version":"2"}`
 	step := unsafe.Flows[0].Steps[0]
 	step.RequiresConfirmation = !step.RequiresConfirmation
 	changedOp := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("b", 32), "changed", unsafe)
@@ -287,6 +305,41 @@ func TestSkepticReopensReviewWhenProposalContentReturns(t *testing.T) {
 		}},
 		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}
+	// The earlier report has a receipt even if the distinct current design
+	// cannot supply the next assignment. The current review still needs it.
+	before := loadMetadataRecord(t, cp, original.ChangeID)
+	archived := before.designHistory[original.RequestRevision].Revision
+	require.NotNil(t, archived)
+	require.NotEmpty(t, archived.SkepticPass.ReportDigest)
+	require.NotNil(t, archived.Evaluation)
+	current := before.latest()
+	require.NotNil(t, current.evaluation.ref)
+	require.NotEqual(t, archived.Evaluation.Detail, current.evaluation.ref.Detail)
+	cardPath := cp.cards.path(original.ChangeID)
+	raw, err := os.ReadFile(cardPath)
+	require.NoError(t, err)
+	restoreDetail := holdCurrentSkepticDetail(t, cp, before)
+	_, err = cp.SubmitDesignReview(skeptic, originalReview)
+	assertRefusalSays(t, err, "unavailable", "This exact design review was already accepted.")
+	different := *originalReview
+	different.Findings = []*genhighbay.ReportedSkepticFinding{}
+	_, err = cp.SubmitDesignReview(skeptic, &different)
+	assertRefused(t, err, "conflict")
+	_, err = cp.SubmitDesignReview(asCaller("other-owner@example.com", CallerSkeptic), originalReview)
+	assertRefused(t, err, "forbidden")
+	_, err = submitDesignReviewFixture(t, cp, skeptic, defectReport)
+	assert.Error(t, err, "a new review still needs the current design evidence")
+	after, err := os.ReadFile(cardPath)
+	require.NoError(t, err)
+	assert.Equal(t, raw, after)
+	restoreDetail()
+	retry, err := cp.SubmitDesignReview(skeptic, originalReview)
+	require.NoError(t, err)
+	owed, ok := retry.Work.AsReviewOwed()
+	require.True(t, ok)
+	assert.Equal(t, changed.RequestRevision, owed.ReviewedRevision)
+	assert.Equal(t, before.savedAt, loadMetadataRecord(t, cp, original.ChangeID).savedAt)
+
 	_, err = submitDesignReviewFixture(t, cp, skeptic, defectReport)
 	require.NoError(t, err)
 	filedFindings := savedSkepticFindings(t, cp, skeptic, original.ChangeID, "")
