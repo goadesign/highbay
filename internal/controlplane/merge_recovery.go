@@ -143,17 +143,16 @@ func recoverMergeAttempt(
 func (c *ControlPlane) recordMergeLanding(
 	state projectBuilds, reviewID genhighbay.MergeReviewID, run verifyrun.Run, landing *genhighbay.MergedBranch,
 ) (*genhighbay.MergedBranch, BuildIdentity, error) {
-	proof := buildMerge{
-		TargetID: run.Request.StoryContext.TargetID, RunID: run.Request.RunID, ReviewID: reviewID,
-		Landing: &genhighbay.BranchCommit{Branch: landing.Branch, HeadCommit: landing.HeadCommit},
-	}
+	proof := state.Current.mergeForRun(run)
+	proof.ReviewID = reviewID
+	proof.Landing = &genhighbay.BranchCommit{Branch: landing.Branch, HeadCommit: landing.HeadCommit}
 	if landing.DesignDocPath != nil {
 		proof.DesignDocPath = *landing.DesignDocPath
 	}
 	build := BuildIdentity{ChangeID: state.Current.ChangeID, StartedAt: state.Current.StartedAt}
-	state.finishCurrentBuild(&proof)
+	state.finishCurrentBuild(proof)
 	if err := c.cards.saveProjectBuilds(state); err != nil {
 		return nil, BuildIdentity{}, err
 	}
-	return mergedBranchResult(proof, run), build, nil
+	return mergedBranchResult(*proof, run), build, nil
 }

@@ -5202,8 +5202,20 @@ build setup** continues with the copies it finds, and a server restart resumes
 setup only while it is still preparing. A Git command or editor that changes a
 copy between Highbay's last check and its removal can still lose that change.
 
-**Run checks again** starts from the current project commit after an eligible
-Tester-only merge.
+When Highbay sees that a passing target has landed in Git,
+**Run checks again** is available if its agreements changed no service, the
+project uses written tests, and there is no open build. Eligibility follows
+the result that landed, including when a later target in the same build
+added service work. A recorded result stays in Merged if Highbay cannot
+establish eligibility or cannot read one of its exact agreed revisions.
+
+The action starts a new build at the current project commit with the same
+agreements. Highbay reads the agreed design and checks that the commit has
+matching project and `eval` modules, the generated service inventory, and the
+command folders that inventory declares. If an input is missing, Highbay
+refuses the action before saving a build. Restore the named files or check out
+a commit with those files, then select the action again. The Tester generates
+the suite command after the build starts. [Build controls](#build-controls).
 
 **Required tests.** For a build with a Tester, Highbay writes the test
 module's Story table, `eval/design/story_tests.go`, which declares one scenario

@@ -29,6 +29,16 @@ type runIdentity struct {
 	} `json:"story_context"`
 }
 
+// ReadRequest reads the exact saved request without loading the run's result
+// or report. Callers must check ownership and use the request as evidence
+// only on success. A decode error can carry partial identity for diagnostics.
+func ReadRequest(root, runID string) (Request, error) {
+	if !runIDPattern.MatchString(runID) {
+		return Request{}, fmt.Errorf("run ID %q is not 32 lowercase hex characters", runID)
+	}
+	return readRequest(filepath.Join(root, runID))
+}
+
 // readRequest decodes the run's request.json and validates its
 // directory identity, owner, and acceptance time. Once Decode succeeds, req is
 // returned alongside any validation error so callers can still check req.Owner

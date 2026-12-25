@@ -40,10 +40,10 @@ func (c *ControlPlane) AddToBuild(
 }
 
 // checkReadyAgreements compares the request with the same exact ordered
-// prefix the workspace displays, reading a merge of held that Git already
-// shows as recorded. A nil held is an open build. The caller holds the card lock.
+// prefix the workspace displays. A merge Git already shows counts only the
+// agreements of its taken target. The caller holds the card lock.
 func (c *ControlPlane) checkReadyAgreements(
-	ctx context.Context, principal Principal, selected []buildAgreement, held *genhighbay.StartedBuild,
+	ctx context.Context, principal Principal, selected []buildAgreement, merge *buildMerge,
 ) error {
 	for _, reference := range selected {
 		if _, err := c.buildableCard(principal, reference.ChangeID, reference.RequestRevision); err != nil {
@@ -63,7 +63,7 @@ func (c *ControlPlane) checkReadyAgreements(
 		return err
 	}
 	records = slices.DeleteFunc(records, func(record storedChangeCard) bool { return record.owner != principal.ID })
-	planned, err := c.projectAgreements(ctx, records, state.withObservedMerge(observedBuildMerge(held)), provenance)
+	planned, err := c.projectAgreements(ctx, records, state.withObservedMerge(merge), provenance)
 	if err != nil {
 		return err
 	}

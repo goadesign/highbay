@@ -1,4 +1,4 @@
-// This file reads the exact target and revision that landed for each change.
+// This file reads the targets that landed and assigns their revisions to changes.
 package controlplane
 
 import (
@@ -20,12 +20,21 @@ type mergedAgreement struct {
 // mergedAgreements selects each change's most recent recorded landing.
 func (state projectBuilds) mergedAgreements() map[string]mergedAgreement {
 	merges := make(map[string]mergedAgreement)
-	for _, build := range state.Finished {
-		if target := build.mergedTarget(); target != nil {
-			target.recordMergedAgreements(merges, build.Merge, build.Number)
-		}
+	for build, target := range state.landedTargets {
+		target.recordMergedAgreements(merges, build.Merge, build.Number)
 	}
 	return merges
+}
+
+// landedTargets visits each finished build and the exact target its merge
+// recorded, in build order. An earlier target can still be needed after a
+// later landing replaces its agreement in mergedAgreements.
+func (state projectBuilds) landedTargets(yield func(finishedBuild, *buildTarget) bool) {
+	for _, build := range state.Finished {
+		if target := build.mergedTarget(); target != nil && !yield(build, target) {
+			return
+		}
+	}
 }
 
 // withObservedMerge returns the build record as Highbay saves it once it

@@ -4,11 +4,14 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
+	"github.com/goadesign/highbay/internal/verify"
+	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
 // RunChecksAgain starts a checks-only build at the checked-out project commit
@@ -33,8 +36,7 @@ func (c *ControlPlane) RunChecksAgain(
 		return nil, genhighbay.MakeUnavailable(err)
 	}
 	defer release()
-	workspace := c.currentWorkspaceDir()
-	repo, _, err := resolveStarterRepo(work, workspace)
+	workspace, repo, prefix, err := c.boundBuildRepository(work)
 	if err != nil {
 		return nil, genhighbay.MakeUnavailable(err)
 	}
@@ -49,8 +51,9 @@ func (c *ControlPlane) RunChecksAgain(
 		return nil, genhighbay.MakeUnavailable(err)
 	}
 	var taking *genhighbay.StartedBuild
+	var merge *buildMerge
 	if current := state.Current; current != nil {
-		taking, err = c.startedBuildAt(work, principal.ID, heldBuild{
+		taking, merge, err = c.startedBuildAt(work, principal.ID, heldBuild{
 			file: *current, storedEvaluator: c.storedEvaluator(),
 		}, commit)
 		if errors.Is(err, errBuildRunsUnreadable) {
@@ -63,29 +66,53 @@ func (c *ControlPlane) RunChecksAgain(
 	if isOpenTarget(taking) {
 		return nil, genhighbay.MakeConflict(errors.New("Finish the open build before running these checks again."))
 	}
+	if c.storedEvaluator() {
+		return nil, genhighbay.MakeConflict(errors.New(
+			"This project uses a stored evaluator. To use written tests, run highbay verification remove, restart Highbay, and select Run checks again.",
+		))
+	}
 	// A merge Git already shows offers and refuses targets as recording it will.
-	placed := state.withObservedMerge(observedBuildMerge(taking))
-	var original *genhighbay.BuildTarget
-	for _, target := range checkableMerges(placed, taking) {
-		if target.ID == p.TargetID {
-			original = target
-			break
+	placed := state.withObservedMerge(merge)
+	var original *buildTarget
+	for finished, target := range placed.landedTargets {
+		if target.ID != string(p.TargetID) {
+			continue
 		}
+		if err := c.checkLandedTarget(work, principal.ID, repo, finished, target); err != nil {
+			return nil, checksAgainRefusal(work, err)
+		}
+		original = target
+		break
 	}
 	if original == nil {
 		for _, finished := range placed.Finished {
 			for _, target := range finished.Targets {
 				if target.ID == string(p.TargetID) {
-					return nil, checksAgainIneligible()
+					return nil, genhighbay.MakeConflict(errChecksAgainIneligible)
 				}
 			}
 		}
 		if current := placed.Current; current != nil {
 			if target := current.newestAcceptedTarget(); target != nil && target.ID == string(p.TargetID) {
-				return nil, checksAgainIneligible()
+				return nil, genhighbay.MakeConflict(errChecksAgainIneligible)
 			}
 		}
 		return nil, genhighbay.MakeNotFound(errors.New("No eligible merged target has this ID."))
+	}
+	// These inputs belong to the new Tester assignment. Check the historical
+	// design and the exact checkout before saving a build that needs them.
+	if _, err := c.cards.readAuthoredDesign(work, original.DesignCommit); err != nil {
+		return nil, checksAgainRefusal(work, err)
+	}
+	if _, err := writtenCandidateLayoutAt(work, repo, prefix, commit, commit); err != nil {
+		var layout *layoutRefusal
+		if errors.As(err, &layout) {
+			return nil, genhighbay.MakeConflict(fmt.Errorf(
+				"The checked-out commit cannot run written tests (%s). Restore the required files or check out a commit that has them, then select Run checks again.",
+				layout.missing,
+			))
+		}
+		return nil, checksAgainRefusal(work, err)
 	}
 	last := 0
 	if len(state.Finished) > 0 {
@@ -98,7 +125,7 @@ func (c *ControlPlane) RunChecksAgain(
 	if err != nil {
 		return nil, genhighbay.MakeUnavailable(err)
 	}
-	saved, err := c.saveChecksOnlyBuild(work, state, taking, original, repo, branch, commit, number)
+	saved, err := c.saveChecksOnlyBuild(work, state, merge, original, principal.ID, repo, branch, commit, number)
 	if err != nil {
 		return nil, err
 	}
@@ -107,34 +134,112 @@ func (c *ControlPlane) RunChecksAgain(
 	return c.startPreparedBuildWorkers(accepted, team, saved.AttemptID, prepareErr)
 }
 
-// checksAgainIneligible names the required kind of merge when the target is known.
-func checksAgainIneligible() error {
-	return genhighbay.MakeConflict(errors.New("Run checks again requires an earlier merged target whose agreements changed no service."))
+// checksAgainRefusal distinguishes a known ineligible target or agreement
+// from a failure to read the saved evidence.
+func checksAgainRefusal(ctx context.Context, err error) error {
+	if checksAgainConflict(err) {
+		return genhighbay.MakeConflict(err)
+	}
+	recordChecksAgainEvidenceError(ctx, err)
+	return genhighbay.MakeUnavailable(errors.New("Highbay could not read the saved inputs for this merged target."))
 }
 
-// checkableMerges derives the exact targets a caller may check again from
-// state, which callers pass through withObservedMerge so a merge Git already
-// shows offers only its own target.
-func checkableMerges(state projectBuilds, taking *genhighbay.StartedBuild) []*genhighbay.BuildTarget {
-	targets := []*genhighbay.BuildTarget{}
-	if isOpenTarget(taking) {
-		return targets
-	}
-	for _, build := range state.Finished {
-		if target := build.mergedTarget(); target != nil && build.ChecksOnly {
-			if target.Cause != buildTargetCheckAgain {
-				targets = append(targets, buildTargetResult(target))
+// checksAgainRequestIDs identifies the exact requests Workspace needs to
+// decide whether older landed targets can start fresh checks. Targets with
+// a known decision and targets that ran fresh checks need no request read.
+func (state projectBuilds) checksAgainRequestIDs() map[string]struct{} {
+	var runIDs map[string]struct{}
+	for build, target := range state.landedTargets {
+		if build.checksAgainDecision(target) == nil {
+			if runIDs == nil {
+				runIDs = make(map[string]struct{})
 			}
+			runIDs[build.Merge.RunID] = struct{}{}
 		}
 	}
-	return targets
+	return runIDs
+}
+
+// checksAgainDecision uses the landed target and its saved facts to decide
+// whether fresh checks can start. A target created by Run checks again cannot
+// itself be rerun. A nil decision needs the exact earlier verification request.
+func (build finishedBuild) checksAgainDecision(target *buildTarget) *bool {
+	if target.Cause == buildTargetCheckAgain {
+		checksOnly := false
+		return &checksOnly
+	}
+	if build.Merge.ChecksOnly != nil {
+		return build.Merge.ChecksOnly
+	}
+	// The last saved target used the closing build's mode. A later pending
+	// target, if any, would appear after all the published targets.
+	if build.Targets[len(build.Targets)-1].ID == target.ID {
+		checksOnly := build.ChecksOnly
+		return &checksOnly
+	}
+	return nil
+}
+
+// mergeForRun retains the result Git took after the caller has proved that the
+// run belongs to the build and passed. Record the checks decision while the
+// published target's generated base is still available.
+func (build buildFile) mergeForRun(run verifyrun.Run) *buildMerge {
+	req := run.Request
+	checksOnly := false
+	merge := &buildMerge{TargetID: req.StoryContext.TargetID, RunID: req.RunID, ChecksOnly: &checksOnly}
+	for _, target := range build.Targets {
+		if target.ID != merge.TargetID {
+			continue
+		}
+		if !checksAgainReportMatches(req, run.State) {
+			break
+		}
+		if req.Plan.Tests == verify.TestsWritten && target.BaseCommit == req.Plan.BaseCommit {
+			mode := verifiedChecksOnly(&target.buildTarget, req)
+			checksOnly = mode != nil && *mode
+		} else if req.Plan.Tests == verify.TestsEvaluator && len(build.Targets) == 1 {
+			// With one published target the saved mode belongs to this run.
+			checksOnly = build.TestWriterOnly
+		}
+		break
+	}
+	return merge
+}
+
+// verifiedChecksOnly identifies what the accepted written-test run checked.
+// With no service changes the published candidate is the generated base.
+// Every service assembly writes a new child commit, even for an unchanged
+// tree. The accepted plan records the exact generated base of its target.
+func verifiedChecksOnly(target *buildTarget, req verifyrun.Request) *bool {
+	story, plan := req.StoryContext, req.Plan
+	if story.State != verifyrun.StoryRecorded || story.TargetID != target.ID || story.BaseGeneration == nil ||
+		req.ReplaysRunID != "" || plan.Tests != verify.TestsWritten ||
+		!commitIDPattern.MatchString(plan.BaseCommit) || !commitIDPattern.MatchString(plan.CandidateCommit) ||
+		!commitIDPattern.MatchString(plan.SuiteCommit) || len(story.Agreements) != len(target.Agreements) {
+		return nil
+	}
+	last := target.Agreements[len(target.Agreements)-1]
+	if req.ChangeID != last.ChangeID || plan.RequestRevision != last.RequestRevision {
+		return nil
+	}
+	for i, agreement := range target.Agreements {
+		saved := story.Agreements[i]
+		if saved.ChangeID != agreement.ChangeID || saved.RequestRevision != agreement.RequestRevision {
+			return nil
+		}
+	}
+	checksOnly := plan.BaseCommit == plan.CandidateCommit
+	if checksOnly && len(story.CheckedServices) != 0 {
+		return nil
+	}
+	return &checksOnly
 }
 
 // saveChecksOnlyBuild compares the exact checkout and previous build before
 // saving a new numbered build whose generated base is the current commit.
 func (c *ControlPlane) saveChecksOnlyBuild(
-	ctx context.Context, observed projectBuilds, taking *genhighbay.StartedBuild,
-	original *genhighbay.BuildTarget, repo, branch, commit string, number int,
+	ctx context.Context, observed projectBuilds, merge *buildMerge,
+	original *buildTarget, owner, repo, branch, commit string, number int,
 ) (buildFile, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -146,14 +251,16 @@ func (c *ControlPlane) saveChecksOnlyBuild(
 		(state.Current.Number != observed.Current.Number || !sameAcceptedTarget(*state.Current, *observed.Current)) {
 		return buildFile{}, genhighbay.MakeConflict(errors.New("Another build opened while preparing these checks."))
 	}
+	agreements := original.Agreements
+	last := agreements[len(agreements)-1]
+	revision, err := c.checksAgainAgreements(original, func(agreement buildAgreement) (storedChangeCard, storedRevision, error) {
+		return c.loadChecksAgainAgreement(owner, agreement)
+	})
+	if err != nil {
+		return buildFile{}, checksAgainRefusal(ctx, err)
+	}
 	if err := checkProjectCheckout(ctx, repo, branch, commit); err != nil {
 		return buildFile{}, err
-	}
-	agreements := buildAgreements(original.Agreements)
-	last := agreements[len(agreements)-1]
-	_, revision, err := c.agreementRevision(last)
-	if err != nil {
-		return buildFile{}, genhighbay.MakeUnavailable(err)
 	}
 	id, err := newStudioAttemptID()
 	if err != nil {
@@ -173,7 +280,7 @@ func (c *ControlPlane) saveChecksOnlyBuild(
 		AttemptID: id, BaseCommits: map[int]string{0: commit}, AssembledCommit: commit,
 	}
 	if state.Current != nil {
-		state.finishCurrentBuild(observedBuildMerge(taking))
+		state.finishCurrentBuild(merge)
 	}
 	state.Current = &saved
 	return saved, c.cards.saveProjectBuilds(state)
