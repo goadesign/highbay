@@ -203,6 +203,7 @@ body:has(#highbay-workspace-view > .workspace-activity-panel) {
 .workspace-activity-panel[data-tone="stopped"] .activity-panel-dot { background: var(--faint); }
 .workspace-activity-panel[data-tone="done"] .activity-panel-dot { background: var(--success); }
 .workspace-activity-panel[data-tone="queued"] .activity-panel-dot { background: var(--muted); }
+.workspace-activity-panel[data-tone="unconfirmed"] .activity-panel-dot { background: var(--muted); }
 
 /* The dot is the Agents beacon: attention while an agent waits on the
    person, a pulse while a managed agent does live work. The beacon wins

@@ -1,13 +1,19 @@
 // Pure presentation helpers for first-use existing-repository Discover state.
 import type {
-  BaselineCheck, BaselineTestFailure, BaselineTestFailurePage, BaselineTestSource, BriefDelivery, DependencyCheck, RepositoryFinding, RepositoryInspection, RepositoryMigration,
-  RunningRepositoryCheck, ServiceImportReview, TestRepair, UnsavedRepositoryCheck, WorkspaceAdoption,
+  BaselineCheck, BaselineTestFailure, BaselineTestFailurePage, BaselineTestSource, BriefDelivery, RepositoryFinding, RepositoryInspection, RepositoryMigration,
+  RunningRepositoryCheck, ServiceImportReview, TestRepair, WorkspaceAdoption,
   WorkspaceChange,
 } from "../types";
 import type { Failure } from "../transport";
+import {
+  baselineCheckLabel, dependencyCheckLabel, runningCheckBadge, runningCheckWaitLabel,
+  serviceBoundaryCheckLabel, unsavedResultLabel,
+} from "./check-progress";
 import { migrationRowLabel } from "./migration";
 import type { CheckLogSection } from "./check-log";
 import { isActiveTestRepair, repairRowLabel } from "./test-repair";
+
+export { baselineCheckLabel, dependencyCheckLabel, serviceBoundaryCheckLabel, unsavedResultLabel };
 
 export type AdoptionBadgeVariant = "default" | "accent" | "success" | "warning" | "destructive" | "outline";
 
@@ -375,15 +381,12 @@ export function runningCheckFor(adoption: WorkspaceAdoption | undefined, opID: s
   return running?.op_id === opID ? running : undefined;
 }
 
-// unsavedCheckResult returns why Highbay couldn't save the result of the
-// check the workspace waits for, while it retries the save. That check's
-// helper returned, so no view says it still runs, and only its saved result
-// says whether its Go commands ended.
-function unsavedCheckResult(adoption: WorkspaceAdoption): UnsavedRepositoryCheck | undefined {
+// activeAdoptionCheck returns the running check that owns the checkout's
+// current waiting action, if any.
+function activeAdoptionCheck(adoption: WorkspaceAdoption): RunningRepositoryCheck | undefined {
   const check = adoption.next_action === "wait_for_baseline" ? adoption.baseline
     : adoption.next_action === "checking_design_dependencies" ? adoption.dependency_check : undefined;
-  const progress = runningCheckFor(adoption, check?.op_id)?.progress;
-  return progress?.type === "unsaved" ? progress.value : undefined;
+  return runningCheckFor(adoption, check?.op_id);
 }
 
 // stoppableCheck returns the check the owner can stop now, while Highbay
@@ -417,10 +420,6 @@ export const baselineTestsPurpose = "These tests show which failures were alread
 // step sentence of the running check already says it: before this server
 // observes the check, and for a check an earlier server started.
 export const dependencyCheckPurpose = "Highbay checks that this commit’s Go dependencies support its design.";
-
-// unsavedResultLabel names a check whose result Highbay retries to save, on
-// the setup badge and on the check's own badge alike.
-export const unsavedResultLabel = "Result not saved";
 
 // restartableCheck returns the check the owner stopped on the checked-out
 // commit, which only its restart starts again.
@@ -516,29 +515,12 @@ export function repositoryClassLabel(cls: RepositoryInspection["class"]): string
   }
 }
 
-// dependencyCheckLabel names what the design dependency check holding
-// Highbay's check slot is doing, for Discover's badge and the project's
-// Activity alike, from the check's state: stopping after the owner's Stop,
-// passed while its saved result waits for the next step to take the slot, or
-// checking. A passed check has no running progress and offers no Stop.
-export function dependencyCheckLabel(state: DependencyCheck["state"] | undefined): string {
-  switch (state) {
-    case "stopping":
-      return "Stopping dependency check";
-    case "passed":
-      return "Design dependencies passed";
-    default:
-      return "Checking design dependencies";
-  }
-}
-
-// serviceBoundaryCheckLabel is what Discover's badge and the project's
-// Activity say while the service boundary check runs.
-export const serviceBoundaryCheckLabel = "Checking service boundaries";
-
 // adoptionReadinessBadge summarizes the overall setup state for the card header.
 export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: AdoptionBadgeVariant; label: string } {
-  if (unsavedCheckResult(adoption) !== undefined) return { variant: "warning", label: unsavedResultLabel };
+  const active = activeAdoptionCheck(adoption);
+  if (active !== undefined && (active.progress.type === "unsaved" || active.progress.type === "unobserved")) {
+    return runningCheckBadge(active, undefined, "");
+  }
   switch (adoption.next_action) {
     case "resolve_findings":
       return { variant: "destructive", label: "Action needed" };
@@ -587,15 +569,8 @@ export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: 
 // baselineTestsLabel names the baseline tests holding the check slot, in the
 // heading Work and Discover share.
 export function baselineTestsLabel(adoption: WorkspaceAdoption): string {
-  return unsavedCheckResult(adoption) !== undefined ? "Baseline test result not saved"
-    : baselineCheckLabel(adoption.baseline?.state);
-}
-
-// baselineCheckLabel names what the baseline tests holding Highbay's check
-// slot are doing, for that heading and the project's Activity alike, from
-// the tests' state: stopping after the owner's Stop, or checking.
-export function baselineCheckLabel(state: BaselineCheck["state"] | undefined): string {
-  return state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
+  return runningCheckWaitLabel("baseline", runningCheckFor(adoption, adoption.baseline?.op_id))
+    ?? baselineCheckLabel(adoption.baseline?.state);
 }
 
 // repositorySetupHeading names a repository setup step that can hold a saved
@@ -788,6 +763,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
   if (stale) {
     const subject = differentModule && baseline.commit === currentCommit
       ? `An earlier check of ${baseline.module_path}` : `The check on earlier commit ${checkedShort}`;
+    const progress = runningCheckFor(adoption, baseline.op_id)?.progress.type;
     const prior = baseline.verdict !== undefined
       ? `${subject} saved a result whose cleanup Highbay couldn’t verify.`
       : baseline.state === "passed"
@@ -795,7 +771,11 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
       : baseline.state === "tests_failed"
         ? `${subject} found failing tests.`
         : baseline.state === "running" || baseline.state === "stopping"
-          ? `${subject} is still finishing.`
+          ? progress === "unsaved"
+            ? `${subject} finished, but its result isn’t saved yet.`
+            : progress === "unobserved"
+              ? `${subject} started earlier.`
+              : `${subject} is still finishing.`
           : baseline.failure_reason === "stopped"
             ? `${subject} was stopped.`
             : `${subject} did not finish.`;
@@ -892,11 +872,19 @@ export function deliveryRowLabel(
   const held = migration?.feature_change_id === change.change_id ? migration : undefined;
   if (adoption !== undefined && hasServiceCheck(adoption, held) &&
     (change.delivery?.commit === adoption.repository.commit || held !== undefined)) {
-    return adoptionReadinessBadge(adoption).label;
+    return runningCheckWaitLabel("dependencies", runningCheckFor(adoption, adoption.dependency_check?.op_id))
+      ?? adoptionReadinessBadge(adoption).label;
   }
   if (held !== undefined) {
-    const recovery = held.state === "waiting_for_baseline" ? currentBaselineRecovery(adoption) : undefined;
-    if (recovery !== undefined && !isActiveTestRepair(testRepair)) return recovery.title;
+    if (held.state === "waiting_for_baseline" && !isActiveTestRepair(testRepair)) {
+      const recovery = currentBaselineRecovery(adoption);
+      if (recovery !== undefined) return recovery.title;
+      if (adoption?.next_action === "wait_for_baseline") {
+        const wait = runningCheckWaitLabel("baseline", runningCheckFor(adoption, adoption.baseline?.op_id));
+        if (wait !== undefined) return wait;
+        if (adoption.baseline?.state === "stopping") return baselineCheckLabel("stopping");
+      }
+    }
     return migrationRowLabel(held, change.action, testRepair, checkoutSetupStep(adoption) === "fix_tests");
   }
   const currentCommit = adoption?.repository.commit;

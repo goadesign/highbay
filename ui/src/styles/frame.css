@@ -565,6 +565,7 @@ button.workspace-link:disabled {
    uses the accent color, not the browser's full-width default box. */
 .discover-opening h1[tabindex="-1"],
 .workspace-main[data-view="brief"] .stage-lead > h1[tabindex="-1"],
+.adoption-card h2[tabindex="-1"],
 .repair-card h2[tabindex="-1"] {
   inline-size: fit-content;
   max-inline-size: 100%;
@@ -572,12 +573,14 @@ button.workspace-link:disabled {
 
 .discover-opening h1[tabindex="-1"]:focus:not(:focus-visible),
 .workspace-main[data-view="brief"] .stage-lead > h1[tabindex="-1"]:focus:not(:focus-visible),
+.adoption-card h2[tabindex="-1"]:focus:not(:focus-visible),
 .repair-card h2[tabindex="-1"]:focus:not(:focus-visible) {
   outline: none;
 }
 
 .discover-opening h1[tabindex="-1"]:focus-visible,
 .workspace-main[data-view="brief"] .stage-lead > h1[tabindex="-1"]:focus-visible,
+.adoption-card h2[tabindex="-1"]:focus-visible,
 .repair-card h2[tabindex="-1"]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: var(--s1);

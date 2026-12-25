@@ -3139,17 +3139,20 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .discover-opening h1[tabindex="-1"],
   .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"],
+  .adoption-card h2[tabindex="-1"],
   .repair-card h2[tabindex="-1"] {
     inline-size: fit-content;
     max-inline-size: 100%;
   }
   .discover-opening h1[tabindex="-1"]:focus:not(:focus-visible),
   .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"]:focus:not(:focus-visible),
+  .adoption-card h2[tabindex="-1"]:focus:not(:focus-visible),
   .repair-card h2[tabindex="-1"]:focus:not(:focus-visible) {
     outline: none;
   }
   .discover-opening h1[tabindex="-1"]:focus-visible,
   .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"]:focus-visible,
+  .adoption-card h2[tabindex="-1"]:focus-visible,
   .repair-card h2[tabindex="-1"]:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: var(--s1);
@@ -4012,7 +4015,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .workspace-activity-panel[data-tone=done] .activity-panel-dot {
     background: var(--success);
   }
-  .workspace-activity-panel[data-tone=queued] .activity-panel-dot {
+  .workspace-activity-panel[data-tone=queued] .activity-panel-dot,
+  .workspace-activity-panel[data-tone=unconfirmed] .activity-panel-dot {
     background: var(--muted);
   }
   .workspace-activity-panel .activity-panel-dot[data-beacon] {
@@ -121448,7 +121452,7 @@ focusSubjectID,
 onFocusHandled,
 terminalEntry
 }) {
-let details2 = (0, import_react33.useId)(), list2 = (0, import_react33.useRef)(null), overflowFooter = (0, import_react33.useRef)(null), moreWorkingButton = (0, import_react33.useRef)(null), arrivalAboveButton = (0, import_react33.useRef)(null), arrivalAbove = (0, import_react33.useRef)(void 0), [aboveLabel, setAboveLabel] = (0, import_react33.useState)(), [moreWorking, setMoreWorking] = (0, import_react33.useState)(null), rowPositions = (0, import_react33.useRef)(/* @__PURE__ */ new Map()), scroll = (0, import_react33.useRef)({ top: 0, left: 0 }), measureWorkingRows = (0, import_react33.useCallback)((viewport) => {
+let details2 = (0, import_react33.useId)(), list2 = (0, import_react33.useRef)(null), recoverFocus = useFocusOnRemoval(list2), overflowFooter = (0, import_react33.useRef)(null), moreWorkingButton = (0, import_react33.useRef)(null), arrivalAboveButton = (0, import_react33.useRef)(null), arrivalAbove = (0, import_react33.useRef)(void 0), [aboveLabel, setAboveLabel] = (0, import_react33.useState)(), [moreWorking, setMoreWorking] = (0, import_react33.useState)(null), rowPositions = (0, import_react33.useRef)(/* @__PURE__ */ new Map()), scroll = (0, import_react33.useRef)({ top: 0, left: 0 }), measureWorkingRows = (0, import_react33.useCallback)((viewport) => {
 let rows = window.getComputedStyle(viewport).gridAutoFlow !== "column" ? workingRowsBelow(viewport, overflowFooter.current?.offsetHeight ?? 0) : [], name = rows[0]?.querySelector(".activity-panel-role-title > strong")?.textContent, label = rows.length === 0 ? null : rows.length === 1 && name ? "".concat(name, " below") : "".concat(rows.length, " agents below");
 label === null && document.activeElement === moreWorkingButton.current && viewport.focus({ preventScroll: !0 }), setMoreWorking(label);
 let arrival = arrivalAbove.current, title = arrival?.querySelector(".activity-panel-role-title"), nameAbove = title?.querySelector("strong")?.textContent;
@@ -121512,7 +121516,7 @@ scroll.current = { top: viewport.scrollTop, left: viewport.scrollLeft }, measure
 children: [
 intro,
 cards.length === 0 && intro === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { className: "activity-panel-empty", children: stageWorkMessage ?? "No activity to show." }) : null,
-cards.map((card) => /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(ActivityCard, { ...card }, JSON.stringify([card.subjectID, card.role.handle]))),
+cards.map((card) => /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(ActivityCard, { cardRef: recoverFocus, ...card }, JSON.stringify([card.subjectID, card.role.handle]))),
 terminalEntry === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("div", { className: "activity-panel-terminal-entry", children: terminalEntry })
 ]
 }
@@ -121551,11 +121555,12 @@ moreWorking,
 ) })
 ] });
 }
-function ActivityCard({ subjectID, title, role, emphasize = !0 }) {
+function ActivityCard({ subjectID, title, role, emphasize = !0, cardRef }) {
 let steps = role.steps ?? [], milestones = role.milestones ?? [], inProgress = steps.findIndex((step) => step.status === "in_progress"), done = steps.filter((step) => step.status === "done").length, current = inProgress >= 0 ? inProgress : Math.min(done, steps.length - 1), first = Math.max(0, Math.min(current - 1, steps.length - 3)), besideChecklist = steps.length > 0 && (role.working || role.checklistStatus !== void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)(
 "section",
 {
+ref: cardRef,
 className: "activity-panel-role",
 "data-activity-subject": subjectID,
 "data-activity-role": role.handle,
@@ -122027,6 +122032,110 @@ return drafts;
 
 var import_react35 = __toESM(require_react());
 
+var unsavedResultLabel = "Result not saved", staleCheckWait = "Waiting for an update from Highbay.", serviceBoundaryCheckLabel = "Checking service boundaries";
+function dependencyCheckLabel(state) {
+switch (state) {
+case "stopping":
+return "Stopping dependency check";
+case "passed":
+return "Design dependencies passed";
+default:
+return "Checking design dependencies";
+}
+}
+function baselineCheckLabel(state) {
+return state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
+}
+function runningCheckBadge(running, contact2, liveLabel = "Running") {
+return contact2 === "reconnecting" ? { variant: "warning", label: "Reconnecting" } : contact2 === "stale" ? { variant: "outline", label: "No recent update" } : running.progress.type === "unsaved" ? { variant: "warning", label: unsavedResultLabel } : running.progress.type === "unobserved" ? { variant: "outline", label: "Started earlier" } : { variant: "accent", label: liveLabel };
+}
+function runningCheckWaitLabel(kind, running) {
+if (running?.progress.type === "unsaved")
+switch (kind) {
+case "baseline":
+return "Baseline test result not saved";
+case "dependencies":
+return "Dependency check result not saved";
+case "repair":
+return "Test fix result not saved";
+case "dependency_update":
+return "Dependency update result not saved";
+}
+if (running?.progress.type === "unobserved") {
+if (kind === "baseline") return "Baseline tests started earlier";
+if (kind === "dependencies") return "Dependency check started earlier";
+}
+}
+function runningCheckReport({ progress }, lastHeard = !1) {
+let heard = lastHeard ? " when last heard" : "", observed = (fact) => lastHeard ? "Last heard: ".concat(fact) : fact;
+switch (progress.type) {
+case "preparing": {
+let step = {
+source: { fact: "Copying the committed module", sentence: "Copying the committed module" },
+modules: { fact: "Downloading Go modules", sentence: "Downloading Go modules" },
+dependency_source: {
+fact: "Preparing the repository",
+sentence: "Preparing the repository to read this commit\u2019s Go module versions"
+},
+dependencies: {
+fact: "Comparing Go module versions",
+sentence: "Comparing this commit\u2019s Go module versions with the versions Highbay needs to read its design"
+},
+repair_design: { fact: "Evaluating the committed design", sentence: "Evaluating the committed design" }
+}[progress.value.step];
+return { fact: observed(step.fact), sentence: lastHeard ? "Last heard: ".concat(step.sentence, ".") : "".concat(step.sentence, ".") };
+}
+case "testing": {
+let { finished, failed } = progress.value;
+if (finished === 0)
+return {
+fact: observed("No package checked yet"),
+sentence: lastHeard ? "Running tests. No package had been checked when last heard." : "Running tests. No package checked yet."
+};
+let checked = "".concat(finished, " ").concat(finished === 1 ? "package" : "packages", " checked");
+return failed === 0 ? { fact: observed(checked), sentence: "Running tests: ".concat(checked).concat(heard, ".") } : { fact: observed("".concat(failed, " failed \xB7 ").concat(checked)), sentence: "Running tests: ".concat(checked, ", ").concat(failed, " failed").concat(heard && ",".concat(heard), ".") };
+}
+case "unobserved":
+return {
+sentence: "After a restart, Highbay can\u2019t track or stop this check. This page updates automatically when it ends."
+};
+case "unsaved":
+return progress.value.reason === "no_space" ? {
+fact: "Disk full \xB7 result not saved",
+sentence: "The check result isn\u2019t saved: the disk with Highbay\u2019s state folder is full. Free some space so the next try can save it."
+} : { fact: unsavedResultLabel, sentence: "The check result isn\u2019t saved yet. Trying again." };
+}
+}
+function slotCheckOperation(state) {
+switch (state.type) {
+case "progress": {
+let { check: check2, observation } = state.value, unobserved = observation.progress.type === "unobserved";
+return { operation: check2 === "baseline" ? unobserved ? "Baseline tests" : baselineCheckLabel("running") : unobserved ? "Dependency check" : dependencyCheckLabel("running"), running: observation };
+}
+case "stopping":
+return { operation: state.value.check === "baseline" ? baselineCheckLabel("stopping") : dependencyCheckLabel("stopping") };
+case "dependencies_passed":
+return { operation: dependencyCheckLabel("passed") };
+case "service_imports":
+return { operation: serviceBoundaryCheckLabel };
+}
+}
+function observedCheckOperationIDs(observed, repairOpID) {
+let repositoryCheckOpID, repairCheckOpID;
+for (let { work } of observed)
+for (let { actor } of work)
+actor.type === "repository_check" && actor.value.state.type === "progress" ? repositoryCheckOpID = actor.value.state.value.observation.op_id : actor.type === "highbay" && actor.value === "repair_check" && (repairCheckOpID = repairOpID);
+return { repositoryCheckOpID, repairCheckOpID };
+}
+function checkObservation(operation, running, contact2) {
+if (running === void 0) return { summary: operation, detail: operation, tone: "working" };
+let report = runningCheckReport(running, contact2 === "reconnecting"), summary = running.progress.type === "unsaved" ? report.sentence : "".concat(operation, " \xB7 ").concat(report.sentence), detail = report.fact ?? operation;
+if (contact2 === "stale")
+return { summary: "".concat(summary, " ").concat(staleCheckWait), detail: "No recent update \xB7 ".concat(detail), tone: "unconfirmed" };
+let unconfirmed = contact2 === "reconnecting" || running.progress.type === "unobserved" || running.progress.type === "unsaved";
+return { summary, detail, tone: unconfirmed ? "unconfirmed" : "working" };
+}
+
 function retryableRead(read) {
 return read.kind === "network" || read.status === 502 || read.status === 503 || read.status === 504;
 }
@@ -122271,8 +122380,9 @@ case "interrupted":
 return update ? "Dependency update needs attention" : "Baseline test repair needs attention";
 case "working":
 return repair.worker_action !== "none" ? update ? "Dependency update needs attention" : "Baseline test repair needs attention" : update ? "Preparing dependency update before starting" : "Fixing failing baseline tests before starting";
-case "preparing":
 case "checking":
+return runningCheckWaitLabel(update ? "dependency_update" : "repair", repair.running_check) ?? (update ? "Preparing dependency update before starting" : "Fixing failing baseline tests before starting");
+case "preparing":
 case "merged":
 case "discarded":
 return update ? "Preparing dependency update before starting" : "Fixing failing baseline tests before starting";
@@ -122293,8 +122403,9 @@ case "discarding":
 return update ? "Discarding dependency update" : "Discarding test fix";
 case "working":
 return repair.worker_action !== "none" ? update ? "Dependency update needs attention" : "Test fix needs attention" : update ? "Preparing dependency update" : "Fixing baseline tests";
-case "preparing":
 case "checking":
+return runningCheckWaitLabel(update ? "dependency_update" : "repair", repair.running_check) ?? (update ? "Preparing dependency update" : "Fixing baseline tests");
+case "preparing":
 return update ? "Preparing dependency update" : "Fixing baseline tests";
 }
 }
@@ -122730,9 +122841,9 @@ function runningCheckFor(adoption, opID) {
 let running = adoption?.running_check;
 return running?.op_id === opID ? running : void 0;
 }
-function unsavedCheckResult(adoption) {
-let check2 = adoption.next_action === "wait_for_baseline" ? adoption.baseline : adoption.next_action === "checking_design_dependencies" ? adoption.dependency_check : void 0, progress = runningCheckFor(adoption, check2?.op_id)?.progress;
-return progress?.type === "unsaved" ? progress.value : void 0;
+function activeAdoptionCheck(adoption) {
+let check2 = adoption.next_action === "wait_for_baseline" ? adoption.baseline : adoption.next_action === "checking_design_dependencies" ? adoption.dependency_check : void 0;
+return runningCheckFor(adoption, check2?.op_id);
 }
 function stoppableCheck(adoption) {
 switch (adoption?.next_action) {
@@ -122746,7 +122857,7 @@ return adoption.baseline?.state === "running" && progress !== "unobserved" && pr
 }
 }
 }
-var baselineTestsPurpose = "These tests show which failures were already present before your change.", dependencyCheckPurpose = "Highbay checks that this commit\u2019s Go dependencies support its design.", unsavedResultLabel = "Result not saved";
+var baselineTestsPurpose = "These tests show which failures were already present before your change.", dependencyCheckPurpose = "Highbay checks that this commit\u2019s Go dependencies support its design.";
 function restartableCheck(adoption) {
 return adoption?.next_action === "restart_check" ? checkoutStoppedCheck(adoption) : void 0;
 }
@@ -122806,19 +122917,10 @@ case "scan_incomplete":
 return "Incomplete repository scan";
 }
 }
-function dependencyCheckLabel(state) {
-switch (state) {
-case "stopping":
-return "Stopping dependency check";
-case "passed":
-return "Design dependencies passed";
-default:
-return "Checking design dependencies";
-}
-}
-var serviceBoundaryCheckLabel = "Checking service boundaries";
 function adoptionReadinessBadge(adoption) {
-if (unsavedCheckResult(adoption) !== void 0) return { variant: "warning", label: unsavedResultLabel };
+let active = activeAdoptionCheck(adoption);
+if (active !== void 0 && (active.progress.type === "unsaved" || active.progress.type === "unobserved"))
+return runningCheckBadge(active, void 0, "");
 switch (adoption.next_action) {
 case "resolve_findings":
 return { variant: "destructive", label: "Action needed" };
@@ -122860,10 +122962,7 @@ return { variant: "success", label: "Ready" };
 }
 }
 function baselineTestsLabel(adoption) {
-return unsavedCheckResult(adoption) !== void 0 ? "Baseline test result not saved" : baselineCheckLabel(adoption.baseline?.state);
-}
-function baselineCheckLabel(state) {
-return state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
+return runningCheckWaitLabel("baseline", runningCheckFor(adoption, adoption.baseline?.op_id)) ?? baselineCheckLabel(adoption.baseline?.state);
 }
 function repositorySetupHeading(adoption) {
 switch (adoption?.next_action) {
@@ -122992,7 +123091,7 @@ stale: !1
 };
 let checkedShort = shortCommit(baseline.commit) ?? baseline.commit;
 if (stale) {
-let subject = differentModule && baseline.commit === currentCommit ? "An earlier check of ".concat(baseline.module_path) : "The check on earlier commit ".concat(checkedShort), prior = baseline.verdict !== void 0 ? "".concat(subject, " saved a result whose cleanup Highbay couldn\u2019t verify.") : baseline.state === "passed" ? "".concat(subject, " passed.") : baseline.state === "tests_failed" ? "".concat(subject, " found failing tests.") : baseline.state === "running" || baseline.state === "stopping" ? "".concat(subject, " is still finishing.") : baseline.failure_reason === "stopped" ? "".concat(subject, " was stopped.") : "".concat(subject, " did not finish.");
+let subject = differentModule && baseline.commit === currentCommit ? "An earlier check of ".concat(baseline.module_path) : "The check on earlier commit ".concat(checkedShort), progress = runningCheckFor(adoption, baseline.op_id)?.progress.type, prior = baseline.verdict !== void 0 ? "".concat(subject, " saved a result whose cleanup Highbay couldn\u2019t verify.") : baseline.state === "passed" ? "".concat(subject, " passed.") : baseline.state === "tests_failed" ? "".concat(subject, " found failing tests.") : baseline.state === "running" || baseline.state === "stopping" ? progress === "unsaved" ? "".concat(subject, " finished, but its result isn\u2019t saved yet.") : progress === "unobserved" ? "".concat(subject, " started earlier.") : "".concat(subject, " is still finishing.") : baseline.failure_reason === "stopped" ? "".concat(subject, " was stopped.") : "".concat(subject, " did not finish.");
 return {
 badgeVariant: "warning",
 badgeLabel: "Outdated",
@@ -123057,10 +123156,18 @@ if (change.state === "proposal") return;
 if (baselineAwaitsCleanup(adoption) && change.delivery?.commit === adoption?.repository.commit || adoption?.next_action === "confirm_check_stopped") return repositorySetupHeading(adoption);
 let held = migration?.feature_change_id === change.change_id ? migration : void 0;
 if (adoption !== void 0 && hasServiceCheck(adoption, held) && (change.delivery?.commit === adoption.repository.commit || held !== void 0))
-return adoptionReadinessBadge(adoption).label;
+return runningCheckWaitLabel("dependencies", runningCheckFor(adoption, adoption.dependency_check?.op_id)) ?? adoptionReadinessBadge(adoption).label;
 if (held !== void 0) {
-let recovery = held.state === "waiting_for_baseline" ? currentBaselineRecovery(adoption) : void 0;
-return recovery !== void 0 && !isActiveTestRepair(testRepair) ? recovery.title : migrationRowLabel(held, change.action, testRepair, checkoutSetupStep(adoption) === "fix_tests");
+if (held.state === "waiting_for_baseline" && !isActiveTestRepair(testRepair)) {
+let recovery = currentBaselineRecovery(adoption);
+if (recovery !== void 0) return recovery.title;
+if (adoption?.next_action === "wait_for_baseline") {
+let wait = runningCheckWaitLabel("baseline", runningCheckFor(adoption, adoption.baseline?.op_id));
+if (wait !== void 0) return wait;
+if (adoption.baseline?.state === "stopping") return baselineCheckLabel("stopping");
+}
+}
+return migrationRowLabel(held, change.action, testRepair, checkoutSetupStep(adoption) === "fix_tests");
 }
 let currentCommit = adoption?.repository.commit;
 if (change.action === "start")
@@ -126400,66 +126507,6 @@ loading
 
 var import_react41 = __toESM(require_react());
 
-function runningCheckReport({ progress }, lastHeard = !1) {
-let heard = lastHeard ? " when last heard" : "", observed = (fact) => lastHeard ? "Last heard: ".concat(fact) : fact;
-switch (progress.type) {
-case "preparing": {
-let step = {
-source: { fact: "Copying the committed module", sentence: "Copying the committed module" },
-modules: { fact: "Downloading Go modules", sentence: "Downloading Go modules" },
-dependency_source: {
-fact: "Preparing the repository",
-sentence: "Preparing the repository to read this commit\u2019s Go module versions"
-},
-dependencies: {
-fact: "Comparing Go module versions",
-sentence: "Comparing this commit\u2019s Go module versions with the versions Highbay needs to read its design"
-},
-repair_design: { fact: "Evaluating the committed design", sentence: "Evaluating the committed design" }
-}[progress.value.step];
-return { fact: observed(step.fact), sentence: lastHeard ? "Last heard: ".concat(step.sentence, ".") : "".concat(step.sentence, ".") };
-}
-case "testing": {
-let { finished, failed } = progress.value;
-if (finished === 0)
-return {
-fact: observed("No package checked yet"),
-sentence: lastHeard ? "Running tests. No package had been checked when last heard." : "Running tests. No package checked yet."
-};
-let checked = "".concat(finished, " ").concat(finished === 1 ? "package" : "packages", " checked");
-return failed === 0 ? { fact: observed(checked), sentence: "Running tests: ".concat(checked).concat(heard, ".") } : { fact: observed("".concat(failed, " failed \xB7 ").concat(checked)), sentence: "Running tests: ".concat(checked, ", ").concat(failed, " failed").concat(heard && ",".concat(heard), ".") };
-}
-case "unobserved":
-return {
-sentence: "After a restart, Highbay can\u2019t track or stop this check. This page updates automatically when it ends."
-};
-case "unsaved":
-return progress.value.reason === "no_space" ? {
-fact: "Disk full \xB7 result not saved",
-sentence: "The check result isn\u2019t saved: the disk with Highbay\u2019s state folder is full. Free some space so the next try can save it."
-} : { fact: unsavedResultLabel, sentence: "The check result isn\u2019t saved yet. Trying again." };
-}
-}
-function slotCheckOperation(state) {
-switch (state.type) {
-case "progress": {
-let { check: check2, observation } = state.value, unobserved = observation.progress.type === "unobserved";
-return { operation: check2 === "baseline" ? unobserved ? "Baseline tests" : baselineCheckLabel("running") : unobserved ? "Dependency check" : dependencyCheckLabel("running"), running: observation };
-}
-case "stopping":
-return { operation: state.value.check === "baseline" ? baselineCheckLabel("stopping") : dependencyCheckLabel("stopping") };
-case "dependencies_passed":
-return { operation: dependencyCheckLabel("passed") };
-case "service_imports":
-return { operation: serviceBoundaryCheckLabel };
-}
-}
-function checkObservation(operation, running, disconnected) {
-if (running === void 0) return { summary: operation, detail: operation };
-let report = runningCheckReport(running, disconnected);
-return { summary: running.progress.type === "unsaved" ? report.sentence : "".concat(operation, " \xB7 ").concat(report.sentence), detail: report.fact ?? operation };
-}
-
 var import_react40 = __toESM(require_react()), staleAfterMS = 1e4, contact, staleTimer, listeners2 = /* @__PURE__ */ new Set();
 function confirmServerContact(shown2, answered = shown2?.version, now = Date.now()) {
 shown2 === null || shown2.version !== answered || (clearTimeout(staleTimer), contact = {
@@ -126474,6 +126521,14 @@ clearTimeout(staleTimer), staleTimer = void 0, !(contact === void 0 || contact.s
 function useServerContact() {
 return (0, import_react40.useSyncExternalStore)(subscribe3, () => contact, () => {
 });
+}
+function useCheckContactState(opID) {
+return (0, import_react40.useSyncExternalStore)(
+subscribe3,
+() => opID !== void 0 && contact?.opIDs.includes(opID) ? contact.state : void 0,
+() => {
+}
+);
 }
 function contactTime(at4) {
 return new Date(at4).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
@@ -126494,23 +126549,11 @@ let badge = adoptionReadinessBadge(adoption), running = runningCheckFor(adoption
 return running !== void 0 ? showsDependencyCheck ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(RunningCheckBadge, { running, label: badge.label }) : null : requestSaved && badge.label === "Ready" ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: badge.variant, children: badge.label });
 }
 function RunningCheckBadge({ running, label = "Running" }) {
-switch (checkContact(useServerContact(), running)?.state) {
-case "reconnecting":
-return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "warning", children: "Reconnecting" });
-case "stale":
-return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "outline", children: "No recent update" });
-}
-switch (running.progress.type) {
-case "unsaved":
-return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "warning", children: unsavedResultLabel });
-case "unobserved":
-return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "outline", children: "Started earlier" });
-default:
-return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "accent", children: label });
-}
+let badge = runningCheckBadge(running, useCheckContactState(running.op_id), label);
+return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: badge.variant, children: badge.label });
 }
 function RunningCheckNotice({ running, id, outdated, purpose, holds, label, live = !1 }) {
-let contact2 = checkContact(useServerContact(), running), reconnecting = contact2?.state === "reconnecting", progress = running === void 0 ? void 0 : runningCheckReport(running, reconnecting).sentence, wait = reconnecting ? holds === void 0 ? "Reconnecting to Highbay." : "Stop is available after reconnecting." : contact2?.state === "stale" ? "Waiting for an update from Highbay." : void 0, status = outdated ?? [label, progress, wait].filter(Boolean).join(" "), contactLine = contact2 === void 0 ? void 0 : "Highbay last answered at ".concat(contactTime(contact2.at), "."), observation = [...outdated === void 0 ? [] : [progress, wait], contactLine].filter(Boolean).join(" ");
+let contact2 = checkContact(useServerContact(), running), reconnecting = contact2?.state === "reconnecting", progress = running === void 0 ? void 0 : runningCheckReport(running, reconnecting).sentence, wait = reconnecting ? holds === void 0 ? "Reconnecting to Highbay." : "Stop is available after reconnecting." : contact2?.state === "stale" ? staleCheckWait : void 0, status = outdated ?? [label, progress, wait].filter(Boolean).join(" "), contactLine = contact2 === void 0 ? void 0 : "Highbay last answered at ".concat(contactTime(contact2.at), "."), observation = [...outdated === void 0 ? [] : [progress, wait], contactLine].filter(Boolean).join(" ");
 return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)(import_jsx_runtime62.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { id, className: "adoption-baseline-copy", role: live ? "status" : void 0, tabIndex: -1, children: status }),
 purpose === void 0 || outdated !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "adoption-baseline-copy", children: purpose }),
@@ -126532,12 +126575,13 @@ var import_jsx_runtime63 = __toESM(require_jsx_runtime()), checkActionLabels = {
 dependencies: { stop: "Stop dependency check", restart: "Restart dependency check" },
 baseline: { stop: "Stop tests", restart: "Restart tests" }
 };
-function RepositoryCheckButtons({ stop, restart, controls, disabled, describedBy, stopDescribedBy }) {
+function RepositoryCheckButtons({ stop, restart, controls, disabled, describedBy, stopDescribedBy, recoverFocus }) {
 let { changeFor, onStop, onRestart, takeRestartFocus } = controls, stopping = stop === void 0 ? void 0 : changeFor(stop.opID)?.pending, restarting = restart === void 0 ? void 0 : changeFor(restart.opID)?.pending;
 return /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)(import_jsx_runtime63.Fragment, { children: [
 stop === void 0 || onStop === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
 Button,
 {
+ref: recoverFocus,
 variant: "secondary",
 disabled: disabled || (stopping ?? null) !== null,
 "aria-describedby": stopDescribedBy,
@@ -126562,7 +126606,7 @@ children: restarting === "restart" ? "Restarting\u2026" : checkActionLabels[rest
 )
 ] });
 }
-function DependencyCheckSection({ adoption, openRequest, controls, disabled }) {
+function DependencyCheckSection({ adoption, openRequest, controls, disabled, recoverFocus }) {
 let noticeID = (0, import_react41.useId)(), stoppable = controls.onStop === void 0 ? void 0 : stoppableCheck(adoption), restartable = controls.onRestart === void 0 ? void 0 : restartableCheck(adoption), stop = stoppable?.check === "dependencies" ? stoppable : void 0, restart = restartable?.check === "dependencies" ? restartable : void 0;
 if (!(adoption.next_action === "checking_design_dependencies" && adoption.dependency_check?.state !== "passed" && controls.onStop !== void 0) && restart === void 0) return null;
 let observation = runningCheckFor(adoption, adoption.dependency_check?.op_id), held = restart !== void 0 || adoption.dependency_check?.state === "stopping", shown2 = stop ?? restart, error62 = shown2 === void 0 ? null : controls.changeFor(shown2.opID)?.error ?? null, notice = held ? heldDesign("dependencies", openRequest) : designStartNotice(adoption);
@@ -126586,6 +126630,7 @@ stop,
 restart,
 controls,
 disabled,
+recoverFocus,
 describedBy: noticeID,
 stopDescribedBy: runningCheckStopDescription(noticeID)
 }
@@ -126711,7 +126756,7 @@ onOpenBaselineOutput,
 onRefresh,
 renderFindingFiles
 }) {
-let serviceNoticeID = (0, import_react43.useId)(), baselineNoticeID = (0, import_react43.useId)(), { repository, baseline, next_action: next } = adoption;
+let headingRef = (0, import_react43.useRef)(null), recoverFocus = useFocusOnRemoval(headingRef), serviceNoticeID = (0, import_react43.useId)(), baselineNoticeID = (0, import_react43.useId)(), { repository, baseline, next_action: next } = adoption;
 if (repository.dependency_floor_block !== void 0) {
 let commit = repository.commit, prepare = canStartRepair && commit !== void 0 && onStartRepair !== void 0 ? () => onStartRepair(commit) : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
@@ -126790,7 +126835,7 @@ className: "adoption-card",
 children: [
 compactRecovery || discoverOpening ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("header", { className: "adoption-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("div", { className: "adoption-title", children: [
-/* @__PURE__ */ (0, import_jsx_runtime65.jsx)("h2", { children: repositoryClassLabel(repository.class) }),
+/* @__PURE__ */ (0, import_jsx_runtime65.jsx)("h2", { ref: headingRef, tabIndex: -1, children: repositoryClassLabel(repository.class) }),
 /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("div", { className: "adoption-meta", children: [
 repository.module_path === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("code", { children: repository.module_path }),
 commitShort === void 0 || openRequest === "waits" ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("span", { id: firstCommitTest ? baselineNoticeID : void 0, children: [
@@ -126842,7 +126887,8 @@ DependencyCheckSection,
 adoption,
 openRequest,
 controls: checkControls,
-disabled
+disabled,
+recoverFocus
 }
 ),
 importReviewEvidence ?? (showBaseline && (!firstCommitTest || baselineError !== null) ? /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("div", { className: "adoption-baseline", "data-recovery": compactRecovery || void 0, children: [
@@ -126901,6 +126947,7 @@ stop: stopBaseline,
 restart: restartBaseline,
 controls: checkControls,
 disabled,
+recoverFocus,
 describedBy: baselineDetail === void 0 ? void 0 : baselineNoticeID,
 stopDescribedBy: baselineDetail === void 0 ? void 0 : currentRun ? runningCheckStopDescription(baselineNoticeID) : baselineNoticeID
 }
@@ -130654,6 +130701,7 @@ children: serviceCheck.start === "starting" ? "Starting\u2026" : serviceCheck.ac
 showStop && serviceCheck.onStop !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
 Button,
 {
+ref: recoverFocus,
 variant: "secondary",
 "aria-describedby": serviceCheck.running !== void 0 ? runningCheckStopDescription(serviceNoticeID) : serviceCheck.notice === void 0 ? void 0 : serviceNoticeID,
 disabled: busy || serviceCheck.stopping === !0,
@@ -133196,7 +133244,7 @@ function onStorage(event) {
 }
 return window.addEventListener("storage", onStorage), () => window.removeEventListener("storage", onStorage);
 }, [props.agents]);
-let { address, displayedChangeID, workspace, observed, delivery, onNavigate, agents } = props, { open: expanded, tab } = agents.state, terminalSelected = agents.state.terminal !== null, url2 = workspaceURL(address), target = workspace.open_build?.target_progress?.target, onBuild = target !== void 0 && showsOpenBuild(address, workspace.open_build), openRunID = address.kind === "verdict" ? address.evidenceRunID ?? address.runID : void 0, visible = openRunID !== void 0 ? "verification:" + openRunID : onBuild ? "build:" + target.id : address.kind === "change" ? "change:" + address.id : "project";
+let { address, displayedChangeID, workspace, observed, delivery, onNavigate, agents } = props, { repositoryCheckOpID, repairCheckOpID } = observedCheckOperationIDs(observed, workspace.test_repair?.running_check?.op_id), repoCheckContact = useCheckContactState(repositoryCheckOpID), repairCheckContact = useCheckContactState(repairCheckOpID), { open: expanded, tab } = agents.state, terminalSelected = agents.state.terminal !== null, url2 = workspaceURL(address), target = workspace.open_build?.target_progress?.target, onBuild = target !== void 0 && showsOpenBuild(address, workspace.open_build), openRunID = address.kind === "verdict" ? address.evidenceRunID ?? address.runID : void 0, visible = openRunID !== void 0 ? "verification:" + openRunID : onBuild ? "build:" + target.id : address.kind === "change" ? "change:" + address.id : "project";
 (0, import_react64.useEffect)(() => {
 let handoff2 = props.answerHandoff;
 if (handoff2 === void 0) return;
@@ -133225,6 +133273,10 @@ let groups = selectActivityRows(observed, workspace.team.roles).flatMap(({ subje
 let { id, title } = describeActivitySubject(subject, props.changes), onPage = id === visible || !onBuild && subject.type === "change" && subject.value === displayedChangeID;
 if (subject.type === "verification" && openRunID === subject.value.run_id) return [];
 let presented = rows.flatMap((actor) => {
+let withSubject = (item) => {
+let suffix = address.kind === "project" || onPage || subject.type === "project" && actor.type !== "agent" ? void 0 : title;
+return suffix === void 0 ? item : { ...item, row: { ...item.row, detail: [item.row.detail, suffix].filter(Boolean).join(" \xB7 ") } };
+};
 if (actor.type === "agent") {
 let agent = describeAgent(props, subject, actor.role, actor.value), onOpen = (event) => agents.openAgentActivity({ role: actor.role, subject }, event.currentTarget);
 agent.role.onOpen = onOpen;
@@ -133243,7 +133295,7 @@ if (title !== void 0 && subject.type !== "project" && !onPage) {
 let destination = subject.type === "change" ? { kind: "change", id: subject.value } : subject.type === "build" ? { kind: "build" } : { kind: "verdict", id: subject.value.change_id, runID: subject.value.run_id };
 agent.role.subject = /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(WorkspaceLink, { address: destination, title, variant: "quiet", onNavigate, children: title });
 }
-return [agent];
+return [withSubject(agent)];
 }
 if (actor.type === "design_update" && subject.type === "change") {
 let { update_id, request_revision, kind, phase, has_answers } = actor.value, receipt = address.kind === "change" && address.id === subject.value ? address.proposal?.receipt : void 0, title2 = {
@@ -133265,7 +133317,7 @@ receipt: { kind: "update", updateID: update_id }
 } });
 }
 } : void 0;
-return [{
+return [withSubject({
 row: {
 title: title2,
 updateID: update_id,
@@ -133281,10 +133333,10 @@ title: title2,
 summary,
 actions: review === void 0 ? void 0 : [{ ...review, id: "open" }]
 }
-}];
+})];
 }
-if (actor.type === "design_check") return [describeDesignCheck(actor.value)];
-if (actor.type === "repository_check") return [describeRepositoryCheck(actor.value, props.disconnected)];
+if (actor.type === "design_check") return [withSubject(describeDesignCheck(actor.value))];
+if (actor.type === "repository_check") return [withSubject(describeRepositoryCheck(actor.value, repoCheckContact))];
 if (actor.type !== "highbay") return [];
 let run = subject.type === "verification" ? subject.value : void 0, finished = actor.value === "verification_passed";
 if (finished && (run === void 0 || openedResult === run.run_id)) return [];
@@ -133292,7 +133344,7 @@ let open2 = finished && run !== void 0 ? {
 label: "Open",
 onClick: () => onNavigate({ kind: "verdict", id: run.change_id, runID: run.run_id })
 } : void 0;
-return [describeOperation(actor.value, open2, run?.run_id, workspace, props.disconnected)];
+return [withSubject(describeOperation(actor.value, open2, run?.run_id, workspace, repairCheckContact))];
 });
 return presented.length === 0 ? [] : [{ id, title: onPage ? void 0 : title, onPage, presented }];
 });
@@ -133303,9 +133355,9 @@ if (group === void 0) {
 let onPage = id === visible || !onBuild && subject.type === "change" && subject.value === displayedChangeID;
 group = { id, title: onPage ? void 0 : title, onPage, presented: [] }, groups.push(group);
 }
-let name = formatSenderName(question.role, question.service_key, props.serviceTitles, props.singleServiceKey), count3 = questionsByWork.get(workKey(question.handle, subject))?.length ?? 0, detail = questionCountLabel(count3), onOpen = (event) => agents.openAgentActivity({ role: question, subject }, event.currentTarget);
+let name = formatSenderName(question.role, question.service_key, props.serviceTitles, props.singleServiceKey), count3 = questionsByWork.get(workKey(question.handle, subject))?.length ?? 0, detail = questionCountLabel(count3), onOpen = (event) => agents.openAgentActivity({ role: question, subject }, event.currentTarget), rowDetail = [detail, address.kind === "project" || group.onPage ? void 0 : group.title].filter(Boolean).join(" \xB7 ");
 group.presented.push({
-row: { title: name, detail, tone: "you", announcement: "".concat(name, ". ").concat(detail), action: { label: questionActionLabel(count3), onClick: onOpen } },
+row: { title: name, detail: rowDetail, tone: "you", announcement: "".concat(name, ". ").concat(detail), action: { label: questionActionLabel(count3), onClick: onOpen } },
 role: {
 handle: question.handle,
 title: name,
@@ -133361,14 +133413,10 @@ title: unsentLabel,
 detail: "",
 tone: "idle",
 announcement: unsentLabel
-} : {
+} : address.kind === "project" && workingAgents > 1 && first.role.working ? {
 ...first.row,
-detail: [
-address.kind === "project" && workingAgents > 1 && first.role.working ? "".concat(workingAgents, " agents working") : first.row.detail,
-// The design check always belongs to the project: naming it adds nothing.
-address.kind === "project" || first.role.handle === designCheckHandle ? void 0 : summaryRows[0]?.title
-].filter(Boolean).join(" \xB7 ")
-}, selection = agents.state.selectedAgentActivity, showingSelection = selection !== void 0 && !terminalSelected, selectedReply = selection?.question === void 0 ? void 0 : personReplyKey(selection.question), composingIndex = activityRows.findIndex(({ item }) => item.role.composer !== void 0), emphasizedIndex = composingIndex >= 0 ? -1 : activityRows.findIndex(({ item: { role } }) => role.actions?.some((action) => action.id === role.primaryAction && !action.disabled)), details2 = activityRows.map(({ id, title, item }, index2) => ({
+detail: "".concat(workingAgents, " agents working")
+} : first.row, selection = agents.state.selectedAgentActivity, showingSelection = selection !== void 0 && !terminalSelected, selectedReply = selection?.question === void 0 ? void 0 : personReplyKey(selection.question), composingIndex = activityRows.findIndex(({ item }) => item.role.composer !== void 0), emphasizedIndex = composingIndex >= 0 ? -1 : activityRows.findIndex(({ item: { role } }) => role.actions?.some((action) => action.id === role.primaryAction && !action.disabled)), details2 = activityRows.map(({ id, title, item }, index2) => ({
 subjectID: id,
 title,
 emphasize: index2 === emphasizedIndex,
@@ -133392,7 +133440,7 @@ if (terminalEntries.length === 0 && rowTerminals.size === 0) {
 let entry = props.stageAgents.find((role) => role.has_terminal) ?? workspace.team.roles.find((role) => role.has_terminal);
 entry !== void 0 && terminalEntries.push(entry);
 }
-let stageNames = props.stageAgents.map((role) => formatSenderName(role.role, role.service_key, props.serviceTitles, props.singleServiceKey)), stageWorkMessage = stageNames.length === 0 ? void 0 : stageNames.length === 1 ? "The ".concat(stageNames[0], "\u2019s work is on this page.") : "This page shows work from ".concat(new Intl.ListFormat("en").format(stageNames), ".");
+let stageNames = props.stageAgents.map((role) => formatSenderName(role.role, role.service_key, props.serviceTitles, props.singleServiceKey)), stageWorkMessage = props.disconnected ? "Reconnecting to Highbay." : stageNames.length === 0 ? void 0 : stageNames.length === 1 ? "The ".concat(stageNames[0], "\u2019s work is on this page.") : "This page shows work from ".concat(new Intl.ListFormat("en").format(stageNames), ".");
 (0, import_react64.useLayoutEffect)(() => {
 let question = document.querySelector("[data-activity-question]")?.dataset.activityQuestion, newVisit = questionVisit.address !== url2 || question !== void 0 && question !== questionVisit.question;
 if (newVisit && setQuestionVisit({ address: url2, question }), newVisit && question !== void 0 && (expanded || restoreActivity.current) && tab === "activity" && !terminalSelected && focusHandle === null && window.matchMedia(phoneQuery).matches) {
@@ -133798,7 +133846,7 @@ draft.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime90.jsx)("p
 ] });
 }
 function summaryRank({ row, role }) {
-return row.tone === "you" ? 0 : role.handle === designCheckHandle ? 1 : row.tone === "working" ? 2 : 3;
+return row.tone === "you" ? 0 : role.handle === designCheckHandle ? 1 : row.tone === "working" || row.tone === "unconfirmed" ? 2 : 3;
 }
 function describeDesignCheck({ step }) {
 let detail = designCheckSteps[step];
@@ -133812,17 +133860,17 @@ actions: []
 }
 };
 }
-function describeOperation(kind, open2, runID, workspace, disconnected) {
+function describeOperation(kind, open2, runID, workspace, contact2) {
 let operation = {
 initializing: "Preparing the project",
 repair_check: isRunningOriginalTestProof(workspace.test_repair) ? "Checking the original tests" : workspace.test_repair?.reason.type === "dependency_floor" ? "Checking the dependency update" : "Checking the fix",
 build_setup: "Preparing the build",
 verification_running: "Checking the build",
 verification_passed: "Verification passed"
-}[kind], running = kind === "repair_check" ? workspace.test_repair?.running_check : void 0, { summary, detail } = checkObservation(operation, running, disconnected);
+}[kind], running = kind === "repair_check" ? workspace.test_repair?.running_check : void 0, { summary, detail, tone: checkTone } = checkObservation(operation, running, contact2);
 return {
 runID,
-row: { title: "Highbay", detail, tone: kind === "verification_passed" ? "done" : "working", announcement: summary, action: open2 },
+row: { title: "Highbay", detail, tone: kind === "verification_passed" ? "done" : checkTone, announcement: summary, action: open2 },
 role: {
 handle: kind,
 title: "Highbay",
@@ -133831,10 +133879,10 @@ actions: open2 === void 0 ? [] : [{ id: "result", ...open2 }]
 }
 };
 }
-function describeRepositoryCheck({ state }, disconnected) {
-let { operation, running } = slotCheckOperation(state), { summary, detail } = checkObservation(operation, running, disconnected);
+function describeRepositoryCheck({ state }, contact2) {
+let { operation, running } = slotCheckOperation(state), { summary, detail, tone } = checkObservation(operation, running, contact2);
 return {
-row: { title: "Highbay", detail, tone: "working", announcement: summary },
+row: { title: "Highbay", detail, tone, announcement: summary },
 role: { handle: "repository_check", title: "Highbay", summary, actions: [] }
 };
 }
@@ -135030,7 +135078,7 @@ editingStartCommit !== void 0 && editingStartCommit === currentCommit && startOp
 let currentCommitShort = shortCommit(currentCommit), staleDelivery = !postMigrationReady && delivery !== void 0 && currentCommit !== void 0 && delivery.commit !== currentCommit, canStartSaved = brief.action === "start" && currentCommit !== void 0 && (onStartSaved !== void 0 || importReview !== void 0), moveRequestAfterStart = staleDelivery && canStartSaved && (savedStartSummary !== void 0 || startChoiceRequired), check2 = hasServiceCheck(adoption, heldByMigration ? migration : void 0) ? adoption : void 0, dependencyFailure = dependencyCheckFailure(check2), noticeID = (0, import_react67.useId)(), headingRef = (0, import_react67.useRef)(null), recoverFocus = useFocusOnRemoval(headingRef), migrationIntent = check2 === void 0 && (!postMigrationReady && heldByMigration || startsSeparateMigration), stopHeld = !hasDesign && (checkoutStep === "restart_check" || adoption?.baseline?.state === "stopping" || adoption?.dependency_check?.state === "stopping"), notice = postMigrationReady || stopHeld ? void 0 : designStartNotice(adoption, {
 migration: migrationIntent,
 commit: staleDelivery ? currentCommitShort : void 0
-}), adoptionLeads = (adoptionPending || heldByMigration) && (check2 !== void 0 || canStartSaved || heldByMigration || repositoryHeading !== void 0 || activeRepair !== void 0 || !hasArchitectProgress && (delivery === void 0 || delivery.state === "queued" || delivery.state === "retry" || staleDelivery)), architect = team?.roles.find((role) => role.role === "guide"), offline = team?.chorus_status === "unavailable", running = agentIsRunning(architect), sent = delivery?.state === "sent" && !staleDelivery, retryMigrationNotice = brief.action === "retry" && delivery?.strategy === "migrate_first", retryingDelivery = delivery?.state === "retry", retryCheckNotice = brief.action === "retry" && delivery !== void 0 && !retryMigrationNotice && !retryingDelivery, checkingRequest = !heldByMigration && adoption !== void 0 && delivery !== void 0 && delivery.commit === adoption.repository.commit && (adoption.next_action === "wait_for_baseline" || adoption.next_action === "checking_design_dependencies" || adoption.next_action === "checking_service_imports"), architectStopped = !hasArchitectProgress && !hasDesign && !adoptionLeads && !staleDelivery && architect?.availability === "stopped" && (architect.state === "ended" || architect.state === "error" || sent), architectNeedsStart = !retryCheckNotice && brief.architect_read_at !== void 0 && !hasDesign && !adoptionLeads && sent && architect !== void 0 && canStartRoleSession(architect), showManualRetry = brief.action === "retry" && (retryMigrationNotice || retryCheckNotice || retryingDelivery || !architectStopped && (adoptionLeads || !running)), continueNotice = brief.action === "continue" && !heldByMigration, showSend = showManualRetry || continueNotice || sending && !running && !architectStopped, startBlock = canStartSaved && currentCommitShort !== void 0, actionResult = actionError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { className: "workspace-error", role: "alert", children: actionError }), sendLabel = continueNotice ? "Ask for a design" : retryMigrationNotice ? "Retry migration notice" : retryCheckNotice ? "Retry test result notice" : retryingDelivery ? "Retry request delivery" : "Send to Architect", underway = !hasDesign && adoptionLeads ? baselineRepairUnderway(testRepair, adoption) : void 0, settledRepair = !hasDesign && adoptionLeads ? settledRepairForRequest(testRepair, currentCommit, delivery?.commit) : void 0, confirmHeld = !hasDesign && adoption?.next_action === "confirm_check_stopped", setupStage = confirmHeld ? repositoryHeading === void 0 ? void 0 : { text: repositoryHeading, names: "other" } : waitsOnCheck ? { text: "Your request is saved", names: "request" } : underway !== void 0 ? { text: "Highbay is fixing the failing tests", names: "other" } : check2 !== void 0 ? { text: adoptionReadinessBadge(check2).label, names: "other" } : heldByMigration && (activeRepair === void 0 || migration.state !== "waiting_for_baseline") ? migration.state === "waiting_for_baseline" && incompleteCheck?.title !== void 0 ? { text: incompleteCheck.title, names: "other" } : { text: migrationHeadingForBrief(migration, brief.action, blockedByTests), names: "migration" } : activeRepair !== void 0 ? { text: repairHeadingForBrief(activeRepair), names: "other" } : canStartSaved || repositoryHeading === void 0 ? void 0 : { text: repositoryHeading, names: "other" }, setupHeading = setupStage?.text, repairResult = settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update merged" : "Fix merged" : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update discarded" : "Test repair discarded" : void 0, repairLeads = setupHeading === void 0 && requestLeads && !hasArchitectProgress && repairResult !== void 0, savedDecision = canStartSaved && !blockedByTests && underway === void 0 && !repairLeads && (importReview !== void 0 || savedStrategySelector !== void 0 || savedServiceSelector !== void 0), requestInLead = requestLeads && !savedDecision, earlierStartingCheck = hasDesign ? void 0 : earlierStartingBaselineForRequest(testRepair, delivery?.commit, adoption?.baseline), previousBaseline = hasDesign ? void 0 : adoption?.previous_baseline, showEarlierBaseline = previousBaseline !== void 0 && previousBaseline.op_id !== earlierStartingCheck?.op_id && previousBaseline.op_id !== repairStartingBaseline(activeRepair)?.op_id, showRepairHistory = !repairLeads && settledRepair !== void 0, showEarlierRepair = showRepairHistory || earlierStartingCheck !== void 0, repairView = underway !== void 0 || repairLeads, reviewNamesCommit = importReview !== void 0 && delivery?.commit === adoption?.repository.commit, commitMoveNotice = staleDelivery && (!blockedByTests || underway !== void 0) && settledRepair === void 0 && check2 === void 0 && !migrationRestart && !migrationCheckoutChanged && !heldImportReview && delivery !== void 0 && currentCommitShort !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { className: "stage-subtitle", children: canStartSaved && importReview === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(import_jsx_runtime94.Fragment, { children: [
+}), adoptionLeads = (adoptionPending || heldByMigration) && (check2 !== void 0 || canStartSaved || heldByMigration || repositoryHeading !== void 0 || activeRepair !== void 0 || !hasArchitectProgress && (delivery === void 0 || delivery.state === "queued" || delivery.state === "retry" || staleDelivery)), architect = team?.roles.find((role) => role.role === "guide"), offline = team?.chorus_status === "unavailable", running = agentIsRunning(architect), sent = delivery?.state === "sent" && !staleDelivery, retryMigrationNotice = brief.action === "retry" && delivery?.strategy === "migrate_first", retryingDelivery = delivery?.state === "retry", retryCheckNotice = brief.action === "retry" && delivery !== void 0 && !retryMigrationNotice && !retryingDelivery, checkingRequest = !heldByMigration && adoption !== void 0 && delivery !== void 0 && delivery.commit === adoption.repository.commit && (adoption.next_action === "wait_for_baseline" || adoption.next_action === "checking_design_dependencies" || adoption.next_action === "checking_service_imports"), architectStopped = !hasArchitectProgress && !hasDesign && !adoptionLeads && !staleDelivery && architect?.availability === "stopped" && (architect.state === "ended" || architect.state === "error" || sent), architectNeedsStart = !retryCheckNotice && brief.architect_read_at !== void 0 && !hasDesign && !adoptionLeads && sent && architect !== void 0 && canStartRoleSession(architect), showManualRetry = brief.action === "retry" && (retryMigrationNotice || retryCheckNotice || retryingDelivery || !architectStopped && (adoptionLeads || !running)), continueNotice = brief.action === "continue" && !heldByMigration, showSend = showManualRetry || continueNotice || sending && !running && !architectStopped, startBlock = canStartSaved && currentCommitShort !== void 0, actionResult = actionError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { className: "workspace-error", role: "alert", children: actionError }), sendLabel = continueNotice ? "Ask for a design" : retryMigrationNotice ? "Retry migration notice" : retryCheckNotice ? "Retry test result notice" : retryingDelivery ? "Retry request delivery" : "Send to Architect", underway = !hasDesign && adoptionLeads ? baselineRepairUnderway(testRepair, adoption) : void 0, settledRepair = !hasDesign && adoptionLeads ? settledRepairForRequest(testRepair, currentCommit, delivery?.commit) : void 0, confirmHeld = !hasDesign && adoption?.next_action === "confirm_check_stopped", migrationBaselineHeading = heldByMigration && migration.state === "waiting_for_baseline" ? incompleteCheck?.title ?? (adoption?.next_action === "wait_for_baseline" ? runningCheckWaitLabel("baseline", runningCheckFor(adoption, adoption.baseline?.op_id)) ?? (adoption.baseline?.state === "stopping" ? baselineCheckLabel("stopping") : void 0) : void 0) : void 0, setupStage = confirmHeld ? repositoryHeading === void 0 ? void 0 : { text: repositoryHeading, names: "other" } : waitsOnCheck ? { text: "Your request is saved", names: "request" } : underway !== void 0 ? { text: runningCheckWaitLabel("repair", underway.running_check) ?? "Highbay is fixing the failing tests", names: "other" } : check2 !== void 0 ? { text: runningCheckWaitLabel("dependencies", runningCheckFor(check2, check2.dependency_check?.op_id)) ?? adoptionReadinessBadge(check2).label, names: "other" } : heldByMigration && (activeRepair === void 0 || migration.state !== "waiting_for_baseline") ? migrationBaselineHeading !== void 0 ? { text: migrationBaselineHeading, names: "other" } : { text: migrationHeadingForBrief(migration, brief.action, blockedByTests), names: "migration" } : activeRepair !== void 0 ? { text: repairHeadingForBrief(activeRepair), names: "other" } : canStartSaved || repositoryHeading === void 0 ? void 0 : { text: repositoryHeading, names: "other" }, setupHeading = setupStage?.text, repairResult = settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update merged" : "Fix merged" : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update discarded" : "Test repair discarded" : void 0, repairLeads = setupHeading === void 0 && requestLeads && !hasArchitectProgress && repairResult !== void 0, savedDecision = canStartSaved && !blockedByTests && underway === void 0 && !repairLeads && (importReview !== void 0 || savedStrategySelector !== void 0 || savedServiceSelector !== void 0), requestInLead = requestLeads && !savedDecision, earlierStartingCheck = hasDesign ? void 0 : earlierStartingBaselineForRequest(testRepair, delivery?.commit, adoption?.baseline), previousBaseline = hasDesign ? void 0 : adoption?.previous_baseline, showEarlierBaseline = previousBaseline !== void 0 && previousBaseline.op_id !== earlierStartingCheck?.op_id && previousBaseline.op_id !== repairStartingBaseline(activeRepair)?.op_id, showRepairHistory = !repairLeads && settledRepair !== void 0, showEarlierRepair = showRepairHistory || earlierStartingCheck !== void 0, repairView = underway !== void 0 || repairLeads, reviewNamesCommit = importReview !== void 0 && delivery?.commit === adoption?.repository.commit, commitMoveNotice = staleDelivery && (!blockedByTests || underway !== void 0) && settledRepair === void 0 && check2 === void 0 && !migrationRestart && !migrationCheckoutChanged && !heldImportReview && delivery !== void 0 && currentCommitShort !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { className: "stage-subtitle", children: canStartSaved && importReview === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(import_jsx_runtime94.Fragment, { children: [
 "This request was saved on ",
 /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("code", { children: shortCommit(delivery.commit) }),
 ". ",
@@ -136192,7 +136240,7 @@ incompleteBaseline: workspaceAdoption?.next_action === "run_baseline" ? currentB
 serviceCheck: migrationCheck === void 0 || migrationCheckAction === void 0 ? void 0 : {
 ...adoptionReadinessBadge(migrationCheck),
 action: migrationCheckAction,
-summary: migrationCheckAction === "check_design_dependencies" || migrationCheckAction === "checking_design_dependencies" || migrationCheckAction === "retry_design_dependencies" ? migration.feature_change_id === void 0 ? "Highbay checks the design dependencies before planning the migration." : "Your request stays saved while Highbay checks its design dependencies." : migration.feature_change_id === void 0 ? "Tests passed on commit ".concat(checkedCommit, ". Highbay checks service boundaries before planning the migration.") : "Tests passed on commit ".concat(checkedCommit, ". Your request stays saved while you check its service boundaries."),
+summary: migrationCheckAction === "check_design_dependencies" || migrationCheckAction === "checking_design_dependencies" || migrationCheckAction === "retry_design_dependencies" ? migration.feature_change_id === void 0 ? "Highbay checks design dependencies before planning the migration." : "Your request stays saved. Highbay checks design dependencies before planning the migration." : migration.feature_change_id === void 0 ? "Tests passed on commit ".concat(checkedCommit, ". Highbay checks service boundaries before planning the migration.") : "Tests passed on commit ".concat(checkedCommit, ". Your request stays saved. Highbay checks service boundaries before planning the migration."),
 failure: dependencyCheckFailure(migrationCheck) ?? migrationCheck.import_check_failure?.message,
 notice: designStartNotice(migrationCheck, { commit: checkedCommit }),
 running: migrationPresentsCheck ? runningCheckFor(migrationCheck, migrationCheck.dependency_check?.op_id) : void 0,

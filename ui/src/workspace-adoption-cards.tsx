@@ -320,10 +320,10 @@ export function WorkspaceAdoptionCards({
               action: migrationCheckAction,
               summary: migrationCheckAction === "check_design_dependencies" || migrationCheckAction === "checking_design_dependencies" ||
                 migrationCheckAction === "retry_design_dependencies"
-                ? migration.feature_change_id === undefined ? "Highbay checks the design dependencies before planning the migration."
-                  : "Your request stays saved while Highbay checks its design dependencies."
+                ? migration.feature_change_id === undefined ? "Highbay checks design dependencies before planning the migration."
+                  : "Your request stays saved. Highbay checks design dependencies before planning the migration."
                 : migration.feature_change_id === undefined ? `Tests passed on commit ${checkedCommit}. Highbay checks service boundaries before planning the migration.`
-                  : `Tests passed on commit ${checkedCommit}. Your request stays saved while you check its service boundaries.`,
+                  : `Tests passed on commit ${checkedCommit}. Your request stays saved. Highbay checks service boundaries before planning the migration.`,
               failure: dependencyCheckFailure(migrationCheck) ?? migrationCheck.import_check_failure?.message,
               notice: designStartNotice(migrationCheck, { commit: checkedCommit }),
               running: migrationPresentsCheck ? runningCheckFor(migrationCheck, migrationCheck.dependency_check?.op_id) : undefined,

@@ -1,6 +1,7 @@
 // The Agents panel shows the same observed activity in its summary and Activity tab.
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ProgressMilestone, ProgressStep } from "../types";
+import { useFocusOnRemoval } from "./focus-on-removal";
 import { Icon } from "./icon";
 import { animateLiveLayout, finishLiveLayout } from "./motion";
 import { Button, LinkButton } from "./primitives";
@@ -17,7 +18,7 @@ export interface ActivityPanelRow {
   title: string;
   updateID?: string;
   detail: string;
-  tone: "working" | "queued" | "you" | "stopped" | "done" | "idle";
+  tone: "working" | "unconfirmed" | "queued" | "you" | "stopped" | "done" | "idle";
   announcement: string;
   action?: ActivityPanelAction & { compact?: { verb: string; subject: string } };
 }
@@ -236,6 +237,7 @@ export function ActivityDetails({
 }) {
   const details = useId();
   const list = useRef<HTMLDivElement>(null);
+  const recoverFocus = useFocusOnRemoval(list);
   const overflowFooter = useRef<HTMLDivElement>(null);
   const moreWorkingButton = useRef<HTMLButtonElement>(null);
   const arrivalAboveButton = useRef<HTMLButtonElement>(null);
@@ -366,7 +368,7 @@ export function ActivityDetails({
         {intro}
         {cards.length === 0 && intro === undefined
           ? <p className="activity-panel-empty">{stageWorkMessage ?? "No activity to show."}</p> : null}
-        {cards.map(card => <ActivityCard key={JSON.stringify([card.subjectID, card.role.handle])} {...card} />)}
+        {cards.map(card => <ActivityCard key={JSON.stringify([card.subjectID, card.role.handle])} cardRef={recoverFocus} {...card} />)}
         {terminalEntry === undefined ? null : <div className="activity-panel-terminal-entry">{terminalEntry}</div>}
       </div>
       {aboveLabel === undefined ? null : (
@@ -393,7 +395,9 @@ export function ActivityDetails({
 }
 
 // ActivityCard keeps the role and its recovery actions together when its subject changes.
-function ActivityCard({ subjectID, title, role, emphasize = true }: ActivityPanelCard) {
+function ActivityCard({ subjectID, title, role, emphasize = true, cardRef }: ActivityPanelCard & {
+  cardRef?: React.RefCallback<HTMLElement>;
+}) {
   const steps = role.steps ?? [];
   const milestones = role.milestones ?? [];
   const inProgress = steps.findIndex(step => step.status === "in_progress");
@@ -403,7 +407,7 @@ function ActivityCard({ subjectID, title, role, emphasize = true }: ActivityPane
   // A checklist that is live or labeled replaces the summary and its detail.
   const besideChecklist = steps.length > 0 && (role.working || role.checklistStatus !== undefined);
   return (
-    <section className="activity-panel-role" data-activity-subject={subjectID} data-activity-role={role.handle} data-status={role.status}
+    <section ref={cardRef} className="activity-panel-role" data-activity-subject={subjectID} data-activity-role={role.handle} data-status={role.status}
       data-activity-update={role.updateID} data-activity-working={role.working || undefined}
       data-settled={role.settled ? "true" : undefined} tabIndex={-1} aria-label={role.title}>
       <p className="activity-panel-role-title">

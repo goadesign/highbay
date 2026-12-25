@@ -4,7 +4,7 @@ import {
   agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine, agentReportStep,
   describeActivitySubject, questionActivitySubject, selectActivityRows,
 } from "./domain/activity";
-import { checkObservation, slotCheckOperation } from "./domain/check-progress";
+import { checkObservation, observedCheckOperationIDs, slotCheckOperation, type CheckContactState } from "./domain/check-progress";
 import { teamMessageRefID, teamMessageRefMatches, type MessageDeliveryTracker } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import { matchesStart } from "./domain/launch-choices";
@@ -23,6 +23,7 @@ import {
   type ActivityPanelAction, type ActivityPanelCard, type ActivityPanelRole, type ActivityPanelRow,
 } from "./ui";
 import { saveStoredValue, storedValue } from "./browser-storage";
+import { useCheckContactState } from "./server-contact";
 import { UnsentActivityReply } from "./features/agents/activity-reply-recovery";
 import { personReplyKey, unavailablePersonReplies, type AgentMessageDraft } from "./features/agents/message-draft";
 import type { AgentActivitySelection, AgentsController } from "./workspace-agents-controller";
@@ -103,6 +104,9 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   }, [props.agents]);
 
   const { address, displayedChangeID, workspace, observed, delivery, onNavigate, agents } = props;
+  const { repositoryCheckOpID, repairCheckOpID } = observedCheckOperationIDs(observed, workspace.test_repair?.running_check?.op_id);
+  const repoCheckContact = useCheckContactState(repositoryCheckOpID);
+  const repairCheckContact = useCheckContactState(repairCheckOpID);
   const { open: expanded, tab } = agents.state;
   const terminalSelected = agents.state.terminal !== null;
   const url = workspaceURL(address);
@@ -167,6 +171,11 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     const onPage = id === visible || !onBuild && subject.type === "change" && subject.value === displayedChangeID;
     if (subject.type === "verification" && openRunID === subject.value.run_id) return [];
     const presented = rows.flatMap((actor) => {
+      const withSubject = (item: ActivityPresentation): ActivityPresentation => {
+        // Highbay's project-level operations always belong to the project.
+        const suffix = address.kind === "project" || onPage || (subject.type === "project" && actor.type !== "agent") ? undefined : title;
+        return suffix === undefined ? item : { ...item, row: { ...item.row, detail: [item.row.detail, suffix].filter(Boolean).join(" · ") } };
+      };
       if (actor.type === "agent") {
         const agent = describeAgent(props, subject, actor.role, actor.value);
         const onOpen: React.MouseEventHandler<HTMLButtonElement> = (event) =>
@@ -191,7 +200,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
             : { kind: "verdict", id: subject.value.change_id, runID: subject.value.run_id };
           agent.role.subject = <WorkspaceLink address={destination} title={title} variant="quiet" onNavigate={onNavigate}>{title}</WorkspaceLink>;
         }
-        return [agent];
+        return [withSubject(agent)];
       }
       if (actor.type === "design_update" && subject.type === "change") {
         const { update_id, request_revision, kind, phase, has_answers } = actor.value;
@@ -217,7 +226,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
             } });
           },
         } satisfies ActivityPanelAction : undefined;
-        return [{
+        return [withSubject({
           row: {
             title, updateID: update_id, detail: summary, tone: "queued",
             announcement: `${title}. ${summary}`, action: review,
@@ -226,10 +235,10 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
             handle: "design-update:" + update_id, updateID: update_id, title, summary,
             actions: review === undefined ? undefined : [{ ...review, id: "open" }],
           },
-        } satisfies ActivityPresentation];
+        } satisfies ActivityPresentation)];
       }
-      if (actor.type === "design_check") return [describeDesignCheck(actor.value)];
-      if (actor.type === "repository_check") return [describeRepositoryCheck(actor.value, props.disconnected)];
+      if (actor.type === "design_check") return [withSubject(describeDesignCheck(actor.value))];
+      if (actor.type === "repository_check") return [withSubject(describeRepositoryCheck(actor.value, repoCheckContact))];
       if (actor.type !== "highbay") return [];
       const run = subject.type === "verification" ? subject.value : undefined;
       const finished = actor.value === "verification_passed";
@@ -238,7 +247,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
         label: "Open",
         onClick: () => onNavigate({ kind: "verdict", id: run.change_id, runID: run.run_id }),
       } : undefined;
-      return [describeOperation(actor.value, open, run?.run_id, workspace, props.disconnected)];
+      return [withSubject(describeOperation(actor.value, open, run?.run_id, workspace, repairCheckContact))];
     });
     return presented.length === 0 ? [] : [{ id, title: onPage ? undefined : title, onPage, presented }];
   });
@@ -259,8 +268,10 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     const detail = questionCountLabel(count);
     const onOpen: React.MouseEventHandler<HTMLButtonElement> = (event) =>
       agents.openAgentActivity({ role: question, subject }, event.currentTarget);
+    const rowDetail = [detail, address.kind === "project" || group.onPage ? undefined : group.title]
+      .filter(Boolean).join(" · ");
     group.presented.push({
-      row: { title: name, detail, tone: "you", announcement: `${name}. ${detail}`, action: { label: questionActionLabel(count), onClick: onOpen } },
+      row: { title: name, detail: rowDetail, tone: "you", announcement: `${name}. ${detail}`, action: { label: questionActionLabel(count), onClick: onOpen } },
       role: { handle: question.handle, title: name, status: "you", onOpen,
         actions: [{ id: "questions", label: questionActionLabel(count), onClick: onOpen }] },
     });
@@ -339,15 +350,9 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const unsentLabel = drafts.length === 1 ? "Unsent reply" : `${drafts.length} unsent replies`;
   const row: ActivityPanelRow | undefined = first === undefined ? drafts.length === 0 ? undefined : {
     title: unsentLabel, detail: "", tone: "idle", announcement: unsentLabel,
-  } : {
-    ...first.row,
-    detail: [
-      address.kind === "project" && workingAgents > 1 && first.role.working
-        ? `${workingAgents} agents working` : first.row.detail,
-      // The design check always belongs to the project: naming it adds nothing.
-      address.kind === "project" || first.role.handle === designCheckHandle ? undefined : summaryRows[0]?.title,
-    ].filter(Boolean).join(" · "),
-  };
+  } : address.kind === "project" && workingAgents > 1 && first.role.working ? {
+    ...first.row, detail: `${workingAgents} agents working`,
+  } : first.row;
   const selection = agents.state.selectedAgentActivity;
   const showingSelection = selection !== undefined && !terminalSelected;
   const selectedReply = selection?.question === undefined ? undefined : personReplyKey(selection.question);
@@ -379,9 +384,10 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   }
   const stageNames = props.stageAgents.map((role) =>
     formatSenderName(role.role, role.service_key, props.serviceTitles, props.singleServiceKey));
-  const stageWorkMessage = stageNames.length === 0 ? undefined : stageNames.length === 1
-    ? `The ${stageNames[0]}’s work is on this page.`
-    : `This page shows work from ${new Intl.ListFormat("en").format(stageNames)}.`;
+  const stageWorkMessage = props.disconnected ? "Reconnecting to Highbay."
+    : stageNames.length === 0 ? undefined : stageNames.length === 1
+      ? `The ${stageNames[0]}’s work is on this page.`
+      : `This page shows work from ${new Intl.ListFormat("en").format(stageNames)}.`;
   useLayoutEffect(() => {
     // A refresh can temporarily remove the question without leaving the same address.
     const question = document.querySelector<HTMLElement>("[data-activity-question]")?.dataset.activityQuestion;
@@ -920,7 +926,7 @@ function ActivityMessageComposer({ name, draftKey, agents, showParentLink, draft
 function summaryRank({ row, role }: ActivityPresentation): number {
   if (row.tone === "you") return 0;
   if (role.handle === designCheckHandle) return 1;
-  return row.tone === "working" ? 2 : 3;
+  return row.tone === "working" || row.tone === "unconfirmed" ? 2 : 3;
 }
 
 // describeDesignCheck shows Highbay's check of the Architect's draft and only
@@ -943,7 +949,7 @@ function describeOperation(
   open: ActivityPanelAction | undefined,
   runID: string | undefined,
   workspace: WorkspaceOverview,
-  disconnected: boolean | undefined,
+  contact: CheckContactState | undefined,
 ): ActivityPresentation {
   const operation = {
     initializing: "Preparing the project",
@@ -954,8 +960,8 @@ function describeOperation(
     verification_passed: "Verification passed",
   }[kind];
   const running = kind === "repair_check" ? workspace.test_repair?.running_check : undefined;
-  const { summary, detail } = checkObservation(operation, running, disconnected);
-  const tone = kind === "verification_passed" ? "done" : "working";
+  const { summary, detail, tone: checkTone } = checkObservation(operation, running, contact);
+  const tone = kind === "verification_passed" ? "done" : checkTone;
   return {
     runID,
     row: { title: "Highbay", detail, tone, announcement: summary, action: open },
@@ -973,12 +979,12 @@ function describeOperation(
 // slot. The first-use checks take the slot in turn, so they share one row,
 // which an open list keeps in its place as the slot passes on.
 function describeRepositoryCheck(
-  { state }: RepositoryCheckActivity, disconnected: boolean | undefined,
+  { state }: RepositoryCheckActivity, contact: CheckContactState | undefined,
 ): ActivityPresentation {
   const { operation, running } = slotCheckOperation(state);
-  const { summary, detail } = checkObservation(operation, running, disconnected);
+  const { summary, detail, tone } = checkObservation(operation, running, contact);
   return {
-    row: { title: "Highbay", detail, tone: "working", announcement: summary },
+    row: { title: "Highbay", detail, tone, announcement: summary },
     role: { handle: "repository_check", title: "Highbay", summary, actions: [] },
   };
 }
