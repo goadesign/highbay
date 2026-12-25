@@ -414,10 +414,10 @@ export function BuilderCopyReview({
               void copyValue("Working copy folder", review.folder, event.currentTarget)}>Copy folder</LinkButton></dd>
           </div>
         </dl>
-        <p>{ignoredCount} ignored {ignoredCount === 1 ? "file" : "files"} from the last check. Other files in the copy can stay.</p>
+        <p>{ignoredCount} ignored {ignoredCount === 1 ? "file" : "files"} from the last check. Other ignored files can stay.</p>
         <IgnoredCollisionPaths key={review.id} targetID={targetID} reviewID={review.id}
-          observation={review.observed_at + "/" + checkAttempt} request={request} busy={offline || checking} paused={paused}
-          checking={checking} returnFocusTo={reviewHeading} />
+          savedCount={ignoredCount} observation={review.observed_at + "/" + checkAttempt} request={request}
+          busy={offline || checking} paused={paused} checking={checking} returnFocusTo={reviewHeading} />
         {copy?.label === "Working copy folder" && copy.kind !== "manual" ?
           <p role="status">{copy.kind === "copied" ? "Copied working copy folder." : "Couldn't copy working copy folder. Try again."}</p> : null}
       </section>}

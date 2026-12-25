@@ -642,7 +642,7 @@ untracked files. If the copy is detached, create a branch before committing.
 If the assigned branch would replace ignored files, the warning counts them
 beside the working copy folder. Choose **Show current ignored paths** to find
 the files, then move them to a safe place outside the working copy. Other
-files in the same folder can stay. You can open the Builder's terminal from
+ignored files in the same folder can stay. You can open the Builder's terminal from
 the warning when the terminal is available.
 
 If a switch left only part of the assigned checkout in place, Highbay stops

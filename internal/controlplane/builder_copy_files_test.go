@@ -90,7 +90,7 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	assertRefused(t, err, "not_found")
 	_, err = cp.CheckBuildWorkingCopy(user, &genhighbay.CheckBuildWorkingCopyPayload{TargetID: target, ReviewID: review.ID})
 	assertRefused(t, err, "unavailable")
-	assert.ErrorContains(t, err, "Restore the copy, then check it again.")
+	assert.ErrorContains(t, err, "Restore the copy before retrying.")
 	require.NoError(t, os.Rename(moved, dir))
 
 	// Last-check matches use exact path bytes even when search would find a
