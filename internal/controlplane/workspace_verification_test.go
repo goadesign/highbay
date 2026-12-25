@@ -73,7 +73,7 @@ type (
 )
 
 var (
-	// layoutStoryRepoTrees caches authored 8-commit layout repositories by Story source.
+	// layoutStoryRepoTrees caches authored layout repositories by Story source.
 	layoutStoryRepoTrees sync.Map
 )
 
@@ -990,8 +990,8 @@ func layoutDesignDependencies(module []byte, sum string) (map[string]string, err
 	return digests, nil
 }
 
-// buildLayoutStoryRepoInDir constructs the 7-commit layout fixture repository
-// once inside dir so tests can materialize isolated copies without spawning git.
+// buildLayoutStoryRepoInDir constructs the layout fixture repository once
+// inside dir so tests can materialize isolated copies without spawning git.
 func buildLayoutStoryRepoInDir(ctx context.Context, dir string, authored map[string]string) (layoutRepo, error) {
 	workspace := filepath.Join(dir, "services", "shop")
 	if err := os.MkdirAll(workspace, 0o755); err != nil {
