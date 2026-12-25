@@ -3413,7 +3413,8 @@ type AddToBuildResponseBody struct {
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
-	// Assigned workers observed unable to continue after setup.
+	// Assigned workers observed unable to continue after setup. An open working
+	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
@@ -3447,7 +3448,8 @@ type PauseBuildResponseBody struct {
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
-	// Assigned workers observed unable to continue after setup.
+	// Assigned workers observed unable to continue after setup. An open working
+	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
@@ -3481,7 +3483,8 @@ type ResumeBuildResponseBody struct {
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
-	// Assigned workers observed unable to continue after setup.
+	// Assigned workers observed unable to continue after setup. An open working
+	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
@@ -3515,7 +3518,8 @@ type FinishBuildSetupResponseBody struct {
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
-	// Assigned workers observed unable to continue after setup.
+	// Assigned workers observed unable to continue after setup. An open working
+	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
@@ -3549,7 +3553,8 @@ type StartBuildWorkersResponseBody struct {
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
-	// Assigned workers observed unable to continue after setup.
+	// Assigned workers observed unable to continue after setup. An open working
+	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
@@ -3583,7 +3588,8 @@ type CheckBuildWorkingCopyResponseBody struct {
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
-	// Assigned workers observed unable to continue after setup.
+	// Assigned workers observed unable to continue after setup. An open working
+	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
@@ -3914,7 +3920,8 @@ type RunChecksAgainResponseBody struct {
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
-	// Assigned workers observed unable to continue after setup.
+	// Assigned workers observed unable to continue after setup. An open working
+	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
@@ -18741,7 +18748,8 @@ type BuildTargetProgressResponseBody struct {
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
-	// Assigned workers observed unable to continue after setup.
+	// Assigned workers observed unable to continue after setup. An open working
+	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.

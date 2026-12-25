@@ -14737,7 +14737,20 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     { key: "service:a", kind: "service", title: "A", summary: "Building", status: "active", pulse: true, settled: false },
     { key: "service:b", kind: "service", title: "B", summary: "Stopped", status: "attention", pulse: false, settled: false },
     { key: "verify", kind: "verify", title: "Verify", summary: "Waiting", status: "pending", pulse: false, settled: false },
-  ], "implementing"), "service:b", "defaultSelectedBuildRow auto-selects blocked worker before active worker");
+  ], "implementing", false), "service:b", "defaultSelectedBuildRow auto-selects blocked worker before active worker");
+  // A paused build has no running worker: it opens on the first unfinished
+  // worker, and on Verify once every worker is done. Waiting workers of a
+  // running build leave Verify to say when verification runs.
+  const pausedRows = (firstStatus) => [
+    { key: "service:a", kind: "service", title: "A", summary: "Checked", status: firstStatus, pulse: false, settled: false },
+    { key: "service:b", kind: "service", title: "B", summary: "Paused", status: "pending", pulse: false, settled: false },
+    { key: "verify", kind: "verify", title: "Verify", summary: "Paused", status: "pending", pulse: false, settled: false },
+  ];
+  assert.deepEqual([
+    defaultSelectedBuildRow(pausedRows("done"), "implementing", true),
+    defaultSelectedBuildRow(pausedRows("done").map((row) => ({ ...row, status: "done" })), "implementing", true),
+    defaultSelectedBuildRow(pausedRows("done"), "implementing", false),
+  ], ["service:b", "verify", "verify"], "a paused build opens on its first unfinished worker");
 
   const offlineHtml = renderToStaticMarkup(React.createElement(BuildView, {
     heading: "Service checked",
@@ -20569,6 +20582,74 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       !detail().textContent.includes("repair in progress") &&
       !detail().textContent.includes("Builders are repairing"),
       "paused during repair never claims repair is in progress");
+
+    // 10b. Pausing keeps the row on screen for its target, though the paused
+    //      result drops the later Builder's blocker. Another target, or a fresh
+    //      reopen of the paused Build, opens on the first unfinished worker.
+    const pausedServices = baseProps.services.map(({ blocker, ...service }) =>
+      ({ ...service, detail: "Paused", active: false, attention: false }));
+    const pauseProps = { ...baseProps, key: "pause", targetID: "tgt-pause" };
+    const showing = () => detail().getAttribute("data-build-row");
+    const shown = [];
+    for (const props of [
+      pauseProps,
+      { ...pauseProps, paused: true, services: pausedServices },
+      { ...pauseProps, targetID: "tgt-pause-2", paused: true, services: pausedServices },
+      { ...pauseProps, key: "pause-reopened", paused: true, services: pausedServices },
+    ]) {
+      React.act(() => { root.render(React.createElement(BuildView, props)); });
+      shown.push(showing());
+    }
+    assert.deepEqual(shown, ["service:loans", "service:loans", "service:catalog", "service:catalog"],
+      "pausing keeps the blocked Builder on screen; another target or a reopen opens the first unfinished worker");
+
+    // An otherwise empty Verify says what resuming starts, never that
+    // verification is starting, and names accepted tests when a Tester exists.
+    React.act(() => { host.querySelector('[id="build-tab-verify"]').click(); });
+    const waitingNote = detail().querySelector(".build-detail-note")?.textContent;
+    React.act(() => {
+      root.render(React.createElement(BuildView, {
+        ...pauseProps, key: "pause-ready", paused: true,
+        services: pausedServices.map((service) => ({ ...service, detail: "Checked", checked: true })),
+        testerStatus: { state: "accepted", label: "Tests accepted", ready: true, active: false, attention: false },
+      }));
+    });
+    assert.deepEqual([waitingNote, showing(), detail().querySelector(".build-detail-note")?.textContent], [
+      "After you resume, verification runs automatically once every service is checked.",
+      "verify",
+      "All services are checked and acceptance tests are accepted. Verification runs automatically after you resume.",
+    ], "a paused Verify says what resuming starts");
+
+    // 10c. Pause and Resume are one control. While its own request is out it
+    //      keeps focus and ignores presses; after a refusal or the reply it is
+    //      the same focused control. Other pending work disables it.
+    const presses = [];
+    const runControl = () => host.querySelector(".build-stage-actions button");
+    const renderRun = (paused, pending, busy) => React.act(() => {
+      root.render(React.createElement(BuildView, {
+        ...pauseProps, key: "run", paused, busy,
+        controls: paused ? { resume: () => presses.push("resume"), pending } : { pause: () => presses.push("pause"), pending },
+      }));
+    });
+    const runState = (control) => [runControl() === control, dom.window.document.activeElement === control,
+      control.textContent.trim(), control.disabled, control.getAttribute("aria-busy")];
+    renderRun(false, false, false);
+    const control = runControl();
+    control.focus();
+    renderRun(false, true, true);
+    React.act(() => { control.click(); });
+    const pending = runState(control);
+    renderRun(false, false, false);
+    const refused = runState(control);
+    renderRun(true, false, false);
+    const resumable = runState(control);
+    renderRun(true, false, true);
+    assert.deepEqual([pending, refused, resumable, control.disabled, presses], [
+      [true, true, "Pause", false, "true"],
+      [true, true, "Pause", false, null],
+      [true, true, "Resume build", false, null],
+      true, [],
+    ], "a pending Pause keeps focus and ignores presses until the same control offers Resume");
 
     // 6d. One Builder checked catalog and now repairs loans, while the Tester
     //     that already submitted its tests waits on a permission prompt. Both

@@ -24,7 +24,7 @@ import { ServiceStartupReviewCard } from "./service-startup-review";
 import { VerificationFailureReply, type VerificationReplyActions } from "./verification-failure-reply";
 import {
   Alert, Badge, Button, CopyRecoveryDialog, FileReviewRows, Icon, LinkButton, ProgressChecklist, RoleAvatar,
-  WorkspaceLink, canFocusCopyRecovery, useCheckSettling, writeClipboardText,
+  WorkspaceLink, canFocusCopyRecovery, useCheckSettling, useFocusOnRemoval, writeClipboardText,
 } from "../../ui";
 
 // BuildServiceDetailRow carries the data required to render one service slice detail pane.
@@ -301,7 +301,7 @@ const unshownBranch = "a name that is not shown";
 // BuilderCopyReview puts the recheck with its instructions so a changed list
 // of saved paths cannot move the action. Only ordinary paths open current files.
 export function BuilderCopyReview({
-  review, targetID, request, builder, checkFor, paused, busy, offline, checking, checkRef, onCheck, onOpenPath, onBrowse, actions,
+  review, targetID, request, builder, checkFor, paused, busy, offline, checking, onCheck, onOpenPath, onBrowse, onMessage, terminal,
 }: {
   review: WorkingCopyReview;
   targetID: BuildTargetProgress["target"]["id"];
@@ -312,17 +312,19 @@ export function BuilderCopyReview({
   busy: boolean;
   offline: boolean;
   checking: boolean;
-  checkRef?: React.RefCallback<HTMLButtonElement>;
   onCheck: () => void;
   onOpenPath?: (path: string, opener: HTMLButtonElement) => void;
   onBrowse?: (opener: HTMLButtonElement) => void;
-  actions: React.ReactNode;
+  onMessage?: () => void;
+  terminal?: { open: boolean; toggle: (opener: HTMLButtonElement) => void };
 }) {
   const disclosureID = useId();
   const [expanded, setExpanded] = useState(false);
   const [copy, setCopy] = useState<CopyFeedback>();
   const [checkAttempt, setCheckAttempt] = useState(0);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const recoverReviewFocus = useFocusOnRemoval(reviewHeading, "#build-stage-detail h2");
+  const recoverActionFocus = useFocusOnRemoval(reviewHeading);
   const copyAttempt = useRef(0);
   const { checkout, expected_branch: expectedBranch, commit, paths, path_count: pathCount, ignored_path_count: ignoredCount } = review;
   const detached = checkout.kind === "detached";
@@ -364,7 +366,7 @@ export function BuilderCopyReview({
     else setCopy({ kind: "failed", label });
   }
 
-  return <Alert variant="warning" data-copy-review={review.id}>
+  return <Alert ref={recoverReviewFocus} variant="warning" data-copy-review={review.id}>
     <div className="build-copy-review-lead">
       <h3 ref={reviewHeading} className="build-copy-review-title" data-copy-review-heading="" tabIndex={-1}>
         {heading}
@@ -373,7 +375,7 @@ export function BuilderCopyReview({
       {instructions === "" ? null : <p>{instructions}{paused ? "" : " Then check again to resume."}</p>}
       {paused ? <p id={resumeHintID}>Resume the build before checking again.</p> : null}
       <div className="workspace-actions">
-        <Button ref={checkRef} variant={paused ? "secondary" : "primary"} disabled={busy && !paused && !checking}
+        <Button variant={paused ? "secondary" : "primary"} disabled={busy && !paused && !checking}
           aria-disabled={paused || checking || undefined} aria-busy={checking || undefined}
           aria-describedby={paused ? resumeHintID : undefined} aria-label={checkLabel} data-copy-review-check=""
           onClick={paused || busy || checking ? undefined : () => {
@@ -386,7 +388,12 @@ export function BuilderCopyReview({
           onClick={(event) => onBrowse(event.currentTarget)}>
           {pathCount > paths.length ? "Browse changed files" : "Browse current files"}
         </Button>}
-        {actions}
+        {onMessage === undefined ? null : <Button ref={recoverActionFocus} variant="secondary" disabled={busy}
+          onClick={onMessage}>Message Builder</Button>}
+        {terminal === undefined ? null : <Button ref={recoverActionFocus} variant="secondary" disabled={busy}
+          onClick={(event) => terminal.toggle(event.currentTarget)}>
+          {terminal.open ? "Close terminal" : "Open terminal"}
+        </Button>}
       </div>
     </div>
     <div className="build-copy-evidence">
@@ -783,17 +790,18 @@ export function BuildDetailPane({
         )}
       </Alert>
     ) : null}
-    {!paused && startupReview === undefined && startup?.state !== "preparing" &&
+    {startupReview === undefined && startup?.state !== "preparing" &&
       phase !== "review_ready" && phase !== "verification_unreadable" &&
       latest === undefined && repair === undefined && autoVerifyFailure === undefined ? (
+      // An otherwise empty Verify says when verification runs; a paused build
+      // starts nothing until the person resumes it.
       <p className="build-detail-note">
         {allReady
-          ? (testerStatus === undefined
-            ? "All services are checked. Verification is starting automatically."
-            : "All services are checked and acceptance tests are accepted. Verification is starting automatically.")
-          : (testerStatus === undefined
-            ? "Verification runs automatically once every service is checked."
-            : "Verification runs automatically once every service is checked and acceptance tests are accepted.")}
+          ? `${testerStatus === undefined ? "All services are checked."
+            : "All services are checked and acceptance tests are accepted."} ${paused
+            ? "Verification runs automatically after you resume." : "Verification is starting automatically."}`
+          : `${paused ? "After you resume, verification" : "Verification"} runs automatically once every service is checked${
+            testerStatus === undefined ? "" : " and acceptance tests are accepted"}.`}
       </p>
     ) : null}
   </>;

@@ -2301,7 +2301,8 @@ type (
 		Paused bool
 		// User-owned worker sessions still observed running after a pause.
 		RunningAttachedWorkers []*BuildWorker
-		// Assigned workers observed unable to continue after setup.
+		// Assigned workers observed unable to continue after setup. An open working
+		// copy review remains visible when the build is paused.
 		WorkerBlockers []*BuildWorkerBlocker
 		// Exact candidate available for verification or trial when the target has
 		// assembled.

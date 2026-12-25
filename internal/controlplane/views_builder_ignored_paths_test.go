@@ -60,6 +60,15 @@ const checkRoute = "/build/target/" + input.target + "/working-copy-reviews/" + 
 const fileRoute = "/build/target/" + input.target + "/services/shipments/working-copy/files";
 const heading = () => page.$(selector + " [data-copy-review-heading]");
 const named = label => page.$$(selector + " button").find(item => item.textContent.trim() === label);
+const showLatest = async () => {
+  await control(origin, "reply", {key: "GET /change-updates", status: 200, body: {version: "copy-review-changed"}});
+  page.setHidden(false);
+};
+const togglePause = async () => {
+  page.setHidden(true);
+  await control(origin, "act", {key: "toggle-copy-review-pause"});
+  await showLatest();
+};
 
 await until(() => heading()?.textContent === "Uncommitted and ignored files block the branch switch",
   "the mixed review lost one of its remedies");
@@ -109,8 +118,7 @@ expect(named("Message Builder") && named("Open terminal"), "the active review lo
 
 // Another view pauses the build while the owner is still reading this card.
 check.focus();
-await control(origin, "act", {key: "toggle-copy-review-pause"});
-page.setHidden(false);
+await togglePause();
 await until(() => check.getAttribute("aria-disabled") === "true" && page.text(selector).includes("Resume the build before checking again."),
   "the paused review did not explain why it cannot check again");
 expect(page.$(":focus") === check && named("Hide current ignored paths") &&
@@ -120,7 +128,8 @@ check.click();
 expect(page.sent("POST", checkRoute).length === 1, "the paused check sent an operation");
 named("Hide current ignored paths").click();
 const namesReads = page.sent("GET", namesRoute).length;
-named("Show current ignored paths").click();
+const showNames = await until(() => named("Show current ignored paths"), "the ignored-path disclosure did not close");
+showNames.click();
 await until(() => page.sent("GET", namesRoute).length > namesReads && page.text(ignoredList).includes(input.paths[16]),
   "the paused review could not reopen the live ignored paths");
 ordinary.focus();
@@ -144,18 +153,35 @@ await until(() => reopened.$(":focus") && reopened.$(":focus") === reopened.$(se
 reopened.close();
 
 check.focus();
-await control(origin, "act", {key: "toggle-copy-review-pause"});
-page.setHidden(false);
+await togglePause();
 await until(() => !check.hasAttribute("aria-disabled"), "resuming did not enable the same check");
 expect(page.$(":focus") === check && named("Hide current ignored paths"), "resuming lost the check or the open disclosure");
+
+named("Message Builder").focus();
+await togglePause();
+await until(() => !named("Message Builder") && page.$(":focus") === heading(), "a removed Builder action lost focus");
+await togglePause();
+await until(() => !check.hasAttribute("aria-disabled"), "the second resume did not reopen the check");
 
 check.click();
 await until(() => heading()?.textContent === "Ignored files block the branch switch", "the review did not keep the ignored blocker");
 expect(page.$(selector + " [data-copy-review-check]") === check &&
   !page.text(selector).includes("Commit or stash") && named("Hide current ignored paths") !== undefined,
   "the recheck replaced the control, closed the disclosure, or offered the wrong remedy");
-check.click();
+named("Hide current ignored paths").focus();
+page.setHidden(true);
+const other = await openPage(origin, {storage: page.win.localStorage, search: "?view=build"});
+const otherCheck = await until(() => {
+  const button = other.$(selector + " [data-copy-review-check]");
+  return button && !button.hasAttribute("aria-disabled") && !button.disabled && button;
+}, "the second tab did not reopen the resumed review");
+otherCheck.click();
+await until(() => other.sent("POST", checkRoute).length === 1 && !other.$(selector),
+  "checking from the second tab did not clear the review");
+other.close();
+await showLatest();
 await until(() => !page.$(selector), "the review stayed after both blockers cleared");
+await until(() => page.$(":focus") === page.$("#build-stage-detail h2"), "clearing the review lost the reader's place in Build");
 page.close();
 `)
 }
