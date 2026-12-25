@@ -1953,12 +1953,14 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   await waitFor("The stop under way did not end in a stopped check", stopped);
 
   // A Restart pressed from the keyboard leaves the focus on the tests'
-  // notice, where a repeated Enter does nothing and Tab reaches Stop.
+  // notice, where a repeated Enter does nothing and Tab reaches Stop. Stop is
+  // described first by that notice and then by what stopping holds, so only
+  // the first id it names is the notice.
   facts.check_stop.restart_tab_presses = await tabTo(CHECK_STOP_LABELS.restart);
   await pressEnter(tab);
   await waitFor("The second restart did not run the tests", running);
   const onNotice = `(() => {
-    const notice = (${button(CHECK_STOP_LABELS.stop)})?.getAttribute('aria-describedby') ?? '';
+    const notice = ((${button(CHECK_STOP_LABELS.stop)})?.getAttribute('aria-describedby') ?? '').split(' ')[0];
     return notice !== '' && document.activeElement?.id === notice;
   })()`;
   if ((await until(tab, onNotice)).timed_out) {
