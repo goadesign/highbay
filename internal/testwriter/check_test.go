@@ -386,11 +386,12 @@ var _ = Suite("second", func() {
 }
 
 // TestCheckLimitsTheBuildAndTheListing runs a complete copy with stand-ins
-// for the build and listing that sleep just below, at and just above
-// a shortened limit, and give a program and a declaration otherwise. Below the
-// limit the copy is accepted; at and above it the step's limit is the finding.
-// A stand-in listing that leaves out a required scenario gives that scenario's
-// finding.
+// for the build and listing. A step that returns only after its own limit
+// ended its context is that step's finding, quoting that step's limit, even
+// when it succeeds; TestWithinLimitIsInclusiveAtTheDeadline owns the exact
+// clock boundary. A stand-in listing that leaves out a required scenario gives
+// that scenario's finding, and a build stopped at its limit keeps the
+// compilation it completed for the next check, which is accepted.
 func TestCheckLimitsTheBuildAndTheListing(t *testing.T) {
 	t.Parallel()
 	skipInShortMode(t)
@@ -402,7 +403,9 @@ func TestCheckLimitsTheBuildAndTheListing(t *testing.T) {
 	writeFiles(t, filepath.Join(wc.Project(), "eval"), map[string]string{
 		"acceptance/acceptance.go": fixtureAcceptance(quietInit, "RefundOverLimit", "StoreCreditWithinLimit"),
 	})
-	const limit = 500 * time.Millisecond
+	// expired is the limit of the step under test; the other step keeps the
+	// Checker's own limit, so only the step under test can reach one.
+	const expired = time.Millisecond
 	declare := func(ids ...string) []byte {
 		d := suite.Declaration{ID: "shop_acceptance", Environment: "scripted-model"}
 		for _, id := range ids {
@@ -413,46 +416,73 @@ func TestCheckLimitsTheBuildAndTheListing(t *testing.T) {
 		return b
 	}
 	complete := declare("prices_tea", "refund_over_limit", "store_credit_within_limit")
-	sleepThenBuild := func(d time.Duration) func(context.Context, candidate.BuildSpec, func(*exec.Cmd) error) error {
-		return func(_ context.Context, spec candidate.BuildSpec, _ func(*exec.Cmd) error) error {
-			time.Sleep(d)
-			return os.WriteFile(spec.Out, []byte("stand-in program"), 0o700)
+	// waitForLimit returns once the step's limit ends its context. It fails
+	// the test after ten seconds instead, so a step run without its deadline
+	// cannot hold the package until its timeout.
+	waitForLimit := func(t *testing.T, ctx context.Context) {
+		t.Helper()
+		select {
+		case <-ctx.Done():
+		case <-time.After(10 * time.Second):
+			t.Error("the step's limit did not end its context")
 		}
 	}
-	sleepThenList := func(d time.Duration, out []byte) func(context.Context, candidate.Artifact, candidate.Spec, int, func(*exec.Cmd) error) ([]byte, error) {
+	buildStandIn := func(_ context.Context, spec candidate.BuildSpec, _ func(*exec.Cmd) error) error {
+		return os.WriteFile(spec.Out, []byte("stand-in program"), 0o700)
+	}
+	listing := func(out []byte) func(context.Context, candidate.Artifact, candidate.Spec, int, func(*exec.Cmd) error) ([]byte, error) {
 		return func(context.Context, candidate.Artifact, candidate.Spec, int, func(*exec.Cmd) error) ([]byte, error) {
-			time.Sleep(d)
 			return out, nil
 		}
 	}
 	cases := []struct {
 		name      string
-		build     time.Duration
-		list      time.Duration
-		listed    []byte
+		setup     func(t *testing.T, c *Checker)
 		wantKind  FindingKind
 		wantWords string
 	}{
-		{name: "build just below", build: limit - 200*time.Millisecond, listed: complete},
-		{name: "build at", build: limit, listed: complete, wantKind: FindingBuild, wantWords: "did not finish building within 500ms"},
-		{name: "build just above", build: limit + 200*time.Millisecond, listed: complete, wantKind: FindingBuild, wantWords: "did not finish building within 500ms"},
-		{name: "listing just below", list: limit - 200*time.Millisecond, listed: complete},
-		{name: "listing at", list: limit, listed: complete, wantKind: FindingListing, wantWords: "did not finish within 500ms"},
-		{name: "listing just above", list: limit + 200*time.Millisecond, listed: complete, wantKind: FindingListing, wantWords: "did not finish within 500ms"},
-		{name: "a listing without a required scenario", listed: declare("prices_tea", "store_credit_within_limit"),
-			wantKind: FindingMissingScenario, wantWords: `scenario "refund_over_limit"`},
+		{
+			name: "a build that succeeds after its limit",
+			setup: func(t *testing.T, c *Checker) {
+				c.buildLimit = expired
+				c.build = func(ctx context.Context, spec candidate.BuildSpec, run func(*exec.Cmd) error) error {
+					waitForLimit(t, ctx)
+					return buildStandIn(ctx, spec, run)
+				}
+			},
+			wantKind:  FindingBuild,
+			wantWords: "did not finish building within 1ms",
+		},
+		{
+			name: "a listing that succeeds after its limit",
+			setup: func(t *testing.T, c *Checker) {
+				c.listLimit = expired
+				c.list = func(
+					ctx context.Context, _ candidate.Artifact, _ candidate.Spec, _ int, _ func(*exec.Cmd) error,
+				) ([]byte, error) {
+					waitForLimit(t, ctx)
+					return complete, nil
+				}
+			},
+			wantKind:  FindingListing,
+			wantWords: "did not finish within 1ms",
+		},
+		{
+			name: "a listing without a required scenario",
+			setup: func(_ *testing.T, c *Checker) {
+				c.list = listing(declare("prices_tea", "store_credit_within_limit"))
+			},
+			wantKind:  FindingMissingScenario,
+			wantWords: `scenario "refund_over_limit"`,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			c := *testChecker
-			c.buildLimit, c.listLimit = limit, limit
-			c.build, c.list = sleepThenBuild(tc.build), sleepThenList(tc.list, tc.listed)
+			c.build, c.list = buildStandIn, listing(complete)
+			tc.setup(t, &c)
 			v, err := c.Check(t.Context(), wc, fixtureSuite, branch, start, refundStories)
 			require.NoError(t, err)
-			if tc.wantKind == "" {
-				assert.True(t, v.Accepted(), "%+v", v.Findings)
-				return
-			}
 			require.Len(t, v.Findings, 1, "%+v", v.Findings)
 			assert.Equal(t, tc.wantKind, v.Findings[0].Kind)
 			assert.Contains(t, v.Findings[0].Message, tc.wantWords)
@@ -462,8 +492,8 @@ func TestCheckLimitsTheBuildAndTheListing(t *testing.T) {
 		c := *testChecker
 		c.workDir = t.TempDir()
 		c.buildCacheDir = t.TempDir()
-		c.buildLimit, c.listLimit = limit, limit
-		c.list = sleepThenList(0, complete)
+		c.buildLimit = expired
+		c.list = listing(complete)
 		var home string
 		c.build = func(ctx context.Context, spec candidate.BuildSpec, _ func(*exec.Cmd) error) error {
 			home = spec.WorkDir
@@ -475,17 +505,20 @@ func TestCheckLimitsTheBuildAndTheListing(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(cache, "completed-entry"), []byte("completed"), 0o600); err != nil {
 				return err
 			}
-			<-ctx.Done()
+			waitForLimit(t, ctx)
 			return ctx.Err()
 		}
 		v, err := c.Check(t.Context(), wc, fixtureSuite, branch, start, refundStories)
 		require.NoError(t, err)
 		require.Len(t, v.Findings, 1)
 		assert.Equal(t, FindingBuild, v.Findings[0].Kind)
-		assert.Equal(t, "The test program did not finish building within 500ms. "+
+		assert.Equal(t, "The test program did not finish building within 1ms. "+
 			"Report again: the retained build cache can reuse compilation that completed. "+
 			"If it still does not finish, make the test module build faster, for example with fewer or smaller dependencies.",
 			v.Findings[0].Message)
+		// The next check runs under the Checker's own limits, reuses the
+		// completed compilation, and is accepted through both steps.
+		c.buildLimit = testChecker.buildLimit
 		c.build = func(_ context.Context, spec candidate.BuildSpec, _ func(*exec.Cmd) error) error {
 			assert.Equal(t, home, spec.WorkDir)
 			content, err := os.ReadFile(filepath.Join(spec.BuildCacheDir, "completed-entry"))
