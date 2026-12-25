@@ -334,13 +334,26 @@ var UnconfirmedCheck = Type("UnconfirmedCheck", func() {
 // EarlierRepositoryCheck names the check that holds the slot another checkout
 // needs to start a check or repair.
 var EarlierRepositoryCheck = Type("EarlierRepositoryCheck", func() {
-	Description("Highbay must settle this repository check before starting a check or repair on the selected checkout. Its commands may still run, or its outcome or follow-up may still be pending.")
+	Description("Highbay must settle this repository check before starting a check or repair on the selected checkout. Its commands may still run, or its outcome or follow-up may still be pending. A check whose result Highbay could not save is an unsaved_check instead.")
 	Attribute("check", String, "Which check holds the slot: dependencies selects Go modules, baseline runs the module's tests, and service_imports checks the committed design's service boundaries after its tests pass.", func() {
 		Enum("dependencies", "baseline", "service_imports")
 	})
 	Attribute("commit", RepositoryCommit, "Exact commit read by the earlier check.")
 	Attribute("module_path", String, "Go module read by the earlier check.")
 	Required("check", "commit", "module_path")
+})
+
+// UnsavedEarlierRepositoryCheck names the check that holds the slot another
+// checkout needs while Highbay retries saving that check's result.
+var UnsavedEarlierRepositoryCheck = Type("UnsavedEarlierRepositoryCheck", func() {
+	Description("Highbay could not save the result of the repository check that holds the slot, and keeps trying until a save succeeds; the check does not run again. Read with the saved checks this wait reports, so a later save changes the workspace version. It says nothing about what the selected checkout can do once the result is saved.")
+	Attribute("check", String, "Which check's result is unsaved: dependencies selects Go modules, and baseline runs the module's tests.", func() {
+		Enum("dependencies", "baseline")
+	})
+	Attribute("commit", RepositoryCommit, "Exact commit read by the earlier check.")
+	Attribute("module_path", String, "Go module read by the earlier check.")
+	Attribute("reason", RepositoryCheckSaveFailure, "Why the latest save failed.")
+	Required("check", "commit", "module_path", "reason")
 })
 
 // ReadingSavedRepositoryCheck reports that Highbay is still reconciling its
@@ -356,6 +369,7 @@ var RepositoryCheckWait = Type("RepositoryCheckWait", func() {
 	OneOf("reason", "What Highbay must settle before the current checkout can start another check or a new repair.", func() {
 		TypeName("RepositoryCheckWaitReason")
 		Attribute("earlier_check", EarlierRepositoryCheck)
+		Attribute("unsaved_check", UnsavedEarlierRepositoryCheck)
 		Attribute("reading_saved_check", ReadingSavedRepositoryCheck)
 	})
 	Attribute("blocked_step", String, "The selected checkout's step whose operation must wait. Rerun_baseline waits for the slot, while the owner can still retry cleanup of a recoverable baseline. Existing check evidence stays readable.", func() {

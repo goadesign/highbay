@@ -85,8 +85,7 @@ func (c *ControlPlane) StopRepositoryCheck(ctx context.Context, p *genhighbay.St
 		if c.activeAdoptionBaseline != p.OpID {
 			return notRunning
 		}
-		observed := c.runningCheck.Load()
-		if observed != nil && observed.opID == p.OpID && observed.unsaved != nil {
+		if c.runningCheck.Load().unsavedResult(p.OpID) != nil {
 			return genhighbay.MakeConflict(errors.New(unsavedCheckMessage))
 		}
 		return c.unfollowedStopRefusal(p.OpID, notRunning)

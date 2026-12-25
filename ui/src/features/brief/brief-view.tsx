@@ -308,8 +308,12 @@ export function BriefView({
   const startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline";
   const showSavedStatus = check !== undefined || heldImportReview || confirmHeld || stopHeld ||
     (canStartSaved && (startingBaseline || notice !== undefined));
+  // A heading that names the repository check wait already says why the
+  // request waits, and the commit notice says it was saved.
+  const waitHeadingLeads = setupHeading !== undefined && setupHeading === repositoryHeading &&
+    adoption?.next_action === "wait_for_repository_check";
   const commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === undefined &&
-    (showSavedStatus || (canStartSaved && !hasArchitectProgress));
+    (showSavedStatus || (canStartSaved && !hasArchitectProgress) || waitHeadingLeads);
   const showDeliveryStatus = requestLeads && setupHeading === undefined && !waitingOnAdoption &&
     !staleDelivery && !canStartSaved && !architectNeedsStart && !showSend;
   // The request already explains why it waits. Keep any progress the

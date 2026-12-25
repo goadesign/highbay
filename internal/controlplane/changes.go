@@ -405,7 +405,7 @@ func (c *ControlPlane) readProjectChanges(
 	initializing := c.initPhase.Load()
 	approvalAvailable := false
 	var adoption string
-	var slotCheck genhighbay.WorkspaceOperationActivity
+	var slotCheck *genhighbay.RepositoryCheckActivity
 	var (
 		story      storyEvaluationVersion
 		draftState *string

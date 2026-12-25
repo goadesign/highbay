@@ -5969,6 +5969,21 @@ type (
 		// starting the next build does with it.
 		Summary *string `json:"summary,omitempty"`
 	}
+	// UnsavedEarlierRepositoryCheckTransport is the internal JSON transport type for UnsavedEarlierRepositoryCheckTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	UnsavedEarlierRepositoryCheckTransport struct {
+		// Which check's result is unsaved: dependencies selects Go modules, and
+		// baseline runs the module's tests.
+		Check *string `json:"check"`
+		// Exact commit read by the earlier check.
+		Commit *RepositoryCommitTransport `json:"commit"`
+		// Go module read by the earlier check.
+		ModulePath *string `json:"module_path"`
+		// Why the latest save failed.
+		Reason *RepositoryCheckSaveFailureTransport `json:"reason"`
+	}
 	// UnsavedRepositoryCheckTransport is the internal JSON transport type for UnsavedRepositoryCheckTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into

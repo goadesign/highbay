@@ -18109,7 +18109,8 @@ type WorkspaceActivityResponseBody struct {
 	// The work's project, change, build target, or verification run.
 	Subject *WorkspaceActivitySubjectResponseBody `form:"subject,omitempty" json:"subject,omitempty" xml:"subject,omitempty"`
 	// Current agents in team order, followed by saved Design updates in queue
-	// order, Highbay operations and the running design check.
+	// order, the first-use repository check or the project's initialization,
+	// Highbay's other operations and the running design check.
 	Work []*WorkspaceActivityWorkResponseBody `form:"work,omitempty" json:"work,omitempty" xml:"work,omitempty"`
 }
 
@@ -18130,7 +18131,8 @@ type VerificationActivitySubjectResponseBody struct {
 // WorkspaceActivityWorkResponseBody is used to define fields on response body
 // types.
 type WorkspaceActivityWorkResponseBody struct {
-	// A role, project operation, running design check, or saved Design update.
+	// A role, project operation, first-use repository check, running design check,
+	// or saved Design update.
 	Actor *WorkspaceActivityActorResponseBody `form:"actor,omitempty" json:"actor,omitempty" xml:"actor,omitempty"`
 }
 
@@ -18203,6 +18205,80 @@ type StoppedAgentActivityResponseBody struct {
 
 // EmptyAgentReportResponseBody is used to define fields on response body types.
 type EmptyAgentReportResponseBody struct {
+}
+
+// RepositoryCheckActivityResponseBody is used to define fields on response
+// body types.
+type RepositoryCheckActivityResponseBody struct {
+	// What the check holding the slot is doing.
+	State *RepositoryCheckActivityStateResponseBody `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+}
+
+// ObservedRepositoryCheckResponseBody is used to define fields on response
+// body types.
+type ObservedRepositoryCheckResponseBody struct {
+	// Which check holds the slot: dependencies selects Go modules, and baseline
+	// runs the module's tests.
+	Check *string `form:"check,omitempty" json:"check,omitempty" xml:"check,omitempty"`
+	// Highbay's latest observation of the check, read with the slot.
+	Observation *RunningRepositoryCheckResponseBody `form:"observation,omitempty" json:"observation,omitempty" xml:"observation,omitempty"`
+}
+
+// RunningRepositoryCheckResponseBody is used to define fields on response body
+// types.
+type RunningRepositoryCheckResponseBody struct {
+	// Operation ID of the running check this observation describes.
+	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
+	// What the check reported last, that Highbay cannot observe it, or that
+	// Highbay is still saving its result. Only a check reporting preparing or
+	// testing can be stopped.
+	Progress *RepositoryCheckProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
+}
+
+// RepositoryCheckPreparationResponseBody is used to define fields on response
+// body types.
+type RepositoryCheckPreparationResponseBody struct {
+	// The preparation the check reported last.
+	Step *string `form:"step,omitempty" json:"step,omitempty" xml:"step,omitempty"`
+}
+
+// GoTestPackagesResponseBody is used to define fields on response body types.
+type GoTestPackagesResponseBody struct {
+	// Packages go test reported as passed, failed or skipped, including packages
+	// without tests.
+	Finished *int `form:"finished,omitempty" json:"finished,omitempty" xml:"finished,omitempty"`
+	// Finished packages whose tests or build failed.
+	Failed *int `form:"failed,omitempty" json:"failed,omitempty" xml:"failed,omitempty"`
+}
+
+// UnobservedRepositoryCheckResponseBody is used to define fields on response
+// body types.
+type UnobservedRepositoryCheckResponseBody struct {
+}
+
+// UnsavedRepositoryCheckResponseBody is used to define fields on response body
+// types.
+type UnsavedRepositoryCheckResponseBody struct {
+	// Why the latest save failed.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// StoppingRepositoryCheckResponseBody is used to define fields on response
+// body types.
+type StoppingRepositoryCheckResponseBody struct {
+	// Which check the owner stopped: dependencies selects Go modules, and baseline
+	// runs the module's tests.
+	Check *string `form:"check,omitempty" json:"check,omitempty" xml:"check,omitempty"`
+}
+
+// PassedDependencyCheckResponseBody is used to define fields on response body
+// types.
+type PassedDependencyCheckResponseBody struct {
+}
+
+// ServiceImportCheckResponseBody is used to define fields on response body
+// types.
+type ServiceImportCheckResponseBody struct {
 }
 
 // DesignCheckProgressResponseBody is used to define fields on response body
@@ -19018,45 +19094,6 @@ type BaselineCheckResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
-// RunningRepositoryCheckResponseBody is used to define fields on response body
-// types.
-type RunningRepositoryCheckResponseBody struct {
-	// Operation ID of the running check this observation describes.
-	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
-	// What the check reported last, that Highbay cannot observe it, or that
-	// Highbay is still saving its result. Only a check reporting preparing or
-	// testing can be stopped.
-	Progress *RepositoryCheckProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
-}
-
-// RepositoryCheckPreparationResponseBody is used to define fields on response
-// body types.
-type RepositoryCheckPreparationResponseBody struct {
-	// The preparation the check reported last.
-	Step *string `form:"step,omitempty" json:"step,omitempty" xml:"step,omitempty"`
-}
-
-// GoTestPackagesResponseBody is used to define fields on response body types.
-type GoTestPackagesResponseBody struct {
-	// Packages go test reported as passed, failed or skipped, including packages
-	// without tests.
-	Finished *int `form:"finished,omitempty" json:"finished,omitempty" xml:"finished,omitempty"`
-	// Finished packages whose tests or build failed.
-	Failed *int `form:"failed,omitempty" json:"failed,omitempty" xml:"failed,omitempty"`
-}
-
-// UnobservedRepositoryCheckResponseBody is used to define fields on response
-// body types.
-type UnobservedRepositoryCheckResponseBody struct {
-}
-
-// UnsavedRepositoryCheckResponseBody is used to define fields on response body
-// types.
-type UnsavedRepositoryCheckResponseBody struct {
-	// Why the latest save failed.
-	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
-}
-
 // DependencyCheckResponseBody is used to define fields on response body types.
 type DependencyCheckResponseBody struct {
 	// Server-issued operation ID. Pass it to stop_repository_check while the check
@@ -19175,6 +19212,20 @@ type EarlierRepositoryCheckResponseBody struct {
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 	// Go module read by the earlier check.
 	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
+}
+
+// UnsavedEarlierRepositoryCheckResponseBody is used to define fields on
+// response body types.
+type UnsavedEarlierRepositoryCheckResponseBody struct {
+	// Which check's result is unsaved: dependencies selects Go modules, and
+	// baseline runs the module's tests.
+	Check *string `form:"check,omitempty" json:"check,omitempty" xml:"check,omitempty"`
+	// Exact commit read by the earlier check.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Go module read by the earlier check.
+	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
+	// Why the latest save failed.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
 // ReadingSavedRepositoryCheckResponseBody is used to define fields on response
@@ -35040,6 +35091,246 @@ func (u *ReportedDesignUpdateObstacleRequestBody) UnmarshalJSON(data []byte) err
 	return nil
 }
 
+// RepositoryCheckActivityStateResponseBody holds exactly one of its branch values.
+type RepositoryCheckActivityStateResponseBody struct {
+	kind               RepositoryCheckActivityStateResponseBodyKind
+	progress           *ObservedRepositoryCheckResponseBody
+	stopping           *StoppingRepositoryCheckResponseBody
+	dependenciesPassed *PassedDependencyCheckResponseBody
+	serviceImports     *ServiceImportCheckResponseBody
+}
+
+// RepositoryCheckActivityStateResponseBodyKind records which RepositoryCheckActivityStateResponseBody branch is selected.
+type RepositoryCheckActivityStateResponseBodyKind string
+
+const (
+	// RepositoryCheckActivityStateResponseBodyKindProgress identifies the progress branch.
+	RepositoryCheckActivityStateResponseBodyKindProgress RepositoryCheckActivityStateResponseBodyKind = "progress"
+	// RepositoryCheckActivityStateResponseBodyKindStopping identifies the stopping branch.
+	RepositoryCheckActivityStateResponseBodyKindStopping RepositoryCheckActivityStateResponseBodyKind = "stopping"
+	// RepositoryCheckActivityStateResponseBodyKindDependenciesPassed identifies the dependencies_passed branch.
+	RepositoryCheckActivityStateResponseBodyKindDependenciesPassed RepositoryCheckActivityStateResponseBodyKind = "dependencies_passed"
+	// RepositoryCheckActivityStateResponseBodyKindServiceImports identifies the service_imports branch.
+	RepositoryCheckActivityStateResponseBodyKindServiceImports RepositoryCheckActivityStateResponseBodyKind = "service_imports"
+)
+
+// Kind returns the selected branch.
+func (u RepositoryCheckActivityStateResponseBody) Kind() RepositoryCheckActivityStateResponseBodyKind {
+	return u.kind
+}
+
+// NewRepositoryCheckActivityStateResponseBodyProgress constructs RepositoryCheckActivityStateResponseBody with the progress branch set.
+func NewRepositoryCheckActivityStateResponseBodyProgress(v *ObservedRepositoryCheckResponseBody) RepositoryCheckActivityStateResponseBody {
+	return RepositoryCheckActivityStateResponseBody{
+		kind:     RepositoryCheckActivityStateResponseBodyKindProgress,
+		progress: v,
+	}
+}
+
+// AsProgress returns the value when the progress branch is selected.
+func (u RepositoryCheckActivityStateResponseBody) AsProgress() (_ *ObservedRepositoryCheckResponseBody, ok bool) {
+	if u.kind != RepositoryCheckActivityStateResponseBodyKindProgress {
+		return
+	}
+	return u.progress, true
+}
+
+// SetProgress selects the progress branch and stores v.
+func (u *RepositoryCheckActivityStateResponseBody) SetProgress(v *ObservedRepositoryCheckResponseBody) {
+	*u = RepositoryCheckActivityStateResponseBody{
+		kind:     RepositoryCheckActivityStateResponseBodyKindProgress,
+		progress: v,
+	}
+}
+
+// NewRepositoryCheckActivityStateResponseBodyStopping constructs RepositoryCheckActivityStateResponseBody with the stopping branch set.
+func NewRepositoryCheckActivityStateResponseBodyStopping(v *StoppingRepositoryCheckResponseBody) RepositoryCheckActivityStateResponseBody {
+	return RepositoryCheckActivityStateResponseBody{
+		kind:     RepositoryCheckActivityStateResponseBodyKindStopping,
+		stopping: v,
+	}
+}
+
+// AsStopping returns the value when the stopping branch is selected.
+func (u RepositoryCheckActivityStateResponseBody) AsStopping() (_ *StoppingRepositoryCheckResponseBody, ok bool) {
+	if u.kind != RepositoryCheckActivityStateResponseBodyKindStopping {
+		return
+	}
+	return u.stopping, true
+}
+
+// SetStopping selects the stopping branch and stores v.
+func (u *RepositoryCheckActivityStateResponseBody) SetStopping(v *StoppingRepositoryCheckResponseBody) {
+	*u = RepositoryCheckActivityStateResponseBody{
+		kind:     RepositoryCheckActivityStateResponseBodyKindStopping,
+		stopping: v,
+	}
+}
+
+// NewRepositoryCheckActivityStateResponseBodyDependenciesPassed constructs RepositoryCheckActivityStateResponseBody with the dependencies_passed branch set.
+func NewRepositoryCheckActivityStateResponseBodyDependenciesPassed(v *PassedDependencyCheckResponseBody) RepositoryCheckActivityStateResponseBody {
+	return RepositoryCheckActivityStateResponseBody{
+		kind:               RepositoryCheckActivityStateResponseBodyKindDependenciesPassed,
+		dependenciesPassed: v,
+	}
+}
+
+// AsDependenciesPassed returns the value when the dependencies_passed branch is selected.
+func (u RepositoryCheckActivityStateResponseBody) AsDependenciesPassed() (_ *PassedDependencyCheckResponseBody, ok bool) {
+	if u.kind != RepositoryCheckActivityStateResponseBodyKindDependenciesPassed {
+		return
+	}
+	return u.dependenciesPassed, true
+}
+
+// SetDependenciesPassed selects the dependencies_passed branch and stores v.
+func (u *RepositoryCheckActivityStateResponseBody) SetDependenciesPassed(v *PassedDependencyCheckResponseBody) {
+	*u = RepositoryCheckActivityStateResponseBody{
+		kind:               RepositoryCheckActivityStateResponseBodyKindDependenciesPassed,
+		dependenciesPassed: v,
+	}
+}
+
+// NewRepositoryCheckActivityStateResponseBodyServiceImports constructs RepositoryCheckActivityStateResponseBody with the service_imports branch set.
+func NewRepositoryCheckActivityStateResponseBodyServiceImports(v *ServiceImportCheckResponseBody) RepositoryCheckActivityStateResponseBody {
+	return RepositoryCheckActivityStateResponseBody{
+		kind:           RepositoryCheckActivityStateResponseBodyKindServiceImports,
+		serviceImports: v,
+	}
+}
+
+// AsServiceImports returns the value when the service_imports branch is selected.
+func (u RepositoryCheckActivityStateResponseBody) AsServiceImports() (_ *ServiceImportCheckResponseBody, ok bool) {
+	if u.kind != RepositoryCheckActivityStateResponseBodyKindServiceImports {
+		return
+	}
+	return u.serviceImports, true
+}
+
+// SetServiceImports selects the service_imports branch and stores v.
+func (u *RepositoryCheckActivityStateResponseBody) SetServiceImports(v *ServiceImportCheckResponseBody) {
+	*u = RepositoryCheckActivityStateResponseBody{
+		kind:           RepositoryCheckActivityStateResponseBodyKindServiceImports,
+		serviceImports: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepositoryCheckActivityStateResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepositoryCheckActivityStateResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepositoryCheckActivityStateResponseBodyKindProgress),
+			string(RepositoryCheckActivityStateResponseBodyKindStopping),
+			string(RepositoryCheckActivityStateResponseBodyKindDependenciesPassed),
+			string(RepositoryCheckActivityStateResponseBodyKindServiceImports),
+		})
+	case RepositoryCheckActivityStateResponseBodyKindProgress:
+		if u.progress == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckActivityStateResponseBody")
+		}
+		return u.progress, nil
+	case RepositoryCheckActivityStateResponseBodyKindStopping:
+		if u.stopping == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckActivityStateResponseBody")
+		}
+		return u.stopping, nil
+	case RepositoryCheckActivityStateResponseBodyKindDependenciesPassed:
+		if u.dependenciesPassed == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckActivityStateResponseBody")
+		}
+		return u.dependenciesPassed, nil
+	case RepositoryCheckActivityStateResponseBodyKindServiceImports:
+		if u.serviceImports == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckActivityStateResponseBody")
+		}
+		return u.serviceImports, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepositoryCheckActivityStateResponseBodyKindProgress),
+			string(RepositoryCheckActivityStateResponseBodyKindStopping),
+			string(RepositoryCheckActivityStateResponseBodyKindDependenciesPassed),
+			string(RepositoryCheckActivityStateResponseBodyKindServiceImports),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepositoryCheckActivityStateResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepositoryCheckActivityStateResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepositoryCheckActivityStateResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepositoryCheckActivityStateResponseBodyKindProgress):
+		var v *ObservedRepositoryCheckResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProgress(v)
+	case string(RepositoryCheckActivityStateResponseBodyKindStopping):
+		var v *StoppingRepositoryCheckResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStopping(v)
+	case string(RepositoryCheckActivityStateResponseBodyKindDependenciesPassed):
+		var v *PassedDependencyCheckResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDependenciesPassed(v)
+	case string(RepositoryCheckActivityStateResponseBodyKindServiceImports):
+		var v *ServiceImportCheckResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetServiceImports(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepositoryCheckActivityStateResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepositoryCheckActivityStateResponseBodyKindProgress),
+			string(RepositoryCheckActivityStateResponseBodyKindStopping),
+			string(RepositoryCheckActivityStateResponseBodyKindDependenciesPassed),
+			string(RepositoryCheckActivityStateResponseBodyKindServiceImports),
+		})
+	}
+	return nil
+}
+
 // RepositoryCheckProgressResponseBody holds exactly one of its branch values.
 type RepositoryCheckProgressResponseBody struct {
 	kind       RepositoryCheckProgressResponseBodyKind
@@ -35284,6 +35575,7 @@ func (u *RepositoryCheckProgressResponseBody) UnmarshalJSON(data []byte) error {
 type RepositoryCheckWaitReasonResponseBody struct {
 	kind              RepositoryCheckWaitReasonResponseBodyKind
 	earlierCheck      *EarlierRepositoryCheckResponseBody
+	unsavedCheck      *UnsavedEarlierRepositoryCheckResponseBody
 	readingSavedCheck *ReadingSavedRepositoryCheckResponseBody
 }
 
@@ -35293,6 +35585,8 @@ type RepositoryCheckWaitReasonResponseBodyKind string
 const (
 	// RepositoryCheckWaitReasonResponseBodyKindEarlierCheck identifies the earlier_check branch.
 	RepositoryCheckWaitReasonResponseBodyKindEarlierCheck RepositoryCheckWaitReasonResponseBodyKind = "earlier_check"
+	// RepositoryCheckWaitReasonResponseBodyKindUnsavedCheck identifies the unsaved_check branch.
+	RepositoryCheckWaitReasonResponseBodyKindUnsavedCheck RepositoryCheckWaitReasonResponseBodyKind = "unsaved_check"
 	// RepositoryCheckWaitReasonResponseBodyKindReadingSavedCheck identifies the reading_saved_check branch.
 	RepositoryCheckWaitReasonResponseBodyKindReadingSavedCheck RepositoryCheckWaitReasonResponseBodyKind = "reading_saved_check"
 )
@@ -35323,6 +35617,30 @@ func (u *RepositoryCheckWaitReasonResponseBody) SetEarlierCheck(v *EarlierReposi
 	*u = RepositoryCheckWaitReasonResponseBody{
 		kind:         RepositoryCheckWaitReasonResponseBodyKindEarlierCheck,
 		earlierCheck: v,
+	}
+}
+
+// NewRepositoryCheckWaitReasonResponseBodyUnsavedCheck constructs RepositoryCheckWaitReasonResponseBody with the unsaved_check branch set.
+func NewRepositoryCheckWaitReasonResponseBodyUnsavedCheck(v *UnsavedEarlierRepositoryCheckResponseBody) RepositoryCheckWaitReasonResponseBody {
+	return RepositoryCheckWaitReasonResponseBody{
+		kind:         RepositoryCheckWaitReasonResponseBodyKindUnsavedCheck,
+		unsavedCheck: v,
+	}
+}
+
+// AsUnsavedCheck returns the value when the unsaved_check branch is selected.
+func (u RepositoryCheckWaitReasonResponseBody) AsUnsavedCheck() (_ *UnsavedEarlierRepositoryCheckResponseBody, ok bool) {
+	if u.kind != RepositoryCheckWaitReasonResponseBodyKindUnsavedCheck {
+		return
+	}
+	return u.unsavedCheck, true
+}
+
+// SetUnsavedCheck selects the unsaved_check branch and stores v.
+func (u *RepositoryCheckWaitReasonResponseBody) SetUnsavedCheck(v *UnsavedEarlierRepositoryCheckResponseBody) {
+	*u = RepositoryCheckWaitReasonResponseBody{
+		kind:         RepositoryCheckWaitReasonResponseBodyKindUnsavedCheck,
+		unsavedCheck: v,
 	}
 }
 
@@ -35363,6 +35681,7 @@ func (u RepositoryCheckWaitReasonResponseBody) Value() (any, error) {
 	case "":
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(RepositoryCheckWaitReasonResponseBodyKindEarlierCheck),
+			string(RepositoryCheckWaitReasonResponseBodyKindUnsavedCheck),
 			string(RepositoryCheckWaitReasonResponseBodyKindReadingSavedCheck),
 		})
 	case RepositoryCheckWaitReasonResponseBodyKindEarlierCheck:
@@ -35370,6 +35689,11 @@ func (u RepositoryCheckWaitReasonResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "RepositoryCheckWaitReasonResponseBody")
 		}
 		return u.earlierCheck, nil
+	case RepositoryCheckWaitReasonResponseBodyKindUnsavedCheck:
+		if u.unsavedCheck == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckWaitReasonResponseBody")
+		}
+		return u.unsavedCheck, nil
 	case RepositoryCheckWaitReasonResponseBodyKindReadingSavedCheck:
 		if u.readingSavedCheck == nil {
 			return nil, goa.MissingFieldError("value", "RepositoryCheckWaitReasonResponseBody")
@@ -35378,6 +35702,7 @@ func (u RepositoryCheckWaitReasonResponseBody) Value() (any, error) {
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(RepositoryCheckWaitReasonResponseBodyKindEarlierCheck),
+			string(RepositoryCheckWaitReasonResponseBodyKindUnsavedCheck),
 			string(RepositoryCheckWaitReasonResponseBodyKindReadingSavedCheck),
 		})
 	}
@@ -35420,6 +35745,12 @@ func (u *RepositoryCheckWaitReasonResponseBody) UnmarshalJSON(data []byte) error
 			return err
 		}
 		u.SetEarlierCheck(v)
+	case string(RepositoryCheckWaitReasonResponseBodyKindUnsavedCheck):
+		var v *UnsavedEarlierRepositoryCheckResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnsavedCheck(v)
 	case string(RepositoryCheckWaitReasonResponseBodyKindReadingSavedCheck):
 		var v *ReadingSavedRepositoryCheckResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -35432,6 +35763,7 @@ func (u *RepositoryCheckWaitReasonResponseBody) UnmarshalJSON(data []byte) error
 		}
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(RepositoryCheckWaitReasonResponseBodyKindEarlierCheck),
+			string(RepositoryCheckWaitReasonResponseBodyKindUnsavedCheck),
 			string(RepositoryCheckWaitReasonResponseBodyKindReadingSavedCheck),
 		})
 	}
@@ -41155,11 +41487,12 @@ func (u *WorkingCopyIndexResponseBody) UnmarshalJSON(data []byte) error {
 
 // WorkspaceActivityActorResponseBody holds exactly one of its branch values.
 type WorkspaceActivityActorResponseBody struct {
-	kind         WorkspaceActivityActorResponseBodyKind
-	agent        *WorkspaceAgentActivityResponseBody
-	highbay      string
-	designCheck  *DesignCheckProgressResponseBody
-	designUpdate *WorkspaceDesignUpdateActivityResponseBody
+	kind            WorkspaceActivityActorResponseBodyKind
+	agent           *WorkspaceAgentActivityResponseBody
+	highbay         string
+	repositoryCheck *RepositoryCheckActivityResponseBody
+	designCheck     *DesignCheckProgressResponseBody
+	designUpdate    *WorkspaceDesignUpdateActivityResponseBody
 }
 
 // WorkspaceActivityActorResponseBodyKind records which WorkspaceActivityActorResponseBody branch is selected.
@@ -41170,6 +41503,8 @@ const (
 	WorkspaceActivityActorResponseBodyKindAgent WorkspaceActivityActorResponseBodyKind = "agent"
 	// WorkspaceActivityActorResponseBodyKindHighbay identifies the highbay branch.
 	WorkspaceActivityActorResponseBodyKindHighbay WorkspaceActivityActorResponseBodyKind = "highbay"
+	// WorkspaceActivityActorResponseBodyKindRepositoryCheck identifies the repository_check branch.
+	WorkspaceActivityActorResponseBodyKindRepositoryCheck WorkspaceActivityActorResponseBodyKind = "repository_check"
 	// WorkspaceActivityActorResponseBodyKindDesignCheck identifies the design_check branch.
 	WorkspaceActivityActorResponseBodyKindDesignCheck WorkspaceActivityActorResponseBodyKind = "design_check"
 	// WorkspaceActivityActorResponseBodyKindDesignUpdate identifies the design_update branch.
@@ -41226,6 +41561,30 @@ func (u *WorkspaceActivityActorResponseBody) SetHighbay(v string) {
 	*u = WorkspaceActivityActorResponseBody{
 		kind:    WorkspaceActivityActorResponseBodyKindHighbay,
 		highbay: v,
+	}
+}
+
+// NewWorkspaceActivityActorResponseBodyRepositoryCheck constructs WorkspaceActivityActorResponseBody with the repository_check branch set.
+func NewWorkspaceActivityActorResponseBodyRepositoryCheck(v *RepositoryCheckActivityResponseBody) WorkspaceActivityActorResponseBody {
+	return WorkspaceActivityActorResponseBody{
+		kind:            WorkspaceActivityActorResponseBodyKindRepositoryCheck,
+		repositoryCheck: v,
+	}
+}
+
+// AsRepositoryCheck returns the value when the repository_check branch is selected.
+func (u WorkspaceActivityActorResponseBody) AsRepositoryCheck() (_ *RepositoryCheckActivityResponseBody, ok bool) {
+	if u.kind != WorkspaceActivityActorResponseBodyKindRepositoryCheck {
+		return
+	}
+	return u.repositoryCheck, true
+}
+
+// SetRepositoryCheck selects the repository_check branch and stores v.
+func (u *WorkspaceActivityActorResponseBody) SetRepositoryCheck(v *RepositoryCheckActivityResponseBody) {
+	*u = WorkspaceActivityActorResponseBody{
+		kind:            WorkspaceActivityActorResponseBodyKindRepositoryCheck,
+		repositoryCheck: v,
 	}
 }
 
@@ -41291,6 +41650,7 @@ func (u WorkspaceActivityActorResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(WorkspaceActivityActorResponseBodyKindAgent),
 			string(WorkspaceActivityActorResponseBodyKindHighbay),
+			string(WorkspaceActivityActorResponseBodyKindRepositoryCheck),
 			string(WorkspaceActivityActorResponseBodyKindDesignCheck),
 			string(WorkspaceActivityActorResponseBodyKindDesignUpdate),
 		})
@@ -41301,6 +41661,11 @@ func (u WorkspaceActivityActorResponseBody) Value() (any, error) {
 		return u.agent, nil
 	case WorkspaceActivityActorResponseBodyKindHighbay:
 		return u.highbay, nil
+	case WorkspaceActivityActorResponseBodyKindRepositoryCheck:
+		if u.repositoryCheck == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceActivityActorResponseBody")
+		}
+		return u.repositoryCheck, nil
 	case WorkspaceActivityActorResponseBodyKindDesignCheck:
 		if u.designCheck == nil {
 			return nil, goa.MissingFieldError("value", "WorkspaceActivityActorResponseBody")
@@ -41315,6 +41680,7 @@ func (u WorkspaceActivityActorResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(WorkspaceActivityActorResponseBodyKindAgent),
 			string(WorkspaceActivityActorResponseBodyKindHighbay),
+			string(WorkspaceActivityActorResponseBodyKindRepositoryCheck),
 			string(WorkspaceActivityActorResponseBodyKindDesignCheck),
 			string(WorkspaceActivityActorResponseBodyKindDesignUpdate),
 		})
@@ -41364,6 +41730,12 @@ func (u *WorkspaceActivityActorResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetHighbay(v)
+	case string(WorkspaceActivityActorResponseBodyKindRepositoryCheck):
+		var v *RepositoryCheckActivityResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRepositoryCheck(v)
 	case string(WorkspaceActivityActorResponseBodyKindDesignCheck):
 		var v *DesignCheckProgressResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -41383,6 +41755,7 @@ func (u *WorkspaceActivityActorResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(WorkspaceActivityActorResponseBodyKindAgent),
 			string(WorkspaceActivityActorResponseBodyKindHighbay),
+			string(WorkspaceActivityActorResponseBodyKindRepositoryCheck),
 			string(WorkspaceActivityActorResponseBodyKindDesignCheck),
 			string(WorkspaceActivityActorResponseBodyKindDesignUpdate),
 		})
@@ -91230,8 +91603,15 @@ func ValidateWorkspaceActivityWorkResponseBody(body *WorkspaceActivityWorkRespon
 				}
 			case "highbay":
 				actual, _ := body.Actor.AsHighbay()
-				if !(actual == "initializing" || actual == "baseline" || actual == "dependency_check" || actual == "service_import_check" || actual == "repair_check" || actual == "build_setup" || actual == "verification_running" || actual == "verification_passed") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor.value", actual, []any{"initializing", "baseline", "dependency_check", "service_import_check", "repair_check", "build_setup", "verification_running", "verification_passed"}))
+				if !(actual == "initializing" || actual == "repair_check" || actual == "build_setup" || actual == "verification_running" || actual == "verification_passed") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor.value", actual, []any{"initializing", "repair_check", "build_setup", "verification_running", "verification_passed"}))
+				}
+			case "repository_check":
+				actual, _ := body.Actor.AsRepositoryCheck()
+				if actual != nil {
+					if err2 := validateRepositoryCheckActivityResponseBody(actual, "body.actor.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
 				}
 			case "design_check":
 				actual, _ := body.Actor.AsDesignCheck()
@@ -91275,8 +91655,15 @@ func validateWorkspaceActivityWorkResponseBody(body *WorkspaceActivityWorkRespon
 				}
 			case "highbay":
 				actual, _ := body.Actor.AsHighbay()
-				if !(actual == "initializing" || actual == "baseline" || actual == "dependency_check" || actual == "service_import_check" || actual == "repair_check" || actual == "build_setup" || actual == "verification_running" || actual == "verification_passed") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".actor.value", actual, []any{"initializing", "baseline", "dependency_check", "service_import_check", "repair_check", "build_setup", "verification_running", "verification_passed"}))
+				if !(actual == "initializing" || actual == "repair_check" || actual == "build_setup" || actual == "verification_running" || actual == "verification_passed") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".actor.value", actual, []any{"initializing", "repair_check", "build_setup", "verification_running", "verification_passed"}))
+				}
+			case "repository_check":
+				actual, _ := body.Actor.AsRepositoryCheck()
+				if actual != nil {
+					if err2 := validateRepositoryCheckActivityResponseBody(actual, path+".actor.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
 				}
 			case "design_check":
 				actual, _ := body.Actor.AsDesignCheck()
@@ -91694,6 +92081,331 @@ func validateStoppedAgentActivityResponseBody(body *StoppedAgentActivityResponse
 			}
 		}
 
+	}
+	return
+}
+
+// ValidateRepositoryCheckActivityResponseBody runs the validations defined on
+// RepositoryCheckActivity
+func ValidateRepositoryCheckActivityResponseBody(body *RepositoryCheckActivityResponseBody) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.State != nil {
+
+		if err2 := body.State.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.State.Kind()) {
+			case "progress":
+				actual, _ := body.State.AsProgress()
+				if actual != nil {
+					if err2 := validateObservedRepositoryCheckResponseBody(actual, "body.state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "stopping":
+				actual, _ := body.State.AsStopping()
+				if actual != nil {
+					if err2 := validateStoppingRepositoryCheckResponseBody(actual, "body.state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateRepositoryCheckActivityResponseBody checks RepositoryCheckActivity
+// and reports errors using the path supplied by its caller
+func validateRepositoryCheckActivityResponseBody(body *RepositoryCheckActivityResponseBody, path string) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.State != nil {
+
+		if err2 := body.State.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.State.Kind()) {
+			case "progress":
+				actual, _ := body.State.AsProgress()
+				if actual != nil {
+					if err2 := validateObservedRepositoryCheckResponseBody(actual, path+".state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "stopping":
+				actual, _ := body.State.AsStopping()
+				if actual != nil {
+					if err2 := validateStoppingRepositoryCheckResponseBody(actual, path+".state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateObservedRepositoryCheckResponseBody runs the validations defined on
+// ObservedRepositoryCheck
+func ValidateObservedRepositoryCheckResponseBody(body *ObservedRepositoryCheckResponseBody) (err error) {
+	if body.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if body.Observation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observation", "body"))
+	}
+	if body.Check != nil {
+		if !(*body.Check == "dependencies" || *body.Check == "baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *body.Check, []any{"dependencies", "baseline"}))
+		}
+	}
+	if body.Observation != nil {
+		if err2 := validateRunningRepositoryCheckResponseBody(body.Observation, "body.observation"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateObservedRepositoryCheckResponseBody checks ObservedRepositoryCheck
+// and reports errors using the path supplied by its caller
+func validateObservedRepositoryCheckResponseBody(body *ObservedRepositoryCheckResponseBody, path string) (err error) {
+	if body.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", path))
+	}
+	if body.Observation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observation", path))
+	}
+	if body.Check != nil {
+		if !(*body.Check == "dependencies" || *body.Check == "baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".check", *body.Check, []any{"dependencies", "baseline"}))
+		}
+	}
+	if body.Observation != nil {
+		if err2 := validateRunningRepositoryCheckResponseBody(body.Observation, path+".observation"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateRunningRepositoryCheckResponseBody runs the validations defined on
+// RunningRepositoryCheck
+func ValidateRunningRepositoryCheckResponseBody(body *RunningRepositoryCheckResponseBody) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if body.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := validateRepositoryCheckPreparationResponseBody(actual, "body.progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "testing":
+				actual, _ := body.Progress.AsTesting()
+				if actual != nil {
+					if err2 := validateGoTestPackagesResponseBody(actual, "body.progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "unsaved":
+				actual, _ := body.Progress.AsUnsaved()
+				if actual != nil {
+					if err2 := validateUnsavedRepositoryCheckResponseBody(actual, "body.progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateRunningRepositoryCheckResponseBody checks RunningRepositoryCheck and
+// reports errors using the path supplied by its caller
+func validateRunningRepositoryCheckResponseBody(body *RunningRepositoryCheckResponseBody, path string) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", path))
+	}
+	if body.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", path))
+	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := validateRepositoryCheckPreparationResponseBody(actual, path+".progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "testing":
+				actual, _ := body.Progress.AsTesting()
+				if actual != nil {
+					if err2 := validateGoTestPackagesResponseBody(actual, path+".progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "unsaved":
+				actual, _ := body.Progress.AsUnsaved()
+				if actual != nil {
+					if err2 := validateUnsavedRepositoryCheckResponseBody(actual, path+".progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateRepositoryCheckPreparationResponseBody runs the validations defined
+// on RepositoryCheckPreparation
+func ValidateRepositoryCheckPreparationResponseBody(body *RepositoryCheckPreparationResponseBody) (err error) {
+	if body.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
+	}
+	if body.Step != nil {
+		if !(*body.Step == "source" || *body.Step == "modules" || *body.Step == "dependency_source" || *body.Step == "dependencies" || *body.Step == "repair_design") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", *body.Step, []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
+		}
+	}
+	return
+}
+
+// validateRepositoryCheckPreparationResponseBody checks
+// RepositoryCheckPreparation and reports errors using the path supplied by its
+// caller
+func validateRepositoryCheckPreparationResponseBody(body *RepositoryCheckPreparationResponseBody, path string) (err error) {
+	if body.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", path))
+	}
+	if body.Step != nil {
+		if !(*body.Step == "source" || *body.Step == "modules" || *body.Step == "dependency_source" || *body.Step == "dependencies" || *body.Step == "repair_design") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".step", *body.Step, []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
+		}
+	}
+	return
+}
+
+// ValidateGoTestPackagesResponseBody runs the validations defined on
+// GoTestPackages
+func ValidateGoTestPackagesResponseBody(body *GoTestPackagesResponseBody) (err error) {
+	if body.Finished == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("finished", "body"))
+	}
+	if body.Failed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed", "body"))
+	}
+	if body.Finished != nil {
+		if *body.Finished < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.finished", *body.Finished, 0, true))
+		}
+	}
+	if body.Failed != nil {
+		if *body.Failed < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.failed", *body.Failed, 0, true))
+		}
+	}
+	return
+}
+
+// validateGoTestPackagesResponseBody checks GoTestPackages and reports errors
+// using the path supplied by its caller
+func validateGoTestPackagesResponseBody(body *GoTestPackagesResponseBody, path string) (err error) {
+	if body.Finished == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("finished", path))
+	}
+	if body.Failed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed", path))
+	}
+	if body.Finished != nil {
+		if *body.Finished < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".finished", *body.Finished, 0, true))
+		}
+	}
+	if body.Failed != nil {
+		if *body.Failed < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".failed", *body.Failed, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateUnsavedRepositoryCheckResponseBody runs the validations defined on
+// UnsavedRepositoryCheck
+func ValidateUnsavedRepositoryCheckResponseBody(body *UnsavedRepositoryCheckResponseBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "no_space" || *body.Reason == "storage") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"no_space", "storage"}))
+		}
+	}
+	return
+}
+
+// validateUnsavedRepositoryCheckResponseBody checks UnsavedRepositoryCheck and
+// reports errors using the path supplied by its caller
+func validateUnsavedRepositoryCheckResponseBody(body *UnsavedRepositoryCheckResponseBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "no_space" || *body.Reason == "storage") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason", *body.Reason, []any{"no_space", "storage"}))
+		}
+	}
+	return
+}
+
+// ValidateStoppingRepositoryCheckResponseBody runs the validations defined on
+// StoppingRepositoryCheck
+func ValidateStoppingRepositoryCheckResponseBody(body *StoppingRepositoryCheckResponseBody) (err error) {
+	if body.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if body.Check != nil {
+		if !(*body.Check == "dependencies" || *body.Check == "baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *body.Check, []any{"dependencies", "baseline"}))
+		}
+	}
+	return
+}
+
+// validateStoppingRepositoryCheckResponseBody checks StoppingRepositoryCheck
+// and reports errors using the path supplied by its caller
+func validateStoppingRepositoryCheckResponseBody(body *StoppingRepositoryCheckResponseBody, path string) (err error) {
+	if body.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", path))
+	}
+	if body.Check != nil {
+		if !(*body.Check == "dependencies" || *body.Check == "baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".check", *body.Check, []any{"dependencies", "baseline"}))
+		}
 	}
 	return
 }
@@ -95414,193 +96126,6 @@ func validateBaselineCheckResponseBody(body *BaselineCheckResponseBody, path str
 	return
 }
 
-// ValidateRunningRepositoryCheckResponseBody runs the validations defined on
-// RunningRepositoryCheck
-func ValidateRunningRepositoryCheckResponseBody(body *RunningRepositoryCheckResponseBody) (err error) {
-	if body.OpID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
-	}
-	if body.Progress == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
-	}
-	if body.Progress != nil {
-
-		if err2 := body.Progress.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(body.Progress.Kind()) {
-			case "preparing":
-				actual, _ := body.Progress.AsPreparing()
-				if actual != nil {
-					if err2 := validateRepositoryCheckPreparationResponseBody(actual, "body.progress.value"); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			case "testing":
-				actual, _ := body.Progress.AsTesting()
-				if actual != nil {
-					if err2 := validateGoTestPackagesResponseBody(actual, "body.progress.value"); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			case "unsaved":
-				actual, _ := body.Progress.AsUnsaved()
-				if actual != nil {
-					if err2 := validateUnsavedRepositoryCheckResponseBody(actual, "body.progress.value"); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			}
-		}
-
-	}
-	return
-}
-
-// validateRunningRepositoryCheckResponseBody checks RunningRepositoryCheck and
-// reports errors using the path supplied by its caller
-func validateRunningRepositoryCheckResponseBody(body *RunningRepositoryCheckResponseBody, path string) (err error) {
-	if body.OpID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", path))
-	}
-	if body.Progress == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("progress", path))
-	}
-	if body.Progress != nil {
-
-		if err2 := body.Progress.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(body.Progress.Kind()) {
-			case "preparing":
-				actual, _ := body.Progress.AsPreparing()
-				if actual != nil {
-					if err2 := validateRepositoryCheckPreparationResponseBody(actual, path+".progress.value"); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			case "testing":
-				actual, _ := body.Progress.AsTesting()
-				if actual != nil {
-					if err2 := validateGoTestPackagesResponseBody(actual, path+".progress.value"); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			case "unsaved":
-				actual, _ := body.Progress.AsUnsaved()
-				if actual != nil {
-					if err2 := validateUnsavedRepositoryCheckResponseBody(actual, path+".progress.value"); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			}
-		}
-
-	}
-	return
-}
-
-// ValidateRepositoryCheckPreparationResponseBody runs the validations defined
-// on RepositoryCheckPreparation
-func ValidateRepositoryCheckPreparationResponseBody(body *RepositoryCheckPreparationResponseBody) (err error) {
-	if body.Step == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
-	}
-	if body.Step != nil {
-		if !(*body.Step == "source" || *body.Step == "modules" || *body.Step == "dependency_source" || *body.Step == "dependencies" || *body.Step == "repair_design") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", *body.Step, []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
-		}
-	}
-	return
-}
-
-// validateRepositoryCheckPreparationResponseBody checks
-// RepositoryCheckPreparation and reports errors using the path supplied by its
-// caller
-func validateRepositoryCheckPreparationResponseBody(body *RepositoryCheckPreparationResponseBody, path string) (err error) {
-	if body.Step == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("step", path))
-	}
-	if body.Step != nil {
-		if !(*body.Step == "source" || *body.Step == "modules" || *body.Step == "dependency_source" || *body.Step == "dependencies" || *body.Step == "repair_design") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".step", *body.Step, []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
-		}
-	}
-	return
-}
-
-// ValidateGoTestPackagesResponseBody runs the validations defined on
-// GoTestPackages
-func ValidateGoTestPackagesResponseBody(body *GoTestPackagesResponseBody) (err error) {
-	if body.Finished == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("finished", "body"))
-	}
-	if body.Failed == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("failed", "body"))
-	}
-	if body.Finished != nil {
-		if *body.Finished < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.finished", *body.Finished, 0, true))
-		}
-	}
-	if body.Failed != nil {
-		if *body.Failed < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.failed", *body.Failed, 0, true))
-		}
-	}
-	return
-}
-
-// validateGoTestPackagesResponseBody checks GoTestPackages and reports errors
-// using the path supplied by its caller
-func validateGoTestPackagesResponseBody(body *GoTestPackagesResponseBody, path string) (err error) {
-	if body.Finished == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("finished", path))
-	}
-	if body.Failed == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("failed", path))
-	}
-	if body.Finished != nil {
-		if *body.Finished < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".finished", *body.Finished, 0, true))
-		}
-	}
-	if body.Failed != nil {
-		if *body.Failed < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".failed", *body.Failed, 0, true))
-		}
-	}
-	return
-}
-
-// ValidateUnsavedRepositoryCheckResponseBody runs the validations defined on
-// UnsavedRepositoryCheck
-func ValidateUnsavedRepositoryCheckResponseBody(body *UnsavedRepositoryCheckResponseBody) (err error) {
-	if body.Reason == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
-	}
-	if body.Reason != nil {
-		if !(*body.Reason == "no_space" || *body.Reason == "storage") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"no_space", "storage"}))
-		}
-	}
-	return
-}
-
-// validateUnsavedRepositoryCheckResponseBody checks UnsavedRepositoryCheck and
-// reports errors using the path supplied by its caller
-func validateUnsavedRepositoryCheckResponseBody(body *UnsavedRepositoryCheckResponseBody, path string) (err error) {
-	if body.Reason == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
-	}
-	if body.Reason != nil {
-		if !(*body.Reason == "no_space" || *body.Reason == "storage") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason", *body.Reason, []any{"no_space", "storage"}))
-		}
-	}
-	return
-}
-
 // ValidateDependencyCheckResponseBody runs the validations defined on
 // DependencyCheck
 func ValidateDependencyCheckResponseBody(body *DependencyCheckResponseBody) (err error) {
@@ -95967,6 +96492,13 @@ func ValidateRepositoryCheckWaitResponseBody(body *RepositoryCheckWaitResponseBo
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "unsaved_check":
+				actual, _ := body.Reason.AsUnsavedCheck()
+				if actual != nil {
+					if err2 := validateUnsavedEarlierRepositoryCheckResponseBody(actual, "body.reason.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
@@ -96001,6 +96533,13 @@ func validateRepositoryCheckWaitResponseBody(body *RepositoryCheckWaitResponseBo
 				actual, _ := body.Reason.AsEarlierCheck()
 				if actual != nil {
 					if err2 := validateEarlierRepositoryCheckResponseBody(actual, path+".reason.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "unsaved_check":
+				actual, _ := body.Reason.AsUnsavedCheck()
+				if actual != nil {
+					if err2 := validateUnsavedEarlierRepositoryCheckResponseBody(actual, path+".reason.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -96058,6 +96597,69 @@ func validateEarlierRepositoryCheckResponseBody(body *EarlierRepositoryCheckResp
 	}
 	if body.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// ValidateUnsavedEarlierRepositoryCheckResponseBody runs the validations
+// defined on UnsavedEarlierRepositoryCheck
+func ValidateUnsavedEarlierRepositoryCheckResponseBody(body *UnsavedEarlierRepositoryCheckResponseBody) (err error) {
+	if body.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Check != nil {
+		if !(*body.Check == "dependencies" || *body.Check == "baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *body.Check, []any{"dependencies", "baseline"}))
+		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "no_space" || *body.Reason == "storage") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"no_space", "storage"}))
+		}
+	}
+	return
+}
+
+// validateUnsavedEarlierRepositoryCheckResponseBody checks
+// UnsavedEarlierRepositoryCheck and reports errors using the path supplied by
+// its caller
+func validateUnsavedEarlierRepositoryCheckResponseBody(body *UnsavedEarlierRepositoryCheckResponseBody, path string) (err error) {
+	if body.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", path))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
+	}
+	if body.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", path))
+	}
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.Check != nil {
+		if !(*body.Check == "dependencies" || *body.Check == "baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".check", *body.Check, []any{"dependencies", "baseline"}))
+		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "no_space" || *body.Reason == "storage") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason", *body.Reason, []any{"no_space", "storage"}))
+		}
 	}
 	return
 }

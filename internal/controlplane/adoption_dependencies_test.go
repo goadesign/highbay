@@ -305,7 +305,8 @@ func testUnconfirmedDependencyCheckSavedWhileServing(t *testing.T) {
 		s.cp.adoptionForDesign(s.insp, s.target, saved, s.slot()).NextAction)
 
 	// On the other checkout, a save refused before publication still keeps
-	// the earlier check's slot. The owner cannot confirm it just yet.
+	// the earlier check's slot, and the wait says its result is unsaved. The
+	// owner cannot confirm it just yet.
 	current := s.advance(t)
 	waiting, err := s.cp.GetWorkspace(s.user)
 	require.NoError(t, err)
@@ -313,12 +314,24 @@ func testUnconfirmedDependencyCheckSavedWhileServing(t *testing.T) {
 	assert.EqualValues(t, "wait_for_repository_check", waiting.Adoption.NextAction)
 	assert.Nil(t, waiting.Adoption.UnconfirmedCheck)
 	require.NotNil(t, waiting.Adoption.RepositoryCheckWait)
-	earlier, found := waiting.Adoption.RepositoryCheckWait.Reason.AsEarlierCheck()
-	require.True(t, found)
-	assert.Equal(t, &genhighbay.EarlierRepositoryCheck{
-		Check: "dependencies", Commit: s.target.Commit, ModulePath: s.target.Module,
+	earlier, found := waiting.Adoption.RepositoryCheckWait.Reason.AsUnsavedCheck()
+	require.True(t, found, "the wait says the earlier check's result is unsaved")
+	assert.Equal(t, &genhighbay.UnsavedEarlierRepositoryCheck{
+		Check: "dependencies", Commit: s.target.Commit, ModulePath: s.target.Module, Reason: "storage",
 	}, earlier)
 	assert.True(t, waiting.Adoption.RepositoryCheckWait.AcceptsRequests)
+	// Activity reads the earlier check from its own record, never from the
+	// selected checkout's readiness: its result is not saved.
+	assert.Nil(t, waiting.Adoption.RunningCheck, "the selected checkout runs no check")
+	if shown := projectRepositoryCheck(waiting); assert.NotNil(t, shown) {
+		observed, ok := shown.State.AsProgress()
+		if assert.True(t, ok, "the check holding the slot reports its progress") {
+			assert.Equal(t, stoppedDependencies, observed.Check)
+			assert.Equal(t, s.pending.OpID, observed.Observation.OpID)
+			_, unsaved := observed.Observation.Progress.AsUnsaved()
+			assert.True(t, unsaved, "the check reports its unsaved result")
+		}
+	}
 	_, err = s.cp.RunBaselineCheck(s.user, &genhighbay.RunBaselineCheckPayload{Commit: current})
 	assertRefusalSays(t, err, "conflict", "wait for the repository check shown in Discover")
 	confirmation := &genhighbay.ConfirmCheckStoppedPayload{OpID: s.pending.OpID}

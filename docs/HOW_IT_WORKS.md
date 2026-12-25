@@ -116,7 +116,8 @@ observed repository class, module path, commit, and any readiness findings:
   You can reopen the request while Highbay checks the commit's Goa
   dependencies and runs or joins its baseline tests. If you switch commits
   while an earlier check holds up the new commit's checks or a new repair,
-  Discover names that check while Highbay settles it. During a dependency
+  Discover names that check while Highbay settles it, and Activity keeps
+  showing what that check is doing. During a dependency
   check, Discover shows its current step and when the page last heard from
   Highbay. **Stop dependency check** or **Stop tests** is available while the
   page is connected and the current server runs that check. If the check

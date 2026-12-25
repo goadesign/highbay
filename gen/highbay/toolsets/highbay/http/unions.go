@@ -8171,6 +8171,7 @@ func (u *RepositoryCheckProgress) UnmarshalJSON(data []byte) error {
 type RepositoryCheckWaitReason struct {
 	kind              RepositoryCheckWaitReasonKind
 	earlierCheck      *EarlierRepositoryCheckTransport
+	unsavedCheck      *UnsavedEarlierRepositoryCheckTransport
 	readingSavedCheck *ReadingSavedRepositoryCheckTransport
 }
 
@@ -8180,6 +8181,8 @@ type RepositoryCheckWaitReasonKind string
 const (
 	// RepositoryCheckWaitReasonKindEarlierCheck identifies the earlier_check branch.
 	RepositoryCheckWaitReasonKindEarlierCheck RepositoryCheckWaitReasonKind = "earlier_check"
+	// RepositoryCheckWaitReasonKindUnsavedCheck identifies the unsaved_check branch.
+	RepositoryCheckWaitReasonKindUnsavedCheck RepositoryCheckWaitReasonKind = "unsaved_check"
 	// RepositoryCheckWaitReasonKindReadingSavedCheck identifies the reading_saved_check branch.
 	RepositoryCheckWaitReasonKindReadingSavedCheck RepositoryCheckWaitReasonKind = "reading_saved_check"
 )
@@ -8210,6 +8213,30 @@ func (u *RepositoryCheckWaitReason) SetEarlierCheck(v *EarlierRepositoryCheckTra
 	*u = RepositoryCheckWaitReason{
 		kind:         RepositoryCheckWaitReasonKindEarlierCheck,
 		earlierCheck: v,
+	}
+}
+
+// NewRepositoryCheckWaitReasonUnsavedCheck constructs RepositoryCheckWaitReason with the unsaved_check branch set.
+func NewRepositoryCheckWaitReasonUnsavedCheck(v *UnsavedEarlierRepositoryCheckTransport) RepositoryCheckWaitReason {
+	return RepositoryCheckWaitReason{
+		kind:         RepositoryCheckWaitReasonKindUnsavedCheck,
+		unsavedCheck: v,
+	}
+}
+
+// AsUnsavedCheck returns the value when the unsaved_check branch is selected.
+func (u RepositoryCheckWaitReason) AsUnsavedCheck() (_ *UnsavedEarlierRepositoryCheckTransport, ok bool) {
+	if u.kind != RepositoryCheckWaitReasonKindUnsavedCheck {
+		return
+	}
+	return u.unsavedCheck, true
+}
+
+// SetUnsavedCheck selects the unsaved_check branch and stores v.
+func (u *RepositoryCheckWaitReason) SetUnsavedCheck(v *UnsavedEarlierRepositoryCheckTransport) {
+	*u = RepositoryCheckWaitReason{
+		kind:         RepositoryCheckWaitReasonKindUnsavedCheck,
+		unsavedCheck: v,
 	}
 }
 
@@ -8250,6 +8277,7 @@ func (u RepositoryCheckWaitReason) Value() (any, error) {
 	case "":
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(RepositoryCheckWaitReasonKindEarlierCheck),
+			string(RepositoryCheckWaitReasonKindUnsavedCheck),
 			string(RepositoryCheckWaitReasonKindReadingSavedCheck),
 		})
 	case RepositoryCheckWaitReasonKindEarlierCheck:
@@ -8257,6 +8285,11 @@ func (u RepositoryCheckWaitReason) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "RepositoryCheckWaitReason")
 		}
 		return u.earlierCheck, nil
+	case RepositoryCheckWaitReasonKindUnsavedCheck:
+		if u.unsavedCheck == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckWaitReason")
+		}
+		return u.unsavedCheck, nil
 	case RepositoryCheckWaitReasonKindReadingSavedCheck:
 		if u.readingSavedCheck == nil {
 			return nil, goa.MissingFieldError("value", "RepositoryCheckWaitReason")
@@ -8265,6 +8298,7 @@ func (u RepositoryCheckWaitReason) Value() (any, error) {
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(RepositoryCheckWaitReasonKindEarlierCheck),
+			string(RepositoryCheckWaitReasonKindUnsavedCheck),
 			string(RepositoryCheckWaitReasonKindReadingSavedCheck),
 		})
 	}
@@ -8307,6 +8341,12 @@ func (u *RepositoryCheckWaitReason) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetEarlierCheck(v)
+	case string(RepositoryCheckWaitReasonKindUnsavedCheck):
+		var v *UnsavedEarlierRepositoryCheckTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnsavedCheck(v)
 	case string(RepositoryCheckWaitReasonKindReadingSavedCheck):
 		var v *ReadingSavedRepositoryCheckTransport
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -8319,6 +8359,7 @@ func (u *RepositoryCheckWaitReason) UnmarshalJSON(data []byte) error {
 		}
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(RepositoryCheckWaitReasonKindEarlierCheck),
+			string(RepositoryCheckWaitReasonKindUnsavedCheck),
 			string(RepositoryCheckWaitReasonKindReadingSavedCheck),
 		})
 	}

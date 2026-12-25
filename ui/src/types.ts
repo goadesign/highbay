@@ -893,6 +893,11 @@ export type NoRepositoryFindingFiles = Record<string, never>;
 
 export type NotComparedCommits = Record<string, never>;
 
+export interface ObservedRepositoryCheck {
+  check: "dependencies" | "baseline";
+  observation: RunningRepositoryCheck;
+}
+
 export interface OpenDesignDocumentRequestBody {
   path: string;
   request_revision: string;
@@ -902,6 +907,8 @@ export interface OutsideServiceDesignPackages {
   count: number;
   example_dir: string;
 }
+
+export type PassedDependencyCheck = Record<string, never>;
 
 export interface PendingBriefCorrection {
   subject: BriefCorrectionSubject;
@@ -1113,6 +1120,10 @@ export interface ReportedAgentActivity {
   last_report: AgentReport;
 }
 
+export interface RepositoryCheckActivity {
+  state: ({ "type": "progress"; "value": ObservedRepositoryCheck } | { "type": "stopping"; "value": StoppingRepositoryCheck } | { "type": "dependencies_passed"; "value": PassedDependencyCheck } | { "type": "service_imports"; "value": ServiceImportCheck });
+}
+
 export interface RepositoryCheckPreparation {
   step: "source" | "modules" | "dependency_source" | "dependencies" | "repair_design";
 }
@@ -1120,7 +1131,7 @@ export interface RepositoryCheckPreparation {
 export interface RepositoryCheckWait {
   accepts_requests: boolean;
   blocked_step: "run_baseline" | "restart_check" | "fix_tests" | "prepare_dependency_update" | "rerun_baseline";
-  reason: ({ "type": "earlier_check"; "value": EarlierRepositoryCheck } | { "type": "reading_saved_check"; "value": ReadingSavedRepositoryCheck });
+  reason: ({ "type": "earlier_check"; "value": EarlierRepositoryCheck } | { "type": "unsaved_check"; "value": UnsavedEarlierRepositoryCheck } | { "type": "reading_saved_check"; "value": ReadingSavedRepositoryCheck });
 }
 
 export interface RepositoryDocumentCatalog {
@@ -1323,6 +1334,8 @@ export interface ServiceFilesWithoutOwner {
   file: string;
 }
 
+export type ServiceImportCheck = Record<string, never>;
+
 export interface ServiceImportCheckFailure {
   message: string;
 }
@@ -1521,6 +1534,10 @@ export interface StopLiveTargetResult {
 export interface StoppedAgentActivity {
   last_report: ({ "type": "reported"; "value": AgentReport } | { "type": "none"; "value": EmptyAgentReport });
   reason: "stopped" | "before_open";
+}
+
+export interface StoppingRepositoryCheck {
+  check: "dependencies" | "baseline";
 }
 
 export interface StoryActor {
@@ -2250,6 +2267,13 @@ export interface UnrecordedPersonAnswer {
 
 export type UnresolvedWorkingCopyIndex = Record<string, never>;
 
+export interface UnsavedEarlierRepositoryCheck {
+  check: "dependencies" | "baseline";
+  commit: string;
+  module_path: string;
+  reason: "no_space" | "storage";
+}
+
 export interface UnsavedRepositoryCheck {
   reason: "no_space" | "storage";
 }
@@ -2462,7 +2486,7 @@ export interface WorkspaceActivity {
 }
 
 export interface WorkspaceActivityWork {
-  actor: ({ "type": "agent"; "value": WorkspaceAgentActivity } | { "type": "highbay"; "value": "initializing" | "baseline" | "dependency_check" | "service_import_check" | "repair_check" | "build_setup" | "verification_running" | "verification_passed" } | { "type": "design_check"; "value": DesignCheckProgress } | { "type": "design_update"; "value": WorkspaceDesignUpdateActivity });
+  actor: ({ "type": "agent"; "value": WorkspaceAgentActivity } | { "type": "highbay"; "value": "initializing" | "repair_check" | "build_setup" | "verification_running" | "verification_passed" } | { "type": "repository_check"; "value": RepositoryCheckActivity } | { "type": "design_check"; "value": DesignCheckProgress } | { "type": "design_update"; "value": WorkspaceDesignUpdateActivity });
 }
 
 export interface WorkspaceAdoption {
@@ -10275,6 +10299,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "additionalProperties": false
   },
+  "ObservedRepositoryCheck": {
+    "type": "object",
+    "required": [
+      "check",
+      "observation"
+    ],
+    "properties": {
+      "check": {
+        "type": "string",
+        "enum": [
+          "dependencies",
+          "baseline"
+        ]
+      },
+      "observation": {
+        "$ref": "#/$defs/RunningRepositoryCheck"
+      }
+    },
+    "additionalProperties": false
+  },
   "OpenDesignDocumentRequestBody": {
     "type": "object",
     "required": [
@@ -10306,6 +10350,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       }
     },
+    "additionalProperties": false
+  },
+  "PassedDependencyCheck": {
+    "type": "object",
     "additionalProperties": false
   },
   "PendingBriefCorrection": {
@@ -11308,6 +11356,96 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "RepositoryCheckActivity": {
+    "type": "object",
+    "required": [
+      "state"
+    ],
+    "properties": {
+      "state": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "progress"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ObservedRepositoryCheck"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "stopping"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/StoppingRepositoryCheck"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "dependencies_passed"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/PassedDependencyCheck"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "service_imports"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ServiceImportCheck"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "RepositoryCheckPreparation": {
     "type": "object",
     "required": [
@@ -11366,6 +11504,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               },
               "value": {
                 "$ref": "#/$defs/EarlierRepositoryCheck"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unsaved_check"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/UnsavedEarlierRepositoryCheck"
               }
             },
             "additionalProperties": false
@@ -12580,6 +12737,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       }
     },
+    "additionalProperties": false
+  },
+  "ServiceImportCheck": {
+    "type": "object",
     "additionalProperties": false
   },
   "ServiceImportCheckFailure": {
@@ -13906,6 +14067,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "enum": [
           "stopped",
           "before_open"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "StoppingRepositoryCheck": {
+    "type": "object",
+    "required": [
+      "check"
+    ],
+    "properties": {
+      "check": {
+        "type": "string",
+        "enum": [
+          "dependencies",
+          "baseline"
         ]
       }
     },
@@ -17433,6 +17610,38 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "additionalProperties": false
   },
+  "UnsavedEarlierRepositoryCheck": {
+    "type": "object",
+    "required": [
+      "check",
+      "commit",
+      "module_path",
+      "reason"
+    ],
+    "properties": {
+      "check": {
+        "type": "string",
+        "enum": [
+          "dependencies",
+          "baseline"
+        ]
+      },
+      "commit": {
+        "type": "string"
+      },
+      "module_path": {
+        "type": "string"
+      },
+      "reason": {
+        "type": "string",
+        "enum": [
+          "no_space",
+          "storage"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "UnsavedRepositoryCheck": {
     "type": "object",
     "required": [
@@ -19035,14 +19244,30 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "type": "string",
                 "enum": [
                   "initializing",
-                  "baseline",
-                  "dependency_check",
-                  "service_import_check",
                   "repair_check",
                   "build_setup",
                   "verification_running",
                   "verification_passed"
                 ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "repository_check"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/RepositoryCheckActivity"
               }
             },
             "additionalProperties": false

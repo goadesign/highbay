@@ -7902,13 +7902,14 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		JSONType: "string",
 		DiscriminatorValues: []string{
 			"earlier_check",
+			"unsaved_check",
 			"reading_saved_check",
 		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "Highbay must settle this repository check before starting a check or repair on the selected checkout. Its commands may still run, or its outcome or follow-up may still be pending.",
+		Description: "Highbay must settle this repository check before starting a check or repair on the selected checkout. Its commands may still run, or its outcome or follow-up may still be pending. A check whose result Highbay could not save is an unsaved_check instead.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
@@ -7946,6 +7947,61 @@ var beginChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
 				Value:         "earlier_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay could not save the result of the repository check that holds the slot, and keeps trying until a save succeeds; the check does not run again. Read with the saved checks this wait reports, so a later save changes the workspace version. It says nothing about what the selected checkout can do once the result is saved.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "unsaved_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("check")},
+		JSONType:    "string",
+		Description: "Which check's result is unsaved: dependencies selects Go modules, and baseline runs the module's tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "unsaved_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Exact commit read by the earlier check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "unsaved_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("module_path")},
+		JSONType:    "string",
+		Description: "Go module read by the earlier check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "unsaved_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the latest save failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "unsaved_check",
 			},
 		},
 	},
@@ -9675,13 +9731,14 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 		JSONType: "string",
 		DiscriminatorValues: []string{
 			"earlier_check",
+			"unsaved_check",
 			"reading_saved_check",
 		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "Highbay must settle this repository check before starting a check or repair on the selected checkout. Its commands may still run, or its outcome or follow-up may still be pending.",
+		Description: "Highbay must settle this repository check before starting a check or repair on the selected checkout. Its commands may still run, or its outcome or follow-up may still be pending. A check whose result Highbay could not save is an unsaved_check instead.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
@@ -9719,6 +9776,61 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
 				Value:         "earlier_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay could not save the result of the repository check that holds the slot, and keeps trying until a save succeeds; the check does not run again. Read with the saved checks this wait reports, so a later save changes the workspace version. It says nothing about what the selected checkout can do once the result is saved.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "unsaved_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("check")},
+		JSONType:    "string",
+		Description: "Which check's result is unsaved: dependencies selects Go modules, and baseline runs the module's tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "unsaved_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Exact commit read by the earlier check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "unsaved_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("module_path")},
+		JSONType:    "string",
+		Description: "Go module read by the earlier check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "unsaved_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the latest save failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "unsaved_check",
 			},
 		},
 	},
@@ -18961,13 +19073,14 @@ var getBriefResultFields = []tools.FieldMetadata{
 		JSONType: "string",
 		DiscriminatorValues: []string{
 			"earlier_check",
+			"unsaved_check",
 			"reading_saved_check",
 		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "Highbay must settle this repository check before starting a check or repair on the selected checkout. Its commands may still run, or its outcome or follow-up may still be pending.",
+		Description: "Highbay must settle this repository check before starting a check or repair on the selected checkout. Its commands may still run, or its outcome or follow-up may still be pending. A check whose result Highbay could not save is an unsaved_check instead.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
@@ -19005,6 +19118,61 @@ var getBriefResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
 				Value:         "earlier_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Highbay could not save the result of the repository check that holds the slot, and keeps trying until a save succeeds; the check does not run again. Read with the saved checks this wait reports, so a later save changes the workspace version. It says nothing about what the selected checkout can do once the result is saved.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "unsaved_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("check")},
+		JSONType:    "string",
+		Description: "Which check's result is unsaved: dependencies selects Go modules, and baseline runs the module's tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "unsaved_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Exact commit read by the earlier check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "unsaved_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("module_path")},
+		JSONType:    "string",
+		Description: "Go module read by the earlier check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "unsaved_check",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the latest save failed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository_check_wait"), tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "unsaved_check",
 			},
 		},
 	},
@@ -86504,7 +86672,7 @@ func validateBeginChangeResultRepositoryCheckWaitTransportReasonJSONValue(path s
 	rawDiscriminator, discriminatorPresent := typed["type"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"earlier_check", "reading_saved_check"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"earlier_check", "unsaved_check", "reading_saved_check"})
 	}
 	branch, exists := typed["value"]
 	if !exists {
@@ -86513,10 +86681,12 @@ func validateBeginChangeResultRepositoryCheckWaitTransportReasonJSONValue(path s
 	switch discriminator {
 	case "earlier_check":
 		return validateBeginChangeResultEarlierRepositoryCheckTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "unsaved_check":
+		return validateBeginChangeResultUnsavedEarlierRepositoryCheckTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "reading_saved_check":
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"earlier_check", "reading_saved_check"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"earlier_check", "unsaved_check", "reading_saved_check"})
 	}
 }
 
@@ -86566,6 +86736,66 @@ func validateBeginChangeResultEarlierRepositoryCheckTransportJSONValue(path stri
 				"check",
 				"commit",
 				"module_path",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultUnsavedEarlierRepositoryCheckTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultUnsavedEarlierRepositoryCheckTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "check":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Which check's result is unsaved: dependencies selects Go modules, and baseline runs the module's tests.",
+			); err != nil {
+				return err
+			}
+		case "commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact commit read by the earlier check.",
+			); err != nil {
+				return err
+			}
+		case "module_path":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Go module read by the earlier check.",
+			); err != nil {
+				return err
+			}
+		case "reason":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Why the latest save failed.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"check",
+				"commit",
+				"module_path",
+				"reason",
 			})
 		}
 	}
@@ -100202,6 +100432,15 @@ func decodeRepositoryCheckWaitTransportToRepositoryCheckWait(v *toolhttp.Reposit
 		u := res.Reason
 		u.SetEarlierCheck((*EarlierRepositoryCheck)(obj))
 		res.Reason = u
+	case "unsaved_check":
+		actual, _ := v.Reason.AsUnsavedCheck()
+		var obj *UnsavedEarlierRepositoryCheck
+		if actual != nil {
+			obj = decodeUnsavedEarlierRepositoryCheckTransportToUnsavedEarlierRepositoryCheck(actual)
+		}
+		u := res.Reason
+		u.SetUnsavedCheck((*UnsavedEarlierRepositoryCheck)(obj))
+		res.Reason = u
 	case "reading_saved_check":
 		actual, _ := v.Reason.AsReadingSavedCheck()
 		var obj *ReadingSavedRepositoryCheck
@@ -100220,6 +100459,16 @@ func decodeEarlierRepositoryCheckTransportToEarlierRepositoryCheck(v *toolhttp.E
 		Check:      *v.Check,
 		Commit:     RepositoryCommit(*v.Commit),
 		ModulePath: *v.ModulePath,
+	}
+
+	return res
+}
+func decodeUnsavedEarlierRepositoryCheckTransportToUnsavedEarlierRepositoryCheck(v *toolhttp.UnsavedEarlierRepositoryCheckTransport) *UnsavedEarlierRepositoryCheck {
+	res := &UnsavedEarlierRepositoryCheck{
+		Check:      *v.Check,
+		Commit:     RepositoryCommit(*v.Commit),
+		ModulePath: *v.ModulePath,
+		Reason:     RepositoryCheckSaveFailure(*v.Reason),
 	}
 
 	return res
@@ -100588,6 +100837,15 @@ func encodeRepositoryCheckWaitToRepositoryCheckWaitTransport(v *RepositoryCheckW
 		u := reasonValue
 		u.SetEarlierCheck((*toolhttp.EarlierRepositoryCheckTransport)(obj))
 		reasonValue = u
+	case "unsaved_check":
+		actual, _ := v.Reason.AsUnsavedCheck()
+		var obj *toolhttp.UnsavedEarlierRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnsavedEarlierRepositoryCheckToUnsavedEarlierRepositoryCheckTransport(actual)
+		}
+		u := reasonValue
+		u.SetUnsavedCheck((*toolhttp.UnsavedEarlierRepositoryCheckTransport)(obj))
+		reasonValue = u
 	case "reading_saved_check":
 		actual, _ := v.Reason.AsReadingSavedCheck()
 		var obj *toolhttp.ReadingSavedRepositoryCheckTransport
@@ -100609,6 +100867,18 @@ func encodeEarlierRepositoryCheckToEarlierRepositoryCheckTransport(v *EarlierRep
 	}
 	commit := toolhttp.RepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+
+	return res
+}
+func encodeUnsavedEarlierRepositoryCheckToUnsavedEarlierRepositoryCheckTransport(v *UnsavedEarlierRepositoryCheck) *toolhttp.UnsavedEarlierRepositoryCheckTransport {
+	res := &toolhttp.UnsavedEarlierRepositoryCheckTransport{
+		Check:      &v.Check,
+		ModulePath: &v.ModulePath,
+	}
+	commit := toolhttp.RepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+	reason := toolhttp.RepositoryCheckSaveFailureTransport(v.Reason)
+	res.Reason = &reason
 
 	return res
 }

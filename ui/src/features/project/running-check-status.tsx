@@ -4,7 +4,8 @@
 // Only these parts subscribe to the contact, so its updates render nothing
 // else.
 import React from "react";
-import { runningCheckReport, unsavedResultLabel } from "../../domain/adoption";
+import { unsavedResultLabel } from "../../domain/adoption";
+import { runningCheckReport } from "../../domain/check-progress";
 import type { RunningRepositoryCheck } from "../../types";
 import { Badge } from "../../ui";
 import { contactTime, useServerContact, type ServerContact } from "../../server-contact";

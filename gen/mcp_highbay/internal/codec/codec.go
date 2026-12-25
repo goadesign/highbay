@@ -5127,6 +5127,13 @@ func ValidateBeginChangeResultRepositoryCheckWaitTransport(value *BeginChangeRes
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "unsaved_check":
+				actual, _ := value.Reason.AsUnsavedCheck()
+				if actual != nil {
+					if err2 := ValidateBeginChangeResultUnsavedEarlierRepositoryCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
@@ -5746,6 +5753,52 @@ func ValidateBeginChangeResultUnobservedRepositoryCheckTransport(value *BeginCha
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// BeginChangeResultUnsavedEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
+type BeginChangeResultUnsavedEarlierRepositoryCheckTransport struct {
+	// Which check's result is unsaved: dependencies selects Go modules, and
+	// baseline runs the module's tests.
+	Check *string `json:"check"`
+	// Exact commit read by the earlier check.
+	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit"`
+	// Go module read by the earlier check.
+	ModulePath *string `json:"module_path"`
+	// Why the latest save failed.
+	Reason *BeginChangeResultRepositoryCheckSaveFailureTransport `json:"reason"`
+}
+
+// ValidateBeginChangeResultUnsavedEarlierRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultUnsavedEarlierRepositoryCheckTransport(value *BeginChangeResultUnsavedEarlierRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Check != nil {
+		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Reason != nil {
+		if !(string(*value.Reason) == "no_space" || string(*value.Reason) == "storage") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", string(*value.Reason), []any{"no_space", "storage"}))
+		}
+	}
 	return err
 }
 
@@ -6846,6 +6899,13 @@ func ValidateBeginMigrationChangeResultRepositoryCheckWaitTransport(value *Begin
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "unsaved_check":
+				actual, _ := value.Reason.AsUnsavedCheck()
+				if actual != nil {
+					if err2 := ValidateBeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
@@ -7465,6 +7525,52 @@ func ValidateBeginMigrationChangeResultUnobservedRepositoryCheckTransport(value 
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport struct {
+	// Which check's result is unsaved: dependencies selects Go modules, and
+	// baseline runs the module's tests.
+	Check *string `json:"check"`
+	// Exact commit read by the earlier check.
+	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit"`
+	// Go module read by the earlier check.
+	ModulePath *string `json:"module_path"`
+	// Why the latest save failed.
+	Reason *BeginMigrationChangeResultRepositoryCheckSaveFailureTransport `json:"reason"`
+}
+
+// ValidateBeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport(value *BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Check != nil {
+		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Reason != nil {
+		if !(string(*value.Reason) == "no_space" || string(*value.Reason) == "storage") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", string(*value.Reason), []any{"no_space", "storage"}))
+		}
+	}
 	return err
 }
 
@@ -15359,6 +15465,13 @@ func ValidateGetBriefResultRepositoryCheckWaitTransport(value *GetBriefResultRep
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "unsaved_check":
+				actual, _ := value.Reason.AsUnsavedCheck()
+				if actual != nil {
+					if err2 := ValidateGetBriefResultUnsavedEarlierRepositoryCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
@@ -16197,6 +16310,52 @@ func ValidateGetBriefResultUnobservedRepositoryCheckTransport(value *GetBriefRes
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// GetBriefResultUnsavedEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
+type GetBriefResultUnsavedEarlierRepositoryCheckTransport struct {
+	// Which check's result is unsaved: dependencies selects Go modules, and
+	// baseline runs the module's tests.
+	Check *string `json:"check"`
+	// Exact commit read by the earlier check.
+	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
+	// Go module read by the earlier check.
+	ModulePath *string `json:"module_path"`
+	// Why the latest save failed.
+	Reason *GetBriefResultRepositoryCheckSaveFailureTransport `json:"reason"`
+}
+
+// ValidateGetBriefResultUnsavedEarlierRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultUnsavedEarlierRepositoryCheckTransport(value *GetBriefResultUnsavedEarlierRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Check != nil {
+		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Reason != nil {
+		if !(string(*value.Reason) == "no_space" || string(*value.Reason) == "storage") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", string(*value.Reason), []any{"no_space", "storage"}))
+		}
+	}
 	return err
 }
 
@@ -48062,6 +48221,7 @@ func (u BeginChangeResultRepositoryCheckProgressTransport) MarshalJSON() ([]byte
 type BeginChangeResultRepositoryCheckWaitReasonTransport struct {
 	kind              BeginChangeResultRepositoryCheckWaitReasonTransportKind
 	EarlierCheck      *BeginChangeResultEarlierRepositoryCheckTransport
+	UnsavedCheck      *BeginChangeResultUnsavedEarlierRepositoryCheckTransport
 	ReadingSavedCheck *BeginChangeResultReadingSavedRepositoryCheckTransport
 }
 
@@ -48070,6 +48230,7 @@ type BeginChangeResultRepositoryCheckWaitReasonTransportKind string
 
 const (
 	BeginChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck      BeginChangeResultRepositoryCheckWaitReasonTransportKind = "earlier_check"
+	BeginChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck      BeginChangeResultRepositoryCheckWaitReasonTransportKind = "unsaved_check"
 	BeginChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck BeginChangeResultRepositoryCheckWaitReasonTransportKind = "reading_saved_check"
 )
 
@@ -48095,6 +48256,25 @@ func (u BeginChangeResultRepositoryCheckWaitReasonTransport) AsEarlierCheck() (_
 func (u *BeginChangeResultRepositoryCheckWaitReasonTransport) SetEarlierCheck(value *BeginChangeResultEarlierRepositoryCheckTransport) {
 	u.kind = BeginChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck
 	u.EarlierCheck = value
+}
+
+// NewBeginChangeResultRepositoryCheckWaitReasonTransportUnsavedCheck creates BeginChangeResultRepositoryCheckWaitReasonTransport with its unsaved_check branch selected.
+func NewBeginChangeResultRepositoryCheckWaitReasonTransportUnsavedCheck(value *BeginChangeResultUnsavedEarlierRepositoryCheckTransport) BeginChangeResultRepositoryCheckWaitReasonTransport {
+	return BeginChangeResultRepositoryCheckWaitReasonTransport{kind: BeginChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck, UnsavedCheck: value}
+}
+
+// AsUnsavedCheck returns the unsaved_check branch when it is selected.
+func (u BeginChangeResultRepositoryCheckWaitReasonTransport) AsUnsavedCheck() (_ *BeginChangeResultUnsavedEarlierRepositoryCheckTransport, ok bool) {
+	if u.kind != BeginChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck {
+		return
+	}
+	return u.UnsavedCheck, true
+}
+
+// SetUnsavedCheck selects the unsaved_check branch.
+func (u *BeginChangeResultRepositoryCheckWaitReasonTransport) SetUnsavedCheck(value *BeginChangeResultUnsavedEarlierRepositoryCheckTransport) {
+	u.kind = BeginChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck
+	u.UnsavedCheck = value
 }
 
 // NewBeginChangeResultRepositoryCheckWaitReasonTransportReadingSavedCheck creates BeginChangeResultRepositoryCheckWaitReasonTransport with its reading_saved_check branch selected.
@@ -48124,6 +48304,11 @@ func (u BeginChangeResultRepositoryCheckWaitReasonTransport) Validate() error {
 			return goa.MissingFieldError("value", "BeginChangeResultRepositoryCheckWaitReasonTransport")
 		}
 		return nil
+	case BeginChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck:
+		if u.UnsavedCheck == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultRepositoryCheckWaitReasonTransport")
+		}
+		return nil
 	case BeginChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck:
 		if u.ReadingSavedCheck == nil {
 			return goa.MissingFieldError("value", "BeginChangeResultRepositoryCheckWaitReasonTransport")
@@ -48132,7 +48317,7 @@ func (u BeginChangeResultRepositoryCheckWaitReasonTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "BeginChangeResultRepositoryCheckWaitReasonTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck), string(BeginChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck), string(BeginChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck), string(BeginChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck)})
 	}
 }
 
@@ -48145,6 +48330,8 @@ func (u BeginChangeResultRepositoryCheckWaitReasonTransport) MarshalJSON() ([]by
 	switch u.kind {
 	case BeginChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck:
 		value = u.EarlierCheck
+	case BeginChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck:
+		value = u.UnsavedCheck
 	case BeginChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck:
 		value = u.ReadingSavedCheck
 	default:
@@ -49168,6 +49355,7 @@ func (u BeginMigrationChangeResultRepositoryCheckProgressTransport) MarshalJSON(
 type BeginMigrationChangeResultRepositoryCheckWaitReasonTransport struct {
 	kind              BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKind
 	EarlierCheck      *BeginMigrationChangeResultEarlierRepositoryCheckTransport
+	UnsavedCheck      *BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport
 	ReadingSavedCheck *BeginMigrationChangeResultReadingSavedRepositoryCheckTransport
 }
 
@@ -49176,6 +49364,7 @@ type BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKind string
 
 const (
 	BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck      BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKind = "earlier_check"
+	BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck      BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKind = "unsaved_check"
 	BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKind = "reading_saved_check"
 )
 
@@ -49201,6 +49390,25 @@ func (u BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) AsEarlierC
 func (u *BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) SetEarlierCheck(value *BeginMigrationChangeResultEarlierRepositoryCheckTransport) {
 	u.kind = BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck
 	u.EarlierCheck = value
+}
+
+// NewBeginMigrationChangeResultRepositoryCheckWaitReasonTransportUnsavedCheck creates BeginMigrationChangeResultRepositoryCheckWaitReasonTransport with its unsaved_check branch selected.
+func NewBeginMigrationChangeResultRepositoryCheckWaitReasonTransportUnsavedCheck(value *BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport) BeginMigrationChangeResultRepositoryCheckWaitReasonTransport {
+	return BeginMigrationChangeResultRepositoryCheckWaitReasonTransport{kind: BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck, UnsavedCheck: value}
+}
+
+// AsUnsavedCheck returns the unsaved_check branch when it is selected.
+func (u BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) AsUnsavedCheck() (_ *BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck {
+		return
+	}
+	return u.UnsavedCheck, true
+}
+
+// SetUnsavedCheck selects the unsaved_check branch.
+func (u *BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) SetUnsavedCheck(value *BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport) {
+	u.kind = BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck
+	u.UnsavedCheck = value
 }
 
 // NewBeginMigrationChangeResultRepositoryCheckWaitReasonTransportReadingSavedCheck creates BeginMigrationChangeResultRepositoryCheckWaitReasonTransport with its reading_saved_check branch selected.
@@ -49230,6 +49438,11 @@ func (u BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) Validate()
 			return goa.MissingFieldError("value", "BeginMigrationChangeResultRepositoryCheckWaitReasonTransport")
 		}
 		return nil
+	case BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck:
+		if u.UnsavedCheck == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultRepositoryCheckWaitReasonTransport")
+		}
+		return nil
 	case BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck:
 		if u.ReadingSavedCheck == nil {
 			return goa.MissingFieldError("value", "BeginMigrationChangeResultRepositoryCheckWaitReasonTransport")
@@ -49238,7 +49451,7 @@ func (u BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) Validate()
 	case "":
 		return goa.MissingFieldError("type", "BeginMigrationChangeResultRepositoryCheckWaitReasonTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck), string(BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck), string(BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck), string(BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck)})
 	}
 }
 
@@ -49251,6 +49464,8 @@ func (u BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) MarshalJSO
 	switch u.kind {
 	case BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck:
 		value = u.EarlierCheck
+	case BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck:
+		value = u.UnsavedCheck
 	case BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck:
 		value = u.ReadingSavedCheck
 	default:
@@ -53378,6 +53593,7 @@ func (u GetBriefResultRepositoryCheckProgressTransport) MarshalJSON() ([]byte, e
 type GetBriefResultRepositoryCheckWaitReasonTransport struct {
 	kind              GetBriefResultRepositoryCheckWaitReasonTransportKind
 	EarlierCheck      *GetBriefResultEarlierRepositoryCheckTransport
+	UnsavedCheck      *GetBriefResultUnsavedEarlierRepositoryCheckTransport
 	ReadingSavedCheck *GetBriefResultReadingSavedRepositoryCheckTransport
 }
 
@@ -53386,6 +53602,7 @@ type GetBriefResultRepositoryCheckWaitReasonTransportKind string
 
 const (
 	GetBriefResultRepositoryCheckWaitReasonTransportKindEarlierCheck      GetBriefResultRepositoryCheckWaitReasonTransportKind = "earlier_check"
+	GetBriefResultRepositoryCheckWaitReasonTransportKindUnsavedCheck      GetBriefResultRepositoryCheckWaitReasonTransportKind = "unsaved_check"
 	GetBriefResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck GetBriefResultRepositoryCheckWaitReasonTransportKind = "reading_saved_check"
 )
 
@@ -53411,6 +53628,25 @@ func (u GetBriefResultRepositoryCheckWaitReasonTransport) AsEarlierCheck() (_ *G
 func (u *GetBriefResultRepositoryCheckWaitReasonTransport) SetEarlierCheck(value *GetBriefResultEarlierRepositoryCheckTransport) {
 	u.kind = GetBriefResultRepositoryCheckWaitReasonTransportKindEarlierCheck
 	u.EarlierCheck = value
+}
+
+// NewGetBriefResultRepositoryCheckWaitReasonTransportUnsavedCheck creates GetBriefResultRepositoryCheckWaitReasonTransport with its unsaved_check branch selected.
+func NewGetBriefResultRepositoryCheckWaitReasonTransportUnsavedCheck(value *GetBriefResultUnsavedEarlierRepositoryCheckTransport) GetBriefResultRepositoryCheckWaitReasonTransport {
+	return GetBriefResultRepositoryCheckWaitReasonTransport{kind: GetBriefResultRepositoryCheckWaitReasonTransportKindUnsavedCheck, UnsavedCheck: value}
+}
+
+// AsUnsavedCheck returns the unsaved_check branch when it is selected.
+func (u GetBriefResultRepositoryCheckWaitReasonTransport) AsUnsavedCheck() (_ *GetBriefResultUnsavedEarlierRepositoryCheckTransport, ok bool) {
+	if u.kind != GetBriefResultRepositoryCheckWaitReasonTransportKindUnsavedCheck {
+		return
+	}
+	return u.UnsavedCheck, true
+}
+
+// SetUnsavedCheck selects the unsaved_check branch.
+func (u *GetBriefResultRepositoryCheckWaitReasonTransport) SetUnsavedCheck(value *GetBriefResultUnsavedEarlierRepositoryCheckTransport) {
+	u.kind = GetBriefResultRepositoryCheckWaitReasonTransportKindUnsavedCheck
+	u.UnsavedCheck = value
 }
 
 // NewGetBriefResultRepositoryCheckWaitReasonTransportReadingSavedCheck creates GetBriefResultRepositoryCheckWaitReasonTransport with its reading_saved_check branch selected.
@@ -53440,6 +53676,11 @@ func (u GetBriefResultRepositoryCheckWaitReasonTransport) Validate() error {
 			return goa.MissingFieldError("value", "GetBriefResultRepositoryCheckWaitReasonTransport")
 		}
 		return nil
+	case GetBriefResultRepositoryCheckWaitReasonTransportKindUnsavedCheck:
+		if u.UnsavedCheck == nil {
+			return goa.MissingFieldError("value", "GetBriefResultRepositoryCheckWaitReasonTransport")
+		}
+		return nil
 	case GetBriefResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck:
 		if u.ReadingSavedCheck == nil {
 			return goa.MissingFieldError("value", "GetBriefResultRepositoryCheckWaitReasonTransport")
@@ -53448,7 +53689,7 @@ func (u GetBriefResultRepositoryCheckWaitReasonTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "GetBriefResultRepositoryCheckWaitReasonTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(GetBriefResultRepositoryCheckWaitReasonTransportKindEarlierCheck), string(GetBriefResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(GetBriefResultRepositoryCheckWaitReasonTransportKindEarlierCheck), string(GetBriefResultRepositoryCheckWaitReasonTransportKindUnsavedCheck), string(GetBriefResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck)})
 	}
 }
 
@@ -53461,6 +53702,8 @@ func (u GetBriefResultRepositoryCheckWaitReasonTransport) MarshalJSON() ([]byte,
 	switch u.kind {
 	case GetBriefResultRepositoryCheckWaitReasonTransportKindEarlierCheck:
 		value = u.EarlierCheck
+	case GetBriefResultRepositoryCheckWaitReasonTransportKindUnsavedCheck:
+		value = u.UnsavedCheck
 	case GetBriefResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck:
 		value = u.ReadingSavedCheck
 	default:
@@ -87371,6 +87614,15 @@ func encodeRepositoryCheckWaitToBeginChangeResultRepositoryCheckWaitTransport(v 
 		u := reasonValue
 		u.SetEarlierCheck((*BeginChangeResultEarlierRepositoryCheckTransport)(obj))
 		reasonValue = u
+	case "unsaved_check":
+		actual, _ := v.Reason.AsUnsavedCheck()
+		var obj *BeginChangeResultUnsavedEarlierRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnsavedEarlierRepositoryCheckToBeginChangeResultUnsavedEarlierRepositoryCheckTransport(actual)
+		}
+		u := reasonValue
+		u.SetUnsavedCheck((*BeginChangeResultUnsavedEarlierRepositoryCheckTransport)(obj))
+		reasonValue = u
 	case "reading_saved_check":
 		actual, _ := v.Reason.AsReadingSavedCheck()
 		var obj *BeginChangeResultReadingSavedRepositoryCheckTransport
@@ -87402,6 +87654,15 @@ func encodeRepositoryCheckWaitToBeginMigrationChangeResultRepositoryCheckWaitTra
 		u := reasonValue
 		u.SetEarlierCheck((*BeginMigrationChangeResultEarlierRepositoryCheckTransport)(obj))
 		reasonValue = u
+	case "unsaved_check":
+		actual, _ := v.Reason.AsUnsavedCheck()
+		var obj *BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnsavedEarlierRepositoryCheckToBeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport(actual)
+		}
+		u := reasonValue
+		u.SetUnsavedCheck((*BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport)(obj))
+		reasonValue = u
 	case "reading_saved_check":
 		actual, _ := v.Reason.AsReadingSavedCheck()
 		var obj *BeginMigrationChangeResultReadingSavedRepositoryCheckTransport
@@ -87432,6 +87693,15 @@ func encodeRepositoryCheckWaitToGetBriefResultRepositoryCheckWaitTransport(v *hi
 		}
 		u := reasonValue
 		u.SetEarlierCheck((*GetBriefResultEarlierRepositoryCheckTransport)(obj))
+		reasonValue = u
+	case "unsaved_check":
+		actual, _ := v.Reason.AsUnsavedCheck()
+		var obj *GetBriefResultUnsavedEarlierRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnsavedEarlierRepositoryCheckToGetBriefResultUnsavedEarlierRepositoryCheckTransport(actual)
+		}
+		u := reasonValue
+		u.SetUnsavedCheck((*GetBriefResultUnsavedEarlierRepositoryCheckTransport)(obj))
 		reasonValue = u
 	case "reading_saved_check":
 		actual, _ := v.Reason.AsReadingSavedCheck()
@@ -94916,6 +95186,45 @@ func encodeUnreadableWorkspaceChangeToListChangesResultUnreadableWorkspaceChange
 		ChangeID: v.ChangeID,
 		Summary:  v.Summary,
 	}
+
+	return res
+}
+
+func encodeUnsavedEarlierRepositoryCheckToBeginChangeResultUnsavedEarlierRepositoryCheckTransport(v *highbay.UnsavedEarlierRepositoryCheck) *BeginChangeResultUnsavedEarlierRepositoryCheckTransport {
+	res := &BeginChangeResultUnsavedEarlierRepositoryCheckTransport{
+		Check:      &v.Check,
+		ModulePath: &v.ModulePath,
+	}
+	commit := BeginChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+	reason := BeginChangeResultRepositoryCheckSaveFailureTransport(v.Reason)
+	res.Reason = &reason
+
+	return res
+}
+
+func encodeUnsavedEarlierRepositoryCheckToBeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport(v *highbay.UnsavedEarlierRepositoryCheck) *BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport {
+	res := &BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport{
+		Check:      &v.Check,
+		ModulePath: &v.ModulePath,
+	}
+	commit := BeginMigrationChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+	reason := BeginMigrationChangeResultRepositoryCheckSaveFailureTransport(v.Reason)
+	res.Reason = &reason
+
+	return res
+}
+
+func encodeUnsavedEarlierRepositoryCheckToGetBriefResultUnsavedEarlierRepositoryCheckTransport(v *highbay.UnsavedEarlierRepositoryCheck) *GetBriefResultUnsavedEarlierRepositoryCheckTransport {
+	res := &GetBriefResultUnsavedEarlierRepositoryCheckTransport{
+		Check:      &v.Check,
+		ModulePath: &v.ModulePath,
+	}
+	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+	reason := GetBriefResultRepositoryCheckSaveFailureTransport(v.Reason)
+	res.Reason = &reason
 
 	return res
 }

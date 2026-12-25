@@ -203,27 +203,27 @@ func TestObserveCheckProgress(t *testing.T) {
 	c.activeAdoptionBaseline, c.stopActiveCheck = "a", func(error) {}
 	c.beginRunningCheck("a", checkStepSource)
 	assert.True(t, c.canStopRepositoryCheck("a"))
-	preparing, ok := c.runningCheckProgress("a").AsPreparing()
+	preparing, ok := c.runningCheckProgress(c.runningCheck.Load(), "a").AsPreparing()
 	require.True(t, ok)
 	assert.EqualValues(t, checkStepSource, preparing.Step)
 
 	c.observeCheckProgress("b", tests)
-	_, ok = c.runningCheckProgress("a").AsPreparing()
+	_, ok = c.runningCheckProgress(c.runningCheck.Load(), "a").AsPreparing()
 	assert.True(t, ok, "another operation's progress changed this one")
 	c.observeCheckProgress("a", tests)
-	counted, ok := c.runningCheckProgress("a").AsTesting()
+	counted, ok := c.runningCheckProgress(c.runningCheck.Load(), "a").AsTesting()
 	require.True(t, ok)
 	assert.Equal(t, 4, counted.Finished)
-	_, ok = c.runningCheckProgress("b").AsUnobserved()
+	_, ok = c.runningCheckProgress(c.runningCheck.Load(), "b").AsUnobserved()
 	assert.True(t, ok, "another operation is not followed")
 
 	c.endRunningCheck("b")
-	_, ok = c.runningCheckProgress("a").AsTesting()
+	_, ok = c.runningCheckProgress(c.runningCheck.Load(), "a").AsTesting()
 	assert.True(t, ok, "ending another operation keeps this one")
 	c.endRunningCheck("a")
 	c.observeCheckProgress("a", tests)
 	assert.Nil(t, c.runningCheck.Load(), "progress after the outcome is dropped")
-	_, ok = c.runningCheckProgress("a").AsUnobserved()
+	_, ok = c.runningCheckProgress(c.runningCheck.Load(), "a").AsUnobserved()
 	assert.True(t, ok)
 }
 
@@ -272,7 +272,7 @@ func TestRunningRepairProgress(t *testing.T) {
 	preparing, ok := running.Progress.AsPreparing()
 	require.True(t, ok)
 	assert.EqualValues(t, checkStepSource, preparing.Step)
-	_, ok = c.runningCheckProgress("baseline").AsPreparing()
+	_, ok = c.runningCheckProgress(c.runningCheck.Load(), "baseline").AsPreparing()
 	assert.True(t, ok, "the first-use check remains independent")
 
 	repair.State = "ready_for_approval"

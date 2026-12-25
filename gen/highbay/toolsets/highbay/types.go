@@ -4748,6 +4748,18 @@ type (
 		// starting the next build does with it.
 		Summary *string
 	}
+	// UnsavedEarlierRepositoryCheck is a nested type used by the generated JSON contract.
+	UnsavedEarlierRepositoryCheck = struct {
+		// Which check's result is unsaved: dependencies selects Go modules, and
+		// baseline runs the module's tests.
+		Check string
+		// Exact commit read by the earlier check.
+		Commit RepositoryCommit
+		// Go module read by the earlier check.
+		ModulePath string
+		// Why the latest save failed.
+		Reason RepositoryCheckSaveFailure
+	}
 	// UnsavedRepositoryCheck is a nested type used by the generated JSON contract.
 	UnsavedRepositoryCheck = struct {
 		// Why the latest save failed.

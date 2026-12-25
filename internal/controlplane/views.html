@@ -39083,7 +39083,7 @@ if (row.type === "agent") {
 let tone = agentActivityTone(row.value.state);
 return { you: 0, working: 1, queued: 2, stopped: 2, done: 2 }[tone];
 }
-return row.type === "design_check" || row.type === "highbay" && row.value !== "verification_passed" ? 1 : 2;
+return row.type === "design_check" || row.type === "repository_check" || row.type === "highbay" && row.value !== "verification_passed" ? 1 : 2;
 }
 
 function startupAttention(phase, paused, startup, latest) {
@@ -110762,6 +110762,26 @@ NotComparedCommits: {
 type: "object",
 additionalProperties: !1
 },
+ObservedRepositoryCheck: {
+type: "object",
+required: [
+"check",
+"observation"
+],
+properties: {
+check: {
+type: "string",
+enum: [
+"dependencies",
+"baseline"
+]
+},
+observation: {
+$ref: "#/$defs/RunningRepositoryCheck"
+}
+},
+additionalProperties: !1
+},
 OpenDesignDocumentRequestBody: {
 type: "object",
 required: [
@@ -110793,6 +110813,10 @@ example_dir: {
 type: "string"
 }
 },
+additionalProperties: !1
+},
+PassedDependencyCheck: {
+type: "object",
 additionalProperties: !1
 },
 PendingBriefCorrection: {
@@ -111795,6 +111819,96 @@ $ref: "#/$defs/AgentReport"
 },
 additionalProperties: !1
 },
+RepositoryCheckActivity: {
+type: "object",
+required: [
+"state"
+],
+properties: {
+state: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"progress"
+]
+},
+value: {
+$ref: "#/$defs/ObservedRepositoryCheck"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"stopping"
+]
+},
+value: {
+$ref: "#/$defs/StoppingRepositoryCheck"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"dependencies_passed"
+]
+},
+value: {
+$ref: "#/$defs/PassedDependencyCheck"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"service_imports"
+]
+},
+value: {
+$ref: "#/$defs/ServiceImportCheck"
+}
+},
+additionalProperties: !1
+}
+]
+}
+},
+additionalProperties: !1
+},
 RepositoryCheckPreparation: {
 type: "object",
 required: [
@@ -111853,6 +111967,25 @@ enum: [
 },
 value: {
 $ref: "#/$defs/EarlierRepositoryCheck"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"unsaved_check"
+]
+},
+value: {
+$ref: "#/$defs/UnsavedEarlierRepositoryCheck"
 }
 },
 additionalProperties: !1
@@ -113067,6 +113200,10 @@ file: {
 type: "string"
 }
 },
+additionalProperties: !1
+},
+ServiceImportCheck: {
+type: "object",
 additionalProperties: !1
 },
 ServiceImportCheckFailure: {
@@ -114393,6 +114530,22 @@ type: "string",
 enum: [
 "stopped",
 "before_open"
+]
+}
+},
+additionalProperties: !1
+},
+StoppingRepositoryCheck: {
+type: "object",
+required: [
+"check"
+],
+properties: {
+check: {
+type: "string",
+enum: [
+"dependencies",
+"baseline"
 ]
 }
 },
@@ -117920,6 +118073,38 @@ UnresolvedWorkingCopyIndex: {
 type: "object",
 additionalProperties: !1
 },
+UnsavedEarlierRepositoryCheck: {
+type: "object",
+required: [
+"check",
+"commit",
+"module_path",
+"reason"
+],
+properties: {
+check: {
+type: "string",
+enum: [
+"dependencies",
+"baseline"
+]
+},
+commit: {
+type: "string"
+},
+module_path: {
+type: "string"
+},
+reason: {
+type: "string",
+enum: [
+"no_space",
+"storage"
+]
+}
+},
+additionalProperties: !1
+},
 UnsavedRepositoryCheck: {
 type: "object",
 required: [
@@ -119522,14 +119707,30 @@ value: {
 type: "string",
 enum: [
 "initializing",
-"baseline",
-"dependency_check",
-"service_import_check",
 "repair_check",
 "build_setup",
 "verification_running",
 "verification_passed"
 ]
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"repository_check"
+]
+},
+value: {
+$ref: "#/$defs/RepositoryCheckActivity"
 }
 },
 additionalProperties: !1
@@ -122485,46 +122686,6 @@ return adoption.baseline?.state === "running" && progress !== "unobserved" && pr
 }
 }
 }
-function runningCheckReport({ progress }, lastHeard = !1) {
-let heard = lastHeard ? " when last heard" : "", observed = (fact) => lastHeard ? "Last heard: ".concat(fact) : fact;
-switch (progress.type) {
-case "preparing": {
-let step = {
-source: { fact: "Copying the committed module", sentence: "Copying the committed module" },
-modules: { fact: "Downloading Go modules", sentence: "Downloading Go modules" },
-dependency_source: {
-fact: "Preparing the repository",
-sentence: "Preparing the repository to read this commit\u2019s Go module versions"
-},
-dependencies: {
-fact: "Comparing Go module versions",
-sentence: "Comparing this commit\u2019s Go module versions with the versions Highbay needs to read its design"
-},
-repair_design: { fact: "Evaluating the committed design", sentence: "Evaluating the committed design" }
-}[progress.value.step];
-return { fact: observed(step.fact), sentence: lastHeard ? "Last heard: ".concat(step.sentence, ".") : "".concat(step.sentence, ".") };
-}
-case "testing": {
-let { finished, failed } = progress.value;
-if (finished === 0)
-return {
-fact: observed("No package checked yet"),
-sentence: lastHeard ? "Running tests. No package had been checked when last heard." : "Running tests. No package checked yet."
-};
-let checked = "".concat(finished, " ").concat(finished === 1 ? "package" : "packages", " checked");
-return failed === 0 ? { fact: observed(checked), sentence: "Running tests: ".concat(checked).concat(heard, ".") } : { fact: observed("".concat(failed, " failed \xB7 ").concat(checked)), sentence: "Running tests: ".concat(checked, ", ").concat(failed, " failed").concat(heard && ",".concat(heard), ".") };
-}
-case "unobserved":
-return {
-sentence: "After a restart, Highbay can\u2019t track or stop this check. This page updates automatically when it ends."
-};
-case "unsaved":
-return progress.value.reason === "no_space" ? {
-fact: "Disk full \xB7 result not saved",
-sentence: "The check result isn\u2019t saved: the disk with Highbay\u2019s state folder is full. Free some space so the next try can save it."
-} : { fact: unsavedResultLabel, sentence: "The check result isn\u2019t saved yet. Trying again." };
-}
-}
 var baselineTestsPurpose = "These tests show which failures were already present before your change.", dependencyCheckPurpose = "Highbay checks that this commit\u2019s Go dependencies support its design.", unsavedResultLabel = "Result not saved";
 function restartableCheck(adoption) {
 return adoption?.next_action === "restart_check" ? checkoutStoppedCheck(adoption) : void 0;
@@ -122585,8 +122746,8 @@ case "scan_incomplete":
 return "Incomplete repository scan";
 }
 }
-function dependencyCheckLabel(check2) {
-switch (check2?.state) {
+function dependencyCheckLabel(state) {
+switch (state) {
 case "stopping":
 return "Stopping dependency check";
 case "passed":
@@ -122620,7 +122781,7 @@ return { variant: "warning", label: "Baseline needed" };
 case "check_design_dependencies":
 return { variant: "warning", label: "Check design dependencies" };
 case "checking_design_dependencies":
-return { variant: "accent", label: dependencyCheckLabel(adoption.dependency_check) };
+return { variant: "accent", label: dependencyCheckLabel(adoption.dependency_check?.state) };
 case "retry_design_dependencies":
 return { variant: "warning", label: "Dependency check failed" };
 case "confirm_check_stopped":
@@ -122639,7 +122800,10 @@ return { variant: "success", label: "Ready" };
 }
 }
 function baselineTestsLabel(adoption) {
-return unsavedCheckResult(adoption) !== void 0 ? "Baseline test result not saved" : adoption.baseline?.state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
+return unsavedCheckResult(adoption) !== void 0 ? "Baseline test result not saved" : baselineCheckLabel(adoption.baseline?.state);
+}
+function baselineCheckLabel(state) {
+return state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
 }
 function repositorySetupHeading(adoption) {
 switch (adoption?.next_action) {
@@ -122653,8 +122817,10 @@ case "rerun_baseline":
 return "Needs fresh check";
 case "wait_for_baseline":
 return baselineTestsLabel(adoption);
-case "wait_for_repository_check":
-return "Waiting for a repository check";
+case "wait_for_repository_check": {
+let reason = adoption.repository_check_wait?.reason;
+return reason?.type !== "unsaved_check" ? "Waiting for a repository check" : reason.value.reason === "no_space" ? "Free up disk space" : "Waiting to save a check result";
+}
 case "restart_check":
 return restartableCheck(adoption)?.check === "dependencies" ? "Dependency check stopped" : "Baseline tests stopped";
 case "prepare_dependency_update":
@@ -122739,6 +122905,10 @@ rerun_baseline: "run a fresh check"
 }[wait.blocked_step];
 if (wait.reason.type === "reading_saved_check")
 return "Highbay is recovering its saved repository check before you can ".concat(action, ".");
+if (wait.reason.type === "unsaved_check") {
+let { check: check3, commit: commit2, module_path: modulePath2, reason } = wait.reason.value, result = "the ".concat(check3 === "dependencies" ? "dependency check result" : "baseline test results", " for ") + "".concat(modulePath2, " at commit ").concat(shortCommit(commit2)), cause = reason === "no_space" ? "Free up disk space so Highbay can save ".concat(result, ". You can\u2019t ").concat(action, " until ") + "".concat(check3 === "dependencies" ? "the result is" : "the results are", " saved.") : "Before you can ".concat(action, ", Highbay needs to save ").concat(result, ".");
+return "".concat(cause, " Highbay will retry the save automatically.");
+}
 let { check: check2, commit, module_path: modulePath } = wait.reason.value, work = {
 dependencies: "the dependency check for ".concat(modulePath),
 baseline: "checking ".concat(modulePath),
@@ -126150,6 +126320,66 @@ loading
 }
 
 var import_react40 = __toESM(require_react());
+
+function runningCheckReport({ progress }, lastHeard = !1) {
+let heard = lastHeard ? " when last heard" : "", observed = (fact) => lastHeard ? "Last heard: ".concat(fact) : fact;
+switch (progress.type) {
+case "preparing": {
+let step = {
+source: { fact: "Copying the committed module", sentence: "Copying the committed module" },
+modules: { fact: "Downloading Go modules", sentence: "Downloading Go modules" },
+dependency_source: {
+fact: "Preparing the repository",
+sentence: "Preparing the repository to read this commit\u2019s Go module versions"
+},
+dependencies: {
+fact: "Comparing Go module versions",
+sentence: "Comparing this commit\u2019s Go module versions with the versions Highbay needs to read its design"
+},
+repair_design: { fact: "Evaluating the committed design", sentence: "Evaluating the committed design" }
+}[progress.value.step];
+return { fact: observed(step.fact), sentence: lastHeard ? "Last heard: ".concat(step.sentence, ".") : "".concat(step.sentence, ".") };
+}
+case "testing": {
+let { finished, failed } = progress.value;
+if (finished === 0)
+return {
+fact: observed("No package checked yet"),
+sentence: lastHeard ? "Running tests. No package had been checked when last heard." : "Running tests. No package checked yet."
+};
+let checked = "".concat(finished, " ").concat(finished === 1 ? "package" : "packages", " checked");
+return failed === 0 ? { fact: observed(checked), sentence: "Running tests: ".concat(checked).concat(heard, ".") } : { fact: observed("".concat(failed, " failed \xB7 ").concat(checked)), sentence: "Running tests: ".concat(checked, ", ").concat(failed, " failed").concat(heard && ",".concat(heard), ".") };
+}
+case "unobserved":
+return {
+sentence: "After a restart, Highbay can\u2019t track or stop this check. This page updates automatically when it ends."
+};
+case "unsaved":
+return progress.value.reason === "no_space" ? {
+fact: "Disk full \xB7 result not saved",
+sentence: "The check result isn\u2019t saved: the disk with Highbay\u2019s state folder is full. Free some space so the next try can save it."
+} : { fact: unsavedResultLabel, sentence: "The check result isn\u2019t saved yet. Trying again." };
+}
+}
+function slotCheckOperation(state) {
+switch (state.type) {
+case "progress": {
+let { check: check2, observation } = state.value, unobserved = observation.progress.type === "unobserved";
+return { operation: check2 === "baseline" ? unobserved ? "Baseline tests" : baselineCheckLabel("running") : unobserved ? "Dependency check" : dependencyCheckLabel("running"), running: observation };
+}
+case "stopping":
+return { operation: state.value.check === "baseline" ? baselineCheckLabel("stopping") : dependencyCheckLabel("stopping") };
+case "dependencies_passed":
+return { operation: dependencyCheckLabel("passed") };
+case "service_imports":
+return { operation: serviceBoundaryCheckLabel };
+}
+}
+function checkObservation(operation, running, disconnected) {
+if (running === void 0) return { summary: operation, detail: operation };
+let report = runningCheckReport(running, disconnected);
+return { summary: running.progress.type === "unsaved" ? report.sentence : "".concat(operation, " \xB7 ").concat(report.sentence), detail: report.fact ?? operation };
+}
 
 var import_react39 = __toESM(require_react()), staleAfterMS = 1e4, contact, staleTimer, listeners2 = /* @__PURE__ */ new Set();
 function confirmServerContact(shown2, answered = shown2?.version, now = Date.now()) {
@@ -132884,6 +133114,7 @@ actions: review === void 0 ? void 0 : [{ ...review, id: "open" }]
 }];
 }
 if (actor.type === "design_check") return [describeDesignCheck(actor.value)];
+if (actor.type === "repository_check") return [describeRepositoryCheck(actor.value, props.disconnected)];
 if (actor.type !== "highbay") return [];
 let run = subject.type === "verification" ? subject.value : void 0, finished = actor.value === "verification_passed";
 if (finished && (run === void 0 || openedResult === run.run_id)) return [];
@@ -133412,25 +133643,29 @@ actions: []
 };
 }
 function describeOperation(kind, open2, runID, workspace, disconnected) {
-let adoption = workspace.adoption, check2 = kind === "baseline" ? adoption?.baseline : kind === "dependency_check" ? adoption?.dependency_check : void 0, running = kind === "repair_check" ? workspace.test_repair?.running_check : check2 === void 0 ? void 0 : runningCheckFor(adoption, check2.op_id), unobserved = running?.progress.type === "unobserved", operation = {
+let operation = {
 initializing: "Preparing the project",
-baseline: unobserved || adoption === void 0 ? "Baseline tests" : baselineTestsLabel(adoption),
-dependency_check: unobserved ? "Dependency check" : dependencyCheckLabel(adoption?.dependency_check),
-service_import_check: serviceBoundaryCheckLabel,
 repair_check: isRunningOriginalTestProof(workspace.test_repair) ? "Checking the original tests" : workspace.test_repair?.reason.type === "dependency_floor" ? "Checking the dependency update" : "Checking the fix",
 build_setup: "Preparing the build",
 verification_running: "Checking the build",
 verification_passed: "Verification passed"
-}[kind], report = running === void 0 ? void 0 : runningCheckReport(running, disconnected), unsaved = running?.progress.type === "unsaved", stopping = check2?.state === "stopping" && !unsaved, summary = report === void 0 ? operation : unsaved ? report.sentence : "".concat(operation, " \xB7 ").concat(report.sentence), detail = report?.fact === void 0 || stopping ? operation : report.fact;
+}[kind], running = kind === "repair_check" ? workspace.test_repair?.running_check : void 0, { summary, detail } = checkObservation(operation, running, disconnected);
 return {
 runID,
 row: { title: "Highbay", detail, tone: kind === "verification_passed" ? "done" : "working", announcement: summary, action: open2 },
 role: {
-handle: kind === "baseline" || kind === "dependency_check" || kind === "service_import_check" ? "repository_check" : kind,
+handle: kind,
 title: "Highbay",
 summary,
 actions: open2 === void 0 ? [] : [{ id: "result", ...open2 }]
 }
+};
+}
+function describeRepositoryCheck({ state }, disconnected) {
+let { operation, running } = slotCheckOperation(state), { summary, detail } = checkObservation(operation, running, disconnected);
+return {
+row: { title: "Highbay", detail, tone: "working", announcement: summary },
+role: { handle: "repository_check", title: "Highbay", summary, actions: [] }
 };
 }
 
@@ -134634,7 +134869,7 @@ startSavedLabel,
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("code", { children: currentCommitShort }),
 "."
-] }) }) : null, startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline", showSavedStatus = check2 !== void 0 || heldImportReview || confirmHeld || stopHeld || canStartSaved && (startingBaseline || notice !== void 0), commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === void 0 && (showSavedStatus || canStartSaved && !hasArchitectProgress), showDeliveryStatus = requestLeads && setupHeading === void 0 && !waitingOnAdoption && !staleDelivery && !canStartSaved && !architectNeedsStart && !showSend, guideState = guideWork?.state, waitingWithoutProgress = guideState?.type === "current" && guideState.value.status === "waiting_to_open" && guideState.value.headline === void 0 && guideState.value.steps.length === 0, architectReport = guideWork === void 0 || waitingWithoutProgress && (showDeliveryStatus || staleDelivery || waitingOnAdoption) ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(ArchitectWork, { work: guideWork }), reachedArchitect = sent || brief.architect_read_at !== void 0 || direction !== void 0, deliveryStatus = showSavedStatus && !waitsOnCheck || incompleteCheck !== void 0 && !staleDelivery && !canStartSaved ? "Your request is saved." : brief.architect_read_at !== void 0 ? "The Architect read this request." : direction !== void 0 ? "The Architect reported the scope and outcomes." : sent ? "Sent to the Architect. It hasn\u2019t been opened yet." : importReview !== void 0 ? "Your request is saved." : canStartSaved ? "Saved. Choose ".concat(startSavedLabel, " to continue.") : waitingOnAdoption ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect.", requestStatus = blockedByTests ? null : architectNeedsStart ? /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(import_jsx_runtime94.Fragment, { children: [
+] }) }) : null, startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline", showSavedStatus = check2 !== void 0 || heldImportReview || confirmHeld || stopHeld || canStartSaved && (startingBaseline || notice !== void 0), waitHeadingLeads = setupHeading !== void 0 && setupHeading === repositoryHeading && adoption?.next_action === "wait_for_repository_check", commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === void 0 && (showSavedStatus || canStartSaved && !hasArchitectProgress || waitHeadingLeads), showDeliveryStatus = requestLeads && setupHeading === void 0 && !waitingOnAdoption && !staleDelivery && !canStartSaved && !architectNeedsStart && !showSend, guideState = guideWork?.state, waitingWithoutProgress = guideState?.type === "current" && guideState.value.status === "waiting_to_open" && guideState.value.headline === void 0 && guideState.value.steps.length === 0, architectReport = guideWork === void 0 || waitingWithoutProgress && (showDeliveryStatus || staleDelivery || waitingOnAdoption) ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(ArchitectWork, { work: guideWork }), reachedArchitect = sent || brief.architect_read_at !== void 0 || direction !== void 0, deliveryStatus = showSavedStatus && !waitsOnCheck || incompleteCheck !== void 0 && !staleDelivery && !canStartSaved ? "Your request is saved." : brief.architect_read_at !== void 0 ? "The Architect read this request." : direction !== void 0 ? "The Architect reported the scope and outcomes." : sent ? "Sent to the Architect. It hasn\u2019t been opened yet." : importReview !== void 0 ? "Your request is saved." : canStartSaved ? "Saved. Choose ".concat(startSavedLabel, " to continue.") : waitingOnAdoption ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect.", requestStatus = blockedByTests ? null : architectNeedsStart ? /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(import_jsx_runtime94.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { className: "stage-subtitle", children: "The Architect read this request. Open Models, then choose Start Architect." }),
 /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(Button, { variant: "primary", disabled, onClick: (event) => onOpenModels(event.currentTarget), children: "Open Models" }) })
 ] }) : settledRepair !== void 0 ? null : architectReport ?? (showDeliveryStatus || commitMoveAcknowledgesSave || waitsOnCheck && !reachedArchitect || landedMigrationReady && canStartSaved || heldByMigration && !showSavedStatus ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { className: "stage-subtitle", children: deliveryStatus })), heading = setupHeading ?? (repairLeads ? repairResult : canStartSaved ? importReview !== void 0 ? "Review existing service boundaries" : hasArchitectProgress && !staleDelivery ? "Your request" : staleDelivery ? "Repository is at a different commit" : needsServiceChoice(adoption) ? "Choose what Highbay should design" : "Ready to start design" : hasDesign ? direction !== void 0 ? "What the design covers" : "Your request" : direction !== void 0 ? "What the proposal will cover" : "Your request");

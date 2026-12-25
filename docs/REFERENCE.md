@@ -1521,7 +1521,12 @@ When a repository check holds up the current checkout's next check or new
 repair, `get_workspace` and saved requests report
 `adoption.next_action: wait_for_repository_check`. The
 `adoption.repository_check_wait` reason names the check, commit and module,
-or says Highbay is still reconciling its saved check. The `blocked_step`
+or says Highbay is still reconciling its saved check. When Highbay could not
+save that check's result and keeps trying, the reason is `unsaved_check`,
+with the same check, commit and module and the latest failure's `reason`:
+`no_space` or `storage`, as for an `unsaved` running check. The check does
+not run again, and saving its result can still leave follow-up work, such as
+the service boundary check after a passed baseline. The `blocked_step`
 identifies the checkout's own step whose operation must wait. A stopped
 check or saved failure remains available for review. The `accepts_requests`
 field says whether [`start_repository_brief`](#start_repository_brief) saves
@@ -2609,6 +2614,23 @@ project. It shows its ordinary reconnect state for a lost connection.
   A check skips stages its draft does not need. The entry stays on the
   project because the draft names no change. It disappears when the check
   ends, or when `refresh_story` fails before starting the check.
+  While a first-use check holds Highbay's check slot, the project subject
+  carries a `repository_check` entry for it, whichever commit is checked
+  out: after a checkout of another commit, `adoption` describes that commit
+  while the entry follows the check. Its `state` is one of:
+  - `progress`, while the check runs or its result waits to be saved, with
+    `check` (`dependencies` or `baseline`) and the `observation` that
+    `adoption.running_check` describes, including `unobserved` after a
+    restart and `unsaved`, also for a check the owner stopped.
+  - `stopping`, with `check`, while the owner's stop ends the check's Go
+    commands.
+  - `dependencies_passed`, while a passed dependency check waits for its
+    next step to take the slot.
+  - `service_imports`, while Highbay checks the passed baseline's service
+    boundaries. It reports no progress.
+
+  A check that waits for the owner's confirmation (`adoption.unconfirmed_check`)
+  has no entry.
   A change in activity can wake the browser through `wait_for_changes`.
 - `has_current_design` is `true` when the project has at least one merged
   change or a committed Goa Golden Path repository design readable under

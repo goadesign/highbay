@@ -362,11 +362,14 @@ func (c *ControlPlane) recordCheckResultSave(opID string, err error) {
 }
 
 // runningCheckProgress returns the progress the workspace shows for the
-// running opID. A check the current server can stop has a live observation,
-// and one whose result this server is retrying to save reports that. The
-// caller holds mu so the stop handle and projected progress agree.
-func (c *ControlPlane) runningCheckProgress(opID string) genhighbay.RepositoryCheckProgress {
-	observed := c.runningCheck.Load()
+// running opID from observed, one load of runningCheck. A check the current
+// server can stop has a live observation, and one whose result this server is
+// retrying to save reports that. A check's helper reports progress without
+// mu, so a caller that shows the same observation twice passes one load to
+// both. The caller holds mu so the stop handle and projected progress agree.
+func (c *ControlPlane) runningCheckProgress(
+	observed *runningCheckObservation, opID string,
+) genhighbay.RepositoryCheckProgress {
 	switch {
 	case observed == nil || observed.opID != opID:
 	case observed.unsaved != nil:
@@ -378,17 +381,33 @@ func (c *ControlPlane) runningCheckProgress(opID string) genhighbay.RepositoryCh
 }
 
 // stoppingCheckProgress is what the workspace reports of opID, a check the
-// owner stopped that keeps the slot until its result is saved: only that
-// Highbay retries saving that result, and nil otherwise. Its last step would
-// contradict the stop. The caller holds mu.
-func (c *ControlPlane) stoppingCheckProgress(opID string) *genhighbay.RunningRepositoryCheck {
-	observed := c.runningCheck.Load()
-	if observed == nil || observed.opID != opID || observed.unsaved == nil {
+// owner stopped that keeps the slot until its result is saved, from observed,
+// one load of runningCheck: only that Highbay retries saving that result, and
+// nil otherwise. Its last step would contradict the stop. The caller holds mu.
+func (c *ControlPlane) stoppingCheckProgress(
+	observed *runningCheckObservation, opID string,
+) *genhighbay.RunningRepositoryCheck {
+	unsaved := observed.unsavedResult(opID)
+	if unsaved == nil {
 		return nil
 	}
 	return &genhighbay.RunningRepositoryCheck{
-		OpID: opID, Progress: genhighbay.NewRepositoryCheckProgressUnsaved(observed.unsaved),
+		OpID: opID, Progress: genhighbay.NewRepositoryCheckProgressUnsaved(unsaved),
 	}
+}
+
+// unsavedResult is why the latest save of opID's result failed, from
+// observed, one load of runningCheck, or nil when observed follows another
+// operation or opID's result is not waiting to be saved. A failed save stores
+// it and a published save ends the observation, both under mu, so a reader
+// holding mu sees it together with the saved checks and the slot's operation.
+func (observed *runningCheckObservation) unsavedResult(
+	opID string,
+) *genhighbay.UnsavedRepositoryCheck {
+	if observed == nil || observed.opID != opID {
+		return nil
+	}
+	return observed.unsaved
 }
 
 // checkSaveFailure names what kept a save of a check's result from

@@ -389,7 +389,11 @@ func (c *ControlPlane) adoptionForDesign(
 
 // presentRepositoryCheck puts the active check ahead of steps that would start
 // a check or repair and need the same slot. It uses the operation and saved
-// checks from the same card-lock reading.
+// checks from the same card-lock reading, and one load of runningCheck under
+// that lock: a check whose result Highbay could not save is an unsaved_check,
+// which says why the latest save failed. Such a check still holds its running
+// record, so it is a dependency check or a baseline, never the service
+// boundary check, which saves no result of its own. The caller holds mu.
 func (c *ControlPlane) presentRepositoryCheck(
 	state *genhighbay.WorkspaceAdoption, target adoptionTarget, saved savedAdoption, active string,
 ) {
@@ -422,9 +426,15 @@ func (c *ControlPlane) presentRepositoryCheck(
 		if kind == "" || c.sameAdoptionTarget(checked, target) {
 			return
 		}
-		reason = genhighbay.NewRepositoryCheckWaitReasonEarlierCheck(&genhighbay.EarlierRepositoryCheck{
-			Check: kind, Commit: checked.Commit, ModulePath: checked.Module,
-		})
+		if unsaved := c.runningCheck.Load().unsavedResult(active); unsaved != nil {
+			reason = genhighbay.NewRepositoryCheckWaitReasonUnsavedCheck(&genhighbay.UnsavedEarlierRepositoryCheck{
+				Check: kind, Commit: checked.Commit, ModulePath: checked.Module, Reason: unsaved.Reason,
+			})
+		} else {
+			reason = genhighbay.NewRepositoryCheckWaitReasonEarlierCheck(&genhighbay.EarlierRepositoryCheck{
+				Check: kind, Commit: checked.Commit, ModulePath: checked.Module,
+			})
+		}
 	}
 	state.RepositoryCheckWait = &genhighbay.RepositoryCheckWait{
 		Reason: reason, BlockedStep: string(blockedStep), AcceptsRequests: c.adoptionAllowsBriefStart(state),
@@ -488,7 +498,7 @@ func (c *ControlPlane) designReadiness(
 		state.NextAction = "restart_check"
 		if entry.OpID == active {
 			check.State, state.NextAction = "stopping", "checking_design_dependencies"
-			state.RunningCheck = c.stoppingCheckProgress(entry.OpID)
+			state.RunningCheck = c.stoppingCheckProgress(c.runningCheck.Load(), entry.OpID)
 		}
 		state.DependencyCheck = check
 		return state
@@ -502,7 +512,7 @@ func (c *ControlPlane) designReadiness(
 		case "checking":
 			state.DependencyCheck = &genhighbay.DependencyCheck{OpID: result.OpID, Commit: target.Commit, State: "running"}
 			state.RunningCheck = &genhighbay.RunningRepositoryCheck{
-				OpID: result.OpID, Progress: c.runningCheckProgress(result.OpID),
+				OpID: result.OpID, Progress: c.runningCheckProgress(c.runningCheck.Load(), result.OpID),
 			}
 		case "passed":
 			state.DependencyCheck = &genhighbay.DependencyCheck{OpID: result.OpID, Commit: target.Commit, State: "passed"}
@@ -548,17 +558,19 @@ func (c *ControlPlane) designReadiness(
 
 // adoptionVersion covers first-use facts the browser has to refresh and
 // reports, from that same read, the project's Activity for the check that
-// holds the slot (slotActivity), or "" for none. It does not classify sources.
+// holds the slot (slotCheckActivity), or nil for none. The version and the
+// Activity use one load of the check's observation, which its helper replaces
+// without mu. It does not classify sources.
 func (c *ControlPlane) adoptionVersion(
 	ctx context.Context,
-) (version string, check genhighbay.WorkspaceOperationActivity, err error) {
+) (version string, check *genhighbay.RepositoryCheckActivity, err error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	c.mu.RLock()
 	_, initialized, err := c.readWorkspaceRecord()
 	if err != nil || initialized {
 		c.mu.RUnlock()
-		return "", "", err
+		return "", nil, err
 	}
 	saved, err := c.reviewedAdoption()
 	active := c.activeAdoptionBaseline
@@ -566,17 +578,21 @@ func (c *ControlPlane) adoptionVersion(
 		progress *checkHelperProgress
 		unsaved  *genhighbay.UnsavedRepositoryCheck
 	)
-	if observed := c.runningCheck.Load(); observed != nil && observed.opID == active {
+	observed := c.runningCheck.Load()
+	if observed != nil && observed.opID == active {
 		progress, unsaved = &observed.progress, observed.unsaved
+	}
+	if err == nil {
+		check = c.slotCheckActivity(saved, active, observed)
 	}
 	c.mu.RUnlock()
 	if err != nil {
-		return "", "", err
+		return "", nil, err
 	}
 	dir := c.activeWorkspaceDir
 	ref, prefix, commit, err := currentProjectCommit(ctx, dir)
 	if err != nil {
-		return "", "", err
+		return "", nil, err
 	}
 	var status []byte
 	if commit != "" {
@@ -588,47 +604,28 @@ func (c *ControlPlane) adoptionVersion(
 		status = []byte(tree)
 	}
 	if err != nil {
-		return "", "", err
+		return "", nil, err
 	}
+	// The Activity also depends on whether this server can follow the check,
+	// which the saved checks and the observation alone do not show.
 	raw, err := json.Marshal(struct {
 		Prefix, Commit string
 		Status         []byte
 		Saved          savedAdoption
 		Decision       genhighbay.RepositoryStrategy
 		Active         string
-		Generation     *serviceImportGeneration           `json:",omitempty"`
-		Progress       *checkHelperProgress               `json:",omitempty"`
-		Unsaved        *genhighbay.UnsavedRepositoryCheck `json:",omitempty"`
+		Generation     *serviceImportGeneration            `json:",omitempty"`
+		Progress       *checkHelperProgress                `json:",omitempty"`
+		Unsaved        *genhighbay.UnsavedRepositoryCheck  `json:",omitempty"`
+		Activity       *genhighbay.RepositoryCheckActivity `json:",omitempty"`
 	}{
-		prefix, commit, status, saved, saved.ImportDecision, active, saved.ImportGeneration, progress, unsaved,
+		prefix, commit, status, saved, saved.ImportDecision, active, saved.ImportGeneration, progress, unsaved, check,
 	})
 	if err != nil {
-		return "", "", err
+		return "", nil, err
 	}
 	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:]), slotActivity(saved, active), nil
-}
-
-// slotActivity names, for the project's Activity, the first-use check whose
-// operation active holds the slot: the check savedCheckAtSlot finds for it.
-// The check keeps its name while it holds the slot, so a dependency check
-// whose passed result waits for the next step to take the slot is still the
-// dependency check, and the service boundary check that reuses the
-// baseline's operation is never the baseline. A check waiting for the owner
-// to confirm that its commands ended, and a free slot, have no Activity.
-func slotActivity(saved savedAdoption, active string) genhighbay.WorkspaceOperationActivity {
-	if _, unconfirmed := saved.unconfirmedCheck(); active == "" || unconfirmed == active {
-		return ""
-	}
-	switch _, check := savedCheckAtSlot(saved, active); check {
-	case stoppedDependencies:
-		return "dependency_check"
-	case "service_imports":
-		return "service_import_check"
-	case stoppedBaseline:
-		return "baseline"
-	}
-	return ""
+	return hex.EncodeToString(sum[:]), check, nil
 }
 
 // workspaceAdoption projects current facts beside the last decisions and
@@ -743,10 +740,10 @@ func (c *ControlPlane) workspaceAdoption(
 	switch {
 	case baseline != nil && baseline.State == "running" && baseline.OpID == active:
 		state.RunningCheck = &genhighbay.RunningRepositoryCheck{
-			OpID: baseline.OpID, Progress: c.runningCheckProgress(baseline.OpID),
+			OpID: baseline.OpID, Progress: c.runningCheckProgress(c.runningCheck.Load(), baseline.OpID),
 		}
 	case baseline != nil && baseline.State == "stopping":
-		state.RunningCheck = c.stoppingCheckProgress(baseline.OpID)
+		state.RunningCheck = c.stoppingCheckProgress(c.runningCheck.Load(), baseline.OpID)
 	}
 	if saved.PreviousBaseline != nil && c.sameAdoptionWorkspace(saved.BaselineTarget, target) {
 		state.PreviousBaseline = saved.PreviousBaseline

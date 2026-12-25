@@ -102,13 +102,58 @@ var EmptyAgentReport = Type("EmptyAgentReport", func() {
 // WorkspaceOperationActivity identifies a project operation the server owns.
 var WorkspaceOperationActivity = Type("WorkspaceOperationActivity", String, func() {
 	Description("An observed Highbay operation, including a passing verification result that does not require action. " +
-		"During first-use repository setup, one check at a time holds Highbay's check slot, and the entry names what that " +
-		"check is doing: baseline while the repository's tests run or their result waits to be saved, " +
-		"dependency_check while the design dependency check runs, its result waits to be saved or its passed result " +
-		"waits for the next step to take the slot, and service_import_check while the service boundary check runs. " +
-		"A check waiting for the owner to confirm that its commands ended has no entry.")
-	Enum("initializing", "baseline", "dependency_check", "service_import_check", "repair_check",
-		"build_setup", "verification_running", "verification_passed")
+		"The first-use check holding Highbay's check slot is a repository_check entry instead.")
+	Enum("initializing", "repair_check", "build_setup", "verification_running", "verification_passed")
+})
+
+// RepositoryCheckActivity is what the first-use repository check holding
+// Highbay's check slot is doing, read together with the slot.
+var RepositoryCheckActivity = Type("RepositoryCheckActivity", func() {
+	Description("The first-use repository check that holds Highbay's check slot, read in the same step as the slot " +
+		"itself. During first-use setup one check at a time holds the slot, and it can belong to an earlier checkout " +
+		"than the one Discover shows, which then waits for it. A check waiting for the owner to confirm that its " +
+		"commands ended has no entry.")
+	OneOf("state", "What the check holding the slot is doing.", func() {
+		TypeName("RepositoryCheckActivityState")
+		Attribute("progress", ObservedRepositoryCheck, "Highbay's latest observation of the check: what it reported last, that this server cannot follow it, or that Highbay keeps trying to save its result, also after the owner stopped it.")
+		Attribute("stopping", StoppingRepositoryCheck, "The owner stopped the check, and it keeps the slot until its commands end.")
+		Attribute("dependencies_passed", PassedDependencyCheck, "The design dependency check passed, and its saved result keeps the slot until the next step takes it.")
+		Attribute("service_imports", ServiceImportCheck, "Highbay checks the committed design's service boundaries after the baseline tests passed. This check reports no progress.")
+	})
+	Required("state")
+})
+
+// ObservedRepositoryCheck is a first-use check together with Highbay's latest
+// observation of it.
+var ObservedRepositoryCheck = Type("ObservedRepositoryCheck", func() {
+	Description("A baseline or design dependency check holding the slot, with Highbay's latest observation of it.")
+	Attribute("check", String, "Which check holds the slot: dependencies selects Go modules, and baseline runs the module's tests.", func() {
+		Enum("dependencies", "baseline")
+	})
+	Attribute("observation", RunningRepositoryCheck, "Highbay's latest observation of the check, read with the slot.")
+	Required("check", "observation")
+})
+
+// StoppingRepositoryCheck is a first-use check the owner stopped whose
+// commands have not ended yet.
+var StoppingRepositoryCheck = Type("StoppingRepositoryCheck", func() {
+	Description("A baseline or design dependency check the owner stopped. It keeps the slot until its commands end.")
+	Attribute("check", String, "Which check the owner stopped: dependencies selects Go modules, and baseline runs the module's tests.", func() {
+		Enum("dependencies", "baseline")
+	})
+	Required("check")
+})
+
+// PassedDependencyCheck is a passed design dependency check waiting for the
+// next step to take the slot.
+var PassedDependencyCheck = Type("PassedDependencyCheck", func() {
+	Description("The design dependency check passed. Its saved result keeps the slot until the next step, such as the baseline tests, takes it or the slot is released.")
+})
+
+// ServiceImportCheck is the service boundary check, which reuses the passed
+// baseline's operation.
+var ServiceImportCheck = Type("ServiceImportCheck", func() {
+	Description("Highbay checks the committed design's service boundaries. The check reuses the passed baseline's operation and reports no progress.")
 })
 
 // DesignCheckProgress reports the step Highbay's running check of the
@@ -159,7 +204,7 @@ var WorkspaceActivity = Type("WorkspaceActivity", func() {
 		Attribute("build", BuildTargetID)
 		Attribute("verification", VerificationActivitySubject)
 	})
-	Attribute("work", ArrayOf(WorkspaceActivityWork), "Current agents in team order, followed by saved Design updates in queue order, Highbay operations and the running design check.", func() {
+	Attribute("work", ArrayOf(WorkspaceActivityWork), "Current agents in team order, followed by saved Design updates in queue order, the first-use repository check or the project's initialization, Highbay's other operations and the running design check.", func() {
 		MinLength(1)
 	})
 	Required("subject", "work")
@@ -168,10 +213,11 @@ var WorkspaceActivity = Type("WorkspaceActivity", func() {
 // WorkspaceActivityWork identifies role work or work recorded by Highbay.
 var WorkspaceActivityWork = Type("WorkspaceActivityWork", func() {
 	Description("Work observed by the server, including saved Design updates still in the queue.")
-	OneOf("actor", "A role, project operation, running design check, or saved Design update.", func() {
+	OneOf("actor", "A role, project operation, first-use repository check, running design check, or saved Design update.", func() {
 		TypeName("WorkspaceActivityActor")
 		Attribute("agent", WorkspaceAgentActivity)
 		Attribute("highbay", WorkspaceOperationActivity)
+		Attribute("repository_check", RepositoryCheckActivity)
 		Attribute("design_check", DesignCheckProgress)
 		Attribute("design_update", WorkspaceDesignUpdateActivity)
 	})

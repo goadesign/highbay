@@ -235,6 +235,19 @@ func TestStopBaselineHoldsThatCommitUntilTheOwnerRestartsIt(t *testing.T) {
 	require.NotNil(t, waiting.RepositoryCheckWait)
 	assert.Equal(t, "restart_check", waiting.RepositoryCheckWait.BlockedStep)
 	assert.Equal(t, want, waiting.Baseline, "the owner still sees the check they stopped")
+	// Activity follows the baseline holding the slot, never the stopped one
+	// the selected checkout shows.
+	overview, err := cp.GetWorkspace(owner)
+	require.NoError(t, err)
+	if shown := projectRepositoryCheck(overview); assert.NotNil(t, shown) {
+		observed, ok := shown.State.AsProgress()
+		if assert.True(t, ok, "the running baseline reports its progress") {
+			assert.Equal(t, stoppedBaseline, observed.Check)
+			assert.Equal(t, earlier.OpID, observed.Observation.OpID)
+			_, preparing := observed.Observation.Progress.AsPreparing()
+			assert.True(t, preparing, "the other commit's baseline prepares its module")
+		}
+	}
 	assertRefusalSays(t, cp.RetryRepositoryCheck(owner, &genhighbay.RetryRepositoryCheckPayload{
 		OpID: accepted.OpID,
 	}), "conflict", "Another repository check is still running")
@@ -601,7 +614,8 @@ func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
 			s.cp.mu.Lock()
 			s.cp.recordCheckResultSave(op, &fs.PathError{Op: "write", Path: staging, Err: unix.ENOSPC})
 			s.cp.mu.Unlock()
-			assert.NotEqual(t, storage, version(), "the page refreshes when the failure changes")
+			noSpace := version()
+			assert.NotEqual(t, storage, noSpace, "the page refreshes when the failure changes")
 			unsaved, ok = view().RunningCheck.Progress.AsUnsaved()
 			require.True(t, ok)
 			assert.EqualValues(t, "no_space", unsaved.Reason)
@@ -673,6 +687,7 @@ func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
 			}
 			restore()
 			assert.True(t, savePublished(result.err), "the retry ends once a save is published")
+			assert.NotEqual(t, noSpace, version(), "the page refreshes once a save is published")
 			shown = view()
 			assert.Nil(t, shown.RunningCheck, "a published save ends the retry")
 			assert.Equal(t, tc.step, shown.NextAction)
