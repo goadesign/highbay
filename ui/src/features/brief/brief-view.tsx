@@ -2,7 +2,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Button, EarlierCorrectionDrafts, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, RowRequest, RowRequestLegend,
-  StageLead, StageRail, WorkspaceLink, WorkspaceStage,
+  StageLead, StageRail, WorkspaceLink, WorkspaceStage, useFocusOnRemoval,
 } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
@@ -28,6 +28,18 @@ import { BriefCorrectionReceipt, briefCorrectionReceiptID, briefWordingExcerpt, 
 
 const scrollKeys = new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "]);
 
+// StageSubject is what the request page's heading names: the saved request,
+// the migration that holds it, or something else (a check, a repair, the
+// design). The request's own section and the migration's card leave out a
+// name the heading already gives.
+export type StageSubject = "request" | "migration" | "other";
+
+// StageHeading is the request page's heading and what it names.
+interface StageHeading {
+  text: string | undefined;
+  names: StageSubject;
+}
+
 interface BriefViewProps {
   brief: SubmittedBrief;
   draftScope: string;
@@ -37,7 +49,9 @@ interface BriefViewProps {
   adoption?: WorkspaceAdoption;
   testRepair?: TestRepair;
   migration?: RepositoryMigration;
-  adoptionPanel?: React.ReactNode;
+  // adoptionPanel renders the repository's cards for what the page heading
+  // names, so a card the heading already names can go by its plain name.
+  adoptionPanel?: (headingNames: StageSubject) => React.ReactNode;
   // checkNotice is the server's answer to the owner's last Confirm, Stop or
   // Restart of a repository check, if any. It comes before the first control
   // of the step the page offers next: first in the saved request's start,
@@ -57,11 +71,14 @@ interface BriefViewProps {
   team: TeamSnapshot | null;
   disabled: boolean;
   sending: boolean;
-  message: string | null;
+  // actionError is the error the owner's last Start or Architect notice for
+  // this request left. The page shows it once, whatever the reread page still
+  // offers. A Continue refused because the page no longer matched leaves
+  // none: the reread page shows the current step.
+  actionError: string | null;
   start: StartState;
   startSavedLabel?: string;
   startsSeparateMigration?: boolean;
-  startSavedMessage: string | null;
   activeNote: DesignNoteDraft | null;
   sendingNote: boolean;
   onSend: () => void;
@@ -99,11 +116,10 @@ export function BriefView({
   team,
   disabled,
   sending,
-  message,
+  actionError,
   start,
   startSavedLabel = "Start designing",
   startsSeparateMigration = false,
-  startSavedMessage,
   activeNote,
   sendingNote,
   onSend,
@@ -191,6 +207,11 @@ export function BriefView({
   const check = hasServiceCheck(adoption, heldByMigration ? migration : undefined) ? adoption : undefined;
   const dependencyFailure = dependencyCheckFailure(check);
   const noticeID = useId();
+  // When a reread removes the Start or Send button that held focus, focus
+  // moves to the page heading without scrolling, so keyboard users keep their
+  // place on the page.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const recoverFocus = useFocusOnRemoval(headingRef);
   const migrationIntent = check === undefined &&
     ((!postMigrationReady && heldByMigration) || startsSeparateMigration);
   // The owner's stop holds the request until its restart, which the check's
@@ -204,7 +225,15 @@ export function BriefView({
       migration: migrationIntent,
       commit: staleDelivery ? currentCommitShort : undefined,
     });
-  const waitingOnAdoption = (adoptionPending || heldByMigration) && (
+  // adoptionLeads reports that the repository's adoption work leads this
+  // request's page: a check, a repair, a migration or a repository step holds
+  // the request, or the request has not reached the Architect in this
+  // repository, including a first notice that waits for Retry. The
+  // repository card then shows beside the request, the Architect's stopped
+  // and Start states wait, and Retry stays offered while the Architect runs.
+  // It does not say the checks are still running: the status line claims
+  // that only where no Continue or Retry block states the next step.
+  const adoptionLeads = (adoptionPending || heldByMigration) && (
     check !== undefined ||
     canStartSaved ||
     heldByMigration ||
@@ -228,40 +257,47 @@ export function BriefView({
   const checkingRequest = !heldByMigration && adoption !== undefined && delivery !== undefined && delivery.commit === adoption.repository.commit &&
     (adoption.next_action === "wait_for_baseline" || adoption.next_action === "checking_design_dependencies" ||
       adoption.next_action === "checking_service_imports");
-  const architectStopped = !hasArchitectProgress && !hasDesign && !waitingOnAdoption && !staleDelivery &&
+  const architectStopped = !hasArchitectProgress && !hasDesign && !adoptionLeads && !staleDelivery &&
     architect?.availability === "stopped" &&
     (architect.state === "ended" || architect.state === "error" || sent);
-  const architectNeedsStart = !retryCheckNotice && brief.architect_read_at !== undefined && !hasDesign && !waitingOnAdoption && sent &&
+  const architectNeedsStart = !retryCheckNotice && brief.architect_read_at !== undefined && !hasDesign && !adoptionLeads && sent &&
     architect !== undefined && canStartRoleSession(architect);
   const showManualRetry = brief.action === "retry" &&
-    (retryMigrationNotice || retryCheckNotice || retryingDelivery || (!architectStopped && (waitingOnAdoption || !running)));
+    (retryMigrationNotice || retryCheckNotice || retryingDelivery || (!architectStopped && (adoptionLeads || !running)));
   // Continue sends the notice the request's checks left due while the
   // checkout was on another commit; the server sends nothing else. A feature
-  // behind its migration continues by planning that migration first.
-  const continueNotice = brief.action === "continue";
+  // behind its migration continues from the migration's card, which owns
+  // that action on every page.
+  const continueNotice = brief.action === "continue" && !heldByMigration;
   const showSend = showManualRetry || continueNotice || (sending && !running && !architectStopped);
-  const sendLabel = continueNotice
-    ? delivery?.strategy === "migrate_first" ? "Plan migration" : "Continue designing"
+  // The request's one action result shows in the block that offers its
+  // action, or in the stage on its own once the reread page offers neither.
+  const startBlock = canStartSaved && currentCommitShort !== undefined;
+  const actionResult = actionError === null ? null : <p className="workspace-error" role="alert">{actionError}</p>;
+  const sendLabel = continueNotice ? "Ask for a design"
     : retryMigrationNotice ? "Retry migration notice"
     : retryCheckNotice ? "Retry test result notice" : retryingDelivery ? "Retry request delivery" : "Send to Architect";
-  const underway = !hasDesign && waitingOnAdoption
+  const underway = !hasDesign && adoptionLeads
     ? baselineRepairUnderway(testRepair, adoption) : undefined;
-  const settledRepair = !hasDesign && waitingOnAdoption
+  const settledRepair = !hasDesign && adoptionLeads
     ? settledRepairForRequest(testRepair, currentCommit, delivery?.commit) : undefined;
   // The current setup owns the heading while it holds this request. A finished
   // repair remains historical evidence even when a new check fails. A check
   // that waits for the owner's confirmation holds every request, migrations
   // included, so its step names the request first.
   const confirmHeld = !hasDesign && adoption?.next_action === "confirm_check_stopped";
-  const setupHeading = confirmHeld ? repositoryHeading
-    : waitsOnCheck ? "Your request is saved"
-    : underway !== undefined ? "Highbay is fixing the failing tests"
-    : check !== undefined ? adoptionReadinessBadge(check).label
+  const setupStage: StageHeading | undefined = confirmHeld
+    ? repositoryHeading === undefined ? undefined : { text: repositoryHeading, names: "other" }
+    : waitsOnCheck ? { text: "Your request is saved", names: "request" }
+    : underway !== undefined ? { text: "Highbay is fixing the failing tests", names: "other" }
+    : check !== undefined ? { text: adoptionReadinessBadge(check).label, names: "other" }
     : heldByMigration && (activeRepair === undefined || migration.state !== "waiting_for_baseline")
-      ? (migration.state === "waiting_for_baseline" ? incompleteCheck?.title : undefined) ??
-        migrationHeadingForBrief(migration, brief.action, blockedByTests)
-      : activeRepair !== undefined ? repairHeadingForBrief(activeRepair)
-        : canStartSaved ? undefined : repositoryHeading;
+      ? migration.state === "waiting_for_baseline" && incompleteCheck?.title !== undefined
+        ? { text: incompleteCheck.title, names: "other" }
+        : { text: migrationHeadingForBrief(migration, brief.action, blockedByTests), names: "migration" }
+      : activeRepair !== undefined ? { text: repairHeadingForBrief(activeRepair), names: "other" }
+        : canStartSaved || repositoryHeading === undefined ? undefined : { text: repositoryHeading, names: "other" };
+  const setupHeading = setupStage?.text;
   const repairResult = settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor"
     ? "Dependency update merged" : "Fix merged"
     : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor"
@@ -287,8 +323,6 @@ export function BriefView({
   // The boundary review names the commit it checked, so the request names its
   // commit only when that differs.
   const reviewNamesCommit = importReview !== undefined && delivery?.commit === adoption?.repository.commit;
-  const original = <OriginalBrief brief={brief} stale={staleDelivery} repairView={repairView}
-    showCommit={!repairView && !reviewNamesCommit} showHeading={blockedByTests || repairView || savedDecision} />;
   // The start action always sends the checked-out commit, so the notice names
   // that action when it is shown. A boundary review's choices use the commit
   // the review checked, and a held request offers no action: both keep the
@@ -320,7 +354,7 @@ export function BriefView({
     adoption?.next_action === "wait_for_repository_check";
   const commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === undefined &&
     (showSavedStatus || (canStartSaved && !hasArchitectProgress) || waitHeadingLeads);
-  const showDeliveryStatus = requestLeads && setupHeading === undefined && !waitingOnAdoption &&
+  const showDeliveryStatus = requestLeads && setupHeading === undefined && !adoptionLeads &&
     !staleDelivery && !canStartSaved && !architectNeedsStart && !showSend;
   // The request already explains why it waits. Keep any progress the
   // Architect reported for this request, which Agents leaves to this page.
@@ -328,21 +362,22 @@ export function BriefView({
   const waitingWithoutProgress = guideState?.type === "current" && guideState.value.status === "waiting_to_open" &&
     guideState.value.headline === undefined && guideState.value.steps.length === 0;
   const architectReport = guideWork === undefined ||
-    (waitingWithoutProgress && (showDeliveryStatus || staleDelivery || waitingOnAdoption)) ? undefined
+    (waitingWithoutProgress && (showDeliveryStatus || staleDelivery || adoptionLeads)) ? undefined
     : <ArchitectWork work={guideWork} />;
   // A request that waits on its commit's check says only how far it reached
   // the Architect, since the check's card says what waits. A start while the
-  // check runs can deliver the request early.
+  // check runs can deliver the request early. A request whose first notice
+  // waits for Continue, or for Retry after Highbay could not confirm it, says
+  // nothing more, even while a check runs: the Send block says what is next.
   const reachedArchitect = sent || brief.architect_read_at !== undefined || direction !== undefined;
   const deliveryStatus = (showSavedStatus && !waitsOnCheck) || (incompleteCheck !== undefined && !staleDelivery && !canStartSaved)
     ? "Your request is saved."
     : brief.architect_read_at !== undefined ? "The Architect read this request."
       : direction !== undefined ? "The Architect reported the scope and outcomes."
       : sent ? "Sent to the Architect. It hasn’t been opened yet."
-        : continueNotice ? "Your request is saved."
         : importReview !== undefined ? "Your request is saved."
         : canStartSaved ? `Saved. Choose ${startSavedLabel} to continue.`
-          : waitingOnAdoption ? "Saved. Waiting for the repository checks."
+          : adoptionLeads ? "Saved. Waiting for the repository checks."
             : architectStopped || showManualRetry || architect?.first_turn_without_tools === true
               ? "Saved. The Architect hasn’t opened this request."
               : "Saved. Waiting to reach the Architect.";
@@ -357,21 +392,30 @@ export function BriefView({
     </>
   ) : settledRepair !== undefined ? null
     : architectReport ?? (showDeliveryStatus || commitMoveAcknowledgesSave || (waitsOnCheck && !reachedArchitect) ||
+      ((continueNotice || (showManualRetry && retryingDelivery)) && !reachedArchitect) ||
       (landedMigrationReady && canStartSaved) ||
       (heldByMigration && !showSavedStatus) ? null : <p className="stage-subtitle">{deliveryStatus}</p>);
 
-  const heading = setupHeading ?? (repairLeads ? repairResult
+  const stage: StageHeading = setupStage ?? (repairLeads ? { text: repairResult, names: "other" }
     : canStartSaved
-      ? importReview !== undefined ? "Review existing service boundaries"
-        : hasArchitectProgress && !staleDelivery ? "Your request"
+      ? importReview !== undefined ? { text: "Review existing service boundaries", names: "other" }
+        : hasArchitectProgress && !staleDelivery ? { text: "Your request", names: "request" }
         : staleDelivery
-        ? "Repository is at a different commit"
+        ? { text: "Repository is at a different commit", names: "other" }
         : needsServiceChoice(adoption)
-          ? "Choose what Highbay should design"
-          : "Ready to start design"
+          ? { text: "Choose what Highbay should design", names: "other" }
+          : { text: "Ready to start design", names: "other" }
       : hasDesign
-        ? direction !== undefined ? "What the design covers" : "Your request"
-        : direction !== undefined ? "What the proposal will cover" : "Your request");
+        ? direction !== undefined ? { text: "What the design covers", names: "other" } : { text: "Your request", names: "request" }
+        : direction !== undefined ? { text: "What the proposal will cover", names: "other" } : { text: "Your request", names: "request" });
+  // The rail's title names the request beside a design or proposal, except
+  // where the request's own section carries its heading as a jump target.
+  const railTitle = blockedByTests || underway !== undefined || savedDecision ? undefined : "Your request";
+  // The request's section names itself unless the page heading (in the lead)
+  // or the rail's title (beside it) already names it.
+  const original = <OriginalBrief brief={brief} stale={staleDelivery} repairView={repairView}
+    showCommit={!repairView && !reviewNamesCommit}
+    showHeading={requestInLead ? stage.names !== "request" : railTitle === undefined} />;
 
   function rowNoteFor(target: DiscoverCorrectionTarget): DesignNoteDraft | null {
     return version === undefined ? null : rowCorrection(activeNote, brief.change_id, version, target);
@@ -512,7 +556,7 @@ export function BriefView({
   return (
     <WorkspaceStage layout={requestInLead ? "solo" : "split"} view="brief">
       <StageLead>
-        <h1>{heading}</h1>
+        <h1 ref={headingRef} tabIndex={-1}>{stage.text}</h1>
         {showDeliveryStatus ? <p className="stage-subtitle brief-delivery-status">{deliveryStatus}</p> : null}
         {repairLeads && settledRepair?.state === "merged" ? (
           <p className="stage-subtitle">On branch <code>{settledRepair.target_branch}</code>.</p>
@@ -524,7 +568,7 @@ export function BriefView({
         {check !== undefined && !canStartSaved && !waitsOnCheck && notice !== undefined
           ? <p className="stage-subtitle" role="status">{notice}</p> : null}
         {canStartSaved ? null : checkNotice}
-        {waitingOnAdoption && !canStartSaved ? adoptionPanel : null}
+        {adoptionLeads && !canStartSaved ? adoptionPanel?.(stage.names) : null}
         {requestInLead && setupHeading !== undefined && !moveRequestAfterStart ? <>{original}{requestStatus}</> : null}
         {(blockedByTests && direction !== undefined) || savedDecision ? (
           <div className="brief-request-jump">
@@ -533,7 +577,7 @@ export function BriefView({
             </LinkButton>
           </div>
         ) : null}
-        {canStartSaved && currentCommitShort !== undefined ? (
+        {startBlock ? (
           <div className="brief-delivery">
             {importReview === undefined ? null : (
               <p>Design is waiting because this commit breaks Highbay’s service boundary rules.</p>
@@ -560,18 +604,20 @@ export function BriefView({
             {importReview ?? (
               check?.next_action === "retry_service_imports" && !heldByMigration && onRefresh !== undefined ? (
                 <div className="adoption-actions">
-                  <Button variant="primary" disabled={disabled || start !== "ready" || startChoiceRequired} onClick={onStartSaved}
+                  <Button ref={recoverFocus} variant="primary" disabled={disabled || start === "held" || startChoiceRequired}
+                    busy={start === "starting"} busyLabel={migrationRestart ? "Restarting…" : "Starting…"} onClick={onStartSaved}
                     aria-describedby={notice === undefined ? undefined : noticeID}>
-                    {start === "starting" ? (migrationRestart ? "Restarting…" : "Starting…") : startSavedLabel}
+                    {startSavedLabel}
                   </Button>
                   <Button variant="ghost" disabled={disabled || start === "starting"} onClick={onRefresh}>
                     Refresh repository status
                   </Button>
                 </div>
               ) : (
-                <Button variant="primary" disabled={disabled || start !== "ready" || startChoiceRequired} onClick={onStartSaved}
+                <Button ref={recoverFocus} variant="primary" disabled={disabled || start === "held" || startChoiceRequired}
+                  busy={start === "starting"} busyLabel={migrationRestart ? "Restarting…" : "Starting…"} onClick={onStartSaved}
                   aria-describedby={notice === undefined ? undefined : noticeID}>
-                  {start === "starting" ? (migrationRestart ? "Restarting…" : "Starting…") : startSavedLabel}
+                  {startSavedLabel}
                 </Button>
               )
             )}
@@ -580,11 +626,11 @@ export function BriefView({
                 Open migration
               </WorkspaceLink>
             ) : null}
-            {startSavedMessage !== null ? <p className="workspace-error" role="alert">{startSavedMessage}</p> : null}
+            {actionResult}
           </div>
         ) : null}
         {requestInLead && setupHeading !== undefined && moveRequestAfterStart ? <>{original}{requestStatus}</> : null}
-        {waitingOnAdoption && canStartSaved ? adoptionPanel : null}
+        {adoptionLeads && canStartSaved ? adoptionPanel?.(stage.names) : null}
         {showEarlierBaseline ? (
           <LinkButton variant="text" disabled={disabled}
             onClick={(event) => onOpenStartingOutput(previousBaseline.op_id, "Earlier baseline tests failed", event.currentTarget)}>
@@ -655,21 +701,26 @@ export function BriefView({
               <p>Highbay could not confirm that the Architect was told your tests passed.</p>
             ) : retryingDelivery ? (
               <p>Highbay could not confirm that the Architect received your saved request.</p>
+            ) : continueNotice ? (
+              <p>Checks passed. The Architect can now draft a design for your review.</p>
             ) : null}
             <Button
+              ref={recoverFocus}
               variant="primary"
-              disabled={disabled || sending}
+              disabled={disabled}
+              busy={sending}
+              busyLabel="Sending…"
               onClick={onSend}
             >
-              {sending ? "Sending…" : sendLabel}
+              {sendLabel}
             </Button>
-            {message !== null ? <p className="workspace-error" role="alert">{message}</p> : null}
+            {startBlock ? null : actionResult}
           </div>
         ) : null}
+        {startBlock || showSend ? null : actionResult}
       </StageLead>
       {requestInLead ? null : (
-        <StageRail title={blockedByTests || underway !== undefined || savedDecision ? undefined : "Your request"}
-          label="Submitted request">
+        <StageRail title={railTitle} label="Submitted request">
           {original}
           {requestStatus}
         </StageRail>

@@ -2206,8 +2206,8 @@ Highbay tells the Architect about a saved request or migration in the step
 after its last check, and only while the checkout is on the checked commit.
 When that check passed while another commit was checked out, the request's
 `action` is `continue`, or the migration's `state` is `ready_to_plan`, once the
-checkout is back on that commit. Discover then offers **Continue designing**,
-or **Plan migration** for a migration. Pass the `change_id` of the saved
+checkout is back on that commit. Discover then offers **Ask for a design**,
+or **Request migration plan** for a migration. Pass the `change_id` of the saved
 request, of the feature a migration holds, or of a standalone migration, and
 the `commit` Discover showed. Highbay sends only the notice that waits: the
 request itself, the follow-up for an Architect told to wait for the checks, or
@@ -2217,11 +2217,14 @@ and never resends a notice it could not confirm; use
 [`resume_repository_migration`](#resume_repository_migration) for that.
 Returns `204 No Content` after the Architect is notified, or `not_found`
 (`404`) when the owner has no such request or migration, `conflict` (`409`)
-when the request, the migration or the checkout changed after the page loaded
-(Discover then shows the next step), `unprocessable` (`422`) when the
-Architect's selected client or permissions prevent starting it, or
-`team_unavailable` (`503`) when Highbay could not reach the project channel or
-wake the Architect. A notice that fails to post waits for that retry.
+when the request, the migration, the checkout or the project folder changed
+after the page loaded, so Highbay sent nothing (the message says what changed,
+and Discover then shows the next step), `unprocessable` (`422`) when the
+project folder was replaced or removed after Highbay started, when the
+repository is no longer ready for that step, or when the Architect's selected
+client or permissions prevent starting it (the message says how to recover),
+or `team_unavailable` (`503`) when Highbay could not reach the project channel
+or wake the Architect. A notice that fails to post waits for that retry.
 
 #### `start_repository_migration`
 

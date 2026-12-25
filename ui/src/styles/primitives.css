@@ -241,6 +241,20 @@
 .ui-button:hover:not(:disabled, :where([aria-busy="true"][aria-disabled="true"])) {
   background-color: var(--surface-2);
 }
+/* A label that changes while its button is busy keeps the button as wide as
+   the wider label: data-reserve renders the other label beneath it at no
+   height, hidden and with no accessible text. */
+.ui-button-label {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ui-button-label::after {
+  content: attr(data-reserve) / "";
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
 @media (prefers-reduced-motion: no-preference) {
   .ui-button { transition: transform 80ms var(--ease-standard); }
   .ui-button:active:not(:disabled, :where([aria-busy="true"][aria-disabled="true"])) { transform: scale(0.985); }

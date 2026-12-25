@@ -1,8 +1,8 @@
 // Baseline check execution, captured check-output reading, isolated baseline
 // test repair, and migrate-first legacy cleanup orchestration for Discover.
 import {
-  baselineEvidenceForOperation, currentServiceImports, type BaselineLogSelection, type BaselineOutputState,
-  type CheckDetails,
+  baselineEvidenceForOperation, continueError, currentServiceImports, type BaselineLogSelection,
+  type BaselineOutputState, type CheckDetails,
 } from "./domain/adoption";
 import type { AffectedFilesSelection } from "./features/project/affected-files-pane";
 import { appendCheckOutput } from "./domain/check-log";
@@ -11,7 +11,7 @@ import {
   checkedSourceRead, reviewReadFailure, type CheckedFileSourceRead, type RepairDiffState, type RepairFileState,
 } from "./domain/test-repair";
 import type { ServiceFilesSource } from "./features/build/build-model";
-import type { Outcome } from "./transport";
+import type { Failure, Outcome } from "./transport";
 import type {
   BaselineTestFailure, GetLegacyCleanupFileSourceRequest,
   GetTestRepairFileRequest, LegacyCleanup, Operations, TesterCheckRecovery, TestRepair, WorkspaceAdoption,
@@ -26,6 +26,10 @@ export interface AdoptionControllerHost extends CheckActionsHost {
   // with check output and review files; only one of them is open at a time.
   closeReference: () => void;
   getCheckedReviews: () => { repair: TestRepair | undefined; cleanup: LegacyCleanup | undefined };
+  // visit names the page the person has open; it changes whenever they open
+  // another page. An action announces its success only on the visit that
+  // pressed it.
+  visit: () => number;
 }
 
 // workspaceAfterDiscard applies the saved response to the matching attempt.
@@ -42,6 +46,8 @@ export function workspaceAfterDiscard(
   return { ...workspace, migration: { ...migration, cleanup: attempt } };
 }
 
+// ActionState is one Discover action group's step waiting for its reply, or
+// the error its last failed reply left.
 type ActionState<Step> = { pending: Step | null; error: string | null };
 
 function actionState<Step>(): ActionState<Step> {
@@ -184,25 +190,34 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   // A write may have succeeded even when its reply was lost. Read the saved
   // workspace before allowing another action, without repeating the write.
   // Replacing action state on sign-in makes old requests stop at either await.
+  // settle turns a failed reply into the error it leaves, knowing whether the
+  // reread returned.
   async function runAction<Result, Group extends "baseline" | "repair" | "cleanup" | "migration">(
     group: Group,
     step: NonNullable<(typeof state)[Group]["pending"]>,
     request: () => Promise<Outcome<Result>>,
     accept: (result: Result) => string,
+    settle: (failure: Failure, reread: boolean) => string | null = (failure) => failure.message,
   ) {
     const action: ActionState<typeof step> = state[group];
     if (action.pending !== null || !host.canAct()) return;
     if (group === "baseline") checks.beginAction();
     action.pending = step;
     action.error = null;
+    const visit = host.visit();
     host.render();
     const result = await request();
     if (state[group] !== action) return;
-    if (result.ok) host.announceStatus(accept(result.result));
-    await host.refresh();
+    if (result.ok) {
+      // accept applies the reply's effects on every page; only its words wait
+      // for the visit that pressed the action.
+      const status = accept(result.result);
+      if (host.visit() === visit) host.announceStatus(status);
+    }
+    const reread = await host.refresh();
     if (state[group] !== action) return;
     action.pending = null;
-    if (!result.ok) action.error = result.message;
+    if (!result.ok) action.error = settle(result, reread);
     host.render();
     return result;
   }
@@ -666,10 +681,12 @@ export function createAdoptionController(host: AdoptionControllerHost) {
 
   // continueMigration asks the Architect to plan a migration whose checks
   // passed on commit, naming the saved feature or the standalone migration.
+  // A refusal of a page that no longer matched leaves no error once the card
+  // shows the current step (continueError).
   function continueMigration(changeID: string, commit: string) {
     return runAction("migration", "continue",
       () => host.request("continue_repository_design", { change_id: changeID, commit }),
-      () => "The Architect was notified.");
+      () => "The Architect was notified.", continueError);
   }
 
   function startLegacyCleanup(migrationChangeID: string) {

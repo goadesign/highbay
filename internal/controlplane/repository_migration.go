@@ -529,16 +529,14 @@ func (c *ControlPlane) claimContinuedMigration(
 		return ArchitectNotice{}, err
 	}
 	if start.binding.Target.Commit != commit {
-		return ArchitectNotice{}, migrationChangedSincePage()
+		return ArchitectNotice{}, staleContinueNotice()
 	}
 	notice, err := c.claimMigrationNoticeLocked(ctx, start, false)
-	switch {
-	case err != nil && !expectedRequestRefusal(err):
+	if err != nil {
 		return ArchitectNotice{}, err
-	case err != nil || notice.Task.Kind == "":
-		// Sent, being sent, unconfirmed, framed, stopped or no longer ready:
-		// the reread page shows the step that applies now.
-		return ArchitectNotice{}, migrationChangedSincePage()
+	}
+	if notice.Task.Kind == "" {
+		return ArchitectNotice{}, staleContinueNotice()
 	}
 	return notice, nil
 }
@@ -548,7 +546,7 @@ func (c *ControlPlane) claimContinuedMigration(
 func (c *ControlPlane) sendMigrationNotice(
 	ctx context.Context, changeID string, notice ArchitectNotice,
 ) error {
-	noticeErr := c.team.Service.WakeArchitect(ctx, notice, nil)
+	noticeErr := c.notifyArchitect(ctx, notice, nil)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	start, err := c.loadMigrationAuthorization(changeID)
@@ -866,12 +864,6 @@ func migrationHoldsFeature() error {
 // local ref or commit, or a checkout whose Git state could not be verified.
 func migrationStartingPointChanged() error {
 	return genhighbay.MakeConflict(errMigrationCheckoutMoved)
-}
-
-// migrationChangedSincePage refuses a continue whose page no longer shows the
-// migration's current step; the page reads the migration again.
-func migrationChangedSincePage() error {
-	return genhighbay.MakeConflict(errors.New("this migration changed after the page loaded; Discover shows its next step"))
 }
 
 // migrationFolderRequired refuses migration actions when the server can

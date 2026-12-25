@@ -2,8 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { displayFilePath } from "../../domain/file-paths";
 import { repairFileChangeLabel, type ReviewedFile } from "../../domain/test-repair";
-import { Button, DetailPane, FileReviewPager, FileReviewRows, TextInput } from "../../ui";
-import { useFocusOnRemoval } from "./review-focus";
+import { Button, DetailPane, FileReviewPager, FileReviewRows, TextInput, useFocusOnRemoval } from "../../ui";
 
 const pageSize = 8;
 

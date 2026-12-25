@@ -150,7 +150,7 @@ func validateAdoptionCommit(
 	insp repoclass.Inspection, target adoptionTarget, expected genhighbay.RepositoryCommit,
 ) error {
 	if target.Commit != expected {
-		return genhighbay.MakeConflict(errors.New("the workspace commit changed; reopen Discover first"))
+		return genhighbay.MakeConflict(errors.New("The project commit changed. Review the current commit before continuing."))
 	}
 	if !insp.Class.IsGo() || !insp.ScanComplete || target.Commit == "" {
 		return genhighbay.MakeUnprocessable(errors.New("Discover needs a committed Go module before adoption can continue"))
@@ -257,7 +257,7 @@ func (c *ControlPlane) requireCurrentAdoption(ctx context.Context, target adopti
 		return err
 	}
 	if genhighbay.RepositoryCommit(commit) != target.Commit {
-		return genhighbay.MakeConflict(errors.New("the workspace commit changed; reopen Discover first"))
+		return genhighbay.MakeConflict(errors.New("The project commit changed. Review the current commit before continuing."))
 	}
 	return nil
 }

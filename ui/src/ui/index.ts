@@ -3,6 +3,7 @@ export { Alert, Badge, Button, Checkbox, FileInput, LinkButton, Textarea, TextIn
 export { CopyRecoveryDialog, canFocusCopyRecovery, writeClipboardText } from "./clipboard-recovery";
 export { Select, type SelectOption } from "./select";
 export { useOpenListOrder } from "./open-list-order";
+export { useFocusOnRemoval } from "./focus-on-removal";
 export { DropdownItem, DropdownMenu } from "./dropdown";
 export { Dock, DockTabActive } from "./dock";
 export { agentsWaiting, claimAgentsSlot, useAgentsWaiting, waitingDetailReturnFocus } from "./pane-slot";

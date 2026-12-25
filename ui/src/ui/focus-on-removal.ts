@@ -1,4 +1,5 @@
-// Keep keyboard focus in an open saved review when its content disappears.
+// Keep keyboard focus on the page when a reread or a closed review removes
+// the control that held it.
 import { useCallback, type RefObject } from "react";
 
 // useFocusOnRemoval records focus before React detaches the content. Normal

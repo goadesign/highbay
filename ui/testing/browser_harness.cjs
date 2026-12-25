@@ -2001,6 +2001,66 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   await capture("check-stop-stale");
 }
 
+// runMigrationPlanActionScenario opens a saved feature at each viewport and
+// checks the entire primary action before moving focus or scrolling the page.
+async function runMigrationPlanActionScenario(dt, input) {
+  const change = encodeURIComponent(input.change);
+  const url = input.origin + "/views?change=" + change;
+  const primary = 'main[data-view="brief"] button[data-primary-action]';
+  for (const [width, height, mobile] of [[1280, 820, false], [390, 844, true]]) {
+    const tab = await openTab(dt);
+    await setViewport(tab, width, height, mobile);
+    await navigate(tab, url + "#link=" + input.link + "-" + width);
+    const action = `document.querySelector(${JSON.stringify(primary)})`;
+    const ready = `Boolean(${action} && !${action}.disabled &&
+      document.getElementById("highbay-agents-toggle")?.getClientRects().length)`;
+    const size = `${width}×${height}`;
+    if ((await until(tab, ready)).timed_out) {
+      throw new Error(`The saved feature did not show its enabled migration action and Agents at ${size}`);
+    }
+    const geometry = await evaluate(tab, `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const button = ${action};
+      const { left, top, right, bottom, width, height } = button.getBoundingClientRect();
+      const x = left + width / 2;
+      const y = top + height / 2;
+      const inset = 3;
+      const points = {
+        center: [x, y], top: [x, top + inset], right: [right - inset, y],
+        bottom: [x, bottom - inset], left: [left + inset, y],
+      };
+      const blocked = Object.entries(points).filter(([, [x, y]]) =>
+        !button.contains(document.elementFromPoint(x, y))).map(([edge]) => edge);
+      resolve({
+        atStart: document.scrollingElement.scrollTop === 0 && document.body.scrollTop === 0,
+        count: document.querySelectorAll(${JSON.stringify(primary)}).length,
+        withinViewport: width > 2 * inset && height > 2 * inset && left >= 0 && top >= 0 &&
+          right <= window.innerWidth && bottom <= window.innerHeight,
+        blocked, bounds: { left, top, right, bottom }, tap: { x, y: bottom - inset },
+      });
+    })))`);
+    if (!geometry.atStart || geometry.count !== 1 || !geometry.withinViewport || geometry.blocked.length > 0) {
+      throw new Error(`The migration action was not fully reachable before scrolling at ${size}: ${JSON.stringify(geometry)}`);
+    }
+
+    // Click the lower inset on the phone, where Agents could cover the button.
+    if (mobile) {
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        await dt.send("Input.dispatchMouseEvent", { ...geometry.tap, type, button: "left", clickCount: 1 }, tab.sessionId);
+      }
+      const continues = (request) => request.method === "POST" &&
+        request.url === input.origin + "/workspace/adoption/changes/" + change + "/continue";
+      if (!await settle(tab, continues, 1)) {
+        throw new Error("Clicking the migration action did not complete its request");
+      }
+      const statuses = tab.requests.filter(continues).map((request) => request.status);
+      if (statuses.length !== 1 || statuses[0] !== 204) {
+        throw new Error(`Expected one accepted request to plan the migration, got ${JSON.stringify(statuses)}`);
+      }
+    }
+    await dt.send("Target.closeTarget", { targetId: tab.targetId });
+  }
+}
+
 async function main() {
   const input = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
   const dt = await DevTools.connect(input.devtools);
@@ -2019,6 +2079,7 @@ async function main() {
     else if (input.working_copy_review) await runWorkingCopyReviewScenario(dt, input);
     else if (input.diagram_export) await runDiagramExportScenario(dt, input, facts);
     else if (input.migration) await runMigrationScenario(dt, input, facts);
+    else if (input.migration_plan_action) await runMigrationPlanActionScenario(dt, input);
     else if (input.test_repair) await runTestRepairScenario(dt, input, facts);
     else if (input.dependency_update) await runDesignUpdateScenario(dt, input);
     else if (input.adoption_cleanup) await runHeldBaselineCleanupScenario(dt, input, facts);
@@ -8459,7 +8520,7 @@ async function runMigrationScenario(dt, input, facts) {
   await evaluate(tab, `${jointAction}.click()`);
 
   const holdingShown = await until(tab,
-    `Boolean(document.querySelector('.repair-card')?.textContent.includes('Migrate to Golden Path first') &&
+    `Boolean(document.querySelector('.repair-card')?.textContent.includes('Repository migration') &&
       document.querySelector('.repair-card')?.textContent.includes('Starting migration'))`);
   if (holdingShown.timed_out) {
     throw new Error("Migrate-first request did not transition to Starting migration hold: " +

@@ -1,12 +1,11 @@
 // Isolated baseline test repair status, candidate review evidence, owner
 // approval gate, and paged candidate diff sheet for Discover.
 import React, { useId, useLayoutEffect, useMemo, useRef } from "react";
-import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, TechnicalDetails } from "../../ui";
+import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, TechnicalDetails, useFocusOnRemoval } from "../../ui";
 import type { RepairCheck, TestRepair } from "../../types";
 import { shortCommit, type CheckDetails, type OpenCheckOutput } from "../../domain/adoption";
 import { SavedPatch } from "./saved-patch";
 import { CheckedFileSourceContent } from "./checked-file-source";
-import { useFocusOnRemoval } from "./review-focus";
 import { RunningCheckBadge, RunningCheckNotice } from "./running-check-status";
 import { displayFilePath } from "../../domain/file-paths";
 import {

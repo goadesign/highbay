@@ -487,12 +487,16 @@ export function AdoptionPanel({
 // before the check output and example paths. A delivered request keeps its scope
 // when it confirms the exceptions. omitHeading leaves the name to the page.
 export function ServiceBoundaryReview({
-  review, continuingRequest, omitHeading = false, disabled, outputOpen, onChoose, onOpenOutput, onOpenFiles,
+  review, continuingRequest, omitHeading = false, disabled, starting = false, outputOpen, onChoose, onOpenOutput,
+  onOpenFiles,
 }: {
   review: BoundaryReview;
   continuingRequest: boolean;
   omitHeading?: boolean;
   disabled: boolean;
+  // starting says the request's Start waits for its reply. The choice the
+  // owner pressed stays focused as busy; the other choice waits.
+  starting?: boolean;
   outputOpen: boolean;
   onChoose?: (choice: BoundaryChoice) => void;
   onOpenOutput: OpenCheckOutput;
@@ -503,6 +507,18 @@ export function ServiceBoundaryReview({
   // file no service owns leaves only Leave as is until that file moves.
   const unowned = migration.type === "unowned_files" ? migration.value : undefined;
   const exceptions = total === 1 ? "this exception" : "these exceptions";
+  // pressed is the choice the owner pressed last. Only these choices start
+  // this review's request, so while a Start waits it is the busy one.
+  const [pressed, setPressed] = useState<BoundaryChoice | null>(null);
+  const choice = (option: BoundaryChoice, busyLabel: string) => ({
+    disabled: disabled || (starting && pressed !== option),
+    busy: starting && pressed === option,
+    busyLabel,
+    onClick: () => {
+      setPressed(option);
+      onChoose?.(option);
+    },
+  });
   return (
     <section className="adoption-service adoption-boundary-review" data-embedded="true" aria-label="Service boundary exceptions">
       <div className="adoption-baseline-head">
@@ -517,7 +533,7 @@ export function ServiceBoundaryReview({
       </div>
       {onChoose === undefined ? null : <div className="adoption-boundary-outcomes">
         <div className="adoption-boundary-outcome">
-          <Button variant="primary" disabled={disabled} onClick={() => onChoose("leave_as_is")}>
+          <Button variant="primary" {...choice("leave_as_is", continuingRequest ? "Confirming exceptions…" : "Starting design…")}>
             {continuingRequest ? "Keep existing exceptions" : "Keep and start design"}
           </Button>
           <p>{continuingRequest ? `Design continues with only ${exceptions}.` : `Only ${exceptions} may stay.`}
@@ -525,7 +541,7 @@ export function ServiceBoundaryReview({
         </div>
         {unowned === undefined && !continuingRequest ? (
           <div className="adoption-boundary-outcome">
-            <Button variant="secondary" disabled={disabled} onClick={() => onChoose("migrate_first")}>
+            <Button variant="secondary" {...choice("migrate_first", "Starting migration…")}>
               Fix imports first
             </Button>
             <p>Review a separate migration first. Your request waits until it merges.</p>
@@ -660,38 +676,13 @@ export function StrategyChoiceSection({
   const choiceID = useId();
   const selected = resolveStrategySelection(value);
   const plainGo = repository.class === "go";
-  const outsideServiceDesignPackages = repository.outside_service_design_packages;
-  const missingProjectDesign = repository.findings.some(({ code }) => code === "missing_goa_project_design");
-  const missingServiceDesign = repository.findings.some(({ code }) => code === "missing_goa_service_design");
-  const hasReason = showRepositoryReason && (outsideServiceDesignPackages !== undefined || plainGo ||
-    missingProjectDesign || missingServiceDesign);
+  const hasReason = showRepositoryReason && hasRepositoryLayoutReason(repository);
   return (
     <div className="adoption-service" data-embedded={embedded || undefined} role="group" aria-labelledby={choiceID}
       aria-describedby={hasReason ? `${choiceID}-layout` : undefined}>
       <div className="adoption-service-head">
         <strong id={choiceID}>Where should Highbay start?</strong>
-        {!hasReason ? null : outsideServiceDesignPackages !== undefined ? (
-          <p id={`${choiceID}-layout`}>
-            {outsideServiceDesignPackages.count === 1
-              ? "Your Goa service design is in "
-              : `Highbay found Goa service designs in ${outsideServiceDesignPackages.count} folders outside the service layout, including `}
-            {outsideServiceDesignPackages.example_dir === "."
-              ? "the module root"
-              : <code>{outsideServiceDesignPackages.example_dir}/</code>}.
-            {" "}Highbay looks for each service design in <code>services/&lt;service&gt;/design/</code>.
-          </p>
-        ) : plainGo ? (
-          <p id={`${choiceID}-layout`}>
-            This module has no Goa v3 design. Highbay needs a design to generate API code.
-          </p>
-        ) : (
-          <p id={`${choiceID}-layout`}>
-            This module is missing {missingProjectDesign ? <>a project design in <code>design/</code></> : null}
-            {missingProjectDesign && missingServiceDesign ? " and " : null}
-            {missingServiceDesign ? <>a service design in <code>services/&lt;service&gt;/design/</code></> : null}.
-            {" "}Highbay uses Goa designs to generate API code.
-          </p>
-        )}
+        {hasReason ? <p id={`${choiceID}-layout`}><RepositoryLayoutReason repository={repository} /></p> : null}
       </div>
       <div className="adoption-strategy-options">
         <Button variant="secondary" aria-pressed={selected === "adopt_with_request"} disabled={disabled}
@@ -710,6 +701,46 @@ export function StrategyChoiceSection({
         </Button>
       </div>
     </div>
+  );
+}
+
+// hasRepositoryLayoutReason reports whether the inspection recorded why this
+// module needs a Goa design or a layout move: designs outside the service
+// layout, no Goa design at all, or a missing project or service design.
+export function hasRepositoryLayoutReason(repository: RepositoryInspection): boolean {
+  return repository.outside_service_design_packages !== undefined || repository.class === "go" ||
+    repository.findings.some(({ code }) => code === "missing_goa_project_design" || code === "missing_goa_service_design");
+}
+
+// RepositoryLayoutReason states the reason hasRepositoryLayoutReason found,
+// in the inspection's own counts and folders. The start choice and a
+// migration that is ready to plan put the same sentence in their own
+// paragraph, only when hasRepositoryLayoutReason holds.
+export function RepositoryLayoutReason({ repository }: { repository: RepositoryInspection }) {
+  const outside = repository.outside_service_design_packages;
+  const missingProjectDesign = repository.findings.some(({ code }) => code === "missing_goa_project_design");
+  const missingServiceDesign = repository.findings.some(({ code }) => code === "missing_goa_service_design");
+  if (outside !== undefined) {
+    return (
+      <>
+        {outside.count === 1
+          ? "Your Goa service design is in "
+          : `Highbay found Goa service designs in ${outside.count} folders outside the service layout, including `}
+        {outside.example_dir === "." ? "the module root" : <code>{outside.example_dir}/</code>}.
+        {" "}Highbay looks for each service design in <code>services/&lt;service&gt;/design/</code>.
+      </>
+    );
+  }
+  if (repository.class === "go") {
+    return <>This module has no Goa v3 design. Highbay needs a design to generate API code.</>;
+  }
+  return (
+    <>
+      This module is missing {missingProjectDesign ? <>a project design in <code>design/</code></> : null}
+      {missingProjectDesign && missingServiceDesign ? " and " : null}
+      {missingServiceDesign ? <>a service design in <code>services/&lt;service&gt;/design/</code></> : null}.
+      {" "}Highbay uses Goa designs to generate API code.
+    </>
   );
 }
 

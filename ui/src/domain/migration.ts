@@ -144,10 +144,14 @@ export function migrationStatusSummary(
         detail: `Baseline tests passed on commit ${startShort}. Next, the Architect opens a migration to preserve existing behavior.${standalone ? "" : " Your feature stays queued."}`,
       };
     case "ready_to_plan":
+      // The detail sits beside Request migration plan, and beside Stop
+      // migration while the owner may still withdraw the migration.
       return {
         badgeVariant: "accent",
         badgeLabel: "Ready to plan",
-        detail: `Checks passed. You’ll review the migration proposal before ${standalone ? "any code changes" : "work starts on your feature"}.`,
+        detail: "The Architect drafts a plan for your review before any code changes." +
+          (standalone ? "" : " Your feature stays queued.") +
+          (migration.can_stop ? " Stopping returns to the opening choices and keeps the check results." : ""),
       };
     case "retry_architect":
       return {

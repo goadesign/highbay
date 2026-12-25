@@ -4,10 +4,9 @@ import type { RepairFileComparison } from "../../types";
 import { shortCommit } from "../../domain/adoption";
 import { displayFilePath } from "../../domain/file-paths";
 import { repairFileChangeLabel, type RepairFileState } from "../../domain/test-repair";
-import { Button, DetailPane, SourceCode, patchLines } from "../../ui";
+import { Button, DetailPane, SourceCode, patchLines, useFocusOnRemoval } from "../../ui";
 import type { CheckedFileSourceRead } from "../../domain/test-repair";
 import { CheckedFileSourceContent } from "./checked-file-source";
-import { useFocusOnRemoval } from "./review-focus";
 
 // File kinds matter to the review when either version differs from a plain file.
 const fileKindLabel: Record<Exclude<RepairFileComparison["before_kind"], "regular">, string> = {

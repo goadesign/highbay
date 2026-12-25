@@ -86,14 +86,19 @@ func (c *ControlPlane) claimContinuedBrief(
 	}
 	if target.Commit != commit || !brief.awaitsReadinessNotice(reading.adoption) ||
 		!c.belongsToTarget(brief, target) {
-		return briefNotice{}, nil, genhighbay.MakeConflict(errors.New(
-			"this request changed after the page loaded; Discover shows its next step"))
+		return briefNotice{}, nil, staleContinueNotice()
 	}
 	claim, _ := brief.claimBriefNotice(false)
 	if err := c.cards.replaceBriefManifest(brief); err != nil {
 		return briefNotice{}, nil, err
 	}
 	return claim, reading.adoption, nil
+}
+
+// staleContinueNotice refuses a Continue that could not claim a notice.
+// The browser reads the saved request or migration again before showing its next step.
+func staleContinueNotice() error {
+	return genhighbay.MakeConflict(errors.New("This page was out of date. It sent no new message."))
 }
 
 // owesReadinessNotice reports whether the request still waits for a notice

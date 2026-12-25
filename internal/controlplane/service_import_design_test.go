@@ -135,7 +135,7 @@ func init() {
 	adoptionTestGit(t, repo, "switch", "-c", "other")
 	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "New commit")
 	_, err = cp.StartSavedRepositoryBrief(user, request)
-	require.ErrorContains(t, err, "workspace commit changed")
+	require.ErrorContains(t, err, "The project commit changed.")
 	adoptionTestGit(t, repo, "switch", "-")
 	retry, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: brief.ChangeID})
 	require.NoError(t, err)

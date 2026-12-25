@@ -3,6 +3,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -251,7 +252,9 @@ func TestMigrationContinuesAfterChecksPassAway(t *testing.T) {
 			// A page that showed the migration on another starting commit,
 			// such as a feature's migration since restarted, is refused.
 			stale := &genhighbay.ContinueRepositoryDesignPayload{ChangeID: saved, Commit: f.away}
-			assert.Equal(t, "conflict", goaErrorName(f.cp.ContinueRepositoryDesign(f.user, stale)))
+			err = f.cp.ContinueRepositoryDesign(f.user, stale)
+			assert.Equal(t, "conflict", goaErrorName(err))
+			assert.ErrorContains(t, err, "This page was out of date. It sent no new message.")
 			assert.Empty(t, migrationWakes(f))
 
 			continued := &genhighbay.ContinueRepositoryDesignPayload{ChangeID: saved, Commit: f.commit}
@@ -272,6 +275,42 @@ func TestMigrationContinuesAfterChecksPassAway(t *testing.T) {
 			assert.Equal(t, []string{"wake-migration"}, migrationWakes(f))
 		})
 	}
+	t.Run("Continue refusals keep recovery", func(t *testing.T) {
+		t.Parallel()
+		f := newHeldBaselineProject(t)
+		saved := startAwayMigration(t, f, false)
+		f.passAway(t)
+		f.returnToChecked(t)
+		require.Equal(t, "ready_to_plan", readAwayMigration(t, f).State)
+
+		srv := roleServer(t, f.cp)
+		path := "/workspace/adoption/changes/" + saved + "/continue"
+		body := `{"commit":"` + string(f.commit) + `"}`
+		t.Run("removed project folder", func(t *testing.T) {
+			moved := filepath.Join(realTempDir(t), "project")
+			require.NoError(t, os.Rename(f.opts.WorkspaceDir, moved))
+			t.Cleanup(func() { assert.NoError(t, os.Rename(moved, f.opts.WorkspaceDir)) })
+
+			status, response := httpCall(t, srv.URL, "user", http.MethodPost, path, body)
+			assert.Equal(t, http.StatusUnprocessableEntity, status, response)
+			assert.Contains(t, response, `"name":"unprocessable"`)
+			assert.Contains(t, response, "was replaced or removed after startup")
+			assert.Empty(t, migrationWakes(f), "the inaccessible checkout prevents any delivery")
+		})
+
+		t.Run("Architect client policy", func(t *testing.T) {
+			require.Equal(t, "ready_to_plan", readAwayMigration(t, f).State)
+			f.setWakeErr(&TeamPolicyRefusal{
+				Kind: PolicyCodexServerDisabled, Client: "codex", Server: "highbay",
+			})
+			status, response := httpCall(t, srv.URL, "user", http.MethodPost, path, body)
+			assert.Equal(t, http.StatusUnprocessableEntity, status, response)
+			assert.Contains(t, response, `"name":"unprocessable"`)
+			assert.Contains(t, response, "then send it to the Architect again.")
+			assert.Equal(t, []string{"wake-migration"}, migrationWakes(f))
+			assert.Equal(t, "retry_architect", readAwayMigration(t, f).State)
+		})
+	})
 	t.Run("stale page after the automatic post failed", func(t *testing.T) {
 		t.Parallel()
 		f := newHeldBaselineProject(t)
@@ -279,7 +318,7 @@ func TestMigrationContinuesAfterChecksPassAway(t *testing.T) {
 		f.passAway(t)
 		f.returnToChecked(t)
 		require.Equal(t, "ready_to_plan", readAwayMigration(t, f).State)
-		// The page shows Plan migration; startup then delivers the same notice
+		// The page shows Request migration plan; startup then delivers the same notice
 		// and the Architect is offline.
 		f.setWakeErr(errors.New("the Architect was offline"))
 		f.reopen(t)

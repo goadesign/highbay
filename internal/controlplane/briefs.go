@@ -592,9 +592,9 @@ func (c *ControlPlane) deliverBriefWhenReady(
 	}, adoption)
 }
 
-// notifyArchitect passes the saved brief task to the team after the caller
-// authorizes its delivery. The task's kind tells a first notice from the
-// follow-up that the request's checks passed.
+// notifyArchitect sends a saved request or migration task after its caller
+// authorizes delivery. It tells the owner how to recover if the Architect's
+// client policy blocks the notice.
 func (c *ControlPlane) notifyArchitect(
 	ctx context.Context, notice ArchitectNotice, adoption *genhighbay.WorkspaceAdoption,
 ) error {
@@ -606,7 +606,7 @@ func (c *ControlPlane) notifyArchitect(
 	if err := c.team.Service.WakeArchitect(ctx, notice, adoption); err != nil {
 		var refusal *TeamPolicyRefusal
 		if errors.As(err, &refusal) {
-			err = genhighbay.MakeUnprocessable(errors.New(refusal.Step("then send the brief to the Architect again.")))
+			err = genhighbay.MakeUnprocessable(errors.New(refusal.Step("then send it to the Architect again.")))
 		}
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "wake Architect")

@@ -4,6 +4,7 @@ import type {
   RunningRepositoryCheck, ServiceImportReview, TestRepair, UnsavedRepositoryCheck, WorkspaceAdoption,
   WorkspaceChange,
 } from "../types";
+import type { Failure } from "../transport";
 import { migrationRowLabel } from "./migration";
 import type { CheckLogSection } from "./check-log";
 import { isActiveTestRepair, repairRowLabel } from "./test-repair";
@@ -20,6 +21,20 @@ export type BoundaryChoice = Extract<AdoptionStrategy, "leave_as_is" | "migrate_
 // waits for the server, held (disabled, with its usual label) while another
 // request's Start does, since every Start acts on the checkout's checks.
 export type StartState = "ready" | "starting" | "held";
+
+// continueError is the alert a failed Continue leaves once the workspace read
+// after it settles the action, or null for none. continue_repository_design
+// answers conflict, and sends nothing, only when the page no longer matched
+// (design/briefs.go): the request or migration changed or was already sent,
+// the checkout or the migration's branch moved, or the owner stopped the
+// migration. The page read after that shows the current step in the
+// refusal's place: the sent request or started migration, the moved commit,
+// the migration card's branch and commit to check out, or no migration. So a
+// conflict leaves no alert once reread reports that read returned; every
+// other failure, or a conflict whose read failed, keeps the server's message.
+export function continueError(failure: Failure, reread: boolean): string | null {
+  return reread && failure.body?.name === "conflict" ? null : failure.message;
+}
 
 export interface BoundaryReview {
   baseline: BaselineCheck;

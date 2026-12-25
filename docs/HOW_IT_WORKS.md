@@ -145,8 +145,8 @@ observed repository class, module path, commit, and any readiness findings:
   while Highbay runs the checks. Drafting and proposing start after the checks
   pass and you finish any required review.
   If the checks pass while another commit is checked out, check out the
-  checked commit again and select **Continue designing**, or **Plan
-  migration** for a migration, to tell the Architect.
+  checked commit again and select **Ask for a design**, or **Request
+  migration plan** for a migration, to tell the Architect.
 - When you start designing in a project that has no test module or configured
   evaluator, Highbay prepares `eval/` in the Architect's draft. Highbay
   resolves the test module's dependencies when it checks the design, and the

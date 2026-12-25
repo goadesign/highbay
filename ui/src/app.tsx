@@ -126,7 +126,7 @@ function openWorkspace(
   let proposalArrival: ProposalArrival | undefined;
   let answerDraft: { key: string; value: StoredProposalAnswer } | null = null;
   let reconnecting = false;
-  let refreshRequest: { address: WorkspaceAddress; controller: AbortController; result: Promise<boolean> } | null = null;
+  let refreshRequest: { address: WorkspaceAddress; controller: AbortController; result: Promise<boolean | "outdated"> } | null = null;
   let followRequest: AbortController | null = null;
   let buildLaunchDraft: { revision: string; choices: AgentModels } | null = null;
 
@@ -135,12 +135,17 @@ function openWorkspace(
   // reconnect shows the page as reconnecting with error; the last contact time stays until a read succeeds.
   const reconnect = (error: typeof readError) => { reconnecting = true; readError = error; loseServerContact(); };
   const canAct = () => sessionCtrl.isActive() && !reconnecting;
-  const adoption = createAdoptionController({
+  // workspaceActions is what repository actions and a request's Start or notice share.
+  const workspaceActions = {
     request,
     refresh: () => refresh(false, "workspace"),
     render,
     canAct,
-    announceStatus: (text) => { status.textContent = text; },
+    visit: () => visit,
+    announceStatus: (text: string) => { status.textContent = text; },
+  };
+  const adoption = createAdoptionController({
+    ...workspaceActions,
     acceptDiscard: (attempt) => { workspace = workspaceAfterDiscard(workspace, attempt); },
     closeReference: () => { companion.state.referenceOpen = false; },
     getCheckedReviews: () => ({ repair: workspace?.test_repair, cleanup: workspace?.migration?.cleanup }),
@@ -156,12 +161,8 @@ function openWorkspace(
     isSessionActive: sessionCtrl.isActive,
   });
   const brief = createBriefController({
+    ...workspaceActions,
     draftScope,
-    request,
-    refresh,
-    render,
-    canAct,
-    announceStatus: (text) => { status.textContent = text; },
     onBriefAccepted: (accepted) => navigate({ kind: "change", id: accepted.change_id }, { brief: accepted }),
     onBriefUpdated: (updated) => {
       if (selected?.brief.change_id === updated.change_id) {
@@ -237,17 +238,17 @@ function openWorkspace(
     let read = { address: current, controller, result: refreshOnce(current, controller, preserveStage) };
     refreshRequest = read;
     let updated = await read.result;
-    // Repository actions affect every address. Their read can be replaced by
-    // a newer read on either the same page or the page just opened.
-    while (!updated && sessionCtrl.state.session === session && sessionCtrl.isActive() &&
+    // Repository actions affect every address: their read follows a newer read on this page or the one just opened.
+    // refreshOnce answers "outdated" when the server changed between its parts: no lost contact, follow reads it anew.
+    while (updated !== true && sessionCtrl.state.session === session && sessionCtrl.isActive() &&
       refreshRequest !== null && refreshRequest !== read &&
       (scope === "workspace" || (read.controller.signal.aborted && address === current && refreshRequest.address === current))) {
       read = refreshRequest;
       updated = await read.result;
     }
     const sameSession = sessionCtrl.state.session === session && sessionCtrl.isActive();
-    if (!updated && scope === "workspace" && sameSession) reconnect(readError);
-    return updated && sameSession && (scope === "workspace" || address === read.address);
+    if (updated === false && scope === "workspace" && sameSession) reconnect(readError);
+    return updated === true && sameSession && (scope === "workspace" || address === read.address);
   }
 
   function editingProposal(current: WorkspaceAddress): boolean {
@@ -261,7 +262,7 @@ function openWorkspace(
           documentDrafts.hasUnsent(current.id, current.proposal.design.file)));
   }
 
-  async function refreshOnce(current: WorkspaceAddress, controller: AbortController, preserveStage: boolean): Promise<boolean> {
+  async function refreshOnce(current: WorkspaceAddress, controller: AbortController, preserveStage: boolean): Promise<boolean | "outdated"> {
     const overview = await request("get_workspace", {}, controller.signal);
     if (controller.signal.aborted) return false;
     if (!overview.ok) {
@@ -307,7 +308,8 @@ function openWorkspace(
           returningToDesignReading: isReturningToDesignReading,
           observeUpdates: (changeID, items) => documentDrafts.observe(changeID, items),
         });
-        if (read.kind === "aborted" || read.kind === "outdated") return false;
+        if (read.kind === "aborted") return false;
+        if (read.kind === "outdated") { if (read.selected !== undefined) { selected = read.selected; render(); } return "outdated"; }
         if (read.kind === "retry") {
           // Keep the last workspace version so follow retries the card and design together.
           reconnect({ message: read.message });
