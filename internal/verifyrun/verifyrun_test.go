@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -869,6 +870,45 @@ func TestListBuildReportsOnlyDamageNamingTheBuild(t *testing.T) {
 	require.Len(t, damaged, 1)
 	assert.Equal(t, "55555555555555555555555555555555", damaged[0].RunID)
 	assert.Equal(t, 1, damaged[0].BuildNumber)
+
+	// Corrupting an issued report leaves its request usable for attribution.
+	const changedID = "66666666666666666666666666666666"
+	changed := base(changedID, 1)
+	changed.AcceptedAt = changed.AcceptedAt.Add(time.Minute)
+	changed.StoryContext.TargetID = "target-2"
+	changed.Plan.CandidateCommit = strings.Repeat("a", 40)
+	changed.Plan.SuiteCommit = strings.Repeat("b", 40)
+	changed.Plan.RequestRevision = strings.Repeat("c", 64)
+	changed.Plan.ReportDir = t.TempDir()
+	report, err := saveReport(changed.Plan, true)
+	require.NoError(t, err)
+	write(changedID, changed, false)
+	body, err := json.Marshal(Result{Kind: ResultReport, ReportDigest: report.Digest})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(root, changedID, resultFile), body, 0o600))
+	_, state, err := Read(root, changedID)
+	require.NoError(t, err)
+	require.Equal(t, StateCompleted, state.Kind)
+	assert.True(t, state.Report.Passed)
+
+	report.SuiteExit = 1
+	body, err = json.Marshal(report)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(changed.Plan.ReportDir, report.Digest+".json"), body, 0o600))
+	request, _, err := Read(root, changedID)
+	require.ErrorContains(t, err, "content differs from its issued digest")
+	assert.Equal(t, changed, request)
+	runs, damaged, err := ListBuild(root, "alice", 1, startedAt)
+	require.NoError(t, err)
+	require.Len(t, runs, 1)
+	assert.Equal(t, "11111111111111111111111111111111", runs[0].Request.RunID)
+	require.Len(t, damaged, 2)
+	index := slices.IndexFunc(damaged, func(record DamagedRun) bool { return record.RunID == changedID })
+	require.NotEqual(t, -1, index)
+	assert.Equal(t, damagedRunOf(changed, damaged[index].Err), damaged[index])
+	assert.ErrorContains(t, damaged[index].Err, "content differs from its issued digest")
+	assert.True(t, TargetLatestUnknown(runs, damaged, "target-2"))
+	assert.False(t, TargetLatestUnknown(runs, damaged, "target-1"))
 }
 
 // TestDamagedReplayHoldsNothing checks that a damaged replay is skipped

@@ -416,7 +416,14 @@ func gitEntry(ctx context.Context, repoRoot, commit, treePath string) (gitEntryK
 // takes no optional locks; and stops when ctx ends. Output past
 // gitReadMaxOutput on stdout or gitReadMaxStderr on stderr fails the query.
 func runGitRead(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	return runGitReadInput(ctx, dir, nil, args...)
+}
+
+// runGitReadInput applies the same read limits to queries that accept an
+// explicit list of objects on standard input.
+func runGitReadInput(ctx context.Context, dir string, input io.Reader, args ...string) ([]byte, error) {
 	cmd := gitread.Command(ctx, dir, args...)
+	cmd.Stdin = input
 	stdout := &cappedBuffer{limit: gitReadMaxOutput}
 	stderr := &cappedBuffer{limit: gitReadMaxStderr}
 	cmd.Stdout, cmd.Stderr = stdout, stderr

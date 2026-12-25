@@ -138,8 +138,9 @@ func (c *ControlPlane) startNumberedBuild(
 	base := strings.TrimSpace(string(head))
 	// Determine whether the open build has been merged into the observed commit.
 	var openProgress *genhighbay.StartedBuild
+	var openMerge *buildMerge
 	if openFound {
-		openProgress, err = c.startedBuildAt(work, principal.ID, heldBuild{
+		openProgress, openMerge, err = c.startedBuildAt(work, principal.ID, heldBuild{
 			file: open, inForce: buildInForce(open, openCard), storedEvaluator: c.storedEvaluator(),
 		}, base)
 		if err != nil {
@@ -160,7 +161,7 @@ func (c *ControlPlane) startNumberedBuild(
 	// Read the finished-flow changes from the same agreements that passed
 	// admission. The save still rechecks those agreements after generation.
 	c.mu.RLock()
-	err = c.checkReadyAgreements(work, principal, agreements, openProgress)
+	err = c.checkReadyAgreements(work, principal, agreements, openMerge)
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, err
@@ -208,7 +209,7 @@ func (c *ControlPlane) startNumberedBuild(
 	}
 	return c.startStudioBuild(
 		work, accepted, span, team, principal, agreements, choices, record, checkedHistory,
-		open, openFound, openProgress, source, workspace, repo, prefix, base, number, finishPreparation, takeFinish,
+		open, openFound, openProgress, openMerge, source, workspace, repo, prefix, base, number, finishPreparation, takeFinish,
 	)
 }
 
