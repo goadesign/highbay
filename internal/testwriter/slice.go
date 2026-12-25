@@ -781,6 +781,13 @@ func isEarlierBuilderBranch(rawBranch string, detached bool, n int) bool {
 	return false
 }
 
+// isEarlierRoleBranch reports whether rawBranch is role's own numbered Highbay
+// build branch below n, the earlier branch Join commits leftover work on.
+func isEarlierRoleBranch(rawBranch string, role Role, n int) bool {
+	parsed, k, ok := ParseBuildBranch(rawBranch)
+	return ok && parsed == role && k < n
+}
+
 // mergeTreeOnto runs 3-way object-store merge of commit onto onto using base
 // as the merge base, returning the merged tree OID or the conflicting paths.
 func mergeTreeOnto(

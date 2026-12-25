@@ -4,6 +4,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -43,14 +44,8 @@ func (c *ControlPlane) RebuildFromScratch(
 	if initial.Setup.Progress.Kind() != genhighbay.BuildSetupStateKindReady {
 		return nil, genhighbay.MakeConflict(errors.New("Finish setup for this target before rebuilding its working copies."))
 	}
-	snapshot, err := team.ReadTeam(work)
-	if err != nil {
-		return nil, genhighbay.MakeUnavailable(err)
-	}
-	for _, role := range snapshot.Roles {
-		if (role.Role == "builder" || role.Role == "test_writer") && role.Availability == "connected" {
-			return nil, genhighbay.MakeConflict(errors.New("Close the attached workers before rebuilding their working copies."))
-		}
+	if err := requireNoAttachedWorkers(work, team); err != nil {
+		return nil, err
 	}
 	branch := ""
 	if initial.Target.ProjectBranch != nil {
@@ -141,12 +136,36 @@ func (c *ControlPlane) saveFreshBuild(
 }
 
 // discardRebuiltCopies applies the saved rebuild once before its new copies
-// exist. It rechecks the selected checkout before every working-copy removal.
-func (c *ControlPlane) discardRebuiltCopies(ctx context.Context, saved buildFile, workspace, repo string) error {
+// exist, removing only the working copies that hold the replaced build's work.
+// Setup reaches it from the rebuild itself, from Retry build setup and after a
+// restart, so it first refuses while an attached Builder or Tester session is
+// connected. It checks every copy before removing any and rechecks the
+// selected checkout before every removal. A removal interrupted part way is
+// finished on the next attempt: removed copies are missing, and the others
+// are checked again.
+func (c *ControlPlane) discardRebuiltCopies(
+	ctx context.Context, team Team, saved buildFile, workspace, repo string,
+) (resultErr error) {
+	defer func() {
+		if resultErr != nil {
+			resultErr = fmt.Errorf("rebuild the selected working copies: %w", resultErr)
+		}
+	}()
+	if err := requireNoAttachedWorkers(ctx, team); err != nil {
+		return err
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	current, _, err := c.buildAtTarget(ctx, workspace, saved.AttemptID)
-	if err != nil || !current.ReplaceCopies {
+	if err != nil || !current.owesRebuiltCopies() {
+		return err
+	}
+	state, err := c.cards.loadProjectBuilds()
+	if err != nil {
+		return err
+	}
+	rebuild, err := replacedBuild(state, current)
+	if err != nil {
 		return err
 	}
 	target := current.newestAcceptedTarget()
@@ -161,13 +180,86 @@ func (c *ControlPlane) discardRebuiltCopies(ctx context.Context, saved buildFile
 		roles = append(roles, testwriter.TestsRole)
 	}
 	for _, role := range roles {
+		if err := testwriter.CheckRebuiltCopy(ctx, workspace, role, rebuild); err != nil {
+			return err
+		}
+	}
+	// Each removal reads its copy's branch again right before removing it. The
+	// card lock orders Highbay's own writers only: a Git command or editor in a
+	// copy can still change it after that read.
+	for _, role := range roles {
 		if err := checkProjectCheckout(ctx, repo, target.ProjectBranch, target.ProjectCommit); err != nil {
 			return err
 		}
-		if err := testwriter.DiscardCopy(ctx, workspace, role); err != nil {
+		if err := testwriter.DiscardCopy(ctx, workspace, role, rebuild); err != nil {
 			return err
 		}
 	}
 	current.ReplaceCopies = false
 	return c.cards.saveOpenBuild(current)
+}
+
+// requireNoAttachedWorkers refuses while an attached Builder or Tester session
+// is connected: Highbay cannot stop a session the person controls, and it may
+// be writing in the working copies a rebuild removes. It reads the team once
+// and holds no lock, so a session that connects after that read is not seen.
+func requireNoAttachedWorkers(ctx context.Context, team Team) error {
+	snapshot, err := team.ReadTeam(ctx)
+	if err != nil {
+		return genhighbay.MakeUnavailable(err)
+	}
+	for _, role := range snapshot.Roles {
+		if (role.Role == "builder" || role.Role == "test_writer") && role.Availability == "connected" {
+			return genhighbay.MakeConflict(errors.New("Close the attached workers before rebuilding their working copies."))
+		}
+	}
+	return nil
+}
+
+// replacedBuild derives the build that the rebuilt build replaced from the
+// transition that saved them. saveFreshBuild finishes the replaced build and
+// installs the rebuilt one in one save, and only finishCurrentBuild appends a
+// finished build, each time clearing Current, so while the rebuilt build still
+// owes its copy removal the last finished build is the one it replaced. That
+// build can have any lower number: agents' branches can make NextNumber skip
+// some. A history without it is refused, so no copy is removed on a guess.
+// The replaced build's Builder services are the rebuilt build's, which
+// saveFreshBuild copied from it.
+func replacedBuild(state projectBuilds, rebuilt buildFile) (testwriter.Rebuild, error) {
+	if len(state.Finished) == 0 {
+		return testwriter.Rebuild{}, fmt.Errorf(
+			"build %d records no finished build that it replaced, so Highbay removed no working copy", rebuilt.Number,
+		)
+	}
+	last := state.Finished[len(state.Finished)-1]
+	if last.ChangeID != rebuilt.ChangeID || last.Number >= rebuilt.Number {
+		return testwriter.Rebuild{}, fmt.Errorf(
+			"the last finished build, build %d, is not the one build %d replaced, so Highbay removed no working copy",
+			last.Number, rebuilt.Number,
+		)
+	}
+	keys := make([]string, 0, len(rebuilt.Slices))
+	for _, slice := range rebuilt.Slices {
+		keys = append(keys, slice.ServiceKey)
+	}
+	return testwriter.Rebuild{Replaced: last.Number, ServiceKeys: keys}, nil
+}
+
+// owesRebuiltCopies reports whether the build still holds the permission its
+// rebuild from scratch granted to remove the replaced build's working copies.
+// saveFreshBuild grants it, with replace_copies, to a build that holds only
+// the rebuild's own target (whose ID is the build's attempt ID) at base
+// generation 0 with nothing queued, and the first removal step that succeeds
+// ends it. Until that build's setup is first ready no worker reads an
+// assignment, so its copies hold only what they held at the rebuild. Any later
+// target or base change in the same build ends the permission too: a build
+// saved ready with replace_copies still set never has edits made since then
+// removed.
+func (build buildFile) owesRebuiltCopies() bool {
+	if !build.ReplaceCopies || len(build.Targets) != 1 || build.BaseGeneration != 0 ||
+		build.PendingBaseGen != nil || len(build.PendingTargets) != 0 {
+		return false
+	}
+	target := build.Targets[0]
+	return target.ID == build.AttemptID && target.Cause == buildTargetRebuild
 }

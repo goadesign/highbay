@@ -278,8 +278,7 @@ func (w WorkingCopy) join(ctx context.Context, role Role, n int, base, changeID 
 		}
 		return Refused, facts, nil
 	}
-	parsedRole, k, isBuildBranch := ParseBuildBranch(rawBranch)
-	onEarlier := !facts.Detached && isBuildBranch && parsedRole == role && k < n
+	onEarlier := !facts.Detached && isEarlierRoleBranch(rawBranch, role, n)
 	if !onEarlier {
 		if facts.UncommittedCount > 0 {
 			if facts.IndexLock != "" {

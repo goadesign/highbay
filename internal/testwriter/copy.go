@@ -81,6 +81,25 @@ type (
 		// read.
 		gitDir string
 	}
+
+	// Rebuild names the build an explicit rebuild from scratch replaces, whose
+	// working copies DiscardCopy removes. A working copy attached to one of
+	// the replaced build's branches holds only that build's work. A copy on
+	// its role's build branch numbered below Replaced holds an earlier
+	// build's work, which the copy's next first join commits on that branch.
+	// Any other branch, even one numbered like the replaced build's or between
+	// it and the new build, may hold someone else's work.
+	Rebuild struct {
+		// Replaced is the replaced build's number.
+		Replaced int
+		// ServiceKeys are the services the replaced build assigned to
+		// Builders: a Builder's copy on SliceBranch(Replaced, key) holds that
+		// build's work.
+		ServiceKeys []string
+	}
+
+	// copyFate is what an explicit rebuild does with one role's working copy.
+	copyFate int
 )
 
 const (
@@ -88,6 +107,17 @@ const (
 	// Its ".highbay" prefix makes the project's own checks (check_project) skip
 	// it, and the local exclude entry keeps it out of the project's git status.
 	Folder = ".highbay-tests"
+)
+
+const (
+	// copyMissing: the role has no working copy, so nothing is removed.
+	copyMissing copyFate = iota
+	// copyReplaced: the copy is attached to one of the replaced build's
+	// branches for its role, so it holds only that build's work.
+	copyReplaced
+	// copyCarried: the copy is attached to an earlier build's branch of its
+	// role. It stays, and its next first join commits its files there.
+	copyCarried
 )
 
 var (
@@ -111,6 +141,13 @@ var (
 	// step to take, which touches only that registration; branchInUse states
 	// the step for each case.
 	ErrBranchInUse = errors.New("the build branch is held by another working copy")
+	// ErrCopyKept refuses to remove a working copy in an explicit rebuild when
+	// the copy may hold work other than the replaced build's: its HEAD is
+	// detached, as during a rebase or bisect, or it is on a branch that is
+	// neither one of the replaced build's branches nor its role's branch of a
+	// build before the replaced one. The error wrapping it names the folder, what it
+	// holds and the step to take. The copy is left as it is.
+	ErrCopyKept = errors.New("the working copy may hold work other than the replaced build's")
 )
 
 // CheckIdentity reads the author and committer identity exactly as Git
@@ -203,12 +240,33 @@ func InspectCopy(ctx context.Context, projectDir string, role Role,
 	return WorkingCopy{}, false, nil
 }
 
-// DiscardCopy removes a registered Highbay working copy after an explicit
-// rebuild. Git keeps the branch and its commits. Missing copies are already
-// removed, and a folder that is not a registered copy cannot be removed.
-func DiscardCopy(ctx context.Context, projectDir string, role Role) error {
-	copy, exists, err := OpenCopy(ctx, projectDir, role)
-	if err != nil || !exists {
+// CheckRebuiltCopy reports, without changing anything, whether DiscardCopy
+// would refuse the role's working copy. An explicit rebuild checks every copy
+// before removing any, so a refusal it can find in advance leaves all of them
+// in place. A missing copy, a copy on one of the replaced build's branches and
+// a copy on its role's branch of a build before the replaced one pass. It reads only the
+// branch HEAD names, never the index, so a copy whose index is damaged still
+// passes when its branch shows whose work it holds.
+func CheckRebuiltCopy(ctx context.Context, projectDir string, role Role, rebuild Rebuild) error {
+	_, _, err := rebuiltCopyFate(ctx, projectDir, role, rebuild)
+	return err
+}
+
+// DiscardCopy removes the role's working copy in an explicit rebuild when the
+// copy is attached to one of the replaced build's branches for that role. Git
+// keeps the branch and its commits; the copy's uncommitted and ignored files
+// go with it. It reads the copy's branch again right before removing it, so
+// the decision describes the copy at that moment. Nothing makes that read and
+// the removal one step: a Git command or editor that changes the copy in
+// between can still lose its change. A copy on its role's branch of a build
+// before the replaced one stays for its next first join, which commits its
+// files there. A
+// missing copy is already removed. A folder that is not a registered copy is
+// refused with ErrFolderInUse, and any other copy with ErrCopyKept; a refused
+// copy is left as it is.
+func DiscardCopy(ctx context.Context, projectDir string, role Role, rebuild Rebuild) error {
+	copy, fate, err := rebuiltCopyFate(ctx, projectDir, role, rebuild)
+	if err != nil || fate != copyReplaced {
 		return err
 	}
 	project, _, err := resolveProject(ctx, projectDir)
@@ -352,6 +410,75 @@ func folderInUse(role Role, detail string) error {
 		sentinel: ErrFolderInUse,
 		msg: fmt.Sprintf("the project's %s entry is not Highbay's working copy (%s): move it out of the project, then try again",
 			role.Folder, detail),
+	}
+}
+
+// rebuiltCopyFate opens the role's working copy and decides its fate in an
+// explicit rebuild from the branch its HEAD is attached to, read with git
+// symbolic-ref alone. A detached HEAD never permits a removal: during a rebase
+// or bisect the branch the work belongs to is named only in Git's own
+// operation files, which this does not read.
+func rebuiltCopyFate(
+	ctx context.Context, projectDir string, role Role, rebuild Rebuild,
+) (WorkingCopy, copyFate, error) {
+	copy, exists, err := OpenCopy(ctx, projectDir, role)
+	if err != nil || !exists {
+		return WorkingCopy{}, copyMissing, err
+	}
+	ref, err := copy.git(ctx, copy.dir, nil, "symbolic-ref", "--quiet", "HEAD")
+	if err != nil {
+		if exitCode(err) == 1 {
+			return WorkingCopy{}, copyMissing, keptCopy(role, "has no branch checked out, as during a rebase or bisect", rebuild)
+		}
+		return WorkingCopy{}, copyMissing, fmt.Errorf("read the branch of %s: %w", role.Folder, err)
+	}
+	branch := strings.TrimPrefix(ref, "refs/heads/")
+	switch {
+	case slices.Contains(replacedBranches(role, rebuild), branch):
+		return copy, copyReplaced, nil
+	case IsBuilderFolder(role.Folder) && isEarlierBuilderBranch(branch, false, rebuild.Replaced),
+		!IsBuilderFolder(role.Folder) && isEarlierRoleBranch(branch, role, rebuild.Replaced):
+		return copy, copyCarried, nil
+	}
+	held := fmt.Sprintf("is on %s, which is neither one of build %d's branches nor an earlier build's",
+		CleanName(branch), rebuild.Replaced)
+	return WorkingCopy{}, copyMissing, keptCopy(role, held, rebuild)
+}
+
+// replacedBranches lists the replaced build's branches a copy of role can be
+// on: the Tester's tests branch, or a Builder's slice branch for each service
+// the build assigned.
+func replacedBranches(role Role, rebuild Rebuild) []string {
+	if !IsBuilderFolder(role.Folder) {
+		return []string{role.Branch(rebuild.Replaced)}
+	}
+	branches := make([]string, 0, len(rebuild.ServiceKeys))
+	for _, key := range rebuild.ServiceKeys {
+		branches = append(branches, SliceBranch(rebuild.Replaced, key))
+	}
+	return branches
+}
+
+// keptCopy states why an explicit rebuild left the role's working copy in
+// place, where held says what its HEAD holds, and the steps that let setup
+// continue. A copy returned to one of the replaced build's branches is removed
+// on retry, so the warning to save its files elsewhere comes before any step.
+// A Builder's replaced branches are named by their pattern, so the message
+// stays short however many services the build has. git worktree move keeps a
+// moved copy a working checkout, even during a rebase; a plain move leaves
+// its files but not its checkout once setup creates the new copy.
+func keptCopy(role Role, held string, rebuild Rebuild) error {
+	replaced := role.Branch(rebuild.Replaced)
+	if IsBuilderFolder(role.Folder) {
+		replaced = "a " + SliceBranch(rebuild.Replaced, "*") + " branch"
+	}
+	return roleError{
+		sentinel: ErrCopyKept,
+		msg: fmt.Sprintf("%s %s, so Highbay kept it. Rebuild from scratch discards a copy on %s, so first save "+
+			"anything you want to keep outside %s. Then finish or abort any Git operation in it and switch it to the "+
+			"build branch its work belongs to, or move it out of the project with git worktree move, and retry "+
+			"build setup.",
+			role.Folder, held, replaced, role.Folder),
 	}
 }
 
