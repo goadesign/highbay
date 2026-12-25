@@ -295,11 +295,13 @@ function DockPanel<T extends string>({
   preferred: DockPreference;
   onSizeChange: (axis: DockAxis, pixels: number | undefined) => void;
 }) {
-  const [drag, setDrag] = useState<{ pointerID: number; origin: number; start: DockSize }>();
-  const [dragPixels, setDragPixels] = useState<number>();
+  const [drag, setDrag] = useState<{ pointerID: number; origin: number; axis: DockAxis; startPixels: number }>();
+  const [dragTarget, setDragTarget] = useState<number>();
   const [size, setSize] = useState<DockSize>();
   const canResize = open && !expanded && !hidden && size !== undefined;
   const right = size?.axis === "width";
+  const dragPixels = canResize && drag?.axis === size.axis && dragTarget !== undefined
+    ? boundedDockSize(dragTarget, size) : undefined;
   const setAside = useSetAsideDetail();
   const statusID = "ui-dock-status-" + React.useId().replace(/[^a-zA-Z0-9]/g, "");
   const width = (right ? dragPixels : undefined) ?? preferred.width;
@@ -316,8 +318,8 @@ function DockPanel<T extends string>({
       current?.minimum === next?.minimum && current?.maximum === next?.maximum ? current : next);
   }, []);
   useIsomorphicLayoutEffect(() => syncWorkspaceDockMetrics(pane.current, reportSize), [pane, reportSize]);
-  // A key can follow a committed size before the resize observer runs.
-  // Measure after applying the preference so the next key uses that size.
+  // Report the rendered size after applying a drag or a saved size. The
+  // next input can arrive before the resize observer runs.
   useIsomorphicLayoutEffect(() => {
     if (state === "closing" && pane.current !== null) {
       pane.current.style.removeProperty(openingHeight);
@@ -326,7 +328,7 @@ function DockPanel<T extends string>({
       awaitingFit.delete(pane.current);
     }
     measureWorkspaceDock(pane.current, reportSize);
-  }, [pane, reportSize, state, value, terminal, expanded, hidden, preferred.height, preferred.width]);
+  }, [pane, reportSize, state, value, terminal, expanded, hidden, preferred.height, preferred.width, dragPixels]);
 
   // Changing the width leaves the opening fit and the chosen height available
   // when the person returns to the bottom panel.
@@ -342,19 +344,27 @@ function DockPanel<T extends string>({
     }
   }, [pane, onSizeChange, reportSize]);
 
-  if (drag !== undefined && (!canResize || drag.start.axis !== size?.axis)) {
+  if (drag !== undefined && (!canResize || drag.axis !== size?.axis)) {
     setDrag(undefined);
-    setDragPixels(undefined);
+    setDragTarget(undefined);
   }
 
   useIsomorphicLayoutEffect(() => {
     if (drag === undefined) return;
     const gesture = new AbortController();
-    let pixels = drag.start.pixels;
+    let pointerMoved = false;
     const finish = () => {
-      if (pixels !== drag.start.pixels) commitSize(drag.start.axis, pixels);
+      if (pointerMoved) {
+        measureWorkspaceDock(pane.current, (current) => {
+          // The workspace can resize or move the dock with the pointer held.
+          // Save only the displayed choice, and leave a passive clamp alone.
+          if (current?.axis === drag.axis && current.pixels !== boundedDockSize(drag.startPixels, current)) {
+            commitSize(drag.axis, current.pixels);
+          }
+        });
+      }
       setDrag(undefined);
-      setDragPixels(undefined);
+      setDragTarget(undefined);
     };
     const resize = (event: PointerEvent) => {
       if (event.pointerId !== drag.pointerID) return;
@@ -362,9 +372,10 @@ function DockPanel<T extends string>({
         finish();
         return;
       }
-      const position = drag.start.axis === "width" ? event.clientX : event.clientY;
-      pixels = boundedDockSize(drag.start.pixels + drag.origin - position, drag.start);
-      setDragPixels(pixels);
+      const position = drag.axis === "width" ? event.clientX : event.clientY;
+      const delta = drag.origin - position;
+      pointerMoved = delta !== 0;
+      setDragTarget(pointerMoved ? drag.startPixels + delta : undefined);
     };
     const end = (event: PointerEvent) => {
       if (event.pointerId === drag.pointerID) finish();
@@ -375,7 +386,7 @@ function DockPanel<T extends string>({
     window.addEventListener("pointercancel", end, { signal: gesture.signal });
     window.addEventListener("blur", finish, { signal: gesture.signal });
     return () => gesture.abort();
-  }, [drag, commitSize]);
+  }, [drag, commitSize, pane]);
 
   const height = (!right ? dragPixels : undefined) ?? preferred.height;
   const panelStyle: React.CSSProperties & { "--dock-preferred-height"?: string } = open && !expanded && height !== undefined
@@ -401,15 +412,15 @@ function DockPanel<T extends string>({
       }}>
         <div className="ui-dock-grip" inert={!canResize} tabIndex={canResize ? 0 : -1} role="separator" aria-label={`Resize ${label}`}
           aria-controls="highbay-agents" aria-orientation={right ? "vertical" : "horizontal"}
-          aria-valuemin={size?.minimum} aria-valuemax={size?.maximum} aria-valuenow={dragPixels ?? size?.pixels}
+          aria-valuemin={size?.minimum} aria-valuemax={size?.maximum} aria-valuenow={size?.pixels}
           title="Drag or use the arrow keys to resize. Press Enter or double-click to reset."
           onDoubleClick={() => { if (canResize && size !== undefined) commitSize(size.axis, undefined); }}
           onPointerDown={(event) => {
             if (event.button !== 0 || drag !== undefined || !canResize || size === undefined) return;
             event.preventDefault();
             event.currentTarget.focus({ preventScroll: true });
-            setDragPixels(size.pixels);
-            setDrag({ pointerID: event.pointerId, origin: right ? event.clientX : event.clientY, start: size });
+            setDrag({ pointerID: event.pointerId, origin: right ? event.clientX : event.clientY,
+              axis: size.axis, startPixels: size.pixels });
             event.currentTarget.setPointerCapture(event.pointerId);
           }}
           onKeyDown={(event) => {

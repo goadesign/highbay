@@ -3900,6 +3900,8 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
   const rightBreakpoint = { ...laptop, width: 1360 };
   const widestDock = `(document.querySelector("#highbay-workspace-view").clientWidth - 920)`;
   const widthPreference = `localStorage.getItem("highbay.agents.dock-width")`;
+  const heightPreference = `localStorage.getItem("highbay.agents.dock-height")`;
+  const focusDockClose = `document.getElementById("highbay-dock-close").focus({ preventScroll: true })`;
   const dockGeometry = `(() => {
     const workspace = document.querySelector("#highbay-workspace-view");
     const dock = document.querySelector("#highbay-agents");
@@ -3917,19 +3919,32 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
       stage: bounds(workspace?.querySelector(":scope > main")),
       reservedWidth, availableWidth: workspace && workspace.clientWidth - reservedWidth,
       scrollbarGutter: getComputedStyle(document.body).scrollbarGutter,
-      dockWidth: dock?.offsetWidth ?? null, position: style?.position ?? null,
+      dockWidth: dock?.offsetWidth ?? null, dragging: dock?.dataset.dragging === "true",
+      position: style?.position ?? null,
       placement: style?.getPropertyValue("--dock-place").trim() ?? null,
       rightBreakpoint: matchMedia("(min-width: 1360px)").matches,
       orientation: control?.getAttribute("aria-orientation") ?? null,
       minimum: control?.getAttribute("aria-valuemin") ?? null,
       maximum: control?.getAttribute("aria-valuemax") ?? null,
       value: control?.getAttribute("aria-valuenow") ?? null,
+      savedWidth: ${widthPreference}, savedHeight: ${heightPreference},
     };
   })()`;
   const expectDock = async (condition, message) => {
     if ((await until(tab, condition)).timed_out) {
       throw new Error(`${message}: ${JSON.stringify(await evaluate(tab, dockGeometry))}`);
     }
+  };
+  const clampHeldDrag = async (axis, previousMaximum) => {
+    const clamped = await until(tab, `(() => {
+      const geometry = ${dockGeometry};
+      const drawn = geometry.dock?.${axis};
+      const maximum = Number(geometry.maximum);
+      return geometry.dragging && maximum < ${previousMaximum} && drawn === maximum &&
+        Number(geometry.value) === drawn ? drawn : null;
+    })()`);
+    if (!clamped.timed_out) return clamped.value;
+    throw new Error(`the held ${axis} drag did not use its new limit: ${JSON.stringify(await evaluate(tab, dockGeometry))}`);
   };
   await setViewportAndTheme(tab, { ...laptop, width: 1359 }, theme);
   await expectDock(`${orientation} === "horizontal"`, "the ordinary dock lacked its bottom separator at 1359 pixels");
@@ -3962,6 +3977,9 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
   await setViewportAndTheme(tab, rightBreakpoint, theme);
   await expectDock(`${rightGrip} && ${dockWidth} === ${widestDock} && ${rightStageFits} &&
     ${widthPreference} === "${widestPreference}"`, "clamping the right dock overwrote its saved width");
+  await evaluate(tab, focusDockClose);
+  await dragAgentsDock(tab, "press and release a clamped separator", { target: await evaluate(tab, dockWidth) });
+  await expectDock(`${widthPreference} === "${widestPreference}"`, "a press without movement overwrote the saved width");
   await setViewportAndTheme(tab, desktop, theme);
   await expectDock(`${dockWidth} === ${widestPreference} && ${rightStageFits}`,
     "widening the window did not recover the saved right dock width");
@@ -3969,6 +3987,33 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
   await key("ArrowLeft", 37, { repeats: 1 });
   await expectDock(`${dockWidth} === ${initialWidth + 48} && ${rightStageFits}`,
     "the right separator lost an arrow key immediately after resetting the width");
+  await key("Home", 36);
+  await expectDock(`${dockWidth} === 360 && ${rightStageFits}`, "the right dock did not reach its minimum before dragging");
+  await evaluate(tab, focusDockClose);
+  let releasedWidth;
+  await dragAgentsDock(tab, "right separator while the workspace narrows", {
+    target: widestPreference,
+    beforeRelease: async () => {
+      await setViewportAndTheme(tab, rightBreakpoint, theme);
+      releasedWidth = await clampHeldDrag("width", widestPreference);
+    },
+  });
+  await expectDock(`${dockWidth} === ${releasedWidth} && ${widthPreference} === "${releasedWidth}" && ${rightStageFits}`,
+    "the released drag did not save its displayed width");
+  await setViewportAndTheme(tab, desktop, theme);
+  await expectDock(`${dockWidth} === ${releasedWidth} && ${rightStageFits}`, "widening applied a width the person never chose");
+  await evaluate(tab, focusDockClose);
+  await dragAgentsDock(tab, "right separator while the dock moves below the stage", {
+    target: widestPreference,
+    beforeRelease: async () => {
+      await setViewportAndTheme(tab, laptop, theme);
+      await expectDock(`${orientation} === "horizontal" && document.querySelector("#highbay-agents").dataset.dragging !== "true"`,
+        "the right drag continued after the dock moved below the stage");
+    },
+  });
+  await expectDock(`${widthPreference} === "${releasedWidth}"`, "changing sides saved a canceled right drag");
+  await setViewportAndTheme(tab, desktop, theme);
+  await expectDock(`${dockWidth} === ${releasedWidth} && ${rightStageFits}`, "returning to the right lost the saved width");
 
   const terminalLayout = `(() => {
     const dock = document.querySelector("#highbay-agents");
@@ -4066,8 +4111,21 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
   if ((await until(tab, `${pixels} === ${preferred}`)).timed_out) throw new Error("changing right width overwrote the chosen bottom height");
 
   await evaluate(tab, `document.querySelector(${grip}).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`);
-  const reset = await until(tab, `${pixels} === ${initial}`);
+  const reset = await until(tab, heightIs(initial));
   if (reset.timed_out) throw new Error("double-click did not reset the dock to its default");
+  const tallest = await evaluate(tab, `Number(document.querySelector(${grip}).getAttribute("aria-valuemax"))`);
+  let releasedHeight;
+  await dragAgentsDock(tab, "bottom separator while the window gets shorter", {
+    target: tallest,
+    beforeRelease: async () => {
+      await setViewportAndTheme(tab, { ...laptop, height: laptop.height - 120 }, theme);
+      releasedHeight = await clampHeldDrag("height", tallest);
+    },
+  });
+  await expectDock(`${heightPreference} === "${releasedHeight}" && ${heightIs(releasedHeight)}`,
+    "the released drag did not save its displayed height");
+  await setViewportAndTheme(tab, laptop, theme);
+  await expectDock(heightIs(releasedHeight), "making the window taller applied a height the person never chose");
   // A drag from a short fitted Activity list can save a height with no room
   // for terminal rows. A terminal opened there takes the terminal minimum,
   // which the resize control also reports, shows at least the 5 rows it asks
@@ -4283,7 +4341,7 @@ async function closeMinimumBuilderTerminal(tab, reader) {
 }
 
 // dragAgentsDock verifies the active dimension changes under the pointer before release.
-async function dragAgentsDock(tab, label) {
+async function dragAgentsDock(tab, label, { target, beforeRelease } = {}) {
   const settled = await until(tab, `document.querySelector("#highbay-agents")?.getAnimations().length === 0`, 3000);
   if (settled.timed_out) throw new Error(`${label}: dock entry did not finish`);
   const drag = await evaluate(tab, `(() => {
@@ -4308,7 +4366,8 @@ async function dragAgentsDock(tab, label) {
     const hover = await evaluate(tab, edgeColor);
     if (rest !== "rgba(0, 0, 0, 0)" || hover === rest) throw new Error(`${label}: the plain border did not highlight on hover`);
   }
-  const movement = drag.pixels - 32 >= drag.minimum ? 32 : -32;
+  const towardMinimum = drag.pixels - 32 >= drag.minimum ? 32 : -32;
+  const movement = target === undefined ? towardMinimum : drag.pixels - target;
   const x = drag.x + (drag.right ? movement : 0);
   const y = drag.y + (drag.right ? 0 : movement);
   await tab.dt.send("Input.dispatchMouseEvent", {
@@ -4323,12 +4382,16 @@ async function dragAgentsDock(tab, label) {
       return { dragging: pane.dataset.dragging, pixels: pane.${drag.right ? "offsetWidth" : "offsetHeight"},
         transition: getComputedStyle(pane).transitionProperty, selected: !getSelection().isCollapsed };
     })()`);
-  await tab.dt.send("Input.dispatchMouseEvent", {
-    type: "mouseReleased", button: "left", clickCount: 1, x, y: drag.right ? 1 : y,
-  }, tab.sessionId);
-  if (resized.dragging !== "true" || Math.abs(resized.pixels - (drag.pixels - movement)) > 1 ||
-      resized.transition !== "none" || (drag.right && resized.selected)) {
-    throw new Error(`${label}: dock drag did not resize immediately: ${JSON.stringify({ drag, resized })}`);
+  try {
+    if (resized.dragging !== "true" || Math.abs(resized.pixels - (drag.pixels - movement)) > 1 ||
+        resized.transition !== "none" || (drag.right && resized.selected)) {
+      throw new Error(`${label}: dock drag did not resize immediately: ${JSON.stringify({ drag, resized })}`);
+    }
+    await beforeRelease?.();
+  } finally {
+    await tab.dt.send("Input.dispatchMouseEvent", {
+      type: "mouseReleased", button: "left", clickCount: 1, x, y: drag.right ? 1 : y,
+    }, tab.sessionId);
   }
   const released = await until(tab, `document.querySelector("#highbay-agents")?.dataset.dragging === undefined`, 1000);
   if (released.timed_out) throw new Error(`${label}: releasing the pointer left the dock in drag mode`);

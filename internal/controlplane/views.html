@@ -46700,7 +46700,7 @@ state,
 preferred,
 onSizeChange
 }) {
-let [drag, setDrag] = (0, import_react9.useState)(), [dragPixels, setDragPixels] = (0, import_react9.useState)(), [size4, setSize2] = (0, import_react9.useState)(), canResize = open2 && !expanded && !hidden && size4 !== void 0, right = size4?.axis === "width", setAside2 = useSetAsideDetail(), statusID = "ui-dock-status-" + import_react9.default.useId().replace(/[^a-zA-Z0-9]/g, ""), width = (right ? dragPixels : void 0) ?? preferred.width;
+let [drag, setDrag] = (0, import_react9.useState)(), [dragTarget, setDragTarget] = (0, import_react9.useState)(), [size4, setSize2] = (0, import_react9.useState)(), canResize = open2 && !expanded && !hidden && size4 !== void 0, right = size4?.axis === "width", dragPixels = canResize && drag?.axis === size4.axis && dragTarget !== void 0 ? boundedDockSize(dragTarget, size4) : void 0, setAside2 = useSetAsideDetail(), statusID = "ui-dock-status-" + import_react9.default.useId().replace(/[^a-zA-Z0-9]/g, ""), width = (right ? dragPixels : void 0) ?? preferred.width;
 useIsomorphicLayoutEffect2(() => {
 let host = pane.current?.parentElement;
 if (!(host == null || width === void 0))
@@ -46713,27 +46713,29 @@ setSize2((current) => current?.axis === next?.axis && current?.pixels === next?.
 }, []);
 useIsomorphicLayoutEffect2(() => syncWorkspaceDockMetrics(pane.current, reportSize), [pane, reportSize]), useIsomorphicLayoutEffect2(() => {
 state === "closing" && pane.current !== null && (pane.current.style.removeProperty(openingHeight), pane.current.style.removeProperty(channelHeight), fittedIn.delete(pane.current), awaitingFit.delete(pane.current)), measureWorkspaceDock(pane.current, reportSize);
-}, [pane, reportSize, state, value, terminal, expanded, hidden, preferred.height, preferred.width]);
+}, [pane, reportSize, state, value, terminal, expanded, hidden, preferred.height, preferred.width, dragPixels]);
 let commitSize = (0, import_react9.useCallback)((axis, pixels) => {
 axis === "height" && pane.current !== null && (fittedIn.delete(pane.current), pixels === void 0 ? pane.current.style.removeProperty(openingHeight) : pane.current.style.setProperty(openingHeight, "".concat(pixels, "px"))), onSizeChange(axis, pixels), axis === "height" && pixels === void 0 && window.requestAnimationFrame(() => measureWorkspaceDock(pane.current, reportSize));
 }, [pane, onSizeChange, reportSize]);
-drag !== void 0 && (!canResize || drag.start.axis !== size4?.axis) && (setDrag(void 0), setDragPixels(void 0)), useIsomorphicLayoutEffect2(() => {
+drag !== void 0 && (!canResize || drag.axis !== size4?.axis) && (setDrag(void 0), setDragTarget(void 0)), useIsomorphicLayoutEffect2(() => {
 if (drag === void 0) return;
-let gesture = new AbortController(), pixels = drag.start.pixels, finish = () => {
-pixels !== drag.start.pixels && commitSize(drag.start.axis, pixels), setDrag(void 0), setDragPixels(void 0);
+let gesture = new AbortController(), pointerMoved = !1, finish = () => {
+pointerMoved && measureWorkspaceDock(pane.current, (current) => {
+current?.axis === drag.axis && current.pixels !== boundedDockSize(drag.startPixels, current) && commitSize(drag.axis, current.pixels);
+}), setDrag(void 0), setDragTarget(void 0);
 }, resize = (event) => {
 if (event.pointerId !== drag.pointerID) return;
 if ((event.buttons & 1) === 0) {
 finish();
 return;
 }
-let position = drag.start.axis === "width" ? event.clientX : event.clientY;
-pixels = boundedDockSize(drag.start.pixels + drag.origin - position, drag.start), setDragPixels(pixels);
+let position = drag.axis === "width" ? event.clientX : event.clientY, delta = drag.origin - position;
+pointerMoved = delta !== 0, setDragTarget(pointerMoved ? drag.startPixels + delta : void 0);
 }, end = (event) => {
 event.pointerId === drag.pointerID && finish();
 };
 return window.addEventListener("pointermove", resize, { signal: gesture.signal }), window.addEventListener("pointerup", end, { signal: gesture.signal }), window.addEventListener("pointercancel", end, { signal: gesture.signal }), window.addEventListener("blur", finish, { signal: gesture.signal }), () => gesture.abort();
-}, [drag, commitSize]);
+}, [drag, commitSize, pane]);
 let height = (right ? void 0 : dragPixels) ?? preferred.height, panelStyle = open2 && !expanded && height !== void 0 ? { "--dock-preferred-height": "".concat(height, "px") } : {};
 return (
 // An expanded panel stays marked while it closes, so it leaves the way it
@@ -46769,13 +46771,18 @@ role: "separator",
 "aria-orientation": right ? "vertical" : "horizontal",
 "aria-valuemin": size4?.minimum,
 "aria-valuemax": size4?.maximum,
-"aria-valuenow": dragPixels ?? size4?.pixels,
+"aria-valuenow": size4?.pixels,
 title: "Drag or use the arrow keys to resize. Press Enter or double-click to reset.",
 onDoubleClick: () => {
 canResize && size4 !== void 0 && commitSize(size4.axis, void 0);
 },
 onPointerDown: (event) => {
-event.button !== 0 || drag !== void 0 || !canResize || size4 === void 0 || (event.preventDefault(), event.currentTarget.focus({ preventScroll: !0 }), setDragPixels(size4.pixels), setDrag({ pointerID: event.pointerId, origin: right ? event.clientX : event.clientY, start: size4 }), event.currentTarget.setPointerCapture(event.pointerId));
+event.button !== 0 || drag !== void 0 || !canResize || size4 === void 0 || (event.preventDefault(), event.currentTarget.focus({ preventScroll: !0 }), setDrag({
+pointerID: event.pointerId,
+origin: right ? event.clientX : event.clientY,
+axis: size4.axis,
+startPixels: size4.pixels
+}), event.currentTarget.setPointerCapture(event.pointerId));
 },
 onKeyDown: (event) => {
 let increase = right ? "ArrowLeft" : "ArrowUp";
