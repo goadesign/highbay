@@ -9,6 +9,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -476,10 +478,11 @@ func TestStopDecidesAgainstTheOutcomeInTheSameHold(t *testing.T) {
 // follow-up step; a pass the owner's stop replaced does not. A dependency
 // result the owner leaves for the next commit holds up that commit's
 // baseline until it is saved for the commit it checked: its follow-up step
-// then frees the slot without starting a baseline or notifying the Architect
-// for a request saved on the checked commit, and back on that commit Discover
-// takes the step the saved result leads to. When the server stops first, the
-// retry ends, and the next server has no result for the check.
+// then frees the slot without starting a baseline, and a request the owner
+// started on the checked commit keeps the delivery its start settled, with
+// no further Architect wake. Back on that commit Discover takes the step the
+// saved result leads to. When the server stops first, the retry ends, and
+// the next server has no result for the check.
 func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -637,13 +640,34 @@ func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
 			require.True(t, ok)
 			assert.EqualValues(t, "no_space", unsaved.Reason)
 			checked := s.target.Commit
-			var request *genhighbay.SubmittedBrief
+			team := s.cp.team.Service.(*teamServiceFixture)
+			var (
+				request *genhighbay.SubmittedBrief
+				// started is the request's delivery once its start settled on
+				// the checked commit, and wakes lists the Architect wakes for
+				// it by then.
+				started *briefDelivery
+				wakes   []string
+			)
+			// wakesFor lists the team's Architect wakes for the request.
+			wakesFor := func() []string {
+				return slices.DeleteFunc(team.recorded(), func(call string) bool {
+					return !strings.HasPrefix(call, "wake") || !strings.HasSuffix(call, ":"+request.ChangeID)
+				})
+			}
 			if tc.moved {
-				// A request saved on the checked commit waits for the check.
-				// On the next commit, the unsaved result holds up the
+				// The owner starts a request on the checked commit while the
+				// check holds the slot; whatever notice the start sends settles
+				// first. On the next commit, the unsaved result holds up the
 				// baseline that commit needs.
 				request = s.saveRequest(t, checked, "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d")
 				settleChecks(t, s.cp)
+				brief, found, err := s.cp.cards.loadBrief(request.ChangeID)
+				require.NoError(t, err)
+				require.True(t, found)
+				started, wakes = brief.Delivery, wakesFor()
+				assert.Equal(t, checked, started.Commit, "the request is bound to the checked commit")
+				assert.NotContains(t, []string{started.State, started.Resume}, "sending", "the start's notice settled")
 				s.advance(t)
 				shown = view()
 				assert.EqualValues(t, "wait_for_repository_check", shown.NextAction)
@@ -760,7 +784,8 @@ func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
 				stored, found, err := s.cp.cards.loadBrief(request.ChangeID)
 				require.NoError(t, err)
 				require.True(t, found)
-				assert.Equal(t, "queued", stored.Delivery.State, "the request on the commit the owner left wakes no Architect")
+				assert.Equal(t, started, stored.Delivery, "the request on the commit the owner left keeps its delivery")
+				assert.Equal(t, wakes, wakesFor(), "no Architect wake for it after the checkout change")
 				shown = view()
 				assert.EqualValues(t, "run_baseline", shown.NextAction, "the next commit takes its own step")
 				assert.Nil(t, shown.RepositoryCheckWait)
