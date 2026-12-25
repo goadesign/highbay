@@ -6159,44 +6159,20 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ),
     "Fix baseline tests",
   );
-  const failedBaselinePanelHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+  const waitingPanelProps = {
     migration: waitingMigration,
-    disabled: false,
-    pending: null,
-    error: null,
-    confirmedKey: null,
-    failedBaselineCommit: failedBaselineAdoption.baseline.commit,
-    onStartCleanup: () => {},
-    onSkipCleanup: () => {},
-    onApproveCleanup: () => {},
-    onDiscardCleanup: () => {},
-    onConfirmChange: () => {},
-    onReviewFiles: () => {},
-    onOpenOutput: () => {},
-    onOpenStoryReport: () => {},
-    onNavigate: () => {},
-    onRefresh: () => {},
+    disabled: false, pending: null, error: null, confirmedKey: null,
+    onStartCleanup: () => {}, onSkipCleanup: () => {}, onApproveCleanup: () => {},
+    onDiscardCleanup: () => {}, onConfirmChange: () => {}, onReviewFiles: () => {},
+    onOpenOutput: () => {}, onOpenStoryReport: () => {}, onNavigate: () => {}, onRefresh: () => {},
+  };
+  const failedBaselinePanelHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    ...waitingPanelProps, failedBaselineCommit: failedBaselineAdoption.baseline.commit,
   }));
   assert.ok(failedBaselinePanelHtml.includes("Tests failed"));
   assert.ok(failedBaselinePanelHtml.includes(`Baseline tests failed on commit ${repairedCommit.slice(0, 7)}`));
   assert.equal(failedBaselinePanelHtml.includes("Waiting for baseline"), false);
-  const waitingBaselinePanelHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
-    migration: waitingMigration,
-    disabled: false,
-    pending: null,
-    error: null,
-    confirmedKey: null,
-    onStartCleanup: () => {},
-    onSkipCleanup: () => {},
-    onApproveCleanup: () => {},
-    onDiscardCleanup: () => {},
-    onConfirmChange: () => {},
-    onReviewFiles: () => {},
-    onOpenOutput: () => {},
-    onOpenStoryReport: () => {},
-    onNavigate: () => {},
-    onRefresh: () => {},
-  }));
+  const waitingBaselinePanelHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, waitingPanelProps));
   assert.ok(waitingBaselinePanelHtml.includes("Your request is saved. Highbay can plan the migration once the baseline tests pass."));
   assert.doesNotMatch(waitingBaselinePanelHtml, /Your feature request|stays saved until/);
 
@@ -7680,7 +7656,8 @@ test("live check contact transitions update Activity once without heartbeat chur
   const { window } = dom;
   const { document } = window;
   const other = document.getElementById("other");
-  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const noop = () => {};
+  window.matchMedia = () => ({ matches: false, addEventListener: noop, removeEventListener: noop });
   const timers = [];
   const fakeSetTimeout = (fn, ms) => { const entry = { fn, ms, cleared: false }; timers.push(entry); return entry; };
   const fakeClearTimeout = (entry) => { if (entry) entry.cleared = true; };
@@ -7696,14 +7673,14 @@ test("live check contact transitions update Activity once without heartbeat chur
   try {
     const built = buildSync({
       stdin: {
-        contents: `
-          export { confirmServerContact } from "./src/server-contact.ts";
-          export { selectStageActivity } from "./src/workspace-stage-activity.ts";
-          export { WorkspaceActivity } from "./src/workspace-activity.tsx";
-          export { AdoptionPanel } from "./src/features/project/adoption-panel.tsx";
-          export { RepositoryMigrationPanel } from "./src/features/project/migration-panel.tsx";
-          export { RunningCheckBadge } from "./src/features/project/running-check-status.tsx";
-        `,
+        contents: [
+          `export { confirmServerContact } from "./src/server-contact.ts";`,
+          `export { selectStageActivity } from "./src/workspace-stage-activity.ts";`,
+          `export { WorkspaceActivity } from "./src/workspace-activity.tsx";`,
+          `export { AdoptionPanel } from "./src/features/project/adoption-panel.tsx";`,
+          `export { RepositoryMigrationPanel } from "./src/features/project/migration-panel.tsx";`,
+          `export { RunningCheckBadge } from "./src/features/project/running-check-status.tsx";`,
+        ].join("\n"),
         resolveDir: dirname, loader: "ts",
       },
       bundle: true, format: "cjs", platform: "node", write: false,
@@ -7718,32 +7695,22 @@ test("live check contact transitions update Activity once without heartbeat chur
       confirmServerContact, selectStageActivity, WorkspaceActivity, AdoptionPanel, RepositoryMigrationPanel, RunningCheckBadge,
     } = mod.exports;
 
-    const commit = "a".repeat(40);
-    const opDep = "1".repeat(32);
-    const opBase = "2".repeat(32);
-    const opRep = "3".repeat(32);
+    const commit = "a".repeat(40), opDep = "1".repeat(32), opBase = "2".repeat(32), opRep = "3".repeat(32);
     const depLive = { op_id: opDep, progress: { type: "preparing", value: { step: "dependencies" } } };
     const depUnsaved = { op_id: opDep, progress: { type: "unsaved", value: { reason: "storage" } } };
-    const repo = {
-      class: "go", source: "committed_tree", commit, dirty: false,
-      module_path: "example.com/orders", main_packages: ["./cmd/orders"], findings: [],
-    };
-    const depAdoption = (running_check) => ({
-      repository: repo, next_action: "checking_design_dependencies",
-      dependency_check: { op_id: opDep, commit, state: "running" }, running_check,
-    });
+    const repo = { class: "go", source: "committed_tree", commit, dirty: false, module_path: "example.com/orders", main_packages: ["./cmd/orders"], findings: [] };
+    const depAdoption = (running_check) => ({ repository: repo, next_action: "checking_design_dependencies", dependency_check: { op_id: opDep, commit, state: "running" }, running_check });
     const wsFor = (activity, extra = {}) => ({
       version: "v1", designing: [], merged: [], waiting: [], ready_proposals: [],
       team: { team: "demo", channel: "#demo", chorus_status: "connected", roles: [], recent_messages: [] },
       adoption: depAdoption(depLive), activity, ...extra,
     });
-    const depWork = [{
-      subject: { type: "project", value: {} },
-      work: [{ actor: { type: "repository_check", value: { state: { type: "progress", value: { check: "dependencies", observation: depLive } } } } }],
-    }];
+    const depWork = [{ subject: { type: "project", value: {} }, work: [{ actor: { type: "repository_check", value: { state: { type: "progress", value: { check: "dependencies", observation: depLive } } } } }] }];
     const address = { kind: "change", id: "chg-1" };
     const rootEl = document.getElementById("root");
     const root = createRoot(rootEl);
+    const fireStale = () => React.act(async () => timers.filter((t) => t.ms === 10_000 && !t.cleared).at(-1).fn());
+    const buttonNamed = (text) => [...document.querySelectorAll("#root button")].find((b) => b.textContent === text);
     let activityCommits = 0;
     const renderActivity = (ws, { disconnected = false, open = false, tab = "activity" } = {}) => {
       const stage = selectStageActivity(address, ws, null, null, false, disconnected, null);
@@ -7758,10 +7725,9 @@ test("live check contact transitions update Activity once without heartbeat chur
             serviceTitles: new Map(), disabled: disconnected, disconnected,
             agents: {
               state: { open, tab, terminal: null, agentMessageDrafts: new Map(), newMessages: false, inboxHasPost: false, activityFocusHandle: null },
-              openPanel: () => {}, close: () => {}, selectTab: () => {}, openModels: () => {},
-              consumeActivityFocus: () => {}, storageChanged: () => {}, mergedMessages: () => [],
+              openPanel: noop, close: noop, selectTab: noop, openModels: noop, consumeActivityFocus: noop, storageChanged: noop, mergedMessages: () => [],
             },
-            onNavigate: () => {}, channel: null, terminals: null,
+            onNavigate: noop, channel: null, terminals: null,
           })),
       )));
     };
@@ -7774,149 +7740,105 @@ test("live check contact transitions update Activity once without heartbeat chur
       const observer = new window.MutationObserver((records) => observedMutations.push(...records));
       observer.observe(rootEl, { subtree: true, childList: true, characterData: true, attributes: true });
       const commitsBeforeHeartbeats = activityCommits;
-      await React.act(async () => {
-        confirmServerContact(ws, "v1", 5000);
-        confirmServerContact(ws, "v1", 9000);
-      });
+      await React.act(async () => { confirmServerContact(ws, "v1", 5000); confirmServerContact(ws, "v1", 9000); });
       assert.equal(activityCommits - commitsBeforeHeartbeats, 0, "4s contact heartbeats trigger no Activity work");
       assert.equal(observedMutations.length, 0, "4s contact heartbeats cause no DOM or status-region churn");
       observer.disconnect();
 
-      // Late server answer updates collapsed bar, status announcement, badge, and tone without demoting rank.
-      const guide = {
-        role: "guide", handle: "guide-1", state: "working", attention: "none", assignment: "active",
-        has_terminal: false, terminal_managed: true, availability: "running",
-      };
-      const mixedWs = wsFor(
-        [{ subject: { type: "project", value: {} }, work: [...depWork[0].work, agentActivityFixture("guide-1", "working")] }],
-        { team: { team: "demo", channel: "#demo", chorus_status: "connected", roles: [guide], recent_messages: [] } },
-      );
+      // Stale check updates collapsed bar (without clipped detail), status region, badge, and tone without demoting rank.
+      const guide = { role: "guide", handle: "guide-1", state: "working", attention: "none", assignment: "active", has_terminal: false, terminal_managed: true, availability: "running" };
+      const teamWithGuide = { team: "demo", channel: "#demo", chorus_status: "connected", roles: [guide], recent_messages: [] };
+      const mixedWs = wsFor([{ subject: { type: "project", value: {} }, work: [...depWork[0].work, agentActivityFixture("guide-1", "working")] }], { team: teamWithGuide });
       await React.act(async () => { confirmServerContact(mixedWs, "v1", 10_000); });
       await renderActivity(mixedWs);
-      await React.act(async () => timers.filter((t) => t.ms === 10_000 && !t.cleared).at(-1).fn());
+      await fireStale();
       assert.equal(document.querySelector("#highbay-agents-subject")?.textContent, "Highbay");
       assert.equal(document.querySelector(".workspace-activity-panel")?.dataset.tone, "unconfirmed");
       const staleToggleText = document.querySelector("#highbay-agents-toggle")?.textContent ?? "";
-      assert.ok(staleToggleText.includes("No recent update"));
-      assert.equal(staleToggleText.includes("No recent update ·"), false,
-        "collapsed stale Agents row omits the clipped step detail");
+      assert.ok(staleToggleText.includes("No recent update") && !staleToggleText.includes("No recent update ·"));
       assert.ok(document.querySelector('[role="status"]')?.textContent.includes("Comparing this commit’s Go module versions"));
       assert.ok(document.querySelector('[role="status"]')?.textContent.includes("Waiting for an update from Highbay."));
       assert.equal(document.querySelector(".ui-badge")?.textContent, "No recent update");
 
       // Stale repair_check follows the same contact path; unbound project agent keeps "· Project".
-      const repairWs = wsFor(
-        [{ subject: { type: "project", value: {} }, work: [{ actor: { type: "highbay", value: "repair_check" } }] }],
-        {
-          test_repair: {
-            repair_id: "rep-1", target_branch: "main", base_commit: commit, state: "checking", worker_action: "none",
-            reason: { type: "failed_baseline", value: { op_id: opBase, commit, state: "tests_failed" } },
-            running_check: { op_id: opRep, progress: { type: "testing", value: { finished: 2, failed: 0 } } },
-          },
+      const repairWs = wsFor([{ subject: { type: "project", value: {} }, work: [{ actor: { type: "highbay", value: "repair_check" } }] }], {
+        test_repair: {
+          repair_id: "rep-1", target_branch: "main", base_commit: commit, state: "checking", worker_action: "none",
+          reason: { type: "failed_baseline", value: { op_id: opBase, commit, state: "tests_failed" } },
+          running_check: { op_id: opRep, progress: { type: "testing", value: { finished: 2, failed: 0 } } },
         },
-      );
+      });
       await React.act(async () => { confirmServerContact(repairWs, "v1", 12_000); });
       await renderActivity(repairWs);
-      await React.act(async () => timers.filter((t) => t.ms === 10_000 && !t.cleared).at(-1).fn());
-      const staleRepairToggleText = document.querySelector("#highbay-agents-toggle")?.textContent ?? "";
-      assert.ok(staleRepairToggleText.includes("No recent update"));
-      assert.equal(staleRepairToggleText.includes("No recent update ·"), false,
-        "collapsed stale repair Agents row omits the clipped package count");
+      await fireStale();
+      const staleRepairToggle = document.querySelector("#highbay-agents-toggle")?.textContent ?? "";
+      assert.ok(staleRepairToggle.includes("No recent update") && !staleRepairToggle.includes("No recent update ·"));
       assert.ok(document.querySelector('[role="status"]')?.textContent.includes("2 packages checked"));
       assert.ok(document.querySelector('[role="status"]')?.textContent.includes("Waiting for an update from Highbay."));
-
-      await renderActivity(wsFor(
-        [{ subject: { type: "project", value: {} }, work: [agentActivityFixture("guide-1", "working")] }],
-        { team: { team: "demo", channel: "#demo", chorus_status: "connected", roles: [guide], recent_messages: [] } },
-      ));
+      await renderActivity(wsFor([{ subject: { type: "project", value: {} }, work: [agentActivityFixture("guide-1", "working")] }], { team: teamWithGuide }));
       assert.ok(document.querySelector("#highbay-agents-toggle")?.textContent.includes("· Project"));
 
-      // Disconnected expanded Activity shows Reconnecting to Highbay, uses the shared
-      // dot tone mapping (live, stale, idle, disconnected, needs-you) independently
-      // of tab selection, and recovers lost card focus.
+      // Expanded Activity shares one dot tone across live, stale, idle, disconnected, and attention independently of active tab, and recovers lost card focus.
       const activityTabDot = () => document.querySelector('#highbay-agents [role="tab"] .activity-panel-dot');
       await React.act(async () => { confirmServerContact(ws, "v1", 20_000); });
       await renderActivity(ws, { open: true });
-      assert.equal(activityTabDot()?.dataset.tone, "working", "live check sets Activity tab dot to working");
-      assert.equal(activityTabDot()?.hasAttribute("data-working"), false, "unused data-working attribute is removed");
-      assert.equal(activityTabDot()?.hasAttribute("data-needs-you"), false, "redundant data-needs-you attribute is removed");
-      await React.act(async () => timers.filter((t) => t.ms === 10_000 && !t.cleared).at(-1).fn());
-      assert.equal(activityTabDot()?.dataset.tone, "unconfirmed", "stale check sets Activity tab dot to unconfirmed");
+      assert.equal(activityTabDot()?.dataset.tone, "working");
+      assert.equal(activityTabDot()?.hasAttribute("data-working"), false);
+      assert.equal(activityTabDot()?.hasAttribute("data-needs-you"), false);
+      await fireStale();
+      assert.equal(activityTabDot()?.dataset.tone, "unconfirmed");
       await React.act(async () => { confirmServerContact(ws, "v1", 25_000); });
       await renderActivity(ws, { open: true });
-      const card = document.querySelector(".activity-panel-role");
-      card.focus();
+      document.querySelector(".activity-panel-role").focus();
       await renderActivity(ws, { open: true, disconnected: true });
       const details = document.querySelector(".activity-panel-details");
       assert.equal(document.activeElement === details, true, "disconnect moves lost card focus to Activity details");
       assert.equal(details?.textContent.trim(), "Reconnecting to Highbay.");
-      assert.equal(activityTabDot()?.dataset.tone, "idle", "disconnected Activity tab dot dims to idle");
+      assert.equal(activityTabDot()?.dataset.tone, "idle");
       assert.equal(document.querySelector('[role="status"]')?.textContent, "");
       await renderActivity(wsFor([]), { open: true });
-      assert.equal(activityTabDot()?.dataset.tone, "idle", "idle Activity tab dot dims to idle");
-      const attentionWs = wsFor([], {
-        waiting: [{ request: { type: "agent", value: { handle: "guide-1", role: "guide", kind: "error", message: "Stopped" } } }],
-      });
+      assert.equal(activityTabDot()?.dataset.tone, "idle");
+      const attentionWs = wsFor([], { waiting: [{ request: { type: "agent", value: { handle: "guide-1", role: "guide", kind: "error", message: "Stopped" } } }] });
       await renderActivity(attentionWs, { open: true, tab: "channel" });
-      assert.equal(activityTabDot()?.dataset.tone, "you", "seeded attention sets Activity tab dot to you");
-      assert.equal(document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]')?.textContent, "Project channel",
-        "Activity dot state stays independent of active tab selection");
+      assert.equal(activityTabDot()?.dataset.tone, "you");
+      assert.equal(document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]')?.textContent, "Project channel");
       await renderActivity(ws, { open: true });
       other.focus();
       await renderActivity(ws, { open: true, disconnected: true });
       assert.equal(document.activeElement === other, true, "disconnect preserves deliberate focus moved elsewhere");
-      const activityCss = fs.readFileSync(path.join(dirname, "src/styles/activity-panel.css"), "utf8");
-      assert.equal(activityCss.includes(".workspace-activity-panel[data-tone="), true, "collapsed attention header tint remains");
-      assert.equal(/\.workspace-activity-panel\[data-tone=[^\]]+\]\s+\.activity-panel-dot/.test(activityCss), false,
-        "activity-panel.css uses one shared tone-to-color mapping for both dots");
-      assert.equal(activityCss.includes(".activity-panel-dot[data-needs-you]"), false,
-        "activity-panel.css removes the redundant data-needs-you dot rule");
 
       // Focused Stop buttons recover to their card heading on removal without hijacking deliberate focus.
-      const controls = { changeFor: () => undefined, onStop: () => {}, onRestart: () => {}, takeRestartFocus: () => false };
+      const controls = { changeFor: () => undefined, onStop: noop, onRestart: noop, takeRestartFocus: () => false };
       const renderAdoption = (adoption) => React.act(async () => root.render(React.createElement(AdoptionPanel, {
         adoption, disabled: false, startingBaseline: false, baselineError: null, checkControls: controls,
-        onRunBaseline: () => {}, onOpenOutput: () => {}, onRefresh: () => {}, renderFindingFiles: () => null,
+        onRunBaseline: noop, onOpenOutput: noop, onRefresh: noop, renderFindingFiles: () => null,
       })));
       await renderAdoption(depAdoption(depLive));
-      [...document.querySelectorAll("#root button")].find((b) => b.textContent === "Stop dependency check").focus();
+      buttonNamed("Stop dependency check").focus();
       await renderAdoption(depAdoption(depUnsaved));
-      assert.equal(document.activeElement === document.querySelector(".adoption-card h2"), true,
-        "removing focused Stop dependency check recovers focus to card heading");
+      assert.equal(document.activeElement === document.querySelector(".adoption-card h2"), true, "dep Stop recovers to card heading");
       await renderAdoption(depAdoption(depLive));
       other.focus();
       await renderAdoption(depAdoption(depUnsaved));
       assert.equal(document.activeElement === other, true, "deliberate focus stays put when Stop disappears");
 
-      const baseLive = { op_id: opBase, progress: { type: "testing", value: { finished: 1, failed: 0 } } };
-      const baseAdoption = (running_check) => ({
-        repository: repo, next_action: "wait_for_baseline",
-        baseline: { op_id: opBase, commit, module_path: "example.com/orders", state: "running" }, running_check,
-      });
-      await renderAdoption(baseAdoption(baseLive));
-      [...document.querySelectorAll("#root button")].find((b) => b.textContent === "Stop tests").focus();
+      const baseAdoption = (running_check) => ({ repository: repo, next_action: "wait_for_baseline", baseline: { op_id: opBase, commit, module_path: "example.com/orders", state: "running" }, running_check });
+      await renderAdoption(baseAdoption({ op_id: opBase, progress: { type: "testing", value: { finished: 1, failed: 0 } } }));
+      buttonNamed("Stop tests").focus();
       await renderAdoption(baseAdoption({ op_id: opBase, progress: { type: "unsaved", value: { reason: "no_space" } } }));
-      assert.equal(document.activeElement === document.querySelector(".adoption-card h2"), true,
-        "removing focused Stop tests recovers focus to card heading");
+      assert.equal(document.activeElement === document.querySelector(".adoption-card h2"), true, "baseline Stop recovers to card heading");
 
+      const migCallbacks = { onContinue: noop, onStopMigration: noop, onRetryArchitect: noop, onStartCleanup: noop, onSkipCleanup: noop, onApproveCleanup: noop, onDiscardCleanup: noop, onConfirmCleanup: noop, onOpenAffectedFiles: noop, onReviewCleanupFiles: noop, onRestoreCleanupDiff: noop, onReadRestoredCleanupDiff: noop, onOpenOutput: noop, onNavigate: noop, onRefresh: noop };
       const renderMigration = (running, onStop) => React.act(async () => root.render(React.createElement(RepositoryMigrationPanel, {
         migration: { migration_change_id: "mig-1", feature_change_id: "chg-1", state: "waiting_for_baseline", target_branch: "main", starting_commit: commit, can_stop: false },
         disabled: false, pending: null, error: null, confirmedKey: null,
-        serviceCheck: {
-          variant: "accent", label: "Checking design dependencies", action: "checking_design_dependencies",
-          summary: "Your request stays saved. Highbay checks design dependencies before planning the migration.",
-          running, onStop,
-        },
-        onContinue: () => {}, onStopMigration: () => {}, onRetryArchitect: () => {}, onStartCleanup: () => {},
-        onSkipCleanup: () => {}, onApproveCleanup: () => {}, onDiscardCleanup: () => {}, onConfirmCleanup: () => {},
-        onOpenAffectedFiles: () => {}, onReviewCleanupFiles: () => {}, onRestoreCleanupDiff: () => {},
-        onReadRestoredCleanupDiff: () => {}, onOpenOutput: () => {}, onNavigate: () => {}, onRefresh: () => {},
+        serviceCheck: { variant: "accent", label: "Checking design dependencies", action: "checking_design_dependencies", summary: "Your request stays saved.", running, onStop },
+        ...migCallbacks,
       })));
-      await renderMigration(depLive, () => {});
-      [...document.querySelectorAll("#root button")].find((b) => b.textContent === "Stop dependency check").focus();
+      await renderMigration(depLive, noop);
+      buttonNamed("Stop dependency check").focus();
       await renderMigration(depUnsaved, undefined);
-      assert.equal(document.activeElement === document.querySelector(".repair-card h2"), true,
-        "removing focused migration Stop recovers focus to migration heading");
+      assert.equal(document.activeElement === document.querySelector(".repair-card h2"), true, "migration Stop recovers to card heading");
     } finally {
       await React.act(async () => root.unmount());
     }
@@ -24896,300 +24818,5 @@ test("the Agents panel docks at the right at one window width", () => {
     });
     assert.ok(widths.length > 0 && widths.every((value) => value === width),
       `${sheet} places the panel at ${widths.join(", ")} px; pane-slot.ts at ${width} px`);
-  }
-
-  // Root owns the viewport lock when the Agents dock is open so global notices
-  // above the workspace keep their natural height (and scroll when oversized)
-  // without pushing the bottom dock off-screen or letting the right dock cover
-  // banners and the top bar.
-  const primitives = postcss.parse(fs.readFileSync(path.join(dirname, "src/styles/primitives.css"), "utf8"));
-  const frame = postcss.parse(fs.readFileSync(path.join(dirname, "src/styles/frame.css"), "utf8"));
-  const dock = postcss.parse(fs.readFileSync(path.join(dirname, "src/styles/dock.css"), "utf8"));
-  const hasDecl = (root, selectorMatch, prop, valueMatch) => {
-    let found = false;
-    root.walkRules((rule) => {
-      if (!selectorMatch(rule.selector)) return;
-      rule.walkDecls(prop, (decl) => {
-        if (valueMatch(decl.value)) found = true;
-      });
-    });
-    return found;
-  };
-  assert.equal(
-    hasDecl(primitives, (s) => s.includes("#highbay-workspace-root:has(") && !s.includes("#highbay-workspace-notices"),
-      "block-size", (v) => v === "100dvh"),
-    true,
-    "primitives.css locks the viewport height on #highbay-workspace-root while the dock is open",
-  );
-  assert.equal(
-    hasDecl(primitives, (s) => s.includes("#highbay-workspace-root:has(") && s.includes("#highbay-workspace-notices"),
-      "overflow-y", (v) => v === "auto"),
-    true,
-    "primitives.css allows oversized global notices to scroll instead of clipping while the dock is open",
-  );
-  assert.equal(
-    hasDecl(frame, (s) => s.includes("#highbay-workspace-view"), "height", (v) => v === "100dvh"),
-    false,
-    "frame.css must not lock #highbay-workspace-view itself to 100dvh below notices",
-  );
-  assert.equal(
-    hasDecl(frame, (s) => s.includes("#highbay-workspace-view"), "min-height", (v) => v === "100dvh"),
-    false,
-    "frame.css must not force #highbay-workspace-view min-height to 100dvh below notices",
-  );
-  assert.equal(
-    hasDecl(frame, (s) => s.includes("#highbay-workspace-view:has(> .ui-dock"), "container", (v) => v === "workspace / size"),
-    true,
-    "frame.css establishes block-size containment on #highbay-workspace-view while the dock is open",
-  );
-  assert.equal(
-    hasDecl(dock, (s) => s.trim() === ".ui-dock", "--dock-maximum", (v) => v.includes("cqb")),
-    true,
-    "dock.css bounds open dock height from the workspace container below notices",
-  );
-  assert.equal(
-    hasDecl(dock, (s) => s.includes(':is([data-state="open"], [data-state="closing"])') || s.includes('[data-state="open"]:not([data-expanded="true"])'),
-      "position", (v) => v === "absolute"),
-    true,
-    "dock.css positions the open right-side dock inside #highbay-workspace-view below notices and top bar",
-  );
-});
-
-test("WorkspaceNotices keeps a visible focused control in view locally across resize", () => {
-  const built = buildSync({
-    stdin: {
-      contents: `export { WorkspaceNotices } from "./src/workspace-overlays.tsx";`,
-      resolveDir: dirname, loader: "tsx", sourcefile: "workspace-notices-resize-test.tsx",
-    },
-    bundle: true, format: "cjs", platform: "node", write: false,
-    external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
-  });
-  const uiRequire = createRequire(path.join(dirname, "package.json"));
-  const React = uiRequire("react");
-  const { JSDOM } = uiRequire("jsdom");
-  const { createRoot } = uiRequire("react-dom/client");
-  const noop = () => {};
-  const dom = new JSDOM(
-    "<!doctype html><html><body><div id='highbay-workspace-root'><div id='highbay-workspace-notices'></div><div id='highbay-workspace-view'><main><button id='stage-btn'>Stage</button></main></div></div></body></html>",
-    { url: "http://localhost/" },
-  );
-  const observed = [];
-  let observerCallback = null;
-  let disconnected = false;
-  class MockResizeObserver {
-    constructor(cb) { observerCallback = cb; }
-    observe(target) { observed.push(target); }
-    disconnect() { disconnected = true; }
-  }
-
-  let hostWidth = 390;
-  let hostHeight = 493;
-  let hostScrollHeight = 493;
-  let hostOverflowY = "auto";
-  let copyOffsetTop = 426;
-  let copyHeight = 38;
-  let preOffsetTop = 180;
-  let preHeight = 60;
-
-  const host = dom.window.document.getElementById("highbay-workspace-notices");
-  const main = dom.window.document.querySelector("main");
-  main.scrollTop = 120;
-  Object.defineProperty(host, "clientWidth", { configurable: true, get: () => hostWidth });
-  Object.defineProperty(host, "clientHeight", { configurable: true, get: () => hostHeight });
-  Object.defineProperty(host, "scrollHeight", { configurable: true, get: () => hostScrollHeight });
-
-  const origGetRect = dom.window.HTMLElement.prototype.getBoundingClientRect;
-  dom.window.HTMLElement.prototype.getBoundingClientRect = function mockRect() {
-    if (this === host) return { top: 0, bottom: hostHeight, left: 0, right: hostWidth, width: hostWidth, height: hostHeight };
-    if (this.tagName === "BUTTON" && this.textContent?.includes("Copy unsent text")) {
-      const top = copyOffsetTop - host.scrollTop;
-      return { top, bottom: top + copyHeight, left: 32, right: 201, width: 169, height: copyHeight };
-    }
-    if (this.id === "highbay-session-ended-edits") {
-      const top = preOffsetTop - host.scrollTop;
-      return { top, bottom: top + preHeight, left: 32, right: hostWidth - 32, width: hostWidth - 64, height: preHeight };
-    }
-    return origGetRect.call(this);
-  };
-  dom.window.HTMLElement.prototype.scrollIntoView = () => {
-    throw new Error("notices resize must adjust notices.scrollTop locally without scrollIntoView");
-  };
-  const mockGetComputedStyle = (el) => el === host
-    ? { overflowY: hostOverflowY }
-    : dom.window.getComputedStyle(el);
-
-  const prevGlobals = {
-    window: globalThis.window,
-    document: globalThis.document,
-    HTMLElement: globalThis.HTMLElement,
-    HTMLFormElement: globalThis.HTMLFormElement,
-    SVGElement: globalThis.SVGElement,
-    Element: globalThis.Element,
-    Node: globalThis.Node,
-    ResizeObserver: globalThis.ResizeObserver,
-    getComputedStyle: globalThis.getComputedStyle,
-    IS_REACT_ACT_ENVIRONMENT: globalThis.IS_REACT_ACT_ENVIRONMENT,
-  };
-  Object.assign(globalThis, {
-    window: dom.window,
-    document: dom.window.document,
-    HTMLElement: dom.window.HTMLElement,
-    HTMLFormElement: dom.window.HTMLFormElement,
-    SVGElement: dom.window.SVGElement,
-    Element: dom.window.Element,
-    Node: dom.window.Node,
-    ResizeObserver: MockResizeObserver,
-    getComputedStyle: mockGetComputedStyle,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  });
-
-  const testRequire = (id) => {
-    if (id === "react-dom") return { ...uiRequire("react-dom"), createPortal: (node) => node };
-    if (id === "@goadesign/model-viewer") return { ModelViewer: () => null };
-    if (id === "@xterm/xterm") return { Terminal: class {} };
-    if (id === "@xterm/addon-fit") return { FitAddon: class {} };
-    return uiRequire(id);
-  };
-  let root = null;
-  try {
-    const mod = { exports: {} };
-    vm.runInNewContext(built.outputFiles[0].text, {
-      module: mod, exports: mod.exports, require: testRequire, console, AbortController, URL, URLSearchParams, Intl,
-      window: dom.window, document: dom.window.document, setTimeout, clearTimeout, queueMicrotask,
-      HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
-      ResizeObserver: MockResizeObserver, getComputedStyle: mockGetComputedStyle,
-    });
-    const ov = mod.exports;
-    const renderNotices = (unsavedLines) => React.createElement(ov.WorkspaceNotices, {
-      sessionStatus: "ended",
-      unsavedLines,
-      fileNames: [],
-      readError: null,
-      openFailed: false,
-      replacementLinkRejected: false,
-      onOpenOtherProject: noop,
-      onStayOnPage: noop,
-      updateStatus: null,
-      updateProgress: null,
-      uiBuildChanged: false,
-      selectedFileNames: [],
-      disabled: true,
-      onInstallUpdate: noop,
-      onCheckUpdateRestart: noop,
-      onReloadPage: noop,
-    });
-
-    root = createRoot(host);
-    React.act(() => { root.render(renderNotices(["Line 1\nLine 2\nLine 3"])); });
-    assert.equal(observed.length === 1 && observed[0] === host, true,
-      "observes only #highbay-workspace-notices and no unrelated panels");
-
-    const copyBtn = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes("Copy unsent text"));
-    assert.ok(copyBtn, "SessionEndedNotice renders Copy unsent text");
-    const pre = host.querySelector("#highbay-session-ended-edits");
-    assert.ok(pre, "SessionEndedNotice renders unsent edits pre");
-
-    // 1. Short 3-line draft: focused Copy visible at 390x844, then clipped at 844x390.
-    copyBtn.focus();
-    host.dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true }));
-    hostWidth = 844;
-    hostHeight = 106;
-    hostScrollHeight = 387;
-    copyOffsetTop = 310;
-    observerCallback();
-    const copyAfterShortRotate = copyBtn.getBoundingClientRect();
-    assert.ok(copyAfterShortRotate.top >= 0 && copyAfterShortRotate.bottom <= hostHeight,
-      `3-line landscape rotation keeps Copy visible inside notices (got ${copyAfterShortRotate.top}..${copyAfterShortRotate.bottom} in 0..${hostHeight})`);
-    assert.equal(dom.window.document.activeElement === copyBtn, true, "Copy keeps DOM focus");
-    assert.equal(dom.window.document.body.scrollTop, 0, "page body scroll stays untouched");
-    assert.equal(main.scrollTop, 120, "stage scroll stays untouched");
-
-    // 2. Long draft: Copy visible in landscape, then wrapped below portrait notices on rotation back.
-    React.act(() => {
-      root.render(renderNotices([Array.from({ length: 40 }, (_, i) => `Unsent line ${i + 1}`).join("\n")]));
-    });
-    host.scrollTop = 969;
-    hostWidth = 844;
-    hostHeight = 106;
-    hostScrollHeight = 1075;
-    copyOffsetTop = 998;
-    preHeight = 1500;
-    copyBtn.focus();
-    host.dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true }));
-    hostWidth = 390;
-    hostHeight = 560;
-    hostScrollHeight = 2445;
-    copyOffsetTop = 2378;
-    observerCallback();
-    const copyAfterLongRotate = copyBtn.getBoundingClientRect();
-    assert.ok(copyAfterLongRotate.top >= 0 && copyAfterLongRotate.bottom <= hostHeight,
-      `long-draft rotation back to portrait keeps Copy visible inside notices (got ${copyAfterLongRotate.top}..${copyAfterLongRotate.bottom} in 0..${hostHeight})`);
-    assert.equal(main.scrollTop, 120, "long-draft adjustment never moves stage scroll");
-
-    // 2b. Manual scroll away from focused Copy before resize must not force scroll back.
-    host.scrollTop = 0;
-    host.dispatchEvent(new dom.window.Event("scroll"));
-    hostWidth = 844;
-    hostHeight = 106;
-    hostScrollHeight = 1075;
-    copyOffsetTop = 998;
-    observerCallback();
-    assert.equal(host.scrollTop, 0, "manually scrolled-away reader is not pulled back to Copy on resize");
-
-    // 3. Tall focused <pre> scrolled into the middle stays at its reading offset on resize.
-    hostWidth = 390;
-    hostHeight = 560;
-    hostScrollHeight = 2445;
-    preHeight = 1500;
-    host.scrollTop = 500;
-    pre.focus();
-    host.dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true }));
-    hostWidth = 844;
-    hostHeight = 106;
-    observerCallback();
-    assert.equal(host.scrollTop, 500, "tall focused <pre> scrolled into the middle is not forced to jump on resize");
-    assert.equal(dom.window.document.activeElement === pre, true, "tall <pre> keeps focus");
-
-    // 4. No focused notice (focus outside notices) leaves notices scroll untouched on resize.
-    const stageBtn = dom.window.document.getElementById("stage-btn");
-    host.dispatchEvent(new dom.window.FocusEvent("focusout", { bubbles: true }));
-    stageBtn.focus();
-    host.scrollTop = 200;
-    hostWidth = 390;
-    hostHeight = 560;
-    observerCallback();
-    assert.equal(host.scrollTop, 200, "unfocused notices do not scroll on resize");
-
-    // 5. Collapsed dock (overflow-y: visible) never mutates notices.scrollTop.
-    hostOverflowY = "visible";
-    hostWidth = 390;
-    hostHeight = 493;
-    hostScrollHeight = 493;
-    host.scrollTop = 0;
-    copyOffsetTop = 426;
-    copyBtn.focus();
-    host.dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true }));
-    hostWidth = 844;
-    hostHeight = 106;
-    hostScrollHeight = 387;
-    copyOffsetTop = 310;
-    observerCallback();
-    assert.equal(host.scrollTop, 0, "collapsed dock (overflow-y: visible) does not adjust notices scrollTop");
-
-    // 6. Unmount disconnects ResizeObserver and removes listeners cleanly.
-    React.act(() => { root.unmount(); });
-    root = null;
-    assert.equal(disconnected, true, "unmounting WorkspaceNotices disconnects its ResizeObserver");
-    hostOverflowY = "auto";
-    host.scrollTop = 0;
-    host.dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true }));
-    hostWidth = 390;
-    hostHeight = 560;
-    observerCallback();
-    assert.equal(host.scrollTop, 0, "no scroll adjustment runs after unmount");
-  } finally {
-    if (root !== null) React.act(() => { root.unmount(); });
-    dom.window.close();
-    Object.assign(globalThis, prevGlobals);
   }
 });

@@ -1123,6 +1123,69 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     !document.getElementById('highbay-pending-link') && localStorage.getItem('highbay.session') === null`);
   if (copyFocused.timed_out) throw new Error("Staying on the ended session did not focus Copy unsent text");
   await captureBriefScreens(views, input.capture_directory, "ended-session-stay");
+  // With the Agents dock open on this short ended-session draft, rotating from
+  // portrait to landscape keeps the open dock in view and keeps focused Copy
+  // visible locally inside notices without moving body or stage scroll;
+  // scrolling back to the banner preserves that manual reading position across
+  // a later resize.
+  await setViewport(views, 390, 844, true);
+  await evaluate(views, `document.getElementById("highbay-agents-toggle").click(), true`);
+  if ((await until(views, `document.getElementById("highbay-agents")?.dataset.state === "open"`)).timed_out) {
+    throw new Error("Agents dock did not open over the ended session");
+  }
+  const noticeLayout = () => evaluate(views, `(() => {
+    const notices = document.getElementById("highbay-workspace-notices");
+    const nr = notices.getBoundingClientRect();
+    const copy = Array.from(notices.querySelectorAll("button")).find((b) => b.textContent.trim() === "Copy unsent text");
+    const br = copy.getBoundingClientRect();
+    const dock = document.getElementById("highbay-agents").getBoundingClientRect();
+    const main = document.querySelector("#highbay-workspace-view > main");
+    return {
+      active: document.activeElement === copy,
+      copyVisible: br.top >= nr.top - 1 && br.bottom <= nr.bottom + 1 && br.top >= -1 && br.bottom <= innerHeight + 1,
+      dockInViewport: dock.top >= -1 && dock.bottom <= innerHeight + 1,
+      noticesScroll: Math.round(notices.scrollTop),
+      bodyScroll: Math.round(document.body.scrollTop),
+      mainScroll: main ? Math.round(main.scrollTop) : 0,
+    };
+  })()`);
+  await evaluate(views, `(() => {
+    const main = document.querySelector("#highbay-workspace-view > main");
+    if (main) main.scrollTop = 40;
+    Array.from(document.querySelectorAll("#highbay-workspace-notices button"))
+      .find((b) => b.textContent.trim() === "Copy unsent text")?.focus();
+    return true;
+  })()`);
+  const beforeRotate = await noticeLayout();
+  if (!beforeRotate.active || !beforeRotate.copyVisible || !beforeRotate.dockInViewport) {
+    throw new Error("Portrait ended-session dock layout failed: " + JSON.stringify(beforeRotate));
+  }
+  await setViewport(views, 844, 390, true);
+  const rotatedNotice = await until(views, `(() => {
+    const notices = document.getElementById("highbay-workspace-notices");
+    const nr = notices.getBoundingClientRect();
+    const copy = Array.from(notices.querySelectorAll("button")).find((b) => b.textContent.trim() === "Copy unsent text");
+    const br = copy.getBoundingClientRect();
+    const dock = document.getElementById("highbay-agents").getBoundingClientRect();
+    return document.activeElement === copy &&
+      br.top >= nr.top - 1 && br.bottom <= nr.bottom + 1 &&
+      dock.top >= -1 && dock.bottom <= innerHeight + 1;
+  })()`);
+  const afterRotate = await noticeLayout();
+  if (rotatedNotice.timed_out || afterRotate.bodyScroll !== 0 || afterRotate.mainScroll !== beforeRotate.mainScroll) {
+    throw new Error("Landscape rotation lost Copy visibility, clipped dock, or shifted stage scroll: " +
+      JSON.stringify({ beforeRotate, afterRotate }));
+  }
+  await evaluate(views, `document.getElementById("highbay-workspace-notices").scrollTop = 0, true`);
+  await sleep(100);
+  await setViewport(views, 800, 360, true);
+  const afterManualResize = await noticeLayout();
+  if (afterManualResize.noticesScroll !== 0) {
+    throw new Error("Resize overrode manual reading scroll in notices: " + JSON.stringify(afterManualResize));
+  }
+  await evaluate(views, `document.getElementById("highbay-dock-close")?.click(), true`);
+  await until(views, `document.getElementById("highbay-agents")?.dataset.state !== "open"`);
+  await setDesktop();
   await evaluate(views, `location.hash = ${JSON.stringify("link=" + openLink)}, true`);
   if ((await until(views, "document.getElementById('highbay-open-pending-link') !== null")).timed_out) throw new Error("The new tab action did not appear");
   const existingTargets = new Set((await dt.send("Target.getTargets", {})).targetInfos.map(({ targetId }) => targetId));
