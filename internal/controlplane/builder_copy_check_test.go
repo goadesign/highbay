@@ -557,6 +557,9 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 				working := readCheckBuilderFixture(t, cp)
 				var manifest []byte
 				var base string
+				// gate holds the helper in its Go settings read, for the
+				// cases where the server stops there.
+				var gate *helperGate
 				switch tc.state {
 				case "time limit":
 					cp.checkTimeout = 500 * time.Millisecond
@@ -574,7 +577,7 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 						killCheckHelperDuringGo(t, cp, daemon, "list")
 					}
 				case "server stopped reading Go", "Go unavailable, then the server stopped":
-					gate := newHelperGate(t, checkHelperGoSettingsGateEnv)
+					gate = newHelperGate(t, checkHelperGoSettingsGateEnv)
 					go func() {
 						select {
 						case <-gate.held:
@@ -604,6 +607,11 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 				}
 				_, err := call(ctx, nil)
 				cancel()
+				if gate != nil {
+					// The call ended only after the server stopped: the
+					// helper waited at the gate until then.
+					assert.ErrorIs(t, cp.serverCtx.Err(), context.Canceled, name)
+				}
 				require.Error(t, err, name)
 				if tc.state == "Go unavailable" || tc.state == "Go unavailable, then the server stopped" {
 					var service *goa.ServiceError
