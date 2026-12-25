@@ -60,9 +60,6 @@ export interface RepositoryMigrationPanelProps {
   // opens its affected files; no other card on its page shows them then.
   boundaryReview?: BoundaryReview;
   inFeatureBrief?: boolean;
-  // namedByStage: the page heading already names the migration's step, so
-  // the card goes by its plain name.
-  namedByStage?: boolean;
   placement?: "above" | "below";
   attentionTerminal?: RepairAttentionTerminal;
   // migrationActionPending is the migration action waiting for its reply:
@@ -110,7 +107,6 @@ export function RepositoryMigrationPanel({
   startingCommitShown = false,
   boundaryReview,
   inFeatureBrief = false,
-  namedByStage = false,
   placement = "above",
   attentionTerminal,
   migrationActionPending,
@@ -214,7 +210,7 @@ export function RepositoryMigrationPanel({
           <h2 id={headingID} ref={headingRef} tabIndex={-1}>
             {activeCleanup !== undefined && migration.state === "cleanup"
               ? "Legacy cleanup"
-              : featureChangeID === undefined || namedByStage ? "Repository migration" : "Migrate to Golden Path first"}
+              : "Repository migration"}
           </h2>
           <div className="adoption-meta">
             <span>Branch <code>{migration.target_branch}</code></span>

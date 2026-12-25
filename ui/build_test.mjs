@@ -2084,7 +2084,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     const retryHtml = renderToStaticMarkup(React.createElement(BriefView, {
       ...baseBriefProps,
       adoption,
-      adoptionPanel: () => React.createElement("section", { "data-repository-card": "" }),
+      adoptionPanel: React.createElement("section", { "data-repository-card": "" }),
       brief: {
         change_id: "chg-retry",
         brief: "Add refund webhooks.",
@@ -2177,7 +2177,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     ...baseBriefProps,
     adoption: failedCommit,
     brief: { ...sentBrief, architect_read_at: "2026-12-08T12:01:00Z" },
-    adoptionPanel: () => React.createElement(AdoptionPanel, {
+    adoptionPanel: React.createElement(AdoptionPanel, {
       adoption: failedCommit,
       inFeatureBrief: true,
       requestSaved: true,
@@ -4596,7 +4596,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     error: null,
     confirmedKey: cleanupConfirmationKey(readyCleanup),
     inFeatureBrief: true,
-    namedByStage: true,
     onStartCleanup: () => {},
     onSkipCleanup: () => {},
     onApproveCleanup: () => {},
@@ -5010,11 +5009,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.deepEqual(planMarkup.match(/>Request migration plan</g), [">Request migration plan<"],
     "the migration card owns the feature's continue");
   assert.doesNotMatch(planMarkup, /Ask for a design|Checks passed\. The Architect can now/);
-  // The page heading names the migration's step, so the card goes by its
-  // plain name and keeps its focus target, and the request names itself.
+  // The card goes by its plain name and keeps its focus target, and the
+  // request names itself.
   assert.match(planMarkup, /<h1 tabindex="-1" data-check-destination="">Ready to plan the Golden Path migration<\/h1>/);
   assert.match(planMarkup, /<h2 id="[^"]+" tabindex="-1">Repository migration<\/h2>/);
-  assert.doesNotMatch(planMarkup, /Migrate to Golden Path first/);
   assert.match(planMarkup, /<h2 id="highbay-saved-request"[^>]*>Your request<\/h2><p>Add refund alerts\./);
   // The card opens the passing check's boundary review of the migration's
   // starting commit; a review of another commit is not this migration's.
@@ -5691,14 +5689,18 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         status, place);
     }
   }
-  // A request held by a migration that waits for its baseline: the stopped
-  // check names the page and its card keeps its one action, while the
-  // migration card names no check. Discover says the request is saved.
+  // A request held by a migration that waits for its baseline: the held
+  // step names the page and its card keeps its one action, while the
+  // migration card names no check. Discover says the request is saved. The
+  // repository's card comes first on the request page, since the waiting
+  // migration offers no control there; Discover keeps the migration first.
   for (const [name, adoption, heading, action] of [
     ["stopped tests", stopAdoption("restart_check", testsCheck({ state: "interrupted", failure_reason: "stopped" })),
       "Baseline tests stopped", "Restart tests"],
     ["a stopped dependency check", stopAdoption("restart_check", dependencyCheck("stopped")),
       "Dependency check stopped", "Restart dependency check"],
+    ["a cleanup to retry", stopAdoption("retry_check_cleanup", testsCheck({ state: "cleanup_pending", verdict: "passed" })),
+      "Waiting for cleanup", "Retry cleanup"],
   ]) {
     const page = renderToStaticMarkup(WorkspaceBriefStage({
       ...checkedCommit, brief: heldBrief, workspaceAdoption: adoption, migration: queuedMigration,
@@ -5709,9 +5711,14 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     assert.equal(page.split("Highbay can plan the migration after the repository checks pass.").length - 1, 1, name);
     assert.equal(page.split("Your request is saved").length - 1, 1, `${name}: the page says once that the request is saved`);
     assert.doesNotMatch(page, /before migrating|Waiting for baseline|once the baseline tests pass/, name);
+    const migrationCard = (html) => html.search(/<h2 id="[^"]+" tabindex="-1">Repository migration<\/h2>/);
+    assert.notEqual(migrationCard(page), -1, `${name}: the migration card goes by its plain name`);
+    assert.ok(page.indexOf(`>${action}<`) < migrationCard(page), `${name}: the action comes before the waiting migration`);
     const home = renderToStaticMarkup(WorkspaceAdoptionCards({ ...homeHeldProps, workspaceAdoption: adoption }));
     assert.ok(home.includes("Your request is saved. Highbay can plan the migration after the repository checks pass."), `${name}: Discover`);
     assert.ok(home.includes(`>${action}<`), `${name}: Discover offers ${action}`);
+    assert.notEqual(migrationCard(home), -1, `${name}: Discover names the migration`);
+    assert.ok(migrationCard(home) < home.indexOf(`>${action}<`), `${name}: Discover keeps the migration first`);
   }
   for (const adoption of [
     stopAdoption("restart_check", dependencyCheck("stopped")),
@@ -5719,6 +5726,108 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   ]) {
     assert.equal(adoptionLeadsProjectHome(adoption, undefined, false), true, adoption.next_action);
     assert.equal(canStartRepositoryBrief(adoption), true, "a new request is saved and waits");
+  }
+  // On the request page the repository card stays one node through a check
+  // cycle while the waiting migration follows it: Restart hands the focus to
+  // the check's notice, Stop hands it back to Restart, and the migration card
+  // only hides and returns below. When the migration becomes ready to plan,
+  // its card moves above without moving the repository card, so the output's
+  // opener keeps the focus and the output pane can return to it.
+  {
+    const { createRoot } = uiRequire("react-dom/client");
+    const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views", pretendToBeVisual: true });
+    const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
+      queueMicrotask, AbortController };
+    const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+    Object.assign(globalThis, runtime);
+    const root = createRoot(window.document.getElementById("root"));
+    try {
+      const { WorkspaceBriefStage: Stage } = bundleChannelModule("src/workspace-adoption-cards.tsx", new Map(), runtime);
+      const { createAdoptionController: createController } =
+        bundleChannelModule("src/workspace-adoption-controller.ts", new Map(), runtime);
+      const doc = window.document;
+      const requests = [];
+      let shown;
+      let migration = queuedMigration;
+      let controller;
+      const page = () => React.createElement(Stage, {
+        ...checkedCommit, brief: heldBrief, workspaceAdoption: shown, migration, adoption: controller,
+      });
+      // The output read gets one saved page, as CheckOutputPage carries it.
+      const savedPage = { text: "ok  example.com/orders\n", captured_bytes: 23, dropped_bytes: 0 };
+      controller = createController({
+        closeReference: () => {},
+        getCheckedReviews: () => ({ repair: undefined, cleanup: undefined }),
+        request: async (name) => {
+          requests.push(name);
+          return { ok: true, result: name === "read_check_output" ? savedPage : {} };
+        },
+        refresh: async () => true,
+        render: () => root.render(page()),
+        canAct: () => true,
+        announceStatus: () => {},
+        getAdoption: () => shown,
+        getTesterCheckRecovery: () => undefined,
+      });
+      const show = (adoption, next = migration) => React.act(async () => {
+        shown = adoption;
+        migration = next;
+        root.render(page());
+      });
+      const button = (text) => Array.from(doc.querySelectorAll("button")).find((b) => b.textContent.trim() === text);
+      const migrationCard = () => Array.from(doc.querySelectorAll("h2"))
+        .find((h) => h.textContent.trim() === "Repository migration")?.closest("section") ?? null;
+      const follows = (first, second) => Boolean(first.compareDocumentPosition(second) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+      const press = (text) => React.act(async () => {
+        const target = button(text);
+        target.focus();
+        target.click();
+        await nextTurn();
+      });
+
+      await show(stopAdoption("restart_check", dependencyCheck("stopped")));
+      const card = button("Restart dependency check").closest("section");
+      assert.equal(follows(card, migrationCard()), true, "the stopped check's card comes before the waiting migration");
+      assert.equal(migrationCard().querySelector("a[href], button, [tabindex]:not([tabindex='-1'])"), null,
+        "the waiting migration adds no Tab stop before or after the action");
+      await press("Restart dependency check");
+      assert.deepEqual(requests, ["retry_repository_check"]);
+      const notice = doc.activeElement;
+      assert.equal(notice !== doc.body && card.contains(notice), true, "Restart hands the focus to its check's notice");
+      await show(stopAdoption("checking_design_dependencies", dependencyCheck("running")));
+      assert.equal(button("Stop dependency check")?.closest("section") === card, true, "the running check keeps the card node");
+      assert.equal(migrationCard(), null, "the migration presents the running check, so its card hides");
+      assert.equal(doc.activeElement === notice, true, "the notice keeps the focus while the check runs");
+      await press("Stop dependency check");
+      await show(stopAdoption("restart_check", dependencyCheck("stopped")));
+      assert.equal(button("Restart dependency check")?.closest("section") === card, true, "the stopped check keeps the card node");
+      assert.equal(doc.activeElement === button("Restart dependency check"), true, "Stop hands the focus back to Restart");
+      assert.equal(follows(card, migrationCard()), true, "the waiting migration returns below");
+
+      const passed = {
+        ...checkedCommit.workspaceAdoption, next_action: "send_request", running_check: undefined, dependency_check: undefined,
+        baseline: { op_id: stopOp, commit: migrationCommit, module_path: checkedCommit.workspaceAdoption.repository.module_path,
+          state: "passed" },
+      };
+      await show(passed);
+      const passedCard = button("View check output").closest("section");
+      assert.equal(follows(passedCard, migrationCard()), true, "a migration waiting for its baseline follows the passed checks");
+      await press("View check output");
+      assert.deepEqual(requests.slice(-1), ["read_check_output"]);
+      const opener = button("View check output");
+      assert.equal(controller.state.evidence?.opener === opener && doc.activeElement === opener, true,
+        "the output remembers its opener");
+      await show(passed, { ...queuedMigration, state: "ready_to_plan", can_stop: false });
+      assert.equal(follows(migrationCard(), passedCard), true, "a migration ready to plan leads with its own action");
+      assert.equal(button("View check output") === opener && opener.isConnected && doc.activeElement === opener, true,
+        "the repository card stays in place, so its opener keeps the focus and the output can return to it");
+    } finally {
+      await React.act(() => root.unmount());
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete globalThis[key];
+        else globalThis[key] = value;
+      }
+    }
   }
   // A request saved on another commit keeps both commits apart: the card
   // names the checkout's commit and the request its own.
@@ -6118,7 +6227,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   });
   const heldHtml = renderToStaticMarkup(heldElement);
   assert.match(heldHtml, /Give every Go file a service before migrating/);
-  assert.doesNotMatch(heldHtml, /Migrate to Golden Path first/);
+  assert.doesNotMatch(heldHtml, /Repository migration/, "the review explains the hold, so the migration's card stays hidden");
   assert.match(heldHtml, /Give every Go file a service before migrating[\s\S]*Design is waiting because this commit breaks Highbay’s service boundary rules\.[\s\S]*<aside[\s\S]*Your request is saved\./);
   assert.doesNotMatch(heldHtml, /Fix imports first|Restart migration|Start migration/);
   assert.match(heldHtml, /Keep and start design/);
@@ -6154,7 +6263,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   }));
   assert.match(releasedHtml, /No migration needed — ready to start your request/);
   assert.match(releasedHtml, /with no service boundary exceptions left/);
-  assert.doesNotMatch(releasedHtml, /Migration and cleanup settled|Migration and legacy cleanup settled|Migrate to Golden Path first/);
+  assert.doesNotMatch(releasedHtml, /Migration and cleanup settled|Migration and legacy cleanup settled|Repository migration/);
   assert.match(releasedHtml, />Start designing</);
 
   const completedMigration = {
@@ -6175,7 +6284,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(completedHtml, /href="\/views\?change=chg-migrate"[^>]*>Open migration/);
   assert.match(completedHtml, /Branch <code>main<\/code>[\s\S]*Ready at <code>ddddddd<\/code>/);
   assert.match(completedHtml, /Commit <code>aaaaaaa<\/code>/);
-  assert.doesNotMatch(completedHtml, /Your request is saved|Migrate to Golden Path first|Start designing your saved/);
+  assert.doesNotMatch(completedHtml, /Your request is saved|Start designing your saved/);
 
   // Baseline-failed migration copy aligns across Designing row and migration card.
   const waitingMigration = {
@@ -6860,10 +6969,8 @@ test("a migration ready to plan offers Request migration plan once on Discover a
   assert.equal(plans(featurePage), 1, "the migration card owns the feature's continue");
   assert.doesNotMatch(featurePage, />Ready to plan<|Stop migration|Stopping returns/, "the page heading names the state");
   assert.match(featurePage, /before any code changes\. Your feature stays queued\./);
-  assert.match(featurePage, /<h2 id="[^"]+" tabindex="-1">Migrate to Golden Path first<\/h2>/);
-  const namedPage = renderToStaticMarkup(React.createElement(Panel, props(feature, true, { namedByStage: true })));
-  assert.match(namedPage, /<h2 id="[^"]+" tabindex="-1">Repository migration<\/h2>/, "the page heading names the step");
-  assert.doesNotMatch(namedPage, /Migrate to Golden Path first/);
+  assert.match(featurePage, /<h2 id="[^"]+" tabindex="-1">Repository migration<\/h2>/,
+    "a feature's migration card names the migration; the request's card names the chosen strategy");
   for (const state of ["waiting_for_architect", "retry_architect"]) {
     const html = renderToStaticMarkup(React.createElement(Panel, props({ ...standalone, state })));
     assert.equal(plans(html), 0, state);
