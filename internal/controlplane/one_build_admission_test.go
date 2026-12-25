@@ -38,8 +38,10 @@ func TestOneBuildRefusesLegacyMetadataBeforeEffects(t *testing.T) {
 
 // TestBuildAndTeamStartSurfaceBoundedPolicyRefusal gives every operation that
 // can start an agent the team owner's refusal naming the coding client's
-// setting that blocks it. Add saves a ready target. Starting its workers
-// reports the specific setting to change before retrying.
+// setting that blocks it. Add saves a ready target although the owner refuses
+// its automatic worker start. Each refusal then reports the specific setting
+// to change before retrying and leaves the saved build unchanged, so all of
+// them are checked against that one target.
 func TestBuildAndTeamStartSurfaceBoundedPolicyRefusal(t *testing.T) {
 	t.Parallel()
 	refusals := []struct {
@@ -78,24 +80,35 @@ func TestBuildAndTeamStartSurfaceBoundedPolicyRefusal(t *testing.T) {
 		},
 	}
 
+	repo, team, cp := newStudioBuildHarness(t)
+	// refuse makes the team owner refuse every agent start, message and
+	// restart with refusal. The fixture reads these hooks under its own lock,
+	// so they are replaced under that lock.
+	refuse := func(refusal *TeamPolicyRefusal) {
+		fixture := team.teamServiceFixture
+		fixture.mu.Lock()
+		defer fixture.mu.Unlock()
+		fixture.start = func(context.Context) (*genhighbay.ProjectTeam, error) { return nil, refusal }
+		fixture.send = func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error) {
+			return nil, fmt.Errorf("start the guide: %w", refusal)
+		}
+		fixture.restartErr = fmt.Errorf("restart the role: %w", refusal)
+	}
+	refuse(refusals[0].refusal)
+	card := confirmTwoServiceBuild(t, cp, repo, "x")
+	user := asCaller(studioOwner, CallerUser)
+	started, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
+		ChangeID:        "x",
+		RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err)
+	require.Equal(t, genhighbay.BuildSetupStateKindReady, started.Progress.Setup.Progress.Kind())
+	saved := mustOpenBuildFile(t, cp)
+
 	for _, tc := range refusals {
 		t.Run(tc.name, func(t *testing.T) {
-			repo, team, cp := newStudioBuildHarness(t)
-			team.start = func(context.Context) (*genhighbay.ProjectTeam, error) { return nil, tc.refusal }
-			team.send = func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error) {
-				return nil, fmt.Errorf("start the guide: %w", tc.refusal)
-			}
-			team.restartErr = fmt.Errorf("restart the role: %w", tc.refusal)
-			card := confirmTwoServiceBuild(t, cp, repo, "x")
-			user := asCaller(studioOwner, CallerUser)
-
-			started, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
-				ChangeID:        "x",
-				RequestRevision: card.RequestRevision,
-			})
-			require.NoError(t, err)
-			assert.Equal(t, genhighbay.BuildSetupStateKindReady, started.Progress.Setup.Progress.Kind())
-			_, err = cp.StartBuildWorkers(user, &genhighbay.StartBuildWorkersPayload{TargetID: started.Progress.Target.ID})
+			refuse(tc.refusal)
+			_, err := cp.StartBuildWorkers(user, &genhighbay.StartBuildWorkersPayload{TargetID: started.Progress.Target.ID})
 			assertRefused(t, err, "unprocessable")
 			assert.ErrorContains(t, err, tc.wantSubstr)
 			assert.ErrorContains(t, err, "then choose Start the agents again.")
@@ -117,6 +130,7 @@ func TestBuildAndTeamStartSurfaceBoundedPolicyRefusal(t *testing.T) {
 			assertRefused(t, restartErr, "unprocessable")
 			assert.ErrorContains(t, restartErr, tc.wantSubstr)
 			assert.ErrorContains(t, restartErr, "then choose Restart again.")
+			assert.Equal(t, saved, mustOpenBuildFile(t, cp), "a refused start leaves the saved build unchanged")
 		})
 	}
 }
