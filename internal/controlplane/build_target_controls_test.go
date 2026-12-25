@@ -229,13 +229,13 @@ func TestRebuildFromScratchKeepsEarlierBuildsWork(t *testing.T) {
 }
 
 // TestRebuildRemovesCopiesOnlyForItsOwnTarget retries a stopped copy step
-// with the Tester's copy on build 1's branch in three saved states, and only
+// with the Tester's copy on build 1's branch in four saved states, and only
 // build 2's own rebuild removes it. A rebuild whose history lacks the build it
 // replaced is refused. A build that an earlier Highbay left ready with
-// replace_copies still set, and that has since taken another target, removes
-// nothing when that target's copy step is retried. Retrying the rebuild's own
-// target, with build 1 recorded as the build it replaced, removes the copy and
-// prepares build 2's.
+// replace_copies still set removes nothing when its copy step is retried after
+// a base change in the same build, or after it has taken another target.
+// Retrying the rebuild's own target, with build 1 recorded as the build it
+// replaced, removes the copy and prepares build 2's.
 func TestRebuildRemovesCopiesOnlyForItsOwnTarget(t *testing.T) {
 	t.Parallel()
 	cp, _, card := newRebuildProject(t)
@@ -267,13 +267,27 @@ func TestRebuildRemovesCopiesOnlyForItsOwnTarget(t *testing.T) {
 	assert.Contains(t, refusal.Reason, "build 2 records no finished build that it replaced")
 	assertWorkKept(t)
 
+	regenerated := rebuilt
+	regenerated.BaseGeneration = 1
+	regenerated.BaseCommits = map[int]string{0: rebuilt.Base, 1: rebuilt.Base}
+	history := projectBuilds{Current: &replaced}
+	history.finishCurrentBuild(nil)
+	history.Current = &regenerated
+	saveProjectTargetFixture(t, cp, history)
+	afterBaseChange, err := cp.FinishBuildSetup(user, &genhighbay.FinishBuildSetupPayload{
+		TargetID: genhighbay.BuildTargetID(rebuilt.newestAcceptedTarget().ID),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.BuildSetupStateKindReady, afterBaseChange.Setup.Progress.Kind())
+	assertWorkKept(t)
+
 	later := rebuilt.Targets[0]
 	later.ID, err = newStudioAttemptID()
 	require.NoError(t, err)
 	later.Cause = buildTargetAgreement
 	updated := rebuilt
 	updated.Targets = append(slices.Clone(rebuilt.Targets), later)
-	history := projectBuilds{Current: &replaced}
+	history = projectBuilds{Current: &replaced}
 	history.finishCurrentBuild(nil)
 	history.Current = &updated
 	saveProjectTargetFixture(t, cp, history)
