@@ -432,9 +432,9 @@ func TestBuildWorkerStartFailureKeepsTheSavedTarget(t *testing.T) {
 	result, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.BuildSetupStateKindReady, result.Progress.Setup.Progress.Kind())
-	assert.Equal(t, result.Progress, mustStartedBuild(t, cp, user, card.ChangeID).TargetProgress)
 	_, err = cp.StartBuildWorkers(user, &genhighbay.StartBuildWorkersPayload{TargetID: result.Progress.Target.ID})
 	assertRefused(t, err, "unavailable")
+	assert.Equal(t, result.Progress, mustStartedBuild(t, cp, user, card.ChangeID).TargetProgress)
 	team.start = nil
 	restarted, err := cp.StartBuildWorkers(user, &genhighbay.StartBuildWorkersPayload{TargetID: result.Progress.Target.ID})
 	require.NoError(t, err)

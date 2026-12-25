@@ -577,9 +577,13 @@ func TestRetriesAfterAFailedReadAreBounded(t *testing.T) {
 func TestRepeatingAddDuringATestCheckKeepsTheTarget(t *testing.T) {
 	t.Parallel()
 	checking, release := make(chan int, 1), make(chan struct{})
-	tests := &standInCopy{check: func(_ context.Context, call int) (testwriter.Verdict, error) {
+	tests := &standInCopy{check: func(ctx context.Context, call int) (testwriter.Verdict, error) {
 		checking <- call
-		<-release
+		select {
+		case <-release:
+		case <-ctx.Done():
+			return testwriter.Verdict{}, ctx.Err()
+		}
 		return testwriter.Verdict{}, nil
 	}}
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
@@ -595,10 +599,17 @@ func TestRepeatingAddDuringATestCheckKeepsTheTarget(t *testing.T) {
 	require.NoError(t, err)
 	reportTests(t, cp, card.RequestRevision)
 	receive(t, checking)
-	repeated, err := addSingleAgreement(cp, user, start)
-	require.NoError(t, err)
-	assert.Equal(t, opened.Progress.Target, repeated.Progress.Target)
+	repeated, err := cp.AddToBuild(user, &genhighbay.AddToBuildPayload{
+		Agreements: []*genhighbay.BuildAgreement{start},
+		Base:       genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
+	})
 	close(release)
+	require.NoError(t, err)
+	require.NotNil(t, repeated)
+	assert.Equal(t, opened.Progress.Target, repeated.Target)
+	savedAfter := mustStartedBuild(t, cp, user, card.ChangeID)
+	require.NotNil(t, savedAfter.TargetProgress)
+	assert.Equal(t, opened.Progress.Target, savedAfter.TargetProgress.Target)
 	waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 }
 
