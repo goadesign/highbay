@@ -52,7 +52,9 @@ interface BriefViewProps {
   migration?: RepositoryMigration;
   // adoptionPanel renders the repository's cards for what the page heading
   // names, so a card the heading already names can go by its plain name.
-  adoptionPanel?: (headingNames: StageSubject) => React.ReactNode;
+  // headingRef gives removed check controls the surviving stage heading when
+  // the check card itself remounts or leaves the page.
+  adoptionPanel?: (headingNames: StageSubject, headingRef: React.RefObject<HTMLElement | null>) => React.ReactNode;
   // checkNotice is the server's answer to the owner's last Confirm, Stop or
   // Restart of a repository check, if any. It comes before the first control
   // of the step the page offers next: first in the saved request's start,
@@ -578,7 +580,7 @@ export function BriefView({
         {check !== undefined && !canStartSaved && !waitsOnCheck && notice !== undefined
           ? <p className="stage-subtitle" role="status">{notice}</p> : null}
         {canStartSaved ? null : checkNotice}
-        {adoptionLeads && !canStartSaved ? adoptionPanel?.(stage.names) : null}
+        {adoptionLeads && !canStartSaved ? adoptionPanel?.(stage.names, headingRef) : null}
         {requestInLead && setupHeading !== undefined && !moveRequestAfterStart ? <>{original}{requestStatus}</> : null}
         {(blockedByTests && direction !== undefined) || savedDecision ? (
           <div className="brief-request-jump">
@@ -640,7 +642,7 @@ export function BriefView({
           </div>
         ) : null}
         {requestInLead && setupHeading !== undefined && moveRequestAfterStart ? <>{original}{requestStatus}</> : null}
-        {adoptionLeads && canStartSaved ? adoptionPanel?.(stage.names) : null}
+        {adoptionLeads && canStartSaved ? adoptionPanel?.(stage.names, headingRef) : null}
         {showEarlierBaseline ? (
           <LinkButton variant="text" disabled={disabled}
             onClick={(event) => onOpenStartingOutput(previousBaseline.op_id, "Earlier baseline tests failed", event.currentTarget)}>

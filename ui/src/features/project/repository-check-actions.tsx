@@ -1,7 +1,7 @@
 // Stop and Restart for a first-use repository check, which Discover shows
 // beside the check they affect: the design dependency check or the tests.
-import React, { useId } from "react";
-import { Button } from "../../ui";
+import React, { useId, useRef } from "react";
+import { Button, useFocusOnRemoval } from "../../ui";
 import type { WorkspaceAdoption } from "../../types";
 import {
   dependencyCheckPurpose, designStartNotice, heldDesign, restartableCheck, runningCheckFor, stopHoldsDesign, stoppableCheck,
@@ -107,6 +107,8 @@ export function DependencyCheckSection({ adoption, openRequest, controls, disabl
   recoverFocus?: React.RefCallback<HTMLElement>;
 }) {
   const noticeID = useId();
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const recoverNotice = useFocusOnRemoval(noticeRef, "[data-check-destination]");
   const stoppable = controls.onStop === undefined ? undefined : stoppableCheck(adoption);
   const restartable = controls.onRestart === undefined ? undefined : restartableCheck(adoption);
   const stop = stoppable?.check === "dependencies" ? stoppable : undefined;
@@ -125,7 +127,7 @@ export function DependencyCheckSection({ adoption, openRequest, controls, disabl
     <div className="adoption-baseline" aria-label="Design dependency check">
       {/* A live step sentence says why the check runs; a check an earlier
           server started has none, so its card keeps the reason line. */}
-      <RunningCheckNotice running={observation} id={noticeID} live={observation === undefined}
+      <RunningCheckNotice running={observation} id={noticeID} noticeRef={noticeRef} live={observation === undefined}
         outdated={observation === undefined ? notice : undefined}
         purpose={observation?.progress.type === "unobserved" ? dependencyCheckPurpose : undefined}
         holds={stop === undefined ? undefined : stopHoldsDesign("dependencies")} />
@@ -133,7 +135,7 @@ export function DependencyCheckSection({ adoption, openRequest, controls, disabl
       {stop === undefined && restart === undefined ? null : (
         <div className="adoption-actions">
           <RepositoryCheckButtons
-            stop={stop} restart={restart} controls={controls} disabled={disabled} recoverFocus={recoverFocus}
+            stop={stop} restart={restart} controls={controls} disabled={disabled} recoverFocus={recoverFocus ?? recoverNotice}
             describedBy={noticeID} stopDescribedBy={runningCheckStopDescription(noticeID)}
           />
         </div>

@@ -2084,15 +2084,108 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   }
 
   // A Stop that reaches the server after the tests passed changes nothing,
-  // and the page says the check changed.
+  // and the page says the check changed. While that same check is running,
+  // open desktop and phone Discover windows with keyboard focus on Stop tests
+  // so one real pass-download proves both automatic-completion focus recovery
+  // and the late Stop without disturbing the final saved baseline record.
   await evaluate(tab, `${status}.textContent = '', true`);
   await act("hold-stop");
   await click(CHECK_STOP_LABELS.stop);
   await act("wait-stop-held");
   await waitFor("The pending Stop did not show its progress",
     `actions.some((label) => label === ${JSON.stringify(CHECK_STOP_LABELS.stopping)})`);
+  const discoverWindows = [];
+  for (const [name, width, height, mobile] of [["desktop", 1440, 900, false], ["phone", 390, 844, true]]) {
+    const win = await openWindow(dt);
+    await setViewport(win, width, height, mobile);
+    await navigate(win, input.origin + "/views");
+    const ready = await until(win, `(() => {
+      const s = document.querySelector('.adoption-baseline');
+      const head = s?.querySelector('.adoption-baseline-head')?.textContent ?? '';
+      const stop = Array.from(s?.querySelectorAll('.adoption-actions button') ?? [])
+        .find((item) => item.textContent.trim() === ${JSON.stringify(CHECK_STOP_LABELS.stop)});
+      return head.includes('Running') && stop && !stop.disabled;
+    })()`);
+    if (ready.timed_out) throw new Error("Discover window did not show running Stop (" + name + ")");
+    await win.dt.send("Page.bringToFront", {}, win.sessionId);
+    for (let presses = 0; presses < 80; presses++) {
+      if (await evaluate(win, `document.activeElement === (${button(CHECK_STOP_LABELS.stop)})`)) break;
+      await win.dt.send("Input.dispatchKeyEvent", {
+        type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+      }, win.sessionId);
+      await win.dt.send("Input.dispatchKeyEvent", {
+        type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+      }, win.sessionId);
+    }
+    if (!(await evaluate(win, `document.activeElement === (${button(CHECK_STOP_LABELS.stop)})`))) {
+      throw new Error("Tab never reached Stop in Discover window (" + name + ")");
+    }
+    const before = await evaluate(win, `({
+      scrollY: window.scrollY,
+      maxScroll: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+    })`);
+    discoverWindows.push({ name, win, before });
+  }
   await act("pass-download");
   await act("wait-passed");
+  facts.check_stop.auto_pass = {};
+  for (const { name, win, before } of discoverWindows) {
+    await win.dt.send("Page.bringToFront", {}, win.sessionId);
+    const done = await until(win, `(() => {
+      const s = document.querySelector('.adoption-baseline');
+      const head = s?.querySelector('.adoption-baseline-head')?.textContent ?? '';
+      const actions = Array.from(s?.querySelectorAll('.adoption-actions button') ?? []).map((item) => item.textContent.trim());
+      return head.includes('Passed') && !actions.includes(${JSON.stringify(CHECK_STOP_LABELS.stop)});
+    })()`);
+    if (done.timed_out) throw new Error("Discover window did not show Passed (" + name + ")");
+    const recovered = await until(win, `document.activeElement === document.querySelector('.adoption-card h2')`);
+    if (recovered.timed_out) {
+      throw new Error("Automatic completion lost focus (" + name + "): " +
+        await evaluate(win, `document.activeElement?.tagName + ':' + (document.activeElement?.textContent ?? '').trim().slice(0, 80)`));
+    }
+    const check = await evaluate(win, `(() => {
+      const el = document.activeElement;
+      const style = el ? getComputedStyle(el) : null;
+      const rect = el ? el.getBoundingClientRect() : null;
+      return {
+        text: el?.textContent.trim() ?? '',
+        inMain: Boolean(el?.closest('main')),
+        destinations: document.querySelectorAll('main [data-check-destination]').length,
+        focusVisible: Boolean(el?.matches(':focus-visible')),
+        outlineStyle: style?.outlineStyle ?? '',
+        outlineWidth: parseFloat(style?.outlineWidth ?? '0'),
+        scrollY: window.scrollY,
+        maxScroll: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+        top: rect ? Math.round(rect.top) : -1,
+        bottom: rect ? Math.round(rect.bottom) : -1,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    })()`);
+    const clampedScroll = Math.min(before.scrollY, check.maxScroll);
+    if (!check.inMain || check.text !== "Baseline tests" || check.destinations !== 1 ||
+        !check.focusVisible || check.outlineStyle === "none" || !(check.outlineWidth >= 2) ||
+        check.overflow > 0 || Math.abs(check.scrollY - clampedScroll) > 2) {
+      throw new Error("Automatic completion focus check failed (" + name + "): " + JSON.stringify({ before, check }));
+    }
+    if (input.capture_directory) {
+      const shot = await win.dt.send("Page.captureScreenshot", { format: "png" }, win.sessionId);
+      fs.mkdirSync(input.capture_directory, { recursive: true });
+      fs.writeFileSync(path.join(input.capture_directory, "check-stop-auto-pass-" + name + ".png"),
+        Buffer.from(shot.data, "base64"));
+    }
+    await win.dt.send("Input.dispatchKeyEvent", {
+      type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+    }, win.sessionId);
+    await win.dt.send("Input.dispatchKeyEvent", {
+      type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+    }, win.sessionId);
+    const nextTab = await evaluate(win, `document.activeElement?.textContent.trim() ?? ''`);
+    if (nextTab !== "View check output") {
+      throw new Error("Next Tab after automatic completion did not reach View check output (" + name + "): " + nextTab);
+    }
+    facts.check_stop.auto_pass[name] = { ...check, nextTab };
+    await closeTab(dt, tab, win);
+  }
   await act("release-stop");
   if ((await until(tab, `${status}?.textContent === ${JSON.stringify(CHECK_STOP_LABELS.stale)}`)).timed_out) {
     throw new Error("The late Stop was not announced: " + JSON.stringify(await read()));

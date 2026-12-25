@@ -5262,7 +5262,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     const onRequest = place.startsWith("saved request");
     assert.equal(html.match(/Check whether the earlier commands stopped/g)?.length, 1, place);
     assert.match(html, onRequest ? /<h1 tabindex="-1">Check whether the earlier commands stopped<\/h1>/
-      : /<h2 id="unconfirmed-check-7{32}">Check whether the earlier commands stopped<\/h2>/, place);
+      : /<h2 id="unconfirmed-check-7{32}" tabindex="-1" data-check-destination="">Check whether the earlier commands stopped<\/h2>/, place);
     assert.match(html, new RegExp(
       `Dependency check</span><code>${lostCheck.module_path}</code><span>Commit <code>${cleanupCommitB.slice(0, 7)}</code></span>` +
       `<span>Started <time dateTime="${lostCheck.started_at}">`), place);
@@ -7679,6 +7679,7 @@ test("live check contact transitions update Activity once without heartbeat chur
           `export { WorkspaceActivity } from "./src/workspace-activity.tsx";`,
           `export { AdoptionPanel } from "./src/features/project/adoption-panel.tsx";`,
           `export { RepositoryMigrationPanel } from "./src/features/project/migration-panel.tsx";`,
+          `export { UnconfirmedCheckNotice } from "./src/features/project/unconfirmed-check.tsx";`,
           `export { RunningCheckBadge } from "./src/features/project/running-check-status.tsx";`,
         ].join("\n"),
         resolveDir: dirname, loader: "ts",
@@ -7692,7 +7693,7 @@ test("live check contact transitions update Activity once without heartbeat chur
       require: (id) => id.startsWith("@xterm/") || id.includes("model-viewer") ? {} : uiRequire(id),
     });
     const {
-      confirmServerContact, selectStageActivity, WorkspaceActivity, AdoptionPanel, RepositoryMigrationPanel, RunningCheckBadge,
+      confirmServerContact, selectStageActivity, WorkspaceActivity, AdoptionPanel, RepositoryMigrationPanel, UnconfirmedCheckNotice, RunningCheckBadge,
     } = mod.exports;
 
     const commit = "a".repeat(40), opDep = "1".repeat(32), opBase = "2".repeat(32), opRep = "3".repeat(32);
@@ -7828,17 +7829,112 @@ test("live check contact transitions update Activity once without heartbeat chur
       await renderAdoption(baseAdoption({ op_id: opBase, progress: { type: "unsaved", value: { reason: "no_space" } } }));
       assert.equal(document.activeElement === document.querySelector(".adoption-card h2"), true, "baseline Stop recovers to card heading");
 
+      // Same-card recovery when AdoptionPanel hides its header (discoverOpening and compactRecovery).
+      const stageHeadingRef = { current: null };
+      const renderAdoptionInStage = (adoption, props = {}) => React.act(async () => root.render(
+        React.createElement("main", null,
+          React.createElement("h1", { ref: stageHeadingRef, tabIndex: -1 }, props.stageHeading ?? "Request a change"),
+          adoption === null ? null : React.createElement(AdoptionPanel, {
+            adoption, disabled: false, startingBaseline: false, baselineError: null, checkControls: controls,
+            fallbackHeadingRef: props.inFeatureBrief ? stageHeadingRef : undefined,
+            onRunBaseline: noop, onRerunBaseline: noop, onStartRepair: noop, onOpenOutput: noop, onOpenBaselineOutput: noop,
+            onRefresh: noop, renderFindingFiles: () => null, ...props,
+          }),
+        ),
+      ));
+      const baseTesting = baseAdoption({ op_id: opBase, progress: { type: "testing", value: { finished: 2, failed: 0 } } });
+      const basePassed = { repository: repo, next_action: "send_request", baseline: { op_id: opBase, commit, module_path: "example.com/orders", state: "passed" } };
+      await renderAdoptionInStage(baseTesting, { discoverOpening: true });
+      buttonNamed("Stop tests").focus();
+      await renderAdoptionInStage(basePassed, { discoverOpening: true });
+      assert.equal(document.querySelectorAll("main [data-check-destination]").length, 1, "one explicit destination on pass");
+      assert.equal(document.activeElement === document.querySelector(".adoption-card h2"), true,
+        "discoverOpening baseline Stop recovers to Baseline tests heading on pass");
+      assert.equal(document.activeElement?.textContent, "Baseline tests");
+
+      // Dependency Stop under discoverOpening recovers to its own status notice, not an unrelated Baseline heading.
+      await renderAdoptionInStage(depAdoption(depLive), { discoverOpening: true });
+      buttonNamed("Stop dependency check").focus();
+      await renderAdoptionInStage(depAdoption(depUnsaved), { discoverOpening: true });
+      assert.equal(document.activeElement?.closest("[aria-label='Design dependency check']") !== null, true,
+        "discoverOpening dep Stop recovers to dependency check status notice");
+      assert.ok(document.activeElement?.textContent.includes("The check result isn’t saved yet."));
+
+      // When a dependency check fails into retry_design_dependencies, focus lands on the dependency failure notice, not Baseline tests.
+      await renderAdoptionInStage(depAdoption(depLive), { discoverOpening: true });
+      buttonNamed("Stop dependency check").focus();
+      await renderAdoptionInStage({
+        repository: repo, next_action: "retry_design_dependencies",
+        dependency_check: { op_id: opDep, commit, state: "failed", message: "Could not resolve design dependencies." },
+      }, { discoverOpening: true, serviceCheckAction: { start: "ready", onRetry: noop } });
+      assert.equal(document.querySelectorAll("main [data-check-destination]").length, 1, "one explicit destination on dep failure");
+      assert.equal(document.activeElement?.closest("[aria-label='Design dependency check']") !== null, true,
+        "failed dependency check recovers to dependency failure alert");
+      assert.equal(document.activeElement?.textContent, "Could not resolve design dependencies.");
+
+      // Deliberate focus moved away under discoverOpening stays put when Stop disappears.
+      await renderAdoptionInStage(baseTesting, { discoverOpening: true });
+      other.focus();
+      await renderAdoptionInStage(basePassed, { discoverOpening: true });
+      assert.equal(document.activeElement === other, true, "discoverOpening preserves deliberate focus moved elsewhere");
+
+      // Saved request transitioning directly into compactRecovery keeps focus on the recovery notice.
+      const baseFailed = { repository: repo, next_action: "fix_tests", baseline: { op_id: opBase, commit, module_path: "example.com/orders", state: "tests_failed" } };
+      await renderAdoptionInStage(baseTesting, { inFeatureBrief: true, canStartRepair: true, stageHeading: "Your request is saved" });
+      buttonNamed("Stop tests").focus();
+      await renderAdoptionInStage(baseFailed, { inFeatureBrief: true, canStartRepair: true, stageHeading: "Existing tests failed" });
+      assert.equal(document.querySelectorAll("main [data-check-destination]").length, 0, "BriefView uses its stage heading ref without DOM markers");
+      assert.equal(document.activeElement === document.querySelector(".adoption-baseline[data-recovery] .adoption-baseline-copy"), true,
+        "compactRecovery baseline Stop recovers to recovery notice");
+
+      // Card replaced by UnconfirmedCheckNotice below composer moves focus to the new step's heading, skipping hidden destinations.
+      await renderAdoptionInStage(baseTesting, { discoverOpening: true });
+      buttonNamed("Stop tests").focus();
+      await React.act(async () => root.render(
+        React.createElement("main", null,
+          React.createElement("h1", { tabIndex: -1 }, "Request a change"),
+          React.createElement("h2", { tabIndex: -1, "data-check-destination": "", hidden: true }, "Hidden destination"),
+          React.createElement(UnconfirmedCheckNotice, {
+            check: { op_id: opBase, check: "baseline", commit, module_path: "example.com/orders", started_at: "2026-12-25T12:00:00Z", accepts_requests: true },
+            disabled: false, confirming: false, error: null, guideOpen: false, onOpenGuide: noop, onCloseGuide: noop, onConfirm: noop,
+          }),
+        ),
+      ));
+      assert.equal(document.activeElement === document.querySelector(".adoption-card h2"), true,
+        "replacing check card with UnconfirmedCheckNotice moves focus to the visible new step heading");
+      assert.equal(document.activeElement?.textContent, "Check whether the earlier commands stopped");
+
+      // Removing the check card completely on a saved request falls back to the surviving page heading.
+      await renderAdoptionInStage(baseTesting, { inFeatureBrief: true, stageHeading: "Your request is saved" });
+      buttonNamed("Stop tests").focus();
+      await renderAdoptionInStage(null, { inFeatureBrief: true, stageHeading: "Your request" });
+      assert.equal(document.activeElement === document.querySelector("main h1"), true,
+        "removing check card recovers to surviving stage heading");
+
       const migCallbacks = { onContinue: noop, onStopMigration: noop, onRetryArchitect: noop, onStartCleanup: noop, onSkipCleanup: noop, onApproveCleanup: noop, onDiscardCleanup: noop, onConfirmCleanup: noop, onOpenAffectedFiles: noop, onReviewCleanupFiles: noop, onRestoreCleanupDiff: noop, onReadRestoredCleanupDiff: noop, onOpenOutput: noop, onNavigate: noop, onRefresh: noop };
-      const renderMigration = (running, onStop) => React.act(async () => root.render(React.createElement(RepositoryMigrationPanel, {
-        migration: { migration_change_id: "mig-1", feature_change_id: "chg-1", state: "waiting_for_baseline", target_branch: "main", starting_commit: commit, can_stop: false },
-        disabled: false, pending: null, error: null, confirmedKey: null,
-        serviceCheck: { variant: "accent", label: "Checking design dependencies", action: "checking_design_dependencies", summary: "Your request stays saved.", running, onStop },
-        ...migCallbacks,
-      })));
+      const renderMigration = (running, onStop, mounted = true) => React.act(async () => root.render(
+        React.createElement("main", null,
+          !mounted ? null : React.createElement(RepositoryMigrationPanel, {
+            migration: { migration_change_id: "mig-1", feature_change_id: "chg-1", state: "waiting_for_baseline", target_branch: "main", starting_commit: commit, can_stop: false },
+            disabled: false, pending: null, error: null, confirmedKey: null,
+            serviceCheck: { variant: "accent", label: "Checking design dependencies", action: "checking_design_dependencies", summary: "Your request stays saved.", running, onStop },
+            ...migCallbacks,
+          }),
+          React.createElement(AdoptionPanel, {
+            adoption: basePassed, disabled: false, startingBaseline: false, baselineError: null,
+            onRunBaseline: noop, onRerunBaseline: noop, onOpenOutput: noop, onRefresh: noop, renderFindingFiles: () => null,
+          }),
+        ),
+      ));
       await renderMigration(depLive, noop);
       buttonNamed("Stop dependency check").focus();
       await renderMigration(depUnsaved, undefined);
       assert.equal(document.activeElement === document.querySelector(".repair-card h2"), true, "migration Stop recovers to card heading");
+      await renderMigration(depLive, noop);
+      buttonNamed("Stop dependency check").focus();
+      await renderMigration(depLive, noop, false);
+      assert.equal(document.querySelectorAll("main [data-check-destination]").length, 1, "one explicit destination after migration removal");
+      assert.equal(document.activeElement === document.querySelector(".adoption-card h2"), true, "removed migration card recovers to surviving readiness card heading");
     } finally {
       await React.act(async () => root.unmount());
     }

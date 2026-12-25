@@ -45,6 +45,7 @@ export interface AdoptionCardsOptions {
   baselineContinuesRequest?: boolean;
   hasUnsavedRequest?: boolean;
   inFeatureBrief?: boolean;
+  fallbackHeadingRef?: React.RefObject<HTMLElement | null>;
   // migrationNamedByStage: the request page's heading already names the
   // migration's step, so the migration's card goes by its plain name.
   migrationNamedByStage?: boolean;
@@ -408,6 +409,7 @@ export function WorkspaceAdoptionCards({
           outputOpen={workspaceAdoption.baseline !== undefined && adoption.isOutputOpen(workspaceAdoption.baseline.op_id)}
           placement={options?.placement}
           inFeatureBrief={options?.inFeatureBrief}
+          fallbackHeadingRef={options?.fallbackHeadingRef}
           openRequest={options?.openRequest}
           onRunBaseline={(commit) => void adoption.runBaseline(commit)}
           onRerunBaseline={(opID) => void adoption.rerunBaseline(opID)}
@@ -550,7 +552,7 @@ export function WorkspaceBriefStage({
   const checkNotice = adoption.checkNotice();
   const adoptionPanel = !showAdoptionPanel && activeRepair === undefined && migrationForBrief === undefined
     ? undefined
-    : (headingNames: StageSubject) => (
+    : (headingNames: StageSubject, headingRef: React.RefObject<HTMLElement | null>) => (
       <WorkspaceAdoptionCards
         workspaceAdoption={workspaceAdoption}
         testRepair={testRepair}
@@ -571,6 +573,7 @@ export function WorkspaceBriefStage({
           baselineContinuesRequest: migrationForBrief === undefined && brief.action === "none" &&
             brief.delivery?.state === "queued" && brief.delivery.commit === currentCommit,
           inFeatureBrief: true,
+          fallbackHeadingRef: headingRef,
           migrationNamedByStage: headingNames === "migration",
           openRequest,
           migrationDetailsShown: canStartSaved && postMigrationReady && migrationForBrief.migration_commit !== undefined,
