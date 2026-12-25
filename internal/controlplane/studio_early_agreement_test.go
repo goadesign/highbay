@@ -464,6 +464,21 @@ func TestSkepticReportWaitsForReadableNextAssignment(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, accepted, replayed)
 			require.NoError(t, os.WriteFile(buildPath, validBuild, 0o600))
+
+			// The accepted receipt is authoritative even when this card's own
+			// design detail, independent of the build, cannot be read.
+			record := loadMetadataRecord(t, cp, card.ChangeID)
+			restoreDetail := holdCurrentSkepticDetail(t, cp, record)
+			response = serve(http.MethodPost, "/changes/"+card.ChangeID+"/design-review", string(httpBody))
+			assert.Equal(t, http.StatusServiceUnavailable, response.Code, response.Body.String())
+			assert.Equal(t, "unavailable", response.Header().Get("goa-error"))
+			assert.Contains(t, response.Body.String(), "This exact design review was already accepted.")
+			_, err = cp.SubmitDesignReview(skeptic, &different)
+			assertRefused(t, err, "conflict")
+			restoreDetail()
+			replayed, err = os.ReadFile(cardPath)
+			require.NoError(t, err)
+			assert.Equal(t, accepted, replayed)
 		})
 	}
 }

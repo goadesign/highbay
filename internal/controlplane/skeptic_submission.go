@@ -144,12 +144,13 @@ func (staged *stagedSkepticReport) assignmentUnavailable(ctx context.Context, er
 	return skepticWorkUnavailable(ctx, err, "Highbay could not read the next assignment. Your design review was not saved. Try submitting the same review again.")
 }
 
-// prepareSkepticReportLocked validates and stages the exact report. It leaves
-// the Change Card and its receipt on disk untouched while work is selected.
+// prepareSkepticReportLocked authorizes the submission and reads any accepted
+// receipt before opening design evidence for a new report. It leaves the
+// saved Change Card untouched while work is selected.
 func (c *ControlPlane) prepareSkepticReportLocked(
 	principal Principal, p *genhighbay.SubmitDesignReviewPayload, reviewedStatus string,
 ) (*stagedSkepticReport, error) {
-	record, err := c.ownedCard(principal, p.ChangeID)
+	record, err := c.ownedCardWorkflow(principal.ID, p.ChangeID)
 	if err != nil {
 		return nil, err
 	}
@@ -191,6 +192,10 @@ func (c *ControlPlane) prepareSkepticReportLocked(
 		}
 		return &stagedSkepticReport{record: record, replay: true}, nil
 	}
+	if err := c.cards.readCurrentEvaluations(&record); err != nil {
+		return nil, err
+	}
+	latest = record.latest()
 	if len(p.Rechecks) > 0 && (!current || p.ReviewedRevision != latestRev) {
 		return nil, genhighbay.MakeConflict(fmt.Errorf(
 			"reviewed revision %q is no longer the proposal on offer; read the current proposal before rechecking",
