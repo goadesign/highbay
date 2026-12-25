@@ -5161,14 +5161,18 @@ copy before removing any. A copy with no branch checked out (during a rebase
 or bisect) or on any other branch refuses the rebuild with every copy in
 place: save what you want to keep outside that folder, switch it to its build
 branch or move it out of the project with `git worktree move`, and choose
-**Rebuild from scratch** again. A copy on one of the replaced build's
-branches that you locked with `git worktree lock` refuses it the same way;
-Highbay never unlocks it, so run `git worktree unlock` on it first. An
-earlier build's copy whose status Git cannot read, such as one with a damaged index, refuses it too. To keep that
-copy as it is, move it with `mv` to a new path outside the project that does
-not exist yet, run `git worktree repair <new path>` in the project, and choose
-**Rebuild from scratch** again. Git keeps the copy's files, its branch and its
-index file byte for byte; nothing is recovered from a damaged index.
+**Rebuild from scratch** again. A copy on one of the replaced build's branches
+that you locked with `git worktree lock` refuses it the same way; Highbay
+never unlocks it, so run `git worktree unlock` on it first. A folder whose
+`.git` link does not point back to the copy Git registered there, as an
+interrupted removal can leave, refuses it too: move that folder out of the
+project, which keeps its files, and choose **Rebuild from scratch** again. An
+earlier build's copy whose status Git cannot read, such as one with a damaged
+index, refuses it too. To keep that copy as it is, move it with `mv` to a new
+path outside the project that does not exist yet, run
+`git worktree repair <new path>` in the project, and choose **Rebuild from
+scratch** again. Git keeps the copy's files, its branch and its index file
+byte for byte; nothing is recovered from a damaged index.
 
 If an **Approve and merge** of the build stopped before Highbay recorded its
 result, the rebuild settles that merge first. When the project checkout is
@@ -5185,19 +5189,18 @@ changes**, or return the checkout the same way.
 
 Only this request removes working copies. Highbay writes the complete new
 build record before it removes any copy, so if that write fails, nothing is
-removed and the replaced build stays current and paused. The record is put
-in place after the removals. If a removal or putting the record in place
-fails, the replaced build stays current and paused with its remaining
-copies, the error says how many copies were removed, and choosing **Rebuild
-from scratch** again finishes. Once Highbay starts removing copies,
-cancelling the request no longer stops it; only the request's time limit
-does, and the error then says how many copies were removed. Resume cannot
-start a worker whose copy was removed. Once the new build is saved,
-its setup creates the new copies without removing any: if setup stops,
-**Retry build setup** continues with the copies it finds, and a server restart
-resumes setup only while it is still preparing. A Git command or editor that
-changes a copy between Highbay's last check and its removal can still lose
-that change.
+removed and the replaced build stays current and paused. The record is put in
+place after the removals. If a removal or putting the record in place fails,
+the replaced build stays current and paused with its remaining copies, the
+error says how many copies were removed, and choosing **Rebuild from scratch**
+again checks the remaining copies before removing any. Once Highbay starts
+removing copies, cancelling the request no longer stops it; only the request's
+time limit does, and the error then says how many copies were removed. Resume
+cannot start a worker whose copy was removed. Once the new build is saved, its
+setup creates the new copies without removing any: if setup stops, **Retry
+build setup** continues with the copies it finds, and a server restart resumes
+setup only while it is still preparing. A Git command or editor that changes a
+copy between Highbay's last check and its removal can still lose that change.
 
 **Run checks again** starts from the current project commit after an eligible
 Tester-only merge.

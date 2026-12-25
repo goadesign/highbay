@@ -116,8 +116,8 @@ func (c *ControlPlane) RebuildFromScratch(
 // copies are removed, and only the rename that puts the record in place
 // comes after. A refusal by a check writes nothing, and a failure before the
 // removals keeps every copy. A failure after one, the rename included,
-// leaves the paused build current with every copy not yet removed, so
-// choosing Rebuild from scratch again finishes the removal.
+// leaves the paused build current with every copy not yet removed, which
+// choosing Rebuild from scratch again checks before removing any.
 func (c *ControlPlane) saveFreshBuild(
 	ctx context.Context, workspace, repo, prefix, targetID string, number int,
 ) (buildFile, error) {
@@ -204,9 +204,10 @@ func (c *ControlPlane) saveFreshBuild(
 	// A record in place has replaced the paused build for every later read,
 	// so setup goes on. When its folder flush failed, the next save flushes
 	// the folder again; until then a machine crash can bring back the paused
-	// build with these copies removed, which choosing Rebuild from scratch
-	// again finishes. When the paused build's merge comparison could not be
-	// removed, the server's next start removes it.
+	// build with these copies removed, and choosing Rebuild from scratch
+	// again checks the copies still there before removing any. When the
+	// paused build's merge comparison could not be removed, the server's next
+	// start removes it.
 	if err != nil {
 		step := "flush the rebuilt build record"
 		if _, kept := err.(*keptComparisonError); kept {
@@ -327,8 +328,9 @@ func rebuildStopped(number, removed int, err error) error {
 		if removed == 1 {
 			copies = "working copy"
 		}
-		err = fmt.Errorf("Highbay removed %d %s of build %d, then stopped. Build %d stays paused; choose Rebuild "+
-			"from scratch again to finish. Why it stopped: %w", removed, copies, number, number, err)
+		err = fmt.Errorf("Highbay removed %d %s of build %d, then stopped. Build %d stays paused; choosing "+
+			"Rebuild from scratch again checks the remaining copies before removing any. Why it stopped: %w",
+			removed, copies, number, number, err)
 	}
 	if conflict {
 		return genhighbay.MakeConflict(err)

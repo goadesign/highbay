@@ -506,9 +506,16 @@ func TestBuilderRoleFolderAndBranchRefusals(t *testing.T) {
 // an agent can make for build 4 before the rebuild takes number 5, a service
 // build 3 did not have, an unrelated branch, or none (detached). A copy on
 // one of build 3's branches that its owner locked with git worktree lock is
-// refused too, and stays locked. Every copy that stays keeps its files, and
-// removing a removed copy again, as choosing the rebuild again after an
-// interruption does, removes nothing.
+// refused too, and stays locked. A folder whose own .git link does not name
+// the registration Git keeps for it is refused with ErrFolderInUse: one with
+// no link, as an interrupted removal leaves, one whose link names another
+// copy, and one whose link is a symbolic link. Once the person moves the
+// unlinked folder out of the project, its copy counts as removed and the next
+// build's copy is created in its place. A copy whose .git link is a valid
+// relative path, as Git writes with worktree.useRelativePaths, is removed.
+// Every copy that stays keeps its files, and removing a removed
+// copy again, as choosing the rebuild again after an interruption does,
+// removes nothing.
 func TestDiscardCopyRemovesOnlyTheReplacedBuildsCopy(t *testing.T) {
 	t.Parallel()
 	rebuild := Rebuild{Replaced: 3, ServiceKeys: []string{"shop", "pay"}}
@@ -517,6 +524,7 @@ func TestDiscardCopyRemovesOnlyTheReplacedBuildsCopy(t *testing.T) {
 		index := runGit(t, dir, "rev-parse", "--path-format=absolute", "--git-path", "index")
 		require.NoError(t, os.WriteFile(index, []byte("not an index"), 0o644))
 	}
+	const unlinkedSteps = " To keep its files, move %s out of the project, then choose Rebuild from scratch again."
 	const builderSteps = " Rebuild from scratch discards a copy on a highbay/build-3-* branch, so first save " +
 		"anything you want to keep outside .highbay-build-1. Then finish or abort any Git operation in it and " +
 		"switch it to the build branch its work belongs to, or move it out of the project with git worktree " +
@@ -532,8 +540,62 @@ func TestDiscardCopyRemovesOnlyTheReplacedBuildsCopy(t *testing.T) {
 		gitSays bool
 		// locked locks the copy with git worktree lock before the checks.
 		locked bool
+		// inUse marks a refusal with ErrFolderInUse instead of ErrCopyKept.
+		inUse bool
+		// moveOut moves the refused folder out of the project afterwards and
+		// creates the next build's copy, as the refusal's steps lead to.
+		moveOut bool
 	}{
 		{name: "replaced Tester copy", role: TestsRole, branch: TestsRole.Branch(3), removed: true},
+		{
+			name: "replaced Tester copy with a relative .git link", role: TestsRole, branch: TestsRole.Branch(3),
+			prepare: func(t *testing.T, dir string) {
+				admin, err := filepath.EvalSymlinks(runGit(t, dir, "rev-parse", "--path-format=absolute", "--git-dir"))
+				require.NoError(t, err)
+				folder, err := filepath.EvalSymlinks(dir)
+				require.NoError(t, err)
+				relative, err := filepath.Rel(folder, admin)
+				require.NoError(t, err)
+				link := []byte("gitdir: " + relative + "\n")
+				require.NoError(t, os.WriteFile(filepath.Join(dir, ".git"), link, 0o644))
+			},
+			removed: true,
+		},
+		{
+			name: "replaced Tester copy without its .git link", role: TestsRole, branch: TestsRole.Branch(3),
+			prepare: func(t *testing.T, dir string) { require.NoError(t, os.Remove(filepath.Join(dir, ".git"))) },
+			refusal: "Highbay kept .highbay-tests because its .git link is missing, as after an interrupted " +
+				"removal." + fmt.Sprintf(unlinkedSteps, ".highbay-tests"),
+			inUse: true, moveOut: true,
+		},
+		{
+			name: "replaced Builder copy whose .git link names another copy", role: builder,
+			branch: SliceBranch(3, "pay"),
+			prepare: func(t *testing.T, dir string) {
+				common := runGit(t, dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+				link := "gitdir: " + filepath.Join(common, "worktrees", "elsewhere") + "\n"
+				require.NoError(t, os.WriteFile(filepath.Join(dir, ".git"), []byte(link), 0o644))
+			},
+			inUse: true,
+			refusal: "Highbay kept .highbay-build-1 because its .git link does not point back to the working copy " +
+				"Git registered there." + fmt.Sprintf(unlinkedSteps, ".highbay-build-1"),
+		},
+		{
+			name: "replaced Tester copy whose .git link is a symbolic link", role: TestsRole,
+			branch: TestsRole.Branch(3),
+			prepare: func(t *testing.T, dir string) {
+				dotGit := filepath.Join(dir, ".git")
+				link, err := os.ReadFile(dotGit)
+				require.NoError(t, err)
+				elsewhere := filepath.Join(t.TempDir(), "link")
+				require.NoError(t, os.WriteFile(elsewhere, link, 0o644))
+				require.NoError(t, os.Remove(dotGit))
+				require.NoError(t, os.Symlink(elsewhere, dotGit))
+			},
+			inUse: true,
+			refusal: "Highbay kept .highbay-tests because its .git link does not point back to the working copy " +
+				"Git registered there." + fmt.Sprintf(unlinkedSteps, ".highbay-tests"),
+		},
 		{
 			name: "replaced Builder copy with a damaged index", role: builder, branch: SliceBranch(3, "pay"),
 			prepare: damageIndex, removed: true,
@@ -606,6 +668,10 @@ func TestDiscardCopyRemovesOnlyTheReplacedBuildsCopy(t *testing.T) {
 				said, found := strings.CutPrefix(err.Error(), tc.refusal+" Git said: ")
 				assert.True(t, found, err.Error())
 				assert.NotEmpty(t, said)
+			case tc.inUse:
+				assert.ErrorIs(t, checkErr, ErrFolderInUse)
+				assert.ErrorIs(t, err, ErrFolderInUse)
+				assert.EqualError(t, err, tc.refusal)
 			default:
 				assert.ErrorIs(t, checkErr, ErrCopyKept)
 				assert.ErrorIs(t, err, ErrCopyKept)
@@ -624,6 +690,23 @@ func TestDiscardCopyRemovesOnlyTheReplacedBuildsCopy(t *testing.T) {
 			}
 			if tc.locked {
 				assert.Contains(t, runGit(t, repo, "worktree", "list", "--porcelain"), "\nlocked", "Highbay unlocked the copy")
+			}
+			if tc.moveOut {
+				registered, err := filepath.EvalSymlinks(wc.Dir())
+				require.NoError(t, err)
+				assert.Contains(t, runGit(t, repo, "worktree", "list", "--porcelain"), "worktree "+registered+"\n",
+					"Highbay removed the folder's registration")
+				moved := filepath.Join(t.TempDir(), "moved")
+				require.NoError(t, os.Rename(wc.Dir(), moved))
+				again, err := DiscardCopy(t.Context(), repo, tc.role, rebuild)
+				assert.NoError(t, err)
+				assert.False(t, again)
+				next, err := MakeCopy(t.Context(), repo, tc.role, tc.role.Branch(5), "HEAD")
+				require.NoError(t, err)
+				assert.FileExists(t, filepath.Join(next.Dir(), ".git"))
+				content, err := os.ReadFile(filepath.Join(moved, "unsaved.txt"))
+				assert.NoError(t, err)
+				assert.Equal(t, "work\n", string(content))
 			}
 			assert.Empty(t, ranHooks(t, markers))
 		})

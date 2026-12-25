@@ -27,12 +27,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"unicode"
 	"unicode/utf8"
 
@@ -267,8 +269,9 @@ func CheckRebuiltCopy(ctx context.Context, projectDir string, role Role, rebuild
 // editor that changes the copy in between can still lose its change. A copy
 // on its role's branch of a build before the replaced one stays for its
 // worker's next join. A missing copy is already removed. A folder that is not
-// a registered copy is refused with ErrFolderInUse, and any other copy,
-// including a locked one, with ErrCopyKept; a refused copy is left as it is.
+// a registered copy whose own .git link names its registration is refused
+// with ErrFolderInUse, and any other copy, including a locked one, with
+// ErrCopyKept; a refused copy is left as it is.
 func DiscardCopy(ctx context.Context, projectDir string, role Role, rebuild Rebuild) (bool, error) {
 	copy, fate, err := rebuiltCopyFate(ctx, projectDir, role, rebuild)
 	if err != nil || fate != copyReplaced {
@@ -424,16 +427,21 @@ func folderInUse(role Role, detail string) error {
 // explicit rebuild from the branch its HEAD is attached to, read with git
 // symbolic-ref alone. A detached HEAD never permits a removal: during a rebase
 // or bisect the branch the work belongs to is named only in Git's own
-// operation files, which this does not read. A copy on one of the replaced
-// build's branches that Git reports locked is kept and stays locked. A copy
-// on an earlier build's branch is kept only when the status read its worker's
-// join uses succeeds, so a copy that join could not open stops the rebuild
-// before any removal.
+// operation files, which this does not read. A folder whose .git link does
+// not name its registration, as after an interrupted removal, is refused
+// with ErrFolderInUse before its branch is read. A copy on one of the replaced
+// build's branches that its owner locked with git worktree lock is kept and
+// stays locked. A copy on an earlier build's branch is kept only when the
+// status read its worker's join uses succeeds, so a copy that join could not
+// open stops the rebuild before any removal.
 func rebuiltCopyFate(
 	ctx context.Context, projectDir string, role Role, rebuild Rebuild,
 ) (WorkingCopy, copyFate, error) {
 	copy, exists, err := OpenCopy(ctx, projectDir, role)
 	if err != nil || !exists {
+		return WorkingCopy{}, copyMissing, err
+	}
+	if err := requireCopyLink(copy, role); err != nil {
 		return WorkingCopy{}, copyMissing, err
 	}
 	ref, err := copy.git(ctx, copy.dir, nil, "symbolic-ref", "--quiet", "HEAD")
@@ -446,8 +454,12 @@ func rebuiltCopyFate(
 	branch := strings.TrimPrefix(ref, "refs/heads/")
 	switch {
 	case slices.Contains(replacedBranches(role, rebuild), branch):
-		if err := refuseLockedCopy(ctx, copy, role, rebuild); err != nil {
+		locked, err := copy.locked()
+		if err != nil {
 			return WorkingCopy{}, copyMissing, err
+		}
+		if locked {
+			return WorkingCopy{}, copyMissing, lockedCopy(role, rebuild)
 		}
 		return copy, copyReplaced, nil
 	case IsBuilderFolder(role.Folder) && isEarlierBuilderBranch(branch, false, rebuild.Replaced),
@@ -462,19 +474,63 @@ func rebuiltCopyFate(
 	return WorkingCopy{}, copyMissing, keptCopy(role, held, rebuild)
 }
 
-// refuseLockedCopy refuses copy, which is on one of the replaced build's
-// branches, when Git reports it locked in the project's list of working
-// copies (git worktree lock): git worktree remove would refuse it, and its
-// owner asked Git to keep it.
-func refuseLockedCopy(ctx context.Context, copy WorkingCopy, role Role, rebuild Rebuild) error {
-	listed, err := listCopies(ctx, copy.dir)
+// requireCopyLink refuses copy unless its folder's own .git link names the
+// registration registeredCopy found for it from the project's side, the
+// check Git makes before it removes a working copy. A rebuild reads the link
+// only to allow a removal: it never selects a repository or loads settings
+// from it. Git writes the link once, when it creates the copy, as "gitdir: "
+// and the real path of the registration folder, or that path relative to
+// the copy's real folder when worktree.useRelativePaths is set, followed by
+// a line ending. Only those spellings, built from the trusted registration
+// and folder paths, are accepted; nothing in the link is resolved. The link
+// is opened without following a symbolic link and must be a regular file,
+// and no more than the longest accepted spelling plus one byte is read, so
+// a longer link never matches. A missing link, as an interrupted removal
+// leaves, or any other link refuses the copy with ErrFolderInUse.
+func requireCopyLink(copy WorkingCopy, role Role) (retErr error) {
+	const foreign = "does not point back to the working copy Git registered there"
+	dir, err := filepath.EvalSymlinks(copy.dir)
 	if err != nil {
-		return fmt.Errorf("list the project's working copies: %w", err)
+		return fmt.Errorf("resolve %s: %w", role.Folder, err)
 	}
-	for _, c := range listed {
-		if same, err := samePath(c.path, copy.dir); err == nil && same && c.locked {
-			return lockedCopy(role, rebuild)
+	admin, err := filepath.EvalSymlinks(copy.gitDir)
+	if err != nil {
+		return fmt.Errorf("resolve the registration of %s: %w", role.Folder, err)
+	}
+	relative, err := filepath.Rel(dir, admin)
+	if err != nil {
+		return fmt.Errorf("resolve the registration of %s: %w", role.Folder, err)
+	}
+	accepted := make([]string, 0, 6)
+	for _, path := range []string{admin, relative} {
+		for _, end := range []string{"", "\n", "\r\n"} {
+			accepted = append(accepted, "gitdir: "+path+end)
 		}
+	}
+	longest := len("gitdir: \r\n") + max(len(admin), len(relative))
+	link, err := os.OpenFile(filepath.Join(copy.dir, ".git"), os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return unlinkedCopy(role, "is missing, as after an interrupted removal")
+	case errors.Is(err, syscall.ELOOP):
+		return unlinkedCopy(role, foreign)
+	case err != nil:
+		return fmt.Errorf("open the .git link of %s: %w", role.Folder, err)
+	}
+	defer func() { retErr = errors.Join(retErr, link.Close()) }()
+	info, err := link.Stat()
+	if err != nil {
+		return fmt.Errorf("inspect the .git link of %s: %w", role.Folder, err)
+	}
+	if !info.Mode().IsRegular() {
+		return unlinkedCopy(role, foreign)
+	}
+	content, err := io.ReadAll(io.LimitReader(link, int64(longest)+1))
+	if err != nil {
+		return fmt.Errorf("read the .git link of %s: %w", role.Folder, err)
+	}
+	if !slices.Contains(accepted, string(content)) {
+		return unlinkedCopy(role, foreign)
 	}
 	return nil
 }
@@ -524,6 +580,18 @@ func lockedCopy(role Role, rebuild Rebuild) error {
 			"copy on %s, so first save anything you want to keep outside %s, then run git worktree unlock %s in "+
 			"the project and choose Rebuild from scratch again.",
 			role.Folder, replacedBranchName(role, rebuild), role.Folder, role.Folder),
+	}
+}
+
+// unlinkedCopy states why an explicit rebuild left the folder of role in
+// place: its .git link, as why says, does not show that it is the working
+// copy Git registered there. Moving it out keeps its files and lets the
+// rebuild go on.
+func unlinkedCopy(role Role, why string) error {
+	return roleError{
+		sentinel: ErrFolderInUse,
+		msg: fmt.Sprintf("Highbay kept %s because its .git link %s. To keep its files, move %s out of the "+
+			"project, then choose Rebuild from scratch again.", role.Folder, why, role.Folder),
 	}
 }
 
@@ -791,4 +859,21 @@ func (w WorkingCopy) opened() error {
 		return errors.New("the working copy was not opened with OpenCopy or MakeCopy")
 	}
 	return nil
+}
+
+// locked reports whether the copy's owner locked it with git worktree lock,
+// which git worktree remove refuses without a second --force. Git records the
+// lock as a file named locked in w.gitDir, the registration folder
+// registeredCopy found from the project's side (git-worktree, DETAILS). Only
+// the file's presence is read, never the reason it holds; an inspection
+// error is returned so the rebuild stops before any removal.
+func (w WorkingCopy) locked() (bool, error) {
+	_, err := os.Lstat(filepath.Join(w.gitDir, "locked"))
+	if err == nil {
+		return true, nil
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return false, fmt.Errorf("inspect locked in the working copy's git folder: %w", err)
 }

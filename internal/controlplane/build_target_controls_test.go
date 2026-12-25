@@ -180,7 +180,8 @@ func TestRebuildFromScratch(t *testing.T) {
 	_, err = cp.RebuildFromScratch(user, ownerRequest)
 	require.NoError(t, os.Chmod(stuck, 0o700))
 	assertRefusalSays(t, err, "unavailable", "Highbay removed 1 working copy of build 1, then stopped. Build 1 "+
-		"stays paused; choose Rebuild from scratch again to finish. Why it stopped:")
+		"stays paused; choosing Rebuild from scratch again checks the remaining copies before removing any. "+
+		"Why it stopped:")
 	assert.NoFileExists(t, filepath.Join(builder.Project(), "unfinished.txt"))
 	assert.FileExists(t, filepath.Join(stuck, "kept"))
 	stopped := mustOpenBuildFile(t, cp)
