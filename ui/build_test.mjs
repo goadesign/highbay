@@ -438,16 +438,23 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   });
   const restartHint = (subject) => `All requests saved on this commit wait until you restart ${subject}.`;
   const retryHint = (subject) => `Your request will wait until you retry ${subject}.`;
-  for (const [name, hint, fields] of [
-    ["a stopping dependency check", restartHint("the dependency check"), { next_action: "checking_design_dependencies",
+  // A draft a standalone migration holds can only be edited, and the check
+  // card beside it states what a stop holds, so that draft leaves out only
+  // the stop's hint: besideMigration is its hint there.
+  const standaloneMigration = {
+    can_stop: true, checkout_commit: adoption.repository.commit, migration_change_id: "chg-migration",
+    starting_commit: adoption.repository.commit, state: "waiting_for_baseline", target_branch: "main",
+  };
+  for (const [name, hint, besideMigration, fields] of [
+    ["a stopping dependency check", restartHint("the dependency check"), undefined, { next_action: "checking_design_dependencies",
       dependency_check: { op_id: stopOp, commit: adoption.repository.commit, state: "stopping" } }],
-    ["a stopped dependency check", restartHint("the dependency check"), { next_action: "restart_check",
+    ["a stopped dependency check", restartHint("the dependency check"), undefined, { next_action: "restart_check",
       dependency_check: { op_id: stopOp, commit: adoption.repository.commit, state: "stopped" } }],
-    ["stopping tests", restartHint("the tests"), { next_action: "wait_for_baseline", baseline: baselineOf({ state: "stopping" }) }],
-    ["stopped tests", restartHint("the tests"), { next_action: "restart_check",
+    ["stopping tests", restartHint("the tests"), undefined, { next_action: "wait_for_baseline", baseline: baselineOf({ state: "stopping" }) }],
+    ["stopped tests", restartHint("the tests"), undefined, { next_action: "restart_check",
       baseline: baselineOf({ state: "interrupted", failure_reason: "stopped" }) }],
-    ["a failed dependency check", retryHint("the dependency check"), { next_action: "retry_design_dependencies", baseline: adoption.baseline }],
-    ["a failed boundary check", retryHint("the boundary check"), { next_action: "retry_service_imports", baseline: adoption.baseline,
+    ["a failed dependency check", retryHint("the dependency check"), retryHint("the dependency check"), { next_action: "retry_design_dependencies", baseline: adoption.baseline }],
+    ["a failed boundary check", retryHint("the boundary check"), retryHint("the boundary check"), { next_action: "retry_service_imports", baseline: adoption.baseline,
       import_check_failure: { message: "Fix the design." } }],
   ]) {
     host.getAdoption = () => ({ repository: adoption.repository, ...fields });
@@ -455,6 +462,10 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     assert.equal(composer().submitLabel, "Save request", name);
     assert.equal(composer().submitHint, hint, name);
     assert.equal(composer().startNotice, undefined, `${name}: no second note`);
+    const held = controller.projectComposer({ migration: standaloneMigration, test_repair: undefined,
+      adoption: host.getAdoption() }, false)().props;
+    assert.equal(held.submitLabel, "Save request", `${name}: beside a migration`);
+    assert.equal(held.submitHint, besideMigration, `${name}: beside a migration`);
     await submit();
     assert.equal(calls.at(-1).operation, "start_repository_brief", name);
     assert.equal(announced.at(-1), "Request saved.", name);
@@ -5563,6 +5574,14 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       for (const id of ids.split(" ")) assert.match(html, new RegExp(`id="${id}"`), `${name}: ${id}`);
     }
   }
+  // Beside a standalone migration the card keeps the hold sentence, which
+  // the draft that migration holds leaves out.
+  const besideMigration = renderToStaticMarkup(WorkspaceAdoptionCards({
+    ...homeHeldProps, migration: { ...queuedMigration, feature_change_id: undefined },
+    workspaceAdoption: stopAdoption("restart_check",
+      testsCheck({ state: "interrupted", failure_reason: "stopped", message: "You stopped this baseline check." })),
+  }));
+  assert.equal(besideMigration.split(holdsAllRequests("the tests")).length - 1, 1, "beside a standalone migration");
   const migrationUnsavedDep = renderToStaticMarkup(WorkspaceAdoptionCards({
     ...homeHeldProps,
     workspaceAdoption: stopAdoption("checking_design_dependencies", dependencyCheck("running", unsaved("storage"))),
