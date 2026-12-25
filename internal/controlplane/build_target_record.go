@@ -82,8 +82,6 @@ const (
 	buildTargetProjectMoved buildTargetCause = "project_moved"
 	// buildTargetSetAside applies reconciled agreements after setting one aside.
 	buildTargetSetAside buildTargetCause = "set_aside"
-	// buildTargetRebuild identifies a new build from the same agreement.
-	buildTargetRebuild buildTargetCause = "rebuild"
 	// buildTargetCheckAgain starts fresh checks after an earlier merge.
 	buildTargetCheckAgain buildTargetCause = "check_again"
 )
@@ -400,7 +398,7 @@ func validateBuildTargetInputs(target buildTarget, ids map[string]struct{}) erro
 	}
 	switch target.Cause {
 	case buildTargetAgreement, buildTargetDependencies, buildTargetProjectMoved, buildTargetSetAside,
-		buildTargetRebuild, buildTargetCheckAgain:
+		buildTargetCheckAgain:
 		return nil
 	default:
 		return fmt.Errorf("a build target records an unknown cause %q", target.Cause)

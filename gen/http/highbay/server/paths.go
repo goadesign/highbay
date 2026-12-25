@@ -619,11 +619,6 @@ func RestoreSetAsideChangeHighbayPath() string {
 	return "/build/set-aside/restore"
 }
 
-// RebuildFromScratchHighbayPath returns the URL path to the highbay service rebuild_from_scratch HTTP endpoint.
-func RebuildFromScratchHighbayPath(targetID string) string {
-	return fmt.Sprintf("/build/target/%v/rebuild", targetID)
-}
-
 // VerifyBuildTargetHighbayPath returns the URL path to the highbay service verify_build_target HTTP endpoint.
 func VerifyBuildTargetHighbayPath(targetID string) string {
 	return fmt.Sprintf("/build/target/%v/verify", targetID)

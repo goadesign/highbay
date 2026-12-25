@@ -2607,7 +2607,6 @@ test("Discover views derive manual actions strictly from server brief.action and
     buildBusy: false,
     showBuild: false,
     heading: undefined,
-    buildTitle: "",
     buildAddress: { kind: "build" },
     buildVerdict: undefined,
     building: false,
@@ -6184,7 +6183,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     buildBusy: false,
     showBuild: false,
     heading: undefined,
-    buildTitle: "",
     buildAddress: { kind: "project" },
     buildVerdict: undefined,
     building: false,
@@ -6374,7 +6372,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     buildBusy: false,
     showBuild: false,
     heading: undefined,
-    buildTitle: "",
     buildAddress: { kind: "project" },
     buildVerdict: undefined,
     building: false,
@@ -8471,7 +8468,7 @@ test("a Build files pane closes when another build replaces the one it was opene
   assert.equal(controller.state.evidence, null, "leaving Build closes the pane");
   controller.openServiceFiles(selection, firstStart);
   controller.reconcileOpenBuild(openBuild("2026-12-23T21:00:00Z", "tgt-5"));
-  assert.equal(controller.state.evidence, null, "a rebuild or new check closes it");
+  assert.equal(controller.state.evidence, null, "another numbered Build closes it");
   controller.openServiceFiles(selection, firstStart);
   controller.reconcileOpenBuild(undefined);
   assert.equal(controller.state.evidence, null, "a merged or dropped build closes it");
@@ -9238,7 +9235,6 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     buildBusy: false,
     showBuild: false,
     heading: undefined,
-    buildTitle: "",
     buildAddress: { kind: "build" },
     buildVerdict: undefined,
     building: false,
@@ -10344,7 +10340,6 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     buildBusy: false,
     showBuild: false,
     heading: undefined,
-    buildTitle: "",
     buildAddress: { kind: "build" },
     buildVerdict: undefined,
     building: false,
@@ -13223,7 +13218,6 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     buildBusy: false,
     showBuild: false,
     heading: undefined,
-    buildTitle: "",
     buildAddress: { kind: "build" },
     buildVerdict: undefined,
     building: false,
@@ -16048,7 +16042,6 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   const blockedBuildHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
     adoption: { state: { evidence: null }, checkNotice: () => null },
     heading: "Building the service",
-    buildTitle: "Checkout order",
     buildAddress: { kind: "change", id: "chg-orders" },
     buildVerdict: undefined,
     missingAgreementTitle: false,
@@ -16714,7 +16707,6 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     },
     heading: buildModel.buildHeading(openBuild, failedAutoVerifyTarget),
     adoption: { state: { evidence: null }, checkNotice: () => null },
-    buildTitle: "Orders",
     buildAddress: { kind: "change", id: "chg-orders" },
     missingAgreementTitle: false,
     agreementRow: (a) => ({ id: a.change_id, title: "Orders", address: { kind: "change", id: a.change_id } }),
@@ -17395,7 +17387,6 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
         },
         heading: buildModel.buildHeading(openBuild, failedAutoVerifyTarget),
         adoption: { state: { evidence: null }, checkNotice: () => null },
-        buildTitle: "Orders",
         buildAddress: { kind: "change", id: "chg-orders" },
         missingAgreementTitle: false,
         agreementRow: (a) => ({ id: a.change_id, title: "Orders", address: { kind: "change", id: a.change_id } }),
@@ -19761,8 +19752,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     });
     assert.equal(detail().getAttribute("data-build-row"), "service:catalog", "Home key returns to first row");
 
-    // 4. A new build (a rebuild or new check) resets manual selection back to
-    // auto-follow, and failure flow keys render human labels.
+    // 4. A new numbered Build resets manual selection back to auto-follow, and
+    // failure flow keys render human labels.
     React.act(() => {
       root.render(React.createElement(BuildView, {
         ...baseProps,
@@ -20227,7 +20218,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     // workspace does: the work comes from buildStageWork.
     const renderBuildStage = (target, saved, roles, activity) => React.act(() => {
       root.render(React.createElement(WorkspaceBuildStage, {
-        adoption: { state: { evidence: null }, checkNotice: () => null }, heading: "Repairing", buildTitle: "Library loans",
+        adoption: { state: { evidence: null }, checkNotice: () => null }, heading: "Repairing",
         buildAddress: { kind: "change", id: "chg-lib" }, missingAgreementTitle: false,
         agreementRow: () => sharedAgreement, included: [sharedAgreement], waitingAgreements: [],
         work: buildStageWork(target, saved, roles, activity),
@@ -21348,7 +21339,6 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       team: { channel: "#team", roles: [finishedCatalogBuilder], recent_messages: [] },
     },
     heading: "Verification passed",
-    buildTitle: "Catalog availability",
     buildAddress: { kind: "change", id: "chg-1" },
     missingAgreementTitle: false,
     agreementRow: (a) => ({ id: a.change_id, title: a.summary ?? a.change_id, address: { kind: "change", id: a.change_id } }),
@@ -24280,7 +24270,7 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
   };
   const stage = (targetID, saved, startedAt = firstStart) => React.createElement(WorkspaceBuildStage, {
     adoption: { ...adoption, state: { evidence } }, request,
-    draftScope: "build-files", heading: "Building the services", buildTitle: "Cap shipment refunds",
+    draftScope: "build-files", heading: "Building the services",
     buildAddress: { kind: "change", id: "chg-orders" }, missingAgreementTitle: false,
     agreementRow: () => ({ id: "k1", title: "Cap shipment refunds", address: { kind: "change", id: "chg-orders" } }),
     included: [{ id: "k1", title: "Cap shipment refunds", address: { kind: "change", id: "chg-orders" } }],
@@ -24481,7 +24471,7 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
     assert.equal(selectedRow(), "Verify");
     assert.equal(document.activeElement === document.body, true, "a row the owner switched away from keeps no claim");
 
-    // A rebuild starts another numbered Build while the owner reads
+    // Another numbered Build replaces this one while the owner reads
     // Shipments' files with Shipments selected. The controller closes the
     // pane (its reconcileOpenBuild test owns that); nothing of the earlier
     // Build takes focus, and the new Build's heading does.
@@ -24493,18 +24483,18 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
       .find((item) => item.textContent.trim() === "Review files")));
     await React.act(async () => root.render(stage("tgt-8", details("tgt-8"))));
     assert.equal(document.activeElement?.closest(".dp") === null, false, "the open pane holds focus");
-    const rebuilt = "2026-12-23T21:00:00Z";
+    const nextStart = "2026-12-23T21:00:00Z";
     serverTarget = "tgt-9";
     evidence = null;
-    await React.act(async () => root.render(stage("tgt-9", details("tgt-9"), rebuilt)));
+    await React.act(async () => root.render(stage("tgt-9", details("tgt-9"), nextStart)));
     assert.equal(paneTitle(), undefined);
     assert.equal(document.activeElement === document.querySelector("main h1"), true,
       "the new Build's heading takes the focus the earlier Build's pane held");
     // A row focused in a Build that a new one replaces does not take focus
     // in the new Build either.
-    const rebuiltAgain = "2026-12-23T22:00:00Z";
+    const laterStart = "2026-12-23T22:00:00Z";
     tab("service:orders").focus();
-    await React.act(async () => root.render(stage("tgt-10", details("tgt-9"), rebuiltAgain)));
+    await React.act(async () => root.render(stage("tgt-10", details("tgt-9"), laterStart)));
     assert.equal(document.activeElement === document.querySelector("main h1"), true,
       "the new Build's heading takes the focus the earlier Build's row held");
     // Focus the owner already moved off Build stays where they put it.

@@ -30,7 +30,6 @@ export interface WorkspaceBuildStageProps {
   addWaiting?: BuildWaitingAction;
   proposalArrival?: ProposalArrival;
   heading?: string;
-  buildTitle: string;
   buildAddress: WorkspaceAddress;
   buildVerdict?: WorkspaceAddress;
   missingAgreementTitle: boolean;
@@ -57,7 +56,7 @@ export interface WorkspaceBuildStageProps {
 }
 
 export function WorkspaceBuildStage({
-  workspace, draftScope, buildFocus, addWaiting, proposalArrival, heading, buildTitle, buildVerdict,
+  workspace, draftScope, buildFocus, addWaiting, proposalArrival, heading, buildVerdict,
   missingAgreementTitle, agreementRow,
   included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
   buildError, subjectError, buildBusy, disconnected, agents,
@@ -394,15 +393,10 @@ export function WorkspaceBuildStage({
         />
       ) : undefined}
       controls={{
-        title: buildTitle,
         pause: onPauseBuild !== undefined && !missingAgreementTitle && !verificationUnreadable ? onPauseBuild : undefined,
         resume: paused && !missingAgreementTitle && !verificationUnreadable
           ? () => onUpdateBuild({ operation: "resume_build", payload: { target_id: activeTarget.id } })
           : undefined,
-        rebuild: setup.progress.state !== "preparing" && !missingAgreementTitle && !verificationUnreadable ? {
-          source: activeTarget.project_branch ?? activeTarget.project_commit,
-          start: () => onUpdateBuild({ operation: "rebuild_from_scratch", payload: { target_id: activeTarget.id } }),
-        } : undefined,
       }}
       recovery={recovery}
       addWaiting={addWaiting}

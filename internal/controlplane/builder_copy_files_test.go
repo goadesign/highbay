@@ -34,7 +34,7 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	base := writeAssignmentInventoryFixture(t, cp, saved.Base, shopInventoryFixture)
 	saved.BaseCommits[0], saved.Targets[0].BaseCommit = base, base
 	// The project still lists a set-aside agreement whose Change Card is absent.
-	// Build has no title for it and withholds Rebuild from scratch.
+	// Build has no title for it and offers to retry reading request titles.
 	untitled := buildAgreement{ChangeID: "separate-request", RequestRevision: change.RequestRevision}
 	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved, SetAside: []buildAgreement{untitled}})
 	copy, err := testwriter.MakeCopy(user, cp.currentWorkspaceDir(), testwriter.BuilderSlotRole(0),

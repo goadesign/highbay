@@ -849,7 +849,6 @@ function openWorkspace(
           showBuild={showBuild}
           onPauseBuild={pauseBuildHandler}
           heading={heading}
-          buildTitle={buildTitle}
           buildAddress={buildAddress}
           buildVerdict={buildVerdict}
           building={building}

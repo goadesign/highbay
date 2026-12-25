@@ -74,7 +74,6 @@ export interface WorkspaceStageBodyProps {
   showBuild: boolean;
   onPauseBuild?: () => void;
   heading: string | undefined;
-  buildTitle: string;
   buildAddress: WorkspaceAddress;
   buildVerdict: VerdictAddress | undefined;
   building: boolean;
@@ -160,7 +159,7 @@ export interface WorkspaceStageBodyProps {
 export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactElement {
   const {
     mergeNotice, proposalArrival, address, workspace, disconnected, disabled, buildBusy, showBuild, onPauseBuild,
-    heading, buildTitle, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
+    heading, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
     included, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
@@ -287,7 +286,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         buildFocus={address.kind === "build" ? address : undefined} addWaiting={addWaiting}
         proposalArrival={proposalArrival}
         heading={heading}
-        buildTitle={buildTitle}
         buildAddress={buildAddress}
         buildVerdict={buildVerdict}
         missingAgreementTitle={missingAgreementTitle}

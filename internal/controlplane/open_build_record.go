@@ -145,8 +145,6 @@ type (
 		TargetSetup buildTargetSetup `json:"target_setup,omitzero"`
 		// Paused preserves the current build while stopping its work admission.
 		Paused bool `json:"paused,omitempty"`
-		// ReplaceCopies records the owner's pending rebuild before copy removal.
-		ReplaceCopies bool `json:"replace_copies,omitempty"`
 		// Base is the project commit from which this build's branches begin.
 		Base string `json:"base"`
 		// MadeFrom is the immutable provenance evaluated with the agreed design.

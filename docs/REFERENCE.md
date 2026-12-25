@@ -257,8 +257,8 @@ approving it. Choose **Set aside** from the first request's actions and
 confirm **Set aside**. The working copies and commits stay available.
 Open **Set aside**, choose **Resume** for the request, then choose
 **Start build** when the agreements are ready. A new build generates its
-starting commit from the project branch. **Retry build setup** and
-**Rebuild from scratch** reuse the earlier build's generated commit.
+starting commit from the project branch. **Retry build setup** reuses the
+earlier build's generated commit.
 
 If you already merged an affected build, inspect both folders in that
 merge and correct any unintended changes in Git before starting a new
@@ -2876,10 +2876,7 @@ its revision are still at the approval's `suite_commit` and, when promotion
 settings are stored, the release binaries still have the approved digests. A
 later report of the tests, the acceptance of other tests, a build after which
 Highbay does not accept the same commit again, or changed release binaries
-hide it; the card file keeps it. After the user rebuilds an unmerged,
-undropped open build of the same change, Highbay's check of a report accepts the
-same commit again only while that build's branch `highbay/tests-<n>` still
-points at it and the files it checked are exactly the files that commit holds.
+hide it; the card file keeps it.
 A build started after a merge or drop is a new numbered build on a new
 `highbay/tests-<n>` branch at the project's current commit, so the earlier
 approval stays hidden.
@@ -5264,9 +5261,7 @@ uncommitted work. The next build recreates the folder.
 A project has one open numbered build. The owner can add one or more ready
 agreements to it by sending the latest accepted target ID. A new target stays
 in the same numbered build and keeps earlier commits and existing working
-copies. Workers move to the new target when they next take work. **Rebuild
-from scratch** starts a new numbered build and replaces the damaged build
-copies after the owner confirms the observed project branch and commit.
+copies. Workers move to the new target when they next take work.
 When Highbay sees that a passing target has landed in Git, **Run checks again**
 is available if its agreements changed no service, the project uses written
 tests, and there is no open build. Eligibility follows the result that landed,
@@ -5354,7 +5349,6 @@ compares it with the latest accepted target, including one still in setup.
 | `start_build_workers` | `POST /build/target/{target_id}/start-workers` | Target progress after starting missing workers for the ready build. |
 | `set_aside_change` | `POST /build/set-aside` with the exact agreement and its observed placement. | Workspace with the agreement set aside and any dependent designs awaiting reconciliation. |
 | `restore_set_aside_change` | `POST /build/set-aside/restore` with the exact agreement. | Workspace with the agreement waiting again. |
-| `rebuild_from_scratch` | `POST /build/target/{target_id}/rebuild` | A fresh build using the target's agreement list. Highbay checks the project branch and commit again, replaces its managed working copies and keeps committed work on the old branches. |
 | `run_checks_again` | `POST /build/target/{target_id}/check-again` with an ID from `checkable_merges`. | A new checks-only build at the current project commit. The earlier merge stays visible. |
 
 If an earlier target or dependency update stopped during setup, adding or
