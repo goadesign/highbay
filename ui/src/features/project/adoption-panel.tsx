@@ -7,7 +7,7 @@ import type {
   BaselineTestFailure, DependencyFloorBlock, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
 } from "../../types";
 import {
-  adoptionReadinessBadge, baselineAwaitsCleanup, baselineRecovery, baselineSummary, canRunFirstBaseline, dependencyCheckFailure, designStartNotice,
+  adoptionReadinessBadge, baselineAwaitsCleanup, baselineRecovery, baselineSummary, baselineTestsPurpose, canRunFirstBaseline, dependencyCheckFailure, designStartNotice,
   findingBadge, hasServiceCheck, isGoRepositoryClass,
   heldDesign, repositoryBlockers, repositoryCheckWaitDetail, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, restartableCheck,
   retryableBaselineCleanup, runningCheckFor, shortCommit, stopHoldsDesign, stoppableCheck,
@@ -23,7 +23,7 @@ import {
   DependencyCheckSection, RepositoryCheckButtons, type RepositoryCheckControls,
 } from "./repository-check-actions";
 import { RepositoryBlockers, type FindingFilesRenderer } from "./repository-blockers";
-import { RunningCheckBadge, RunningCheckNotice } from "./running-check-status";
+import { RunningCheckBadge, RunningCheckNotice, runningCheckStopDescription } from "./running-check-status";
 
 export interface ServiceCheckActionState {
   brief?: Pick<WorkspaceChange, "change_id" | "summary" | "action">;
@@ -398,6 +398,7 @@ export function AdoptionPanel({
               )}
               {runningCheck === undefined && baselineDetail === undefined ? null : (
                 <RunningCheckNotice running={runningCheck} id={baselineNoticeID}
+                  purpose={currentRun ? baselineTestsPurpose : undefined}
                   outdated={runningCheck === undefined ? (
                     <>
                       {failedCheck && requestSaved ? "Your request is saved. " : null}
@@ -435,6 +436,8 @@ export function AdoptionPanel({
               <RepositoryCheckButtons
                 stop={stopBaseline} restart={restartBaseline} controls={checkControls} disabled={disabled}
                 describedBy={baselineDetail === undefined ? undefined : baselineNoticeID}
+                stopDescribedBy={baselineDetail === undefined ? undefined
+                  : currentRun ? runningCheckStopDescription(baselineNoticeID) : baselineNoticeID}
               />
             )}
             {recovery || cleanupHeld ? null : openOutput}

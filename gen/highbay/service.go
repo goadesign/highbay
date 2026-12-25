@@ -5965,9 +5965,10 @@ type RepositoryCheckPreparation struct {
 	Step RepositoryCheckStep
 }
 
-// no_space: the disk or quota that holds the project is full, so freeing space
-// lets a later try succeed. storage: any other failure to read or write the
-// project's saved state.
+// no_space: the disk or quota that holds the project's state folder, where
+// Highbay saves the check's result, is full, so freeing space lets a later try
+// succeed. storage: any other failure to read or write the project's saved
+// state.
 type RepositoryCheckSaveFailure string
 
 // source: Highbay copies the committed module. modules: Go prepares

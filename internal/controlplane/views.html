@@ -122369,35 +122369,39 @@ return adoption.baseline?.state === "running" && progress !== "unobserved" && pr
 }
 }
 }
-function runningCheckStatus({ progress }, lastHeard = !1) {
-let heard = lastHeard ? " when last heard" : "";
+function runningCheckReport({ progress }, lastHeard = !1) {
+let heard = lastHeard ? " when last heard" : "", observed = (fact) => lastHeard ? "Last heard: ".concat(fact) : fact;
 switch (progress.type) {
 case "preparing": {
-let steps = {
+let step = {
 source: "Copying the committed module",
 modules: "Downloading Go modules",
 dependency_source: "Preparing the repository for the dependency check",
 dependencies: "Checking Go dependencies",
 repair_design: "Evaluating the committed design"
-};
-return "".concat(steps[progress.value.step]).concat(heard, ".");
+}[progress.value.step];
+return { fact: observed(step), sentence: "".concat(step).concat(heard, ".") };
 }
 case "testing": {
 let { finished, failed } = progress.value;
 if (finished === 0)
-return lastHeard ? "Running tests. No package had finished when last heard." : "Running tests. No package has finished yet.";
-let counted = "".concat(finished, " ").concat(finished === 1 ? "package" : "packages", " finished");
-return failed === 0 ? "Running tests: ".concat(counted).concat(heard, ".") : "Running tests: ".concat(counted, ", ").concat(failed, " failed").concat(heard && ",".concat(heard), ".");
+return {
+fact: observed("No package checked yet"),
+sentence: lastHeard ? "Running tests. No package had been checked when last heard." : "Running tests. No package checked yet."
+};
+let checked = "".concat(finished, " ").concat(finished === 1 ? "package" : "packages", " checked");
+return failed === 0 ? { fact: observed(checked), sentence: "Running tests: ".concat(checked).concat(heard, ".") } : { fact: observed("".concat(checked, " \xB7 ").concat(failed, " failed")), sentence: "Running tests: ".concat(checked, ", ").concat(failed, " failed").concat(heard && ",".concat(heard), ".") };
 }
 case "unobserved":
-return "Started before this Highbay server started.";
-case "unsaved": {
-let retry = "Highbay couldn\u2019t save the check result. It\u2019s trying again.";
-return progress.value.reason === "no_space" ? "".concat(retry, " The disk that holds the project is full: free some space.") : retry;
+return { fact: "Started before this Highbay server started", sentence: "Started before this Highbay server started." };
+case "unsaved":
+return progress.value.reason === "no_space" ? {
+fact: "Disk full \xB7 result not saved",
+sentence: "The check result isn\u2019t saved: the disk with Highbay\u2019s state folder is full. Free some space so the next try can save it."
+} : { fact: unsavedResultLabel, sentence: "The check result isn\u2019t saved yet. Trying again." };
 }
 }
-}
-var unobservedCheckDetail = "This server can\u2019t follow or stop it. Discover updates once the check\u2019s files are released.", unsavedResultLabel = "Result not saved";
+var baselineTestsPurpose = "These tests show which failures were already present before your change.", unobservedCheckDetail = "This server can\u2019t follow or stop it. Discover updates once the check\u2019s files are released.", unsavedResultLabel = "Result not saved";
 function restartableCheck(adoption) {
 return adoption?.next_action === "restart_check" ? checkoutStoppedCheck(adoption) : void 0;
 }
@@ -126048,13 +126052,20 @@ default:
 return running.progress.type === "unsaved" ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "warning", children: unsavedResultLabel }) : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "accent", children: "Running" });
 }
 }
-function RunningCheckNotice({ running, id, outdated, holds, label, live = !1 }) {
-let contact2 = checkContact(useServerContact(), running), reconnecting = contact2?.state === "reconnecting", progress = running === void 0 ? void 0 : runningCheckStatus(running, reconnecting), unobserved = running?.progress.type === "unobserved", wait = reconnecting ? holds === void 0 ? "Reconnecting to Highbay." : "Stop is available after reconnecting." : contact2?.state === "stale" ? "Waiting for an update from Highbay." : unobserved ? unobservedCheckDetail : void 0, status = outdated ?? [label, progress, wait].filter(Boolean).join(" "), contactLine = contact2 === void 0 ? void 0 : "".concat(contact2.state === "recent" ? "Contact" : "Last contact", " with Highbay ").concat(contactTime(contact2.at)), observation = [outdated === void 0 ? void 0 : progress, contactLine].filter(Boolean).join(" ");
+function RunningCheckNotice({ running, id, outdated, purpose, holds, label, live = !1 }) {
+let contact2 = checkContact(useServerContact(), running), reconnecting = contact2?.state === "reconnecting", progress = running === void 0 ? void 0 : runningCheckReport(running, reconnecting).sentence, unobserved = running?.progress.type === "unobserved", wait = reconnecting ? holds === void 0 ? "Reconnecting to Highbay." : "Stop is available after reconnecting." : contact2?.state === "stale" ? "Waiting for an update from Highbay." : unobserved ? unobservedCheckDetail : void 0, status = outdated ?? [label, progress, wait].filter(Boolean).join(" "), contactLine = contact2 === void 0 ? void 0 : "Highbay last answered at ".concat(contactTime(contact2.at), "."), observation = [outdated === void 0 ? void 0 : progress, contactLine].filter(Boolean).join(" ");
 return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)(import_jsx_runtime62.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { id, className: "adoption-baseline-copy", role: live ? "status" : void 0, tabIndex: -1, children: status }),
+purpose === void 0 || outdated !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "adoption-baseline-copy", children: purpose }),
 observation === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "adoption-baseline-copy", children: observation }),
-holds === void 0 || reconnecting ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "adoption-baseline-copy", children: holds })
+holds === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { id: holdsID(id), className: "adoption-baseline-copy", hidden: reconnecting, children: holds })
 ] });
+}
+function runningCheckStopDescription(id) {
+return "".concat(id, " ").concat(holdsID(id));
+}
+function holdsID(id) {
+return "".concat(id, "-holds");
 }
 function checkContact(contact2, running) {
 return running !== void 0 && contact2?.opIDs.includes(running.op_id) ? contact2 : void 0;
@@ -126064,7 +126075,7 @@ var import_jsx_runtime63 = __toESM(require_jsx_runtime()), checkActionLabels = {
 dependencies: { stop: "Stop dependency check", restart: "Restart dependency check" },
 baseline: { stop: "Stop tests", restart: "Restart tests" }
 };
-function RepositoryCheckButtons({ stop, restart, controls, disabled, describedBy }) {
+function RepositoryCheckButtons({ stop, restart, controls, disabled, describedBy, stopDescribedBy }) {
 let { changeFor, onStop, onRestart, takeRestartFocus } = controls, stopping = stop === void 0 ? void 0 : changeFor(stop.opID)?.pending, restarting = restart === void 0 ? void 0 : changeFor(restart.opID)?.pending;
 return /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)(import_jsx_runtime63.Fragment, { children: [
 stop === void 0 || onStop === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
@@ -126072,7 +126083,7 @@ Button,
 {
 variant: "secondary",
 disabled: disabled || (stopping ?? null) !== null,
-"aria-describedby": describedBy,
+"aria-describedby": stopDescribedBy,
 onClick: () => onStop(stop),
 children: stopping === "stop" ? "Stopping\u2026" : checkActionLabels[stop.check].stop
 }
@@ -126117,7 +126128,8 @@ stop,
 restart,
 controls,
 disabled,
-describedBy: noticeID
+describedBy: noticeID,
+stopDescribedBy: runningCheckStopDescription(noticeID)
 }
 ) })
 ] });
@@ -126396,6 +126408,7 @@ RunningCheckNotice,
 {
 running: runningCheck,
 id: baselineNoticeID,
+purpose: currentRun ? baselineTestsPurpose : void 0,
 outdated: runningCheck === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)(import_jsx_runtime65.Fragment, { children: [
 failedCheck && requestSaved ? "Your request is saved. " : null,
 optionalOpeningTest ? "Run now to spot existing failures, or let Highbay check when you start." : diagnosticExcerpt2 === void 0 ? baselineDetail : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)(import_jsx_runtime65.Fragment, { children: [
@@ -126430,7 +126443,8 @@ stop: stopBaseline,
 restart: restartBaseline,
 controls: checkControls,
 disabled,
-describedBy: baselineDetail === void 0 ? void 0 : baselineNoticeID
+describedBy: baselineDetail === void 0 ? void 0 : baselineNoticeID,
+stopDescribedBy: baselineDetail === void 0 ? void 0 : currentRun ? runningCheckStopDescription(baselineNoticeID) : baselineNoticeID
 }
 ),
 recovery || cleanupHeld ? null : openOutput,
@@ -130120,7 +130134,7 @@ showStop && serviceCheck.onStop !== void 0 ? /* @__PURE__ */ (0, import_jsx_runt
 Button,
 {
 variant: "secondary",
-"aria-describedby": serviceCheck.running === void 0 && serviceCheck.notice === void 0 ? void 0 : serviceNoticeID,
+"aria-describedby": serviceCheck.running !== void 0 ? runningCheckStopDescription(serviceNoticeID) : serviceCheck.notice === void 0 ? void 0 : serviceNoticeID,
 disabled: busy || serviceCheck.stopping === !0,
 onClick: serviceCheck.onStop,
 children: serviceCheck.stopping === !0 ? "Stopping\u2026" : "Stop dependency check"
@@ -133266,14 +133280,14 @@ repair_check: isRunningOriginalTestProof(workspace.test_repair) ? "Checking the 
 build_setup: "Preparing the build",
 verification_running: "Checking the build",
 verification_passed: "Verification passed"
-}[kind], running = kind === "repair_check" ? workspace.test_repair?.running_check : kind === "baseline" ? runningCheckFor(workspace.adoption, workspace.adoption?.baseline?.op_id) : void 0, detail = running === void 0 ? operation : running.progress.type === "unsaved" ? runningCheckStatus(running, disconnected) : "".concat(operation, " \xB7 ").concat(runningCheckStatus(running, disconnected));
+}[kind], running = kind === "repair_check" ? workspace.test_repair?.running_check : kind === "baseline" ? runningCheckFor(workspace.adoption, workspace.adoption?.baseline?.op_id) : void 0, report = running === void 0 ? void 0 : runningCheckReport(running, disconnected), summary = report === void 0 ? operation : running?.progress.type === "unsaved" ? report.sentence : "".concat(operation, " \xB7 ").concat(report.sentence), tone = kind === "verification_passed" ? "done" : "working";
 return {
 runID,
-row: { title: "Highbay", detail, tone: kind === "verification_passed" ? "done" : "working", announcement: detail, action: open2 },
+row: { title: "Highbay", detail: report?.fact ?? operation, tone, announcement: summary, action: open2 },
 role: {
 handle: kind,
 title: "Highbay",
-summary: detail,
+summary,
 actions: open2 === void 0 ? [] : [{ id: "result", ...open2 }]
 }
 };

@@ -2532,8 +2532,9 @@ as `stopping`, carries it only while its progress is `unsaved`:
   server can neither follow nor stop it.
 - `unsaved` when Highbay could not save the check's result and keeps trying
   until a save succeeds. `reason` is `no_space` when the disk or quota that
-  holds the project is full, so freeing space lets the next try succeed, and
-  `storage` for any other failure. The check can't be stopped meanwhile.
+  holds the project's state folder, where Highbay saves the result, is full, so
+  freeing space lets the next try succeed, and `storage` for any other
+  failure. The check can't be stopped meanwhile.
   Whether its Go commands ended is for the saved result to say once a save
   succeeds.
 

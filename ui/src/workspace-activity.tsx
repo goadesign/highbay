@@ -4,7 +4,7 @@ import {
   agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine, agentReportStep,
   describeActivitySubject, questionActivitySubject, selectActivityRows,
 } from "./domain/activity";
-import { runningCheckFor, runningCheckStatus } from "./domain/adoption";
+import { runningCheckFor, runningCheckReport } from "./domain/adoption";
 import { teamMessageRefID, teamMessageRefMatches, type MessageDeliveryTracker } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import { matchesStart } from "./domain/launch-choices";
@@ -935,7 +935,8 @@ function describeDesignCheck({ step }: DesignCheckProgress): ActivityPresentatio
 }
 
 // describeOperation formats work the server already selected. A running
-// repository check adds what Highbay observed of it, in the card's words.
+// repository check leads its one-line row with what Highbay observed of it,
+// and the activity list adds the card's full sentence after the operation.
 function describeOperation(
   kind: Extract<WorkspaceActivityWork["actor"], { type: "highbay" }>["value"],
   open: ActivityPanelAction | undefined,
@@ -954,16 +955,17 @@ function describeOperation(
   }[kind];
   const running = kind === "repair_check" ? workspace.test_repair?.running_check
     : kind === "baseline" ? runningCheckFor(workspace.adoption, workspace.adoption?.baseline?.op_id) : undefined;
+  const report = running === undefined ? undefined : runningCheckReport(running, disconnected);
   // A result Highbay retries to save belongs to a check whose helper returned,
-  // so the row says only that, never that the check still runs.
-  const detail = running === undefined ? operation : running.progress.type === "unsaved"
-    ? runningCheckStatus(running, disconnected) : `${operation} · ${runningCheckStatus(running, disconnected)}`;
+  // so the list says only that, never that the check still runs.
+  const summary = report === undefined ? operation
+    : running?.progress.type === "unsaved" ? report.sentence : `${operation} · ${report.sentence}`;
   const tone = kind === "verification_passed" ? "done" : "working";
   return {
     runID,
-    row: { title: "Highbay", detail, tone, announcement: detail, action: open },
+    row: { title: "Highbay", detail: report?.fact ?? operation, tone, announcement: summary, action: open },
     role: {
-      handle: kind, title: "Highbay", summary: detail,
+      handle: kind, title: "Highbay", summary,
       actions: open === undefined ? [] : [{ id: "result", ...open }],
     },
   };

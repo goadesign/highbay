@@ -381,15 +381,21 @@ export function stoppableCheck(adoption: WorkspaceAdoption | undefined): Reposit
   }
 }
 
-// runningCheckStatus says what Highbay observed of a running check last, as
-// a sentence: its step, the packages whose tests finished, that Highbay
-// cannot follow it, or that Highbay keeps trying to save its result. The card
-// and the activity row show the same words. go test reports no total, so the
-// count never implies remaining work. A failed save says nothing about the
-// check's commands, which only its saved result reports.
-// lastHeard dates the observation to the page's last contact with Highbay.
-export function runningCheckStatus({ progress }: RunningRepositoryCheck, lastHeard = false): string {
+// RunningCheckReport is what Highbay observed of a running check last, at two
+// lengths from one observation: fact leads with what changes, for a one-line
+// row, and sentence is the card's and the activity list's full sentence.
+export type RunningCheckReport = { fact: string; sentence: string };
+
+// runningCheckReport says what Highbay observed of a running check last: its
+// step, the packages go test checked so far, that this server cannot follow
+// it, or that Highbay keeps trying to save its result and, on a full disk,
+// what frees the next try. go test reports no total, so the count never
+// implies remaining work. A failed save says nothing about the check's
+// commands, which only its saved result reports. lastHeard dates a step or
+// count to the page's last answer from Highbay.
+export function runningCheckReport({ progress }: RunningRepositoryCheck, lastHeard = false): RunningCheckReport {
   const heard = lastHeard ? " when last heard" : "";
+  const observed = (fact: string) => lastHeard ? `Last heard: ${fact}` : fact;
   switch (progress.type) {
     case "preparing": {
       const steps = {
@@ -399,24 +405,36 @@ export function runningCheckStatus({ progress }: RunningRepositoryCheck, lastHea
         dependencies: "Checking Go dependencies",
         repair_design: "Evaluating the committed design",
       } satisfies Record<typeof progress.value.step, string>;
-      return `${steps[progress.value.step]}${heard}.`;
+      const step = steps[progress.value.step];
+      return { fact: observed(step), sentence: `${step}${heard}.` };
     }
     case "testing": {
       const { finished, failed } = progress.value;
       if (finished === 0) {
-        return lastHeard ? "Running tests. No package had finished when last heard." : "Running tests. No package has finished yet.";
+        return {
+          fact: observed("No package checked yet"),
+          sentence: lastHeard ? "Running tests. No package had been checked when last heard." : "Running tests. No package checked yet.",
+        };
       }
-      const counted = `${finished} ${finished === 1 ? "package" : "packages"} finished`;
-      return failed === 0 ? `Running tests: ${counted}${heard}.` : `Running tests: ${counted}, ${failed} failed${heard && `,${heard}`}.`;
+      const checked = `${finished} ${finished === 1 ? "package" : "packages"} checked`;
+      return failed === 0
+        ? { fact: observed(checked), sentence: `Running tests: ${checked}${heard}.` }
+        : { fact: observed(`${checked} · ${failed} failed`), sentence: `Running tests: ${checked}, ${failed} failed${heard && `,${heard}`}.` };
     }
     case "unobserved":
-      return "Started before this Highbay server started.";
-    case "unsaved": {
-      const retry = "Highbay couldn’t save the check result. It’s trying again.";
-      return progress.value.reason === "no_space" ? `${retry} The disk that holds the project is full: free some space.` : retry;
-    }
+      return { fact: "Started before this Highbay server started", sentence: "Started before this Highbay server started." };
+    case "unsaved":
+      return progress.value.reason === "no_space" ? {
+        fact: "Disk full · result not saved",
+        sentence: "The check result isn’t saved: the disk with Highbay’s state folder is full. Free some space so the next try can save it.",
+      } : { fact: unsavedResultLabel, sentence: "The check result isn’t saved yet. Trying again." };
   }
 }
+
+// baselineTestsPurpose says what the baseline tests a running check runs
+// are for, beside its progress, to someone who finds the check already
+// running.
+export const baselineTestsPurpose = "These tests show which failures were already present before your change.";
 
 // unobservedCheckDetail explains a running check no runner of this server
 // follows, which Stop cannot reach.

@@ -7,7 +7,7 @@ import {
   designStartNotice, heldDesign, restartableCheck, runningCheckFor, stopHoldsDesign, stoppableCheck, type CheckAction,
   type OpenRequestCheck, type RepositoryCheck, type RepositoryCheckChange,
 } from "../../domain/adoption";
-import { RunningCheckNotice } from "./running-check-status";
+import { RunningCheckNotice, runningCheckStopDescription } from "./running-check-status";
 
 // RepositoryCheckControls carry the owner's actions to the server.
 // changeFor gives a check its own action still in flight, or its
@@ -33,20 +33,22 @@ const checkActionLabels = {
 } as const;
 
 // RepositoryCheckButtons renders Stop for the running check and Restart for
-// the stopped one, named for the check they affect. The Restart of a check
-// this page stopped takes the focus once it can be used, if Stop left the
-// focus nowhere.
+// the stopped one, named for the check they affect. stopDescribedBy lists
+// what describes Stop: its notice, and what stopping holds where the notice
+// shows it. The Restart of a check this page stopped takes the focus once it
+// can be used, if Stop left the focus nowhere.
 // Restart is replaced once the check runs again, and the server names no new
 // check to hand the focus to, so the Restart the owner just pressed moves the
 // focus to the notice describedBy names: it stays beside the check whatever
 // the check does next, Tab reaches Stop from it, and a repeated Enter there
 // does nothing.
-export function RepositoryCheckButtons({ stop, restart, controls, disabled, describedBy }: {
+export function RepositoryCheckButtons({ stop, restart, controls, disabled, describedBy, stopDescribedBy }: {
   stop?: RepositoryCheck;
   restart?: RepositoryCheck;
   controls: RepositoryCheckControls;
   disabled: boolean;
   describedBy?: string;
+  stopDescribedBy?: string;
 }) {
   const { changeFor, onStop, onRestart, takeRestartFocus } = controls;
   const stopping = stop === undefined ? undefined : changeFor(stop.opID)?.pending;
@@ -57,7 +59,7 @@ export function RepositoryCheckButtons({ stop, restart, controls, disabled, desc
         <Button
           variant="secondary"
           disabled={disabled || (stopping ?? null) !== null}
-          aria-describedby={describedBy}
+          aria-describedby={stopDescribedBy}
           onClick={() => onStop(stop)}
         >
           {stopping === "stop" ? "Stopping…" : checkActionLabels[stop.check].stop}
@@ -123,7 +125,7 @@ export function DependencyCheckSection({ adoption, openRequest, controls, disabl
         <div className="adoption-actions">
           <RepositoryCheckButtons
             stop={stop} restart={restart} controls={controls} disabled={disabled}
-            describedBy={noticeID}
+            describedBy={noticeID} stopDescribedBy={runningCheckStopDescription(noticeID)}
           />
         </div>
       )}

@@ -2767,7 +2767,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     },
   };
   const originalProgress = renderRepair(checkingOriginal);
-  assert.match(originalProgress, /Original tests.*?3 packages finished.*?1 failed/s);
+  assert.match(originalProgress, /Original tests.*?3 packages checked.*?1 failed/s);
   const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx");
   const repairActivity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     showAgents: true, stageAgents: [], working: new Set(),
@@ -2779,9 +2779,14 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     address: { kind: "project" }, changes: [], serviceTitles: new Map(),
     agents: { state: { agentMessageDrafts: new Map() } }, disconnected: true,
   }));
-  assert.match(repairActivity, /Checking the original tests · Running tests: 3 packages finished, 1 failed, when last heard/);
+  // The one-line row leads with the observed fact; the full sentence follows
+  // the operation in the list and in the announcement.
+  const closedLine = (fact) => new RegExp(`activity-panel-separator">·</span> ${fact}</span>`);
+  assert.match(repairActivity, closedLine("Last heard: 3 packages checked · 1 failed"));
+  assert.match(repairActivity, /Checking the original tests · Running tests: 3 packages checked, 1 failed, when last heard\./);
   // The baseline row says the check runs only while it does: a result Highbay
-  // retries to save, after the owner's stop too, is one sentence of its own.
+  // retries to save, after the owner's stop too, is one sentence of its own,
+  // and the row names its cause in a few words without repeating Highbay.
   const baselineOp = "5".repeat(32);
   const baselineActivity = (state, progress) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     showAgents: true, stageAgents: [], working: new Set(),
@@ -2794,12 +2799,19 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     address: { kind: "project" }, changes: [], serviceTitles: new Map(),
     agents: { state: { agentMessageDrafts: new Map() } }, disconnected: false,
   }));
-  assert.match(baselineActivity("running", { type: "testing", value: { finished: 2, failed: 0 } }),
-    /Checking the repository · Running tests: 2 packages finished\./);
+  const testing = baselineActivity("running", { type: "testing", value: { finished: 2, failed: 0 } });
+  assert.match(testing, closedLine("2 packages checked"));
+  assert.match(testing, /Checking the repository · Running tests: 2 packages checked\./);
   for (const state of ["running", "stopping"]) {
-    const saving = baselineActivity(state, { type: "unsaved", value: { reason: "storage" } });
-    assert.match(saving, /Highbay couldn’t save the check result\. It’s trying again\./, state);
-    assert.doesNotMatch(saving, /Checking the repository/, state);
+    for (const [reason, fact, sentence] of [
+      ["storage", "Result not saved", /The check result isn’t saved yet\. Trying again\./],
+      ["no_space", "Disk full · result not saved", /the disk with Highbay’s state folder is full\. Free some space so the next try can save it\./],
+    ]) {
+      const saving = baselineActivity(state, { type: "unsaved", value: { reason } });
+      assert.match(saving, closedLine(fact), `${state} ${reason}`);
+      assert.match(saving, sentence, `${state} ${reason}`);
+      assert.doesNotMatch(saving, /Checking the repository|Highbay couldn/, `${state} ${reason}`);
+    }
   }
 
   // One execution has one output action, including when its original coverage is incomplete.
@@ -4909,24 +4921,26 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   }));
   // A check whose result Highbay keeps trying to save can't be stopped, and
   // its notice never says whether its commands ended.
-  const unsavedRetry = "Highbay couldn’t save the check result. It’s trying again.";
+  const unsavedRetry = "The check result isn’t saved yet. Trying again.";
+  const fullDisk = "The check result isn’t saved: the disk with Highbay’s state folder is full. Free some space so the next try can save it.";
+  const testsPurpose = "These tests show which failures were already present before your change.";
   const unsaved = (reason) => ({ type: "unsaved", value: { reason } });
   for (const { name, adoption, shown, hidden } of [
     { name: "a running dependency check", adoption: stopAdoption("checking_design_dependencies", dependencyCheck("running")),
       shown: [literal(dependencyPurpose), literal(stopHolds("the dependency check", "it")),
         /<button[^>]*aria-describedby="[^"]+"[^>]*>Stop dependency check</],
-      hidden: /Restart|Stop tests/ },
+      hidden: /Restart|Stop tests|already present/ },
     { name: "a dependency helper from an earlier server", adoption: unobservedDependency,
       shown: [/Started before this Highbay server started/, /This server can’t follow or stop it/],
       hidden: />Stop dependency check<|>Restart dependency check</ },
     { name: "a dependency check whose result is unsaved",
       adoption: stopAdoption("checking_design_dependencies", dependencyCheck("running", unsaved("storage"))),
       shown: [literal(unsavedRetry), />Result not saved</],
-      hidden: />Stop dependency check<|>Restart dependency check<|If you stop|Started before|disk that holds|commands (have )?ended|Checking design dependencies/ },
+      hidden: />Stop dependency check<|>Restart dependency check<|If you stop|Started before|state folder is full|commands (have )?ended|Checking design dependencies/ },
     { name: "tests whose result is unsaved on a full disk", adoption: stopAdoption("wait_for_baseline", {
       ...testsCheck({ state: "running" }), running_check: { op_id: stopOp, progress: unsaved("no_space") },
     }),
-      shown: [literal(`${unsavedRetry} The disk that holds the project is full: free some space.`), />Result not saved</],
+      shown: [literal(fullDisk), literal(testsPurpose), />Result not saved</],
       hidden: />Stop tests<|>Restart tests<|If you stop|Started before|commands (have )?ended|Checking baseline|>Running</ },
     { name: "a stopping dependency check", adoption: stopAdoption("checking_design_dependencies", dependencyCheck("stopping")),
       shown: [/Stopping dependency check/, /Design for requests saved on this commit waits until you restart the dependency check\./],
@@ -4942,14 +4956,21 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         />Restart dependency check</],
       hidden: /Retry dependency check|Test this commit|Stop dependency check<|Restart tests/ },
     { name: "running tests", adoption: stopAdoption("wait_for_baseline", testsCheck({ state: "running" })),
-      shown: [literal(testsStep), literal(stopHolds("the tests", "them")), />Stop tests</],
+      shown: [literal(testsStep), literal(testsPurpose), literal(stopHolds("the tests", "them")), />Stop tests</],
       hidden: /Restart|Stop dependency check|View check/ },
+    // Tests still running on an earlier commit keep the card's detail, with
+    // what stopping holds inside it, and report their step beside the time.
+    { name: "running tests on an earlier commit", adoption: stopAdoption("wait_for_baseline", {
+      ...testsCheck({ state: "running" }), baseline: { ...testsCheck({ state: "running" }).baseline, commit: "c".repeat(40) },
+    }),
+      shown: [/>Stop tests</],
+      hidden: /already present|-holds"/ },
     { name: "stopping tests", adoption: stopAdoption("wait_for_baseline", testsCheck({ state: "stopping" })),
       shown: [/Design for requests saved on this commit waits until you restart the tests\./],
       hidden: /Stop tests<|Restart|View check|Highbay is stopping/ },
     { name: "stopping tests whose result is unsaved",
       adoption: stopAdoption("wait_for_baseline", testsCheck({ state: "stopping" }, unsaved("no_space"))),
-      shown: [literal(`${unsavedRetry} The disk that holds the project is full: free some space.`), />Result not saved</],
+      shown: [literal(fullDisk), literal(testsPurpose), />Result not saved</],
       hidden: /Stopping tests|>Stopping<|waits until you restart|Checking baseline|>Stop tests<|>Restart tests<|Started before|commands (have )?ended/ },
     { name: "stopped tests", adoption: stopAdoption("restart_check",
       testsCheck({ state: "interrupted", failure_reason: "stopped", message: "You stopped this baseline check." })),
@@ -4959,6 +4980,27 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     const html = renderToStaticMarkup(WorkspaceAdoptionCards({ ...homeHeldProps, migration: undefined, workspaceAdoption: adoption }));
     for (const pattern of shown) assert.match(html, pattern, name);
     assert.doesNotMatch(html, hidden, name);
+    // Every element a control names for its description is on the page.
+    for (const [, ids] of html.matchAll(/aria-describedby="([^"]+)"/g)) {
+      for (const id of ids.split(" ")) assert.match(html, new RegExp(`id="${id}"`), `${name}: ${id}`);
+    }
+  }
+  // Stop is described by its notice and by what stopping holds, the
+  // paragraph after it, so a screen reader hears the consequence on Stop.
+  for (const [name, adoption, stop, holds] of [
+    ["running tests", stopAdoption("wait_for_baseline", testsCheck({ state: "running" })), "Stop tests",
+      stopHolds("the tests", "them")],
+    ["a running dependency check", stopAdoption("checking_design_dependencies", dependencyCheck("running")),
+      "Stop dependency check", stopHolds("the dependency check", "it")],
+  ]) {
+    const html = renderToStaticMarkup(WorkspaceAdoptionCards({ ...homeHeldProps, migration: undefined, workspaceAdoption: adoption }));
+    const holdsID = html.match(new RegExp(`<p id="([^"]+)" class="adoption-baseline-copy">${literal(holds).source}</p>`))?.[1];
+    const describedBy = html.match(new RegExp(`<button[^>]*aria-describedby="([^"]+)"[^>]*>${stop}</button>`))?.[1];
+    assert.ok(holdsID !== undefined && describedBy !== undefined, name);
+    const [notice, consequence, ...rest] = describedBy.split(" ");
+    assert.equal(consequence, holdsID, name);
+    assert.deepEqual(rest, [], name);
+    assert.match(html, new RegExp(`<p id="${notice}" class="adoption-baseline-copy"`), name);
   }
   const waitOnEarlierCheck = (blockedStep, fields) => stopAdoption("wait_for_repository_check", {
     ...fields,

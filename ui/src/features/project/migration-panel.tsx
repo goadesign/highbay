@@ -18,7 +18,7 @@ import {
 } from "../../domain/roles";
 import { RepairCheckCard, ReviewDiffNotice, type RepairAttentionTerminal } from "./test-repair-panel";
 import { useFocusOnRemoval } from "./review-focus";
-import { RunningCheckNotice } from "./running-check-status";
+import { RunningCheckNotice, runningCheckStopDescription } from "./running-check-status";
 
 export interface MigrationServiceCheckState {
   label: string;
@@ -303,7 +303,8 @@ export function RepositoryMigrationPanel({
           {showStop && serviceCheck.onStop !== undefined ? (
             <Button
               variant="secondary"
-              aria-describedby={serviceCheck.running === undefined && serviceCheck.notice === undefined ? undefined : serviceNoticeID}
+              aria-describedby={serviceCheck.running !== undefined ? runningCheckStopDescription(serviceNoticeID)
+                : serviceCheck.notice === undefined ? undefined : serviceNoticeID}
               disabled={busy || serviceCheck.stopping === true}
               onClick={serviceCheck.onStop}
             >
