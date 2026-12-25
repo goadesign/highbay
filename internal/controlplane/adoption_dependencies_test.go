@@ -928,7 +928,7 @@ func TestDependencyCheckKeepsObservedVersionsUntilRetry(t *testing.T) {
 				active := s.slot()
 				assert.NotEmpty(t, active)
 				assert.NotEqual(t, held.OpID, active)
-				_, err := s.cp.saveAdoptionDependencyResult(s.user, priorCheck)
+				_, err := s.cp.saveAdoptionDependencyResult(priorCheck)
 				assert.ErrorContains(t, err, "lost its active operation")
 				assert.Equal(t, active, s.slot())
 				triedLateSave.Store(true)

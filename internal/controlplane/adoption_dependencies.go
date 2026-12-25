@@ -266,8 +266,8 @@ func (c *ControlPlane) claimAdoptionDependencyCheck(
 		return nil
 	}
 	// A check saved as checking with a free slot stopped with its folder
-	// idle: its save was refused after the checkout moved, or startup found
-	// its folder idle (resumeDependencyCheck). Its saved request starts it
+	// idle: its save failed other than in storage, or startup found its
+	// folder idle (resumeDependencyCheck). Its saved request starts it
 	// afresh. The owner's retry replaces the check it stopped.
 	if result := c.adoptionDependencyResult(saved, target); result != nil && result.State != "checking" && resume == "" {
 		return nil
@@ -367,7 +367,7 @@ func (c *ControlPlane) finishAdoptionDependencyCheck(
 		return c.serverCtx.Err()
 	}
 	// The owner's stop ends the operation, never the save of its outcome.
-	passed, err := c.saveDependencyCheckResult(context.WithoutCancel(ctx), check)
+	passed, err := c.saveDependencyCheckResult(check)
 	if !savePublished(err) && check.State == "cleanup_failed" {
 		// The check keeps the slot; saving it is retried until the owner
 		// can be asked to confirm. A published save, flushed or not, already
@@ -398,11 +398,9 @@ func (c *ControlPlane) finishAdoptionDependencyCheck(
 // or with the server's error when the server stops. The outcome is the one
 // value the check's goroutine already holds; a retry never runs the check
 // again.
-func (c *ControlPlane) saveDependencyCheckResult(
-	ctx context.Context, check adoptionDependencies,
-) (passed bool, err error) {
+func (c *ControlPlane) saveDependencyCheckResult(check adoptionDependencies) (passed bool, err error) {
 	for {
-		passed, err = c.saveAdoptionDependencyResult(ctx, check)
+		passed, err = c.saveAdoptionDependencyResult(check)
 		if check.State == "cleanup_failed" || savePublished(err) || !storageFailed(err) {
 			return passed, err
 		}
@@ -414,34 +412,25 @@ func (c *ControlPlane) saveDependencyCheckResult(
 }
 
 // saveAdoptionDependencyResult rechecks the check's saved identity before
-// replacing the outcome that Discover and brief delivery read. Deciding the
-// outcome ends the owner's chance to stop the check, under the card lock the
-// stop takes: a stop accepted before then saves stopped in place of any
-// verdict the check reached since, but never in place of cleanup_failed,
-// whose commands may still run whoever ended the check. A published pass
-// keeps the slot for its follow-up step, which passed reports: the saved
-// outcome, never a pass the stop replaced. A cleanup_failed outcome keeps the
-// slot, even when its save fails, until the owner confirms its commands
-// ended, and any other outcome keeps it while its save failed in storage
-// (storageFailed), for the caller to save again; the workspace reports a
-// failed save meanwhile. Any other end releases it: a published outcome other
-// than a pass, a moved checkout, a failed Git probe, invalid saved content or
-// a record that names another check. A cleanup_failed outcome is saved even
-// after the checkout moved: it is what keeps a later run of the server from
-// starting any check on its own. A pass whose save was published but not
-// flushed (unflushedSaveError, returned as is) keeps the slot like a saved
-// one.
-func (c *ControlPlane) saveAdoptionDependencyResult(
-	ctx context.Context, check adoptionDependencies,
-) (passed bool, err error) {
-	c.workspaceMu.RLock()
-	defer c.workspaceMu.RUnlock()
-	var currentErr error
-	if check.State != "cleanup_failed" {
-		probe, cancel := context.WithTimeout(ctx, workspaceGitTimeout)
-		currentErr = c.requireCurrentAdoption(probe, check.Target)
-		cancel()
-	}
+// replacing the outcome that Discover and brief delivery read. The outcome
+// describes the commit the check read, so it is saved for that commit's
+// target wherever the checkout is now: only the follow-up step a pass hands
+// the slot to acts on the checkout, and that step starts nothing unless the
+// checkout is still the checked commit. Deciding the outcome ends the
+// owner's chance to stop the check, under the card lock the stop takes: a
+// stop accepted before then saves stopped in place of any verdict the check
+// reached since, but never in place of cleanup_failed, whose commands may
+// still run whoever ended the check. A published pass keeps the slot for its
+// follow-up step, which passed reports: the saved outcome, never a pass the
+// stop replaced. A cleanup_failed outcome keeps the slot, even when its save
+// fails, until the owner confirms its commands ended, and any other outcome
+// keeps it while its save failed in storage (storageFailed), for the caller
+// to save again; the workspace reports a failed save meanwhile. Any other end
+// releases it: a published outcome other than a pass, invalid saved content
+// or a record that names another check. A pass whose save was published but
+// not flushed (unflushedSaveError, returned as is) keeps the slot like a
+// saved one.
+func (c *ControlPlane) saveAdoptionDependencyResult(check adoptionDependencies) (passed bool, err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.activeAdoptionBaseline != check.OpID {
@@ -463,9 +452,6 @@ func (c *ControlPlane) saveAdoptionDependencyResult(
 			c.activeAdoptionBaseline = ""
 		}
 	}()
-	if currentErr != nil {
-		return false, currentErr
-	}
 	saved, err := c.cards.loadAdoption()
 	if err != nil {
 		return false, err

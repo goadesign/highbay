@@ -443,7 +443,7 @@ func TestStopDecidesAgainstTheOutcomeInTheSameHold(t *testing.T) {
 				if tc.outcome == "failed" {
 					decided.Message = "Highbay could not run the dependency check on this commit."
 				}
-				_, err := s.cp.saveAdoptionDependencyResult(s.user, decided)
+				_, err := s.cp.saveAdoptionDependencyResult(decided)
 				require.NoError(t, err)
 				got.state = s.load(t).Dependencies.State
 			}
@@ -473,9 +473,13 @@ func TestStopDecidesAgainstTheOutcomeInTheSameHold(t *testing.T) {
 // retry tries again while storage still refuses the save, then saves the
 // result: a save published without its flush shows the saved result, ends the
 // retry and leaves no Stop. Only a published pass keeps the slot for its
-// follow-up step; a pass the owner's stop replaced does not. When the server
-// stops first, the retry ends, and the next server has no result for the
-// check.
+// follow-up step; a pass the owner's stop replaced does not. A dependency
+// result the owner leaves for the next commit holds up that commit's
+// baseline until it is saved for the commit it checked: its follow-up step
+// then frees the slot without starting a baseline or notifying the Architect
+// for a request saved on the checked commit, and back on that commit Discover
+// takes the step the saved result leads to. When the server stops first, the
+// retry ends, and the next server has no result for the check.
 func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -489,7 +493,12 @@ func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
 		// restart stops the server, not the storage failure, during the
 		// retry.
 		restart bool
-		step    genhighbay.WorkspaceNextAction
+		// moved has the owner save a request on the checked commit and
+		// check out the next commit before the retry. back is Discover's
+		// step on the checked commit once the owner returns to it.
+		moved bool
+		back  genhighbay.WorkspaceNextAction
+		step  genhighbay.WorkspaceNextAction
 		// saved is the check state the retry saves, when the row checks it.
 		saved string
 		// keeps says the check keeps the slot once its result is saved.
@@ -516,6 +525,14 @@ func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
 			step: "retry_design_dependencies", saved: "failed"},
 		{name: "a passing dependency check the owner stopped", check: stoppedDependencies, outcome: "passed",
 			stopped: true, step: "restart_check", saved: "stopped"},
+		{name: "a dependency check that passed after a checkout change", check: stoppedDependencies,
+			outcome: "passed", moved: true, step: "wait_for_repository_check", saved: "passed", keeps: true,
+			back: "run_baseline"},
+		{name: "a dependency check that failed after a checkout change", check: stoppedDependencies,
+			outcome: "failed", moved: true, step: "run_baseline", saved: "failed", back: "retry_design_dependencies"},
+		{name: "a dependency check stopped before a checkout change", check: stoppedDependencies,
+			outcome: "passed", stopped: true, moved: true, step: "run_baseline", saved: "stopped",
+			back: "restart_check"},
 		{name: "tests whose server stops", check: stoppedBaseline, outcome: "tests_failed", removed: true, restart: true,
 			step: "run_baseline", saved: "running"},
 		{name: "a dependency check whose server stops", check: stoppedDependencies, outcome: "passed", restart: true,
@@ -558,7 +575,7 @@ func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
 				if tc.check == stoppedBaseline {
 					return s.cp.saveBaselineOutcome(accepted, outcome, cleanup)
 				}
-				_, err := s.cp.saveAdoptionDependencyResult(s.user, decided)
+				_, err := s.cp.saveAdoptionDependencyResult(decided)
 				return err
 			}
 			view := func() *genhighbay.WorkspaceAdoption {
@@ -619,6 +636,25 @@ func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
 			unsaved, ok = view().RunningCheck.Progress.AsUnsaved()
 			require.True(t, ok)
 			assert.EqualValues(t, "no_space", unsaved.Reason)
+			checked := s.target.Commit
+			var request *genhighbay.SubmittedBrief
+			if tc.moved {
+				// A request saved on the checked commit waits for the check.
+				// On the next commit, the unsaved result holds up the
+				// baseline that commit needs.
+				request = s.saveRequest(t, checked, "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d")
+				settleChecks(t, s.cp)
+				s.advance(t)
+				shown = view()
+				assert.EqualValues(t, "wait_for_repository_check", shown.NextAction)
+				require.NotNil(t, shown.RepositoryCheckWait)
+				waiting, ok := shown.RepositoryCheckWait.Reason.AsUnsavedCheck()
+				require.True(t, ok, "the next commit waits on the unsaved result")
+				assert.Equal(t, &genhighbay.UnsavedEarlierRepositoryCheck{
+					Check: stoppedDependencies, Commit: checked, ModulePath: s.target.Module, Reason: "no_space",
+				}, waiting)
+				noSpace = version()
+			}
 
 			// The check's own retry saves the result once the folder is gone.
 			// Commands that may still run keep the check's folder marked, and
@@ -646,7 +682,7 @@ func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
 						retried <- retryResult{err: s.cp.saveBaselineResult(accepted, outcome, cleanup)}
 						return
 					}
-					passed, err := s.cp.saveDependencyCheckResult(s.user, decided)
+					passed, err := s.cp.saveDependencyCheckResult(decided)
 					retried <- retryResult{passed: passed, err: err}
 				}()
 				require.Eventually(t, func() bool { return s.cp.runningCheck.Load() != refused }, 10*time.Second,
@@ -707,6 +743,33 @@ func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
 				} else {
 					assert.Equal(t, tc.saved, saved.Dependencies.State, "the saved result")
 				}
+			}
+			if tc.moved {
+				// As finishAdoptionDependencyCheck does once the save is
+				// published: a pass hands its slot to the checked commit's
+				// next step, and the release gives the current commit's
+				// requests their turn. Neither starts anything for the
+				// commit the owner left.
+				if result.passed {
+					s.cp.advanceRepositoryBriefs(s.cp.serverCtx, checked, op)
+				}
+				s.cp.advanceBriefsAfterCheckoutChange(checked)
+				settleChecks(t, s.cp)
+				assert.Empty(t, s.slot(), "nothing keeps the slot on the next commit")
+				assert.Nil(t, s.load(t).Baseline, "no baseline starts for the commit the owner left")
+				stored, found, err := s.cp.cards.loadBrief(request.ChangeID)
+				require.NoError(t, err)
+				require.True(t, found)
+				assert.Equal(t, "queued", stored.Delivery.State, "the request on the commit the owner left wakes no Architect")
+				shown = view()
+				assert.EqualValues(t, "run_baseline", shown.NextAction, "the next commit takes its own step")
+				assert.Nil(t, shown.RepositoryCheckWait)
+
+				// Back on the checked commit, Discover reads the saved
+				// result instead of checking its dependencies again.
+				adoptionTestGit(t, s.repo, "reset", "--quiet", "--hard", string(checked))
+				assert.Equal(t, tc.back, view().NextAction)
+				assert.Equal(t, tc.saved, s.load(t).Dependencies.State)
 			}
 			if tc.stopped && tc.check == stoppedBaseline {
 				// The owner's stop decides a result whose commands ended; one

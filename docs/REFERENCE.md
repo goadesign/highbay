@@ -1526,7 +1526,14 @@ save that check's result and keeps trying, the reason is `unsaved_check`,
 with the same check, commit and module and the latest failure's `reason`:
 `no_space` or `storage`, as for an `unsaved` running check. The check does
 not run again, and saving its result can still leave follow-up work, such as
-the service boundary check after a passed baseline. The `blocked_step`
+the service boundary check after a passed baseline. Highbay saves the result
+for the commit and module the check read, even after a checkout of another
+commit, and starts that follow-up work only while that commit is checked
+out. Highbay keeps one saved result per kind of check, so a later check of
+the same kind on another commit replaces it. The save is retried only while
+the server keeps running: a result still unsaved when the server stops is
+lost, and the next server has no result for that check.
+The `blocked_step`
 identifies the checkout's own step whose operation must wait. A stopped
 check or saved failure remains available for review. The `accepts_requests`
 field says whether [`start_repository_brief`](#start_repository_brief) saves
