@@ -46753,7 +46753,7 @@ inert: !open2 || hidden,
 "data-tab": value,
 "data-terminal": terminal || void 0,
 "data-expanded": expanded || void 0,
-"data-dragging": drag !== void 0 || void 0,
+"data-dragging": dragPixels !== void 0 || void 0,
 style: panelStyle,
 onKeyDown: (event) => {
 event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Element) || !event.currentTarget.contains(event.target) || event.target.closest("[data-terminal-input]") === null && (event.preventDefault(), event.stopPropagation(), onClose());

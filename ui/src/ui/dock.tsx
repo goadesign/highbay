@@ -300,6 +300,8 @@ function DockPanel<T extends string>({
   const [size, setSize] = useState<DockSize>();
   const canResize = open && !expanded && !hidden && size !== undefined;
   const right = size?.axis === "width";
+  // Pointer capture alone leaves the fitted layout in place. Only a size
+  // preview replaces it, until the pointer returns to its starting position.
   const dragPixels = canResize && drag?.axis === size.axis && dragTarget !== undefined
     ? boundedDockSize(dragTarget, size) : undefined;
   const setAside = useSetAsideDetail();
@@ -399,7 +401,7 @@ function DockPanel<T extends string>({
       data-state={state} hidden={hidden} inert={!open || hidden} data-tab={value}
       data-terminal={terminal || undefined}
       data-expanded={expanded || undefined}
-      data-dragging={drag !== undefined || undefined}
+      data-dragging={dragPixels !== undefined || undefined}
       style={panelStyle}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
