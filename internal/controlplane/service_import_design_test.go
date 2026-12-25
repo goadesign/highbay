@@ -302,9 +302,9 @@ func TestServiceCheckKeepsItsStopAcrossShutdown(t *testing.T) {
 	require.NoError(t, err)
 	assert.EqualValues(t, "checking_service_imports", running.Adoption.NextAction)
 	assert.Nil(t, running.Adoption.UnconfirmedCheck)
-	runningVersion, checking, err := cp.adoptionVersion(user)
+	runningVersion, slot, err := cp.adoptionVersion(user)
 	require.NoError(t, err)
-	require.True(t, checking)
+	require.EqualValues(t, "service_import_check", slot, "the boundary check holds the slot")
 	confirm := &genhighbay.ConfirmCheckStoppedPayload{OpID: firstID}
 	require.ErrorContains(t, cp.ConfirmCheckStopped(user, confirm), "still holds its files")
 
@@ -338,9 +338,9 @@ func TestServiceCheckKeepsItsStopAcrossShutdown(t *testing.T) {
 	after, err := os.ReadFile(adoption)
 	require.NoError(t, err)
 	assert.Equal(t, before, after, "the operation record keeps the stop without the adoption save")
-	heldVersion, checking, err := cp.adoptionVersion(user)
+	heldVersion, slot, err := cp.adoptionVersion(user)
 	require.NoError(t, err)
-	assert.False(t, checking, "the retained slot is waiting for the owner")
+	assert.EqualValues(t, "", slot, "the retained slot is waiting for the owner, so no check is named")
 	assert.NotEqual(t, runningVersion, heldVersion, "the workspace refreshes when the operation stops")
 	recovered, err := RecoverCheckOperations(cp.cards.dir)
 	require.NoError(t, err)
