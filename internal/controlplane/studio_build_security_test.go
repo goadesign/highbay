@@ -1143,6 +1143,7 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 //     waking Builder polling, preserved across restart, and cleared by the next
 //     successful verification start.
 func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
+	t.Parallel()
 	manifests := studioVerificationManifests(t)
 	twoFiles := studioTwoServiceFiles()
 
@@ -1252,10 +1253,34 @@ func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
 		return cp
 	}
 
+	// Each successful start holds the real run lock until this subtest releases it.
+	// The detached fixture also stops if the test process exits before cleanup.
+	openHeldServer := func(t *testing.T, runsDir string) *ControlPlane {
+		t.Helper()
+		release := filepath.Join(t.TempDir(), "release-verifier")
+		const awaitRelease = `
+			attempt=0
+			while [ ! -f "$1" ]; do
+				[ "$attempt" -lt 3000 ] || exit 1
+				attempt=$((attempt + 1))
+				sleep 0.02
+			done
+		`
+		cp := openServer(t, runsDir, []string{"/bin/sh", "-c", awaitRelease, "sh", release})
+		t.Cleanup(func() {
+			assert.NoError(t, os.WriteFile(release, nil, 0o600))
+			assert.NoError(t, cp.Close())
+			assert.Eventually(t, func() bool {
+				inUse, err := verifyrun.RunsInUse(runsDir)
+				return err == nil && !inUse
+			}, 5*time.Second, 25*time.Millisecond, "releasing the verifier must free its run lock")
+		})
+		return cp
+	}
+
 	t.Run("restart_reconciles_ready_build_to_exactly_one_run", func(t *testing.T) {
 		runsDir := realTempDir(t)
-		cp := openServer(t, runsDir, []string{"/bin/sh", "-c", "sleep 0.4", "sh"})
-		defer func() { assert.NoError(t, cp.Close()) }()
+		cp := openHeldServer(t, runsDir)
 
 		var runs []verifyrun.Run
 		require.Eventually(t, func() bool {
@@ -1263,6 +1288,7 @@ func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
 			runs, _, listErr = verifyrun.List(runsDir, studioOwner, card.ChangeID)
 			return listErr == nil && len(runs) == 1
 		}, 60*time.Second, 25*time.Millisecond, "restarted server must reconcile and start exactly one verification run")
+		require.Equal(t, verifyrun.StateRunning, runs[0].State.Kind)
 
 		// While the run is in flight, the Builder has no action.
 		builderCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
@@ -1281,8 +1307,7 @@ func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
 		runsDir := realTempDir(t)
 		// Open with a fresh runsDir so startup reconciliation races alongside
 		// four explicit concurrent reconcileAutoVerification callers.
-		cp := openServer(t, runsDir, []string{"/bin/sh", "-c", "sleep 0.4", "sh"})
-		defer func() { assert.NoError(t, cp.Close()) }()
+		cp := openHeldServer(t, runsDir)
 
 		const workers = 4
 		start := make(chan struct{})

@@ -71,12 +71,67 @@ func TestOpenBuildRecordDecode(t *testing.T) {
 		{name: "assigned reason", edit: func(b *buildFile) { b.TestWriter.Reason = "unexpected" }},
 		{name: "assigned verdict time", edit: func(b *buildFile) { b.TestWriter.CheckedAt = b.StartedAt }},
 		{name: "unknown state", edit: func(b *buildFile) { b.TestWriter.State = "waiting" }},
+		{name: "not used is never saved", edit: func(b *buildFile) { b.TestWriter.State = "not_used" }},
+		{name: "reported with a reason", edit: func(b *buildFile) {
+			b.ReportNumber = 1
+			b.TestWriter = testWriterAssignment{State: testsReported, Reason: "Disk full."}
+		}},
 		{name: "empty findings", edit: func(b *buildFile) { b.TestWriter.State, b.TestWriter.CheckedAt = testsNeedChanges, b.StartedAt }},
+		{name: "needs changes with a commit", edit: func(b *buildFile) {
+			b.TestWriter = testWriterAssignment{
+				State: testsNeedChanges, Findings: []string{"Fix hook."},
+				Commit: strings.Repeat("b", 40), CheckedAt: b.StartedAt,
+			}
+		}},
+		{name: "needs changes with a reason", edit: func(b *buildFile) {
+			b.TestWriter = testWriterAssignment{
+				State: testsNeedChanges, Findings: []string{"Fix hook."},
+				Reason: "Disk full.", CheckedAt: b.StartedAt,
+			}
+		}},
+		{name: "needs changes without its time", edit: func(b *buildFile) {
+			b.TestWriter = testWriterAssignment{State: testsNeedChanges, Findings: []string{"Fix hook."}}
+		}},
+		{name: "accepted without a commit", edit: func(b *buildFile) {
+			b.TestWriter = testWriterAssignment{State: testsAccepted, CheckedAt: b.StartedAt}
+		}},
 		{name: "invalid accepted commit", edit: func(b *buildFile) {
 			b.TestWriter = testWriterAssignment{State: testsAccepted, Commit: "HEAD", CheckedAt: b.StartedAt}
 		}},
+		{name: "accepted with findings", edit: func(b *buildFile) {
+			b.TestWriter = testWriterAssignment{
+				State: testsAccepted, Commit: strings.Repeat("b", 40),
+				Findings: []string{"Fix hook."}, CheckedAt: b.StartedAt,
+			}
+		}},
+		{name: "accepted with a step", edit: func(b *buildFile) {
+			b.TestWriter = testWriterAssignment{
+				State: testsAccepted, Commit: strings.Repeat("b", 40),
+				Step: "Report again.", CheckedAt: b.StartedAt,
+			}
+		}},
 		{name: "missing verdict time", edit: func(b *buildFile) {
 			b.TestWriter = testWriterAssignment{State: testsAccepted, Commit: strings.Repeat("b", 40)}
+		}},
+		{name: "could not run with findings", edit: func(b *buildFile) {
+			b.TestWriter = testWriterAssignment{
+				State: testsCouldNotRun, Reason: "Disk full.", Step: "Repair.",
+				Findings: []string{"Fix hook."}, CheckedAt: b.StartedAt,
+			}
+		}},
+		{name: "could not run with a commit", edit: func(b *buildFile) {
+			b.TestWriter = testWriterAssignment{
+				State: testsCouldNotRun, Reason: "Disk full.", Step: "Repair.",
+				Commit: strings.Repeat("b", 40), CheckedAt: b.StartedAt,
+			}
+		}},
+		{name: "could not run without a step", edit: func(b *buildFile) {
+			b.TestWriter = testWriterAssignment{
+				State: testsCouldNotRun, Reason: "Disk full.", CheckedAt: b.StartedAt,
+			}
+		}},
+		{name: "could not run without its time", edit: func(b *buildFile) {
+			b.TestWriter = testWriterAssignment{State: testsCouldNotRun, Reason: "Disk full.", Step: "Repair."}
 		}},
 		{name: "reason character bound", valid: true, edit: func(b *buildFile) {
 			b.TestWriter = testWriterAssignment{State: testsCouldNotRun,
@@ -111,13 +166,15 @@ func TestOpenBuildRecordDecode(t *testing.T) {
 	require.NoError(t, err)
 	for _, raw := range [][]byte{
 		[]byte(strings.TrimSuffix(string(valid), "}") + `,"studio_build":true}`),
+		[]byte(strings.Replace(string(valid), `"builder":{`, `"builder":{"extra":true,"state":"assigned",`, 1)),
 		[]byte(strings.Replace(string(valid), `"test_writer":{`, `"test_writer":{"removed_field":true,`, 1)),
 	} {
+		require.NotEqual(t, valid, raw, "the removed field must be present in the test input")
 		_, err := decodeOpenBuild(raw)
 		assert.NoError(t, err, "a removed field in a saved record does not refuse the read")
 	}
 	_, err = decodeOpenBuild(append(append([]byte{}, valid...), []byte(" {}")...))
-	assert.Error(t, err, "trailing data still refuses the read")
+	assert.ErrorContains(t, err, "decode open build: trailing data")
 }
 
 // TestOpenBuildRecordSurvivesReload preserves the previous publication on a

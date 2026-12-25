@@ -119,89 +119,114 @@ func TestMergeChangeAppliesApprovedCommits(t *testing.T) {
 	}
 }
 
+// secondGitFailure is one way the tests' merge fails after the candidate's
+// merge succeeded: the refusal message it must report and the untracked path,
+// if any, whose contents must survive the rollback.
+type secondGitFailure struct {
+	name, message, untracked string
+}
+
+// TestMergeChangeRollsBackSecondGitFailure restores the branch when the tests'
+// merge fails. Each row changes only its own fixture repository, so the rows
+// run in parallel. The row that needs this process's environment runs in
+// TestMergeChangeHookGetsNoProviderSettings.
 func TestMergeChangeRollsBackSecondGitFailure(t *testing.T) {
-	for _, tc := range []struct {
-		name, message, untracked string
-	}{
+	t.Parallel()
+	for _, tc := range []secondGitFailure{
 		{name: "conflict", message: "base.txt"},
 		{name: "untracked collision", message: "would be overwritten", untracked: "tests.txt"},
 		{name: "ignored collision", message: "would be overwritten", untracked: "tests.txt"},
 		{name: "ignored submodule collision", message: "would be overwritten", untracked: "library"},
 		{name: "ignored ancestor collision", message: "would be overwritten", untracked: "blocked"},
 		{name: "ignored directory collision", message: "would be overwritten", untracked: "tests.txt/private"},
-		{name: "commit hook", message: "fixture commit hook refused"},
 		{name: "commit signing", message: "failed to write commit object"},
 		{name: "rollback failure", message: "could not confirm restoration"},
 		{name: "reset leaves a tracked edit", message: "could not confirm restoration"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := newMergeFixture(t, "written", tc.name)
-			f.write(t, ".mcp.json", "keep this untracked\n")
-			if tc.untracked != "" {
-				require.NoError(t, os.MkdirAll(filepath.Join(f.repo, filepath.Dir(tc.untracked)), 0o700))
-				f.write(t, tc.untracked, "untracked work at the suite path\n")
-			}
-			switch tc.name {
-			case "commit signing":
-				productionBuildGit(t, f.repo, "config", "commit.gpgsign", "true")
-				productionBuildGit(t, f.repo, "config", "gpg.format", "openpgp")
-				productionBuildGit(t, f.repo, "config", "gpg.program", filepath.Join(t.TempDir(), "missing-signer"))
-			case "commit hook", "rollback failure", "reset leaves a tracked edit":
-				// The candidate fast-forwards. The test commit needs a merge
-				// commit, which is when Git calls this local hook.
-				require.NoError(t, os.MkdirAll(filepath.Join(f.repo, ".git", "hooks"), 0o700))
-				productionBuildGit(t, f.repo, "config", "--unset", "core.hooksPath")
-				script := "#!/bin/sh\n"
-				if tc.name == "commit hook" {
-					t.Setenv("OPENAI_API_KEY", "fixture-provider-value")
-					script += "if [ -n \"${OPENAI_API_KEY:-}\" ]; then echo 'fixture hook received provider environment' >&2; fi\n"
-				}
-				if tc.name == "rollback failure" {
-					script += "touch .git/index.lock\n"
-				}
-				if tc.name == "reset leaves a tracked edit" {
-					script += "echo 'hook edit' > base.txt\n"
-				}
-				script += "echo 'fixture commit hook refused' >&2\nexit 1\n"
-				require.NoError(t, os.WriteFile(filepath.Join(f.repo, ".git", "hooks", "commit-msg"), []byte(script), 0o700))
-			}
-			before := productionBuildGit(t, f.repo, "status", "--porcelain", "--ignored")
-			result, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
-			requireMergeRefusal(t, err, "merge_conflict", tc.message)
-			assert.Nil(t, result)
-			assert.Empty(t, f.team.stopped)
-			if tc.name == "rollback failure" {
-				assert.Contains(t, err.Error(), "fixture commit hook refused")
-				assert.Contains(t, err.Error(), "index.lock")
-				assert.Equal(t, f.payload.CandidateCommit, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
-				return
-			}
-			if tc.name == "reset leaves a tracked edit" {
-				assert.Contains(t, err.Error(), "fixture commit hook refused")
-				assert.Contains(t, err.Error(), "base.txt")
-				assert.Equal(t, f.build.Base, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
-				return
-			}
-			if tc.name == "commit hook" {
-				assert.NotContains(t, err.Error(), "fixture hook received provider environment")
-			}
-			if tc.name != "conflict" {
-				assert.Contains(t, err.Error(), "restored the branch")
-			}
-			assert.Equal(t, f.build.Base, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
-			assert.Equal(t, before, productionBuildGit(t, f.repo, "status", "--porcelain", "--ignored"))
-			assert.NoFileExists(t, filepath.Join(f.repo, ".git", "MERGE_HEAD"))
-			assert.NoFileExists(t, filepath.Join(f.repo, "candidate.txt"))
-			if tc.untracked != "" {
-				raw, readErr := os.ReadFile(filepath.Join(f.repo, tc.untracked))
-				require.NoError(t, readErr)
-				assert.Equal(t, "untracked work at the suite path\n", string(raw))
-			}
-			raw, readErr := os.ReadFile(filepath.Join(f.repo, "base.txt"))
-			require.NoError(t, readErr)
-			assert.Equal(t, "base contents\n", string(raw))
+			t.Parallel()
+			checkSecondGitFailure(t, tc)
 		})
 	}
+}
+
+// TestMergeChangeHookGetsNoProviderSettings puts a model provider setting in
+// this process's environment, which every Git command Highbay starts would
+// inherit, and checks that the refusing commit hook does not receive it. It
+// stays serial because it changes the process environment.
+func TestMergeChangeHookGetsNoProviderSettings(t *testing.T) {
+	checkSecondGitFailure(t, secondGitFailure{name: "commit hook", message: "fixture commit hook refused"})
+}
+
+// checkSecondGitFailure runs one second Git failure against its own fixture
+// and checks the refusal and the restored branch, index and files.
+func checkSecondGitFailure(t *testing.T, tc secondGitFailure) {
+	t.Helper()
+	f := newMergeFixture(t, "written", tc.name)
+	f.write(t, ".mcp.json", "keep this untracked\n")
+	if tc.untracked != "" {
+		require.NoError(t, os.MkdirAll(filepath.Join(f.repo, filepath.Dir(tc.untracked)), 0o700))
+		f.write(t, tc.untracked, "untracked work at the suite path\n")
+	}
+	switch tc.name {
+	case "commit signing":
+		productionBuildGit(t, f.repo, "config", "commit.gpgsign", "true")
+		productionBuildGit(t, f.repo, "config", "gpg.format", "openpgp")
+		productionBuildGit(t, f.repo, "config", "gpg.program", filepath.Join(t.TempDir(), "missing-signer"))
+	case "commit hook", "rollback failure", "reset leaves a tracked edit":
+		// The candidate fast-forwards. The test commit needs a merge
+		// commit, which is when Git calls this local hook.
+		require.NoError(t, os.MkdirAll(filepath.Join(f.repo, ".git", "hooks"), 0o700))
+		productionBuildGit(t, f.repo, "config", "--unset", "core.hooksPath")
+		script := "#!/bin/sh\n"
+		if tc.name == "commit hook" {
+			t.Setenv("OPENAI_API_KEY", "fixture-provider-value")
+			script += "if [ -n \"${OPENAI_API_KEY:-}\" ]; then echo 'fixture hook received provider environment' >&2; fi\n"
+		}
+		if tc.name == "rollback failure" {
+			script += "touch .git/index.lock\n"
+		}
+		if tc.name == "reset leaves a tracked edit" {
+			script += "echo 'hook edit' > base.txt\n"
+		}
+		script += "echo 'fixture commit hook refused' >&2\nexit 1\n"
+		require.NoError(t, os.WriteFile(filepath.Join(f.repo, ".git", "hooks", "commit-msg"), []byte(script), 0o700))
+	}
+	before := productionBuildGit(t, f.repo, "status", "--porcelain", "--ignored")
+	result, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
+	requireMergeRefusal(t, err, "merge_conflict", tc.message)
+	assert.Nil(t, result)
+	assert.Empty(t, f.team.stopped)
+	if tc.name == "rollback failure" {
+		assert.Contains(t, err.Error(), "fixture commit hook refused")
+		assert.Contains(t, err.Error(), "index.lock")
+		assert.Equal(t, f.payload.CandidateCommit, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
+		return
+	}
+	if tc.name == "reset leaves a tracked edit" {
+		assert.Contains(t, err.Error(), "fixture commit hook refused")
+		assert.Contains(t, err.Error(), "base.txt")
+		assert.Equal(t, f.build.Base, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
+		return
+	}
+	if tc.name == "commit hook" {
+		assert.NotContains(t, err.Error(), "fixture hook received provider environment")
+	}
+	if tc.name != "conflict" {
+		assert.Contains(t, err.Error(), "restored the branch")
+	}
+	assert.Equal(t, f.build.Base, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
+	assert.Equal(t, before, productionBuildGit(t, f.repo, "status", "--porcelain", "--ignored"))
+	assert.NoFileExists(t, filepath.Join(f.repo, ".git", "MERGE_HEAD"))
+	assert.NoFileExists(t, filepath.Join(f.repo, "candidate.txt"))
+	if tc.untracked != "" {
+		raw, readErr := os.ReadFile(filepath.Join(f.repo, tc.untracked))
+		require.NoError(t, readErr)
+		assert.Equal(t, "untracked work at the suite path\n", string(raw))
+	}
+	raw, readErr := os.ReadFile(filepath.Join(f.repo, "base.txt"))
+	require.NoError(t, readErr)
+	assert.Equal(t, "base contents\n", string(raw))
 }
 
 func TestMergeChangeRefusesUnsafeOrStaleInputs(t *testing.T) {
@@ -312,10 +337,20 @@ func TestMergeChangeChecksLiveApprovalAndPublication(t *testing.T) {
 	}
 }
 
+// gitCommandSource is one place from which Git could run a project command
+// during the merge, and the detail the refusal must name.
+type gitCommandSource struct {
+	name, detail string
+}
+
+// TestMergeChangeRefusesGitAttributeCommandsBeforeReadingTheWorktree refuses a
+// merge that could run a command from the project before Git reads its working
+// tree. Each row changes only its own fixture repository, so the rows run in
+// parallel. The row that needs this process's environment runs in
+// TestMergeChangeRefusesGlobalGitConfigFromTheWorktree.
 func TestMergeChangeRefusesGitAttributeCommandsBeforeReadingTheWorktree(t *testing.T) {
-	for _, tc := range []struct {
-		name, detail string
-	}{
+	t.Parallel()
+	for _, tc := range []gitCommandSource{
 		{name: "info attributes", detail: "local info/attributes"},
 		{name: "ignored live attributes", detail: "nested/.gitattributes"},
 		{name: "modified live attributes", detail: "worktree's \"nested/.gitattributes\""},
@@ -327,72 +362,90 @@ func TestMergeChangeRefusesGitAttributeCommandsBeforeReadingTheWorktree(t *testi
 		{name: "default merge driver", detail: "merge.fixture.driver"},
 		{name: "command hook", detail: "hook.fixture.command"},
 		{name: "worktree config include", detail: "configuration from the project working tree"},
-		{name: "worktree global config", detail: "configuration from the project working tree"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := newMergeFixture(t, "written", "conflict")
-			const marker = "printf invoked > .git/fixture-command-ran"
-			const attrs = "*.css linguist-generated=false\n* filter=fixture merge=fixture\n"
-			switch tc.name {
-			case "info attributes":
-				f.write(t, ".git/info/attributes", attrs)
-			case "ignored live attributes":
-				f.write(t, ".git/info/exclude", "nested/\n")
-				require.NoError(t, os.Mkdir(filepath.Join(f.repo, "nested"), 0o700))
-				f.write(t, "nested/.gitattributes", attrs)
-			case "modified live attributes", "staged attributes":
-				const name = "nested/.gitattributes"
-				const metadata = "*.css linguist-generated=false\n"
-				staged, live := metadata, attrs
-				if tc.name == "staged attributes" {
-					staged, live = live, staged
-				}
-				require.NoError(t, os.Mkdir(filepath.Join(f.repo, "nested"), 0o700))
-				f.write(t, name, staged)
-				productionBuildGit(t, f.repo, "add", name)
-				f.write(t, name, live)
-			case "candidate attributes", "suite attributes":
-				addMergeFixtureAttributes(t, f, tc.name == "suite attributes", attrs)
-			case "opaque candidate attributes":
-				addMergeFixtureAttributes(t, f, false, "*.css linguist-language=CSS linguist-unrecognized\n")
-			case "global attributes":
-				path := filepath.Join(t.TempDir(), "attributes")
-				require.NoError(t, os.WriteFile(path, []byte(attrs), 0o600))
-				productionBuildGit(t, f.repo, "config", "core.attributesFile", path)
-			case "default merge driver":
-				productionBuildGit(t, f.repo, "config", "merge.default", "fixture")
-			case "command hook":
-				productionBuildGit(t, f.repo, "config", "hook.fixture.command", marker)
-				productionBuildGit(t, f.repo, "config", "hook.fixture.event", "post-merge")
-			case "worktree config include":
-				productionBuildGit(t, f.repo, "config", "include.path", "../future-worktree-config")
-			case "worktree global config":
-				t.Setenv("XDG_CONFIG_HOME", filepath.Join(f.repo, "future-config"))
-			}
-			before := productionBuildGit(t, f.repo, "ls-files", "--stage")
-			productionBuildGit(t, f.repo, "config", "filter.fixture.clean", marker+" && cat")
-			productionBuildGit(t, f.repo, "config", "merge.fixture.driver", marker)
-			// A changed timestamp makes Git status check the file's content,
-			// which could invoke a clean filter even when the bytes still match.
-			stamp := time.Unix(1, 0)
-			require.NoError(t, os.Chtimes(filepath.Join(f.repo, "base.txt"), stamp, stamp))
-
-			result, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
-			requireMergeRefusal(t, err, "merge_conflict", tc.detail)
-			assert.Contains(t, err.Error(), "merge the approved commits manually")
-			assert.NotContains(t, err.Error(), marker)
-			assert.Nil(t, result)
-			assert.Empty(t, f.team.stopped)
-			assert.NoFileExists(t, filepath.Join(f.repo, ".git", "fixture-command-ran"))
-			assert.NoFileExists(t, filepath.Join(f.repo, ".git", "MERGE_HEAD"))
-			assert.NoFileExists(t, filepath.Join(f.repo, "candidate.txt"))
-			assert.Equal(t, f.build.Base, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
-			assert.Equal(t, before, productionBuildGit(t, f.repo, "ls-files", "--stage"))
-			base, err := os.ReadFile(filepath.Join(f.repo, "base.txt"))
-			require.NoError(t, err)
-			assert.Equal(t, "base contents\n", string(base))
+			t.Parallel()
+			checkGitCommandRefusal(t, tc)
 		})
 	}
+}
+
+// TestMergeChangeRefusesGlobalGitConfigFromTheWorktree points this process's
+// XDG_CONFIG_HOME, from which every Git command Highbay starts reads its global
+// configuration, into the project working tree, and checks that the merge is
+// refused. It stays serial because it changes the process environment.
+func TestMergeChangeRefusesGlobalGitConfigFromTheWorktree(t *testing.T) {
+	checkGitCommandRefusal(t, gitCommandSource{
+		name: "worktree global config", detail: "configuration from the project working tree",
+	})
+}
+
+// checkGitCommandRefusal adds one command source to its own fixture and
+// checks that the merge is refused before any project command runs and leaves
+// the branch, index and files unchanged.
+func checkGitCommandRefusal(t *testing.T, tc gitCommandSource) {
+	t.Helper()
+	f := newMergeFixture(t, "written", "conflict")
+	const marker = "printf invoked > .git/fixture-command-ran"
+	const attrs = "*.css linguist-generated=false\n* filter=fixture merge=fixture\n"
+	switch tc.name {
+	case "info attributes":
+		f.write(t, ".git/info/attributes", attrs)
+	case "ignored live attributes":
+		f.write(t, ".git/info/exclude", "nested/\n")
+		require.NoError(t, os.Mkdir(filepath.Join(f.repo, "nested"), 0o700))
+		f.write(t, "nested/.gitattributes", attrs)
+	case "modified live attributes", "staged attributes":
+		const name = "nested/.gitattributes"
+		const metadata = "*.css linguist-generated=false\n"
+		staged, live := metadata, attrs
+		if tc.name == "staged attributes" {
+			staged, live = live, staged
+		}
+		require.NoError(t, os.Mkdir(filepath.Join(f.repo, "nested"), 0o700))
+		f.write(t, name, staged)
+		productionBuildGit(t, f.repo, "add", name)
+		f.write(t, name, live)
+	case "candidate attributes", "suite attributes":
+		addMergeFixtureAttributes(t, f, tc.name == "suite attributes", attrs)
+	case "opaque candidate attributes":
+		addMergeFixtureAttributes(t, f, false, "*.css linguist-language=CSS linguist-unrecognized\n")
+	case "global attributes":
+		path := filepath.Join(t.TempDir(), "attributes")
+		require.NoError(t, os.WriteFile(path, []byte(attrs), 0o600))
+		productionBuildGit(t, f.repo, "config", "core.attributesFile", path)
+	case "default merge driver":
+		productionBuildGit(t, f.repo, "config", "merge.default", "fixture")
+	case "command hook":
+		productionBuildGit(t, f.repo, "config", "hook.fixture.command", marker)
+		productionBuildGit(t, f.repo, "config", "hook.fixture.event", "post-merge")
+	case "worktree config include":
+		productionBuildGit(t, f.repo, "config", "include.path", "../future-worktree-config")
+	case "worktree global config":
+		t.Setenv("XDG_CONFIG_HOME", filepath.Join(f.repo, "future-config"))
+	}
+	before := productionBuildGit(t, f.repo, "ls-files", "--stage")
+	productionBuildGit(t, f.repo, "config", "filter.fixture.clean", marker+" && cat")
+	productionBuildGit(t, f.repo, "config", "merge.fixture.driver", marker)
+	// A changed timestamp makes Git status check the file's content,
+	// which could invoke a clean filter even when the bytes still match.
+	stamp := time.Unix(1, 0)
+	require.NoError(t, os.Chtimes(filepath.Join(f.repo, "base.txt"), stamp, stamp))
+
+	result, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
+	requireMergeRefusal(t, err, "merge_conflict", tc.detail)
+	assert.Contains(t, err.Error(), "merge the approved commits manually")
+	assert.NotContains(t, err.Error(), marker)
+	assert.Nil(t, result)
+	assert.Empty(t, f.team.stopped)
+	assert.NoFileExists(t, filepath.Join(f.repo, ".git", "fixture-command-ran"))
+	assert.NoFileExists(t, filepath.Join(f.repo, ".git", "MERGE_HEAD"))
+	assert.NoFileExists(t, filepath.Join(f.repo, "candidate.txt"))
+	assert.Equal(t, f.build.Base, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
+	assert.Equal(t, before, productionBuildGit(t, f.repo, "ls-files", "--stage"))
+	base, err := os.ReadFile(filepath.Join(f.repo, "base.txt"))
+	require.NoError(t, err)
+	assert.Equal(t, "base contents\n", string(base))
 }
 
 func TestMergeChangeAllowsMetadataWithUnusedGitHelpers(t *testing.T) {

@@ -25,6 +25,7 @@ import (
 //     exposing Go packages fail preflight before any Go command starts; and
 //   - Builder-introduced in-root non-Go links still fail slice ownership.
 func TestStudioSlicePreexistingSymlinksAndGoInputProtection(t *testing.T) {
+	t.Parallel()
 
 	var observedFixture string
 	daemon := newFakeCheckGo(t)
