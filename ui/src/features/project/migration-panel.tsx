@@ -349,6 +349,7 @@ export function RepositoryMigrationPanel({
           ) : null}
           {showStop && serviceCheck.onStop !== undefined ? (
             <Button
+              ref={recoverFocus}
               variant="secondary"
               aria-describedby={serviceCheck.running !== undefined ? runningCheckStopDescription(serviceNoticeID)
                 : serviceCheck.notice === undefined ? undefined : serviceNoticeID}

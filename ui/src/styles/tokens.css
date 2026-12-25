@@ -147,6 +147,7 @@
   --dock-default-height: min(300px, 60dvh);
   --dock-preferred-height: initial;
   --dock-opening-height: initial;
+  --dock-close-top: initial;
   /* The height Project channel needs below the stage to show its reading
      room above its composer, measured by dock.tsx. */
   --dock-channel-height: initial;

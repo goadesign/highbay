@@ -4,6 +4,7 @@ import type {
   RepairFileComparison, TestRepair, WorkspaceAdoption,
 } from "../types";
 import { checkoutSetupStep, shortCommit, type AdoptionBadgeVariant } from "./adoption";
+import { runningCheckWaitLabel } from "./check-progress";
 import { retryableRead, type Failure, type Outcome } from "../transport";
 
 export interface RepairDiffState {
@@ -402,8 +403,10 @@ export function repairHeadingForBrief(repair: TestRepair): string {
       return repair.worker_action !== "none"
         ? update ? "Dependency update needs attention" : "Baseline test repair needs attention"
         : update ? "Preparing dependency update before starting" : "Fixing failing baseline tests before starting";
-    case "preparing":
     case "checking":
+      return runningCheckWaitLabel(update ? "dependency_update" : "repair", repair.running_check)
+        ?? (update ? "Preparing dependency update before starting" : "Fixing failing baseline tests before starting");
+    case "preparing":
     case "merged":
     case "discarded":
       return update ? "Preparing dependency update before starting" : "Fixing failing baseline tests before starting";
@@ -430,8 +433,10 @@ export function repairRowLabel(repair: TestRepair | undefined): string | undefin
     case "working":
       if (repair.worker_action !== "none") return update ? "Dependency update needs attention" : "Test fix needs attention";
       return update ? "Preparing dependency update" : "Fixing baseline tests";
-    case "preparing":
     case "checking":
+      return runningCheckWaitLabel(update ? "dependency_update" : "repair", repair.running_check)
+        ?? (update ? "Preparing dependency update" : "Fixing baseline tests");
+    case "preparing":
       return update ? "Preparing dependency update" : "Fixing baseline tests";
   }
 }

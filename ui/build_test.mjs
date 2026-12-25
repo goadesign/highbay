@@ -1773,12 +1773,34 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
     next_action: "fix_tests",
     baseline: { ...staleBaseline.baseline, commit: commitB, state: "tests_failed" },
   };
+  const baseOp = "1".repeat(32);
+  const depOp = "2".repeat(32);
+  const baseUnobserved = {
+    ...staleBaseline, next_action: "wait_for_baseline",
+    baseline: { ...staleBaseline.baseline, op_id: baseOp, commit: commitB, state: "running" },
+    running_check: { op_id: baseOp, progress: { type: "unobserved", value: {} } },
+  };
+  const baseUnsaved = {
+    ...baseUnobserved,
+    running_check: { op_id: baseOp, progress: { type: "unsaved", value: { reason: "no_space" } } },
+  };
+  const depUnobserved = {
+    ...staleBaseline, next_action: "checking_design_dependencies",
+    dependency_check: { op_id: depOp, commit: commitB, state: "running" },
+    running_check: { op_id: depOp, progress: { type: "unobserved", value: {} } },
+  };
+  const depUnsaved = {
+    ...depUnobserved,
+    running_check: { op_id: depOp, progress: { type: "unsaved", value: { reason: "storage" } } },
+  };
   const blockedSetup = [
     [failedCurrent, "Existing tests failed"],
     [{
       ...staleBaseline, next_action: "wait_for_baseline",
       baseline: { ...staleBaseline.baseline, commit: commitB, state: "running" },
     }, "Checking baseline tests"],
+    [baseUnobserved, "Baseline tests started earlier"],
+    [baseUnsaved, "Baseline test result not saved"],
     [staleBaseline, "Run baseline tests"],
     [nonGo, "Resolve repository blockers"],
     [{ ...staleBaseline, next_action: "prepare_dependency_update" }, "Update design dependencies"],
@@ -1791,6 +1813,25 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
     assert.equal(deliveryRowLabel(queuedRequest, setup), heading, `a queued request waits for ${setup.next_action}`);
     assert.equal(deliveryRowLabel({ state: "brief_saved", action: "none" }, setup), heading);
   }
+  const queuedOnB = { change_id: "chg-1", state: "brief_saved", action: "none", delivery: { commit: commitB, state: "queued" } };
+  const migWaiting = { migration_change_id: "mig-1", feature_change_id: "chg-1", state: "waiting_for_baseline", target_branch: "main", starting_commit: commitB };
+  assert.equal(deliveryRowLabel(queuedOnB, depUnobserved), "Dependency check started earlier");
+  assert.equal(deliveryRowLabel(queuedOnB, depUnsaved), "Dependency check result not saved");
+  assert.equal(deliveryRowLabel(queuedOnB, depUnobserved, undefined, migWaiting), "Dependency check started earlier");
+  assert.equal(deliveryRowLabel(queuedOnB, baseUnobserved, undefined, migWaiting), "Baseline tests started earlier");
+  assert.equal(deliveryRowLabel(queuedOnB, baseUnsaved, undefined, migWaiting), "Baseline test result not saved");
+  assert.equal(
+    deliveryRowLabel(queuedOnB, { ...baseUnobserved, baseline: { ...baseUnobserved.baseline, state: "stopping" }, running_check: undefined }, undefined, migWaiting),
+    "Stopping baseline tests",
+  );
+  assert.match(
+    baselineSummary({ ...baseUnsaved, baseline: { ...baseUnsaved.baseline, commit: commitA } }).detail,
+    /finished, but its result isn’t saved yet\./,
+  );
+  assert.match(
+    baselineSummary({ ...baseUnobserved, baseline: { ...baseUnobserved.baseline, commit: commitA } }).detail,
+    /started earlier\./,
+  );
   assert.equal(deliveryRowLabel({ state: "reading", action: "none" }, failedCurrent), "Existing tests failed");
   assert.equal(deliveryRowLabel({ state: "brief_saved", action: "none" }, { ...failedCurrent, next_action: "resolve_findings" }), "Resolve repository blockers");
   assert.equal(deliveryRowLabel({ ...savedReader, state: "proposal" }, failedCurrent), undefined);
@@ -2251,6 +2292,15 @@ test("Discover views derive manual actions strictly from server brief.action and
   }));
   assert.match(fixingCurrent, /Highbay is fixing the failing tests/);
   assert.match(fixingCurrent, /View test results[\s\S]*Add refund webhooks\./);
+  const unsavedCurrent = renderToStaticMarkup(React.createElement(BriefView, {
+    ...olderRequest,
+    testRepair: {
+      repair_id: "current-repair", base_commit: commitB, state: "checking", worker_action: "none",
+      reason: { type: "failed_baseline", value: failedCommit.baseline },
+      running_check: { op_id: "3".repeat(32), progress: { type: "unsaved", value: { reason: "storage" } } },
+    },
+  }));
+  assert.match(unsavedCurrent, /<h1[^>]*>Test fix result not saved<\/h1>/);
 
   // Pure library with zero main packages shows direct new-service copy and zero dropdown.
   const libHtml = renderToStaticMarkup(React.createElement(ServiceChoiceSection, {
@@ -2979,6 +3029,15 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   };
   const originalProgress = renderRepair(checkingOriginal);
   assert.match(originalProgress, /Original tests.*?3 packages checked.*?1 failed/s);
+  const unsavedUpdate = {
+    ...checkingOriginal,
+    running_check: { op_id: checkingOriginal.running_check.op_id, progress: { type: "unsaved", value: { reason: "storage" } } },
+  };
+  const unsavedRepair = { ...unsavedUpdate, reason: readyRepair.reason };
+  assert.equal(repairRowLabel(unsavedRepair), "Test fix result not saved");
+  assert.equal(repairHeadingForBrief(unsavedRepair), "Test fix result not saved");
+  assert.equal(repairRowLabel(unsavedUpdate), "Dependency update result not saved");
+  assert.equal(repairHeadingForBrief(unsavedUpdate), "Dependency update result not saved");
   const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx");
   const repairActivity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     showAgents: true, stageAgents: [], working: new Set(),
@@ -2988,13 +3047,27 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       team: { roles: [], recent_messages: [], channel: "#team" },
     },
     address: { kind: "project" }, changes: [], serviceTitles: new Map(),
-    agents: { state: { agentMessageDrafts: new Map() } }, disconnected: true,
+    agents: { state: { agentMessageDrafts: new Map() } }, disconnected: false,
   }));
   // The one-line row leads with the observed fact; the full sentence follows
   // the operation in the list and in the announcement.
   const closedLine = (fact) => new RegExp(`activity-panel-separator">·</span> ${fact}</span>`);
-  assert.match(repairActivity, closedLine("Last heard: 1 failed · 3 packages checked"));
-  assert.match(repairActivity, /Checking the original tests · Running tests: 3 packages checked, 1 failed, when last heard\./);
+  assert.match(repairActivity, closedLine("1 failed · 3 packages checked"));
+  assert.match(repairActivity, /Checking the original tests · Running tests: 3 packages checked, 1 failed\./);
+  assert.match(repairActivity, /data-tone="working"/);
+  const unsavedRepairActivity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    showAgents: true, stageAgents: [], working: new Set(),
+    observed: [{ subject: { type: "project", value: {} }, work: [{ actor: { type: "highbay", value: "repair_check" } }] }],
+    workspace: {
+      designing: [], merged: [], waiting: [], test_repair: unsavedRepair,
+      team: { roles: [], recent_messages: [], channel: "#team" },
+    },
+    address: { kind: "change", id: "chg-1" }, changes: [{ change_id: "chg-1", summary: "Add CSV export" }], serviceTitles: new Map(),
+    agents: { state: { agentMessageDrafts: new Map() } }, disconnected: false,
+  }));
+  assert.match(unsavedRepairActivity, closedLine("Result not saved"));
+  assert.match(unsavedRepairActivity, /data-tone="unconfirmed"/);
+  assert.doesNotMatch(unsavedRepairActivity, /· Project/);
   // Every first-use row names its check in the words Discover uses for it and
   // follows the name with the card's sentence; the one-line row leads with the
   // short fact while the check runs and reports progress. A stopping check is
@@ -3010,21 +3083,21 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     next_action: "wait_for_baseline", baseline: { op_id: "7".repeat(32), state: "running" },
     running_check: { op_id: "7".repeat(32), progress: { type: "testing", value: { finished: 9, failed: 4 } } },
   };
-  const slotActivity = (state, disconnected = false, adoption = otherCommit) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+  const slotActivity = (state, address = { kind: "project" }, adoption = otherCommit) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     showAgents: true, stageAgents: [], working: new Set(),
     observed: [{ subject: { type: "project", value: {} }, work: [{ actor: { type: "repository_check", value: { state } } }] }],
     workspace: {
       designing: [], merged: [], waiting: [], adoption,
       team: { roles: [], recent_messages: [], channel: "#team" },
     },
-    address: { kind: "project" }, changes: [], serviceTitles: new Map(),
-    agents: { state: { agentMessageDrafts: new Map() } }, disconnected,
+    address, changes: [{ change_id: "chg-1", summary: "Add CSV export" }], serviceTitles: new Map(),
+    agents: { state: { agentMessageDrafts: new Map() } }, disconnected: false,
   }));
-  const observing = (check, opID, progress, disconnected = false) => slotActivity({
+  const observing = (check, opID, progress, address = { kind: "project" }) => slotActivity({
     type: "progress", value: { check, observation: { op_id: opID, progress } },
-  }, disconnected);
+  }, address);
   const testsAt = (progress) => observing("baseline", baselineOp, progress);
-  const dependenciesAt = (progress, disconnected = false) => observing("dependencies", dependencyOp, progress, disconnected);
+  const dependenciesAt = (progress, address = { kind: "project" }) => observing("dependencies", dependencyOp, progress, address);
   const stoppingCheck = (check) => slotActivity({ type: "stopping", value: { check } });
   const preparingReason = "Preparing the repository to read this commit’s Go module versions";
   const comparingReason = "Comparing this commit’s Go module versions with the versions Highbay needs to read its design";
@@ -3033,34 +3106,33 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const unobserved = { type: "unobserved", value: {} };
   const earlierServer = "After a restart, Highbay can’t track or stop this check. This page updates automatically when it ends.";
   const otherCommitProgress = /9 packages checked|4 failed/;
-  for (const [name, html, closed, open, absent] of [
+  for (const [name, html, closed, open, tone, absent] of [
     ["running tests", testsAt(testing(2, 0)),
-      "2 packages checked", "Checking baseline tests · Running tests: 2 packages checked.", /Checking the repository/],
+      "2 packages checked", "Checking baseline tests · Running tests: 2 packages checked.", "working", /Checking the repository/],
     ["failing tests", testsAt(testing(14, 1)),
-      "1 failed · 14 packages checked", "Checking baseline tests · Running tests: 14 packages checked, 1 failed.", /test packages/],
+      "1 failed · 14 packages checked", "Checking baseline tests · Running tests: 14 packages checked, 1 failed.", "working", /test packages/],
     ["tests before their first package", testsAt(testing(0, 0)),
-      "No package checked yet", "Checking baseline tests · Running tests. No package checked yet.", /0 packages/],
+      "No package checked yet", "Checking baseline tests · Running tests. No package checked yet.", "working", /0 packages/],
     ["stopping tests", stoppingCheck("baseline"),
-      "Stopping baseline tests", "Stopping baseline tests", /Checking baseline tests|Running tests/],
+      "Stopping baseline tests", "Stopping baseline tests", "working", /Checking baseline tests|Running tests/],
     ["tests from an earlier server", testsAt(unobserved),
-      "Baseline tests", `Baseline tests · ${earlierServer}`, /Checking baseline tests|this Highbay server/],
+      "Baseline tests", `Baseline tests · ${earlierServer}`, "unconfirmed", /Checking baseline tests|this Highbay server/],
     ["a dependency check preparing its repository", dependenciesAt(preparing("dependency_source")),
-      "Preparing the repository", `Checking design dependencies · ${preparingReason}.`, /for the dependency check/],
-    ["a dependency check comparing module versions", dependenciesAt(preparing("dependencies")),
-      "Comparing Go module versions", `Checking design dependencies · ${comparingReason}.`, /Checking Go dependencies/],
-    ["a dependency check when Highbay was last heard", dependenciesAt(preparing("dependencies"), true),
-      "Last heard: Comparing Go module versions", `Checking design dependencies · Last heard: ${comparingReason}.`, /when last heard/],
+      "Preparing the repository", `Checking design dependencies · ${preparingReason}.`, "working", /for the dependency check/],
+    ["a dependency check comparing module versions on a change page", dependenciesAt(preparing("dependencies"), { kind: "change", id: "chg-1" }),
+      "Comparing Go module versions", `Checking design dependencies · ${comparingReason}.`, "working", /Checking Go dependencies|· Project/],
     ["a stopping dependency check", stoppingCheck("dependencies"),
-      "Stopping dependency check", "Stopping dependency check", /Checking design dependencies|Comparing/],
+      "Stopping dependency check", "Stopping dependency check", "working", /Checking design dependencies|Comparing/],
     ["a dependency check from an earlier server", dependenciesAt(unobserved),
-      "Dependency check", `Dependency check · ${earlierServer}`, /Checking design dependencies|this Highbay server/],
+      "Dependency check", `Dependency check · ${earlierServer}`, "unconfirmed", /Checking design dependencies|this Highbay server/],
     ["a passed dependency check waiting for the next step", slotActivity({ type: "dependencies_passed", value: {} }),
-      "Design dependencies passed", "Design dependencies passed", /Checking design dependencies|Comparing/],
-    ["a service boundary check", slotActivity({ type: "service_imports", value: {} }),
-      "Checking service boundaries", "Checking service boundaries", /packages checked|Checking baseline tests/],
+      "Design dependencies passed", "Design dependencies passed", "working", /Checking design dependencies|Comparing/],
+    ["a service boundary check on a change page", slotActivity({ type: "service_imports", value: {} }, { kind: "change", id: "chg-1" }),
+      "Checking service boundaries", "Checking service boundaries", "working", /packages checked|Checking baseline tests|· Project/],
   ]) {
     assert.match(html, closedLine(closed), name);
     assert.ok(html.includes(open), `${name}: ${open}`);
+    assert.match(html, new RegExp(`data-tone="${tone}"`), `${name}: tone`);
     assert.doesNotMatch(html, absent, name);
     assert.doesNotMatch(html, otherCommitProgress, `${name}: the selected checkout's check`);
   }
@@ -3072,6 +3144,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       const saving = observing(check, dependencyOp, { type: "unsaved", value: { reason } });
       assert.match(saving, closedLine(fact), `${check} ${reason}`);
       assert.match(saving, sentence, `${check} ${reason}`);
+      assert.match(saving, /data-tone="unconfirmed"/, `${check} ${reason}: tone`);
       assert.doesNotMatch(saving, /Checking baseline tests|Stopping baseline tests|Checking design dependencies|Stopping dependency check|Highbay couldn/,
         `${check} ${reason}`);
       assert.doesNotMatch(saving, otherCommitProgress, `${check} ${reason}: the selected checkout's check`);
@@ -4990,7 +5063,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onRefresh: () => {},
   };
   const homeHeldRetry = renderToStaticMarkup(WorkspaceAdoptionCards(homeHeldProps));
-  assert.ok(homeHeldRetry.includes(`Tests passed on commit ${migrationCommit.slice(0, 7)}. Your request stays saved`));
+  assert.ok(homeHeldRetry.includes(`Tests passed on commit ${migrationCommit.slice(0, 7)}. Your request stays saved. Highbay checks service boundaries before planning the migration.`));
   assert.ok(homeHeldRetry.includes(serverDiagnostic));
   assert.match(homeHeldRetry, /to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*Open saved request/);
   assert.doesNotMatch(homeHeldRetry, /Waiting for baseline|Start migration|>Refresh repository status</);
@@ -5404,6 +5477,12 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       for (const id of ids.split(" ")) assert.match(html, new RegExp(`id="${id}"`), `${name}: ${id}`);
     }
   }
+  const migrationUnsavedDep = renderToStaticMarkup(WorkspaceAdoptionCards({
+    ...homeHeldProps,
+    workspaceAdoption: stopAdoption("checking_design_dependencies", dependencyCheck("running", unsaved("storage"))),
+  }));
+  assert.ok(migrationUnsavedDep.includes("Your request stays saved. Highbay checks design dependencies before planning the migration."));
+  assert.match(migrationUnsavedDep, />Result not saved</);
   // Stop is described by its notice and by what stopping holds, the
   // paragraph after it, so a screen reader hears the consequence on Stop.
   for (const [name, adoption, stop, holds] of [
@@ -5603,6 +5682,18 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     },
   }));
   assert.match(moved, /<h1 tabindex="-1">Checking baseline tests<\/h1>/);
+  const movedUnobserved = renderToStaticMarkup(WorkspaceBriefStage({
+    ...checkedCommit, brief: heldBrief,
+    migration: { ...queuedMigration, state: "waiting_for_baseline" },
+    workspaceAdoption: {
+      ...stopAdoption("wait_for_baseline", {
+        ...testsCheck({ state: "running", commit: movedCommit }),
+        running_check: { op_id: stopOp, progress: { type: "unobserved", value: {} } },
+      }),
+      repository: { ...checkedCommit.workspaceAdoption.repository, commit: movedCommit },
+    },
+  }));
+  assert.match(movedUnobserved, /<h1 tabindex="-1">Baseline tests started earlier<\/h1>/);
   assert.match(moved, new RegExp(`saved for commit ${savedShort}, and the repository is now at <code>9999999</code>`));
   assert.match(moved, /<span>Commit <code>9999999<\/code><\/span>/);
   // A check of the checkout's other commit never advances a request saved on
@@ -6068,27 +6159,22 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ),
     "Fix baseline tests",
   );
-  const failedBaselinePanelHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+  const waitingPanelProps = {
     migration: waitingMigration,
-    disabled: false,
-    pending: null,
-    error: null,
-    confirmedKey: null,
-    failedBaselineCommit: failedBaselineAdoption.baseline.commit,
-    onStartCleanup: () => {},
-    onSkipCleanup: () => {},
-    onApproveCleanup: () => {},
-    onDiscardCleanup: () => {},
-    onConfirmChange: () => {},
-    onReviewFiles: () => {},
-    onOpenOutput: () => {},
-    onOpenStoryReport: () => {},
-    onNavigate: () => {},
-    onRefresh: () => {},
+    disabled: false, pending: null, error: null, confirmedKey: null,
+    onStartCleanup: () => {}, onSkipCleanup: () => {}, onApproveCleanup: () => {},
+    onDiscardCleanup: () => {}, onConfirmChange: () => {}, onReviewFiles: () => {},
+    onOpenOutput: () => {}, onOpenStoryReport: () => {}, onNavigate: () => {}, onRefresh: () => {},
+  };
+  const failedBaselinePanelHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    ...waitingPanelProps, failedBaselineCommit: failedBaselineAdoption.baseline.commit,
   }));
   assert.ok(failedBaselinePanelHtml.includes("Tests failed"));
   assert.ok(failedBaselinePanelHtml.includes(`Baseline tests failed on commit ${repairedCommit.slice(0, 7)}`));
   assert.equal(failedBaselinePanelHtml.includes("Waiting for baseline"), false);
+  const waitingBaselinePanelHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, waitingPanelProps));
+  assert.ok(waitingBaselinePanelHtml.includes("Your request is saved. Highbay can plan the migration once the baseline tests pass."));
+  assert.doesNotMatch(waitingBaselinePanelHtml, /Your feature request|stays saved until/);
 
   // The server's answer to the owner's last Confirm, Stop or Restart shows
   // once, just before the step the saved request offers next: its start, or
@@ -6950,6 +7036,7 @@ function bundleChannelModule(entry, stored = new Map(), runtime = {}) {
     clearTimeout,
     setInterval,
     clearInterval,
+    queueMicrotask,
     ...runtime,
     require: (id) => {
       if (id.startsWith("@xterm/") || id.includes("model-viewer")) return {};
@@ -7549,6 +7636,209 @@ test("the focus a Stop dropped reaches Restart once Restart can take it", async 
       other.blur();
       await show();
       assert.equal(document.activeElement === document.body, true, "a later render never pulls the focus back");
+    } finally {
+      await React.act(async () => root.unmount());
+    }
+  } finally {
+    Object.assign(globalThis, previous);
+    dom.window.close();
+  }
+});
+
+test("live check contact transitions update Activity once without heartbeat churn or focus loss", async () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { JSDOM } = uiRequire("jsdom");
+  const dom = new JSDOM("<!doctype html><button id='other'>Other work</button><div id='root'></div>", {
+    url: "http://localhost/", pretendToBeVisual: true,
+  });
+  const { window } = dom;
+  const { document } = window;
+  const other = document.getElementById("other");
+  const noop = () => {};
+  window.matchMedia = () => ({ matches: false, addEventListener: noop, removeEventListener: noop });
+  const timers = [];
+  const fakeSetTimeout = (fn, ms) => { const entry = { fn, ms, cleared: false }; timers.push(entry); return entry; };
+  const fakeClearTimeout = (entry) => { if (entry) entry.cleared = true; };
+  const runtime = {
+    window, document, HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node,
+    MutationObserver: window.MutationObserver, getComputedStyle: window.getComputedStyle,
+    requestAnimationFrame: (cb) => fakeSetTimeout(cb, 0), cancelAnimationFrame: fakeClearTimeout,
+    AbortController, TextEncoder, URL, URLSearchParams, Intl, queueMicrotask,
+    setTimeout: fakeSetTimeout, clearTimeout: fakeClearTimeout, IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  try {
+    const built = buildSync({
+      stdin: {
+        contents: [
+          `export { confirmServerContact } from "./src/server-contact.ts";`,
+          `export { selectStageActivity } from "./src/workspace-stage-activity.ts";`,
+          `export { WorkspaceActivity } from "./src/workspace-activity.tsx";`,
+          `export { AdoptionPanel } from "./src/features/project/adoption-panel.tsx";`,
+          `export { RepositoryMigrationPanel } from "./src/features/project/migration-panel.tsx";`,
+          `export { RunningCheckBadge } from "./src/features/project/running-check-status.tsx";`,
+        ].join("\n"),
+        resolveDir: dirname, loader: "ts",
+      },
+      bundle: true, format: "cjs", platform: "node", write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "react-dom/client", "@radix-ui/*", "@xterm/*", "../model-viewer/model-viewer.js"],
+    });
+    const mod = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module: mod, exports: mod.exports, ...runtime,
+      require: (id) => id.startsWith("@xterm/") || id.includes("model-viewer") ? {} : uiRequire(id),
+    });
+    const {
+      confirmServerContact, selectStageActivity, WorkspaceActivity, AdoptionPanel, RepositoryMigrationPanel, RunningCheckBadge,
+    } = mod.exports;
+
+    const commit = "a".repeat(40), opDep = "1".repeat(32), opBase = "2".repeat(32), opRep = "3".repeat(32);
+    const depLive = { op_id: opDep, progress: { type: "preparing", value: { step: "dependencies" } } };
+    const depUnsaved = { op_id: opDep, progress: { type: "unsaved", value: { reason: "storage" } } };
+    const repo = { class: "go", source: "committed_tree", commit, dirty: false, module_path: "example.com/orders", main_packages: ["./cmd/orders"], findings: [] };
+    const depAdoption = (running_check) => ({ repository: repo, next_action: "checking_design_dependencies", dependency_check: { op_id: opDep, commit, state: "running" }, running_check });
+    const wsFor = (activity, extra = {}) => ({
+      version: "v1", designing: [], merged: [], waiting: [], ready_proposals: [],
+      team: { team: "demo", channel: "#demo", chorus_status: "connected", roles: [], recent_messages: [] },
+      adoption: depAdoption(depLive), activity, ...extra,
+    });
+    const depWork = [{ subject: { type: "project", value: {} }, work: [{ actor: { type: "repository_check", value: { state: { type: "progress", value: { check: "dependencies", observation: depLive } } } } }] }];
+    const address = { kind: "change", id: "chg-1" };
+    const rootEl = document.getElementById("root");
+    const root = createRoot(rootEl);
+    const fireStale = () => React.act(async () => timers.filter((t) => t.ms === 10_000 && !t.cleared).at(-1).fn());
+    const buttonNamed = (text) => [...document.querySelectorAll("#root button")].find((b) => b.textContent === text);
+    let activityCommits = 0;
+    const renderActivity = (ws, { disconnected = false, open = false, tab = "activity" } = {}) => {
+      const stage = selectStageActivity(address, ws, null, null, false, disconnected, null);
+      return React.act(async () => root.render(React.createElement(React.Fragment, null,
+        React.createElement(RunningCheckBadge, { running: depLive, label: "Checking design dependencies" }),
+        React.createElement(React.Profiler, { id: "activity", onRender: () => { activityCommits += 1; } },
+          React.createElement(WorkspaceActivity, {
+            address, stage: "Discover", displayedChangeID: "chg-1",
+            observed: stage.backgroundWork, stageAgents: stage.stageAgents, working: stage.working,
+            showAgents: true, agentsAttention: false, agentsWorking: false,
+            workspace: ws, changes: [{ change_id: "chg-1", summary: "Add CSV export" }],
+            serviceTitles: new Map(), disabled: disconnected, disconnected,
+            agents: {
+              state: { open, tab, terminal: null, agentMessageDrafts: new Map(), newMessages: false, inboxHasPost: false, activityFocusHandle: null },
+              openPanel: noop, close: noop, selectTab: noop, openModels: noop, consumeActivityFocus: noop, storageChanged: noop, mergedMessages: () => [],
+            },
+            onNavigate: noop, channel: null, terminals: null,
+          })),
+      )));
+    };
+
+    try {
+      const ws = wsFor(depWork);
+      confirmServerContact(ws, "v1", 1000);
+      await renderActivity(ws);
+      const observedMutations = [];
+      const observer = new window.MutationObserver((records) => observedMutations.push(...records));
+      observer.observe(rootEl, { subtree: true, childList: true, characterData: true, attributes: true });
+      const commitsBeforeHeartbeats = activityCommits;
+      await React.act(async () => { confirmServerContact(ws, "v1", 5000); confirmServerContact(ws, "v1", 9000); });
+      assert.equal(activityCommits - commitsBeforeHeartbeats, 0, "4s contact heartbeats trigger no Activity work");
+      assert.equal(observedMutations.length, 0, "4s contact heartbeats cause no DOM or status-region churn");
+      observer.disconnect();
+
+      // Stale check updates collapsed bar (without clipped detail), status region, badge, and tone without demoting rank.
+      const guide = { role: "guide", handle: "guide-1", state: "working", attention: "none", assignment: "active", has_terminal: false, terminal_managed: true, availability: "running" };
+      const teamWithGuide = { team: "demo", channel: "#demo", chorus_status: "connected", roles: [guide], recent_messages: [] };
+      const mixedWs = wsFor([{ subject: { type: "project", value: {} }, work: [...depWork[0].work, agentActivityFixture("guide-1", "working")] }], { team: teamWithGuide });
+      await React.act(async () => { confirmServerContact(mixedWs, "v1", 10_000); });
+      await renderActivity(mixedWs);
+      await fireStale();
+      assert.equal(document.querySelector("#highbay-agents-subject")?.textContent, "Highbay");
+      assert.equal(document.querySelector(".workspace-activity-panel")?.dataset.tone, "unconfirmed");
+      const staleToggleText = document.querySelector("#highbay-agents-toggle")?.textContent ?? "";
+      assert.ok(staleToggleText.includes("No recent update") && !staleToggleText.includes("No recent update ·"));
+      assert.ok(document.querySelector('[role="status"]')?.textContent.includes("Comparing this commit’s Go module versions"));
+      assert.ok(document.querySelector('[role="status"]')?.textContent.includes("Waiting for an update from Highbay."));
+      assert.equal(document.querySelector(".ui-badge")?.textContent, "No recent update");
+
+      // Stale repair_check follows the same contact path; unbound project agent keeps "· Project".
+      const repairWs = wsFor([{ subject: { type: "project", value: {} }, work: [{ actor: { type: "highbay", value: "repair_check" } }] }], {
+        test_repair: {
+          repair_id: "rep-1", target_branch: "main", base_commit: commit, state: "checking", worker_action: "none",
+          reason: { type: "failed_baseline", value: { op_id: opBase, commit, state: "tests_failed" } },
+          running_check: { op_id: opRep, progress: { type: "testing", value: { finished: 2, failed: 0 } } },
+        },
+      });
+      await React.act(async () => { confirmServerContact(repairWs, "v1", 12_000); });
+      await renderActivity(repairWs);
+      await fireStale();
+      const staleRepairToggle = document.querySelector("#highbay-agents-toggle")?.textContent ?? "";
+      assert.ok(staleRepairToggle.includes("No recent update") && !staleRepairToggle.includes("No recent update ·"));
+      assert.ok(document.querySelector('[role="status"]')?.textContent.includes("2 packages checked"));
+      assert.ok(document.querySelector('[role="status"]')?.textContent.includes("Waiting for an update from Highbay."));
+      await renderActivity(wsFor([{ subject: { type: "project", value: {} }, work: [agentActivityFixture("guide-1", "working")] }], { team: teamWithGuide }));
+      assert.ok(document.querySelector("#highbay-agents-toggle")?.textContent.includes("· Project"));
+
+      // Expanded Activity shares one dot tone across live, stale, idle, disconnected, and attention independently of active tab, and recovers lost card focus.
+      const activityTabDot = () => document.querySelector('#highbay-agents [role="tab"] .activity-panel-dot');
+      await React.act(async () => { confirmServerContact(ws, "v1", 20_000); });
+      await renderActivity(ws, { open: true });
+      assert.equal(activityTabDot()?.dataset.tone, "working");
+      assert.equal(activityTabDot()?.hasAttribute("data-working"), false);
+      assert.equal(activityTabDot()?.hasAttribute("data-needs-you"), false);
+      await fireStale();
+      assert.equal(activityTabDot()?.dataset.tone, "unconfirmed");
+      await React.act(async () => { confirmServerContact(ws, "v1", 25_000); });
+      await renderActivity(ws, { open: true });
+      document.querySelector(".activity-panel-role").focus();
+      await renderActivity(ws, { open: true, disconnected: true });
+      const details = document.querySelector(".activity-panel-details");
+      assert.equal(document.activeElement === details, true, "disconnect moves lost card focus to Activity details");
+      assert.equal(details?.textContent.trim(), "Reconnecting to Highbay.");
+      assert.equal(activityTabDot()?.dataset.tone, "idle");
+      assert.equal(document.querySelector('[role="status"]')?.textContent, "");
+      await renderActivity(wsFor([]), { open: true });
+      assert.equal(activityTabDot()?.dataset.tone, "idle");
+      const attentionWs = wsFor([], { waiting: [{ request: { type: "agent", value: { handle: "guide-1", role: "guide", kind: "error", message: "Stopped" } } }] });
+      await renderActivity(attentionWs, { open: true, tab: "channel" });
+      assert.equal(activityTabDot()?.dataset.tone, "you");
+      assert.equal(document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]')?.textContent, "Project channel");
+      await renderActivity(ws, { open: true });
+      other.focus();
+      await renderActivity(ws, { open: true, disconnected: true });
+      assert.equal(document.activeElement === other, true, "disconnect preserves deliberate focus moved elsewhere");
+
+      // Focused Stop buttons recover to their card heading on removal without hijacking deliberate focus.
+      const controls = { changeFor: () => undefined, onStop: noop, onRestart: noop, takeRestartFocus: () => false };
+      const renderAdoption = (adoption) => React.act(async () => root.render(React.createElement(AdoptionPanel, {
+        adoption, disabled: false, startingBaseline: false, baselineError: null, checkControls: controls,
+        onRunBaseline: noop, onOpenOutput: noop, onRefresh: noop, renderFindingFiles: () => null,
+      })));
+      await renderAdoption(depAdoption(depLive));
+      buttonNamed("Stop dependency check").focus();
+      await renderAdoption(depAdoption(depUnsaved));
+      assert.equal(document.activeElement === document.querySelector(".adoption-card h2"), true, "dep Stop recovers to card heading");
+      await renderAdoption(depAdoption(depLive));
+      other.focus();
+      await renderAdoption(depAdoption(depUnsaved));
+      assert.equal(document.activeElement === other, true, "deliberate focus stays put when Stop disappears");
+
+      const baseAdoption = (running_check) => ({ repository: repo, next_action: "wait_for_baseline", baseline: { op_id: opBase, commit, module_path: "example.com/orders", state: "running" }, running_check });
+      await renderAdoption(baseAdoption({ op_id: opBase, progress: { type: "testing", value: { finished: 1, failed: 0 } } }));
+      buttonNamed("Stop tests").focus();
+      await renderAdoption(baseAdoption({ op_id: opBase, progress: { type: "unsaved", value: { reason: "no_space" } } }));
+      assert.equal(document.activeElement === document.querySelector(".adoption-card h2"), true, "baseline Stop recovers to card heading");
+
+      const migCallbacks = { onContinue: noop, onStopMigration: noop, onRetryArchitect: noop, onStartCleanup: noop, onSkipCleanup: noop, onApproveCleanup: noop, onDiscardCleanup: noop, onConfirmCleanup: noop, onOpenAffectedFiles: noop, onReviewCleanupFiles: noop, onRestoreCleanupDiff: noop, onReadRestoredCleanupDiff: noop, onOpenOutput: noop, onNavigate: noop, onRefresh: noop };
+      const renderMigration = (running, onStop) => React.act(async () => root.render(React.createElement(RepositoryMigrationPanel, {
+        migration: { migration_change_id: "mig-1", feature_change_id: "chg-1", state: "waiting_for_baseline", target_branch: "main", starting_commit: commit, can_stop: false },
+        disabled: false, pending: null, error: null, confirmedKey: null,
+        serviceCheck: { variant: "accent", label: "Checking design dependencies", action: "checking_design_dependencies", summary: "Your request stays saved.", running, onStop },
+        ...migCallbacks,
+      })));
+      await renderMigration(depLive, noop);
+      buttonNamed("Stop dependency check").focus();
+      await renderMigration(depUnsaved, undefined);
+      assert.equal(document.activeElement === document.querySelector(".repair-card h2"), true, "migration Stop recovers to card heading");
     } finally {
       await React.act(async () => root.unmount());
     }
@@ -17892,6 +18182,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       URLSearchParams,
       Intl,
       Date,
+      queueMicrotask,
       navigator: { platform: "MacIntel" },
       ...globals,
       require(name) {

@@ -42,13 +42,14 @@ const checkActionLabels = {
 // focus to the notice describedBy names: it stays beside the check whatever
 // the check does next, Tab reaches Stop from it, and a repeated Enter there
 // does nothing.
-export function RepositoryCheckButtons({ stop, restart, controls, disabled, describedBy, stopDescribedBy }: {
+export function RepositoryCheckButtons({ stop, restart, controls, disabled, describedBy, stopDescribedBy, recoverFocus }: {
   stop?: RepositoryCheck;
   restart?: RepositoryCheck;
   controls: RepositoryCheckControls;
   disabled: boolean;
   describedBy?: string;
   stopDescribedBy?: string;
+  recoverFocus?: React.RefCallback<HTMLElement>;
 }) {
   const { changeFor, onStop, onRestart, takeRestartFocus } = controls;
   const stopping = stop === undefined ? undefined : changeFor(stop.opID)?.pending;
@@ -57,6 +58,7 @@ export function RepositoryCheckButtons({ stop, restart, controls, disabled, desc
     <>
       {stop === undefined || onStop === undefined ? null : (
         <Button
+          ref={recoverFocus}
           variant="secondary"
           disabled={disabled || (stopping ?? null) !== null}
           aria-describedby={stopDescribedBy}
@@ -97,11 +99,12 @@ export function RepositoryCheckButtons({ stop, restart, controls, disabled, desc
 // what its stop holds, and Restart once stopped. It owns that state on the
 // saved request's page as on Project Home. openRequest says how this check
 // bears on the saved request open on the page, if any.
-export function DependencyCheckSection({ adoption, openRequest, controls, disabled }: {
+export function DependencyCheckSection({ adoption, openRequest, controls, disabled, recoverFocus }: {
   adoption: WorkspaceAdoption;
   openRequest: OpenRequestCheck | undefined;
   controls: RepositoryCheckControls;
   disabled: boolean;
+  recoverFocus?: React.RefCallback<HTMLElement>;
 }) {
   const noticeID = useId();
   const stoppable = controls.onStop === undefined ? undefined : stoppableCheck(adoption);
@@ -130,7 +133,7 @@ export function DependencyCheckSection({ adoption, openRequest, controls, disabl
       {stop === undefined && restart === undefined ? null : (
         <div className="adoption-actions">
           <RepositoryCheckButtons
-            stop={stop} restart={restart} controls={controls} disabled={disabled}
+            stop={stop} restart={restart} controls={controls} disabled={disabled} recoverFocus={recoverFocus}
             describedBy={noticeID} stopDescribedBy={runningCheckStopDescription(noticeID)}
           />
         </div>

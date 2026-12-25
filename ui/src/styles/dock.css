@@ -1,7 +1,10 @@
 /* The open Agents panel leaves the stage a separate scrollport above it. */
 #highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden])) {
   --sticky-top: 0px;
-  --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-dock-h));
+}
+
+#highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden])) > main {
+  --stage-avail-h: calc(100cqb - var(--topbar-h) - var(--workspace-dock-h));
 }
 
 .ui-dock {
@@ -12,6 +15,10 @@
   flex: 0 1 auto;
   display: flex;
   flex-direction: column;
+  /* Size the dock's limits from the workspace container below any global
+     notices, using the same topbar and 48px stage constraints as tokens.css. */
+  --dock-default-height: min(300px, 60cqb);
+  --dock-maximum: min(75cqb, calc(100cqb - var(--topbar-h) - 48px));
   /* Every tab and a terminal share one normal height: the default, or the
      height Project channel needs below the stage (dock.tsx) when that is
      taller, so switching tabs never moves the panel. */
@@ -38,6 +45,14 @@
       var(--dock-resize-minimum)
     );
   }
+
+  /* Below 1360 px, body keeps its classic scrollbar gutter so the top bar and
+     centered stage stay put when a bottom panel opens. Size a closing bottom
+     panel to the measured workspace width so its right edge stays put on exit. */
+  .ui-dock[data-state="closing"]:not([data-expanded="true"]) {
+    inset-inline: 0 auto;
+    inline-size: var(--dock-workspace-width, 100%);
+  }
 }
 
 /* A terminal needs room for its live output. It uses the person's chosen
@@ -54,9 +69,22 @@
 
 /* An expanded terminal covers the stage and the header above it: it fills
    the window below the top bar however much the stage keeps, so its live
-   bottom rows stay in view, and it closes down from where it is. */
+   bottom rows stay in view, and it closes down from where it is. Release
+   body's classic scrollbar gutter while it owns the viewport width, and
+   keep the top bar's controls at the same right inset so nothing shifts. */
+body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-state="open"][data-expanded="true"]:not([hidden])) {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
+#highbay-workspace-view:has(> .ui-dock[data-state="open"][data-expanded="true"]:not([hidden])) > .workspace-bar {
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
 .ui-dock[data-expanded="true"] {
-  position: fixed;
+  position: absolute;
   inset: var(--topbar-h) 0 0;
   z-index: 24;
   block-size: auto;
@@ -82,6 +110,7 @@
 .ui-dock[data-state="closing"] {
   position: fixed;
   inset-inline: 0;
+  inset-block-start: auto;
   inset-block-end: 0;
   z-index: 25;
   block-size: var(--workspace-dock-h);
@@ -107,6 +136,21 @@
    the same elements, so every tab, draft, terminal and reading place stays.
    An expanded terminal covers the stage in both places. */
 @media (min-width: 1360px) {
+  /* Release body's classic scrollbar gutter while the right-side panel owns
+     the viewport's right edge, so the stage, rail panes, and panel share one
+     geometry with no dead gap, and keep the top bar's controls at the same
+     right inset across open and close. */
+  body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-state="open"]:not([hidden])) {
+    overflow: hidden;
+    scrollbar-gutter: auto;
+  }
+
+  #highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden])) > .workspace-bar {
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+
   #highbay-workspace-view {
     --dock-width-maximum: calc(var(--dock-workspace-width) - 920px);
     --dock-width: clamp(var(--dock-width-minimum), var(--dock-preferred-width, var(--dock-side-width)), var(--dock-width-maximum));
@@ -124,7 +168,7 @@
   }
 
   .ui-dock:is([data-state="open"], [data-state="closing"]):not([data-expanded="true"]) {
-    position: fixed;
+    position: absolute;
     inset-block: var(--topbar-h) 0;
     inset-inline: auto 0;
     z-index: 24;
@@ -139,7 +183,11 @@
     box-shadow: none;
   }
 
-  .ui-dock[data-state="closing"]:not([data-expanded="true"]) { transform: translateX(100%); }
+  .ui-dock[data-state="closing"]:not([data-expanded="true"]) {
+    position: fixed;
+    inset-block: var(--dock-close-top, var(--topbar-h)) 0;
+    transform: translateX(100%);
+  }
 
   .ui-dock[data-state="open"]:not([data-expanded="true"]) .ui-dock-grip {
     position: absolute;
@@ -405,13 +453,13 @@
      match the opening height the panel records, so switching tabs never
      moves it. */
   .ui-dock[data-state="open"] {
-    max-block-size: calc(100dvh - var(--topbar-h));
+    max-block-size: calc(100cqb - var(--topbar-h));
   }
 
-  .ui-dock[data-tab="channel"] { --dock-default-height: round(down, 72dvh, 1px); }
+  .ui-dock[data-tab="channel"] { --dock-default-height: round(down, 72cqb, 1px); }
 
   .ui-dock[data-state="open"][data-tab="activity"]:not([data-terminal], [data-dragging]) {
-    block-size: var(--dock-opening-height, var(--dock-preferred-height, 72dvh));
+    block-size: var(--dock-opening-height, var(--dock-preferred-height, 72cqb));
     border-start-start-radius: var(--r-lg);
     border-start-end-radius: var(--r-lg);
   }

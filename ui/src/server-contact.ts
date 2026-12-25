@@ -3,6 +3,7 @@
 // that a check the server runs made progress. Only components that show the
 // contact subscribe, so recording it never renders the whole page.
 import { useSyncExternalStore } from "react";
+import type { CheckContactState } from "./domain/check-progress";
 import type { WorkspaceOverview } from "./types";
 
 // ServerContact is the page's last confirmed contact with the server.
@@ -14,7 +15,7 @@ export interface ServerContact {
   // state is "recent" until staleAfterMS passes without a newer answer
   // ("stale"), and "reconnecting" from a failed read until a read succeeds.
   // Both later states keep at, the last contact.
-  state: "recent" | "stale" | "reconnecting";
+  state: CheckContactState;
 }
 
 // staleAfterMS is how long a contact stays recent. The page asks again as
@@ -57,6 +58,17 @@ export function loseServerContact() {
 // useServerContact renders the last contact, or undefined before any.
 export function useServerContact(): ServerContact | undefined {
   return useSyncExternalStore(subscribe, () => contact, () => undefined);
+}
+
+// useCheckContactState subscribes only to the contact state for one running
+// check operation ID. Returning a primitive keeps callers from re-rendering
+// when 4-second heartbeats refresh contact.at without changing contact.state.
+export function useCheckContactState(opID: string | undefined): CheckContactState | undefined {
+  return useSyncExternalStore(
+    subscribe,
+    () => opID !== undefined && contact?.opIDs.includes(opID) ? contact.state : undefined,
+    () => undefined,
+  );
 }
 
 // contactTime formats a contact time to the second.

@@ -1,5 +1,5 @@
 // Global notices, modal dialogs, and the docked Agents room rendered across /views.
-import React, { useLayoutEffect, useRef } from "react";
+import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { PauseBuildDialog, SetAsideDialog, type PausableBuild, type SetAsideSelection } from "./features/build/build-view";
 import { BaselineOutputPane } from "./features/project/adoption-panel";
 import { CleanupStoryReportDialog } from "./features/project/migration-panel";
@@ -70,6 +70,11 @@ export function WorkspaceNotices({
 }: WorkspaceNoticesProps) {
   const copyUnsent = useRef<HTMLButtonElement>(null);
   const readBlocked = sessionStatus === "active" && readError !== null;
+  useEffect(() => {
+    const host = document.getElementById("highbay-workspace-notices");
+    if (host === null) return;
+    return keepFocusedNoticeVisible(host);
+  }, []);
   return (
     <>
       {sessionStatus === "ended" ? (
@@ -865,4 +870,88 @@ export function WorkspaceNeedsYouTray({
       onRetry={onRefresh}
     />
   );
+}
+
+// keepFocusedNoticeVisible adjusts only #highbay-workspace-notices's local
+// scroll offset when a viewport or dock resize clips a focused notice control
+// that was already visible inside it, leaving page/stage scroll, tall focused
+// blocks (such as the unsent-text <pre>), and manual scrolling untouched.
+function keepFocusedNoticeVisible(host: HTMLElement): () => void {
+  const focusMargin = 8;
+  let focusedVisible: HTMLElement | null = null;
+  let lastWidth = host.clientWidth;
+  let lastHeight = host.clientHeight;
+
+  const visibleInHost = (element: HTMLElement): boolean => {
+    const hostRect = host.getBoundingClientRect();
+    const rect = element.getBoundingClientRect();
+    if (hostRect.height <= 0 || rect.height <= 0 || rect.height > hostRect.height) return false;
+    return rect.top >= hostRect.top - 1 && rect.bottom <= hostRect.bottom + 1;
+  };
+
+  const syncFocusVisibility = () => {
+    const active = document.activeElement;
+    focusedVisible = active instanceof HTMLElement && host.contains(active) && visibleInHost(active)
+      ? active
+      : null;
+  };
+
+  const onFocusIn = () => {
+    lastWidth = host.clientWidth;
+    lastHeight = host.clientHeight;
+    syncFocusVisibility();
+  };
+
+  const onFocusOut = () => {
+    focusedVisible = null;
+  };
+
+  const onScroll = () => {
+    // Ignore layout-clamped scroll events emitted while the notices box is
+    // resizing; onResize decides whether the previously visible control stays
+    // in view.
+    if (host.clientWidth !== lastWidth || host.clientHeight !== lastHeight) return;
+    syncFocusVisibility();
+  };
+
+  const onResize = () => {
+    const width = host.clientWidth;
+    const height = host.clientHeight;
+    const resized = width !== lastWidth || height !== lastHeight;
+    lastWidth = width;
+    lastHeight = height;
+    if (!resized) return;
+    const target = focusedVisible;
+    if (target === null || document.activeElement !== target || !host.contains(target)) {
+      syncFocusVisibility();
+      return;
+    }
+    if (host.scrollHeight > host.clientHeight && getComputedStyle(host).overflowY !== "visible") {
+      const hostRect = host.getBoundingClientRect();
+      const rect = target.getBoundingClientRect();
+      if (rect.height > 0 && rect.height <= hostRect.height) {
+        const inset = Math.min(focusMargin, Math.max(0, (hostRect.height - rect.height) / 2));
+        const maxScroll = Math.max(0, host.scrollHeight - host.clientHeight);
+        if (rect.bottom > hostRect.bottom) {
+          host.scrollTop = Math.min(maxScroll, host.scrollTop + rect.bottom - (hostRect.bottom - inset));
+        } else if (rect.top < hostRect.top) {
+          host.scrollTop = Math.max(0, host.scrollTop - ((hostRect.top + inset) - rect.top));
+        }
+      }
+    }
+    syncFocusVisibility();
+  };
+
+  syncFocusVisibility();
+  const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(onResize);
+  observer?.observe(host);
+  host.addEventListener("focusin", onFocusIn);
+  host.addEventListener("focusout", onFocusOut);
+  host.addEventListener("scroll", onScroll, { passive: true });
+  return () => {
+    observer?.disconnect();
+    host.removeEventListener("focusin", onFocusIn);
+    host.removeEventListener("focusout", onFocusOut);
+    host.removeEventListener("scroll", onScroll);
+  };
 }
