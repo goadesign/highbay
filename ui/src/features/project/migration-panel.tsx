@@ -134,7 +134,7 @@ export function RepositoryMigrationPanel({
 }: RepositoryMigrationPanelProps) {
   const headingID = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const recoverFocus = useFocusOnRemoval(headingRef);
+  const recoverFocus = useFocusOnRemoval(headingRef, "[data-check-destination]");
   const confirmID = useId();
   const serviceNoticeID = useId();
   const cleanup = migration.cleanup;

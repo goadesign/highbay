@@ -565,7 +565,7 @@ export function BriefView({
   return (
     <WorkspaceStage layout={requestInLead ? "solo" : "split"} view="brief">
       <StageLead>
-        <h1 ref={headingRef} tabIndex={-1}>{stage.text}</h1>
+        <h1 ref={headingRef} tabIndex={-1} data-check-destination="">{stage.text}</h1>
         {showDeliveryStatus ? <p className="stage-subtitle brief-delivery-status">{deliveryStatus}</p> : null}
         {repairLeads && settledRepair?.state === "merged" ? (
           <p className="stage-subtitle">On branch <code>{settledRepair.target_branch}</code>.</p>

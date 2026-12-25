@@ -229,11 +229,18 @@ await control(origin, "release", { key: wait });
 await showing(reloaded, "returning to the checked commit did not restore live contact", (view) =>
   view.head.includes("Running") && view.copy[0] === two);
 
-// Failed result: the saved verdict replaces the running notice.
+// Failed result: the saved verdict replaces the running notice and keeps
+// keyboard focus on the card heading when Stop tests held focus.
+const stopBeforeFail = Array.from(reloaded.$$(".adoption-baseline .adoption-actions button"))
+  .find((button) => button.textContent.trim() === "Stop tests");
+expect(stopBeforeFail !== undefined && !stopBeforeFail.disabled, "Stop tests was not enabled before completion");
+stopBeforeFail.focus();
 await control(origin, "act", { key: "release second" });
 view = await showing(reloaded, "the failed verdict did not replace the running notice", (view) =>
   view.head.includes("Tests failed") && view.stop === "absent");
 expect(!view.copy.some((line) => line.includes("Highbay last answered")), "the result kept the contact line");
+await until(() => reloaded.doc.activeElement === reloaded.$(".adoption-card h2"),
+  "focus did not recover to the Baseline tests heading when Stop tests left the page");
 reloaded.close();
 `)
 }
