@@ -73,36 +73,23 @@ func (c *ControlPlane) RunChecksAgain(
 		if target.ID != string(p.TargetID) {
 			continue
 		}
-		checksOnly := finished.checksAgainDecision(target)
-		if checksOnly == nil && c.runsDir != "" {
-			req, err := verifyrun.ReadRequest(c.runsDir, finished.Merge.RunID)
-			if err != nil {
-				changeID := target.Agreements[len(target.Agreements)-1].ChangeID
-				c.recordDamagedRuns(work, "highbay.controlplane.run_checks_again", changeID,
-					[]verifyrun.DamagedRun{{RunID: finished.Merge.RunID, Err: err}})
-			} else {
-				checksOnly = finished.checksOnlyForRequest(principal.ID, target, req)
-			}
+		if err := c.checkLandedTarget(work, principal.ID, repo, finished, target); err != nil {
+			return nil, checksAgainRefusal(work, err)
 		}
-		if checksOnly == nil {
-			return nil, genhighbay.MakeConflict(errors.New("The saved verification for this merged target does not establish whether its agreements changed a service."))
-		}
-		if *checksOnly {
-			original = target
-		}
+		original = target
 		break
 	}
 	if original == nil {
 		for _, finished := range placed.Finished {
 			for _, target := range finished.Targets {
 				if target.ID == string(p.TargetID) {
-					return nil, checksAgainIneligible()
+					return nil, genhighbay.MakeConflict(errChecksAgainIneligible)
 				}
 			}
 		}
 		if current := placed.Current; current != nil {
 			if target := current.newestAcceptedTarget(); target != nil && target.ID == string(p.TargetID) {
-				return nil, checksAgainIneligible()
+				return nil, genhighbay.MakeConflict(errChecksAgainIneligible)
 			}
 		}
 		return nil, genhighbay.MakeNotFound(errors.New("No eligible merged target has this ID."))
@@ -118,7 +105,7 @@ func (c *ControlPlane) RunChecksAgain(
 	if err != nil {
 		return nil, genhighbay.MakeUnavailable(err)
 	}
-	saved, err := c.saveChecksOnlyBuild(work, state, merge, original, repo, branch, commit, number)
+	saved, err := c.saveChecksOnlyBuild(work, state, merge, original, principal.ID, repo, branch, commit, number)
 	if err != nil {
 		return nil, err
 	}
@@ -127,31 +114,14 @@ func (c *ControlPlane) RunChecksAgain(
 	return c.startPreparedBuildWorkers(accepted, team, saved.AttemptID, prepareErr)
 }
 
-// checksAgainIneligible names the required kind of merge when the target is known.
-func checksAgainIneligible() error {
-	return genhighbay.MakeConflict(errors.New("Run checks again requires an earlier merged target whose agreements changed no service."))
-}
-
-// checkableMerges returns the exact targets that can start fresh checks.
-// state includes any merge Git already shows. requests carries only exact
-// evidence requested for earlier receipts that did not save their mode.
-func checkableMerges(
-	state projectBuilds, taking *genhighbay.StartedBuild, owner string, requests map[string]verifyrun.Request,
-) []*buildTarget {
-	var targets []*buildTarget
-	if isOpenTarget(taking) {
-		return targets
+// checksAgainRefusal distinguishes a known ineligible target or agreement
+// from a failure to read the saved evidence.
+func checksAgainRefusal(ctx context.Context, err error) error {
+	if checksAgainConflict(err) {
+		return genhighbay.MakeConflict(err)
 	}
-	for build, target := range state.landedTargets {
-		checksOnly := build.checksAgainDecision(target)
-		if checksOnly == nil {
-			checksOnly = build.checksOnlyForRequest(owner, target, requests[build.Merge.RunID])
-		}
-		if checksOnly != nil && *checksOnly {
-			targets = append(targets, target)
-		}
-	}
-	return targets
+	recordChecksAgainEvidenceError(ctx, err)
+	return genhighbay.MakeUnavailable(errors.New("Highbay could not read the saved inputs for this merged target."))
 }
 
 // checksAgainRequestIDs identifies the exact requests Workspace needs to
@@ -181,24 +151,13 @@ func (build finishedBuild) checksAgainDecision(target *buildTarget) *bool {
 	if build.Merge.ChecksOnly != nil {
 		return build.Merge.ChecksOnly
 	}
-	if len(build.Targets) == 1 {
+	// The last saved target used the closing build's mode. A later pending
+	// target, if any, would appear after all the published targets.
+	if build.Targets[len(build.Targets)-1].ID == target.ID {
 		checksOnly := build.ChecksOnly
 		return &checksOnly
 	}
 	return nil
-}
-
-// checksOnlyForRequest binds an earlier receipt with no saved mode to the exact
-// validated request. The receipt already proves that this run passed and landed.
-func (build finishedBuild) checksOnlyForRequest(
-	owner string, target *buildTarget, req verifyrun.Request,
-) *bool {
-	if req.RunID != build.Merge.RunID || req.Owner != owner ||
-		req.StoryContext.BuildNumber != build.Number || !req.StoryContext.BuildStartedAt.Equal(build.StartedAt) ||
-		req.AcceptedAt.Before(build.StartedAt) {
-		return nil
-	}
-	return verifiedChecksOnly(target, req)
 }
 
 // mergeForRun retains the result Git took after the caller has proved that the
@@ -211,6 +170,9 @@ func (build buildFile) mergeForRun(run verifyrun.Run) *buildMerge {
 	for _, target := range build.Targets {
 		if target.ID != merge.TargetID {
 			continue
+		}
+		if !checksAgainReportMatches(req, run.State) {
+			break
 		}
 		if req.Plan.Tests == verify.TestsWritten && target.BaseCommit == req.Plan.BaseCommit {
 			mode := verifiedChecksOnly(&target.buildTarget, req)
@@ -257,7 +219,7 @@ func verifiedChecksOnly(target *buildTarget, req verifyrun.Request) *bool {
 // saving a new numbered build whose generated base is the current commit.
 func (c *ControlPlane) saveChecksOnlyBuild(
 	ctx context.Context, observed projectBuilds, merge *buildMerge,
-	original *buildTarget, repo, branch, commit string, number int,
+	original *buildTarget, owner, repo, branch, commit string, number int,
 ) (buildFile, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -269,14 +231,16 @@ func (c *ControlPlane) saveChecksOnlyBuild(
 		(state.Current.Number != observed.Current.Number || !sameAcceptedTarget(*state.Current, *observed.Current)) {
 		return buildFile{}, genhighbay.MakeConflict(errors.New("Another build opened while preparing these checks."))
 	}
-	if err := checkProjectCheckout(ctx, repo, branch, commit); err != nil {
-		return buildFile{}, err
-	}
 	agreements := original.Agreements
 	last := agreements[len(agreements)-1]
-	_, revision, err := c.agreementRevision(last)
+	revision, err := c.checksAgainAgreements(original, func(agreement buildAgreement) (storedChangeCard, storedRevision, error) {
+		return c.loadChecksAgainAgreement(owner, agreement)
+	})
 	if err != nil {
-		return buildFile{}, genhighbay.MakeUnavailable(err)
+		return buildFile{}, checksAgainRefusal(ctx, err)
+	}
+	if err := checkProjectCheckout(ctx, repo, branch, commit); err != nil {
+		return buildFile{}, err
 	}
 	id, err := newStudioAttemptID()
 	if err != nil {

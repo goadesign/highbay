@@ -5143,9 +5143,10 @@ is available for that target if its agreements changed no service and there
 is no open build. Eligibility follows the result that landed, including when
 a later target in the same build added service work. The action keeps the
 earlier result in Merged and starts a new build at the current project commit
-with the same agreements. If Highbay cannot establish whether an older
-landed target changed a service, Merged still shows the result and the rerun
-action is unavailable. [Build controls](#build-controls).
+with the same agreements. Merged still shows the result if Highbay cannot
+establish whether an older target changed a service or cannot read one
+of its exact agreed revisions. The rerun action is unavailable in those
+cases. [Build controls](#build-controls).
 
 **Required tests.** For a build with a Tester, Highbay writes the test
 module's Story table, `eval/design/story_tests.go`, which declares one scenario

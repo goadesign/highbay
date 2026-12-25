@@ -528,13 +528,15 @@ target's agreements changed a service and saves the decision in the project's
 build history when the landing is recorded. Workspace and **Run checks again**
 use the exact decision, including when a later target had different work.
 
-For an older recorded build with one target, the control plane can use the
-saved worker mode for that target. An older build with several targets needs
-the verification request for the exact run that landed. The verification
-record owner supplies those requests alongside the workspace's existing
-history read. For a request to run checks again, it reads the one requested
-run's saved inputs. The saved landing already establishes that the run passed,
-so these reads only need its inputs. [Build controls](REFERENCE.md#build-controls).
+An older build whose last target landed can use its saved worker mode.
+For an earlier target, the control plane reads the exact verification
+request, the generated base ref Git retained for that target, and the
+issued report. It offers fresh checks when the report identifies the
+generated base as the tested candidate. Workspace reads the needed refs
+together and uses reports it already read for the same runs. The action
+reads the evidence for the requested landing. Both check that the exact
+agreed revisions and their saved workflows are readable before the action
+can start a build. [Build controls](REFERENCE.md#build-controls).
 
 ### The stdio connection and global setup
 

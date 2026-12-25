@@ -333,6 +333,8 @@ func (c *ControlPlane) readProjectChanges(
 			span.SetStatus(codes.Error, "read verification runs")
 			damagedChanges = make(map[string]bool, len(damaged))
 			for _, d := range damaged {
+				// Reuse this view's failed exact result reads when offering fresh checks.
+				delete(mergeRequests, d.RunID)
 				if d.ChangeID != "" {
 					damagedChanges[d.ChangeID] = true
 				}
@@ -604,7 +606,10 @@ func (c *ControlPlane) readProjectChanges(
 		)
 	})
 	if c.team.Owner == owner {
-		targets := checkableMerges(placed, held, owner, mergeRequests)
+		var targets []*buildTarget
+		if !isOpenTarget(held) {
+			targets = c.checkableMerges(ctx, owner, records, placed, mergeRequests, latest)
+		}
 		agreements, err = c.projectAgreements(ctx, records, placed, provenance, targets...)
 		if err != nil {
 			return nil, err
