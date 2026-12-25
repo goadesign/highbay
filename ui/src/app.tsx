@@ -700,7 +700,8 @@ function openWorkspace(
     );
     const verdict = address.kind === "verdict" && verdictRead?.runKey === verdictRunKey(address) ? verdictRead : null;
     const hasCurrentDesign = workspace.has_current_design;
-    const composer = brief.projectComposer(workspace, disabled);
+    const shown = workspace;
+    const composer = (keepImportsAt?: string) => brief.renderComposer(shown, disabled, keepImportsAt);
     const missingAgreementTitle = hasMissingAgreementTitle(workspace, target?.agreements, agreementTitles);
     const {
       agreementRow, included, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements,

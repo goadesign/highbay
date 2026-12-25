@@ -216,7 +216,8 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     },
   };
   let controller = module.exports.createBriefController(host);
-  const composer = () => controller.renderComposer(false).props;
+  const composer = () => controller.renderComposer({ migration: undefined, test_repair: undefined,
+    adoption: host.getAdoption() }, false).props;
   const picker = () => composer().launchOptions.props;
   const submit = async () => {
     composer().onSubmit();
@@ -351,7 +352,10 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(composer().submitLabel, "Save request");
   assert.match(composer().submitHint, /After you commit a fix/);
   assert.equal(composer().startNotice, undefined);
-  const repairComposer = controller.renderComposer(false, true).props;
+  const repairComposer = controller.renderComposer({ migration: undefined, adoption: host.getAdoption(), test_repair: {
+    state: "working", base_commit: adoption.repository.commit, worker_action: "none",
+    reason: { type: "failed_baseline", value: { ...adoption.baseline, state: "tests_failed" } },
+  } }, false).props;
   assert.equal(repairComposer.submitLabel, "Save request");
   assert.equal(repairComposer.submittingLabel, "Saving…");
   assert.match(repairComposer.submitHint, /After you merge the fix/);
@@ -462,8 +466,9 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     assert.equal(composer().submitLabel, "Save request", name);
     assert.equal(composer().submitHint, hint, name);
     assert.equal(composer().startNotice, undefined, `${name}: no second note`);
-    const held = controller.projectComposer({ migration: standaloneMigration, test_repair: undefined,
-      adoption: host.getAdoption() }, false)().props;
+    const held = controller.renderComposer({ migration: standaloneMigration, test_repair: undefined,
+      adoption: host.getAdoption() }, false).props;
+    assert.equal(held.disabled, true, `${name}: a migration holds the draft`);
     assert.equal(held.submitLabel, "Save request", `${name}: beside a migration`);
     assert.equal(held.submitHint, besideMigration, `${name}: beside a migration`);
     await submit();

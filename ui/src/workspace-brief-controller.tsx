@@ -406,9 +406,16 @@ export function createBriefController(host: BriefControllerHost) {
     await settleAfterReread(changeID, action, result, settle);
   }
 
+  // renderComposer builds the request form for the workspace. While a
+  // migration runs, the person can still edit a draft but not send it.
+  // keepImportsAt names the service import check the person already
+  // reviewed on Discover's opening.
   function renderComposer(
-    disabled: boolean, savingForRepair = false, keepImportsAt?: string, migrationHolds = false,
+    workspace: WorkspaceOverview, pageDisabled: boolean, keepImportsAt?: string,
   ): React.ReactElement {
+    const migrationHolds = workspace.migration !== undefined;
+    const disabled = pageDisabled || migrationHolds;
+    const savingForRepair = baselineRepairUnderway(workspace.test_repair, workspace.adoption) !== undefined;
     const saving = action !== null;
     const launch = launchPlan();
     const architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : undefined;
@@ -445,9 +452,8 @@ export function createBriefController(host: BriefControllerHost) {
       ? `Choose an installed client for the ${ROLE_TITLES[launch.unavailableRole]} in Design agents.`
       : undefined;
     // A submission already on its way is checked, not sent again, so the
-    // paused step adds no hint to it. A draft a standalone migration holds
-    // can only be edited, and the check card beside it states what a stop
-    // holds, so that draft leaves the stop out.
+    // paused step adds no hint to it. Beside a migration the check card
+    // states what a stop holds, so the draft it holds leaves the stop out.
     const waitHint = migrationHolds && stopped !== undefined ? undefined : waitsFor;
     const submitHint = waitsFor !== undefined
       ? state.draft.attempted ? undefined
@@ -532,13 +538,6 @@ export function createBriefController(host: BriefControllerHost) {
     );
   }
 
-  // projectComposer preserves editing when migration temporarily holds a draft.
-  function projectComposer(workspace: WorkspaceOverview, disabled: boolean) {
-    const canEditOnly = workspace.migration !== undefined;
-    const repairInProgress = baselineRepairUnderway(workspace.test_repair, workspace.adoption) !== undefined;
-    return (keepImportsAt?: string) => renderComposer(disabled || canEditOnly, repairInProgress, keepImportsAt, canEditOnly);
-  }
-
   return {
     state,
     hasUnsavedDraft,
@@ -550,7 +549,6 @@ export function createBriefController(host: BriefControllerHost) {
     sendBrief,
     continueDesign,
     renderComposer,
-    projectComposer,
   };
 }
 
