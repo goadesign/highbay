@@ -15,6 +15,13 @@ import (
 	goa "goa.design/goa/v3/pkg"
 )
 
+var (
+	// ErrWorkersRunning is what Team.WhileWorkersClosed returns, without
+	// calling remove, while a Builder or Tester session of the project still
+	// runs. RebuildFromScratch turns it into a conflict that keeps every copy.
+	ErrWorkersRunning = errors.New("a Builder or Tester session of the project is still running")
+)
+
 // RebuildFromScratch starts a new numbered build from the exact selected
 // target. It pauses the build and stops the workers Highbay started. Then,
 // while the project's terminal owner confirms from a fresh terminal list that

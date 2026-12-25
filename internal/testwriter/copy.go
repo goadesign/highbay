@@ -497,18 +497,25 @@ func keptCopy(role Role, held string, rebuild Rebuild) error {
 
 // unreadableCopy states why an explicit rebuild kept a copy on an earlier
 // build's branch whose status Git cannot read: its worker's next join reads
-// that status before carrying the copy's files, so the rebuild stops before
-// any removal instead of handing the next build a copy its worker cannot use.
-// git worktree move refuses a copy whose index is damaged, while git read-tree
-// HEAD rebuilds the index from the branch and leaves every file in place.
+// that status before carrying the copy's files, so the rebuild stops instead
+// of handing the next build a copy its worker cannot use. The step it gives
+// changes nothing in the copy: git worktree move refuses a copy whose index
+// is damaged, and rebuilding the index would drop staged versions that differ
+// from the files. Moving the folder to a new path outside the project and
+// running git worktree repair in the project keeps the files, the copy's index
+// file byte for byte and its branch, and frees the folder for the new build.
+// It recovers nothing from a damaged index, so the message promises only that.
+// mv into a folder that already exists would nest the copy inside it, so the
+// destination is a path that does not exist yet.
 func unreadableCopy(role Role, branch string, err error) error {
 	return roleError{
 		sentinel: ErrCopyKept,
 		msg: fmt.Sprintf("%s is on %s, an earlier build's branch, but Git cannot read its status, so Highbay "+
-			"kept it. First save anything you want to keep outside %s. If Git reports a damaged index, "+
-			"git -C %s read-tree HEAD rebuilds the index from the branch and keeps your files, leaving staged "+
-			"changes unstaged. Then choose Rebuild from scratch again. Git said: %v",
-			role.Folder, CleanName(branch), role.Folder, role.Folder, err),
+			"kept it. To keep it as it is, move it to a new path outside the project that does not exist yet: "+
+			"in the project, run mv %s <new path>, then git worktree repair <new path>. That keeps its files, "+
+			"its branch and its index file byte for byte, but recovers nothing from a damaged index. Then "+
+			"choose Rebuild from scratch again. Git said: %v",
+			role.Folder, CleanName(branch), role.Folder, err),
 	}
 }
 

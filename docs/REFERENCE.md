@@ -5161,8 +5161,11 @@ or bisect) or on any other branch refuses the rebuild with every copy in
 place: save what you want to keep outside that folder, switch it to its build
 branch or move it out of the project with `git worktree move`, and choose
 **Rebuild from scratch** again. An earlier build's copy whose status Git
-cannot read refuses it too; for a damaged index, `git -C <folder> read-tree
-HEAD` rebuilds the index from the branch and keeps the folder's files.
+cannot read, such as one with a damaged index, refuses it too. To keep that
+copy as it is, move it with `mv` to a new path outside the project that does
+not exist yet, run `git worktree repair <new path>` in the project, and choose
+**Rebuild from scratch** again. Git keeps the copy's files, its branch and its
+index file byte for byte; nothing is recovered from a damaged index.
 
 Only this request removes working copies. Highbay saves the new build after
 the removals, so if a removal or that save fails, the replaced build stays

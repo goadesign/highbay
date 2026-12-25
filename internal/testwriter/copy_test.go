@@ -540,10 +540,10 @@ func TestDiscardCopyRemovesOnlyTheReplacedBuildsCopy(t *testing.T) {
 			name: "earlier Builder copy with a damaged index", role: builder, branch: SliceBranch(2, "shop"),
 			prepare: damageIndex, gitSays: true,
 			refusal: ".highbay-build-1 is on highbay/build-2-shop, an earlier build's branch, but Git cannot read " +
-				"its status, so Highbay kept it. First save anything you want to keep outside .highbay-build-1. " +
-				"If Git reports a damaged index, git -C .highbay-build-1 read-tree HEAD rebuilds the index from " +
-				"the branch and keeps your files, leaving staged changes unstaged. Then choose Rebuild from " +
-				"scratch again.",
+				"its status, so Highbay kept it. To keep it as it is, move it to a new path outside the project " +
+				"that does not exist yet: in the project, run mv .highbay-build-1 <new path>, then git worktree " +
+				"repair <new path>. That keeps its files, its branch and its index file byte for byte, but " +
+				"recovers nothing from a damaged index. Then choose Rebuild from scratch again.",
 		},
 		{
 			name: "Builder copy on a later build's branch", role: builder, branch: SliceBranch(4, "shop"),
