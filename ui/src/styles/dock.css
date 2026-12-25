@@ -89,6 +89,7 @@
 .ui-dock[data-state="closing"] {
   position: fixed;
   inset-inline: 0;
+  inset-block-start: auto;
   inset-block-end: 0;
   z-index: 25;
   block-size: var(--workspace-dock-h);
@@ -148,6 +149,7 @@
 
   .ui-dock[data-state="closing"]:not([data-expanded="true"]) {
     position: fixed;
+    inset-block: var(--dock-close-top, var(--topbar-h)) 0;
     transform: translateX(100%);
   }
 

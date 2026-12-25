@@ -44,7 +44,13 @@
 
 /* Global notices sit above the workspace. When the Agents dock is open, root
    owns the viewport height so notices keep their natural height and scroll
-   only if taller than the space left above the workspace's minimum. */
+   only if taller than the space left above the workspace's minimum, and body
+   releases its unused scrollbar gutter so the workspace spans the viewport. */
+body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-state="open"]:not([hidden])) {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
 #highbay-workspace-root {
   display: flex;
   flex-direction: column;
