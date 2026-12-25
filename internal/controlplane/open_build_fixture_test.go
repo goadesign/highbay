@@ -325,19 +325,7 @@ func addSingleAgreement(
 	if result.Setup.Progress.Kind() == genhighbay.BuildSetupStateKindPreparing {
 		// Wait for the accepted setup to release its work. It may have
 		// already finished before the AddToBuild response arrived.
-		cp.work.mu.Lock()
-		drained := cp.work.batches[buildStartWork].drained
-		cp.work.mu.Unlock()
-		if drained != nil {
-			timer := time.NewTimer(2 * time.Minute)
-			defer timer.Stop()
-			select {
-			case <-ctx.Done():
-				return nil, ctx.Err()
-			case <-drained:
-			case <-timer.C:
-			}
-		}
+		cp.work.wait(buildStartWork)
 	}
 	view, err := cp.GetBuild(ctx, &genhighbay.GetBuildPayload{ChangeID: agreement.ChangeID})
 	if err != nil {
