@@ -421,7 +421,7 @@ export function BuilderCopyReview({
         {copy?.label === "Working copy folder" && copy.kind !== "manual" ?
           <p role="status">{copy.kind === "copied" ? "Copied working copy folder." : "Couldn't copy working copy folder. Try again."}</p> : null}
       </section>}
-      <LinkButton variant="text" aria-controls={disclosureID} aria-expanded={expanded} onClick={() => {
+      <LinkButton variant="text" data-copy-review-disclosure="" aria-controls={disclosureID} aria-expanded={expanded} onClick={() => {
         if (ignoredCount === undefined) {
           copyAttempt.current++;
           setCopy(undefined);

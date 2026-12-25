@@ -10198,6 +10198,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: var(--s2);
     min-inline-size: 0;
   }
+  body:has([data-copy-review-disclosure]:focus-within),
+  main:has([data-copy-review-disclosure]:focus-within) {
+    overflow-anchor: none;
+  }
   .build-copy-evidence h4 {
     margin: 0;
     font-size: .9rem;
@@ -128281,7 +128285,15 @@ var import_react44 = __toESM(require_react());
 var import_jsx_runtime67 = __toESM(require_jsx_runtime()), firstPathPage = { offset: 0 };
 function IgnoredCollisionPaths(props) {
 let recoverFocus = useFocusOnRemoval(props.returnFocusTo);
-return /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("div", { className: "build-copy-evidence-group", ref: recoverFocus, children: /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(IgnoredPathDisclosure, { ...props }) });
+return /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(
+"div",
+{
+className: "build-copy-evidence-group",
+"data-copy-review-disclosure": "",
+ref: recoverFocus,
+children: /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(IgnoredPathDisclosure, { ...props })
+}
+);
 }
 function IgnoredPathDisclosure({
 targetID,
@@ -129066,7 +129078,7 @@ review.id
 ),
 copy?.label === "Working copy folder" && copy.kind !== "manual" ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { role: "status", children: copy.kind === "copied" ? "Copied working copy folder." : "Couldn't copy working copy folder. Try again." }) : null
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime70.jsx)(LinkButton, { variant: "text", "aria-controls": disclosureID, "aria-expanded": expanded, onClick: () => {
+/* @__PURE__ */ (0, import_jsx_runtime70.jsx)(LinkButton, { variant: "text", "data-copy-review-disclosure": "", "aria-controls": disclosureID, "aria-expanded": expanded, onClick: () => {
 ignoredCount === void 0 && (copyAttempt.current++, setCopy(void 0)), setExpanded(!expanded);
 }, children: ignoredCount === void 0 ? "Folder and branches" : detached ? "Commit and branch" : "Branches" }),
 /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("div", { id: disclosureID, hidden: !expanded, children: [

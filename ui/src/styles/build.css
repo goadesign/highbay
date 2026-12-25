@@ -437,6 +437,12 @@
   min-inline-size: 0;
 }
 
+/* Keep the focused disclosure in place when its content opens beneath it. */
+body:has([data-copy-review-disclosure]:focus-within),
+main:has([data-copy-review-disclosure]:focus-within) {
+  overflow-anchor: none;
+}
+
 .build-copy-evidence h4 {
   margin: 0;
   font-size: 0.9rem;

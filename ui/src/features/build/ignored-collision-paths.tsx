@@ -37,7 +37,8 @@ const firstPathPage: PathPosition = { offset: 0 };
 export function IgnoredCollisionPaths(props: IgnoredCollisionPathsProps) {
   const recoverFocus = useFocusOnRemoval(props.returnFocusTo);
 
-  return <div className="build-copy-evidence-group" ref={recoverFocus}><IgnoredPathDisclosure {...props} /></div>;
+  return <div className="build-copy-evidence-group" data-copy-review-disclosure=""
+    ref={recoverFocus}><IgnoredPathDisclosure {...props} /></div>;
 }
 
 // IgnoredPathDisclosure reopens the first live page after each owner recheck.
