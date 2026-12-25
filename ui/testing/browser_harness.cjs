@@ -1724,7 +1724,7 @@ async function runUnconfirmedCheckScenario(dt, input, facts) {
   }
   await evaluate(tab, `(${answer}).focus(), true`);
   await capture("unconfirmed-check-unflushed");
-  await setViewport(tab, 1440, 900);
+  if (!input.capture_directory) await setViewport(tab, 1440, 900);
 
   const retry = control(UNCONFIRMED_CHECK_LABELS.retry);
   const changeID = await evaluate(tab, "new URLSearchParams(location.search).get('change')");
