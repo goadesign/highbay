@@ -203,7 +203,7 @@ export function AdoptionPanel({
   const continuesRequest = baselineContinuesRequest
     ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
     : undefined;
-  // Tests that are stopping or stopped on this commit hold its requests.
+  // Tests stopping or stopped on this commit hold its requests, as Discover's opening says beside Save.
   const baselineHeld = restartBaseline !== undefined || (!summary?.stale && baseline?.state === "stopping");
   // A running baseline's notice follows the page's contact with Highbay. On
   // its own commit the notice says what the check reported; a check another
@@ -213,7 +213,7 @@ export function AdoptionPanel({
   const currentRun = runningCheck !== undefined && adoption.repository_check_wait === undefined && !summary?.stale;
   const baselineDetail = firstCommitTest ? undefined : canRunBaseline
     ? [summary?.detail, incompleteCheck ? undefined : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ")
-    : baselineHeld ? heldDesign("baseline", openRequest)
+    : baselineHeld ? discoverOpening ? undefined : heldDesign("baseline", openRequest)
     : stopBaseline === undefined ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" ");
   const baselineButtonLabel = startingBaseline
     ? "Starting check…"
@@ -371,8 +371,8 @@ export function AdoptionPanel({
 
       {checkControls === undefined ? null : (
         <DependencyCheckSection
-          adoption={adoption} openRequest={openRequest} controls={checkControls} disabled={disabled}
-          recoverFocus={discoverOpening ? undefined : recoverFocus}
+          adoption={adoption} openRequest={openRequest} discoverOpening={discoverOpening} controls={checkControls}
+          disabled={disabled} recoverFocus={discoverOpening ? undefined : recoverFocus}
         />
       )}
 

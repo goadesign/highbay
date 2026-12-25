@@ -98,10 +98,14 @@ export function RepositoryCheckButtons({ stop, restart, controls, disabled, desc
 // requests on this commit wait for: its purpose and Stop while it runs, then
 // what its stop holds, and Restart once stopped. It owns that state on the
 // saved request's page as on Project Home. openRequest says how this check
-// bears on the saved request open on the page, if any.
-export function DependencyCheckSection({ adoption, openRequest, controls, disabled, recoverFocus }: {
+// bears on the saved request open on the page, if any. On Discover's
+// opening, which hides the repository heading and its badge, and where the
+// hint beside Save states what the stop holds, a stopping or stopped check
+// names its own state instead.
+export function DependencyCheckSection({ adoption, openRequest, discoverOpening, controls, disabled, recoverFocus }: {
   adoption: WorkspaceAdoption;
   openRequest: OpenRequestCheck | undefined;
+  discoverOpening: boolean;
   controls: RepositoryCheckControls;
   disabled: boolean;
   recoverFocus?: React.RefCallback<HTMLElement>;
@@ -119,11 +123,13 @@ export function DependencyCheckSection({ adoption, openRequest, controls, disabl
     adoption.dependency_check?.state !== "passed" && controls.onStop !== undefined;
   if (!running && restart === undefined) return null;
   const observation = runningCheckFor(adoption, adoption.dependency_check?.op_id);
-  const held = restart !== undefined || adoption.dependency_check?.state === "stopping";
+  const stopping = adoption.dependency_check?.state === "stopping";
+  const held = restart !== undefined || stopping;
   const shown = stop ?? restart;
   const error = shown === undefined ? null : controls.changeFor(shown.opID)?.error ?? null;
-  const notice = held ? heldDesign("dependencies", openRequest)
-    : dependencyCheckPurpose;
+  const notice = !held ? dependencyCheckPurpose
+    : !discoverOpening ? heldDesign("dependencies", openRequest)
+    : stopping ? "Stopping dependency check…" : "Dependency check stopped.";
   return (
     <div className="adoption-baseline" aria-label="Design dependency check">
       {/* A live step sentence says why the check runs; a check an earlier

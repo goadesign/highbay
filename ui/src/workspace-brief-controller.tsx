@@ -421,14 +421,16 @@ export function createBriefController(host: BriefControllerHost) {
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
     // While an earlier check waits for the owner's confirmation, a request
     // is saved with this commit and waits, where the server accepts one. A
-    // request saved on a commit whose check the owner stopped waits for that
-    // check's restart, and one saved after a check failed waits for its
-    // Retry. The hint beside Save is then the form's only note.
+    // stopped check holds every request saved on its commit until its
+    // restart, which the hint beside Save states for the whole page: the
+    // check's card then names only its state. A request saved after a check
+    // failed waits for its Retry. The hint beside Save is the form's only
+    // note.
     const stopped = stoppedCheckName(adoption);
     const failed = failedCheckName(adoption);
     const waitsFor = adoption?.next_action === "confirm_check_stopped" ? "Your request will wait for confirmation."
       : baselineAwaitsCleanup(adoption) ? "Your request will wait for the baseline check."
-      : stopped !== undefined ? `Your request will wait until you restart ${stopped}.`
+      : stopped !== undefined ? `All requests saved on this commit wait until you restart ${stopped}.`
       : failed !== undefined ? `Your request will wait until you retry ${failed}.`
       : adoption?.next_action === "wait_for_repository_check" && checkoutSetupStep(adoption) === "run_baseline"
         ? "Your request will wait while Highbay finishes the earlier repository check." : undefined;

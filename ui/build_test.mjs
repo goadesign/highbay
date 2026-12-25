@@ -428,29 +428,32 @@ test("the Work brief shows saved Models choices and submits only draft overrides
 
   // On a commit whose check the owner is stopping or stopped, or whose check
   // failed, Save keeps the request for that check's restart or Retry, which
-  // the hint beside Save names as the only note. Saving runs neither check,
-  // and the request's page that opens names it, so the announcement says
-  // only that the request was saved.
+  // the hint beside Save names as the only note: a stop holds every request
+  // saved on its commit. Saving runs neither check, and the request's page
+  // that opens names it, so the announcement says only that the request was
+  // saved.
   const stopOp = "8".repeat(32);
   const baselineOf = (fields) => ({
     op_id: stopOp, commit: adoption.repository.commit, module_path: "example.com/orders", ...fields,
   });
-  for (const [name, wait, fields] of [
-    ["a stopping dependency check", "restart the dependency check", { next_action: "checking_design_dependencies",
+  const restartHint = (subject) => `All requests saved on this commit wait until you restart ${subject}.`;
+  const retryHint = (subject) => `Your request will wait until you retry ${subject}.`;
+  for (const [name, hint, fields] of [
+    ["a stopping dependency check", restartHint("the dependency check"), { next_action: "checking_design_dependencies",
       dependency_check: { op_id: stopOp, commit: adoption.repository.commit, state: "stopping" } }],
-    ["a stopped dependency check", "restart the dependency check", { next_action: "restart_check",
+    ["a stopped dependency check", restartHint("the dependency check"), { next_action: "restart_check",
       dependency_check: { op_id: stopOp, commit: adoption.repository.commit, state: "stopped" } }],
-    ["stopping tests", "restart the tests", { next_action: "wait_for_baseline", baseline: baselineOf({ state: "stopping" }) }],
-    ["stopped tests", "restart the tests", { next_action: "restart_check",
+    ["stopping tests", restartHint("the tests"), { next_action: "wait_for_baseline", baseline: baselineOf({ state: "stopping" }) }],
+    ["stopped tests", restartHint("the tests"), { next_action: "restart_check",
       baseline: baselineOf({ state: "interrupted", failure_reason: "stopped" }) }],
-    ["a failed dependency check", "retry the dependency check", { next_action: "retry_design_dependencies", baseline: adoption.baseline }],
-    ["a failed boundary check", "retry the boundary check", { next_action: "retry_service_imports", baseline: adoption.baseline,
+    ["a failed dependency check", retryHint("the dependency check"), { next_action: "retry_design_dependencies", baseline: adoption.baseline }],
+    ["a failed boundary check", retryHint("the boundary check"), { next_action: "retry_service_imports", baseline: adoption.baseline,
       import_check_failure: { message: "Fix the design." } }],
   ]) {
     host.getAdoption = () => ({ repository: adoption.repository, ...fields });
-    composer().onWords(`Add an order search after you ${wait}.`);
+    composer().onWords(`Add an order search after ${name}.`);
     assert.equal(composer().submitLabel, "Save request", name);
-    assert.equal(composer().submitHint, `Your request will wait until you ${wait}.`, name);
+    assert.equal(composer().submitHint, hint, name);
     assert.equal(composer().startNotice, undefined, `${name}: no second note`);
     await submit();
     assert.equal(calls.at(-1).operation, "start_repository_brief", name);
@@ -5531,6 +5534,31 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     for (const pattern of shown) assert.match(html, pattern, name);
     assert.doesNotMatch(html, hidden, name);
     // Every element a control names for its description is on the page.
+    for (const [, ids] of html.matchAll(/aria-describedby="([^"]+)"/g)) {
+      for (const id of ids.split(" ")) assert.match(html, new RegExp(`id="${id}"`), `${name}: ${id}`);
+    }
+  }
+  // Discover's opening hides the repository heading and its badge, and the
+  // hint beside Save states what a stop holds, so a held check names only
+  // its state: the dependency check in its notice, the tests in their badge.
+  for (const [name, adoption, state, action] of [
+    ["a stopping dependency check", stopAdoption("checking_design_dependencies", dependencyCheck("stopping")),
+      "Stopping dependency check…", undefined],
+    ["a stopped dependency check", stopAdoption("restart_check", dependencyCheck("stopped")),
+      "Dependency check stopped.", "Restart dependency check"],
+    ["stopping tests", stopAdoption("wait_for_baseline", testsCheck({ state: "stopping" })), "Stopping", undefined],
+    ["stopped tests", stopAdoption("restart_check",
+      testsCheck({ state: "interrupted", failure_reason: "stopped", message: "You stopped this baseline check." })),
+      "Tests stopped", "Restart tests"],
+  ]) {
+    const html = renderToStaticMarkup(WorkspaceAdoptionCards({
+      ...homeHeldProps, migration: undefined, workspaceAdoption: adoption,
+      options: { ...homeHeldProps.options, discoverOpening: true },
+    }));
+    assert.equal(html.split(`>${state}<`).length - 1, 1, `${name}: its state once`);
+    assert.doesNotMatch(html, /on hold|wait until|adoption-head/, `${name}: the hint beside Save states the hold`);
+    if (action === undefined) assert.doesNotMatch(html, />Restart/, name);
+    else assert.ok(html.includes(`>${action}<`), `${name}: ${action}`);
     for (const [, ids] of html.matchAll(/aria-describedby="([^"]+)"/g)) {
       for (const id of ids.split(" ")) assert.match(html, new RegExp(`id="${id}"`), `${name}: ${id}`);
     }

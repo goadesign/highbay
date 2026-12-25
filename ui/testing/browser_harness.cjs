@@ -1802,7 +1802,7 @@ const CHECK_STOP_LABELS = {
   stoppedHeading: "Baseline tests stopped",
   request: "Let staff look up an order by its number.",
   save: "Save request",
-  wait: "Your request will wait until you restart the tests.",
+  wait: "All requests saved on this commit wait until you restart the tests.",
   heading: "Your request is saved",
   holdsRequest: "Design for your request waits until you restart the tests.",
   otherCommit: "Restarting the tests won’t move your request to this commit.",
