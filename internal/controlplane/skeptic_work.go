@@ -1,9 +1,9 @@
 // This file derives the Skeptic's current work outcome: the one read the
 // Skeptic starts from and returns to after submitting a review. Highbay
-// derives the outcome from the saved Change Cards and the authenticated
-// session, so the result alone says what is owed and which call is valid
-// next. Reading it records nothing: no assignment is marked read, because
-// the saved proposals and submitted reviews are the whole derivation.
+// derives the outcome from the authenticated session, saved Change Cards,
+// and the build membership that can still use an earlier waived review.
+// The result says what is owed and which call is valid next. The team
+// records delivery only for the result served to the Skeptic.
 package controlplane
 
 import (
@@ -14,6 +14,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // getSkepticAssignmentSpan names the Skeptic work read's span.
@@ -42,6 +43,32 @@ type skepticOwedWork struct {
 	defectIDs        []string
 	basedOn          string
 	draftSeq         uint64
+	// requiresOpenBuild marks a superseded waiver whose eligibility depends on the build.
+	requiresOpenBuild bool
+}
+
+// skepticReviewEligibility distinguishes known work, work that ended, and
+// work whose eligibility could not be established from the saved build.
+type skepticReviewEligibility uint8
+
+const (
+	skepticReviewOwed skepticReviewEligibility = iota
+	skepticReviewEnded
+	skepticReviewUnresolved
+)
+
+// skepticReviewQueue holds the ordered work from one read of saved state.
+// build is set only when at least one review still depends on its landing.
+type skepticReviewQueue struct {
+	work  []skepticOwedWork
+	build *buildFile
+}
+
+// skepticBuildObservation binds one derivation's checkout read to the saved
+// inputs it observed. It never changes the saved build or records a merge.
+type skepticBuildObservation struct {
+	build  *buildFile
+	landed bool
 }
 
 // skepticWorkSnapshot is one derived Skeptic outcome before the original
@@ -49,15 +76,25 @@ type skepticOwedWork struct {
 type skepticWorkSnapshot struct {
 	owed          *skepticOwedWork
 	remainingOwed int
-	// answersPending reports that a person answer awaits delivery to this
-	// handle. Only the wait derivation sets it; it decides when the wait
-	// ends, never what is served.
+}
+
+// skepticWorkRead holds one completed queue derivation and the evidence the
+// caller can record with the team when it serves the result.
+type skepticWorkRead struct {
+	outcome        *genhighbay.SkepticAssignmentOutcome
 	answersPending bool
+	served         func()
+}
+
+// skepticPendingAnswersError identifies a failure reading person replies,
+// independent of the queue and the server's bounded assignment wait.
+type skepticPendingAnswersError struct {
+	cause error
 }
 
 // GetSkepticAssignment returns the Skeptic's current work outcome and the
 // calls valid from it. It waits briefly only while no work is owed; an
-// owed outcome returns at once. Reading it marks nothing read.
+// owed outcome returns at once.
 func (c *ControlPlane) GetSkepticAssignment(
 	ctx context.Context,
 ) (*genhighbay.SkepticAssignmentOutcome, error) {
@@ -67,85 +104,229 @@ func (c *ControlPlane) GetSkepticAssignment(
 	}
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, getSkepticAssignmentSpan)
 	defer span.End()
-	if err := c.waitForSkepticWork(ctx, principal); err != nil {
-		if cancelErr := ctx.Err(); cancelErr != nil {
-			return nil, cancelErr
-		}
-		return nil, recordBuildError(span, err, "derive skeptic work")
-	}
-	c.mu.RLock()
-	if err := ctx.Err(); err != nil {
-		c.mu.RUnlock()
-		return nil, err
-	}
-	outcome, err := c.currentSkepticOutcomeLocked(principal)
-	c.mu.RUnlock()
+	read, err := c.waitForSkepticWork(ctx, principal)
 	if err != nil {
-		return nil, err
+		if callerErr := ctx.Err(); callerErr != nil {
+			return nil, callerErr
+		}
+		var pending skepticPendingAnswersError
+		if errors.As(err, &pending) {
+			return nil, recordBuildError(span, pending.cause, "derive skeptic work")
+		}
+		return nil, skepticWorkUnavailable(ctx, err, "Highbay could not read the current Skeptic assignment. Try reading it again.")
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	span.SetAttributes(attribute.String("highbay.work_state", string(outcome.Work.Kind())))
-	outcome.Answers = c.drainPersonAnswers(ctx, span, principal)
-	return outcome, nil
+	span.SetAttributes(attribute.String("highbay.work_state", string(read.outcome.Work.Kind())))
+	read.outcome.Answers = c.drainPersonAnswers(ctx, span, principal)
+	if read.served != nil && ctx.Err() == nil {
+		read.served()
+	}
+	return read.outcome, nil
+}
+
+// Error returns the underlying provider's failure for the assignment waiter.
+func (err skepticPendingAnswersError) Error() string {
+	return err.cause.Error()
 }
 
 // waitForSkepticWork waits until work or a person answer appears, the wait
-// expires, or the server begins to stop. Its snapshot only decides when to
-// return. The reply reads the current draft under the final card lock.
+// expires, or the server begins to stop. Each poll independently checks any
+// needed build evidence and prepares the outcome it can return.
 func (c *ControlPlane) waitForSkepticWork(
 	ctx context.Context, principal Principal,
-) error {
-	_, _, err := waitForOutcome(ctx, c,
-		func(readCtx context.Context) (skepticWorkSnapshot, error) {
-			snap, err := c.deriveSkepticWork(principal)
-			if err != nil {
-				return snap, err
-			}
+) (skepticWorkRead, error) {
+	result, _, err := waitForOutcome(ctx, c,
+		func(readCtx context.Context) (skepticWorkRead, error) {
 			pending, err := c.pendingPersonAnswers(readCtx, principal)
-			snap.answersPending = pending
-			return snap, err
+			if err != nil {
+				return skepticWorkRead{}, skepticPendingAnswersError{cause: err}
+			}
+			var delivery SkepticQueueRead
+			if principal.ID == c.team.Owner {
+				delivery = c.team.Service.BeginSkepticQueueRead()
+			}
+			c.mu.RLock()
+			queue, err := c.skepticQueueLocked(principal.ID)
+			c.mu.RUnlock()
+			if err != nil {
+				c.noteSkepticQueueFailure(readCtx, queue)
+				return skepticWorkRead{}, err
+			}
+			queue, observed, err := c.observeSkepticQueue(readCtx, principal.ID, queue)
+			if err != nil {
+				c.noteSkepticQueueFailure(readCtx, queue)
+				return skepticWorkRead{}, err
+			}
+			snapshot := queue.snapshot(observed)
+			c.mu.RLock()
+			outcome, err := c.buildSkepticOutcome(snapshot)
+			c.mu.RUnlock()
+			if err != nil {
+				return skepticWorkRead{}, err
+			}
+			served, err := c.skepticReadDelivery(delivery, snapshot, queue, observed)
+			return skepticWorkRead{outcome: outcome, answersPending: pending, served: served}, err
 		},
-		func(snap skepticWorkSnapshot) bool { return snap.owed != nil || snap.answersPending })
-	return err
+		func(read skepticWorkRead) bool {
+			return read.outcome.Work.Kind() != genhighbay.SkepticWorkKindNoWork || read.answersPending
+		})
+	return result, err
 }
 
-// deriveSkepticWork derives the current outcome from the owner's saved
-// Change Cards. The caller of the outcome builder holds no lock here; this
-// derivation takes the read lock itself, matching the supervisor's scan.
-func (c *ControlPlane) deriveSkepticWork(principal Principal) (skepticWorkSnapshot, error) {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	records, err := c.ownerChangeCards(principal.ID)
-	if err != nil {
-		return skepticWorkSnapshot{}, err
+// skepticReadDelivery binds the exact result to its delivery callback. Even
+// if a later poll is still running, a served no-work result uses its own proof.
+func (c *ControlPlane) skepticReadDelivery(
+	delivery SkepticQueueRead, snapshot skepticWorkSnapshot, queue skepticReviewQueue,
+	observed skepticBuildObservation,
+) (func(), error) {
+	if delivery.Assignment == nil {
+		return nil, nil
 	}
-	return skepticSnapshotFromRecords(records), nil
+	if work := snapshot.owed; work != nil {
+		generation, err := skepticAssignmentGeneration(work.changeID, work.reviewID)
+		return func() { delivery.Assignment(generation) }, err
+	}
+	if !observed.landed || queue.build == nil {
+		return nil, nil
+	}
+	var ended []AssignmentGeneration
+	for _, work := range queue.work {
+		if !work.requiresOpenBuild {
+			continue
+		}
+		generation, err := skepticAssignmentGeneration(work.changeID, work.reviewID)
+		if err != nil {
+			return nil, err
+		}
+		ended = append(ended, generation)
+	}
+	return func() {
+		if delivery.NoWork(ended) {
+			notifyAssignmentsChanged(c.cards.assignmentsChanged)
+		}
+	}, nil
 }
 
-// currentSkepticOutcomeLocked reads the owed revision, queue count, and
-// original brief together from saved state. Assignment reads and review
-// submissions both hold the card lock when they use it.
-func (c *ControlPlane) currentSkepticOutcomeLocked(
-	principal Principal,
-) (*genhighbay.SkepticAssignmentOutcome, error) {
-	records, err := c.ownerChangeCards(principal.ID)
+// observeSkepticQueue checks the checkout outside the card lock and reselects
+// work. Even on a build error the reselected queue identifies independent work.
+func (c *ControlPlane) observeSkepticQueue(
+	ctx context.Context, owner string, queue skepticReviewQueue,
+) (skepticReviewQueue, skepticBuildObservation, error) {
+	if queue.build == nil {
+		return queue, skepticBuildObservation{}, nil
+	}
+	observed, observeErr := c.observeSkepticBuild(ctx, owner, queue.build)
+	c.mu.RLock()
+	queue, err := c.skepticQueueLocked(owner)
+	c.mu.RUnlock()
+	if err != nil || queue.build == nil {
+		return queue, skepticBuildObservation{}, err
+	}
+	if observeErr != nil {
+		return queue, observed, observeErr
+	}
+	if !observed.covers(queue.build) {
+		err = errors.New("the build changed while reading the Skeptic assignment")
+	}
+	return queue, observed, err
+}
+
+// skepticQueueLocked reads the review candidates and their exact saved build
+// together. The caller holds the card lock, read or write.
+func (c *ControlPlane) skepticQueueLocked(owner string) (skepticReviewQueue, error) {
+	records, err := c.ownerChangeCards(owner)
+	if err != nil {
+		return skepticReviewQueue{}, err
+	}
+	return deriveSkepticOwed(records, c.loadSkepticOpenBuild)
+}
+
+// observeSkepticBuild reads the build's passing runs and checkout without
+// holding the card lock. A caller must check the saved inputs before use.
+func (c *ControlPlane) observeSkepticBuild(
+	ctx context.Context, owner string, build *buildFile,
+) (skepticBuildObservation, error) {
+	runs, err := c.readBuildRuns(ctx, owner, *build)
+	if err != nil {
+		return skepticBuildObservation{}, err
+	}
+	landed, err := c.observedBuildLanding(ctx, *build, runs)
+	return skepticBuildObservation{build: build, landed: landed != nil}, err
+}
+
+// covers reports whether this queue needs no checkout observation or still
+// has the exact inputs the current request has already observed.
+func (observed skepticBuildObservation) covers(build *buildFile) bool {
+	return build == nil || observed.build != nil && sameBuildLandingInputs(*observed.build, *build)
+}
+
+// eligibility applies the build observation only to an archived waiver.
+func (work skepticOwedWork) eligibility(landed bool, observeErr error) skepticReviewEligibility {
+	if work.requiresOpenBuild {
+		if observeErr != nil {
+			return skepticReviewUnresolved
+		}
+		if landed {
+			return skepticReviewEnded
+		}
+	}
+	return skepticReviewOwed
+}
+
+// snapshot names the first owed item and how many wait behind it using the
+// successful observation already checked for this queue.
+func (queue skepticReviewQueue) snapshot(observed skepticBuildObservation) skepticWorkSnapshot {
+	var snapshot skepticWorkSnapshot
+	for i := range queue.work {
+		if queue.work[i].eligibility(observed.landed, nil) != skepticReviewOwed {
+			continue
+		}
+		if snapshot.owed == nil {
+			snapshot.owed = &queue.work[i]
+			continue
+		}
+		snapshot.remainingOwed++
+	}
+	return snapshot
+}
+
+// loadSkepticOpenBuild reads the saved build and drop decision together.
+// The caller holds c.mu or is recovering work before the server starts.
+func (c *ControlPlane) loadSkepticOpenBuild() (*buildFile, error) {
+	builds, err := c.cards.loadProjectBuilds()
+	if err != nil || builds.Current == nil {
+		return nil, err
+	}
+	provenance, _, err := c.cards.loadMadeFrom()
 	if err != nil {
 		return nil, err
 	}
-	return c.buildSkepticOutcome(principal, skepticSnapshotFromRecords(records))
+	return builds.savedOpenBuild(provenance), nil
 }
 
-// skepticSnapshotFromRecords selects the first owed item (oldest draft
-// first) and how many owed items wait behind it.
-func skepticSnapshotFromRecords(records []storedChangeCard) skepticWorkSnapshot {
-	owed := deriveSkepticOwed(records)
-	if len(owed) == 0 {
-		return skepticWorkSnapshot{}
+// skepticWorkUnavailable records why an assignment read failed and tells the
+// caller which operation can be retried without exposing local file paths.
+func skepticWorkUnavailable(ctx context.Context, err error, message string) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
 	}
-	first := owed[0]
-	return skepticWorkSnapshot{owed: &first, remainingOwed: len(owed) - 1}
+	recordBuildError(trace.SpanFromContext(ctx), err, "read skeptic work")
+	return genhighbay.MakeUnavailable(errors.New(message))
+}
+
+// noteSkepticQueueFailure lets the notice owner recover a wake even if the
+// evidence is repaired between two ordinary team reads.
+func (c *ControlPlane) noteSkepticQueueFailure(ctx context.Context, queue skepticReviewQueue) {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok || ctx.Err() != nil || c.team.Service == nil || principal.ID != c.team.Owner {
+		return
+	}
+	if slices.ContainsFunc(queue.work, func(work skepticOwedWork) bool { return work.requiresOpenBuild }) {
+		c.team.Service.SkepticQueueReadBlocked()
+		notifyAssignmentsChanged(c.cards.assignmentsChanged)
+	}
 }
 
 // ownerChangeCards loads every saved Change Card the owner holds. The
@@ -164,24 +345,53 @@ func (c *ControlPlane) ownerChangeCards(owner string) ([]storedChangeCard, error
 	return records, nil
 }
 
-// deriveSkepticOwed lists everything the Skeptic owes across the given
-// records, oldest draft first — the longest-waiting proposal is reviewed
-// first, matching the assignment-notice order. The conditions mirror the supervisor scan
-// in assignmentGenerations exactly: a waived early-agreement review whose
-// report is not yet saved; a complete latest draft whose review is pending
-// or running (a recheck when that revision carries open defects from an
-// earlier review, a fresh review otherwise). Cards with no waiting
-// proposal owe only the Architect's follow-up, never a Skeptic assignment.
-func deriveSkepticOwed(records []storedChangeCard) []skepticOwedWork {
-	var owed []skepticOwedWork
+// deriveSkepticOwed selects unfinished waived reviews and pending reviews or
+// rechecks of the latest proposal, oldest draft first. The work read, its wait,
+// review results, assignment notices, question subject and reopen all use this
+// list. Only a matching superseded waiver can require the placement read,
+// which runs once for the whole list. Its error leaves independent work known.
+func deriveSkepticOwed(
+	records []storedChangeCard, loadBuild func() (*buildFile, error),
+) (skepticReviewQueue, error) {
+	var queue skepticReviewQueue
+	var build *buildFile
+	var members map[buildAgreement]struct{}
+	var buildErr error
 	for _, rec := range records {
 		if rec.card == nil {
 			continue
 		}
 		changeID := rec.card.ChangeID
-		owed = appendWaivedSkepticWork(owed, changeID, rec.earlyAgreementReview)
+		if item, pending := pendingWaivedSkepticWork(changeID, rec.earlyAgreementReview); pending {
+			queue.work = append(queue.work, item)
+		}
 		for _, waived := range rec.waivedReviewHistory {
-			owed = appendWaivedSkepticWork(owed, changeID, waived)
+			item, pending := pendingWaivedSkepticWork(changeID, waived)
+			if !pending {
+				continue
+			}
+			agreement, superseded := rec.supersededWaiverAgreement(waived)
+			if !superseded {
+				continue
+			}
+			if members == nil {
+				build, buildErr = loadBuild()
+				members = make(map[buildAgreement]struct{})
+				if buildErr == nil && build != nil {
+					if target := build.newestAcceptedTarget(); target != nil {
+						for _, agreement := range target.Agreements {
+							members[agreement] = struct{}{}
+						}
+					}
+				}
+			}
+			if _, held := members[agreement]; held || buildErr != nil {
+				item.requiresOpenBuild = true
+				if buildErr == nil {
+					queue.build = build
+				}
+				queue.work = append(queue.work, item)
+			}
 		}
 		if rec.proposed == nil && rec.card.Status != StatusNeedsConfirmation {
 			continue
@@ -202,26 +412,46 @@ func deriveSkepticOwed(records []storedChangeCard) []skepticOwedWork {
 			item.defectIDs = defects
 			item.basedOn = skepticBasedOnRevision(rec)
 		}
-		owed = append(owed, item)
+		queue.work = append(queue.work, item)
 	}
-	slices.SortFunc(owed, func(a, b skepticOwedWork) int {
+	slices.SortFunc(queue.work, func(a, b skepticOwedWork) int {
 		if a.draftSeq != b.draftSeq {
 			return cmp.Compare(a.draftSeq, b.draftSeq)
 		}
 		return cmp.Or(cmp.Compare(a.changeID, b.changeID), cmp.Compare(a.reviewID, b.reviewID))
 	})
-	return owed
+	return queue, buildErr
 }
 
-// appendWaivedSkepticWork keeps a waived occurrence owed until its receipt lands.
-func appendWaivedSkepticWork(owed []skepticOwedWork, changeID string, waived savedEarlyAgreementReview) []skepticOwedWork {
-	if waived.ReviewID == "" || waived.ReportDigest != "" {
-		return owed
+// supersededWaiverAgreement identifies the saved Agreement occurrence the
+// waiver was made for. Identical content can repeat the revision digest.
+// The draft sequence distinguishes occurrences even if startup bound a new
+// review ID for a legacy waiver (identifiedActiveWaiver).
+func (record storedChangeCard) supersededWaiverAgreement(
+	waived savedEarlyAgreementReview,
+) (buildAgreement, bool) {
+	if waived.AgreedRevision == record.agreedRevision() {
+		return buildAgreement{}, false
 	}
-	return append(owed, skepticOwedWork{
+	prior := record.designHistory[waived.AgreedRevision].Revision
+	if prior == nil || cmp.Or(prior.SkepticPass.DraftSeq, prior.DraftSeq) != waived.DraftSeq {
+		return buildAgreement{}, false
+	}
+	return buildAgreement{ChangeID: record.card.ChangeID, RequestRevision: waived.AgreedRevision}, true
+}
+
+// pendingWaivedSkepticWork describes the waived occurrence until its report
+// lands. The caller decides whether that Agreement is still eligible.
+func pendingWaivedSkepticWork(
+	changeID string, waived savedEarlyAgreementReview,
+) (skepticOwedWork, bool) {
+	if waived.ReviewID == "" || waived.ReportDigest != "" {
+		return skepticOwedWork{}, false
+	}
+	return skepticOwedWork{
 		kind: genhighbay.SkepticWorkKindEarlyAgreementOwed, changeID: changeID, reviewID: waived.ReviewID,
 		reviewedRevision: waived.ProposalRevision, draftSeq: waived.DraftSeq,
-	})
+	}, true
 }
 
 // openDefectIDs returns the IDs of the findings still awaiting a passed
@@ -274,9 +504,7 @@ func skepticBasedOnRevision(record storedChangeCard) string {
 // buildSkepticOutcome assembles the served outcome for one derived
 // snapshot, resolving how the original request is reached. The caller
 // holds the control-plane lock, read or write.
-func (c *ControlPlane) buildSkepticOutcome(
-	principal Principal, snap skepticWorkSnapshot,
-) (*genhighbay.SkepticAssignmentOutcome, error) {
+func (c *ControlPlane) buildSkepticOutcome(snap skepticWorkSnapshot) (*genhighbay.SkepticAssignmentOutcome, error) {
 	if snap.owed == nil {
 		return &genhighbay.SkepticAssignmentOutcome{
 			Work:        genhighbay.NewSkepticWorkNoWork(&genhighbay.SkepticNoWork{}),

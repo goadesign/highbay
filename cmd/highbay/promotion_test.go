@@ -401,6 +401,14 @@ func (f *workflowTeamFixture) RegisterBuildRoles(context.Context, controlplane.B
 // BindAssignments accepts the control plane's assignment reader before supervision starts.
 func (f *workflowTeamFixture) BindAssignments(controlplane.AssignmentReader) {}
 
+// SkepticQueueReadBlocked has no review queue in the promotion fixture.
+func (f *workflowTeamFixture) SkepticQueueReadBlocked() {}
+
+// BeginSkepticQueueRead has no review queue in the promotion fixture.
+func (f *workflowTeamFixture) BeginSkepticQueueRead() controlplane.SkepticQueueRead {
+	return controlplane.SkepticQueueRead{}
+}
+
 // RecordRoleActivity ignores activity in the promotion fixture.
 func (f *workflowTeamFixture) RecordRoleActivity(
 	context.Context, controlplane.Principal, string, string, *controlplane.BuildIdentity,

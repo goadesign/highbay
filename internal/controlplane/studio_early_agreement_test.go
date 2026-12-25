@@ -2,7 +2,15 @@
 package controlplane
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -11,6 +19,7 @@ import (
 	goa "goa.design/goa/v3/pkg"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	genhighbayhttpclient "github.com/goadesign/highbay/gen/http/highbay/client"
 )
 
 // TestConfirmIntentRequiresAnExplicitReviewWaiver verifies both waiver fields
@@ -186,51 +195,76 @@ func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
 
 }
 
-// TestEarlyAgreementReviewStaysOffAReplacementAgreement checks that a later
-// agreement and its passing build do not inherit the earlier waived review.
+// TestEarlyAgreementReviewStaysOffAReplacementAgreement checks that setting
+// aside the Agreement in force still allows its review. Once a new Agreement
+// replaces it, reopening skips the older waiver even with its row still set
+// aside. The earlier review remains submittable and readable by its exact ID.
 func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	t.Parallel()
 	cp, proposal, agreed := agreementBeforeReviewFixture(t, studioOwner)
 	firstReviewID := fixtureReviewID(t, cp, proposal.ChangeID, proposal.RequestRevision)
-	guide := asCaller(studioOwner, CallerGuide)
 	skeptic := asCaller(studioOwner, CallerSkeptic)
 	user := asCaller(studioOwner, CallerUser)
-	design := baseStudioSystemEval()
-	design.Decisions = nil
-	design.Flows[0].Steps[1].Summary = "The mitigation service checks approval again before dispatching the queued rollback."
-	op := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("b", 32), "dispatch", design)
-	analysis := studioCP1RevisionAnalysis(agreed.Examples)
-	analysis.Summary = "Check approvals again immediately before dispatch."
-	next, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
-		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
-		StoryRefreshOpID: &op, RevisionNote: analysis.Summary, Analysis: analysis,
+	aside := &genhighbay.BuildAgreement{ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision}
+	placed, err := cp.SetAsideChange(user, &genhighbay.SetAsideChangePayload{
+		Agreement: aside,
+		From:      genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
 	})
 	require.NoError(t, err)
-	require.NotNil(t, next.ProposedRevision)
-	report := &genhighbay.SubmitDesignReviewPayload{
-		ChangeID: agreed.ChangeID, ReviewedRevision: next.ProposedRevision.RequestRevision,
-		Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
-	}
-	_, err = submitDesignReviewFixture(t, cp, skeptic, report)
+	assert.Equal(t, []*genhighbay.BuildAgreement{aside}, placed.SetAsideAgreements)
+	assignment, err := cp.GetSkepticAssignment(skeptic)
 	require.NoError(t, err)
-	replacement, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-		ChangeID: agreed.ChangeID, RequestRevision: next.ProposedRevision.RequestRevision,
-		Examples: next.ProposedRevision.Examples, Answers: map[string]string{},
-	})
-	require.NoError(t, err)
-	require.NotEqual(t, agreed.RequestRevision, replacement.RequestRevision)
+	waiver, ok := assignment.Work.AsEarlyAgreementOwed()
+	require.True(t, ok)
+	assert.Equal(t, proposal.RequestRevision, waiver.ProposalRevision)
+	assert.Equal(t, firstReviewID, waiver.ReviewID)
+	replacement := replaceWaivedAgreementFixture(t, cp, agreed)
 	assert.Nil(t, replacement.EarlyAgreementReview)
+
+	generations, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.False(t, generations.SkepticHasWork)
+	var resumed atomic.Int32
+	team := &teamServiceFixture{ensureSkeptic: func(context.Context) error {
+		resumed.Add(1)
+		return nil
+	}}
+	opts := Options{CardsDir: cp.cards.dir, WorkspaceDir: cp.currentWorkspaceDir(), Team: &TeamBinding{
+		Owner: studioOwner, Service: team,
+	}}
+	require.NoError(t, cp.Close())
+	cp = pageControlPlane(t, opts)
+	cp.assignmentWait = time.Second
+	placed, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Equal(t, []*genhighbay.BuildAgreement{aside}, placed.SetAsideAgreements)
+	assignment, err = cp.GetSkepticAssignment(skeptic)
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.SkepticWorkKindNoWork, assignment.Work.Kind())
+	restored, err := cp.RestoreSetAsideChange(user, aside)
+	require.NoError(t, err)
+	assert.Empty(t, restored.SetAsideAgreements)
 
 	// The late report describes the old flow. The replacement can carry it
 	// for the Architect to investigate, while the waiver stays with the old Build.
-	report.ReviewedRevision = proposal.RequestRevision
-	report.ReviewID = firstReviewID
-	report.Findings = []*genhighbay.ReportedSkepticFinding{{
-		TargetKey: design.Flows[0].Key, Kind: "defect", Title: "Queued approval might expire",
-		SkepticView: "The earlier design checked before queueing and did not check again before dispatch.",
-	}}
-	_, err = submitDesignReviewFixture(t, cp, skeptic, report)
+	report := &genhighbay.SubmitDesignReviewPayload{
+		ChangeID: agreed.ChangeID, ReviewedRevision: proposal.RequestRevision, ReviewID: firstReviewID,
+		Findings: []*genhighbay.ReportedSkepticFinding{{
+			TargetKey: baseStudioSystemEval().Flows[0].Key, Kind: "defect", Title: "Queued approval might expire",
+			SkepticView: "The earlier design checked before queueing and did not check again before dispatch.",
+		}},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	}
+	late, err := submitDesignReviewFixture(t, cp, skeptic, report)
 	require.NoError(t, err)
+	assert.Equal(t, genhighbay.SkepticWorkKindNoWork, late.Work.Kind())
+	replay, err := submitDesignReviewFixture(t, cp, skeptic, report)
+	require.NoError(t, err)
+	assert.Equal(t, late.Work.Kind(), replay.Work.Kind())
+	different := *report
+	different.Findings = []*genhighbay.ReportedSkepticFinding{}
+	_, err = cp.SubmitDesignReview(skeptic, &different)
+	assertRefused(t, err, "conflict")
 	current, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: replacement.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, replacement.RequestRevision, current.RequestRevision)
@@ -264,6 +298,239 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	require.NotNil(t, old.EarlyAgreementReview)
 	assert.Equal(t, proposal.RequestRevision, old.EarlyAgreementReview.ProposalRevision)
 	assert.Equal(t, current.SkepticFindings[0].ID, old.EarlyAgreementReview.LateFindings[0].ID)
+	require.NoError(t, cp.Close())
+	assert.Zero(t, resumed.Load(), "reopening did not relaunch the released review")
+}
+
+// TestSupersededSkepticReviewEndsAtObservedLanding uses an actual Git landing
+// to release an archived waiver before the owner records the merge.
+func TestSupersededSkepticReviewEndsAtObservedLanding(t *testing.T) {
+	t.Parallel()
+	f, proposal, reviewID := buildWithSupersededWaiverFixture(t)
+	cp := f.cp
+	owner := cp.team.Owner
+	skeptic := asCaller(owner, CallerSkeptic)
+	cp.assignmentWait = time.Second
+	f.writeReport(t, passingReport)
+
+	assignment, err := cp.GetSkepticAssignment(skeptic)
+	require.NoError(t, err)
+	waiver, ok := assignment.Work.AsEarlyAgreementOwed()
+	require.True(t, ok)
+	assert.Equal(t, reviewID, waiver.ReviewID)
+	assert.Equal(t, proposal.RequestRevision, waiver.ProposalRevision)
+	before, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.True(t, before.SkepticHasWork)
+
+	productionBuildGit(t, f.repo, "merge", "--ff-only", f.payload.CandidateCommit)
+	workspace, err := cp.GetWorkspace(f.ctx)
+	require.NoError(t, err)
+	assert.Nil(t, workspace.OpenBuild)
+	require.Len(t, workspace.Merged, 1)
+	assert.Equal(t, f.payload.RunID, workspace.Merged[0].RunID)
+	assert.Nil(t, workspace.Merged[0].Landing)
+	after, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.False(t, after.SkepticHasWork)
+	subject, found, err := cp.oldestOwedSkepticChange(skeptic)
+	require.NoError(t, err)
+	assert.False(t, found)
+	assert.Empty(t, subject)
+
+	var resumed atomic.Int32
+	team := &teamServiceFixture{ensureSkeptic: func(context.Context) error {
+		resumed.Add(1)
+		return nil
+	}}
+	opts := Options{
+		CardsDir: cp.cards.dir, WorkspaceDir: f.repo, Verification: cp.verifier.(storedVerification).cfg,
+		Team: &TeamBinding{Owner: owner, Service: team},
+	}
+	require.NoError(t, cp.Close())
+	reopened := pageControlPlane(t, opts)
+	reopened.assignmentWait = time.Second
+	assignment, err = reopened.GetSkepticAssignment(skeptic)
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.SkepticWorkKindNoWork, assignment.Work.Kind())
+	assert.Equal(t, f.build.StartedAt, mustOpenBuildFile(t, reopened).StartedAt, "observing a landing does not record it")
+	require.NoError(t, reopened.Close())
+	assert.Zero(t, resumed.Load())
+}
+
+// TestSkepticReportWaitsForReadableNextAssignment verifies an unrelated
+// historical waiver cannot cause a report to be published behind an error.
+// An accepted replay still identifies its saved receipt during the outage.
+func TestSkepticReportWaitsForReadableNextAssignment(t *testing.T) {
+	t.Parallel()
+	f, _, _ := buildWithSupersededWaiverFixture(t)
+	cp := f.cp
+	owner := cp.team.Owner
+	skeptic := asCaller(owner, CallerSkeptic)
+	principal, _ := PrincipalFromContext(skeptic)
+	buildPath := filepath.Join(cp.cards.dir, openBuildRecordFile)
+	validBuild, err := os.ReadFile(buildPath)
+	require.NoError(t, err)
+	handler := NewHTTPHandler(cp, fixtureCredentials(map[string]Principal{"reviewer": principal}))
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	serve := func(method, path, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer reviewer")
+		req.Header.Set("Content-Type", "application/json")
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, req)
+		return response
+	}
+
+	for _, tc := range []struct {
+		name, opID string
+		waive      bool
+	}{
+		{name: "proposal", opID: strings.Repeat("c", 32)},
+		{name: "waived Agreement", opID: strings.Repeat("d", 32), waive: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const prompt = "Record the project owner's decision before sending the result."
+			design := baseStudioSystemEval()
+			design.Decisions = nil
+			op := seedStudioRefreshOp(t, cp, owner, tc.opID, "report-"+tc.name, design)
+			card, err := proposeWithBriefFixture(t, cp, asCaller(owner, CallerGuide), prompt, &genhighbay.ProposeChangePayload{
+				ChangeID: "chg-report-" + tc.opID[:1], StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+			})
+			require.NoError(t, err)
+			reviewID := fixtureReviewID(t, cp, card.ChangeID, card.RequestRevision)
+			if tc.waive {
+				_, err := cp.ConfirmIntent(asCaller(owner, CallerUser), &genhighbay.ConfirmIntentPayload{
+					ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+					Answers: map[string]string{}, Examples: card.Examples, WaiveSkeptic: true, WaiveReviewID: &reviewID,
+				})
+				require.NoError(t, err)
+			}
+			finding := &genhighbay.ReportedSkepticFinding{
+				Kind: "defect", TargetKey: design.Flows[0].Key,
+				Title: "Record the decision", SkepticView: "The result can be sent before the person confirms.",
+			}
+			report := &genhighbay.SubmitDesignReviewPayload{
+				ChangeID: card.ChangeID, ReviewedRevision: card.RequestRevision, ReviewID: reviewID,
+				Findings: []*genhighbay.ReportedSkepticFinding{finding}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+			}
+			httpBody, err := json.Marshal(genhighbayhttpclient.NewSubmitDesignReviewRequestBody(report))
+			require.NoError(t, err)
+			mcpArguments := fmt.Sprintf(`{"change_id":%q,"reviewed_revision":%q,"review_id":%q,"findings":[{"kind":%q,"target_key":%q,"title":%q,"skeptic_view":%q}],"rechecks":[]}`,
+				report.ChangeID, report.ReviewedRevision, report.ReviewID,
+				finding.Kind, finding.TargetKey, finding.Title, finding.SkepticView)
+			cardPath := cp.cards.path(card.ChangeID)
+			before, err := os.ReadFile(cardPath)
+			require.NoError(t, err)
+			require.NoError(t, os.WriteFile(buildPath, []byte("{"), 0o600))
+			answer := fixturePersonAnswer("q-next-review", "Which policy applies?", "Keep the current policy.")
+			f.team.mu.Lock()
+			f.team.personAnswers = map[string][]*genhighbay.PersonQuestionAnswer{principal.CallerID: {answer}}
+			f.team.mu.Unlock()
+			response := serve(http.MethodGet, "/assignments/skeptic", "")
+			assert.Equal(t, http.StatusServiceUnavailable, response.Code, response.Body.String())
+			assert.Equal(t, "unavailable", response.Header().Get("goa-error"))
+			response = serve(http.MethodPost, "/team/questions", `{"question":"Should the review continue?","context":""}`)
+			assert.Equal(t, http.StatusServiceUnavailable, response.Code, response.Body.String())
+			assert.Equal(t, "team_unavailable", response.Header().Get("goa-error"))
+			response = serve(http.MethodPost, "/changes/"+card.ChangeID+"/design-review", string(httpBody))
+			assert.Equal(t, http.StatusServiceUnavailable, response.Code, response.Body.String())
+			assert.Equal(t, "unavailable", response.Header().Get("goa-error"))
+			assert.Contains(t, response.Body.String(), "Your design review was not saved.")
+			refused, err := os.ReadFile(cardPath)
+			require.NoError(t, err)
+			assert.Equal(t, before, refused)
+
+			require.NoError(t, os.WriteFile(buildPath, validBuild, 0o600))
+			outcome, err := cp.SubmitDesignReview(skeptic, report)
+			require.NoError(t, err)
+			assert.Equal(t, genhighbay.SkepticWorkKindEarlyAgreementOwed, outcome.Work.Kind())
+			outcome, err = cp.GetSkepticAssignment(skeptic)
+			require.NoError(t, err)
+			assert.Equal(t, []*genhighbay.PersonQuestionAnswer{answer}, outcome.Answers)
+			accepted, err := os.ReadFile(cardPath)
+			require.NoError(t, err)
+			assert.NotEqual(t, before, accepted)
+			require.NoError(t, os.WriteFile(buildPath, []byte("{"), 0o600))
+			failure, _ := mcpToolCall(t, server.URL, "reviewer", "submit_design_review", mcpArguments)
+			assert.Contains(t, failure, "This exact design review was already accepted.")
+			assert.Contains(t, failure, "Highbay could not read the next assignment.")
+			different := *report
+			different.Findings = []*genhighbay.ReportedSkepticFinding{}
+			_, err = cp.SubmitDesignReview(skeptic, &different)
+			assertRefused(t, err, "conflict")
+			replayed, err := os.ReadFile(cardPath)
+			require.NoError(t, err)
+			assert.Equal(t, accepted, replayed)
+			require.NoError(t, os.WriteFile(buildPath, validBuild, 0o600))
+
+			// The accepted receipt is authoritative even when this card's own
+			// design detail, independent of the build, cannot be read.
+			record := loadMetadataRecord(t, cp, card.ChangeID)
+			restoreDetail := holdCurrentSkepticDetail(t, cp, record)
+			response = serve(http.MethodPost, "/changes/"+card.ChangeID+"/design-review", string(httpBody))
+			assert.Equal(t, http.StatusServiceUnavailable, response.Code, response.Body.String())
+			assert.Equal(t, "unavailable", response.Header().Get("goa-error"))
+			assert.Contains(t, response.Body.String(), "This exact design review was already accepted.")
+			_, err = cp.SubmitDesignReview(skeptic, &different)
+			assertRefused(t, err, "conflict")
+			restoreDetail()
+			replayed, err = os.ReadFile(cardPath)
+			require.NoError(t, err)
+			assert.Equal(t, accepted, replayed)
+		})
+	}
+}
+
+// buildWithSupersededWaiverFixture leaves the earlier Agreement in a numbered
+// build while the currently agreed revision has finished its own review.
+func buildWithSupersededWaiverFixture(
+	t *testing.T,
+) (*mergeFixture, *genhighbay.ChangeCard, genhighbay.ReviewID) {
+	t.Helper()
+	f := newUnapprovedMergeFixture(t)
+	proposal, agreed := waiveStudioAgreementFixture(t, f.cp, f.cp.team.Owner)
+	reviewID := fixtureReviewID(t, f.cp, proposal.ChangeID, proposal.RequestRevision)
+	f.build = fixtureOpenBuild(t, f.cp, agreed, buildRolesBuilderOnly)
+	f.build.AssembledCommit = f.payload.CandidateCommit
+	f.payload.ChangeID, f.payload.RequestRevision = agreed.ChangeID, agreed.RequestRevision
+	saveProjectTargetFixture(t, f.cp, projectBuilds{Current: &f.build})
+	replaceWaivedAgreementFixture(t, f.cp, agreed)
+	return f, proposal, reviewID
+}
+
+// replaceWaivedAgreementFixture agrees to a reviewed change in dispatch
+// behavior while retaining the earlier waiver's exact review.
+func replaceWaivedAgreementFixture(
+	t *testing.T, cp *ControlPlane, agreed *genhighbay.ChangeCard,
+) *genhighbay.ChangeCard {
+	t.Helper()
+	owner := cp.team.Owner
+	design := baseStudioSystemEval()
+	design.Decisions = nil
+	design.Flows[0].Steps[1].Summary = "The mitigation service checks approval again before dispatching the queued rollback."
+	op := seedStudioRefreshOp(t, cp, owner, strings.Repeat("b", 32), "dispatch", design)
+	analysis := studioCP1RevisionAnalysis(agreed.Examples)
+	analysis.Summary = "Check approvals again immediately before dispatch."
+	next, err := cp.ReviseChange(asCaller(owner, CallerGuide), &genhighbay.ReviseChangePayload{
+		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
+		StoryRefreshOpID: &op, RevisionNote: analysis.Summary, Analysis: analysis,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, next.ProposedRevision)
+	_, err = submitDesignReviewFixture(t, cp, asCaller(owner, CallerSkeptic), &genhighbay.SubmitDesignReviewPayload{
+		ChangeID: agreed.ChangeID, ReviewedRevision: next.ProposedRevision.RequestRevision,
+		Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	})
+	require.NoError(t, err)
+	replacement, err := cp.ConfirmIntent(asCaller(owner, CallerUser), &genhighbay.ConfirmIntentPayload{
+		ChangeID: agreed.ChangeID, RequestRevision: next.ProposedRevision.RequestRevision,
+		Examples: next.ProposedRevision.Examples, Answers: map[string]string{},
+	})
+	require.NoError(t, err)
+	require.NotEqual(t, agreed.RequestRevision, replacement.RequestRevision)
+	return replacement
 }
 
 // TestEarlyAgreementEmptyReviewReportsCompletion proves an accepted empty

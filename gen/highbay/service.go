@@ -948,23 +948,22 @@ type Service interface {
 	// earlier agreement. Spatial views use the saved arrangement and flow views
 	// can render as sequences. Export does not change the design.
 	ExportAgreedDesignView(context.Context, *ExportAgreedDesignViewPayload) (res *ExportAgreedDesignViewResult, err error)
-	// Return the Skeptic's current work outcome and the calls valid from it,
-	// derived by Highbay from the caller's authenticated Skeptic session; it takes
-	// no payload. The call returns at once when a review, defect recheck, or
-	// waived early-agreement review is owed, and otherwise waits up to about 30
-	// seconds for work to appear before returning the current outcome. The outcome
-	// is derived from the saved proposals and submitted reviews alone: reading it
-	// marks nothing read, and every owed outcome carries the change, the exact
-	// revision to inspect, and how the original request is reached.
+	// Return the authenticated Skeptic's next review and the calls valid from it.
+	// The read returns when work is owed or waits up to about 30 seconds for work
+	// to appear. A waived review of a replaced Agreement is offered while the
+	// exact Agreement is in the open build's newest accepted target. A landing
+	// Highbay sees in Git closes the build for this decision. Reading it marks
+	// nothing read. Every owed outcome carries the change, exact revision, and how
+	// to reach the original request.
 	GetSkepticAssignment(context.Context) (res *SkepticAssignmentOutcome, err error)
-	// Save the Skeptic's findings and assigned defect rechecks for the revision
-	// inspected. The server issues IDs for new findings and retains the original
-	// observations. Only a passed recheck on the current proposal can close a
-	// defect. A report on a proposal whose review was waived is recorded against
-	// the agreement that adopted it. The result returns the Skeptic's next work
-	// outcome, the same envelope get_skeptic_assignment returns, derived from the
-	// saved state after this submission: the next owed review or recheck, or
-	// no_work when none remains.
+	// Save the Skeptic's findings and assigned defect rechecks for the exact
+	// revision inspected. The server issues IDs for new findings and retains the
+	// original observations. Only a passed recheck on the current proposal can
+	// close a defect. A waived review is saved against the Agreement that adopted
+	// it. Highbay checks the next work before accepting a new report and returns
+	// that work in the same envelope as get_skeptic_assignment. An exact replay
+	// returns the current work or confirms prior acceptance if Highbay cannot read
+	// the next assignment.
 	SubmitDesignReview(context.Context, *SubmitDesignReviewPayload) (res *SkepticAssignmentOutcome, err error)
 	// Record the Architect's reason for keeping a proposal after a dissent. The
 	// saved finding keeps the Skeptic's original observation.

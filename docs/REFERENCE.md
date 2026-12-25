@@ -3464,6 +3464,17 @@ exact occurrence, including the saved Decision choices and comparison
 baseline of a waived proposal. Only the authenticated Skeptic opens an assigned
 occurrence. The browser and general design readers keep their revision links.
 
+An unfinished waived review stays in the queue while its Agreement is in
+force. Once a newer Agreement replaces it, the review stays in the queue
+while that exact earlier Agreement belongs to the newest accepted target of
+the open build. A landing Highbay sees in Git ends that build's review work
+before the owner records the merge. A Skeptic who already took the review
+can still submit it by ID after it leaves the queue. If Highbay cannot read
+the current assignment, it returns `unavailable` (`503`). A saved review can
+still be waiting while an unreadable build result prevents Highbay from
+ordering the queue. Highbay wakes the Skeptic when it can read the queue
+again and a review is still owed.
+
 `submit_design_review` returns this same outcome envelope, derived from the
 saved state after the submission (or unchanged on an exact replay), so the
 Skeptic follows its `next_actions` and does the next owed review or recheck at
@@ -3508,6 +3519,12 @@ review returns the saved result with the current work outcome. A stale recheck
 or a submission that does not name an assigned review returns `conflict`
 (`409`). An unknown target, missing recheck, or unexpected recheck returns
 `unprocessable` (`422`).
+
+Highbay checks the next assignment before saving a new report. If that check
+fails, `unavailable` (`503`) says the report was not saved and the Skeptic can
+retry the same submission. If an exact replay already has a receipt, the
+error instead confirms that Highbay accepted the report and asks the Skeptic
+to read its assignment again.
 
 A report on a proposal accepted before review finished is saved with that
 agreement, even when another proposal is waiting. An `early_agreement_owed`

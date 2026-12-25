@@ -8,11 +8,18 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/verifyrun"
 	"go.opentelemetry.io/otel/codes"
 )
 
 type (
+	// SkepticQueueRead records delivery for the sampled result actually served.
+	// Assignment serves the first owed review. NoWork names the exact archived
+	// reviews excluded by landing and reports whether the team should recheck work.
+	SkepticQueueRead struct {
+		Assignment func(AssignmentGeneration)
+		NoWork     func([]AssignmentGeneration) bool
+	}
+
 	// Team owns the project's in-memory team. Generated endpoint policy owns authorization.
 	// BindAssignments installs the owner's read-only assignment reader before the
 	// server listens. Supervise returns nil when either of its owning lifetimes
@@ -122,6 +129,12 @@ type (
 		StartBuildWorkers(context.Context, genhighbay.BuildTargetID) error
 		// AssignmentNotified reports whether Chorus accepted a notice for this generation.
 		AssignmentNotified(AssignmentGeneration) bool
+		// SkepticQueueReadBlocked records a served failure on the historical
+		// queue so a later successful assignment observation can wake the agent.
+		SkepticQueueReadBlocked()
+		// BeginSkepticQueueRead captures delivery state before sampling work.
+		// Record only the selected result when it reaches a live caller.
+		BeginSkepticQueueRead() SkepticQueueRead
 		// EnsureSkeptic starts the project's read-only Skeptic role when missing
 		// so a pending 4-layer Studio revision can be reviewed independently.
 		EnsureSkeptic(context.Context) error
@@ -240,8 +253,11 @@ type (
 		// that could not produce a report. LatestRunPassed is false for that failure.
 		LatestCompletedRunID string
 		LatestRunPassed      bool
-		// SkepticHasWork reports whether the read-only Skeptic currently owes a Studio design review.
+		// SkepticHasWork reports whether at least one design review is known to be owed.
 		SkepticHasWork bool
+		// UnresolvedSkeptic contains exact reviews that still need build evidence.
+		// Keep any existing delivery history for them without posting a notice.
+		UnresolvedSkeptic []AssignmentGeneration
 		// BuilderHasWork reports whether at least one builder currently has work on the open build.
 		BuilderHasWork bool
 		// TestWriterHasWork reports whether the test writer currently has work on the open build.
@@ -691,303 +707,4 @@ func (c *ControlPlane) superviseTeam() {
 		case <-timer.C:
 		}
 	}
-}
-
-// assignmentGenerations deliberately uses the store owner's nonmutating read,
-// including builds of earlier revisions. It reports which worker roles
-// currently have work on the open build and, for each role with work that has
-// not read its current assignment, the generation owed: its build (change,
-// revision and start) and what the role's assignment shows of the verdicts.
-// The builder's adds the accepted commit; the test writer's adds the report
-// number and the verdict's time. Every verdict gives the test writer a new
-// generation. Acceptance ends the Tester's work and updates the Builder's
-// assignment with the tests commit. The Tester still reads the accepted
-// outcome. A dropped build whose test writer cycle has not
-// concluded, and a newer build that replaced an in-flight unread cycle, owe
-// the test writer a generation the same way.
-func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignments, error) {
-	if err := ctx.Err(); err != nil {
-		return TeamAssignments{}, err
-	}
-	var open *heldBuild
-	workspace := c.currentWorkspaceDir()
-	result := TeamAssignments{
-		Unread: make([]AssignmentGeneration, 0, 2),
-	}
-	var studioWork []AssignmentGeneration
-	// Dropped builds no longer appear in work lists, but their exact identity
-	// must remain visible to lifecycle cleanup until a later build replaces it.
-	c.mu.RLock()
-	// Scan rather than all(): one unreadable card must not refuse the
-	// assignment inventory for every readable card. The unreadable card's
-	// own work is simply absent until its record is repaired; the failure
-	// stays on a span, as in team_progress.go.
-	allCards, unreadable, loadErr := c.cards.scan()
-	if loadErr == nil && len(unreadable) > 0 {
-		_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.scan_cards_for_assignments")
-		span.RecordError(unreadable[0].err)
-		span.SetStatus(codes.Error, "scan Change Cards for assignments")
-		span.End()
-	}
-	if loadErr == nil {
-		var ownerCards []storedChangeCard
-		for _, rec := range allCards {
-			if rec.owner != c.team.Owner {
-				continue
-			}
-			ownerCards = append(ownerCards, rec)
-			designWork, err := designUpdateGeneration(rec)
-			if err != nil {
-				loadErr = err
-				break
-			}
-			if designWork.Generation != "" {
-				// Keep design work separate from any build that ends below.
-				studioWork = append(studioWork, designWork)
-			}
-			studioWork, loadErr = appendSkepticFollowupNotices(studioWork, rec.card.ChangeID, rec.skepticFollowupFindings())
-			if loadErr != nil {
-				break
-			}
-		}
-		// A saved correction wakes the Architect through the same task the
-		// startup read gives a new Architect; see architectBriefTask.
-		if loadErr == nil {
-			var briefs unevaluatedBriefs
-			briefs, loadErr = c.cards.readUnevaluatedBriefs(c.team.Owner, allCards, unreadable)
-			for _, brief := range briefs.pending {
-				if loadErr != nil {
-					break
-				}
-				var correction AssignmentGeneration
-				correction, loadErr = briefCorrectionGeneration(brief)
-				if correction.Generation != "" {
-					studioWork = append(studioWork, correction)
-				}
-			}
-		}
-		// The Skeptic's owed assignments come from the one derivation the
-		// work read uses, so the wake-up and the read cannot disagree.
-		if loadErr == nil {
-			for _, item := range deriveSkepticOwed(ownerCards) {
-				studioWork, loadErr = appendSkepticAssignment(studioWork, item.changeID, item.reviewID)
-				if loadErr != nil {
-					break
-				}
-				result.SkepticHasWork = true
-			}
-		}
-	}
-	var saved buildFile
-	var found bool
-	var buildState projectBuilds
-	if loadErr == nil {
-		buildState, loadErr = c.cards.loadProjectBuilds()
-		if buildState.Current != nil {
-			saved, found = *buildState.Current, true
-		} else if count := len(buildState.Finished); count > 0 {
-			finished := buildState.Finished[count-1]
-			result.BuildIdentity = &BuildIdentity{ChangeID: finished.ChangeID, StartedAt: finished.StartedAt}
-			result.Merged, result.Dropped = finished.Merge != nil, finished.Merge == nil
-		}
-	}
-	var provenance madeFromRecord
-	var hasProvenance bool
-	if loadErr == nil && (result.BuildIdentity != nil || found) {
-		provenance, hasProvenance, loadErr = c.cards.loadMadeFrom()
-	}
-	if loadErr == nil && found {
-		var record storedChangeCard
-		var exists bool
-		record, exists, loadErr = c.cards.loadWorkflow(saved.ChangeID)
-		if loadErr == nil && (!exists || record.owner != c.team.Owner) {
-			loadErr = errors.New("open build has no owned change card")
-		}
-		if loadErr == nil {
-			result.BuildIdentity = &BuildIdentity{ChangeID: saved.ChangeID, StartedAt: saved.StartedAt}
-			result.Dropped = hasProvenance && buildDropped(provenance, saved)
-			result.Paused = saved.Paused
-			result.WorkerWorkBlocked = saved.workerWaitReason() != ""
-			checkState, _ := c.testerCheckState(buildState.TesterCheck)
-			result.ReportCheckInFlight = !result.Dropped && saved.TestWriter.State == testsReported &&
-				checkState != checkOperationUnconfirmed
-			target := saved.newestAcceptedTarget()
-			if target != nil {
-				result.Target = buildTargetResult(target)
-				result.TargetReady = saved.targetSetupAcceptsWork()
-			}
-			open = &heldBuild{file: saved, record: record, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator()}
-		}
-	}
-	var builderOutcomes []AssignmentGeneration
-	if loadErr == nil {
-		prior := lastClosedBuilderBuild(buildState)
-		if prior != nil {
-			owned, err := c.ownsClosedBuilderBuild(prior, c.team.Owner)
-			loadErr = err
-			if !owned {
-				prior = nil
-			}
-		}
-		if loadErr == nil {
-			builderOutcomes, loadErr = c.builderOutcomeGenerations(open, result.Dropped, prior)
-		}
-	}
-	c.mu.RUnlock()
-	if loadErr != nil {
-		return TeamAssignments{}, loadErr
-	}
-	testWork, err := c.testWriterWorkAt(ctx, workspace, buildState, provenance, hasProvenance)
-	if err != nil {
-		return TeamAssignments{}, err
-	}
-	if open != nil && !result.Dropped && !result.WorkerWorkBlocked && c.usableBuild(open.file) {
-		build := *open
-		saved := build.file
-		var runs []verifyrun.Run
-		var damaged []verifyrun.DamagedRun
-		anyPassed := false
-		if c.runsDir != "" {
-			var err error
-			// Readable runs inform delivery. Unknown latest evidence
-			// blocks work derived from an older result.
-			runs, damaged, err = verifyrun.List(c.runsDir, c.team.Owner, saved.ChangeID)
-			if err != nil {
-				return TeamAssignments{}, err
-			}
-			for _, run := range runs {
-				if run.Request.Plan.RequestRevision != saved.RequestRevision || run.Request.AcceptedAt.Before(saved.StartedAt) || !c.verificationInputsCurrent(build.record, saved, true, run.Request) {
-					continue
-				}
-				switch run.State.Kind {
-				case verifyrun.StateRunning:
-					result.VerificationInFlight = true
-				case verifyrun.StateCompleted, verifyrun.StateNotCompleted:
-					passed := run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed
-					if passed {
-						anyPassed = true
-					}
-					if result.LatestCompletedRunID == "" {
-						result.LatestCompletedRunID = run.Request.RunID
-						result.LatestRunPassed = passed
-					}
-				}
-			}
-			if anyPassed {
-				result.LatestRunPassed = true
-			}
-		}
-		var repairUnread []AssignmentGeneration
-		var builderWork bool
-		if !saved.TestWriterOnly {
-			for _, ws := range saved.WorkerSlots {
-				if activeSliceIndexForSlot(saved, ws.Slot) >= 0 {
-					builderWork = true
-					break
-				}
-			}
-			if failed := c.builderRepairRun(build, runs); failed != nil && !targetLatestUnknown(runs, damaged, saved) {
-				var err error
-				repairUnread, err = studioVerificationRepairUnread(saved, build.record, *failed)
-				if err != nil {
-					return TeamAssignments{}, err
-				}
-				builderWork = builderWork || len(repairUnread) > 0
-			}
-		}
-		if !saved.TestWriterOnly && len(saved.WorkerSlots) > 0 {
-			result.WorkerTasks = make(map[string]BuildWork, len(saved.WorkerSlots)+1)
-			result.WorkerHasWork = make(map[string]bool, len(saved.WorkerSlots))
-			result.WorkerSlices = make(map[string]string, len(saved.WorkerSlots))
-			for _, ws := range saved.WorkerSlots {
-				if ws.Handle == "" {
-					continue
-				}
-				result.WorkerHasWork[ws.Handle] = activeSliceIndexForSlot(saved, ws.Slot) >= 0
-				if result.WorkerHasWork[ws.Handle] {
-					if task := saved.builderWork(ws.Slot); task != nil {
-						result.WorkerTasks[ws.Handle] = *task
-					}
-				}
-				if slice := builderDisplaySlice(saved, ws.Slot); slice != nil {
-					result.WorkerSlices[ws.Handle] = slice.ServiceKey
-				}
-			}
-			for _, rw := range repairUnread {
-				if rw.Handle != "" {
-					result.WorkerHasWork[rw.Handle] = true
-				}
-			}
-		}
-		if builderWork {
-			result.BuilderHasWork = true
-			if !saved.TestWriterOnly {
-				if len(repairUnread) > 0 {
-					for _, repair := range repairUnread {
-						if !hasBuilderOutcome(builderOutcomes, repair.Handle) {
-							result.addGeneration(repair)
-						}
-					}
-				} else {
-					for _, ws := range saved.WorkerSlots {
-						if hasBuilderOutcome(builderOutcomes, ws.Handle) {
-							continue
-						}
-						activeIdx := activeSliceIndexForSlot(saved, ws.Slot)
-						if activeIdx >= 0 {
-							if review, held := saved.copyReview(ws.Slot); held {
-								if review.Resumed {
-									result.Unread = append(result.Unread, review.assignmentNotice(saved.ChangeID))
-								}
-								continue
-							}
-							sl := saved.Slices[activeIdx]
-							owed, gErr := studioSliceNotice(saved, sl, ws.Handle)
-							if gErr != nil {
-								return TeamAssignments{}, gErr
-							}
-							result.addGeneration(owed)
-						}
-					}
-				}
-			}
-		}
-		result.TestWriterHasWork = testWork.startup != nil || testWriterHasWork(build)
-		if result.WorkerTasks == nil {
-			result.WorkerTasks = make(map[string]BuildWork, 2)
-		}
-		if result.TestWriterHasWork {
-			result.WorkerTasks["test_writer"] = saved.testWriterWork()
-		}
-		// A historical pass may be merged after agreement or test inputs change.
-		// Merge completion belongs to the build, independently of current work.
-		state, err := c.startedBuild(ctx, c.team.Owner, build)
-		if err != nil && !errors.Is(err, errBuildRunsUnreadable) {
-			return TeamAssignments{}, err
-		}
-		result.Merged = err == nil && state.Taking.Kind() == genhighbay.BuildDispositionKindMerged
-		if result.Merged {
-			result.BuilderHasWork = false
-			result.TestWriterHasWork = false
-			clear(result.WorkerHasWork)
-			clear(result.WorkerTasks)
-			result.Unread = nil
-			result.Opened = nil
-		}
-	}
-	result.Unread = append(result.Unread, builderOutcomes...)
-	// The Tester's owning work read decides material readiness after its
-	// outcome-only news. A merged build can still owe news, but no checkout.
-	notice, err := testWork.notice()
-	if err != nil {
-		return TeamAssignments{}, err
-	}
-	if notice.Generation != "" && (!result.Merged || !notice.Owed()) {
-		result.addGeneration(notice)
-	}
-	// Studio review work is independent of the open build and survives its completion.
-	for _, generation := range studioWork {
-		result.addGeneration(generation)
-	}
-	return result, nil
 }
