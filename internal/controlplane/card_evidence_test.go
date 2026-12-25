@@ -95,8 +95,9 @@ func TestInlineEvaluationConversionPreservesExactHistory(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, unreadable)
 	require.Len(t, records, 1)
-	owed, err := deriveSkepticOwed(records, reopened.loadSkepticReviewPlacements)
+	queue, err := deriveSkepticOwed(records, reopened.loadSkepticOpenBuild)
 	require.NoError(t, err)
+	owed := queue.work
 	require.Len(t, owed, 1)
 	assert.Equal(t, next.card.RequestRevision, owed[0].reviewedRevision)
 	updatedWorkspace, err := reopened.GetWorkspace(user)

@@ -3,14 +3,10 @@ package controlplane
 
 import (
 	"cmp"
-	"context"
 	"errors"
 	"fmt"
 	"maps"
 	"slices"
-
-	"go.opentelemetry.io/otel/codes"
-	"go.opentelemetry.io/otel/trace"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
@@ -188,22 +184,21 @@ func (record storedChangeCard) agreementEarlyReview(agreed string) *genhighbay.E
 	return nil
 }
 
-// submitEarlyAgreementReview saves the report on the agreement that waived it.
+// stageEarlyAgreementReview places the report on the Agreement that waived it.
 // When a successor proposal already waits, its copy can be repaired and
-// rechecked independently. The caller holds the Change Card write lock and
-// the caller's principal, whose next work outcome the result returns.
-func (c *ControlPlane) submitEarlyAgreementReview(
-	ctx context.Context,
-	principal Principal,
+// rechecked independently. The caller holds the card lock and publishes the
+// result only once it can serve the next work outcome.
+func stageEarlyAgreementReview(
 	record storedChangeCard,
 	waived savedEarlyAgreementReview,
 	active bool,
 	report *genhighbay.SubmitDesignReviewPayload,
 	reviewedTargets map[string]string,
 	submitted string,
-) (*genhighbay.SkepticAssignmentOutcome, error) {
+) (*stagedSkepticReport, error) {
 	switch waived.ReportDigest {
 	case submitted:
+		return &stagedSkepticReport{record: record, replay: true}, nil
 	case "":
 		findings, err := appendSkepticFindings(nil, report, reviewedTargets, nil, true)
 		if err != nil {
@@ -217,16 +212,10 @@ func (c *ControlPlane) submitEarlyAgreementReview(
 			record.waivedReviewHistory[waived.ReviewID] = waived
 		}
 		carryEarlyReviewToSuccessor(&record, findings, reviewedTargets, active)
-		if err := c.cards.save(record); err != nil {
-			span := trace.SpanFromContext(ctx)
-			span.RecordError(err)
-			span.SetStatus(codes.Error, "save late design review")
-			return nil, err
-		}
+		return &stagedSkepticReport{record: record}, nil
 	default:
 		return nil, genhighbay.MakeConflict(errors.New("a different report was already accepted for the waived review"))
 	}
-	return c.currentSkepticOutcomeLocked(principal)
 }
 
 // carryEarlyReviewToSuccessor brings observations into the next proposal without

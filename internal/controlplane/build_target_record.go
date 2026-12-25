@@ -103,25 +103,13 @@ func (build buildFile) newestAcceptedTarget() *buildTarget {
 	return nil
 }
 
-// skepticReviewPlacements lists exact Agreements whose earlier waived reviews
-// can still affect a build. A set-aside Agreement can be restored. An open
-// build can still use its newest accepted target, including during stopped
-// setup. Approvals and external landings must use a prefix of that target.
-func (state projectBuilds) skepticReviewPlacements(
-	provenance madeFromRecord,
-) map[buildAgreement]struct{} {
-	placements := make(map[buildAgreement]struct{}, len(state.SetAside))
-	for _, agreement := range state.SetAside {
-		placements[agreement] = struct{}{}
+// savedOpenBuild selects the current build unless the owner dropped that
+// exact start. A caller can still observe a landing in the project checkout.
+func (state projectBuilds) savedOpenBuild(provenance madeFromRecord) *buildFile {
+	if state.Current == nil || buildDropped(provenance, *state.Current) {
+		return nil
 	}
-	if build := state.Current; build != nil && !buildDropped(provenance, *build) {
-		if target := build.newestAcceptedTarget(); target != nil {
-			for _, agreement := range target.Agreements {
-				placements[agreement] = struct{}{}
-			}
-		}
-	}
-	return placements
+	return state.Current
 }
 
 // queueTarget appends the owner's new target without restarting a failed

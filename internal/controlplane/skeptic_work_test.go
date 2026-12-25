@@ -36,14 +36,14 @@ func TestDeriveSkepticOwed(t *testing.T) {
 	const firstReview = "review_aaaaaaaaaaaaaaaaaaaaaaaaaa"
 	const defectReview = "review_bbbbbbbbbbbbbbbbbbbbbbbbbb"
 	const waivedReview = "review_cccccccccccccccccccccccccc"
-	noPlacementRead := func() (map[buildAgreement]struct{}, error) {
+	noBuildRead := func() (*buildFile, error) {
 		t.Error("the build is only read for a matching superseded waiver")
 		return nil, errors.New("unexpected placement read")
 	}
 	derive := func(records ...storedChangeCard) []skepticOwedWork {
-		owed, err := deriveSkepticOwed(records, noPlacementRead)
+		queue, err := deriveSkepticOwed(records, noBuildRead)
 		require.NoError(t, err)
-		return owed
+		return queue.work
 	}
 
 	reviewRecord := storedChangeCard{
@@ -123,8 +123,9 @@ func TestDeriveSkepticOwed(t *testing.T) {
 	require.Len(t, both, 2)
 	assert.Equal(t, "chg-review", both[0].changeID)
 	assert.Equal(t, "chg-recheck", both[1].changeID)
-	snap, err := skepticSnapshotFromRecords([]storedChangeCard{reviewRecord, recheckRecord}, noPlacementRead)
+	queue, err := deriveSkepticOwed([]storedChangeCard{reviewRecord, recheckRecord}, noBuildRead)
 	require.NoError(t, err)
+	snap := queue.snapshot(skepticBuildObservation{})
 	require.NotNil(t, snap.owed)
 	assert.Equal(t, 1, snap.remainingOwed)
 }
@@ -168,11 +169,11 @@ func TestDeriveSupersededSkepticWork(t *testing.T) {
 		{name: "stopped setup", builds: projectBuilds{Current: &interrupted}, owed: true},
 		{name: "target replaced", builds: projectBuilds{Current: &newer}},
 		{name: "dropped build", builds: projectBuilds{Current: &published}, provenance: dropped},
-		{name: "set aside after drop", builds: projectBuilds{Current: &published, SetAside: setAside}, provenance: dropped, owed: true},
-		{name: "set aside without a build", builds: projectBuilds{SetAside: setAside}, owed: true},
+		{name: "set aside after drop", builds: projectBuilds{Current: &published, SetAside: setAside}, provenance: dropped},
+		{name: "set aside without a build", builds: projectBuilds{SetAside: setAside}},
 		{name: "closed checks", builds: projectBuilds{Finished: []finishedBuild{finished}}},
 		{name: "accepted checks again", builds: projectBuilds{Current: &checksAgain, Finished: []finishedBuild{finished}}, owed: true},
-		{name: "same content agreed again", builds: projectBuilds{SetAside: setAside}, repeated: true},
+		{name: "same content agreed again", builds: projectBuilds{Current: &published}, repeated: true},
 		{name: "unreadable build record", loadErr: unreadable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -195,13 +196,13 @@ func TestDeriveSupersededSkepticWork(t *testing.T) {
 				record.designHistory[agreed].Revision.SkepticPass.DraftSeq = 7
 			}
 			reads := 0
-			owed, err := deriveSkepticOwed([]storedChangeCard{record}, func() (map[buildAgreement]struct{}, error) {
+			queue, err := deriveSkepticOwed([]storedChangeCard{record}, func() (*buildFile, error) {
 				reads++
-				return tc.builds.skepticReviewPlacements(tc.provenance), tc.loadErr
+				return tc.builds.savedOpenBuild(tc.provenance), tc.loadErr
 			})
 			if tc.loadErr != nil {
 				assert.ErrorIs(t, err, tc.loadErr)
-				assert.Empty(t, owed)
+				assert.Empty(t, queue.work)
 				return
 			}
 			require.NoError(t, err)
@@ -210,11 +211,14 @@ func TestDeriveSupersededSkepticWork(t *testing.T) {
 			} else {
 				assert.Equal(t, 1, reads)
 			}
+			owed := queue.work
 			if tc.owed {
 				require.Len(t, owed, 2)
 				assert.Equal(t, genhighbay.SkepticWorkKindEarlyAgreementOwed, owed[0].kind)
 				assert.Equal(t, waivedID, owed[0].reviewID)
-				assert.Equal(t, nextID, owed[1].reviewID)
+				afterLanding := queue.owedAfterLanding(true)
+				require.Len(t, afterLanding, 1)
+				assert.Equal(t, nextID, afterLanding[0].reviewID)
 			} else {
 				require.Len(t, owed, 1)
 				assert.Equal(t, nextID, owed[0].reviewID)
