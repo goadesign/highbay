@@ -568,10 +568,8 @@ button.workspace-link:disabled {
    disappears. The ring follows the words, shows only for keyboard focus and
    uses the accent color, not the browser's full-width default box. */
 .discover-opening h1[tabindex="-1"],
-.project-composer-card h1[tabindex="-1"],
 .workspace-main[data-view="brief"] .stage-lead > h1[tabindex="-1"],
 .adoption-card h2[tabindex="-1"],
-.adoption-card .workspace-error[tabindex="-1"],
 .adoption-blockers :is(h1, h2)[tabindex="-1"],
 .repair-card h2[tabindex="-1"] {
   inline-size: fit-content;
@@ -579,7 +577,6 @@ button.workspace-link:disabled {
 }
 
 .discover-opening h1[tabindex="-1"]:focus:not(:focus-visible),
-.project-composer-card h1[tabindex="-1"]:focus:not(:focus-visible),
 .workspace-main[data-view="brief"] .stage-lead > h1[tabindex="-1"]:focus:not(:focus-visible),
 .adoption-card h2[tabindex="-1"]:focus:not(:focus-visible),
 .adoption-card .workspace-error[tabindex="-1"]:focus:not(:focus-visible),
@@ -589,7 +586,6 @@ button.workspace-link:disabled {
 }
 
 .discover-opening h1[tabindex="-1"]:focus-visible,
-.project-composer-card h1[tabindex="-1"]:focus-visible,
 .workspace-main[data-view="brief"] .stage-lead > h1[tabindex="-1"]:focus-visible,
 .adoption-card h2[tabindex="-1"]:focus-visible,
 .adoption-card .workspace-error[tabindex="-1"]:focus-visible,

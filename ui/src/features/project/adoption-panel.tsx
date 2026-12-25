@@ -60,7 +60,6 @@ interface AdoptionPanelProps {
   // inFeatureBrief places the panel under a saved request's own page heading. Unless the request
   // only waits, that heading names a service-side check holding it, so the panel omits its badge.
   inFeatureBrief?: boolean;
-  fallbackHeadingRef?: React.RefObject<HTMLElement | null>;
   // openRequest says how the checkout's check bears on the saved request open
   // on the page. When the request waits on it, the request names the same
   // commit, so the panel leaves it out. Otherwise the panel names its commit,
@@ -80,14 +79,14 @@ interface AdoptionPanelProps {
 
 // DependencyUpdate shows the dependency versions that block design evaluation.
 export function DependencyUpdate({
-  block, disabled, starting, error, onPrepare, waitDetail, headingRef, focusDestination = false,
+  block, disabled, starting, error, onPrepare, waitDetail, headingRef,
 }: {
   block: DependencyFloorBlock; disabled: boolean; starting: boolean; error: string | null;
-  onPrepare?: () => void; waitDetail?: string; headingRef?: React.Ref<HTMLHeadingElement>; focusDestination?: boolean;
+  onPrepare?: () => void; waitDetail?: string; headingRef?: React.Ref<HTMLHeadingElement>;
 }) {
   return (
     <section className="adoption-card" aria-label="Dependency update">
-      <h2 ref={headingRef} tabIndex={-1} data-check-destination={focusDestination ? "" : undefined}>The design needs newer dependencies</h2>
+      <h2 ref={headingRef} tabIndex={-1} data-check-destination="">The design needs newer dependencies</h2>
       <ul className="adoption-findings">
         {block.modules.map((module) => (
           <li key={module.module}>
@@ -134,7 +133,6 @@ export function AdoptionPanel({
   outputOpen = false,
   placement = "above",
   inFeatureBrief = false,
-  fallbackHeadingRef,
   openRequest,
   onRunBaseline,
   onRerunBaseline,
@@ -146,7 +144,7 @@ export function AdoptionPanel({
 }: AdoptionPanelProps) {
   const headingRef = useRef<HTMLElement>(null);
   const setHeading = useCallback((node: HTMLElement | null) => { headingRef.current = node; }, []);
-  const recoverFocus = useFocusOnRemoval(headingRef, fallbackHeadingRef ?? (inFeatureBrief ? undefined : "[data-check-destination]"));
+  const recoverFocus = useFocusOnRemoval(headingRef, "[data-check-destination]");
   const serviceNoticeID = useId();
   const baselineNoticeID = useId();
   const { repository, baseline, next_action: next } = adoption;
@@ -156,7 +154,7 @@ export function AdoptionPanel({
       ? () => onStartRepair(commit) : undefined;
     return (
       <DependencyUpdate block={repository.dependency_floor_block} disabled={disabled}
-        starting={startingRepair} error={repairError} onPrepare={prepare} headingRef={setHeading} focusDestination={!inFeatureBrief}
+        starting={startingRepair} error={repairError} onPrepare={prepare} headingRef={setHeading}
         waitDetail={adoption.repository_check_wait === undefined ? undefined : repositoryCheckWaitDetail(adoption.repository_check_wait)} />
     );
   }
@@ -309,7 +307,7 @@ export function AdoptionPanel({
     >
       {compactRecovery || discoverOpening ? null : <header className="adoption-head">
         <div className="adoption-title">
-          <h2 ref={setHeading} tabIndex={-1} data-check-destination={inFeatureBrief ? undefined : ""}>{repositoryClassLabel(repository.class)}</h2>
+          <h2 ref={setHeading} tabIndex={-1} data-check-destination="">{repositoryClassLabel(repository.class)}</h2>
           <div className="adoption-meta">
             {repository.module_path === undefined ? null : <code>{repository.module_path}</code>}
             {commitShort === undefined || openRequest === "waits" ? null : (
@@ -331,11 +329,11 @@ export function AdoptionPanel({
       {showHomeServiceFailure ? (
         <div className="adoption-baseline" aria-label={retryDependencies ? "Design dependency check" : "Service boundary check"}>
           {checkFailure === undefined ? null : <p className="workspace-error" role="alert"
-            tabIndex={discoverOpening ? -1 : undefined} data-check-destination={discoverOpening && !inFeatureBrief ? "" : undefined}>{checkFailure}</p>}
+            tabIndex={discoverOpening ? -1 : undefined} data-check-destination={discoverOpening ? "" : undefined}>{checkFailure}</p>}
           {retryBrief === undefined ? null : <p className="adoption-baseline-copy">Saved request: <strong>{retryBrief.summary}</strong>.</p>}
           {homeServiceNotice !== undefined && (serviceCheckAction?.onRetry !== undefined || retryBrief !== undefined) ? (
             <p className="adoption-baseline-copy" id={serviceNoticeID} tabIndex={discoverOpening && checkFailure === undefined ? -1 : undefined}
-              data-check-destination={discoverOpening && !inFeatureBrief && checkFailure === undefined ? "" : undefined}>{homeServiceNotice}</p>
+              data-check-destination={discoverOpening && checkFailure === undefined ? "" : undefined}>{homeServiceNotice}</p>
           ) : null}
           {retryError !== null ? <p className="workspace-error" role="alert">{retryError}</p> : null}
           <div className="adoption-actions">
@@ -386,12 +384,12 @@ export function AdoptionPanel({
             <>
               {optionalOpeningTest ? <div className="adoption-baseline-head">
                 {discoverOpening && !servicePending
-                  ? <h2 ref={setHeading} tabIndex={-1} data-check-destination={inFeatureBrief ? undefined : ""}>Existing tests</h2>
+                  ? <h2 ref={setHeading} tabIndex={-1} data-check-destination="">Existing tests</h2>
                   : <strong>Existing tests</strong>}
               </div> : summary === undefined ? null : (
                 <div className="adoption-baseline-head">
                   {discoverOpening && !servicePending
-                    ? <h2 ref={setHeading} tabIndex={-1} data-check-destination={inFeatureBrief ? undefined : ""}>{summary.heading}</h2>
+                    ? <h2 ref={setHeading} tabIndex={-1} data-check-destination="">{summary.heading}</h2>
                     : <strong>{summary.heading}</strong>}
                   {currentRun ? <RunningCheckBadge running={runningCheck} /> : <Badge variant={summary.badgeVariant}>{summary.badgeLabel}</Badge>}
                 </div>

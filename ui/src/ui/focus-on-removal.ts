@@ -9,16 +9,11 @@ function isVisibleTarget(target: HTMLElement | null): target is HTMLElement {
   return style === undefined || (style.display !== "none" && style.visibility !== "hidden");
 }
 
-// fallbackTarget resolves a caller-scoped fallback when the card that owned
-// heading remounted or left the page: either a surviving owner's ref or an
-// explicit destination selector inside main.
-function fallbackTarget(
-  stage: HTMLElement | null, fallback: RefObject<HTMLElement | null> | string | undefined,
-): HTMLElement | null {
-  if (fallback === undefined) return null;
-  if (typeof fallback !== "string") return isVisibleTarget(fallback.current) ? fallback.current : null;
-  if (!isVisibleTarget(stage)) return null;
-  for (const candidate of stage.querySelectorAll<HTMLElement>(fallback)) {
+// fallbackTarget resolves a caller-scoped destination selector inside main when
+// the card that owned heading remounted or left the page.
+function fallbackTarget(stage: HTMLElement | null, selector: string | undefined): HTMLElement | null {
+  if (selector === undefined || !isVisibleTarget(stage)) return null;
+  for (const candidate of stage.querySelectorAll<HTMLElement>(selector)) {
     if (isVisibleTarget(candidate)) return candidate;
   }
   return null;
@@ -26,26 +21,23 @@ function fallbackTarget(
 
 // useFocusOnRemoval records focus before React detaches the content. Normal
 // navigation can place focus during the commit before the heading recovers it.
-// Callers whose card can remount or leave the page pass fallback to name the
-// surviving page's explicit recovery target.
-export function useFocusOnRemoval(
-  heading: RefObject<HTMLElement | null>,
-  fallback?: RefObject<HTMLElement | null> | string,
-) {
+// Callers whose card can remount or leave the page pass fallbackSelector to
+// name the surviving page's marked recovery destination inside main.
+export function useFocusOnRemoval(heading: RefObject<HTMLElement | null>, fallbackSelector?: string) {
   return useCallback((node: HTMLElement | null) => {
     if (node === null) return;
     return () => {
       const doc = node.ownerDocument;
       const active = doc.activeElement;
       if (active === null || !node.contains(active)) return;
-      const stage = typeof fallback === "string" ? node.closest<HTMLElement>("main") : null;
+      const stage = fallbackSelector === undefined ? null : node.closest<HTMLElement>("main");
 
       queueMicrotask(() => {
         const current = doc.activeElement;
         if (active.isConnected || (current !== doc.body && current !== doc.documentElement)) return;
-        const target = isVisibleTarget(heading.current) ? heading.current : fallbackTarget(stage, fallback);
+        const target = isVisibleTarget(heading.current) ? heading.current : fallbackTarget(stage, fallbackSelector);
         target?.focus({ preventScroll: true });
       });
     };
-  }, [heading, fallback]);
+  }, [heading, fallbackSelector]);
 }

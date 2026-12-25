@@ -3180,17 +3180,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin-block-end: var(--s5);
   }
   .discover-opening h1[tabindex="-1"],
-  .project-composer-card h1[tabindex="-1"],
   .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"],
   .adoption-card h2[tabindex="-1"],
-  .adoption-card .workspace-error[tabindex="-1"],
   .adoption-blockers :is(h1, h2)[tabindex="-1"],
   .repair-card h2[tabindex="-1"] {
     inline-size: fit-content;
     max-inline-size: 100%;
   }
   .discover-opening h1[tabindex="-1"]:focus:not(:focus-visible),
-  .project-composer-card h1[tabindex="-1"]:focus:not(:focus-visible),
   .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"]:focus:not(:focus-visible),
   .adoption-card h2[tabindex="-1"]:focus:not(:focus-visible),
   .adoption-card .workspace-error[tabindex="-1"]:focus:not(:focus-visible),
@@ -3199,7 +3196,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     outline: none;
   }
   .discover-opening h1[tabindex="-1"]:focus-visible,
-  .project-composer-card h1[tabindex="-1"]:focus-visible,
   .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"]:focus-visible,
   .adoption-card h2[tabindex="-1"]:focus-visible,
   .adoption-card .workspace-error[tabindex="-1"]:focus-visible,
@@ -12361,7 +12357,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: inherit;
     font-weight: 700;
     line-height: inherit;
-    letter-spacing: normal;
+    letter-spacing: inherit;
   }
   .adoption-baseline-copy {
     margin: 0;
@@ -47056,28 +47052,26 @@ if (target === null || !target.isConnected || target.closest("[hidden], [inert]"
 let style = target.ownerDocument.defaultView?.getComputedStyle(target);
 return style === void 0 || style.display !== "none" && style.visibility !== "hidden";
 }
-function fallbackTarget(stage, fallback) {
-if (fallback === void 0) return null;
-if (typeof fallback != "string") return isVisibleTarget(fallback.current) ? fallback.current : null;
-if (!isVisibleTarget(stage)) return null;
-for (let candidate of stage.querySelectorAll(fallback))
+function fallbackTarget(stage, selector) {
+if (selector === void 0 || !isVisibleTarget(stage)) return null;
+for (let candidate of stage.querySelectorAll(selector))
 if (isVisibleTarget(candidate)) return candidate;
 return null;
 }
-function useFocusOnRemoval(heading, fallback) {
+function useFocusOnRemoval(heading, fallbackSelector) {
 return (0, import_react12.useCallback)((node2) => {
 if (node2 !== null)
 return () => {
 let doc = node2.ownerDocument, active = doc.activeElement;
 if (active === null || !node2.contains(active)) return;
-let stage = typeof fallback == "string" ? node2.closest("main") : null;
+let stage = fallbackSelector === void 0 ? null : node2.closest("main");
 queueMicrotask(() => {
 let current = doc.activeElement;
 if (active.isConnected || current !== doc.body && current !== doc.documentElement) return;
-(isVisibleTarget(heading.current) ? heading.current : fallbackTarget(stage, fallback))?.focus({ preventScroll: !0 });
+(isVisibleTarget(heading.current) ? heading.current : fallbackTarget(stage, fallbackSelector))?.focus({ preventScroll: !0 });
 });
 };
-}, [heading, fallback]);
+}, [heading, fallbackSelector]);
 }
 
 var import_jsx_runtime27 = __toESM(require_jsx_runtime());
@@ -126749,7 +126743,7 @@ commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("code", { children: commitShort })
 ] })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Heading, { ref: headingRef, id: headingID2, tabIndex: -1, "data-check-destination": inFeatureBrief ? void 0 : "", children: heading }),
+/* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Heading, { ref: headingRef, id: headingID2, tabIndex: -1, "data-check-destination": "", children: heading }),
 single ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(BlockerEvidence, { finding: blockers[0], renderFindingFiles }) : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("ul", { className: "adoption-blocker-list", children: blockers.map((finding, index2) => /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("li", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("h3", { children: fixes[index2]?.action ?? finding.title }),
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(BlockerEvidence, { finding, renderFindingFiles })
@@ -126782,11 +126776,10 @@ starting,
 error: error62,
 onPrepare,
 waitDetail,
-headingRef,
-focusDestination = !1
+headingRef
 }) {
 return /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("section", { className: "adoption-card", "aria-label": "Dependency update", children: [
-/* @__PURE__ */ (0, import_jsx_runtime65.jsx)("h2", { ref: headingRef, tabIndex: -1, "data-check-destination": focusDestination ? "" : void 0, children: "The design needs newer dependencies" }),
+/* @__PURE__ */ (0, import_jsx_runtime65.jsx)("h2", { ref: headingRef, tabIndex: -1, "data-check-destination": "", children: "The design needs newer dependencies" }),
 /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("ul", { className: "adoption-findings", children: block.modules.map((module) => /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("li", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("code", { children: module.module }),
 " uses ",
@@ -126822,7 +126815,6 @@ serviceCheckAction,
 outputOpen = !1,
 placement = "above",
 inFeatureBrief = !1,
-fallbackHeadingRef,
 openRequest,
 onRunBaseline,
 onRerunBaseline,
@@ -126834,7 +126826,7 @@ renderFindingFiles
 }) {
 let headingRef = (0, import_react43.useRef)(null), setHeading = (0, import_react43.useCallback)((node2) => {
 headingRef.current = node2;
-}, []), recoverFocus = useFocusOnRemoval(headingRef, fallbackHeadingRef ?? (inFeatureBrief ? void 0 : "[data-check-destination]")), serviceNoticeID = (0, import_react43.useId)(), baselineNoticeID = (0, import_react43.useId)(), { repository, baseline, next_action: next } = adoption;
+}, []), recoverFocus = useFocusOnRemoval(headingRef, "[data-check-destination]"), serviceNoticeID = (0, import_react43.useId)(), baselineNoticeID = (0, import_react43.useId)(), { repository, baseline, next_action: next } = adoption;
 if (repository.dependency_floor_block !== void 0) {
 let commit = repository.commit, prepare = canStartRepair && commit !== void 0 && onStartRepair !== void 0 ? () => onStartRepair(commit) : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
@@ -126846,7 +126838,6 @@ starting: startingRepair,
 error: repairError,
 onPrepare: prepare,
 headingRef: setHeading,
-focusDestination: !inFeatureBrief,
 waitDetail: adoption.repository_check_wait === void 0 ? void 0 : repositoryCheckWaitDetail(adoption.repository_check_wait)
 }
 );
@@ -126916,7 +126907,7 @@ className: "adoption-card",
 children: [
 compactRecovery || discoverOpening ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("header", { className: "adoption-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("div", { className: "adoption-title", children: [
-/* @__PURE__ */ (0, import_jsx_runtime65.jsx)("h2", { ref: setHeading, tabIndex: -1, "data-check-destination": inFeatureBrief ? void 0 : "", children: repositoryClassLabel(repository.class) }),
+/* @__PURE__ */ (0, import_jsx_runtime65.jsx)("h2", { ref: setHeading, tabIndex: -1, "data-check-destination": "", children: repositoryClassLabel(repository.class) }),
 /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("div", { className: "adoption-meta", children: [
 repository.module_path === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("code", { children: repository.module_path }),
 commitShort === void 0 || openRequest === "waits" ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("span", { id: firstCommitTest ? baselineNoticeID : void 0, children: [
@@ -126937,7 +126928,7 @@ checkFailure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
 className: "workspace-error",
 role: "alert",
 tabIndex: discoverOpening ? -1 : void 0,
-"data-check-destination": discoverOpening && !inFeatureBrief ? "" : void 0,
+"data-check-destination": discoverOpening ? "" : void 0,
 children: checkFailure
 }
 ),
@@ -126952,7 +126943,7 @@ homeServiceNotice !== void 0 && (serviceCheckAction?.onRetry !== void 0 || retry
 className: "adoption-baseline-copy",
 id: serviceNoticeID,
 tabIndex: discoverOpening && checkFailure === void 0 ? -1 : void 0,
-"data-check-destination": discoverOpening && !inFeatureBrief && checkFailure === void 0 ? "" : void 0,
+"data-check-destination": discoverOpening && checkFailure === void 0 ? "" : void 0,
 children: homeServiceNotice
 }
 ) : null,
@@ -127002,8 +126993,8 @@ requestSaved ? "Your request is saved. " : null,
 "Rerun the tests locally. Commit your fix to test it here. ",
 continuesRequest ?? "Tests must pass before design can continue."
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)(import_jsx_runtime65.Fragment, { children: [
-optionalOpeningTest ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("div", { className: "adoption-baseline-head", children: discoverOpening && !servicePending ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("h2", { ref: setHeading, tabIndex: -1, "data-check-destination": inFeatureBrief ? void 0 : "", children: "Existing tests" }) : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("strong", { children: "Existing tests" }) }) : summary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("div", { className: "adoption-baseline-head", children: [
-discoverOpening && !servicePending ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("h2", { ref: setHeading, tabIndex: -1, "data-check-destination": inFeatureBrief ? void 0 : "", children: summary.heading }) : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("strong", { children: summary.heading }),
+optionalOpeningTest ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("div", { className: "adoption-baseline-head", children: discoverOpening && !servicePending ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("h2", { ref: setHeading, tabIndex: -1, "data-check-destination": "", children: "Existing tests" }) : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("strong", { children: "Existing tests" }) }) : summary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("div", { className: "adoption-baseline-head", children: [
+discoverOpening && !servicePending ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("h2", { ref: setHeading, tabIndex: -1, "data-check-destination": "", children: summary.heading }) : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("strong", { children: summary.heading }),
 currentRun ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(RunningCheckBadge, { running: runningCheck }) : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(Badge, { variant: summary.badgeVariant, children: summary.badgeLabel })
 ] }),
 runningCheck === void 0 && baselineDetail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
@@ -135304,7 +135295,7 @@ setWithdrawing(!1);
 }
 return /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(WorkspaceStage, { layout: requestInLead ? "solo" : "split", view: "brief", children: [
 /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(StageLead, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime94.jsx)("h1", { ref: headingRef, tabIndex: -1, children: stage.text }),
+/* @__PURE__ */ (0, import_jsx_runtime94.jsx)("h1", { ref: headingRef, tabIndex: -1, "data-check-destination": "", children: stage.text }),
 showDeliveryStatus ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { className: "stage-subtitle brief-delivery-status", children: deliveryStatus }) : null,
 repairLeads && settledRepair?.state === "merged" ? /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)("p", { className: "stage-subtitle", children: [
 "On branch ",
@@ -135320,7 +135311,7 @@ check2?.import_check_failure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_
 dependencyFailure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { role: "alert", className: "workspace-error", children: dependencyFailure }),
 check2 !== void 0 && !canStartSaved && !waitsOnCheck && notice !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { className: "stage-subtitle", role: "status", children: notice }) : null,
 canStartSaved ? null : checkNotice,
-adoptionLeads && !canStartSaved ? adoptionPanel?.(stage.names, headingRef) : null,
+adoptionLeads && !canStartSaved ? adoptionPanel?.(stage.names) : null,
 requestInLead && setupHeading !== void 0 && !moveRequestAfterStart ? /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(import_jsx_runtime94.Fragment, { children: [
 original,
 requestStatus
@@ -135399,7 +135390,7 @@ requestInLead && setupHeading !== void 0 && moveRequestAfterStart ? /* @__PURE__
 original,
 requestStatus
 ] }) : null,
-adoptionLeads && canStartSaved ? adoptionPanel?.(stage.names, headingRef) : null,
+adoptionLeads && canStartSaved ? adoptionPanel?.(stage.names) : null,
 showEarlierBaseline ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(
 LinkButton,
 {
@@ -136424,7 +136415,6 @@ serviceCheckAction: homeServiceAction,
 outputOpen: workspaceAdoption.baseline !== void 0 && adoption.isOutputOpen(workspaceAdoption.baseline.op_id),
 placement: options?.placement,
 inFeatureBrief: options?.inFeatureBrief,
-fallbackHeadingRef: options?.fallbackHeadingRef,
 openRequest: options?.openRequest,
 onRunBaseline: (commit) => void adoption.runBaseline(commit),
 onRerunBaseline: (opID) => void adoption.rerunBaseline(opID),
@@ -136505,7 +136495,7 @@ onNavigate,
 adoption: workspaceAdoption,
 testRepair,
 migration: migrationForBrief,
-adoptionPanel: !showAdoptionPanel && activeRepair === void 0 && migrationForBrief === void 0 ? void 0 : (headingNames, headingRef) => /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(
+adoptionPanel: !showAdoptionPanel && activeRepair === void 0 && migrationForBrief === void 0 ? void 0 : (headingNames) => /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(
 WorkspaceAdoptionCards,
 {
 workspaceAdoption,
@@ -136524,7 +136514,6 @@ strategyChoiceShown: strategyRepository !== void 0 && !canSummarizeOptions,
 requestSaved: !0,
 baselineContinuesRequest: migrationForBrief === void 0 && brief.action === "none" && brief.delivery?.state === "queued" && brief.delivery.commit === currentCommit,
 inFeatureBrief: !0,
-fallbackHeadingRef: headingRef,
 migrationNamedByStage: headingNames === "migration",
 openRequest,
 migrationDetailsShown: canStartSaved && postMigrationReady && migrationForBrief.migration_commit !== void 0,

@@ -90,7 +90,7 @@ export function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrie
           {commitShort === undefined ? null : <span>Commit <code>{commitShort}</code></span>}
         </div>
       )}
-      <Heading ref={headingRef} id={headingID} tabIndex={-1} data-check-destination={inFeatureBrief ? undefined : ""}>{heading}</Heading>
+      <Heading ref={headingRef} id={headingID} tabIndex={-1} data-check-destination="">{heading}</Heading>
       {single ? (
         <BlockerEvidence finding={blockers[0]} renderFindingFiles={renderFindingFiles} />
       ) : (
