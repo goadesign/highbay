@@ -1130,8 +1130,14 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   // a later resize.
   await setViewport(views, 390, 844, true);
   await evaluate(views, `document.getElementById("highbay-agents-toggle").click(), true`);
-  if ((await until(views, `document.getElementById("highbay-agents")?.dataset.state === "open"`)).timed_out) {
-    throw new Error("Agents dock did not open over the ended session");
+  if ((await until(views, `(() => {
+    const dockEl = document.getElementById("highbay-agents");
+    if (!dockEl || dockEl.dataset.state !== "open") return false;
+    const dock = dockEl.getBoundingClientRect();
+    return getComputedStyle(dockEl).transform === "none" &&
+      dock.height > 0 && dock.top >= -1 && dock.bottom <= innerHeight + 1;
+  })()`)).timed_out) {
+    throw new Error("Agents dock did not settle open inside the viewport over the ended session");
   }
   const noticeLayout = () => evaluate(views, `(() => {
     const notices = document.getElementById("highbay-workspace-notices");
@@ -1216,7 +1222,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     throw new Error("Resize overrode manual reading scroll in notices: " + JSON.stringify(afterManualResize));
   }
   await evaluate(views, `document.getElementById("highbay-dock-close")?.click(), true`);
-  await until(views, `document.getElementById("highbay-agents")?.dataset.state !== "open"`);
+  await until(views, `document.getElementById("highbay-agents")?.hidden === true`);
   await setDesktop();
   await evaluate(views, `location.hash = ${JSON.stringify("link=" + openLink)}, true`);
   if ((await until(views, "document.getElementById('highbay-open-pending-link') !== null")).timed_out) throw new Error("The new tab action did not appear");
