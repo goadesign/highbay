@@ -45,6 +45,14 @@
       var(--dock-resize-minimum)
     );
   }
+
+  /* Below 1360 px, body keeps its classic scrollbar gutter so the top bar and
+     centered stage stay put when a bottom panel opens. Size a closing bottom
+     panel to the measured workspace width so its right edge stays put on exit. */
+  .ui-dock[data-state="closing"]:not([data-expanded="true"]) {
+    inset-inline: 0 auto;
+    inline-size: var(--dock-workspace-width, 100%);
+  }
 }
 
 /* A terminal needs room for its live output. It uses the person's chosen
@@ -61,7 +69,20 @@
 
 /* An expanded terminal covers the stage and the header above it: it fills
    the window below the top bar however much the stage keeps, so its live
-   bottom rows stay in view, and it closes down from where it is. */
+   bottom rows stay in view, and it closes down from where it is. Release
+   body's classic scrollbar gutter while it owns the viewport width, and
+   keep the top bar's controls at the same right inset so nothing shifts. */
+body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-state="open"][data-expanded="true"]:not([hidden])) {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
+#highbay-workspace-view:has(> .ui-dock[data-state="open"][data-expanded="true"]:not([hidden])) > .workspace-bar {
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
 .ui-dock[data-expanded="true"] {
   position: absolute;
   inset: var(--topbar-h) 0 0;
@@ -115,6 +136,21 @@
    the same elements, so every tab, draft, terminal and reading place stays.
    An expanded terminal covers the stage in both places. */
 @media (min-width: 1360px) {
+  /* Release body's classic scrollbar gutter while the right-side panel owns
+     the viewport's right edge, so the stage, rail panes, and panel share one
+     geometry with no dead gap, and keep the top bar's controls at the same
+     right inset across open and close. */
+  body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-state="open"]:not([hidden])) {
+    overflow: hidden;
+    scrollbar-gutter: auto;
+  }
+
+  #highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden])) > .workspace-bar {
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+
   #highbay-workspace-view {
     --dock-width-maximum: calc(var(--dock-workspace-width) - 920px);
     --dock-width: clamp(var(--dock-width-minimum), var(--dock-preferred-width, var(--dock-side-width)), var(--dock-width-maximum));

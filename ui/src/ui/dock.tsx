@@ -56,17 +56,19 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size?: Dock
   const style = window.getComputedStyle(dock);
   const place = style.getPropertyValue("--dock-place").trim();
   const normalOpen = !dock.hidden && dock.dataset.state === "open" && dock.dataset.expanded !== "true";
+  // Freeze the open workspace width while closing so returning body's classic
+  // scrollbar gutter never narrows a max-width right panel and a closing
+  // bottom panel keeps its open right edge.
+  if (normalOpen && host.clientWidth > 0) {
+    host.style.setProperty(workspaceWidthProperty, `${host.clientWidth}px`);
+  }
   if (place === "right") {
     if (dock.style.getPropertyValue(openingHeight) === "") awaitingFit.add(dock);
     host.style.setProperty("--workspace-dock-h", "0px");
-    // Freeze the open workspace width and viewport top while closing so
-    // returning body's classic scrollbar gutter never narrows a max-width
-    // panel and a global notice above the workspace stays uncovered on exit.
-    if (normalOpen) {
-      host.style.setProperty(workspaceWidthProperty, `${host.clientWidth}px`);
-      if (dock.offsetHeight > 0) {
-        dock.style.setProperty(closeTopProperty, `${Math.round(dock.getBoundingClientRect().top)}px`);
-      }
+    // Freeze the open viewport top while closing so a global notice above
+    // the workspace stays uncovered on exit.
+    if (normalOpen && dock.offsetHeight > 0) {
+      dock.style.setProperty(closeTopProperty, `${Math.round(dock.getBoundingClientRect().top)}px`);
     }
     const minimum = Number.parseFloat(style.minInlineSize);
     const maximum = Number.parseFloat(style.maxInlineSize);

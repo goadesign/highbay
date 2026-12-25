@@ -816,10 +816,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .highbay-skip-link:focus {
     transform: translateY(0);
   }
-  body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-state=open]:not([hidden])) {
-    overflow: hidden;
-    scrollbar-gutter: auto;
-  }
   #highbay-workspace-root {
     display: flex;
     flex-direction: column;
@@ -2101,11 +2097,24 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     .ui-dock[data-state=open]:is([data-tab=channel], [data-tab=activity]:has(.activity-panel-selected)):not([data-terminal], [data-expanded=true], [data-dragging]) {
       block-size: max(var(--dock-opening-height, 0px), var(--dock-preferred-height, var(--dock-normal-height)), var(--dock-resize-minimum));
     }
+    .ui-dock[data-state=closing]:not([data-expanded=true]) {
+      inset-inline: 0 auto;
+      inline-size: var(--dock-workspace-width, 100%);
+    }
   }
   .ui-dock[data-terminal] {
     --dock-resize-minimum: var(--dock-terminal-minimum);
     block-size: var(--dock-preferred-height, var(--dock-normal-height));
     min-block-size: min(var(--dock-resize-minimum), var(--dock-maximum));
+  }
+  body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-state=open][data-expanded=true]:not([hidden])) {
+    overflow: hidden;
+    scrollbar-gutter: auto;
+  }
+  #highbay-workspace-view:has(> .ui-dock[data-state=open][data-expanded=true]:not([hidden])) > .workspace-bar {
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
   }
   .ui-dock[data-expanded=true] {
     position: absolute;
@@ -2145,6 +2154,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
   }
   @media (min-width: 1360px) {
+    body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-state=open]:not([hidden])) {
+      overflow: hidden;
+      scrollbar-gutter: auto;
+    }
+    #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden])) > .workspace-bar {
+      overflow-x: hidden;
+      overflow-y: auto;
+      scrollbar-gutter: stable;
+    }
     #highbay-workspace-view {
       --dock-width-maximum: calc(var(--dock-workspace-width) - 920px);
       --dock-width: clamp(var(--dock-width-minimum), var(--dock-preferred-width, var(--dock-side-width)), var(--dock-width-maximum));
@@ -46600,8 +46618,8 @@ function measureWorkspaceDock(dock, reportSize) {
 let host = dock?.parentElement;
 if (dock === null || host === null || host === void 0) return;
 let style = window.getComputedStyle(dock), place = style.getPropertyValue("--dock-place").trim(), normalOpen = !dock.hidden && dock.dataset.state === "open" && dock.dataset.expanded !== "true";
-if (place === "right") {
-dock.style.getPropertyValue(openingHeight) === "" && awaitingFit.add(dock), host.style.setProperty("--workspace-dock-h", "0px"), normalOpen && (host.style.setProperty(workspaceWidthProperty, "".concat(host.clientWidth, "px")), dock.offsetHeight > 0 && dock.style.setProperty(closeTopProperty, "".concat(Math.round(dock.getBoundingClientRect().top), "px")));
+if (normalOpen && host.clientWidth > 0 && host.style.setProperty(workspaceWidthProperty, "".concat(host.clientWidth, "px")), place === "right") {
+dock.style.getPropertyValue(openingHeight) === "" && awaitingFit.add(dock), host.style.setProperty("--workspace-dock-h", "0px"), normalOpen && dock.offsetHeight > 0 && dock.style.setProperty(closeTopProperty, "".concat(Math.round(dock.getBoundingClientRect().top), "px"));
 let minimum2 = Number.parseFloat(style.minInlineSize), maximum2 = Number.parseFloat(style.maxInlineSize);
 reportSize(normalOpen && Number.isFinite(minimum2) && Number.isFinite(maximum2) ? { axis: "width", pixels: dock.offsetWidth, minimum: minimum2, maximum: maximum2 } : void 0);
 return;
