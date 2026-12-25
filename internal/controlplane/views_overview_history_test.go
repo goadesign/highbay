@@ -102,11 +102,11 @@ for (const page of [walkPage, flowPage]) {
 
 const latestFromSavedPage = (page, view = null) => {
   const links = page.$$('a').filter(link => link.textContent.includes("Go to latest"));
-  expect(links.length === 1 && links[0].closest(".workspace-bar"),
-    "the earlier design did not keep one latest link in the workspace bar");
+  expect(links.length === 1 && links[0].matches('.workspace-bar a[data-variant="accent"]'),
+    "the earlier design did not keep one prominent latest link in the workspace bar");
   const [link] = links;
-  const name = link.getAttribute("aria-label") ?? link.textContent;
-  expect(page.text(".workspace-earlier-name") !== "" && name.includes("Earlier version Go to latest"),
+  expect(link.querySelector(".workspace-earlier-name")?.textContent.trim() &&
+    link.querySelector(".workspace-earlier-action")?.textContent === "Earlier version Go to latest",
     "the workspace bar did not identify the change and its earlier version");
   const latest = new URL(link.href).searchParams;
   expect(latest.get("version") === null && latest.get("view") === view,
