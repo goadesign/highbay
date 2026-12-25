@@ -3,6 +3,7 @@
 package controlplane
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -14,6 +15,16 @@ import (
 )
 
 type (
+	// canonicalStudioChoice records the finalized option and promise the owner agreed to.
+	canonicalStudioChoice struct {
+		// DecisionKey identifies the choice within the evaluated Story.
+		DecisionKey string `json:"decision_key"`
+		// Answer is the selected option shown when the agreement is reopened.
+		Answer string `json:"answer"`
+		// Commitment is the exact promise the owner authorized.
+		Commitment string `json:"commitment"`
+	}
+
 	// canonicalAnswerPair is a deterministic key/value entry for JSON hashing.
 	canonicalAnswerPair struct {
 		// ID is the ambiguity question ID.
@@ -67,6 +78,8 @@ type (
 		PreservedBehaviors []string `json:"preserved_behaviors"`
 		// ConfirmedBy is the authenticated principal ID that confirmed the card.
 		ConfirmedBy string `json:"confirmed_by"`
+		// StudioChoices holds the choices finalized at Agreement, in Decision key order.
+		StudioChoices []canonicalStudioChoice `json:"studio_choices,omitempty"`
 	}
 )
 
@@ -86,17 +99,17 @@ func computeCanonicalRevisionWithDeps(
 	designDeps map[string]string,
 ) (string, error) {
 	return computeCanonicalRevisionWithStories(card, owner, designCommit, designDeps,
-		canonicalStorySummariesFromItems(card.Stories))
+		canonicalStorySummariesFromItems(card.Stories), nil)
 }
 
-// computeCanonicalRevisionWithStories hashes the saved revision's Story data.
-// Previous builds included Story questions in the hash. Those questions stay
-// in saved records for validation, while the current API omits them.
+// computeCanonicalRevisionWithStories binds the saved card and Story to their
+// revision. A confirmed card also binds its finalized Studio choices.
 func computeCanonicalRevisionWithStories(
 	card *genhighbay.ChangeCard,
 	owner, designCommit string,
 	designDeps map[string]string,
 	stories []designeval.StorySummary,
+	decisionAnswers []*genhighbay.DecisionAnswerState,
 ) (string, error) {
 	stories = cloneStorySummaries(stories)
 	// Examples belong to the Studio evaluation, outside the Story summary
@@ -154,10 +167,65 @@ func computeCanonicalRevisionWithStories(
 		PreservedBehaviors: card.PreservedBehaviors,
 		ConfirmedBy:        confirmedBy,
 	}
+	if card.Status == StatusConfirmed {
+		payload.StudioChoices = finalizedStudioChoices(decisionAnswers)
+	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return "", fmt.Errorf("marshal canonical change card revision: %w", err)
 	}
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:]), nil
+}
+
+// confirmedRevisionIdentity selects the source and computes the Agreement ID.
+// Drop recovery can keep the pinned source when the card and design requirements
+// match. Each choice still contributes to the Agreement ID at that source.
+func (record storedChangeCard) confirmedRevisionIdentity(
+	card *genhighbay.ChangeCard, base *storedRevision,
+	choices []*genhighbay.DecisionAnswerState, recoversDroppedAgreement bool,
+) (string, error) {
+	if recoversDroppedAgreement && base.designCommit != record.designCommit {
+		// Compare the card terms independently of the Studio choices. The
+		// recovery gate has already checked the authored files and dependencies.
+		current, err := computeCanonicalRevisionWithStories(
+			record.card, record.owner, record.designCommit, record.designDeps, record.stories, nil,
+		)
+		if err != nil {
+			return "", err
+		}
+		recovered, err := computeCanonicalRevisionWithStories(
+			card, record.owner, record.designCommit, base.designDeps, base.stories, nil,
+		)
+		if err != nil {
+			return "", err
+		}
+		if recovered == current {
+			base.designCommit = record.designCommit
+		}
+	}
+	return computeCanonicalRevisionWithStories(
+		card, record.owner, base.designCommit, base.designDeps, base.stories, choices,
+	)
+}
+
+// finalizedStudioChoices selects finalized promises from the recorded choices.
+// The ID ignores order and the addresses used to review or verify each choice.
+func finalizedStudioChoices(answers []*genhighbay.DecisionAnswerState) []canonicalStudioChoice {
+	var choices []canonicalStudioChoice
+	for _, answer := range answers {
+		if answer == nil || answer.Status != decisionStatusConfirmed ||
+			answer.VerifiedAtRevision == nil || answer.Commitment == nil {
+			continue
+		}
+		choices = append(choices, canonicalStudioChoice{
+			DecisionKey: answer.DecisionKey,
+			Answer:      answer.Answer,
+			Commitment:  *answer.Commitment,
+		})
+	}
+	slices.SortFunc(choices, func(a, b canonicalStudioChoice) int {
+		return cmp.Compare(a.DecisionKey, b.DecisionKey)
+	})
+	return choices
 }

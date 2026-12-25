@@ -20442,6 +20442,7 @@ func EncodeAnswerDecisionsRequest(encoder func(*http.Request) goahttp.Encoder) f
 // DecodeAnswerDecisionsResponse may return the following errors:
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "answer_changed" (type *highbay.AnswerChangeConflict): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
@@ -20496,19 +20497,43 @@ func DecodeAnswerDecisionsResponse(decoder func(*http.Response) goahttp.Decoder,
 			}
 			return nil, NewAnswerDecisionsNotFound(&body)
 		case http.StatusConflict:
-			var (
-				body AnswerDecisionsConflictResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "answer_decisions", err)
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "conflict":
+				var (
+					body AnswerDecisionsConflictResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "answer_decisions", err)
+				}
+				err = ValidateAnswerDecisionsConflictResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "answer_decisions", err)
+				}
+				return nil, NewAnswerDecisionsConflict(&body)
+			case "answer_changed":
+				var (
+					body AnswerDecisionsAnswerChangedResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "answer_decisions", err)
+				}
+				err = ValidateAnswerDecisionsAnswerChangedResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "answer_decisions", err)
+				}
+				return nil, NewAnswerDecisionsAnswerChanged(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "answer_decisions", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("highbay", "answer_decisions", resp.StatusCode, string(body))
 			}
-			err = ValidateAnswerDecisionsConflictResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "answer_decisions", err)
-			}
-			return nil, NewAnswerDecisionsConflict(&body)
 		case http.StatusUnprocessableEntity:
 			var (
 				body AnswerDecisionsUnprocessableResponseBody
@@ -20604,6 +20629,7 @@ func EncodeChangeDesignAnswerRequest(encoder func(*http.Request) goahttp.Encoder
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "answer_update_started" (type *goa.ServiceError): http.StatusConflict
+//   - "answer_changed" (type *highbay.AnswerChangeConflict): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
@@ -20688,6 +20714,20 @@ func DecodeChangeDesignAnswerResponse(decoder func(*http.Response) goahttp.Decod
 					return nil, goahttp.ErrValidationError("highbay", "change_design_answer", err)
 				}
 				return nil, NewChangeDesignAnswerAnswerUpdateStarted(&body)
+			case "answer_changed":
+				var (
+					body ChangeDesignAnswerAnswerChangedResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "change_design_answer", err)
+				}
+				err = ValidateChangeDesignAnswerAnswerChangedResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "change_design_answer", err)
+				}
+				return nil, NewChangeDesignAnswerAnswerChanged(&body)
 			default:
 				body, err := io.ReadAll(resp.Body)
 				if err != nil {
@@ -20917,6 +20957,7 @@ func (c *Client) BuildGetSkepticAssignmentRequest(ctx context.Context, v any) (*
 // by the highbay get_skeptic_assignment endpoint. restoreBody controls whether
 // the response body should be restored after having been read.
 // DecodeGetSkepticAssignmentResponse may return the following errors:
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
 func DecodeGetSkepticAssignmentResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
@@ -20955,6 +20996,20 @@ func DecodeGetSkepticAssignmentResponse(decoder func(*http.Response) goahttp.Dec
 			}
 			res := NewGetSkepticAssignmentSkepticAssignmentOutcomeOK(&body)
 			return res, nil
+		case http.StatusServiceUnavailable:
+			var (
+				body GetSkepticAssignmentUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_skeptic_assignment", err)
+			}
+			err = ValidateGetSkepticAssignmentUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_skeptic_assignment", err)
+			}
+			return nil, NewGetSkepticAssignmentUnavailable(&body)
 		case http.StatusForbidden:
 			var (
 				body GetSkepticAssignmentForbiddenResponseBody
@@ -21034,6 +21089,7 @@ func EncodeSubmitDesignReviewRequest(encoder func(*http.Request) goahttp.Encoder
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
 func DecodeSubmitDesignReviewResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
@@ -21114,6 +21170,20 @@ func DecodeSubmitDesignReviewResponse(decoder func(*http.Response) goahttp.Decod
 				return nil, goahttp.ErrValidationError("highbay", "submit_design_review", err)
 			}
 			return nil, NewSubmitDesignReviewUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body SubmitDesignReviewUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "submit_design_review", err)
+			}
+			err = ValidateSubmitDesignReviewUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "submit_design_review", err)
+			}
+			return nil, NewSubmitDesignReviewUnavailable(&body)
 		case http.StatusForbidden:
 			var (
 				body SubmitDesignReviewForbiddenResponseBody
@@ -33549,6 +33619,154 @@ func unmarshalDecisionAnswerReceiptResponseBodyToHighbayDecisionAnswerReceipt(v 
 func unmarshalDecisionAnswerDestinationQueuedResponseBodyToHighbayDecisionAnswerDestinationQueued(v *DecisionAnswerDestinationQueuedResponseBody) *highbay.DecisionAnswerDestinationBranchQueued {
 	res := &highbay.DecisionAnswerDestinationBranchQueued{
 		UpdateID: *v.UpdateID,
+	}
+
+	return res
+}
+
+// unmarshalAcceptedDecisionAnswerResponseBodyToHighbayAcceptedDecisionAnswer
+// builds a value of type *highbay.AcceptedDecisionAnswer from a value of type
+// *AcceptedDecisionAnswerResponseBody.
+func unmarshalAcceptedDecisionAnswerResponseBodyToHighbayAcceptedDecisionAnswer(v *AcceptedDecisionAnswerResponseBody) *highbay.AcceptedDecisionAnswer {
+	res := &highbay.AcceptedDecisionAnswer{
+		SeenRevision: *v.SeenRevision,
+	}
+	switch string(v.Choice.Kind()) {
+	case "selected_option":
+		actual, _ := v.Choice.AsSelectedOption()
+		obj := highbay.AcceptedDecisionChoiceBranchSelectedOption(actual)
+
+		u := res.Choice
+		u.SetSelectedOption((highbay.AcceptedDecisionChoiceBranchSelectedOption)(obj))
+		res.Choice = u
+	case "custom_answer":
+		actual, _ := v.Choice.AsCustomAnswer()
+		obj := highbay.AcceptedDecisionChoiceBranchCustomAnswer(actual)
+
+		u := res.Choice
+		u.SetCustomAnswer((highbay.AcceptedDecisionChoiceBranchCustomAnswer)(obj))
+		res.Choice = u
+	case "commitment_action":
+		actual, _ := v.Choice.AsCommitmentAction()
+		obj := highbay.AcceptedDecisionChoiceBranchCommitmentAction(actual)
+
+		u := res.Choice
+		u.SetCommitmentAction((highbay.AcceptedDecisionChoiceBranchCommitmentAction)(obj))
+		res.Choice = u
+	case "question_action":
+		actual, _ := v.Choice.AsQuestionAction()
+		obj := highbay.AcceptedDecisionChoiceBranchQuestionAction(actual)
+
+		u := res.Choice
+		u.SetQuestionAction((highbay.AcceptedDecisionChoiceBranchQuestionAction)(obj))
+		res.Choice = u
+	case "question_answer":
+		actual, _ := v.Choice.AsQuestionAnswer()
+		obj := highbay.AcceptedDecisionChoiceBranchQuestionAnswer(actual)
+
+		u := res.Choice
+		u.SetQuestionAnswer((highbay.AcceptedDecisionChoiceBranchQuestionAnswer)(obj))
+		res.Choice = u
+	}
+
+	return res
+}
+
+// marshalHighbayAcceptedDecisionAnswerToAcceptedDecisionAnswerRequestBody
+// builds a value of type *AcceptedDecisionAnswerRequestBody from a value of
+// type *highbay.AcceptedDecisionAnswer.
+func marshalHighbayAcceptedDecisionAnswerToAcceptedDecisionAnswerRequestBody(v *highbay.AcceptedDecisionAnswer) *AcceptedDecisionAnswerRequestBody {
+	res := &AcceptedDecisionAnswerRequestBody{
+		SeenRevision: v.SeenRevision,
+	}
+	if v.Choice.Kind() != "" {
+		switch string(v.Choice.Kind()) {
+		case "selected_option":
+			actual, _ := v.Choice.AsSelectedOption()
+			obj := string(actual)
+
+			u := res.Choice
+			u.SetSelectedOption((string)(obj))
+			res.Choice = u
+		case "custom_answer":
+			actual, _ := v.Choice.AsCustomAnswer()
+			obj := string(actual)
+
+			u := res.Choice
+			u.SetCustomAnswer((string)(obj))
+			res.Choice = u
+		case "commitment_action":
+			actual, _ := v.Choice.AsCommitmentAction()
+			obj := string(actual)
+
+			u := res.Choice
+			u.SetCommitmentAction((string)(obj))
+			res.Choice = u
+		case "question_action":
+			actual, _ := v.Choice.AsQuestionAction()
+			obj := string(actual)
+
+			u := res.Choice
+			u.SetQuestionAction((string)(obj))
+			res.Choice = u
+		case "question_answer":
+			actual, _ := v.Choice.AsQuestionAnswer()
+			obj := string(actual)
+
+			u := res.Choice
+			u.SetQuestionAnswer((string)(obj))
+			res.Choice = u
+		}
+	}
+
+	return res
+}
+
+// marshalAcceptedDecisionAnswerRequestBodyToHighbayAcceptedDecisionAnswer
+// builds a value of type *highbay.AcceptedDecisionAnswer from a value of type
+// *AcceptedDecisionAnswerRequestBody.
+func marshalAcceptedDecisionAnswerRequestBodyToHighbayAcceptedDecisionAnswer(v *AcceptedDecisionAnswerRequestBody) *highbay.AcceptedDecisionAnswer {
+	res := &highbay.AcceptedDecisionAnswer{
+		SeenRevision: v.SeenRevision,
+	}
+	if v.Choice.Kind() != "" {
+		switch string(v.Choice.Kind()) {
+		case "selected_option":
+			actual, _ := v.Choice.AsSelectedOption()
+			obj := highbay.AcceptedDecisionChoiceBranchSelectedOption(actual)
+
+			u := res.Choice
+			u.SetSelectedOption((highbay.AcceptedDecisionChoiceBranchSelectedOption)(obj))
+			res.Choice = u
+		case "custom_answer":
+			actual, _ := v.Choice.AsCustomAnswer()
+			obj := highbay.AcceptedDecisionChoiceBranchCustomAnswer(actual)
+
+			u := res.Choice
+			u.SetCustomAnswer((highbay.AcceptedDecisionChoiceBranchCustomAnswer)(obj))
+			res.Choice = u
+		case "commitment_action":
+			actual, _ := v.Choice.AsCommitmentAction()
+			obj := highbay.AcceptedDecisionChoiceBranchCommitmentAction(actual)
+
+			u := res.Choice
+			u.SetCommitmentAction((highbay.AcceptedDecisionChoiceBranchCommitmentAction)(obj))
+			res.Choice = u
+		case "question_action":
+			actual, _ := v.Choice.AsQuestionAction()
+			obj := highbay.AcceptedDecisionChoiceBranchQuestionAction(actual)
+
+			u := res.Choice
+			u.SetQuestionAction((highbay.AcceptedDecisionChoiceBranchQuestionAction)(obj))
+			res.Choice = u
+		case "question_answer":
+			actual, _ := v.Choice.AsQuestionAnswer()
+			obj := highbay.AcceptedDecisionChoiceBranchQuestionAnswer(actual)
+
+			u := res.Choice
+			u.SetQuestionAnswer((highbay.AcceptedDecisionChoiceBranchQuestionAnswer)(obj))
+			res.Choice = u
+		}
 	}
 
 	return res

@@ -77,7 +77,7 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 	}
 	card, stories, err := decodeRevision(
 		label, f.Owner, f.Card, f.DesignCommit, f.DesignDeps, f.Stories,
-		f.SkepticStatus, f.SkepticFindings,
+		f.SkepticStatus, f.SkepticFindings, f.DecisionAnswers,
 	)
 	if err != nil {
 		return storedChangeCard{}, err
@@ -162,7 +162,7 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 	}
 	proposal, proposalStories, err := decodeRevision(
 		label, f.Owner, f.Proposed.Card, f.Proposed.DesignCommit, f.Proposed.DesignDeps,
-		f.Proposed.Stories, f.Proposed.SkepticStatus, f.Proposed.SkepticFindings,
+		f.Proposed.Stories, f.Proposed.SkepticStatus, f.Proposed.SkepticFindings, f.Proposed.DecisionAnswers,
 	)
 	if err != nil {
 		return storedChangeCard{}, fmt.Errorf("proposed revision: %w", err)

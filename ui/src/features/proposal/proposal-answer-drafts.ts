@@ -4,7 +4,7 @@ import type { Operations } from "../../types";
 import {
   proposalDecisionStorageKey, readProposalAnswer, readProposalDrafts, readProposalRevisionDrafts,
   type ProposalAnswerDraft, type StoredProposalAnswer,
-} from "../../workspace-route";
+} from "../../domain/proposal-answer-storage";
 import type { ProposalQuestionItem } from "./decision-stepper";
 
 // proposalAnswerDrafts keeps exact drafts in their editors and lets an unchanged
@@ -36,6 +36,18 @@ export function proposalAnswerDrafts(
     }
   }
   return { carried, unplaced };
+}
+
+// finishInlineAnswer applies a submission result only to the editor that sent it.
+export function finishInlineAnswer(
+  drafts: Record<string, StoredProposalAnswer>, key: string,
+  submitted: StoredProposalAnswer, next?: StoredProposalAnswer,
+): Record<string, StoredProposalAnswer> {
+  if (drafts[key] !== submitted) return drafts;
+  if (next !== undefined) return { ...drafts, [key]: next };
+  const remaining = { ...drafts };
+  delete remaining[key];
+  return remaining;
 }
 
 // stillAnswers excludes a changed question.

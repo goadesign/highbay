@@ -621,23 +621,16 @@ func (c *ControlPlane) confirm(
 			confirmed.SkepticFindings = []*genhighbay.SkepticFinding{}
 		}
 	}
-	rev, err := computeCanonicalRevisionWithStories(
-		confirmed, record.owner, base.designCommit, base.designDeps, base.stories,
+	confirmedChoices, finalizedChoices := agreementDecisionAnswers(base, decisions)
+	rev, err := record.confirmedRevisionIdentity(
+		confirmed, &base, confirmedChoices, baseline.recoversDroppedAgreement,
 	)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
-	if baseline.recoversDroppedAgreement && base.designCommit != record.designCommit {
-		// The fresh evaluation supplies recovery provenance. An otherwise
-		// identical agreement keeps the snapshot already pinned by its ID.
-		prior, err := computeCanonicalRevisionWithStories(
-			confirmed, record.owner, record.designCommit, base.designDeps, base.stories,
-		)
-		if err != nil {
-			return storedChangeCard{}, false, err
-		}
-		if prior == record.agreedRevision() {
-			rev, base.designCommit = prior, record.designCommit
+	for _, choice := range confirmedChoices {
+		if _, finalized := finalizedChoices[choice.DecisionKey]; finalized {
+			choice.VerifiedAtRevision = &rev
 		}
 	}
 	// The review names the proposal the person saw. The build names the
@@ -708,32 +701,6 @@ func (c *ControlPlane) confirm(
 	if base.systemEval != nil || len(record.revisionOrder) > 0 {
 		revOrder = recordRevisionOrder(record.revisionOrder, rev)
 	}
-	// Agreement is the first authorization of the Story commitment. The
-	// Architect's carry only identifies what is shown beside the earlier answer.
-	confirmedChoices := cloneDecisionAnswers(base.decisionAnswers)
-	for _, carry := range base.card.QuestionCarries {
-		if option := decisions.carried[carry.DecisionKey]; option != nil {
-			confirmedChoices = upsertDecisionAnswer(confirmedChoices, &genhighbay.DecisionAnswerState{
-				DecisionKey: carry.DecisionKey, Answer: option.Label, Commitment: option.Commitment,
-				SeenRevision: base.card.RequestRevision, VerifiedAtRevision: &rev, Status: decisionStatusConfirmed,
-			})
-		}
-	}
-	// An exploratory draft answer the Architect finalized under the same
-	// label records that finalized commitment here, at Agreement.
-	if base.systemEval != nil {
-		for _, decision := range base.systemEval.Decisions {
-			if decision == nil || decisions.carried[decision.Key] != nil {
-				continue
-			}
-			if option := decisions.appliedInDraft(decision); option != nil {
-				confirmedChoices = upsertDecisionAnswer(confirmedChoices, &genhighbay.DecisionAnswerState{
-					DecisionKey: decision.Key, Answer: option.Label, Commitment: option.Commitment,
-					SeenRevision: base.card.RequestRevision, VerifiedAtRevision: &rev, Status: decisionStatusConfirmed,
-				})
-			}
-		}
-	}
 	// Adopting empties the proposal slot; promotion follows verification.
 	saved := storedChangeCard{
 		card:                 confirmed,
@@ -786,4 +753,43 @@ func (c *ControlPlane) confirm(
 		return storedChangeCard{}, false, err
 	}
 	return saved, true, nil
+}
+
+// agreementDecisionAnswers prepares the exact choices the owner is agreeing
+// to. Carried answers and finalized exploratory choices gain authorization
+// here. The caller sets those choices' final evidence revision once it knows
+// the agreement's identity.
+func agreementDecisionAnswers(
+	base storedRevision, decisions revisionDecisionAssessment,
+) ([]*genhighbay.DecisionAnswerState, map[string]struct{}) {
+	confirmed := cloneDecisionAnswers(base.decisionAnswers)
+	finalized := make(map[string]struct{})
+	reviewed := base.card.RequestRevision
+	authorize := func(key string, option *genhighbay.StudioDecisionOption) {
+		confirmed = upsertDecisionAnswer(confirmed, &genhighbay.DecisionAnswerState{
+			DecisionKey:        key,
+			Answer:             option.Label,
+			Commitment:         option.Commitment,
+			SeenRevision:       reviewed,
+			VerifiedAtRevision: &reviewed,
+			Status:             decisionStatusConfirmed,
+		})
+		finalized[key] = struct{}{}
+	}
+	for _, carry := range base.card.QuestionCarries {
+		if option := decisions.carried[carry.DecisionKey]; option != nil {
+			authorize(carry.DecisionKey, option)
+		}
+	}
+	if base.systemEval != nil {
+		for _, decision := range base.systemEval.Decisions {
+			if decision == nil || decisions.carried[decision.Key] != nil {
+				continue
+			}
+			if option := decisions.appliedInDraft(decision); option != nil {
+				authorize(decision.Key, option)
+			}
+		}
+	}
+	return confirmed, finalized
 }

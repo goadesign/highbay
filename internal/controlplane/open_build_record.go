@@ -39,12 +39,14 @@ type (
 	// finishedBuild keeps the build's exact targets and closure after a new
 	// build opens or all its agreements leave. Git owns its retained branches.
 	finishedBuild struct {
-		Number     int           `json:"number"`
-		ChangeID   string        `json:"change_id"`
-		StartedAt  time.Time     `json:"started_at"`
-		Targets    []buildTarget `json:"targets"`
-		Merge      *buildMerge   `json:"merge,omitempty"`
-		ChecksOnly bool          `json:"checks_only"`
+		Number    int           `json:"number"`
+		ChangeID  string        `json:"change_id"`
+		StartedAt time.Time     `json:"started_at"`
+		Targets   []buildTarget `json:"targets"`
+		Merge     *buildMerge   `json:"merge,omitempty"`
+		// ChecksOnly records the worker mode in older saved builds. It
+		// identifies the landed mode only if the build had a single target.
+		ChecksOnly bool `json:"checks_only,omitempty"`
 		// Builders records the exact recipients of a closed Builder assignment.
 		Builders *closedBuilderWork `json:"builders,omitempty"`
 		// TestWriterState and the fields after it snapshot the test writer
@@ -82,6 +84,9 @@ type (
 		ReviewID      genhighbay.MergeReviewID `json:"review_id,omitempty"`
 		Landing       *genhighbay.BranchCommit `json:"landing,omitempty"`
 		DesignDocPath string                   `json:"design_doc_path,omitempty"`
+		// ChecksOnly records whether the exact passed target was proved
+		// to have no service changes. Earlier receipts lack this field.
+		ChecksOnly *bool `json:"checks_only,omitempty"`
 	}
 
 	// mergeAttempt records a prepared result the owner authorized before Git
@@ -652,7 +657,7 @@ func (state *projectBuilds) finishCurrentBuild(merge *buildMerge) {
 	if len(current.Targets) > 0 {
 		build := finishedBuild{
 			Number: current.Number, ChangeID: current.ChangeID, StartedAt: current.StartedAt,
-			Merge: merge, ChecksOnly: current.TestWriterOnly,
+			Merge:           merge,
 			TestWriterState: current.TestWriter.verdictState(), TestWriterRevision: current.RequestRevision,
 			TestWriterReport: current.ReportNumber,
 			TestWriterRead:   current.TestWriter.Read, TestWriterOutcomeRead: current.TestWriter.OutcomeRead,
@@ -692,20 +697,6 @@ func (build finishedBuild) mergedTarget() *buildTarget {
 		}
 	}
 	return nil
-}
-
-// observedBuildMerge carries the exact run proven by an external Git merge of
-// the started build, or nil when there is no started build or it did not land.
-// Only a merge Highbay writes records its exact branch and commit.
-func observedBuildMerge(started *genhighbay.StartedBuild) *buildMerge {
-	if started == nil {
-		return nil
-	}
-	merged, ok := started.Taking.AsMerged()
-	if !ok {
-		return nil
-	}
-	return &buildMerge{TargetID: string(merged.TargetID), RunID: merged.RunID}
 }
 
 // saveProjectBuilds saves project-owned facts even if their original caller

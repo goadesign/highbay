@@ -103,6 +103,15 @@ func (build buildFile) newestAcceptedTarget() *buildTarget {
 	return nil
 }
 
+// savedOpenBuild selects the current build unless the owner dropped that
+// exact start. A caller can still observe a landing in the project checkout.
+func (state projectBuilds) savedOpenBuild(provenance madeFromRecord) *buildFile {
+	if state.Current == nil || buildDropped(provenance, *state.Current) {
+		return nil
+	}
+	return state.Current
+}
+
 // queueTarget appends the owner's new target without restarting a failed
 // predecessor. Finish Setup explicitly continues the stopped queue.
 func (build *buildFile) queueTarget(target buildTargetTransition) bool {

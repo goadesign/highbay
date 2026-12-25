@@ -672,6 +672,9 @@ type AnswerDecisionsRequestBody struct {
 type ChangeDesignAnswerRequestBody struct {
 	// Exact proposal revision the person saw when changing the answer.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// Exact accepted choice the person saw on the addressed Decision's receipt
+	// before editing.
+	PreviousAnswer *AcceptedDecisionAnswerRequestBody `form:"previous_answer" json:"previous_answer" xml:"previous_answer"`
 	// The decision already in the update and its replacement choice.
 	Answer *DecisionSubmissionRequestBody `form:"answer" json:"answer" xml:"answer"`
 }
@@ -15046,6 +15049,22 @@ type AnswerDecisionsConflictResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// AnswerDecisionsAnswerChangedResponseBody is the type of the "highbay"
+// service "answer_decisions" endpoint HTTP response body for the
+// "answer_changed" error.
+type AnswerDecisionsAnswerChangedResponseBody struct {
+	// Error name.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Why the replacement was refused and what to review before trying again.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Design update whose receipt shows the currently accepted answer.
+	UpdateID *string `form:"update_id,omitempty" json:"update_id,omitempty" xml:"update_id,omitempty"`
+	// Exact Decision to review in the receipt.
+	DecisionKey *string `form:"decision_key,omitempty" json:"decision_key,omitempty" xml:"decision_key,omitempty"`
+	// Accepted choice now saved for the addressed Decision.
+	CurrentAnswer *AcceptedDecisionAnswerResponseBody `form:"current_answer,omitempty" json:"current_answer,omitempty" xml:"current_answer,omitempty"`
+}
+
 // AnswerDecisionsUnprocessableResponseBody is the type of the "highbay"
 // service "answer_decisions" endpoint HTTP response body for the
 // "unprocessable" error.
@@ -15136,6 +15155,22 @@ type ChangeDesignAnswerAnswerUpdateStartedResponseBody struct {
 	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
 	// Is the error a server-side fault?
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ChangeDesignAnswerAnswerChangedResponseBody is the type of the "highbay"
+// service "change_design_answer" endpoint HTTP response body for the
+// "answer_changed" error.
+type ChangeDesignAnswerAnswerChangedResponseBody struct {
+	// Error name.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Why the replacement was refused and what to review before trying again.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Design update whose receipt shows the currently accepted answer.
+	UpdateID *string `form:"update_id,omitempty" json:"update_id,omitempty" xml:"update_id,omitempty"`
+	// Exact Decision to review in the receipt.
+	DecisionKey *string `form:"decision_key,omitempty" json:"decision_key,omitempty" xml:"decision_key,omitempty"`
+	// Accepted choice now saved for the addressed Decision.
+	CurrentAnswer *AcceptedDecisionAnswerResponseBody `form:"current_answer,omitempty" json:"current_answer,omitempty" xml:"current_answer,omitempty"`
 }
 
 // ChangeDesignAnswerUnprocessableResponseBody is the type of the "highbay"
@@ -15270,6 +15305,25 @@ type ExportAgreedDesignViewForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// GetSkepticAssignmentUnavailableResponseBody is the type of the "highbay"
+// service "get_skeptic_assignment" endpoint HTTP response body for the
+// "unavailable" error.
+type GetSkepticAssignmentUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // GetSkepticAssignmentForbiddenResponseBody is the type of the "highbay"
 // service "get_skeptic_assignment" endpoint HTTP response body for the
 // "forbidden" error.
@@ -15329,6 +15383,25 @@ type SubmitDesignReviewConflictResponseBody struct {
 // service "submit_design_review" endpoint HTTP response body for the
 // "unprocessable" error.
 type SubmitDesignReviewUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// SubmitDesignReviewUnavailableResponseBody is the type of the "highbay"
+// service "submit_design_review" endpoint HTTP response body for the
+// "unavailable" error.
+type SubmitDesignReviewUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -21346,6 +21419,15 @@ type DecisionAnswerDestinationQueuedResponseBody struct {
 	UpdateID *string `form:"update_id,omitempty" json:"update_id,omitempty" xml:"update_id,omitempty"`
 }
 
+// AcceptedDecisionAnswerResponseBody is used to define fields on response body
+// types.
+type AcceptedDecisionAnswerResponseBody struct {
+	// Proposal the owner read when this choice was accepted.
+	SeenRevision *string `form:"seen_revision,omitempty" json:"seen_revision,omitempty" xml:"seen_revision,omitempty"`
+	// The accepted option, words, or response for the addressed Decision.
+	Choice *AcceptedDecisionChoiceResponseBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
+}
+
 // SkepticReviewOwedResponseBody is used to define fields on response body
 // types.
 type SkepticReviewOwedResponseBody struct {
@@ -22104,6 +22186,15 @@ type DecisionChoiceResolvePreservedRequestBody struct {
 	Action string `form:"action" json:"action" xml:"action"`
 }
 
+// AcceptedDecisionAnswerRequestBody is used to define fields on request body
+// types.
+type AcceptedDecisionAnswerRequestBody struct {
+	// Proposal the owner read when this choice was accepted.
+	SeenRevision string `form:"seen_revision" json:"seen_revision" xml:"seen_revision"`
+	// The accepted option, words, or response for the addressed Decision.
+	Choice AcceptedDecisionChoiceRequestBody `form:"choice" json:"choice" xml:"choice"`
+}
+
 // ReportedSkepticFindingRequestBody is used to define fields on request body
 // types.
 type ReportedSkepticFindingRequestBody struct {
@@ -22199,6 +22290,538 @@ type ReportedDesignUpdateObstacleOpenedQuestionRequestBody struct {
 type ReportedDesignUpdateObstacleCannotApplyRequestBody struct {
 	// Reason and what the person can do next.
 	Reason string `form:"reason" json:"reason" xml:"reason"`
+}
+
+// AcceptedDecisionChoiceRequestBody holds exactly one of its branch values.
+type AcceptedDecisionChoiceRequestBody struct {
+	kind             AcceptedDecisionChoiceRequestBodyKind
+	selectedOption   string
+	customAnswer     string
+	commitmentAction string
+	questionAction   string
+	questionAnswer   string
+}
+
+// AcceptedDecisionChoiceRequestBodyKind records which AcceptedDecisionChoiceRequestBody branch is selected.
+type AcceptedDecisionChoiceRequestBodyKind string
+
+const (
+	// AcceptedDecisionChoiceRequestBodyKindSelectedOption identifies the selected_option branch.
+	AcceptedDecisionChoiceRequestBodyKindSelectedOption AcceptedDecisionChoiceRequestBodyKind = "selected_option"
+	// AcceptedDecisionChoiceRequestBodyKindCustomAnswer identifies the custom_answer branch.
+	AcceptedDecisionChoiceRequestBodyKindCustomAnswer AcceptedDecisionChoiceRequestBodyKind = "custom_answer"
+	// AcceptedDecisionChoiceRequestBodyKindCommitmentAction identifies the commitment_action branch.
+	AcceptedDecisionChoiceRequestBodyKindCommitmentAction AcceptedDecisionChoiceRequestBodyKind = "commitment_action"
+	// AcceptedDecisionChoiceRequestBodyKindQuestionAction identifies the question_action branch.
+	AcceptedDecisionChoiceRequestBodyKindQuestionAction AcceptedDecisionChoiceRequestBodyKind = "question_action"
+	// AcceptedDecisionChoiceRequestBodyKindQuestionAnswer identifies the question_answer branch.
+	AcceptedDecisionChoiceRequestBodyKindQuestionAnswer AcceptedDecisionChoiceRequestBodyKind = "question_answer"
+)
+
+// Kind returns the selected branch.
+func (u AcceptedDecisionChoiceRequestBody) Kind() AcceptedDecisionChoiceRequestBodyKind {
+	return u.kind
+}
+
+// NewAcceptedDecisionChoiceRequestBodySelectedOption constructs AcceptedDecisionChoiceRequestBody with the selected_option branch set.
+func NewAcceptedDecisionChoiceRequestBodySelectedOption(v string) AcceptedDecisionChoiceRequestBody {
+	return AcceptedDecisionChoiceRequestBody{
+		kind:           AcceptedDecisionChoiceRequestBodyKindSelectedOption,
+		selectedOption: v,
+	}
+}
+
+// AsSelectedOption returns the value when the selected_option branch is selected.
+func (u AcceptedDecisionChoiceRequestBody) AsSelectedOption() (_ string, ok bool) {
+	if u.kind != AcceptedDecisionChoiceRequestBodyKindSelectedOption {
+		return
+	}
+	return u.selectedOption, true
+}
+
+// SetSelectedOption selects the selected_option branch and stores v.
+func (u *AcceptedDecisionChoiceRequestBody) SetSelectedOption(v string) {
+	*u = AcceptedDecisionChoiceRequestBody{
+		kind:           AcceptedDecisionChoiceRequestBodyKindSelectedOption,
+		selectedOption: v,
+	}
+}
+
+// NewAcceptedDecisionChoiceRequestBodyCustomAnswer constructs AcceptedDecisionChoiceRequestBody with the custom_answer branch set.
+func NewAcceptedDecisionChoiceRequestBodyCustomAnswer(v string) AcceptedDecisionChoiceRequestBody {
+	return AcceptedDecisionChoiceRequestBody{
+		kind:         AcceptedDecisionChoiceRequestBodyKindCustomAnswer,
+		customAnswer: v,
+	}
+}
+
+// AsCustomAnswer returns the value when the custom_answer branch is selected.
+func (u AcceptedDecisionChoiceRequestBody) AsCustomAnswer() (_ string, ok bool) {
+	if u.kind != AcceptedDecisionChoiceRequestBodyKindCustomAnswer {
+		return
+	}
+	return u.customAnswer, true
+}
+
+// SetCustomAnswer selects the custom_answer branch and stores v.
+func (u *AcceptedDecisionChoiceRequestBody) SetCustomAnswer(v string) {
+	*u = AcceptedDecisionChoiceRequestBody{
+		kind:         AcceptedDecisionChoiceRequestBodyKindCustomAnswer,
+		customAnswer: v,
+	}
+}
+
+// NewAcceptedDecisionChoiceRequestBodyCommitmentAction constructs AcceptedDecisionChoiceRequestBody with the commitment_action branch set.
+func NewAcceptedDecisionChoiceRequestBodyCommitmentAction(v string) AcceptedDecisionChoiceRequestBody {
+	return AcceptedDecisionChoiceRequestBody{
+		kind:             AcceptedDecisionChoiceRequestBodyKindCommitmentAction,
+		commitmentAction: v,
+	}
+}
+
+// AsCommitmentAction returns the value when the commitment_action branch is selected.
+func (u AcceptedDecisionChoiceRequestBody) AsCommitmentAction() (_ string, ok bool) {
+	if u.kind != AcceptedDecisionChoiceRequestBodyKindCommitmentAction {
+		return
+	}
+	return u.commitmentAction, true
+}
+
+// SetCommitmentAction selects the commitment_action branch and stores v.
+func (u *AcceptedDecisionChoiceRequestBody) SetCommitmentAction(v string) {
+	*u = AcceptedDecisionChoiceRequestBody{
+		kind:             AcceptedDecisionChoiceRequestBodyKindCommitmentAction,
+		commitmentAction: v,
+	}
+}
+
+// NewAcceptedDecisionChoiceRequestBodyQuestionAction constructs AcceptedDecisionChoiceRequestBody with the question_action branch set.
+func NewAcceptedDecisionChoiceRequestBodyQuestionAction(v string) AcceptedDecisionChoiceRequestBody {
+	return AcceptedDecisionChoiceRequestBody{
+		kind:           AcceptedDecisionChoiceRequestBodyKindQuestionAction,
+		questionAction: v,
+	}
+}
+
+// AsQuestionAction returns the value when the question_action branch is selected.
+func (u AcceptedDecisionChoiceRequestBody) AsQuestionAction() (_ string, ok bool) {
+	if u.kind != AcceptedDecisionChoiceRequestBodyKindQuestionAction {
+		return
+	}
+	return u.questionAction, true
+}
+
+// SetQuestionAction selects the question_action branch and stores v.
+func (u *AcceptedDecisionChoiceRequestBody) SetQuestionAction(v string) {
+	*u = AcceptedDecisionChoiceRequestBody{
+		kind:           AcceptedDecisionChoiceRequestBodyKindQuestionAction,
+		questionAction: v,
+	}
+}
+
+// NewAcceptedDecisionChoiceRequestBodyQuestionAnswer constructs AcceptedDecisionChoiceRequestBody with the question_answer branch set.
+func NewAcceptedDecisionChoiceRequestBodyQuestionAnswer(v string) AcceptedDecisionChoiceRequestBody {
+	return AcceptedDecisionChoiceRequestBody{
+		kind:           AcceptedDecisionChoiceRequestBodyKindQuestionAnswer,
+		questionAnswer: v,
+	}
+}
+
+// AsQuestionAnswer returns the value when the question_answer branch is selected.
+func (u AcceptedDecisionChoiceRequestBody) AsQuestionAnswer() (_ string, ok bool) {
+	if u.kind != AcceptedDecisionChoiceRequestBodyKindQuestionAnswer {
+		return
+	}
+	return u.questionAnswer, true
+}
+
+// SetQuestionAnswer selects the question_answer branch and stores v.
+func (u *AcceptedDecisionChoiceRequestBody) SetQuestionAnswer(v string) {
+	*u = AcceptedDecisionChoiceRequestBody{
+		kind:           AcceptedDecisionChoiceRequestBodyKindQuestionAnswer,
+		questionAnswer: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AcceptedDecisionChoiceRequestBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AcceptedDecisionChoiceRequestBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AcceptedDecisionChoiceRequestBodyKindSelectedOption),
+			string(AcceptedDecisionChoiceRequestBodyKindCustomAnswer),
+			string(AcceptedDecisionChoiceRequestBodyKindCommitmentAction),
+			string(AcceptedDecisionChoiceRequestBodyKindQuestionAction),
+			string(AcceptedDecisionChoiceRequestBodyKindQuestionAnswer),
+		})
+	case AcceptedDecisionChoiceRequestBodyKindSelectedOption:
+		return u.selectedOption, nil
+	case AcceptedDecisionChoiceRequestBodyKindCustomAnswer:
+		return u.customAnswer, nil
+	case AcceptedDecisionChoiceRequestBodyKindCommitmentAction:
+		return u.commitmentAction, nil
+	case AcceptedDecisionChoiceRequestBodyKindQuestionAction:
+		return u.questionAction, nil
+	case AcceptedDecisionChoiceRequestBodyKindQuestionAnswer:
+		return u.questionAnswer, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AcceptedDecisionChoiceRequestBodyKindSelectedOption),
+			string(AcceptedDecisionChoiceRequestBodyKindCustomAnswer),
+			string(AcceptedDecisionChoiceRequestBodyKindCommitmentAction),
+			string(AcceptedDecisionChoiceRequestBodyKindQuestionAction),
+			string(AcceptedDecisionChoiceRequestBodyKindQuestionAnswer),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AcceptedDecisionChoiceRequestBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AcceptedDecisionChoiceRequestBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AcceptedDecisionChoiceRequestBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AcceptedDecisionChoiceRequestBodyKindSelectedOption):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSelectedOption(v)
+	case string(AcceptedDecisionChoiceRequestBodyKindCustomAnswer):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCustomAnswer(v)
+	case string(AcceptedDecisionChoiceRequestBodyKindCommitmentAction):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCommitmentAction(v)
+	case string(AcceptedDecisionChoiceRequestBodyKindQuestionAction):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetQuestionAction(v)
+	case string(AcceptedDecisionChoiceRequestBodyKindQuestionAnswer):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetQuestionAnswer(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AcceptedDecisionChoiceRequestBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AcceptedDecisionChoiceRequestBodyKindSelectedOption),
+			string(AcceptedDecisionChoiceRequestBodyKindCustomAnswer),
+			string(AcceptedDecisionChoiceRequestBodyKindCommitmentAction),
+			string(AcceptedDecisionChoiceRequestBodyKindQuestionAction),
+			string(AcceptedDecisionChoiceRequestBodyKindQuestionAnswer),
+		})
+	}
+	return nil
+}
+
+// AcceptedDecisionChoiceResponseBody holds exactly one of its branch values.
+type AcceptedDecisionChoiceResponseBody struct {
+	kind             AcceptedDecisionChoiceResponseBodyKind
+	selectedOption   string
+	customAnswer     string
+	commitmentAction string
+	questionAction   string
+	questionAnswer   string
+}
+
+// AcceptedDecisionChoiceResponseBodyKind records which AcceptedDecisionChoiceResponseBody branch is selected.
+type AcceptedDecisionChoiceResponseBodyKind string
+
+const (
+	// AcceptedDecisionChoiceResponseBodyKindSelectedOption identifies the selected_option branch.
+	AcceptedDecisionChoiceResponseBodyKindSelectedOption AcceptedDecisionChoiceResponseBodyKind = "selected_option"
+	// AcceptedDecisionChoiceResponseBodyKindCustomAnswer identifies the custom_answer branch.
+	AcceptedDecisionChoiceResponseBodyKindCustomAnswer AcceptedDecisionChoiceResponseBodyKind = "custom_answer"
+	// AcceptedDecisionChoiceResponseBodyKindCommitmentAction identifies the commitment_action branch.
+	AcceptedDecisionChoiceResponseBodyKindCommitmentAction AcceptedDecisionChoiceResponseBodyKind = "commitment_action"
+	// AcceptedDecisionChoiceResponseBodyKindQuestionAction identifies the question_action branch.
+	AcceptedDecisionChoiceResponseBodyKindQuestionAction AcceptedDecisionChoiceResponseBodyKind = "question_action"
+	// AcceptedDecisionChoiceResponseBodyKindQuestionAnswer identifies the question_answer branch.
+	AcceptedDecisionChoiceResponseBodyKindQuestionAnswer AcceptedDecisionChoiceResponseBodyKind = "question_answer"
+)
+
+// Kind returns the selected branch.
+func (u AcceptedDecisionChoiceResponseBody) Kind() AcceptedDecisionChoiceResponseBodyKind {
+	return u.kind
+}
+
+// NewAcceptedDecisionChoiceResponseBodySelectedOption constructs AcceptedDecisionChoiceResponseBody with the selected_option branch set.
+func NewAcceptedDecisionChoiceResponseBodySelectedOption(v string) AcceptedDecisionChoiceResponseBody {
+	return AcceptedDecisionChoiceResponseBody{
+		kind:           AcceptedDecisionChoiceResponseBodyKindSelectedOption,
+		selectedOption: v,
+	}
+}
+
+// AsSelectedOption returns the value when the selected_option branch is selected.
+func (u AcceptedDecisionChoiceResponseBody) AsSelectedOption() (_ string, ok bool) {
+	if u.kind != AcceptedDecisionChoiceResponseBodyKindSelectedOption {
+		return
+	}
+	return u.selectedOption, true
+}
+
+// SetSelectedOption selects the selected_option branch and stores v.
+func (u *AcceptedDecisionChoiceResponseBody) SetSelectedOption(v string) {
+	*u = AcceptedDecisionChoiceResponseBody{
+		kind:           AcceptedDecisionChoiceResponseBodyKindSelectedOption,
+		selectedOption: v,
+	}
+}
+
+// NewAcceptedDecisionChoiceResponseBodyCustomAnswer constructs AcceptedDecisionChoiceResponseBody with the custom_answer branch set.
+func NewAcceptedDecisionChoiceResponseBodyCustomAnswer(v string) AcceptedDecisionChoiceResponseBody {
+	return AcceptedDecisionChoiceResponseBody{
+		kind:         AcceptedDecisionChoiceResponseBodyKindCustomAnswer,
+		customAnswer: v,
+	}
+}
+
+// AsCustomAnswer returns the value when the custom_answer branch is selected.
+func (u AcceptedDecisionChoiceResponseBody) AsCustomAnswer() (_ string, ok bool) {
+	if u.kind != AcceptedDecisionChoiceResponseBodyKindCustomAnswer {
+		return
+	}
+	return u.customAnswer, true
+}
+
+// SetCustomAnswer selects the custom_answer branch and stores v.
+func (u *AcceptedDecisionChoiceResponseBody) SetCustomAnswer(v string) {
+	*u = AcceptedDecisionChoiceResponseBody{
+		kind:         AcceptedDecisionChoiceResponseBodyKindCustomAnswer,
+		customAnswer: v,
+	}
+}
+
+// NewAcceptedDecisionChoiceResponseBodyCommitmentAction constructs AcceptedDecisionChoiceResponseBody with the commitment_action branch set.
+func NewAcceptedDecisionChoiceResponseBodyCommitmentAction(v string) AcceptedDecisionChoiceResponseBody {
+	return AcceptedDecisionChoiceResponseBody{
+		kind:             AcceptedDecisionChoiceResponseBodyKindCommitmentAction,
+		commitmentAction: v,
+	}
+}
+
+// AsCommitmentAction returns the value when the commitment_action branch is selected.
+func (u AcceptedDecisionChoiceResponseBody) AsCommitmentAction() (_ string, ok bool) {
+	if u.kind != AcceptedDecisionChoiceResponseBodyKindCommitmentAction {
+		return
+	}
+	return u.commitmentAction, true
+}
+
+// SetCommitmentAction selects the commitment_action branch and stores v.
+func (u *AcceptedDecisionChoiceResponseBody) SetCommitmentAction(v string) {
+	*u = AcceptedDecisionChoiceResponseBody{
+		kind:             AcceptedDecisionChoiceResponseBodyKindCommitmentAction,
+		commitmentAction: v,
+	}
+}
+
+// NewAcceptedDecisionChoiceResponseBodyQuestionAction constructs AcceptedDecisionChoiceResponseBody with the question_action branch set.
+func NewAcceptedDecisionChoiceResponseBodyQuestionAction(v string) AcceptedDecisionChoiceResponseBody {
+	return AcceptedDecisionChoiceResponseBody{
+		kind:           AcceptedDecisionChoiceResponseBodyKindQuestionAction,
+		questionAction: v,
+	}
+}
+
+// AsQuestionAction returns the value when the question_action branch is selected.
+func (u AcceptedDecisionChoiceResponseBody) AsQuestionAction() (_ string, ok bool) {
+	if u.kind != AcceptedDecisionChoiceResponseBodyKindQuestionAction {
+		return
+	}
+	return u.questionAction, true
+}
+
+// SetQuestionAction selects the question_action branch and stores v.
+func (u *AcceptedDecisionChoiceResponseBody) SetQuestionAction(v string) {
+	*u = AcceptedDecisionChoiceResponseBody{
+		kind:           AcceptedDecisionChoiceResponseBodyKindQuestionAction,
+		questionAction: v,
+	}
+}
+
+// NewAcceptedDecisionChoiceResponseBodyQuestionAnswer constructs AcceptedDecisionChoiceResponseBody with the question_answer branch set.
+func NewAcceptedDecisionChoiceResponseBodyQuestionAnswer(v string) AcceptedDecisionChoiceResponseBody {
+	return AcceptedDecisionChoiceResponseBody{
+		kind:           AcceptedDecisionChoiceResponseBodyKindQuestionAnswer,
+		questionAnswer: v,
+	}
+}
+
+// AsQuestionAnswer returns the value when the question_answer branch is selected.
+func (u AcceptedDecisionChoiceResponseBody) AsQuestionAnswer() (_ string, ok bool) {
+	if u.kind != AcceptedDecisionChoiceResponseBodyKindQuestionAnswer {
+		return
+	}
+	return u.questionAnswer, true
+}
+
+// SetQuestionAnswer selects the question_answer branch and stores v.
+func (u *AcceptedDecisionChoiceResponseBody) SetQuestionAnswer(v string) {
+	*u = AcceptedDecisionChoiceResponseBody{
+		kind:           AcceptedDecisionChoiceResponseBodyKindQuestionAnswer,
+		questionAnswer: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AcceptedDecisionChoiceResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AcceptedDecisionChoiceResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AcceptedDecisionChoiceResponseBodyKindSelectedOption),
+			string(AcceptedDecisionChoiceResponseBodyKindCustomAnswer),
+			string(AcceptedDecisionChoiceResponseBodyKindCommitmentAction),
+			string(AcceptedDecisionChoiceResponseBodyKindQuestionAction),
+			string(AcceptedDecisionChoiceResponseBodyKindQuestionAnswer),
+		})
+	case AcceptedDecisionChoiceResponseBodyKindSelectedOption:
+		return u.selectedOption, nil
+	case AcceptedDecisionChoiceResponseBodyKindCustomAnswer:
+		return u.customAnswer, nil
+	case AcceptedDecisionChoiceResponseBodyKindCommitmentAction:
+		return u.commitmentAction, nil
+	case AcceptedDecisionChoiceResponseBodyKindQuestionAction:
+		return u.questionAction, nil
+	case AcceptedDecisionChoiceResponseBodyKindQuestionAnswer:
+		return u.questionAnswer, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AcceptedDecisionChoiceResponseBodyKindSelectedOption),
+			string(AcceptedDecisionChoiceResponseBodyKindCustomAnswer),
+			string(AcceptedDecisionChoiceResponseBodyKindCommitmentAction),
+			string(AcceptedDecisionChoiceResponseBodyKindQuestionAction),
+			string(AcceptedDecisionChoiceResponseBodyKindQuestionAnswer),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AcceptedDecisionChoiceResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AcceptedDecisionChoiceResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AcceptedDecisionChoiceResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AcceptedDecisionChoiceResponseBodyKindSelectedOption):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSelectedOption(v)
+	case string(AcceptedDecisionChoiceResponseBodyKindCustomAnswer):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCustomAnswer(v)
+	case string(AcceptedDecisionChoiceResponseBodyKindCommitmentAction):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCommitmentAction(v)
+	case string(AcceptedDecisionChoiceResponseBodyKindQuestionAction):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetQuestionAction(v)
+	case string(AcceptedDecisionChoiceResponseBodyKindQuestionAnswer):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetQuestionAnswer(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AcceptedDecisionChoiceResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AcceptedDecisionChoiceResponseBodyKindSelectedOption),
+			string(AcceptedDecisionChoiceResponseBodyKindCustomAnswer),
+			string(AcceptedDecisionChoiceResponseBodyKindCommitmentAction),
+			string(AcceptedDecisionChoiceResponseBodyKindQuestionAction),
+			string(AcceptedDecisionChoiceResponseBodyKindQuestionAnswer),
+		})
+	}
+	return nil
 }
 
 // AcceptedTestSnapshotResponseBody holds exactly one of its branch values.
@@ -42499,6 +43122,9 @@ func NewChangeDesignAnswerRequestBody(p *highbay.ChangeDesignAnswerPayload) *Cha
 	body := &ChangeDesignAnswerRequestBody{
 		RequestRevision: p.RequestRevision,
 	}
+	if p.PreviousAnswer != nil {
+		body.PreviousAnswer = marshalHighbayAcceptedDecisionAnswerToAcceptedDecisionAnswerRequestBody(p.PreviousAnswer)
+	}
 	if p.Answer != nil {
 		body.Answer = marshalHighbayDecisionSubmissionToDecisionSubmissionRequestBody(p.Answer)
 	}
@@ -56512,6 +57138,20 @@ func NewAnswerDecisionsConflict(body *AnswerDecisionsConflictResponseBody) *goa.
 	return v
 }
 
+// NewAnswerDecisionsAnswerChanged builds a highbay service answer_decisions
+// endpoint answer_changed error.
+func NewAnswerDecisionsAnswerChanged(body *AnswerDecisionsAnswerChangedResponseBody) *highbay.AnswerChangeConflict {
+	v := &highbay.AnswerChangeConflict{
+		Name:        *body.Name,
+		Message:     *body.Message,
+		UpdateID:    *body.UpdateID,
+		DecisionKey: *body.DecisionKey,
+	}
+	v.CurrentAnswer = unmarshalAcceptedDecisionAnswerResponseBodyToHighbayAcceptedDecisionAnswer(body.CurrentAnswer)
+
+	return v
+}
+
 // NewAnswerDecisionsUnprocessable builds a highbay service answer_decisions
 // endpoint unprocessable error.
 func NewAnswerDecisionsUnprocessable(body *AnswerDecisionsUnprocessableResponseBody) *goa.ServiceError {
@@ -56742,6 +57382,20 @@ func NewChangeDesignAnswerAnswerUpdateStarted(body *ChangeDesignAnswerAnswerUpda
 	return v
 }
 
+// NewChangeDesignAnswerAnswerChanged builds a highbay service
+// change_design_answer endpoint answer_changed error.
+func NewChangeDesignAnswerAnswerChanged(body *ChangeDesignAnswerAnswerChangedResponseBody) *highbay.AnswerChangeConflict {
+	v := &highbay.AnswerChangeConflict{
+		Name:        *body.Name,
+		Message:     *body.Message,
+		UpdateID:    *body.UpdateID,
+		DecisionKey: *body.DecisionKey,
+	}
+	v.CurrentAnswer = unmarshalAcceptedDecisionAnswerResponseBodyToHighbayAcceptedDecisionAnswer(body.CurrentAnswer)
+
+	return v
+}
+
 // NewChangeDesignAnswerUnprocessable builds a highbay service
 // change_design_answer endpoint unprocessable error.
 func NewChangeDesignAnswerUnprocessable(body *ChangeDesignAnswerUnprocessableResponseBody) *goa.ServiceError {
@@ -56915,6 +57569,21 @@ func NewGetSkepticAssignmentSkepticAssignmentOutcomeOK(body *GetSkepticAssignmen
 	return v
 }
 
+// NewGetSkepticAssignmentUnavailable builds a highbay service
+// get_skeptic_assignment endpoint unavailable error.
+func NewGetSkepticAssignmentUnavailable(body *GetSkepticAssignmentUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewGetSkepticAssignmentForbidden builds a highbay service
 // get_skeptic_assignment endpoint forbidden error.
 func NewGetSkepticAssignmentForbidden(body *GetSkepticAssignmentForbiddenResponseBody) *goa.ServiceError {
@@ -57021,6 +57690,21 @@ func NewSubmitDesignReviewConflict(body *SubmitDesignReviewConflictResponseBody)
 // NewSubmitDesignReviewUnprocessable builds a highbay service
 // submit_design_review endpoint unprocessable error.
 func NewSubmitDesignReviewUnprocessable(body *SubmitDesignReviewUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewSubmitDesignReviewUnavailable builds a highbay service
+// submit_design_review endpoint unavailable error.
+func NewSubmitDesignReviewUnavailable(body *SubmitDesignReviewUnavailableResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -80974,6 +81658,42 @@ func ValidateAnswerDecisionsConflictResponseBody(body *AnswerDecisionsConflictRe
 	return
 }
 
+// ValidateAnswerDecisionsAnswerChangedResponseBody runs the validations
+// defined on AnswerDecisionsAnswerChangedResponseBody
+func ValidateAnswerDecisionsAnswerChangedResponseBody(body *AnswerDecisionsAnswerChangedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if body.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if body.CurrentAnswer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("current_answer", "body"))
+	}
+	if body.UpdateID != nil {
+		if utf8.RuneCountInString(*body.UpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.update_id", *body.UpdateID, utf8.RuneCountInString(*body.UpdateID), 1, true))
+		}
+	}
+	if body.DecisionKey != nil {
+		if utf8.RuneCountInString(*body.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *body.DecisionKey, utf8.RuneCountInString(*body.DecisionKey), 1, true))
+		}
+	}
+	if body.CurrentAnswer != nil {
+		if err2 := validateAcceptedDecisionAnswerResponseBody(body.CurrentAnswer, "body.current_answer"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateAnswerDecisionsUnprocessableResponseBody runs the validations
 // defined on AnswerDecisionsUnprocessableResponseBody
 func ValidateAnswerDecisionsUnprocessableResponseBody(body *AnswerDecisionsUnprocessableResponseBody) (err error) {
@@ -81090,6 +81810,42 @@ func ValidateChangeDesignAnswerAnswerUpdateStartedResponseBody(body *ChangeDesig
 	}
 	if body.Fault == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateChangeDesignAnswerAnswerChangedResponseBody runs the validations
+// defined on ChangeDesignAnswerAnswerChangedResponseBody
+func ValidateChangeDesignAnswerAnswerChangedResponseBody(body *ChangeDesignAnswerAnswerChangedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if body.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if body.CurrentAnswer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("current_answer", "body"))
+	}
+	if body.UpdateID != nil {
+		if utf8.RuneCountInString(*body.UpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.update_id", *body.UpdateID, utf8.RuneCountInString(*body.UpdateID), 1, true))
+		}
+	}
+	if body.DecisionKey != nil {
+		if utf8.RuneCountInString(*body.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *body.DecisionKey, utf8.RuneCountInString(*body.DecisionKey), 1, true))
+		}
+	}
+	if body.CurrentAnswer != nil {
+		if err2 := validateAcceptedDecisionAnswerResponseBody(body.CurrentAnswer, "body.current_answer"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -81262,6 +82018,30 @@ func ValidateExportAgreedDesignViewForbiddenResponseBody(body *ExportAgreedDesig
 	return
 }
 
+// ValidateGetSkepticAssignmentUnavailableResponseBody runs the validations
+// defined on GetSkepticAssignmentUnavailableResponseBody
+func ValidateGetSkepticAssignmentUnavailableResponseBody(body *GetSkepticAssignmentUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateGetSkepticAssignmentForbiddenResponseBody runs the validations
 // defined on GetSkepticAssignmentForbiddenResponseBody
 func ValidateGetSkepticAssignmentForbiddenResponseBody(body *GetSkepticAssignmentForbiddenResponseBody) (err error) {
@@ -81337,6 +82117,30 @@ func ValidateSubmitDesignReviewConflictResponseBody(body *SubmitDesignReviewConf
 // ValidateSubmitDesignReviewUnprocessableResponseBody runs the validations
 // defined on SubmitDesignReviewUnprocessableResponseBody
 func ValidateSubmitDesignReviewUnprocessableResponseBody(body *SubmitDesignReviewUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateSubmitDesignReviewUnavailableResponseBody runs the validations
+// defined on SubmitDesignReviewUnavailableResponseBody
+func ValidateSubmitDesignReviewUnavailableResponseBody(body *SubmitDesignReviewUnavailableResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -104312,6 +105116,94 @@ func validateDecisionAnswerDestinationQueuedResponseBody(body *DecisionAnswerDes
 	return
 }
 
+// ValidateAcceptedDecisionAnswerResponseBody runs the validations defined on
+// AcceptedDecisionAnswer
+func ValidateAcceptedDecisionAnswerResponseBody(body *AcceptedDecisionAnswerResponseBody) (err error) {
+	if body.SeenRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("seen_revision", "body"))
+	}
+	if body.Choice == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("choice", "body"))
+	}
+	if body.SeenRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.seen_revision", *body.SeenRevision, "^[0-9a-f]{64}$"))
+	}
+	if body.Choice != nil {
+
+		if err2 := body.Choice.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Choice.Kind()) {
+			case "selected_option":
+				actual, _ := body.Choice.AsSelectedOption()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.choice.value", actual, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+			case "custom_answer":
+				actual, _ := body.Choice.AsCustomAnswer()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.choice.value", actual, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+			case "commitment_action":
+				actual, _ := body.Choice.AsCommitmentAction()
+				if !(actual == "keep" || actual == "remove") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.choice.value", actual, []any{"keep", "remove"}))
+				}
+			case "question_action":
+				actual, _ := body.Choice.AsQuestionAction()
+				if !(actual == "keep" || actual == "remove") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.choice.value", actual, []any{"keep", "remove"}))
+				}
+			case "question_answer":
+				actual, _ := body.Choice.AsQuestionAnswer()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.choice.value", actual, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+			}
+		}
+
+	}
+	return
+}
+
+// validateAcceptedDecisionAnswerResponseBody checks AcceptedDecisionAnswer and
+// reports errors using the path supplied by its caller
+func validateAcceptedDecisionAnswerResponseBody(body *AcceptedDecisionAnswerResponseBody, path string) (err error) {
+	if body.SeenRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("seen_revision", path))
+	}
+	if body.Choice == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("choice", path))
+	}
+	if body.SeenRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".seen_revision", *body.SeenRevision, "^[0-9a-f]{64}$"))
+	}
+	if body.Choice != nil {
+
+		if err2 := body.Choice.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Choice.Kind()) {
+			case "selected_option":
+				actual, _ := body.Choice.AsSelectedOption()
+				err = goa.MergeErrors(err, goa.ValidatePattern(path+".choice.value", actual, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+			case "custom_answer":
+				actual, _ := body.Choice.AsCustomAnswer()
+				err = goa.MergeErrors(err, goa.ValidatePattern(path+".choice.value", actual, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+			case "commitment_action":
+				actual, _ := body.Choice.AsCommitmentAction()
+				if !(actual == "keep" || actual == "remove") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".choice.value", actual, []any{"keep", "remove"}))
+				}
+			case "question_action":
+				actual, _ := body.Choice.AsQuestionAction()
+				if !(actual == "keep" || actual == "remove") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".choice.value", actual, []any{"keep", "remove"}))
+				}
+			case "question_answer":
+				actual, _ := body.Choice.AsQuestionAnswer()
+				err = goa.MergeErrors(err, goa.ValidatePattern(path+".choice.value", actual, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+			}
+		}
+
+	}
+	return
+}
+
 // ValidateSkepticReviewOwedResponseBody runs the validations defined on
 // SkepticReviewOwed
 func ValidateSkepticReviewOwedResponseBody(body *SkepticReviewOwedResponseBody) (err error) {
@@ -106961,6 +107853,80 @@ func validateDecisionChoiceResolvePreservedRequestBody(body *DecisionChoiceResol
 	if !(body.Action == "keep" || body.Action == "accept") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", body.Action, []any{"keep", "accept"}))
 	}
+	return
+}
+
+// ValidateAcceptedDecisionAnswerRequestBody runs the validations defined on
+// AcceptedDecisionAnswer
+func ValidateAcceptedDecisionAnswerRequestBody(body *AcceptedDecisionAnswerRequestBody) (err error) {
+	if body.Choice.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("choice", "body"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("body.seen_revision", body.SeenRevision, "^[0-9a-f]{64}$"))
+
+	if err2 := body.Choice.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(body.Choice.Kind()) {
+		case "selected_option":
+			actual, _ := body.Choice.AsSelectedOption()
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.choice.value", actual, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		case "custom_answer":
+			actual, _ := body.Choice.AsCustomAnswer()
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.choice.value", actual, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		case "commitment_action":
+			actual, _ := body.Choice.AsCommitmentAction()
+			if !(actual == "keep" || actual == "remove") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.choice.value", actual, []any{"keep", "remove"}))
+			}
+		case "question_action":
+			actual, _ := body.Choice.AsQuestionAction()
+			if !(actual == "keep" || actual == "remove") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.choice.value", actual, []any{"keep", "remove"}))
+			}
+		case "question_answer":
+			actual, _ := body.Choice.AsQuestionAnswer()
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.choice.value", actual, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		}
+	}
+
+	return
+}
+
+// validateAcceptedDecisionAnswerRequestBody checks AcceptedDecisionAnswer and
+// reports errors using the path supplied by its caller
+func validateAcceptedDecisionAnswerRequestBody(body *AcceptedDecisionAnswerRequestBody, path string) (err error) {
+	if body.Choice.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("choice", path))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern(path+".seen_revision", body.SeenRevision, "^[0-9a-f]{64}$"))
+
+	if err2 := body.Choice.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(body.Choice.Kind()) {
+		case "selected_option":
+			actual, _ := body.Choice.AsSelectedOption()
+			err = goa.MergeErrors(err, goa.ValidatePattern(path+".choice.value", actual, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		case "custom_answer":
+			actual, _ := body.Choice.AsCustomAnswer()
+			err = goa.MergeErrors(err, goa.ValidatePattern(path+".choice.value", actual, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		case "commitment_action":
+			actual, _ := body.Choice.AsCommitmentAction()
+			if !(actual == "keep" || actual == "remove") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".choice.value", actual, []any{"keep", "remove"}))
+			}
+		case "question_action":
+			actual, _ := body.Choice.AsQuestionAction()
+			if !(actual == "keep" || actual == "remove") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".choice.value", actual, []any{"keep", "remove"}))
+			}
+		case "question_answer":
+			actual, _ := body.Choice.AsQuestionAnswer()
+			err = goa.MergeErrors(err, goa.ValidatePattern(path+".choice.value", actual, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		}
+	}
+
 	return
 }
 

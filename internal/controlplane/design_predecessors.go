@@ -258,11 +258,14 @@ func sameDesignCommitments(record storedChangeCard, proposal, agreement string) 
 		return false, err
 	}
 	after, err := designCommitments(current, record.owner)
-	return before == after, err
+	if err != nil || before != after {
+		return false, err
+	}
+	return studioCommitmentsMatch(planned, current), nil
 }
 
-// designCommitments hashes the evaluated design and its effective terms.
-// A proposal already implements any option it names as the draft option.
+// designCommitments compares authored design and Change Card terms independent
+// of confirmation. A proposal implements any option it names as the draft option.
 func designCommitments(revision storedRevision, owner string) (string, error) {
 	card := *revision.card
 	if card.Status == StatusNeedsConfirmation {
@@ -275,8 +278,30 @@ func designCommitments(revision storedRevision, owner string) (string, error) {
 	}
 	card.Status, card.ConfirmedBy = StatusNeedsConfirmation, nil
 	return computeCanonicalRevisionWithStories(
-		&card, owner, revision.designCommit, revision.designDeps, revision.stories,
+		&card, owner, revision.designCommit, revision.designDeps, revision.stories, nil,
 	)
+}
+
+// studioCommitmentsMatch compares exact promises already authorized in the
+// referenced design. When that design was a proposal, Agreement may also
+// authorize choices that were still open on the proposal.
+func studioCommitmentsMatch(planned, current storedRevision) bool {
+	before := finalizedStudioChoices(planned.decisionAnswers)
+	after := finalizedStudioChoices(current.decisionAnswers)
+	if planned.card.Status == StatusConfirmed && len(before) != len(after) {
+		return false
+	}
+	promises := make(map[string]string, len(after))
+	for _, choice := range after {
+		promises[choice.DecisionKey] = choice.Commitment
+	}
+	for _, choice := range before {
+		commitment, found := promises[choice.DecisionKey]
+		if !found || commitment != choice.Commitment {
+			return false
+		}
+	}
+	return true
 }
 
 // revisionAt reads the exact saved evidence for the selected revision.
@@ -321,7 +346,10 @@ func (record storedChangeCard) revisionMetadataAt(revision string) (storedRevisi
 	); err != nil {
 		return storedRevision{}, false, fmt.Errorf("read earlier revision metadata: %w", err)
 	}
-	card, stories, err := decodeRevision(record.card.ChangeID, record.owner, file.Card, file.DesignCommit, file.DesignDeps, file.Stories, file.SkepticStatus, file.SkepticFindings)
+	card, stories, err := decodeRevision(
+		record.card.ChangeID, record.owner, file.Card, file.DesignCommit, file.DesignDeps,
+		file.Stories, file.SkepticStatus, file.SkepticFindings, file.DecisionAnswers,
+	)
 	if err != nil {
 		return storedRevision{}, false, fmt.Errorf("read earlier revision: %w", err)
 	}

@@ -29,7 +29,7 @@ an operation, who may call it, what it returns and how it refuses.
 | **Decision** | An open choice declared on a flow or step. Each finalized option states what the person authorizes in `Commitment(...)` and declares its structural changes or `NoStructuralChange()`. [`answer_decisions`](#answer_decisions) binds answers to the revision the person read. |
 | **Review note** | The Skeptic's original observation on a specified proposal. A defect requires a passed recheck. A required domain choice needs a linked Decision. Dissent and passed checks are part of the record. |
 | **Change Card** | The saved record of one change: the request, the Architect's summary, examples, preserved behaviors, the design and Story it was made from, the user's Decision answers, review notes and any approval. |
-| **`request_revision`** | The SHA-256 hex digest of a Change Card's content, including its design source and Story. Previews, builds, verification runs and approvals name the revision they are for, so editing the agreed answers or examples, or adopting another revision, leaves them attached to the earlier revision. |
+| **`request_revision`** | The SHA-256 hex digest identifying a saved Change Card revision. For agreed designs it can distinguish the owner's finalized Story choices even when the design files are identical. Previews, builds, verification runs and approvals name the revision they are for. |
 | **Agreed revision** | The confirmed revision of a change, the one *in force* (`in_force: true` on builds and assignments). It stays in force while the Architect's proposed revision waits beside it. |
 | **Proposed revision** | A revision the Architect saved beside an agreed change. The user may adopt or decline it. |
 | **Design evaluation** | Highbay's evaluation of the design's four parts together: the Goa, Goa-AI and Pulse contracts, the C4 model in `diagram/`, the Story flows, and the design doc in `docs/design/`. Its outcome is `succeeded`, `succeeded_with_diagnostics` or `failed`; see [Design evaluation](#design-evaluation). |
@@ -243,6 +243,13 @@ body`*. Reconnect the agent's `highbay` MCP server, or restart the agent,
 once. Agents that Highbay started are not affected.
 
 Compatibility across Highbay releases before 1.0 is not guaranteed.
+
+Keep project state with the Highbay build that wrote it if that build saved
+finalized Studio choices before agreement IDs included them. This version
+requires the choices and the saved ID to match when it opens an agreement.
+Use separate project state for this version with that repository. For rollback,
+keep the earlier executable and its project state together. An earlier build
+cannot open agreements saved by this version with choice-bound IDs.
 
 If an earlier build wrote generated files to the wrong folder because the
 project folder name contains a literal backslash, end that build before
@@ -2986,7 +2993,11 @@ revision's `earlier_answer_reviews`, `earlier_example_reviews`, or
 `earlier_preserved_reviews` — with a message naming how many still need a decision in
 Needs you; answering each review (keep the agreed text, or accept the proposal's) clears it.
 
-Confirmation saves the agreement at its exact revision. The owner can add
+Confirmation saves the agreement at its exact revision and keeps the
+finalized Story choices readable at that revision. If the person chooses
+a different finalized option during Drop recovery, the new agreement gets
+its own revision even when the evaluated design is unchanged. Agreeing
+again to the same content and choices keeps its revision. The owner can add
 an eligible prefix of agreements to a build. Agreements left outside the
 current target stay visible in the project workspace.
 
@@ -3325,25 +3336,40 @@ implemented in that proposal records a fresh confirmation. Selecting an
 option that still requires structural changes queues a Design update for the
 Architect.
 
+If an answer is already waiting, submitting the same choice on the same
+revision returns its receipt. To replace it, open the saved answer and use
+`change_design_answer`. An answer about a different Decision can still join
+the pending update. To follow up after the Architect takes an answer, submit
+the new choice on the current revision.
+
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | No card or evaluated Decision has the given identifiers. |
 | `forbidden` (`403`) | The card belongs to another owner. |
+| `answer_changed` (`409`) | The Decision has a saved choice waiting for the Architect or for review after a decline. No answers in the submission are saved. The response gives its `update_id`, `decision_key`, and `current_answer`. |
 | `conflict` (`409`) | `request_revision` no longer identifies the current design, or the Decision still needs an answer in an earlier change. |
 | `unprocessable` (`422`) | A Decision key is repeated, the label selects no option, or a finalized option has no declared commitment. |
 
 #### `change_design_answer`
 
 `POST /changes/{change_id}/design-updates/{update_id}/answer`, the user only.
-Pass the revision on screen and an `answer` naming an existing decision in the
-update with its replacement choice. Highbay returns the update with the same
-ID and the replacement in its original position. A replacement also makes a
-failed answer update available for the Architect to take again.
+Pass the revision on screen, the `previous_answer` shown in the receipt, and
+an `answer` naming the Decision and its replacement. The previous answer
+includes the revision on which that choice was saved and the exact option,
+words or response. Highbay compares that choice as it writes. It returns the
+same update ID and keeps the replacement in the answer's original position.
+Repeating an identical accepted replacement on the current proposal returns
+the saved update. A change to another Decision leaves this choice editable.
+
+After a decline, the update returns to the Architect once the person has
+reviewed each choice that still needs review. A correction to an answer the
+Architect reported as blocked makes the update available again.
 
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | The card, update, or decision was not found in the addressed record. |
 | `forbidden` (`403`) | The card belongs to another owner. |
+| `answer_changed` (`409`) | A different choice has been saved for this Decision. The response gives its `update_id`, `decision_key`, and `current_answer` so the person can review it before trying again. |
 | `answer_update_started` (`409`) | The Architect is applying the update or has applied it. The person can submit a new answer to the current proposal. |
 | `conflict` (`409`) | The proposal changed, the update ended, or it is waiting for a question or a document conflict to be resolved. |
 | `unprocessable` (`422`) | The replacement option or custom answer is invalid for this proposal. |
@@ -3358,11 +3384,20 @@ opens a fresh copy after accepting newer words.
 
 Highbay announces the first pending update on each change. Taking it keeps
 the same work owed until the Architect applies it or asks the person for
-input. When the person responds to an update that waits for them, or
-declines the proposal that applied it, the update returns to the Architect
-and Highbay announces it again as new work. The
-[team reminder rules](#team-supervision) apply before and after the
-Architect takes the update.
+input. When the person resolves an update that waits for them, Highbay
+announces the work again. If the person declines a proposal while the
+Architect is applying a change request, the request can return to the
+Architect when its subject still exists. Otherwise it waits for the person.
+
+Declining a proposal also ends any answer update containing only choices made
+on that proposal. History keeps the saved words. For a mixed update, answers
+to Decisions absent from the kept design appear in History as **Not applied**.
+Other answers stay on the original receipt. Highbay names the choices to
+review on the kept design and saves each correction in place. Once that review
+is complete, the Architect receives the update. Answers already given on that
+design can proceed without another correction. The
+[team reminder rules](#team-supervision) apply before and after the Architect
+takes the update.
 
 The Architect calls `take_design_update` and receives the prepared source,
 accepted input and the exact assignment: the update's `update_id`, the
@@ -3382,6 +3417,12 @@ blocks the edit, `report_design_update_attention` keeps that update at the
 head of the queue until the person responds or cancels it, storing the
 decision's `question_id` and plain-English `prompt` (or the constraint's
 `reason`) on the saved update row.
+
+If the person picked an exploratory option and the evaluated design still
+offers that same exploratory choice, `revise_change` identifies the choices
+the Architect must finalize before publishing the answers. The draft files
+and the assignment stay available for the Architect to finish the work. A
+separate document edit can still publish through its own Design update.
 
 An owner can use `submit_design_change_request` to ask the Architect to change
 the scope, a flow, a step, or an example in an exact saved proposal. The
@@ -3434,6 +3475,17 @@ exact occurrence, including the saved Decision choices and comparison
 baseline of a waived proposal. Only the authenticated Skeptic opens an assigned
 occurrence. The browser and general design readers keep their revision links.
 
+An unfinished waived review stays in the queue while its Agreement is in
+force. Once a newer Agreement replaces it, the review stays in the queue
+while that exact earlier Agreement belongs to the newest accepted target of
+the open build. A landing Highbay sees in Git ends that build's review work
+before the owner records the merge. A Skeptic who already took the review
+can still submit it by ID after it leaves the queue. If Highbay cannot read
+the current assignment, it returns `unavailable` (`503`). A saved review can
+still be waiting while an unreadable build result prevents Highbay from
+ordering the queue. Highbay wakes the Skeptic when it can read the queue
+again and a review is still owed.
+
 `submit_design_review` returns this same outcome envelope, derived from the
 saved state after the submission (or unchanged on an exact replay), so the
 Skeptic follows its `next_actions` and does the next owed review or recheck at
@@ -3478,6 +3530,12 @@ review returns the saved result with the current work outcome. A stale recheck
 or a submission that does not name an assigned review returns `conflict`
 (`409`). An unknown target, missing recheck, or unexpected recheck returns
 `unprocessable` (`422`).
+
+Highbay checks the next assignment before saving a new report. If that check
+fails, `unavailable` (`503`) says the report was not saved and the Skeptic can
+retry the same submission. If an exact replay already has a receipt, the
+error instead confirms that Highbay accepted the report and asks the Skeptic
+to read its assignment again.
 
 A report on a proposal accepted before review finished is saved with that
 agreement, even when another proposal is waiting. An `early_agreement_owed`
@@ -5108,8 +5166,20 @@ in the same numbered build and keeps earlier commits and existing working
 copies. Workers move to the new target when they next take work. **Rebuild
 from scratch** starts a new numbered build and replaces the damaged build
 copies after the owner confirms the observed project branch and commit.
-**Run checks again** starts from the current project commit after an eligible
-Tester-only merge.
+When Highbay sees that a passing target has landed in Git, **Run checks again**
+is available if its agreements changed no service, the project uses written
+tests, and there is no open build. Eligibility follows the result that landed,
+including when a later target in the same build added service work. A recorded
+result stays in Merged if Highbay cannot establish eligibility or cannot read
+one of its exact agreed revisions.
+
+The action starts a new build at the current project commit with the same
+agreements. Highbay reads the agreed design and checks that the commit has
+matching project and `eval` modules, the generated service inventory, and the
+command folders that inventory declares. If an input is missing, Highbay
+refuses the action before saving a build. Restore the named files or check out
+a commit with those files, then select the action again. The Tester generates
+the suite command after the build starts. [Build controls](#build-controls).
 
 **Required tests.** For a build with a Tester, Highbay writes the test
 module's Story table, `eval/design/story_tests.go`, which declares one scenario

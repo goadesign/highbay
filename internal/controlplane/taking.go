@@ -85,6 +85,17 @@ func (c *ControlPlane) readBuildRuns(ctx context.Context, owner string, saved bu
 	if err != nil {
 		return nil, err
 	}
+	if err := c.requireReadableBuildRuns(ctx, saved, runs, damaged); err != nil {
+		return nil, err
+	}
+	return runs, nil
+}
+
+// requireReadableBuildRuns applies the latest-result rule to a history the
+// caller already read. Unknown evidence blocks decisions that depend on it.
+func (c *ControlPlane) requireReadableBuildRuns(
+	ctx context.Context, saved buildFile, runs []verifyrun.Run, damaged []verifyrun.DamagedRun,
+) error {
 	if targetLatestUnknown(runs, damaged, saved) {
 		// The damaged record may hide this target's latest result:
 		// refuse here so no caller silently replaces the build, drops
@@ -104,10 +115,22 @@ func (c *ControlPlane) readBuildRuns(ctx context.Context, owner string, saved bu
 		}
 		span.SetStatus(codes.Error, "read build verification runs")
 		span.End()
-		return nil, errBuildRunsUnreadable
+		return errBuildRunsUnreadable
 	}
 	c.recordDamagedRuns(ctx, "highbay.controlplane.read_build_runs", saved.ChangeID, damaged)
-	return runs, nil
+	return nil
+}
+
+// observedBuildLanding checks whether an eligible passing run has reached the
+// current checkout. The caller supplies readable history and holds no card lock.
+func (c *ControlPlane) observedBuildLanding(
+	ctx context.Context, build buildFile, history []verifyrun.Run,
+) (*verifyrun.Run, error) {
+	passed := eligibleBuildRuns(build, history)
+	if len(passed) == 0 {
+		return nil, nil
+	}
+	return c.projectBuildTaken(ctx, build, passed)
 }
 
 // eligibleBuildRuns keeps earlier matching passes eligible even if a later
@@ -136,6 +159,22 @@ func eligibleBuildRuns(saved buildFile, runs []verifyrun.Run) []verifyrun.Run {
 		}
 	}
 	return passed
+}
+
+// sameBuildLandingInputs checks whether a fresh record has the same inputs to
+// the landing observation. Publication and startup approval can change which
+// passing runs may land while the accepted target ID stays put.
+func sameBuildLandingInputs(a, b buildFile) bool {
+	if a.Number != b.Number || a.ChangeID != b.ChangeID || !a.StartedAt.Equal(b.StartedAt) ||
+		!sameAcceptedTarget(a, b) || (a.MergeAttempt == nil) != (b.MergeAttempt == nil) ||
+		!slices.EqualFunc(a.Targets, b.Targets, func(a, b publishedBuildTarget) bool { return a.ID == b.ID }) {
+		return false
+	}
+	x, y := a.startup.Approved, b.startup.Approved
+	if x == nil || y == nil {
+		return x == nil && y == nil
+	}
+	return x.TargetID == y.TargetID && x.Setup.ID == y.Setup.ID
 }
 
 // passingTargetRun finds the passing run of the currently assembled target.

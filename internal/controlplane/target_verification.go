@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -15,6 +16,19 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
+
+// agreementWorkflowInput is the exact confirmed revision and workflow read
+// before a build uses an agreement. Only verification compares its flows.
+type agreementWorkflowInput struct {
+	// agreement identifies the exact Change Card revision being checked.
+	agreement buildAgreement
+	// revision includes the saved metadata for that agreement.
+	revision storedRevision
+	// previous is the first baseline or the preceding agreement's workflow.
+	previous *evaluationWorkflow
+	// workflow supplies the current agreement's saved flow evidence.
+	workflow *evaluationWorkflow
+}
 
 // VerifyBuildTarget starts a new check of the target's assembled candidate.
 // The owner names the target, and Highbay selects and records its exact inputs.
@@ -222,29 +236,52 @@ func (build buildFile) checkedServiceKeys() []string {
 // The caller holds the card lock.
 func (c *ControlPlane) acceptedAgreementEvidence(agreements []buildAgreement) ([]verifyrun.AgreementEvidence, error) {
 	evidence := make([]verifyrun.AgreementEvidence, 0, len(agreements))
-	var previous *evaluationWorkflow
-	for index, agreement := range agreements {
-		record, revision, err := c.agreementMetadata(agreement)
-		if err != nil {
-			return nil, err
-		}
-		if index == 0 {
-			previous, err = c.cards.agreementWorkflow(revision.baselineEval, revision.baselineEvaluation)
-			if err != nil {
-				return nil, err
-			}
-		}
-		current, err := record.revisionWorkflow(revision)
+	for input, err := range c.agreementWorkflows(agreements, c.agreementMetadata) {
 		if err != nil {
 			return nil, err
 		}
 		evidence = append(evidence, verifyrun.AgreementEvidence{
-			ChangeID: agreement.ChangeID, RequestRevision: agreement.RequestRevision,
-			Summary: revision.card.Summary, FlowKeys: changedFinishedFlowKeys(previous, current),
+			ChangeID: input.agreement.ChangeID, RequestRevision: input.agreement.RequestRevision,
+			Summary: input.revision.card.Summary, FlowKeys: changedFinishedFlowKeys(input.previous, input.workflow),
 		})
-		previous = current
 	}
 	return evidence, nil
+}
+
+// agreementWorkflows opens the first baseline and each exact confirmed
+// workflow. Callers resolve revisions from a card snapshot or under the card lock.
+func (c *ControlPlane) agreementWorkflows(
+	agreements []buildAgreement, read func(buildAgreement) (storedChangeCard, storedRevision, error),
+) iter.Seq2[agreementWorkflowInput, error] {
+	return func(yield func(agreementWorkflowInput, error) bool) {
+		var previous *evaluationWorkflow
+		for index, agreement := range agreements {
+			record, revision, err := read(agreement)
+			if err != nil {
+				yield(agreementWorkflowInput{}, err)
+				return
+			}
+			if index == 0 {
+				previous, err = c.cards.agreementWorkflow(revision.baselineEval, revision.baselineEvaluation)
+				if err != nil {
+					yield(agreementWorkflowInput{}, err)
+					return
+				}
+			}
+			workflow, err := record.revisionWorkflow(revision)
+			if err != nil {
+				yield(agreementWorkflowInput{}, err)
+				return
+			}
+			input := agreementWorkflowInput{
+				agreement: agreement, revision: revision, previous: previous, workflow: workflow,
+			}
+			if !yield(input, nil) {
+				return
+			}
+			previous = workflow
+		}
+	}
 }
 
 // agreementsChangeFinishedFlows derives whether a target needs tests for a

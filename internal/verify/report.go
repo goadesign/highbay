@@ -404,6 +404,19 @@ func DecodeReport(r io.Reader) (Report, error) {
 	return report, nil
 }
 
+// CheckDigest confirms that the report body matches its issued digest.
+// Saved-report readers call it after matching the digest to the result they requested.
+func (r Report) CheckDigest() error {
+	digest, err := r.computeDigest()
+	if err != nil {
+		return err
+	}
+	if digest != r.Digest {
+		return errors.New("verification report content differs from its issued digest")
+	}
+	return nil
+}
+
 // checkArtifacts requires the scenario to report exactly the binding's
 // candidate binaries, each once, with the bound digests, and returns the
 // first check that fails, or the zero artifactFault when none does. Assemble

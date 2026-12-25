@@ -372,17 +372,24 @@ func (c *ControlPlane) agreementMetadata(agreement buildAgreement) (storedChange
 		return storedChangeCard{}, storedRevision{}, err
 	}
 	if found {
-		revision, exists, err := record.revisionMetadataAt(agreement.RequestRevision)
+		revision, exists, err := record.confirmedAgreement(agreement.RequestRevision)
 		if err != nil {
 			return storedChangeCard{}, storedRevision{}, err
 		}
-		if exists && revision.card.Status == StatusConfirmed {
+		if exists {
 			return record, revision, nil
 		}
 	}
 	return storedChangeCard{}, storedRevision{}, fmt.Errorf(
 		"accepted change %q has no agreement at revision %q", agreement.ChangeID, agreement.RequestRevision,
 	)
+}
+
+// confirmedAgreement resolves the exact revision already adopted by the
+// owner, including revisions since replaced by another agreement.
+func (record storedChangeCard) confirmedAgreement(revision string) (storedRevision, bool, error) {
+	saved, found, err := record.revisionMetadataAt(revision)
+	return saved, found && saved.card.Status == StatusConfirmed, err
 }
 
 // saveGeneratedTarget stores the generated commit before its ref is visible.

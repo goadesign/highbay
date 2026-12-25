@@ -202,22 +202,24 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 	require.Len(t, receipt.Receipts, 1)
 	queued, ok := receipt.Receipts[0].Destination.AsQueued()
 	require.True(t, ok)
-	changeSaved := func(answer genhighbay.DecisionChoice) *genhighbay.DesignUpdate {
+	changeSaved := func(prior genhighbay.AcceptedDecisionAnswer, answer genhighbay.DecisionChoice) *genhighbay.DesignUpdate {
 		t.Helper()
 		update, err := cp.ChangeDesignAnswer(user, &genhighbay.ChangeDesignAnswerPayload{
 			ChangeID: changed.ChangeID, RequestRevision: changed.RequestRevision, UpdateID: queued.UpdateID,
-			Answer: &genhighbay.DecisionSubmission{DecisionKey: decisionKey, Answer: answer},
+			PreviousAnswer: &prior,
+			Answer:         &genhighbay.DecisionSubmission{DecisionKey: decisionKey, Answer: answer},
 		})
 		require.NoError(t, err)
 		assert.Equal(t, queued.UpdateID, update.UpdateID)
 		return update
 	}
-	replaced := changeSaved(genhighbay.NewDecisionChoiceSelectedOption(selected))
+	replaced := changeSaved(acceptedCommitmentAction(changed.RequestRevision, "keep"),
+		genhighbay.NewDecisionChoiceSelectedOption(selected))
 	newChoice, ok := replaced.Input.AsAnswer()
 	require.True(t, ok)
 	require.Len(t, newChoice.Choices, 1)
 	assert.Equal(t, selected, newChoice.Choices[0].Answer)
-	retainedUpdate := changeSaved(genhighbay.NewDecisionChoiceResolveRemoval(
+	retainedUpdate := changeSaved(acceptedOrdinaryAnswer(newChoice.Choices[0]), genhighbay.NewDecisionChoiceResolveRemoval(
 		&genhighbay.DecisionChoiceBranchResolveRemoval{Action: "keep"},
 	))
 	oldChoice, ok := retainedUpdate.Input.AsResolveRemoval()
@@ -287,6 +289,7 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 				edited = respond(card, "remove")
 				corrected, err := cp.ChangeDesignAnswer(user, &genhighbay.ChangeDesignAnswerPayload{
 					ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, UpdateID: edited,
+					PreviousAnswer: new(acceptedCommitmentAction(card.RequestRevision, "remove")),
 					Answer: &genhighbay.DecisionSubmission{
 						DecisionKey: decisionKey,
 						Answer: genhighbay.NewDecisionChoiceResolveRemoval(&genhighbay.DecisionChoiceBranchResolveRemoval{
@@ -429,13 +432,18 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 
 	// 3. Selecting the 2-delta Option ("adds_container audit_sink" + "adds_call commander->audit_sink")
 	// captures the pre-answer expectation and StructuralSnapshot at card1.
-	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
+	_, err = cp.ChangeDesignAnswer(userCtx, &genhighbay.ChangeDesignAnswerPayload{
 		ChangeID:        card1.ChangeID,
 		RequestRevision: card1.RequestRevision,
-		Answers: []*genhighbay.DecisionSubmission{{
+		UpdateID:        cardWithDraft.DesignUpdates.Items[0].UpdateID,
+		PreviousAnswer: &genhighbay.AcceptedDecisionAnswer{
+			SeenRevision: card1.RequestRevision,
+			Choice:       genhighbay.NewAcceptedDecisionChoiceSelectedOption("Two-person hardware key quorum"),
+		},
+		Answer: &genhighbay.DecisionSubmission{
 			DecisionKey: "rollback_gate",
 			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Record confirmed rollbacks in audit_sink"),
-		}},
+		},
 	})
 	require.NoError(t, err)
 	snapPending := readDecisionSnapshot(t, cp, userCtx, card1.ChangeID, card1.RequestRevision)
@@ -447,9 +455,12 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	cp.mu.RUnlock()
 	require.NoError(t, err)
 	require.True(t, found)
-	_, accepted := stored.unfinishedDecisionAnswer("rollback_gate")
-	require.NotNil(t, accepted)
-	_, pending, err := stored.designAnswerState(accepted)
+	queuedUpdate, _ := stored.unfinishedDecisionAnswer("rollback_gate")
+	require.NotNil(t, queuedUpdate)
+	input, ok := queuedUpdate.Item.Input.AsAnswer()
+	require.True(t, ok)
+	require.Len(t, input.Choices, 1)
+	_, pending, err := stored.designAnswerState(input.Choices[0])
 	require.NoError(t, err)
 	require.NotNil(t, pending)
 	assert.Equal(t, evalV1.Structural, pending.Before, "reopening the queued answer uses the exact earlier structural baseline")
@@ -1865,7 +1876,12 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 	guideCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "guide-1", Kind: CallerGuide})
 	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
 
-	op1 := seedStudioRefreshOp(t, cp, studioOwner, "21111111111111111111111111111111", "batch-v1", baseStudioSystemEval())
+	evaluation := baseStudioSystemEval()
+	evaluation.Decisions = append(evaluation.Decisions, &genhighbay.StudioDecision{
+		Key: "notice_location", FlowKey: evaluation.Flows[0].Key, Prompt: "Where should the notices appear?",
+		Options: []*genhighbay.StudioDecisionOption{{Label: "Keep notices in the ledger", Draft: true}},
+	})
+	op1 := seedStudioRefreshOp(t, cp, studioOwner, "21111111111111111111111111111111", "batch-v1", evaluation)
 	card, err := proposeWithBriefFixture(t, cp, guideCtx, "Batch decision commit verification", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-batch-decisions",
 		StoryRefreshOpID: &op1,
@@ -1956,6 +1972,10 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 				DecisionKey: "rollback_gate",
 				Answer:      genhighbay.NewDecisionChoiceSelectedOption("Record confirmed rollbacks in audit_sink"),
 			},
+			{
+				DecisionKey: "notice_location",
+				Answer:      genhighbay.NewDecisionChoiceSelectedOption("Keep notices in the ledger"),
+			},
 		},
 	})
 	require.NoError(t, err)
@@ -2002,16 +2022,24 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 	// Each new answer returns the held update to the Architect as new work.
 	// Taking it keeps that identity; returning it again replaces it.
 	generations := []string{beforeTake.Unread[pendingIndex].Generation}
+	priorAnswer := genhighbay.AcceptedDecisionAnswer{
+		SeenRevision: card.RequestRevision,
+		Choice:       genhighbay.NewAcceptedDecisionChoiceSelectedOption("Record confirmed rollbacks in audit_sink"),
+	}
 	for _, option := range []genhighbay.DecisionChoiceBranchSelectedOption{
 		"Two-person hardware key quorum", "Record confirmed rollbacks in audit_sink",
 	} {
 		_, err = cp.ChangeDesignAnswer(userCtx, &genhighbay.ChangeDesignAnswerPayload{
 			ChangeID: card.ChangeID, UpdateID: applying.UpdateID, RequestRevision: card.RequestRevision,
+			PreviousAnswer: &priorAnswer,
 			Answer: &genhighbay.DecisionSubmission{
 				DecisionKey: "rollback_gate", Answer: genhighbay.NewDecisionChoiceSelectedOption(option),
 			},
 		})
 		require.NoError(t, err)
+		priorAnswer.Choice = genhighbay.NewAcceptedDecisionChoiceSelectedOption(
+			genhighbay.AcceptedDecisionChoiceBranchSelectedOption(option),
+		)
 		returned, err := cp.assignmentGenerations(t.Context())
 		require.NoError(t, err)
 		index := slices.IndexFunc(returned.Unread, func(generation AssignmentGeneration) bool {
@@ -2036,6 +2064,35 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 		})
 		require.NoError(t, err)
 	}
+
+	// The person's correction resumes an Architect-reported block even after
+	// another proposal becomes current. Other choices retain their own revision.
+	op2 := seedStudioRefreshOp(t, cp, studioOwner, "21111111111111111111111111111112", "batch-v2", evaluation)
+	current, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
+		RevisionNote: "Refresh the rollout review.", StoryRefreshOpID: &op2,
+		Analysis: studioCP1RevisionAnalysis(card.Examples),
+	})
+	require.NoError(t, err)
+	require.NotEqual(t, card.RequestRevision, current.RequestRevision)
+	corrected, err := cp.ChangeDesignAnswer(userCtx, &genhighbay.ChangeDesignAnswerPayload{
+		ChangeID: card.ChangeID, UpdateID: applying.UpdateID, RequestRevision: current.RequestRevision,
+		PreviousAnswer: &priorAnswer,
+		Answer: &genhighbay.DecisionSubmission{
+			DecisionKey: "rollback_gate",
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Two-person hardware key quorum"),
+		},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, applying.UpdateID, corrected.UpdateID)
+	assert.Equal(t, genhighbay.DesignUpdateStateKindPending, corrected.Status.Kind())
+	choices, ok := corrected.Input.AsAnswer()
+	require.True(t, ok)
+	require.Len(t, choices.Choices, 2)
+	assert.Equal(t, current.RequestRevision, choices.Choices[0].SeenRevision)
+	assert.Equal(t, "notice_location", choices.Choices[1].DecisionKey)
+	assert.Equal(t, "Keep notices in the ledger", choices.Choices[1].Answer)
+	assert.Equal(t, card.RequestRevision, choices.Choices[1].SeenRevision)
 }
 
 // TestStudioProposalAndRevisionRejectAnalysisAmbiguities proves the documented

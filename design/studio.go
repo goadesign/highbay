@@ -818,7 +818,7 @@ func studioMethods() {
 	})
 
 	Method("answer_decisions", func() {
-		Description("Save answers to Story Decisions or responses to changes to earlier Change Card answers on the exact revision the person read. Validate every answer before writing the Change Card once. Return where each choice was recorded, or the exact Design update that owns the remaining work.")
+		Description("Save answers to Story Decisions or responses to changes to earlier Change Card answers on the exact revision the person read. If a different answer still awaits the Architect or the owner's review after a decline, refuse the whole batch and identify the answer to review. Return where each choice was recorded, or the exact Design update that owns the remaining work.")
 		Payload(func() {
 			Attribute("change_id", String, "Change Card identifier.", func() { MinLength(1) })
 			Attribute("request_revision", String, "Exact proposal revision the person saw when answering.", func() {
@@ -834,34 +834,39 @@ func studioMethods() {
 			Required("receipts")
 		})
 		Error("not_found", ErrorResult, "No Change Card, Decision, or earlier question exists with the given identifiers.")
+		Error("answer_changed", AnswerChangeConflict, "A saved answer is waiting. Review its receipt before replacing it. No answers from this submission were saved.")
 		Error("conflict", ErrorResult, "The proposal changed, the question belongs to an earlier proposal, or the response is already saved.")
 		Error("unprocessable", ErrorResult, "A decision key is duplicated, or a selected option is not on its decision or has no commitment to authorize.")
 		HTTP(func() {
 			POST("/changes/{change_id}/decisions/answers")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
+			Response("answer_changed", StatusConflict)
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
 		})
 	})
 
 	Method("change_design_answer", func() {
-		Description("Replace one accepted answer in its exact Design update on the proposal the person read. Keep the update ID and the other choices in order. A replacement on an update the Architect could not apply readies that update for another attempt. If the Architect is applying the update or already applied it, return a refusal without changing it.")
+		Description("Replace one accepted answer in its exact Design update on the proposal the person read if the choice still matches the receipt they opened. Keep the update ID and the other choices in order. Repeating an identical accepted replacement on the current proposal returns the saved update. After the person declines a proposal, return the update to the Architect once all remaining choices have been reviewed on the current design. A correction to an answer the Architect reported as blocked resumes the assignment.")
 		Payload(func() {
 			designUpdateIdentity()
 			Attribute("request_revision", String, "Exact proposal revision the person saw when changing the answer.", func() {
 				Pattern("^[0-9a-f]{64}$")
 			})
+			Attribute("previous_answer", AcceptedDecisionAnswer, "Exact accepted choice the person saw on the addressed Decision's receipt before editing.")
 			Attribute("answer", DecisionSubmission, "The decision already in the update and its replacement choice.")
-			Required("change_id", "update_id", "request_revision", "answer")
+			Required("change_id", "update_id", "request_revision", "previous_answer", "answer")
 		})
 		Result(DesignUpdate)
 		designUpdateWriteErrors()
-		Error("answer_update_started", ErrorResult, "The Architect is applying the addressed update or already applied it. No changes were saved.")
+		Error("answer_changed", AnswerChangeConflict, "The addressed answer changed. Review its current choice before replacing it.")
+		Error("answer_update_started", ErrorResult, "The Architect is applying the addressed update or already applied it. Submit a different answer as a new Design update.")
 		HTTP(func() {
 			POST("/changes/{change_id}/design-updates/{update_id}/answer")
 			Response(StatusOK)
 			designUpdateErrorResponses()
+			Response("answer_changed", StatusConflict)
 			Response("answer_update_started", StatusConflict)
 		})
 	})
@@ -894,22 +899,25 @@ func studioMethods() {
 	})
 
 	Method("get_skeptic_assignment", func() {
-		Description("Return the Skeptic's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated Skeptic session; it takes no payload. The call returns at once when a review, defect recheck, or waived early-agreement review is owed, and otherwise waits up to about 30 seconds for work to appear before returning the current outcome. The outcome is derived from the saved proposals and submitted reviews alone: reading it marks nothing read, and every owed outcome carries the change, the exact revision to inspect, and how the original request is reached.")
+		Description("Return the authenticated Skeptic's next review and the calls valid from it. The read returns when work is owed or waits up to about 30 seconds for work to appear. A waived review of a replaced Agreement is offered while the exact Agreement is in the open build's newest accepted target. A landing Highbay sees in Git closes the build for this decision. Reading it marks nothing read. Every owed outcome carries the change, exact revision, and how to reach the original request.")
 		Result(SkepticAssignmentOutcome)
+		Error("unavailable", ErrorResult, "Highbay could not establish the current Skeptic assignment. The caller can retry the read.")
 		Tool("get_skeptic_assignment", "Read your current work outcome; it takes no arguments and Highbay derives the work from your session. The result's work says exactly one of: review_owed (open the assigned review_id and reviewed_revision with get_studio_snapshot, inspect relevant evidence with read_design_detail, then submit_design_review with the same review_id and the revision inspected), recheck_owed (check each repair named in defect_ids on reviewed_revision and submit exactly one passed or failed verdict per defect ID, with any new findings in the same submission), early_agreement_owed (inspect the assigned review_id and proposal_revision and submit its review with empty rechecks), or no_work. next_actions names the valid next calls; follow it. original_brief says how to reach the original request: saved_brief opens with get_brief, no_saved_brief reads it with get_change.")
 		HTTP(func() {
 			GET("/assignments/skeptic")
 			Response(StatusOK)
+			Response("unavailable", StatusServiceUnavailable)
 		})
 	})
 
 	Method("submit_design_review", func() {
-		Description("Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A report on a proposal whose review was waived is recorded against the agreement that adopted it. The result returns the Skeptic's next work outcome, the same envelope get_skeptic_assignment returns, derived from the saved state after this submission: the next owed review or recheck, or no_work when none remains.")
+		Description("Save the Skeptic's findings and assigned defect rechecks for the exact revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A waived review is saved against the Agreement that adopted it. Highbay checks the next work before accepting a new report and returns that work in the same envelope as get_skeptic_assignment. An exact replay returns the current work or confirms prior acceptance if Highbay cannot read the next assignment.")
 		Payload(SubmitDesignReviewPayload)
 		Result(SkepticAssignmentOutcome)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "The recheck names an earlier proposal or no review is outstanding for this submission.")
 		Error("unprocessable", ErrorResult, "A finding target or recheck does not match the reviewed proposal or assignment.")
+		Error("unavailable", ErrorResult, "Highbay could not determine the next assignment. The message distinguishes a report that was not saved from an exact replay of an accepted report.")
 		Tool("submit_design_review", "Record the review of the exact proposal you inspected using the assigned review_id. Use reviewed for passed checks, defect for required repairs, dissent for an acceptable design you would change, and needs_decision for choices only the person can make. Supply one result for each assigned defect recheck. It returns your next work outcome: follow its next_actions, and when it names another owed review or recheck, do that work next without waiting for a new notice.")
 		HTTP(func() {
 			POST("/changes/{change_id}/design-review")
@@ -917,6 +925,7 @@ func studioMethods() {
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
 		})
 	})
 

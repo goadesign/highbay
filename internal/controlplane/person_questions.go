@@ -34,12 +34,12 @@ func (c *ControlPlane) AskPerson(
 	if err != nil {
 		return nil, err
 	}
-	subject, err := c.personQuestionSubject(principal, p.Subject)
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.ask_person")
+	defer span.End()
+	subject, err := c.personQuestionSubject(ctx, principal, p.Subject)
 	if err != nil {
 		return nil, err
 	}
-	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.ask_person")
-	defer span.End()
 	result, err := team.AskPersonQuestion(
 		ctx, string(principal.Kind), principal.CallerID,
 		strings.TrimSpace(p.Question), strings.TrimSpace(p.Context), subject)
@@ -95,7 +95,7 @@ func (c *ControlPlane) DismissPersonQuestion(ctx context.Context, p *genhighbay.
 // against a card or brief this caller owns; every other role must omit it
 // and Highbay derives the subject from the role's current assignment.
 func (c *ControlPlane) personQuestionSubject(
-	principal Principal, supplied *genhighbay.PersonQuestionSubject,
+	ctx context.Context, principal Principal, supplied *genhighbay.PersonQuestionSubject,
 ) (*genhighbay.PersonQuestionSubject, error) {
 	if principal.Kind == CallerGuide {
 		if supplied == nil {
@@ -142,11 +142,13 @@ func (c *ControlPlane) personQuestionSubject(
 		}
 		return personQuestionProjectSubject(), nil
 	case CallerSkeptic:
-		c.mu.RLock()
-		defer c.mu.RUnlock()
-		changeID, found, err := c.oldestOwedSkepticChange()
+		changeID, found, err := c.oldestOwedSkepticChange(ctx)
 		if err != nil {
-			return nil, err
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			recordBuildError(trace.SpanFromContext(ctx), err, "select the Skeptic question subject")
+			return nil, genhighbay.MakeTeamUnavailable(errors.New("Highbay could not read your assignment to place the question. Try asking again."))
 		}
 		if found {
 			return personQuestionChangeSubject(changeID), nil
@@ -160,17 +162,30 @@ func (c *ControlPlane) personQuestionSubject(
 // oldestOwedSkepticChange returns the change of the Skeptic's oldest owed
 // review: the first item of the one derivation the Skeptic work read and
 // assignmentGenerations also use, which returns owed work oldest draft
-// first. The caller holds c.mu.
-func (c *ControlPlane) oldestOwedSkepticChange() (string, bool, error) {
-	records, err := c.ownerChangeCards(c.team.Owner)
-	if err != nil {
+// first.
+func (c *ControlPlane) oldestOwedSkepticChange(ctx context.Context) (string, bool, error) {
+	c.mu.RLock()
+	queue, err := c.skepticQueueLocked(c.team.Owner)
+	c.mu.RUnlock()
+	if len(queue.work) == 0 {
 		return "", false, err
 	}
-	owed := deriveSkepticOwed(records)
-	if len(owed) == 0 {
-		return "", false, nil
+	if !queue.work[0].requiresOpenBuild {
+		return queue.work[0].changeID, true, nil
 	}
-	return owed[0].changeID, true, nil
+	var observed skepticBuildObservation
+	if err == nil {
+		queue, observed, err = c.observeSkepticQueue(ctx, c.team.Owner, queue)
+	}
+	for _, item := range queue.work {
+		switch item.eligibility(observed.landed, err) {
+		case skepticReviewOwed:
+			return item.changeID, true, nil
+		case skepticReviewUnresolved:
+			return "", false, err
+		}
+	}
+	return "", false, err
 }
 
 // personQuestionChangeSubject builds the subject naming one saved change.

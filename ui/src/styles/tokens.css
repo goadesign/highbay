@@ -131,9 +131,16 @@
      (detail-pane.css). */
   --workspace-pane-w: 0px;
   --dock-side-width: 440px;
+  --dock-width-minimum: 360px;
+  /* The workspace width measured by dock.tsx and the right limit set by dock.css. */
+  --dock-workspace-width: initial;
+  --dock-width-maximum: initial;
+  --dock-preferred-width: initial;
+  --dock-width: var(--dock-side-width);
   /* Project channel's reading column; the panel header below the stage aligns to it. */
   --channel-column-w: 840px;
   --workspace-activity-h: 0px;
+  --answer-editor-clearance: 0px;
   --activity-panel-w: 384px;
   --select-opening-height: 380px;
   --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-dock-h));
