@@ -4621,6 +4621,34 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   retry.props.onStartSaved();
   assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "adopt_with_request"]);
 
+  // Continue names the saved commit whose checks passed: the request's own,
+  // or the starting commit of the migration a feature waits behind, which
+  // the server compares before it sends anything.
+  const continued = [];
+  const continueRequest = WorkspaceBriefStage({
+    ...checkedCommit, onContinueDesign: (...args) => continued.push(args),
+    brief: { ...checkedCommit.brief, action: "continue" },
+    workspaceAdoption: { ...checkedCommit.workspaceAdoption, next_action: "send_request" },
+  });
+  const continueMarkup = renderToStaticMarkup(continueRequest);
+  assert.deepEqual(continueMarkup.match(/>Continue designing</g), [">Continue designing<"]);
+  assert.doesNotMatch(continueMarkup, /Plan migration|Send to Architect|Waiting for baseline/);
+  assert.equal(deliveryRowLabel({
+    change_id: "chg-feature", state: "reading", action: "continue", delivery: checkedCommit.brief.delivery,
+  }, { ...checkedCommit.workspaceAdoption, next_action: "send_request" }), "Ready to continue");
+  continueRequest.props.onSend();
+  const planFeature = WorkspaceBriefStage({
+    ...briefStageProps, onContinueDesign: (...args) => continued.push(args),
+    brief: { ...briefStageProps.brief, action: "continue" },
+    migration: { ...cleanupMigration, state: "ready_to_plan", cleanup: undefined, migration_commit: undefined,
+      checkout_commit: startCommit, can_stop: false },
+  });
+  const planMarkup = renderToStaticMarkup(planFeature);
+  assert.deepEqual(planMarkup.match(/>Plan migration</g), [">Plan migration<"], "the request card owns the feature's continue");
+  assert.doesNotMatch(planMarkup, /Continue designing/);
+  planFeature.props.onSend();
+  assert.deepEqual(continued, [["chg-feature", migrationCommit], ["chg-feature", startCommit]]);
+
   // ProjectHome leads with the failed service boundary check, preserves the saved feature, and wires explicit retry.
   assert.equal(adoptionLeadsProjectHome(failed.workspaceAdoption, undefined, false), true);
   assert.equal(adoptionLeadsProjectHome(undefined, { state: "discarded", message: "Files were kept." }, false), false);
@@ -6372,11 +6400,11 @@ test("a migration ready to plan offers Plan migration once, naming the saved wor
   const discover = renderToStaticMarkup(React.createElement(Panel, props(standalone)));
   assert.equal(plans(discover), 1);
   assert.match(discover, /Ready to plan/);
-  assert.match(discover, /The Architect has not been asked to open the migration yet/);
+  assert.match(discover, /Checks passed\. You’ll review the migration proposal before any code changes\./);
   assert.doesNotMatch(discover, /Send to Architect|Starting migration/);
   const featurePage = renderToStaticMarkup(React.createElement(Panel, props(feature, true)));
   assert.equal(plans(featurePage), 0, "the feature's request card owns its continue");
-  assert.match(featurePage, /Your feature stays queued/);
+  assert.match(featurePage, /You’ll review the migration proposal before work starts on your feature\./);
   for (const state of ["waiting_for_architect", "retry_architect"]) {
     const html = renderToStaticMarkup(React.createElement(Panel, props({ ...standalone, state })));
     assert.equal(plans(html), 0, state);

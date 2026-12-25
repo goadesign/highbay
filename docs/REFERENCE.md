@@ -1255,6 +1255,7 @@ all act for that owner.
 | [`check_test_repair`](#check_test_repair) |  |  | | | | | MCP tool and HTTP (`test_repair` worker) |
 | [`start_repository_brief`](#start_repository_brief) | ✓ |  | | | | | HTTP |
 | [`start_saved_repository_brief`](#start_saved_repository_brief) | ✓ |  | | | | | HTTP |
+| [`continue_repository_design`](#continue_repository_design) | ✓ |  | | | | | HTTP |
 | [`begin_migration_change`](#begin_migration_change) |  | ✓ | | | | | MCP tool and HTTP |
 | [`skip_legacy_cleanup`](#skip_legacy_cleanup) | ✓ |  | | | | | HTTP |
 | [`start_legacy_cleanup`](#start_legacy_cleanup) | ✓ |  | | | | | HTTP |
@@ -1476,7 +1477,7 @@ nonblank `brief`, an `attachments` array with up to five files, and optional
 with the existing permissions, commits the brief and files, then tries to wake the
 Architect when repository setup allows design work. It returns the change ID,
 original words, file metadata, submission time, and server-computed `action`
-(`start`, `retry`, or `none`). A replay with the same UUID, words, and files
+(`start`, `continue`, `retry`, or `none`). A replay with the same UUID, words, and files
 returns the original brief. Different words or files with that UUID return
 `conflict`.
 
@@ -2198,6 +2199,30 @@ notice is being sent, or for any other commit. Returns `SubmittedBrief`
 (`202 Accepted`), or `not_found` (`404`), `conflict` (`409`), `unprocessable`
 (`422`), `not_implemented` (`501`), or `unavailable` (`503`).
 
+#### `continue_repository_design`
+
+`POST /workspace/adoption/changes/{change_id}/continue`, the browser user.
+Highbay tells the Architect about a saved request or migration in the step
+after its last check, and only while the checkout is on the checked commit.
+When that check passed while another commit was checked out, the request's
+`action` is `continue`, or the migration's `state` is `ready_to_plan`, once the
+checkout is back on that commit. Discover then offers **Continue designing**,
+or **Plan migration** for a migration. Pass the `change_id` of the saved
+request, of the feature a migration holds, or of a standalone migration, and
+the `commit` Discover showed. Highbay sends only the notice that waits: the
+request itself, the follow-up for an Architect told to wait for the checks, or
+the migration notice. It keeps the saved scope and answers, starts no check,
+and never resends a notice it could not confirm; use
+[`send_brief_to_architect`](#send_brief_to_architect) or
+[`resume_repository_migration`](#resume_repository_migration) for that.
+Returns `204 No Content` after the Architect is notified, or `not_found`
+(`404`) when the owner has no such request or migration, `conflict` (`409`)
+when the request, the migration or the checkout changed after the page loaded
+(Discover then shows the next step), `unprocessable` (`422`) when the
+Architect's selected client or permissions prevent starting it, or
+`team_unavailable` (`503`) when Highbay could not reach the project channel or
+wake the Architect. A notice that fails to post waits for that retry.
+
 #### `start_repository_migration`
 
 `POST /workspace/adoption/migrations`, the browser user. Pass a
@@ -2347,7 +2372,7 @@ accepted brief for that owner.
 `GET /changes/briefs/{change_id}`, the browser user. Returns the saved brief,
 the Architect's first read time, any outcomes and private source notes it
 recorded, any `delivery` scope/state, and the server-computed `action` (`start`,
-`retry`, or `none`). With `correction_details=true`, the response includes
+`continue`, `retry`, or `none`). With `correction_details=true`, the response includes
 the saved corrections and their current dispositions. This read does not
 mark the brief as opened. Returns `not_found` if the caller has no such brief.
 
@@ -2708,7 +2733,7 @@ project. It shows its ordinary reconnect state for a lost connection.
   `feature_change_id`, `starting_commit`, `target_branch`, `checkout_commit`, `can_stop`, optional
   `migration_commit` and `feature_commit`, optional `cleanup`, and `state`:
   `waiting_for_baseline`, `waiting_for_architect`, `retry_architect`,
-  `restart`, `review_service_imports`, `unowned_files`, `designing`, `cleanup`, `checkout_changed`,
+  `ready_to_plan`, `restart`, `review_service_imports`, `unowned_files`, `designing`, `cleanup`, `checkout_changed`,
   `original_folder_required`, or `ready`) even after `adoption` clears when
   the migration opens its design.
   For `checkout_changed`, `target_branch` and `checkout_commit` identify
@@ -2717,6 +2742,10 @@ project. It shows its ordinary reconnect state for a lost connection.
   For `original_folder_required`, the project owner must stop Highbay,
   restore the original folder at the project path, and open the saved request
   again. The migration and any cleanup evidence remain saved.
+  `ready_to_plan` means the checks passed on `starting_commit` and the
+  Architect has not been asked to plan the migration, for example because
+  another commit was checked out when they finished;
+  [`continue_repository_design`](#continue_repository_design) sends that notice.
   `restart` keeps the saved migration choice on the passing commit.
   `review_service_imports` asks the owner to submit a choice with
   `import_check_op_id` from the passing rerun before that migration may start.

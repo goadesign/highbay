@@ -20,7 +20,9 @@ import (
 // matches gets a conflict that sends nothing, and a post that fails stays for
 // the owner's Retry.
 func TestContinueDesign(t *testing.T) {
+	t.Parallel()
 	t.Run("an owed follow-up continues on return", func(t *testing.T) {
+		t.Parallel()
 		p := newHeldBaselineProject(t)
 		owed := p.start(t, "c1d6c0e2-5a4b-4f0e-9d0c-1b7a6e2f3a41")
 		received := p.start(t, "5e0b7d1c-2f4a-4c3e-8b6d-9a1f0e2c3d4b")
@@ -68,6 +70,7 @@ func TestContinueDesign(t *testing.T) {
 	})
 
 	t.Run("a failed post stays for Retry", func(t *testing.T) {
+		t.Parallel()
 		p := newHeldBaselineProject(t)
 		owed := p.start(t, "0a9b8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d")
 		p.awaitWakes(t, "wake:"+owed, 1)
@@ -90,6 +93,7 @@ func TestContinueDesign(t *testing.T) {
 	})
 
 	t.Run("a restart while away keeps the notice for Continue", func(t *testing.T) {
+		t.Parallel()
 		p := newHeldBaselineProject(t)
 		owed := p.start(t, "7f6e5d4c-3b2a-4190-8f7e-6d5c4b3a2918")
 		p.awaitWakes(t, "wake:"+owed, 1)
@@ -104,6 +108,7 @@ func TestContinueDesign(t *testing.T) {
 	})
 
 	t.Run("two requests each continue once", func(t *testing.T) {
+		t.Parallel()
 		p := newHeldBaselineProject(t)
 		first := p.start(t, "3c2b1a09-8f7e-4d6c-b5a4-938271605f4e")
 		second := p.start(t, "9e8d7c6b-5a49-4382-a716-f5e4d3c2b1a0")

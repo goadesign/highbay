@@ -341,6 +341,7 @@ export function WorkspaceAdoptionCards({
           onOpenOutput={adoption.openOutput}
           onOpenStoryReport={(runID) => void adoption.openCleanupStoryReport(runID)}
           onRetryArchitect={(changeID) => void adoption.resumeMigration(changeID)}
+          onContinue={(changeID, commit) => void adoption.continueMigration(changeID, commit)}
           onNavigate={onNavigate}
           onRefresh={onRefresh}
         />

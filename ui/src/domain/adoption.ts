@@ -888,6 +888,8 @@ export function deliveryRowLabel(
     if (needsServiceChoice(adoption)) return "Choose service";
     return "Ready to start";
   }
+  // The Architect may already be reading; only the owner's Continue moves it on.
+  if (change.action === "continue") return "Ready to continue";
   const setupHeading = repositorySetupHeading(adoption);
   if (change.state === "reading" && setupHeading === undefined) return "Being drafted";
   if (change.delivery === undefined) return repairRowLabel(testRepair) ?? setupHeading ?? "Starting the Architect";

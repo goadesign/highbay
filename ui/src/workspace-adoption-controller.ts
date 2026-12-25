@@ -115,7 +115,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   let sourceRead: AbortController | undefined;
   const state = {
     baseline: actionState<"start">(),
-    migration: actionState<"start" | "stop" | "resume">(),
+    migration: actionState<"start" | "stop" | "resume" | "continue">(),
     repair: actionState<"start" | "approve" | "discard">(),
     confirmedRepairKey: null as string | null,
     cleanup: actionState<"start" | "skip" | "approve" | "discard">(),
@@ -664,6 +664,14 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       () => "Migration status updated.");
   }
 
+  // continueMigration asks the Architect to plan a migration whose checks
+  // passed on commit, naming the saved feature or the standalone migration.
+  function continueMigration(changeID: string, commit: string) {
+    return runAction("migration", "continue",
+      () => host.request("continue_repository_design", { change_id: changeID, commit }),
+      () => "The Architect was notified.");
+  }
+
   function startLegacyCleanup(migrationChangeID: string) {
     return runAction("cleanup", "start", () => host.request("start_legacy_cleanup", { migration_change_id: migrationChangeID }),
       () => "Legacy cleanup started.");
@@ -756,6 +764,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     startMigration,
     stopMigration,
     resumeMigration,
+    continueMigration,
     beginCheckAction: checks.beginAction,
     confirmationFor: checks.confirmationFor,
     confirmCheckStopped: checks.confirmCheckStopped,

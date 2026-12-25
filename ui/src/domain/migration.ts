@@ -147,7 +147,7 @@ export function migrationStatusSummary(
       return {
         badgeVariant: "accent",
         badgeLabel: "Ready to plan",
-        detail: `Baseline tests passed on commit ${startShort}. The Architect has not been asked to open the migration yet.${standalone ? "" : " Your feature stays queued."}`,
+        detail: `Checks passed. You’ll review the migration proposal before ${standalone ? "any code changes" : "work starts on your feature"}.`,
       };
     case "retry_architect":
       return {
