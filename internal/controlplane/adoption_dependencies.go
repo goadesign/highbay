@@ -187,6 +187,37 @@ func (d *adoptionDependencies) failureMessage() string {
 	return message.String()
 }
 
+// validateSavedDependencyCheck checks the saved inputs, the folder identity
+// and the metadata each outcome needs. A repair can save a passed check
+// without a start time. Only a check that may still hold the slot needs one.
+func validateSavedDependencyCheck(check *adoptionDependencies) error {
+	switch {
+	case !opIDPattern.MatchString(check.OpID):
+		return errors.New("saved dependency check has an invalid operation ID")
+	case strings.TrimSpace(check.Policy) == "":
+		return errors.New("saved dependency check has no policy")
+	}
+	if err := validateSavedTarget(check.Target); err != nil {
+		return fmt.Errorf("saved dependency check has %w", err)
+	}
+	switch check.State {
+	case "checking", "cleanup_failed":
+		if check.StartedAt.IsZero() {
+			return errors.New("saved dependency check has no start time")
+		}
+	case "update", "failed":
+		if check.State == "update" || check.Block != nil {
+			if err := genhighbay.ValidateDependencyFloorBlockValue(check.Block); err != nil {
+				return fmt.Errorf("invalid saved dependency update: %w", err)
+			}
+		}
+	case "passed", "missing_manifest", "stopped":
+	default:
+		return fmt.Errorf("invalid dependency check state %q", check.State)
+	}
+	return nil
+}
+
 // dependencyRetryTarget identifies the unchanged repository authorized by
 // Start when its dependency check is missing, failed or interrupted. The
 // caller holds the card lock and has confirmed that no check is live.
