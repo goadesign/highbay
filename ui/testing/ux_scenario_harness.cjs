@@ -2141,6 +2141,18 @@ async function checkLiveRosterMembership(tab, origin, viewports, theme, captureD
   }
   if (failures.length > 0) throw new Error(`Roster arrival changed an open list:\n${failures.join("\n")}`);
   await setViewportAndTheme(tab, viewports[0], theme);
+  await openProjectChannel(tab);
+  await openActivityTerminal(tab);
+  await evaluate(tab, `document.querySelector('#highbay-agents [role="separator"]').focus({ preventScroll: true })`);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Home", code: "Home", windowsVirtualKeyCode: 36 }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Home", code: "Home", windowsVirtualKeyCode: 36 }, tab.sessionId);
+  await openWorkspacePicker(tab, "Switch terminal");
+  await evaluate(tab, `Array.from(document.querySelectorAll(${JSON.stringify(option)}))
+    .find(item => item.textContent.trim().startsWith("Tester")).focus()`);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, tab.sessionId);
+  await verifyTightTerminal(tab, 360, "Tester", viewports[0], theme, captureDir);
+  await closeAgentsDock(tab);
   return { nextState: next, ...transition };
 }
 
@@ -3782,34 +3794,72 @@ async function verifyDockTabs(tab, viewports, theme, liveTerminal, captureDir) {
   await setViewportAndTheme(tab, viewports[0], theme);
 }
 
-// verifyDockPreference adjusts the separator with the keyboard, then uses the
-// normal close, reload and reset actions while checking the rendered height.
-async function verifyDockPreference(tab, viewports, theme) {
+// verifyTightTerminal keeps the role and its actions legible at the chosen
+// width, including a visible shortcut when the terminal has live input.
+async function verifyTightTerminal(tab, width, name, viewport, theme, captureDir) {
+  const toolbar = `(() => {
+    const pane = document.querySelector("#highbay-agents");
+    const bar = pane?.querySelector(".workspace-terminal-toolbar");
+    const name = bar?.querySelector(".ui-select-value, :scope > strong");
+    const hint = bar?.querySelector(".terminal-escape-hint");
+    const expand = bar?.querySelector("[data-terminal-size]");
+    return { width: pane?.offsetWidth, name: name?.textContent.trim(),
+      nameFits: name !== null && name !== undefined && name.scrollWidth <= name.clientWidth + 1,
+      shortcut: (hint?.getBoundingClientRect().width ?? 0) > 0,
+      action: expand?.getAttribute("aria-label"), actionFits: expand && expand.getBoundingClientRect().right <= bar.getBoundingClientRect().right + 1 };
+  })()`;
+  const fits = await until(tab, `(() => {
+    const t = ${toolbar};
+    return t.width === ${width} && t.name === ${JSON.stringify(name)} && t.nameFits && t.actionFits &&
+      t.action === "Expand terminal" && t.shortcut;
+  })()`);
+  if (captureDir) {
+    for (const appearance of ["light", "dark"]) {
+      await setViewportAndTheme(tab, viewport, appearance);
+      await capturePNG(tab, path.join(captureDir, `terminal-toolbar-${width}-${name.toLowerCase()}-${appearance}.png`));
+    }
+    await setViewportAndTheme(tab, viewport, theme);
+  }
+  if (fits.timed_out) throw new Error(`terminal toolbar at ${width}px: ${JSON.stringify(await evaluate(tab, toolbar))}`);
+}
+
+// verifyDockPreference checks pointer and keyboard resize, close, reload and
+// reset through the same separator, with independent width and height.
+async function verifyDockPreference(tab, viewports, theme, captureDir) {
+  const desktop = viewports.find((vp) => vp.name === "desktop");
   const laptop = viewports.find((vp) => vp.name === "laptop");
   const phone = viewports.find((vp) => vp.name === "phone-se");
   const selector = '#highbay-agents [role="separator"]';
   const grip = JSON.stringify(selector);
   const pixels = `document.querySelector("#highbay-agents")?.offsetHeight`;
+  const key = async (name, virtualCode, { modifiers = 0, repeats = 0 } = {}) => {
+    const params = { key: name, code: name, windowsVirtualKeyCode: virtualCode, modifiers };
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...params }, tab.sessionId);
+    for (let index = 0; index < repeats; index++) {
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", autoRepeat: true, ...params }, tab.sessionId);
+    }
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...params }, tab.sessionId);
+  };
+  const verifyUnchangedDock = async (label) => {
+    await dragAgentsDock(tab, label, { motion: "press" });
+    await dragAgentsDock(tab, label, { motion: "return" });
+  };
   await setViewportAndTheme(tab, laptop, theme);
   await openProjectChannel(tab);
+  await verifyUnchangedDock("bottom Project channel at its opening height");
   const initial = await evaluate(tab, pixels);
-  for (let step = 1; step <= 3; step++) {
-    await evaluate(tab, `(() => {
-      const grip = document.querySelector(${grip});
-      grip.focus();
-      grip.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }));
-    })()`);
-    const expected = initial + step * 24;
-    const sized = await until(tab, `${pixels} === ${expected} &&
-      Number(document.querySelector(${grip}).getAttribute("aria-valuenow")) === ${expected}`);
-    if (sized.timed_out) throw new Error("the keyboard resize or separator value did not match the dock");
+  const heightIs = (expected) => `${pixels} === ${expected} &&
+    Number(document.querySelector(${grip}).getAttribute("aria-valuenow")) === ${expected}`;
+  await evaluate(tab, `document.querySelector(${grip}).focus({ preventScroll: true })`);
+  await key("ArrowUp", 38, { repeats: 2 });
+  if ((await until(tab, heightIs(initial + 72))).timed_out) throw new Error("the bottom separator lost repeated arrow keys");
+  const draggedHeight = await dragAgentsDock(tab, "bottom Project channel separator");
+  await key("ArrowUp", 38);
+  if ((await until(tab, heightIs(draggedHeight + 24))).timed_out) {
+    throw new Error("the bottom separator did not resize from the height set by dragging");
   }
-  const preferred = await evaluate(tab, `(() => {
-    const grip = document.querySelector(${grip});
-    const maximum = Number(grip.getAttribute("aria-valuemax"));
-    grip.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }));
-    return maximum;
-  })()`);
+  const preferred = await evaluate(tab, `Number(document.querySelector(${grip}).getAttribute("aria-valuemax"))`);
+  await key("End", 35);
   if ((await until(tab, `${pixels} === ${preferred}`)).timed_out) throw new Error("End did not set the maximum dock height");
   await closeAgentsDock(tab);
   await openProjectChannel(tab);
@@ -3832,6 +3882,7 @@ async function verifyDockPreference(tab, viewports, theme) {
     return size.actual < ${preferred} && Math.abs(size.content - size.cards) <= 1 && size.saved === "${preferred}";
   })()`);
   if (fitted.timed_out) throw new Error(`Activity did not fit its cards at the chosen height: ${JSON.stringify(await evaluate(tab, activitySize))}`);
+  await verifyUnchangedDock("bottom Activity fitted below its saved height");
   await closeAgentsDock(tab);
   await openProjectChannel(tab);
   if ((await evaluate(tab, pixels)) !== preferred) throw new Error("opening Activity lost the chosen height");
@@ -3848,9 +3899,243 @@ async function verifyDockPreference(tab, viewports, theme) {
   }
   await setViewportAndTheme(tab, laptop, theme);
   if ((await until(tab, `${pixels} === ${preferred}`)).timed_out) throw new Error("a small viewport overwrote the chosen dock height");
+
+  const dockWidth = `document.querySelector("#highbay-agents")?.offsetWidth`;
+  const orientation = `document.querySelector(${grip})?.getAttribute("aria-orientation")`;
+  const rightGrip = `${orientation} === "vertical"`;
+  const rightBreakpoint = { ...laptop, width: 1360 };
+  const widestDock = `(document.querySelector("#highbay-workspace-view").clientWidth - 920)`;
+  const widthPreference = `localStorage.getItem("highbay.agents.dock-width")`;
+  const heightPreference = `localStorage.getItem("highbay.agents.dock-height")`;
+  const focusDockClose = `document.getElementById("highbay-dock-close").focus({ preventScroll: true })`;
+  const dockGeometry = `(() => {
+    const workspace = document.querySelector("#highbay-workspace-view");
+    const dock = document.querySelector("#highbay-agents");
+    const control = document.querySelector(${grip});
+    const style = dock && getComputedStyle(dock);
+    const reservedWidth = workspace && parseFloat(getComputedStyle(workspace).paddingInlineEnd);
+    const bounds = (element) => {
+      if (!element) return null;
+      const { left, right, top, bottom, width, height } = element.getBoundingClientRect();
+      return { left, right, top, bottom, width, height };
+    };
+    return {
+      innerWidth, clientWidth: document.documentElement.clientWidth,
+      body: bounds(document.body), workspace: bounds(workspace), dock: bounds(dock),
+      stage: bounds(workspace?.querySelector(":scope > main")),
+      reservedWidth, availableWidth: workspace && workspace.clientWidth - reservedWidth,
+      scrollbarGutter: getComputedStyle(document.body).scrollbarGutter,
+      dockWidth: dock?.offsetWidth ?? null, dragging: dock?.dataset.dragging === "true",
+      position: style?.position ?? null,
+      placement: style?.getPropertyValue("--dock-place").trim() ?? null,
+      rightBreakpoint: matchMedia("(min-width: 1360px)").matches,
+      orientation: control?.getAttribute("aria-orientation") ?? null,
+      minimum: control?.getAttribute("aria-valuemin") ?? null,
+      maximum: control?.getAttribute("aria-valuemax") ?? null,
+      value: control?.getAttribute("aria-valuenow") ?? null,
+      savedWidth: ${widthPreference}, savedHeight: ${heightPreference},
+    };
+  })()`;
+  const expectDock = async (condition, message) => {
+    if ((await until(tab, condition)).timed_out) {
+      throw new Error(`${message}: ${JSON.stringify(await evaluate(tab, dockGeometry))}`);
+    }
+  };
+  const clampHeldDrag = async (axis, previousMaximum) => {
+    const clamped = await until(tab, `(() => {
+      const geometry = ${dockGeometry};
+      const drawn = geometry.dock?.${axis};
+      const maximum = Number(geometry.maximum);
+      return geometry.dragging && maximum < ${previousMaximum} && drawn === maximum &&
+        Number(geometry.value) === drawn ? drawn : null;
+    })()`);
+    if (!clamped.timed_out) return clamped.value;
+    throw new Error(`the held ${axis} drag did not use its new limit: ${JSON.stringify(await evaluate(tab, dockGeometry))}`);
+  };
+  await setViewportAndTheme(tab, { ...laptop, width: 1359 }, theme);
+  await expectDock(`${orientation} === "horizontal"`, "the ordinary dock lacked its bottom separator at 1359 pixels");
+  await expectDock(`(() => {
+    const { workspace, dock } = ${dockGeometry};
+    return workspace && dock && dock.left === workspace.left && dock.right === workspace.right;
+  })()`, "the bottom dock did not span the usable workspace at 1359 pixels");
+  // Discover centers a capped stage inside the width reserved for it, so
+  // measure the available workspace as well as the stage's rendered edge.
+  const rightStageFits = `(() => {
+    const { availableWidth, reservedWidth, stage, dock, dockWidth, minimum, maximum, value } = ${dockGeometry};
+    return stage && dock && availableWidth >= 920 && reservedWidth === dock.width &&
+      stage.right <= dock.left && Number(minimum) === 360 && Number(maximum) === ${widestDock} &&
+      Number(value) === dockWidth;
+  })()`;
+  await setViewportAndTheme(tab, rightBreakpoint, theme);
+  await expectDock(rightGrip, "the ordinary dock lacked its right separator at 1360 pixels");
+  await expectDock(`${dockWidth} === Math.min(440, ${widestDock}) && ${rightStageFits}`,
+    "the default right dock did not leave 920 pixels for the workspace at 1360 pixels");
+  await setViewportAndTheme(tab, desktop, theme);
+  await expectDock(rightGrip, "the right edge did not offer a vertical resize separator");
+  const initialWidth = await evaluate(tab, dockWidth);
+  await closeAgentsDock(tab);
+  await openActivityWithPointer(tab);
+  await verifyUnchangedDock("right Activity at its opening width");
+  await closeAgentsDock(tab);
+  await openProjectChannel(tab);
+  await evaluate(tab, `document.querySelector(${grip}).focus({ preventScroll: true })`);
+  await key("Home", 36);
+  await expectDock(`${dockWidth} === 360`, "Home did not set the right minimum width");
+  await key("End", 35);
+  await expectDock(`${dockWidth} === ${widestDock} && ${rightStageFits}`,
+    "End did not set the right maximum width and leave 920 pixels for the workspace");
+  const widestPreference = await evaluate(tab, dockWidth);
+  await setViewportAndTheme(tab, rightBreakpoint, theme);
+  await expectDock(`${rightGrip} && ${dockWidth} === ${widestDock} && ${rightStageFits} &&
+    ${widthPreference} === "${widestPreference}"`, "clamping the right dock overwrote its saved width");
+  await evaluate(tab, focusDockClose);
+  await verifyUnchangedDock("right Project channel clamped below its saved width");
+  await setViewportAndTheme(tab, desktop, theme);
+  await expectDock(`${dockWidth} === ${widestPreference} && ${rightStageFits}`,
+    "widening the window did not recover the saved right dock width");
+  await key("Enter", 13);
+  await key("ArrowLeft", 37, { repeats: 1 });
+  await expectDock(`${dockWidth} === ${initialWidth + 48} && ${rightStageFits}`,
+    "the right separator lost an arrow key immediately after resetting the width");
+  await key("Home", 36);
+  await expectDock(`${dockWidth} === 360 && ${rightStageFits}`, "the right dock did not reach its minimum before dragging");
+  await evaluate(tab, focusDockClose);
+  let releasedWidth;
+  await dragAgentsDock(tab, "right separator while the workspace narrows", {
+    target: widestPreference,
+    beforeRelease: async () => {
+      await setViewportAndTheme(tab, rightBreakpoint, theme);
+      releasedWidth = await clampHeldDrag("width", widestPreference);
+    },
+  });
+  await expectDock(`${dockWidth} === ${releasedWidth} && ${widthPreference} === "${releasedWidth}" && ${rightStageFits}`,
+    "the released drag did not save its displayed width");
+  await setViewportAndTheme(tab, desktop, theme);
+  await expectDock(`${dockWidth} === ${releasedWidth} && ${rightStageFits}`, "widening applied a width the person never chose");
+  await evaluate(tab, focusDockClose);
+  await dragAgentsDock(tab, "right separator while the dock moves below the stage", {
+    target: widestPreference,
+    beforeRelease: async () => {
+      await setViewportAndTheme(tab, laptop, theme);
+      await expectDock(`${orientation} === "horizontal" && document.querySelector("#highbay-agents").dataset.dragging !== "true"`,
+        "the right drag continued after the dock moved below the stage");
+    },
+  });
+  await expectDock(`${widthPreference} === "${releasedWidth}"`, "changing sides saved a canceled right drag");
+  await setViewportAndTheme(tab, desktop, theme);
+  await expectDock(`${dockWidth} === ${releasedWidth} && ${rightStageFits}`, "returning to the right lost the saved width");
+
+  const terminalLayout = `(() => {
+    const dock = document.querySelector("#highbay-agents");
+    const host = dock?.querySelector(".highbay-terminal-host");
+    return {
+      viewport: innerWidth, paneWidth: dock?.offsetWidth, hostWidth: host?.clientWidth,
+      gridWidth: host?.querySelector(".xterm-screen")?.clientWidth,
+    };
+  })()`;
+  const terminalInput = `document.querySelector("#highbay-agents .xterm-helper-textarea")`;
+  const sockets = new Set();
+  const resizeFrames = [];
+  let connected = false;
+  const stopObserving = tab.dt.on((message) => {
+    if (message.sessionId !== tab.sessionId) return;
+    const id = message.params?.requestId;
+    if (message.method === "Network.webSocketCreated" && /\/team\/roles\/[^/]+\/terminal$/.test(new URL(message.params.url).pathname)) {
+      sockets.add(id);
+    }
+    if (message.method === "Network.webSocketHandshakeResponseReceived" && sockets.has(id)) connected = true;
+    if (message.method === "Network.webSocketClosed" && sockets.has(id)) connected = false;
+    if (message.method === "Network.webSocketFrameSent" && sockets.has(id)) {
+      const payload = message.params.response.payloadData;
+      if (!payload.startsWith("{")) return;
+      const frame = JSON.parse(payload).client_frame;
+      if (frame?.kind === "resize") resizeFrames.push({ cols: frame.cols, rows: frame.rows });
+    }
+  });
+  const expectTerminalFit = async (condition, message, before) => {
+    const fitted = await until(tab, `(() => {
+      const size = ${terminalLayout};
+      return size.gridWidth > 0 && size.gridWidth <= size.hostWidth && (${condition}) ? size : null;
+    })()`);
+    if (!fitted.timed_out) return fitted.value;
+    const after = await evaluate(tab, terminalLayout);
+    throw new Error(`${message}: ${JSON.stringify({ before, after, resizeFrames })}`);
+  };
+  let chosenWidth;
+  try {
+    await openActivityTerminal(tab);
+    await expectTerminalFit('document.querySelector("#highbay-agents .xterm-rows")?.textContent.includes("Highbay scripted agent")',
+      "the connected terminal did not fit the right pane");
+    await evaluate(tab, `document.querySelector(${grip}).focus({ preventScroll: true })`);
+    await key("Home", 36);
+    await verifyTightTerminal(tab, 360, "Architect", desktop, theme, captureDir);
+    await evaluate(tab, `(${terminalInput}).focus({ preventScroll: true })`);
+    const described = await evaluate(tab, `document.getElementById((${terminalInput}).getAttribute("aria-describedby"))
+      ?.textContent.includes("Control Shift Escape") === true`);
+    if (!described) throw new Error("the terminal input did not explain its keyboard escape");
+    await key("Escape", 27, { modifiers: 10 });
+    if ((await until(tab, `document.activeElement?.id === "highbay-terminal-back"`)).timed_out) {
+      throw new Error("Control Shift Escape did not move focus to All agents");
+    }
+    await setViewportAndTheme(tab, phone, theme);
+    const phoneLayout = await expectTerminalFit("size.paneWidth === size.viewport", "the same terminal did not fit the compact phone");
+    await setViewportAndTheme(tab, desktop, theme);
+    await evaluate(tab, `document.querySelector(${grip}).focus({ preventScroll: true })`);
+    await key("Enter", 13);
+    await verifyTightTerminal(tab, 440, "Architect", desktop, theme, captureDir);
+    // The toolbar can reach desktop width before xterm has resized its grid.
+    // A fitted grid wider than the phone's entire host proves it has refit.
+    const beforeDrag = await expectTerminalFit(`size.gridWidth > ${phoneLayout.hostWidth}`,
+      "the terminal grid did not grow to fit the right pane again", phoneLayout);
+    await evaluate(tab, `document.getElementById("highbay-terminal-back").focus({ preventScroll: true })`);
+    const draggedWidth = await dragAgentsDock(tab, "right terminal separator");
+    chosenWidth = draggedWidth - 24;
+    await key("ArrowRight", 39);
+    await expectDock(`${dockWidth} === ${chosenWidth} && ${rightStageFits}`,
+      "the right separator did not resize from the width set by dragging");
+    await expectTerminalFit(`size.paneWidth === ${chosenWidth} && size.gridWidth < ${beforeDrag.gridWidth}`,
+      "the terminal did not refit its columns as the right pane narrowed", beforeDrag);
+    await evaluate(tab, `document.querySelector('#highbay-agents [aria-label="Expand terminal"]').click()`);
+    await expectDock(`document.querySelector('#highbay-agents[data-expanded="true"]')?.offsetWidth === innerWidth`,
+      "expanding the resized terminal did not fill the window");
+    await evaluate(tab, `document.querySelector('#highbay-agents [aria-label="Restore terminal"]').click()`);
+    await expectDock(`${rightGrip} && ${dockWidth} === ${chosenWidth}`, "restoring the terminal lost the chosen right width");
+    await expectDock(rightStageFits, "restoring the terminal did not leave 920 pixels for the workspace");
+    if (sockets.size !== 1 || !connected) {
+      throw new Error(`resizing and restoring the right terminal changed its connection: ${JSON.stringify({ sockets: sockets.size, connected })}`);
+    }
+  } finally {
+    stopObserving();
+  }
+  await reloadWorkspace(tab);
+  await openProjectChannel(tab);
+  if ((await until(tab, `${rightGrip} && ${dockWidth} === ${chosenWidth}`)).timed_out) {
+    throw new Error("reloading lost the chosen right width");
+  }
+  await evaluate(tab, `document.querySelector(${grip}).focus({ preventScroll: true })`);
+  await key("Enter", 13);
+  if ((await until(tab, `${dockWidth} === ${initialWidth} && ${widthPreference} === null`)).timed_out) {
+    throw new Error("Enter did not reset the right width");
+  }
+  await setViewportAndTheme(tab, laptop, theme);
+  if ((await until(tab, `${pixels} === ${preferred}`)).timed_out) throw new Error("changing right width overwrote the chosen bottom height");
+
   await evaluate(tab, `document.querySelector(${grip}).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`);
-  const reset = await until(tab, `${pixels} === ${initial}`);
+  const reset = await until(tab, heightIs(initial));
   if (reset.timed_out) throw new Error("double-click did not reset the dock to its default");
+  const tallest = await evaluate(tab, `Number(document.querySelector(${grip}).getAttribute("aria-valuemax"))`);
+  let releasedHeight;
+  await dragAgentsDock(tab, "bottom separator while the window gets shorter", {
+    target: tallest,
+    beforeRelease: async () => {
+      await setViewportAndTheme(tab, { ...laptop, height: laptop.height - 120 }, theme);
+      releasedHeight = await clampHeldDrag("height", tallest);
+    },
+  });
+  await expectDock(`${heightPreference} === "${releasedHeight}" && ${heightIs(releasedHeight)}`,
+    "the released drag did not save its displayed height");
+  await setViewportAndTheme(tab, laptop, theme);
+  await expectDock(heightIs(releasedHeight), "making the window taller applied a height the person never chose");
   // A drag from a short fitted Activity list can save a height with no room
   // for terminal rows. A terminal opened there takes the terminal minimum,
   // which the resize control also reports, shows at least the 5 rows it asks
@@ -4065,8 +4350,9 @@ async function closeMinimumBuilderTerminal(tab, reader) {
   await tab.dt.send("Target.activateTarget", { targetId: tab.targetId });
 }
 
-// dragAgentsDock verifies the height changes under the pointer before release.
-async function dragAgentsDock(tab, label) {
+// dragAgentsDock verifies the visible preview and the layout when the pointer
+// stays or returns to where it started.
+async function dragAgentsDock(tab, label, { target, beforeRelease, motion = "resize" } = {}) {
   const settled = await until(tab, `document.querySelector("#highbay-agents")?.getAnimations().length === 0`, 3000);
   if (settled.timed_out) throw new Error(`${label}: dock entry did not finish`);
   const drag = await evaluate(tab, `(() => {
@@ -4076,30 +4362,82 @@ async function dragAgentsDock(tab, label) {
       const x = grip.x + grip.width / 2;
       const y = grip.y + grip.height / 2;
       const hit = document.elementFromPoint(x, y);
-      return { x, y, height: pane.offsetHeight, minimum: Number(handle.getAttribute("aria-valuemin")), hit: hit?.className };
+      const right = handle.getAttribute("aria-orientation") === "vertical";
+      return { x, y, right, pixels: right ? pane.offsetWidth : pane.offsetHeight,
+        minimum: Number(handle.getAttribute("aria-valuemin")), hit: handle.contains(hit), cursor: getComputedStyle(handle).cursor };
     })()`);
-  const movement = drag.height - 32 >= drag.minimum ? 32 : -32;
+  if (!drag.hit || drag.cursor !== (drag.right ? "ew-resize" : "ns-resize")) {
+    throw new Error(`${label}: the edge did not expose its resize cursor: ${JSON.stringify(drag)}`);
+  }
+  if (drag.right && motion === "resize") {
+    const edgeColor = `getComputedStyle(document.querySelector("#highbay-agents [role='separator']"), "::before").backgroundColor`;
+    await tab.dt.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: drag.x - 40, y: drag.y }, tab.sessionId);
+    const rest = await evaluate(tab, edgeColor);
+    await tab.dt.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: drag.x, y: drag.y }, tab.sessionId);
+    const hover = await evaluate(tab, edgeColor);
+    if (rest !== "rgba(0, 0, 0, 0)" || hover === rest) throw new Error(`${label}: the plain border did not highlight on hover`);
+  }
+  const towardMinimum = drag.pixels - 32 >= drag.minimum ? 32 : -32;
+  const movement = target === undefined ? towardMinimum : drag.pixels - target;
+  let x = drag.x;
+  let y = drag.y;
+  const layout = `(() => {
+    const pane = document.querySelector("#highbay-agents");
+    const stage = pane.parentElement.querySelector(":scope > main");
+    const grip = pane.querySelector("[role='separator']");
+    return {
+      dock: pane.getBoundingClientRect().toJSON(), stage: stage.getBoundingClientRect().toJSON(),
+      announced: Number(grip.getAttribute("aria-valuenow")),
+      savedWidth: localStorage.getItem("highbay.agents.dock-width"),
+      savedHeight: localStorage.getItem("highbay.agents.dock-height"),
+    };
+  })()`;
+  const opening = motion === "resize" ? undefined : await evaluate(tab, layout);
+  const expectOpening = async (phase) => {
+    await waitForPaint(tab);
+    const current = await evaluate(tab, layout);
+    if (JSON.stringify(current) !== JSON.stringify(opening)) {
+      throw new Error(`${label}: ${phase} changed the dock: ${JSON.stringify({ opening, current })}`);
+    }
+  };
   await tab.dt.send("Input.dispatchMouseEvent", {
-    type: "mousePressed", button: "left", buttons: 1, clickCount: 1, x: drag.x, y: drag.y,
+    type: "mousePressed", button: "left", buttons: 1, clickCount: 1, x, y,
   }, tab.sessionId);
-  await tab.dt.send("Input.dispatchMouseEvent", {
-    type: "mouseMoved", buttons: 1, x: drag.x, y: drag.y + movement,
-  }, tab.sessionId);
-  await waitForPaint(tab);
-  const resized = await evaluate(tab, `(() => {
-      const pane = document.querySelector("#highbay-agents");
-      return { dragging: pane.dataset.dragging, height: pane.offsetHeight,
-        transition: getComputedStyle(pane).transitionProperty };
-    })()`);
-  await tab.dt.send("Input.dispatchMouseEvent", {
-    type: "mouseReleased", button: "left", clickCount: 1, x: drag.x, y: drag.y + movement,
-  }, tab.sessionId);
-  if (resized.dragging !== "true" || Math.abs(resized.height - (drag.height - movement)) > 1 || resized.transition !== "none") {
-    throw new Error(`${label}: dock drag did not resize immediately: ${JSON.stringify({ drag, resized })}`);
+  let resizedPixels = drag.pixels;
+  try {
+    if (opening !== undefined) await expectOpening("holding the separator before moving");
+    if (motion !== "press") {
+      x += drag.right ? movement : 0;
+      y += drag.right ? 0 : movement;
+      await tab.dt.send("Input.dispatchMouseEvent", { type: "mouseMoved", buttons: 1, x, y }, tab.sessionId);
+      await waitForPaint(tab);
+      const resized = await evaluate(tab, `(() => {
+        const pane = document.querySelector("#highbay-agents");
+        return { dragging: pane.dataset.dragging, pixels: pane.${drag.right ? "offsetWidth" : "offsetHeight"},
+          transition: getComputedStyle(pane).transitionProperty, selected: !getSelection().isCollapsed };
+      })()`);
+      if (resized.dragging !== "true" || Math.abs(resized.pixels - (drag.pixels - movement)) > 1 ||
+          resized.transition !== "none" || (drag.right && resized.selected)) {
+        throw new Error(`${label}: dock drag did not resize immediately: ${JSON.stringify({ drag, resized })}`);
+      }
+      resizedPixels = resized.pixels;
+    }
+    if (motion === "return") {
+      x = drag.x;
+      y = drag.y;
+      await tab.dt.send("Input.dispatchMouseEvent", { type: "mouseMoved", buttons: 1, x, y }, tab.sessionId);
+      await expectOpening("returning to the starting point with the separator held");
+    }
+    await beforeRelease?.();
+  } finally {
+    await tab.dt.send("Input.dispatchMouseEvent", {
+      type: "mouseReleased", button: "left", clickCount: 1, x, y: drag.right ? 1 : y,
+    }, tab.sessionId);
   }
   const released = await until(tab, `document.querySelector("#highbay-agents")?.dataset.dragging === undefined`, 1000);
   if (released.timed_out) throw new Error(`${label}: releasing the pointer left the dock in drag mode`);
-  return resized.height;
+  if (opening !== undefined) await expectOpening("releasing the separator");
+  return resizedPixels;
 }
 
 // verifyAgentsDockMotion exercises the same close, reopen, and resize controls
@@ -4120,9 +4458,9 @@ async function verifyAgentsDockMotion(tab, viewports, theme) {
         const pane = document.querySelector("${dock}");
         const rect = pane.getBoundingClientRect();
         return rect.right >= innerWidth - 1 && rect.bottom >= innerHeight - 1 && rect.height > innerHeight / 2 &&
-          pane.querySelector("[role='separator']").getClientRects().length === 0;
+          pane.querySelector("[role='separator']").getAttribute("aria-orientation") === "vertical";
       })()`);
-      if (!fills) throw new Error(`${vp.name}: the Agents panel at the right did not run the window's height without a grip`);
+      if (!fills) throw new Error(`${vp.name}: the right Agents panel did not fill the height with a resize edge`);
     } else {
       resizedHeight = await dragAgentsDock(tab, vp.name + " Project channel");
     }
@@ -9806,7 +10144,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     await closeAgentsDock(tab);
     await verifyDockTabs(tab, viewports, primaryTheme, true, captureDir);
     await verifyCustomModelLayout(tab, viewports, themes, captureDir);
-    await verifyDockPreference(tab, viewports, primaryTheme);
+    await verifyDockPreference(tab, viewports, primaryTheme, captureDir);
   } else if (scenarioName === "verify-repair-recovery") {
     await requireArchitectModelStatus(tab, "Reported an error");
     await closeModels(tab);

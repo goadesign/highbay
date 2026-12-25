@@ -526,6 +526,7 @@
 }
 
 .workspace-terminal-toolbar > .ui-button { flex: none; min-block-size: 30px; }
+.workspace-terminal-toolbar > [data-terminal-size] > .icon { display: none; }
 .workspace-terminal-toolbar > .ui-select { min-inline-size: 0; max-inline-size: min(40vw, 460px); }
 .workspace-terminal-toolbar > .ui-link-button { flex: none; color: inherit; }
 .workspace-terminal-toolbar > strong {
@@ -559,6 +560,35 @@
   border-radius: 4px;
   color: var(--term-notice);
   font: 500 10.5px/16px var(--font);
+}
+
+/* On a narrow side dock, keep the role and actions together with the escape
+   shortcut on its own line. The container is based on width, so focus and
+   terminal row changes do not move the controls. */
+@media (min-width: 901px) {
+  @container agents-panel (max-width: 520px) {
+    .workspace-terminal-toolbar[data-dock-controls] {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content) auto;
+      row-gap: 4px;
+    }
+
+    .workspace-terminal-toolbar > .ui-select { justify-self: start; max-inline-size: 100%; }
+    .workspace-terminal-toolbar > strong,
+    .workspace-terminal-toolbar > .ui-select .ui-select-value { white-space: normal; overflow-wrap: anywhere; }
+    .workspace-terminal-toolbar > .highbay-terminal-pane-end {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      margin-inline-start: 0;
+    }
+    .workspace-terminal-toolbar > .highbay-terminal-pane-end:empty { display: none; }
+
+    .workspace-terminal-toolbar > [data-terminal-size] { padding-inline: var(--s2); }
+    .workspace-terminal-toolbar > [data-terminal-size] > span { display: none; }
+    .workspace-terminal-toolbar > [data-terminal-size] > .icon { display: inline-block; }
+  }
 }
 
 @media (max-width: 900px) {

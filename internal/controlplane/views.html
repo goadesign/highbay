@@ -707,6 +707,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --workspace-dock-w: 0px;
     --workspace-pane-w: 0px;
     --dock-side-width: 440px;
+    --dock-width-minimum: 360px;
+    --dock-workspace-width: initial;
+    --dock-width-maximum: initial;
+    --dock-preferred-width: initial;
+    --dock-width: var(--dock-side-width);
     --channel-column-w: 840px;
     --workspace-activity-h: 0px;
     --answer-editor-clearance: 0px;
@@ -2110,18 +2115,24 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
   }
   @media (min-width: 1360px) {
+    #highbay-workspace-view {
+      --dock-width-maximum: calc(var(--dock-workspace-width) - 920px);
+      --dock-width: clamp(var(--dock-width-minimum), var(--dock-preferred-width, var(--dock-side-width)), var(--dock-width-maximum));
+    }
     .ui-dock:is([data-state=open], [data-state=closing]):not([data-expanded=true]) {
       --dock-place: right;
     }
     #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden], [data-expanded=true])) {
-      --workspace-dock-w: var(--dock-side-width);
+      --workspace-dock-w: var(--dock-width);
     }
     .ui-dock:is([data-state=open], [data-state=closing]):not([data-expanded=true]) {
       position: fixed;
       inset-block: var(--topbar-h) 0;
       inset-inline: auto 0;
       z-index: 24;
-      inline-size: var(--dock-side-width);
+      inline-size: var(--dock-width);
+      min-inline-size: var(--dock-width-minimum);
+      max-inline-size: var(--dock-width-maximum);
       block-size: auto;
       min-block-size: 0;
       max-block-size: none;
@@ -2132,8 +2143,25 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     .ui-dock[data-state=closing]:not([data-expanded=true]) {
       transform: translate(100%);
     }
-    .ui-dock:is([data-state=open], [data-state=closing]):not([data-expanded=true]) .ui-dock-grip {
-      display: none;
+    .ui-dock[data-state=open]:not([data-expanded=true]) .ui-dock-grip {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: -6px;
+      z-index: 1;
+      inline-size: 12px;
+      block-size: auto;
+      margin: 0;
+      cursor: ew-resize;
+    }
+    .ui-dock[data-state=open]:not([data-expanded=true]) .ui-dock-grip:before {
+      inline-size: 2px;
+      block-size: 100%;
+      border-radius: 0;
+      background: transparent;
+    }
+    .ui-dock[data-state=open]:not([data-expanded=true]) .ui-dock-grip:is(:hover, :focus-visible):before,
+    .ui-dock[data-state=open][data-dragging=true] .ui-dock-grip:before {
+      background: var(--accent);
     }
     .ui-dock[data-state=open]:not([data-expanded=true]) .ui-dock-header {
       padding: 0 var(--s4);
@@ -2188,7 +2216,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex-direction: column;
     min-height: 0;
   }
-  .ui-dock[data-state=open][data-dragging] {
+  .ui-dock[data-state=open][data-dragging]:has(> .ui-dock-grip[aria-orientation=horizontal]) {
     block-size: var(--dock-preferred-height);
   }
   .ui-dock-grip {
@@ -2207,6 +2235,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     block-size: 3px;
     border-radius: var(--r-pill);
     background: var(--border-strong);
+  }
+  .ui-dock-grip:is(:hover, :focus-visible):before {
+    background: var(--accent);
   }
   .ui-dock-header {
     display: flex;
@@ -11471,6 +11502,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex: none;
     min-block-size: 30px;
   }
+  .workspace-terminal-toolbar > [data-terminal-size] > .icon {
+    display: none;
+  }
   .workspace-terminal-toolbar > .ui-select {
     min-inline-size: 0;
     max-inline-size: min(40vw, 460px);
@@ -11508,6 +11542,43 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-radius: 4px;
     color: var(--term-notice);
     font: 500 10.5px/16px var(--font);
+  }
+  @media (min-width: 901px) {
+    @container agents-panel (max-width: 520px) {
+      .workspace-terminal-toolbar[data-dock-controls] {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content) auto;
+        row-gap: 4px;
+      }
+      .workspace-terminal-toolbar > .ui-select {
+        justify-self: start;
+        max-inline-size: 100%;
+      }
+      .workspace-terminal-toolbar > strong,
+      .workspace-terminal-toolbar > .ui-select .ui-select-value {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      .workspace-terminal-toolbar > .highbay-terminal-pane-end {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        margin-inline-start: 0;
+      }
+      .workspace-terminal-toolbar > .highbay-terminal-pane-end:empty {
+        display: none;
+      }
+      .workspace-terminal-toolbar > [data-terminal-size] {
+        padding-inline: var(--s2);
+      }
+      .workspace-terminal-toolbar > [data-terminal-size] > span {
+        display: none;
+      }
+      .workspace-terminal-toolbar > [data-terminal-size] > .icon {
+        display: inline-block;
+      }
+    }
   }
   @media (max-width: 900px) {
     .terminal-escape-hint {
@@ -46478,21 +46549,26 @@ children
 ] });
 }
 
-var import_jsx_runtime25 = __toESM(require_jsx_runtime()), useIsomorphicLayoutEffect2 = typeof window > "u" ? import_react9.useEffect : import_react9.useLayoutEffect, dockHeightKey = "highbay.agents.dock-height", openingHeight = "--dock-opening-height", channelHeight = "--dock-channel-height", workspaceStage = "#highbay-workspace-view > main", fittedIn = /* @__PURE__ */ new WeakMap(), awaitingFit = /* @__PURE__ */ new WeakSet();
+var import_jsx_runtime25 = __toESM(require_jsx_runtime()), useIsomorphicLayoutEffect2 = typeof window > "u" ? import_react9.useEffect : import_react9.useLayoutEffect, dockSizeKeys = {
+height: "highbay.agents.dock-height",
+width: "highbay.agents.dock-width"
+}, openingHeight = "--dock-opening-height", preferredWidthProperty = "--dock-preferred-width", workspaceWidthProperty = "--dock-workspace-width", channelHeight = "--dock-channel-height", workspaceStage = "#highbay-workspace-view > main", fittedIn = /* @__PURE__ */ new WeakMap(), awaitingFit = /* @__PURE__ */ new WeakSet();
 function measureWorkspaceDock(dock, reportSize) {
 let host = dock?.parentElement;
 if (dock === null || host === null || host === void 0) return;
-let style = window.getComputedStyle(dock), place = style.getPropertyValue("--dock-place").trim();
+let style = window.getComputedStyle(dock), place = style.getPropertyValue("--dock-place").trim(), normalOpen = !dock.hidden && dock.dataset.state === "open" && dock.dataset.expanded !== "true";
 if (place === "right") {
-dock.style.getPropertyValue(openingHeight) === "" && awaitingFit.add(dock), host.style.setProperty("--workspace-dock-h", "0px");
+dock.style.getPropertyValue(openingHeight) === "" && awaitingFit.add(dock), host.style.setProperty("--workspace-dock-h", "0px"), host.style.setProperty(workspaceWidthProperty, "".concat(host.clientWidth, "px"));
+let minimum2 = Number.parseFloat(style.minInlineSize), maximum2 = Number.parseFloat(style.maxInlineSize);
+reportSize(normalOpen && Number.isFinite(minimum2) && Number.isFinite(maximum2) ? { axis: "width", pixels: dock.offsetWidth, minimum: minimum2, maximum: maximum2 } : void 0);
 return;
 }
 let dockHeight = dock.offsetHeight;
 if (dockHeight === 0) {
-dock.hidden && host.style.removeProperty("--workspace-dock-h");
+dock.hidden && host.style.removeProperty("--workspace-dock-h"), reportSize(void 0);
 return;
 }
-let normalPanel = dock.dataset.state === "open" && dock.dataset.expanded !== "true" && style.position !== "fixed", fitted = fittedIn.get(dock);
+let normalPanel = normalOpen && style.position !== "fixed", fitted = fittedIn.get(dock);
 if (normalPanel && fitted !== void 0 && fitted !== place && (dock.style.removeProperty(openingHeight), fittedIn.delete(dock), awaitingFit.add(dock), dockHeight = dock.offsetHeight), place === "sheet") dock.style.removeProperty(channelHeight);
 else if (normalPanel && dock.dataset.tab === "channel" && dock.style.getPropertyValue("--dock-preferred-height") === "") {
 let channel = dock.querySelector(".ui-dock-content:not([hidden]) .workspace-channel");
@@ -46516,13 +46592,16 @@ initialHeight = "".concat(Math.min(dockHeight, naturalHeight), "px");
 }
 dock.style.setProperty(openingHeight, initialHeight), fittedIn.set(dock, place), dockHeight = dock.offsetHeight;
 }
-if (host.style.setProperty("--workspace-dock-h", "".concat(dockHeight, "px")), !normalPanel) return;
+if (host.style.setProperty("--workspace-dock-h", "".concat(dockHeight, "px")), !normalPanel) {
+reportSize(void 0);
+return;
+}
 let minimum = Math.min(dockHeight, Number.parseFloat(style.getPropertyValue("--dock-resize-minimum"))), maximum = Number.parseFloat(style.maxBlockSize), stage = host.querySelector(":scope > main");
 if (stage !== null) {
 let stageStyle = window.getComputedStyle(stage), stageContent = stage.clientHeight - Number.parseFloat(stageStyle.paddingTop) - Number.parseFloat(stageStyle.paddingBottom);
 maximum = Math.min(maximum, Math.floor(dockHeight + Math.max(0, stageContent)));
 }
-Number.isFinite(minimum) && Number.isFinite(maximum) && reportSize({ height: dockHeight, minimum, maximum: Math.max(minimum, Math.round(maximum)) });
+reportSize(Number.isFinite(minimum) && Number.isFinite(maximum) ? { axis: "height", pixels: dockHeight, minimum, maximum: Math.max(minimum, Math.round(maximum)) } : void 0);
 }
 function syncWorkspaceDockMetrics(dock, reportSize) {
 let host = dock?.parentElement;
@@ -46531,23 +46610,26 @@ if (dock === null || host === null || host === void 0) return () => {
 let update = () => measureWorkspaceDock(dock, reportSize);
 update();
 let observer = typeof ResizeObserver > "u" ? void 0 : new ResizeObserver(update);
-return observer?.observe(dock), window.addEventListener("resize", update), () => {
-observer?.disconnect(), window.removeEventListener("resize", update), dock.style.removeProperty(openingHeight), host.style.removeProperty("--workspace-dock-h");
+return observer?.observe(dock), observer?.observe(host, { box: "border-box" }), window.addEventListener("resize", update), () => {
+observer?.disconnect(), window.removeEventListener("resize", update), dock.style.removeProperty(openingHeight), host.style.removeProperty("--workspace-dock-h"), host.style.removeProperty(workspaceWidthProperty);
 };
 }
 var DockTabActive = import_react9.default.createContext(!0);
-function storedDockHeight() {
-let height = Number(storedValue(dockHeightKey));
-return Number.isSafeInteger(height) && height > 0 ? height : void 0;
+function storedDockSize(axis) {
+let pixels = Number(storedValue(dockSizeKeys[axis]));
+return Number.isSafeInteger(pixels) && pixels > 0 ? pixels : void 0;
 }
-function boundedDockHeight(pixels, size4) {
+function boundedDockSize(pixels, size4) {
 return Math.min(size4.maximum, Math.max(size4.minimum, Math.round(pixels)));
 }
 function Dock(props) {
-let pane = (0, import_react9.useRef)(null), [preferredHeight, setPreferredHeight] = (0, import_react9.useState)(storedDockHeight), { mounted, state } = usePresence2(props.open, pane), waiting = useAgentsWaiting(), hidden = props.hidden || waiting, docked = props.open && !props.expanded;
+let pane = (0, import_react9.useRef)(null), [preferred, setPreferred] = (0, import_react9.useState)(() => ({
+height: storedDockSize("height"),
+width: storedDockSize("width")
+})), { mounted, state } = usePresence2(props.open, pane), waiting = useAgentsWaiting(), hidden = props.hidden || waiting, docked = props.open && !props.expanded;
 useStageScroll(props.open && !hidden), useIsomorphicLayoutEffect2(() => (reportAgentsDocked(docked), () => reportAgentsDocked(!1)), [docked]);
-let setHeight = (0, import_react9.useCallback)((height) => {
-setPreferredHeight(height), saveStoredValue(dockHeightKey, height === void 0 ? null : String(height));
+let setPreference = (0, import_react9.useCallback)((axis, pixels) => {
+setPreferred((current) => ({ ...current, [axis]: pixels })), saveStoredValue(dockSizeKeys[axis], pixels === void 0 ? null : String(pixels));
 }, []);
 return mounted ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
 DockPanel,
@@ -46556,8 +46638,8 @@ DockPanel,
 hidden,
 pane,
 state,
-preferredHeight,
-onHeightChange: setHeight
+preferred,
+onSizeChange: setPreference
 }
 ) : null;
 }
@@ -46607,34 +46689,46 @@ onChange,
 onClose,
 pane,
 state,
-preferredHeight,
-onHeightChange
+preferred,
+onSizeChange
 }) {
-let [drag, setDrag] = (0, import_react9.useState)(), [dragHeight, setDragHeight] = (0, import_react9.useState)(), [size4, setSize2] = (0, import_react9.useState)(), setAside2 = useSetAsideDetail(), statusID = "ui-dock-status-" + import_react9.default.useId().replace(/[^a-zA-Z0-9]/g, "");
-useIsomorphicLayoutEffect2(() => syncWorkspaceDockMetrics(pane.current, setSize2), [pane]), useIsomorphicLayoutEffect2(() => {
-state === "closing" && pane.current !== null && (pane.current.style.removeProperty(openingHeight), pane.current.style.removeProperty(channelHeight), fittedIn.delete(pane.current), awaitingFit.delete(pane.current)), measureWorkspaceDock(pane.current, setSize2);
-}, [pane, state, value, terminal]);
-let commitHeight = (0, import_react9.useCallback)((height2) => {
-pane.current !== null && fittedIn.delete(pane.current), height2 === void 0 ? pane.current?.style.removeProperty(openingHeight) : pane.current?.style.setProperty(openingHeight, "".concat(height2, "px")), onHeightChange(height2), height2 === void 0 && window.requestAnimationFrame(() => measureWorkspaceDock(pane.current, setSize2));
-}, [pane, onHeightChange]);
-!open2 && drag !== void 0 && (setDrag(void 0), setDragHeight(void 0)), useIsomorphicLayoutEffect2(() => {
+let [drag, setDrag] = (0, import_react9.useState)(), [dragTarget, setDragTarget] = (0, import_react9.useState)(), [size4, setSize2] = (0, import_react9.useState)(), canResize = open2 && !expanded && !hidden && size4 !== void 0, right = size4?.axis === "width", dragPixels = canResize && drag?.axis === size4.axis && dragTarget !== void 0 ? boundedDockSize(dragTarget, size4) : void 0, setAside2 = useSetAsideDetail(), statusID = "ui-dock-status-" + import_react9.default.useId().replace(/[^a-zA-Z0-9]/g, ""), width = (right ? dragPixels : void 0) ?? preferred.width;
+useIsomorphicLayoutEffect2(() => {
+let host = pane.current?.parentElement;
+if (!(host == null || width === void 0))
+return host.style.setProperty(preferredWidthProperty, "".concat(width, "px")), () => {
+host.style.removeProperty(preferredWidthProperty);
+};
+}, [pane, width]);
+let reportSize = (0, import_react9.useCallback)((next) => {
+setSize2((current) => current?.axis === next?.axis && current?.pixels === next?.pixels && current?.minimum === next?.minimum && current?.maximum === next?.maximum ? current : next);
+}, []);
+useIsomorphicLayoutEffect2(() => syncWorkspaceDockMetrics(pane.current, reportSize), [pane, reportSize]), useIsomorphicLayoutEffect2(() => {
+state === "closing" && pane.current !== null && (pane.current.style.removeProperty(openingHeight), pane.current.style.removeProperty(channelHeight), fittedIn.delete(pane.current), awaitingFit.delete(pane.current)), measureWorkspaceDock(pane.current, reportSize);
+}, [pane, reportSize, state, value, terminal, expanded, hidden, preferred.height, preferred.width, dragPixels]);
+let commitSize = (0, import_react9.useCallback)((axis, pixels) => {
+axis === "height" && pane.current !== null && (fittedIn.delete(pane.current), pixels === void 0 ? pane.current.style.removeProperty(openingHeight) : pane.current.style.setProperty(openingHeight, "".concat(pixels, "px"))), onSizeChange(axis, pixels), axis === "height" && pixels === void 0 && window.requestAnimationFrame(() => measureWorkspaceDock(pane.current, reportSize));
+}, [pane, onSizeChange, reportSize]);
+drag !== void 0 && (!canResize || drag.axis !== size4?.axis) && (setDrag(void 0), setDragTarget(void 0)), useIsomorphicLayoutEffect2(() => {
 if (drag === void 0) return;
-let gesture = new AbortController(), height2 = drag.start.height, finish = () => {
-height2 !== drag.start.height && commitHeight(height2), setDrag(void 0), setDragHeight(void 0);
+let gesture = new AbortController(), pointerMoved = !1, finish = () => {
+pointerMoved && measureWorkspaceDock(pane.current, (current) => {
+current?.axis === drag.axis && current.pixels !== boundedDockSize(drag.startPixels, current) && commitSize(drag.axis, current.pixels);
+}), setDrag(void 0), setDragTarget(void 0);
 }, resize = (event) => {
-if (event.pointerId === drag.pointerID) {
+if (event.pointerId !== drag.pointerID) return;
 if ((event.buttons & 1) === 0) {
 finish();
 return;
 }
-height2 = boundedDockHeight(drag.start.height + drag.y - event.clientY, drag.start), setDragHeight(height2);
-}
+let position = drag.axis === "width" ? event.clientX : event.clientY, delta = drag.origin - position;
+pointerMoved = delta !== 0, setDragTarget(pointerMoved ? drag.startPixels + delta : void 0);
 }, end = (event) => {
 event.pointerId === drag.pointerID && finish();
 };
 return window.addEventListener("pointermove", resize, { signal: gesture.signal }), window.addEventListener("pointerup", end, { signal: gesture.signal }), window.addEventListener("pointercancel", end, { signal: gesture.signal }), window.addEventListener("blur", finish, { signal: gesture.signal }), () => gesture.abort();
-}, [drag, commitHeight]);
-let height = dragHeight ?? preferredHeight, panelStyle = open2 && !expanded && height !== void 0 ? { "--dock-preferred-height": "".concat(height, "px") } : {};
+}, [drag, commitSize, pane]);
+let height = (right ? void 0 : dragPixels) ?? preferred.height, panelStyle = open2 && !expanded && height !== void 0 ? { "--dock-preferred-height": "".concat(height, "px") } : {};
 return (
 // An expanded panel stays marked while it closes, so it leaves the way it
 // came, down and at its full width, in either place (dock.css).
@@ -46651,7 +46745,7 @@ inert: !open2 || hidden,
 "data-tab": value,
 "data-terminal": terminal || void 0,
 "data-expanded": expanded || void 0,
-"data-dragging": drag !== void 0 || void 0,
+"data-dragging": dragPixels !== void 0 || void 0,
 style: panelStyle,
 onKeyDown: (event) => {
 event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Element) || !event.currentTarget.contains(event.target) || event.target.closest("[data-terminal-input]") === null && (event.preventDefault(), event.stopPropagation(), onClose());
@@ -46661,24 +46755,36 @@ children: [
 "div",
 {
 className: "ui-dock-grip",
-inert: expanded,
-tabIndex: expanded ? -1 : 0,
+inert: !canResize,
+tabIndex: canResize ? 0 : -1,
 role: "separator",
 "aria-label": "Resize ".concat(label),
-"aria-orientation": "horizontal",
+"aria-controls": "highbay-agents",
+"aria-orientation": right ? "vertical" : "horizontal",
 "aria-valuemin": size4?.minimum,
 "aria-valuemax": size4?.maximum,
-"aria-valuenow": size4?.height,
-title: "Drag to resize. Double-click to reset.",
-onDoubleClick: () => commitHeight(void 0),
+"aria-valuenow": size4?.pixels,
+title: "Drag or use the arrow keys to resize. Press Enter or double-click to reset.",
+onDoubleClick: () => {
+canResize && size4 !== void 0 && commitSize(size4.axis, void 0);
+},
 onPointerDown: (event) => {
-event.button !== 0 || drag !== void 0 || size4 === void 0 || (event.preventDefault(), event.currentTarget.focus({ preventScroll: !0 }), setDragHeight(size4.height), setDrag({ pointerID: event.pointerId, y: event.clientY, start: size4 }), event.currentTarget.setPointerCapture(event.pointerId));
+event.button !== 0 || drag !== void 0 || !canResize || size4 === void 0 || (event.preventDefault(), event.currentTarget.focus({ preventScroll: !0 }), setDrag({
+pointerID: event.pointerId,
+origin: right ? event.clientX : event.clientY,
+axis: size4.axis,
+startPixels: size4.pixels
+}), event.currentTarget.setPointerCapture(event.pointerId));
 },
 onKeyDown: (event) => {
-if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key) || size4 === void 0) return;
-event.preventDefault();
-let pixels = event.key === "Home" ? size4.minimum : event.key === "End" ? size4.maximum : size4.height + (event.key === "ArrowUp" ? 24 : -24), height2 = boundedDockHeight(pixels, size4);
-height2 !== size4.height && commitHeight(height2);
+let increase = right ? "ArrowLeft" : "ArrowUp";
+if (!canResize || size4 === void 0 || ![increase, right ? "ArrowRight" : "ArrowDown", "Home", "End", "Enter"].includes(event.key)) return;
+if (event.preventDefault(), event.key === "Enter") {
+commitSize(size4.axis, void 0);
+return;
+}
+let pixels = event.key === "Home" ? size4.minimum : event.key === "End" ? size4.maximum : size4.pixels + (event.key === increase ? 24 : -24), bounded = boundedDockSize(pixels, size4);
+bounded !== size4.pixels && commitSize(size4.axis, bounded);
 }
 }
 ),
@@ -120566,7 +120672,7 @@ onCreateTicket,
 onRestart,
 onFocusEscape
 }) {
-let hostRef = (0, import_react31.useRef)(null), termRef = (0, import_react31.useRef)(null), copyField = (0, import_react31.useRef)(null), copyHelpId = (0, import_react31.useId)(), followLiveRef = (0, import_react31.useRef)(!0), autoFocusRef = (0, import_react31.useRef)(autoFocus), onConsumeAutoFocusRef = (0, import_react31.useRef)(onConsumeAutoFocus), onCreateTicketRef = (0, import_react31.useRef)(onCreateTicket), onFocusEscapeRef = (0, import_react31.useRef)(onFocusEscape);
+let hostRef = (0, import_react31.useRef)(null), termRef = (0, import_react31.useRef)(null), copyField = (0, import_react31.useRef)(null), copyHelpId = (0, import_react31.useId)(), escapeHelpId = (0, import_react31.useId)(), followLiveRef = (0, import_react31.useRef)(!0), autoFocusRef = (0, import_react31.useRef)(autoFocus), onConsumeAutoFocusRef = (0, import_react31.useRef)(onConsumeAutoFocus), onCreateTicketRef = (0, import_react31.useRef)(onCreateTicket), onFocusEscapeRef = (0, import_react31.useRef)(onFocusEscape);
 autoFocusRef.current = autoFocus, onConsumeAutoFocusRef.current = onConsumeAutoFocus, onCreateTicketRef.current = onCreateTicket, onFocusEscapeRef.current = onFocusEscape;
 let [status, setStatus] = (0, import_react31.useState)("connecting"), [connectError, setConnectError] = (0, import_react31.useState)(null), [closedDetails, setClosedDetails] = (0, import_react31.useState)(null), [scrolledUp, setScrolledUp] = (0, import_react31.useState)(!1), [reconnectNonce, setReconnectNonce] = (0, import_react31.useState)(0), [copyRecovery, setCopyRecovery] = (0, import_react31.useState)(), hasTerminal = roleState?.has_terminal ?? !1, isManaged = roleState?.terminal_managed ?? !1, isReadOnly = hasTerminal && !isManaged, needsInput = hasTerminal && isManaged && roleState !== void 0 && roleNeedsUserInput(roleState, roleAttention), chip = describeRoleChip(roleState, role, changes, roleAttention), pulseWorking = !disabled && isManaged && working;
 (0, import_react31.useEffect)(() => {
@@ -120607,7 +120713,7 @@ if (!canAcceptTerminalOsc52(document.hasFocus(), host.contains(document.activeEl
 return !0;
 let decoded = decodeOsc52Text(data);
 return decoded !== null && writeTerminalClipboard(decoded), !0;
-}), term.open(host);
+}), term.open(host), term.textarea?.setAttribute("aria-describedby", escapeHelpId);
 try {
 fitAddon.fit();
 } catch {
@@ -120729,7 +120835,7 @@ disposed || setStatus((prev) => prev === "error" ? prev : "closed");
 })(), () => {
 disposed = !0, termRef.current = null, abortController.abort(), host.removeEventListener("focusin", handleFocusIn), host.removeEventListener("focusout", handleFocusOut), resizeObserver?.disconnect(), socket !== null && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) && socket.close(), term?.dispose();
 };
-}, [role, hasTerminal, isReadOnly, reconnectNonce, restartSeq]);
+}, [role, hasTerminal, isReadOnly, reconnectNonce, restartSeq, escapeHelpId]);
 let panelSemantics = labelledByTab ? {
 id: "highbay-terminal-panel-" + role,
 role: "tabpanel",
@@ -120842,6 +120948,7 @@ children: "Reconnect"
 }
 ) : null,
 /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("div", { className: "highbay-terminal-viewport-wrap", children: [
+/* @__PURE__ */ (0, import_jsx_runtime52.jsx)("span", { id: escapeHelpId, className: "highbay-visually-hidden", children: "Press Control Shift Escape to leave terminal focus." }),
 /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(
 "div",
 {
@@ -134009,14 +134116,18 @@ role !== void 0 && agents.openTerminal(role, switcher.current ?? void 0);
 }
 )
 ] }),
-resize: /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
+resize: /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)(
 Button,
 {
 variant: "secondary",
 "data-terminal-size": "",
 "aria-label": agentsState.terminalExpanded ? "Restore terminal" : "Expand terminal",
+title: agentsState.terminalExpanded ? "Restore terminal" : "Expand terminal",
 onClick: agents.toggleTerminalSize,
-children: agentsState.terminalExpanded ? "Restore" : "Expand"
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime91.jsx)(Icon, { name: agentsState.terminalExpanded ? "restore" : "maximize" }),
+/* @__PURE__ */ (0, import_jsx_runtime91.jsx)("span", { children: agentsState.terminalExpanded ? "Restore" : "Expand" })
+]
 }
 )
 },
