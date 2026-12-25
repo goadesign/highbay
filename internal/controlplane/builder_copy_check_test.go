@@ -347,7 +347,8 @@ func TestBuilderCopyCheckBusyHTTPMCP(t *testing.T) {
 }
 
 // TestBuilderCopyCheckSpanOutcomes preserves expected worker refusals as
-// outcomes, while an actual helper launch failure remains an error span.
+// outcomes and reports an actual helper launch failure. It checks the saved
+// request and operation summaries for busy copies and failed launches.
 func TestBuilderCopyCheckSpanOutcomes(t *testing.T) {
 	t.Parallel()
 	for _, state := range []string{"busy", "unread", "dropped", "off branch", "helper failed"} {
@@ -390,8 +391,11 @@ func TestBuilderCopyCheckSpanOutcomes(t *testing.T) {
 			case "helper failed":
 				cp.checkHelper = func() *exec.Cmd { return exec.Command(filepath.Join(t.TempDir(), "missing-helper")) }
 			}
-			_, checkErr := cp.CheckProject(asCaller("alice@example.com", CallerBuilder))
-			_, updateErr := cp.UpdateDependencies(asCaller("alice@example.com", CallerBuilder))
+			endpoints := genhighbay.NewEndpoints(cp)
+			applyOperationPolicy(endpoints, cp.tracer("highbay/requests"), cp.beginOperationActivity, cp.BeginOperation)
+			ctx := asCaller("alice@example.com", CallerBuilder)
+			_, checkErr := endpoints.CheckProject(ctx, nil)
+			_, updateErr := endpoints.UpdateDependencies(ctx, nil)
 			require.Error(t, checkErr)
 			require.Error(t, updateErr)
 			spans := slices.DeleteFunc(exporter.GetSpans(), func(span tracetest.SpanStub) bool {
@@ -412,6 +416,14 @@ func TestBuilderCopyCheckSpanOutcomes(t *testing.T) {
 					assert.Equal(t, codes.Unset, span.Status.Code)
 					assert.Zero(t, exceptions)
 				}
+			}
+			switch state {
+			case "busy":
+				assertSavedCheckSpans(t, cp, "Operation ended; consult its result for the outcome.",
+					"unset", checkToolProject, checkToolDependencies)
+			case "helper failed":
+				assertSavedCheckSpans(t, cp, "The check helper failed before it produced a result. Call it again.",
+					"error", checkToolProject, checkToolDependencies)
 			}
 		})
 	}
@@ -471,18 +483,15 @@ func TestBuilderCheckVerdictStaysWithTheCheckedBuild(t *testing.T) {
 // update_dependencies through the request wrapper and the real helper into
 // each kind of failure, and reads the saved diagnostics history: the request
 // span and the operation span both end in error with the same sentence, which
-// holds no path. A server that stops while the helper reads the Go settings
-// is such a failure, not a missing Go. A refusal whose tool error instructs
-// the caller, such as a busy working copy or a machine without Go, stays an
-// outcome with the history's own wording, also when the server stops after the
-// Go settings could not be read: callers and both spans see the same outcome.
+// holds no path. A server stop during the Go settings read is a failure.
+// When Go is missing, the caller still receives the unavailable refusal,
+// and both spans record it as an outcome even if the server stops.
 func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 
 	const (
 		timeLimit = "Stopped at its time limit of 500ms. Call it again; a first run may download modules."
 		deadline  = "Stopped at the caller's deadline before it finished. Call it again with more time."
 		canceled  = "Canceled before it finished: the caller went away or the server was stopping."
-		helper    = "The check helper failed before it produced a result. Call it again."
 		outcome   = "Operation ended; consult its result for the outcome."
 		stopped   = "Highbay could not confirm that the check's Go commands stopped, so it kept their files. " +
 			"Make sure none of them is still running, then retry the check."
@@ -498,9 +507,7 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 		{"caller deadline", deadline, "error"},
 		{"canceled", canceled, "error"},
 		{"server stopped reading Go", canceled, "error"},
-		{"helper failed", helper, "error"},
 		{"unconfirmed stop", stopped, "error"},
-		{"busy", outcome, "unset"},
 		{"Go unavailable", outcome, "unset"},
 		{"Go unavailable, then the server stopped", outcome, "unset"},
 	} {
@@ -553,10 +560,6 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 				switch tc.state {
 				case "time limit":
 					cp.checkTimeout = 500 * time.Millisecond
-				case "helper failed":
-					cp.checkHelper = func() *exec.Cmd { return exec.Command(filepath.Join(t.TempDir(), "missing-helper")) }
-				case "busy":
-					cp.builderCopyTurn <- struct{}{}
 				case "unconfirmed stop":
 					if name == "check_project" {
 						cp.checkWait = time.Nanosecond
@@ -601,9 +604,6 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 				}
 				_, err := call(ctx, nil)
 				cancel()
-				if tc.state == "busy" {
-					<-cp.builderCopyTurn
-				}
 				require.Error(t, err, name)
 				if tc.state == "Go unavailable" || tc.state == "Go unavailable, then the server stopped" {
 					var service *goa.ServiceError
@@ -630,24 +630,29 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 						wantSummary = readFault
 					}
 				}
-				history, err := cp.traces.List("alice@example.com", "all", 50, nil)
-				require.NoError(t, err)
-				saved := map[string]*genhighbay.TraceSpan{}
-				for _, record := range history.Spans {
-					if tc.state == "unconfirmed stop" && record.Status != "error" {
-						continue // The first check call returned running, before the caller reattached.
-					}
-					saved[record.Name] = record
-				}
-				for _, span := range []string{"highbay.request." + name, "highbay.controlplane." + name} {
-					record := saved[span]
-					require.NotNil(t, record, span)
-					assert.Equal(t, wantSummary, record.Summary, span)
-					assert.Equal(t, tc.status, record.Status, span)
-					assert.NotContains(t, record.Summary, string(filepath.Separator), span)
-				}
+				assertSavedCheckSpans(t, cp, wantSummary, tc.status, name)
 			}
 		})
+	}
+}
+
+// assertSavedCheckSpans checks both saved spans from each caller's latest request.
+func assertSavedCheckSpans(
+	t *testing.T, cp *ControlPlane, summary, status string, operations ...string,
+) {
+	t.Helper()
+	history, err := cp.traces.List("alice@example.com", "all", 50, nil)
+	require.NoError(t, err)
+	// The store lists newest first, so a reattach's spans come before the first call's.
+	for _, operation := range operations {
+		for _, name := range []string{"highbay.request." + operation, "highbay.controlplane." + operation} {
+			i := slices.IndexFunc(history.Spans, func(record *genhighbay.TraceSpan) bool { return record.Name == name })
+			require.NotEqual(t, -1, i, name)
+			record := history.Spans[i]
+			assert.Equal(t, summary, record.Summary, name)
+			assert.Equal(t, status, record.Status, name)
+			assert.NotContains(t, record.Summary, string(filepath.Separator), name)
+		}
 	}
 }
 
