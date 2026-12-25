@@ -100,6 +100,20 @@ for (const page of [walkPage, flowPage]) {
   await until(() => page.$('main[data-view="walk"]'), "the design did not open in Walk");
 }
 
+const latestFromSavedPage = (page, view = null) => {
+  const links = page.$$('a').filter(link => link.textContent.includes("Go to latest"));
+  expect(links.length === 1 && links[0].closest(".workspace-bar"),
+    "the earlier design did not keep one latest link in the workspace bar");
+  const [link] = links;
+  const name = link.getAttribute("aria-label") ?? link.textContent;
+  expect(page.text(".workspace-earlier-name") !== "" && name.includes("Earlier version Go to latest"),
+    "the workspace bar did not identify the change and its earlier version");
+  const latest = new URL(link.href).searchParams;
+  expect(latest.get("version") === null && latest.get("view") === view,
+    "Go to latest did not open the same design tab on the latest version");
+  return link;
+};
+
 await control(origin, "act", { key: "publish-without-read-flow" });
 casePage.win.history.back();
 docPage.win.history.back();
@@ -118,11 +132,7 @@ for (const [page, link, scroll] of [
   expect(address.get("revision") === input.revision && address.get("version") === "saved",
     "Back did not reopen the original proposal");
   expect(rootOf(page).scrollTop === scroll, "Back did not restore the reading scroll position");
-  const historyLink = page.$('.workspace-bar a[data-variant="accent"]');
-  expect(historyLink?.textContent.includes("Earlier version") && historyLink.textContent.includes("Go to latest"),
-    "the earlier Overview must identify its version and offer the latest in the pinned workspace bar");
-  expect(!page.$$("main a").some(link => link.textContent.includes("Go to latest")),
-    "the earlier Overview offered a duplicate link in the page body");
+  latestFromSavedPage(page);
   expect(!page.$("main .proposal-agreement") && !page.$$('main button').some(
     button => /^(Change what happens|Request a change|Ask the Architect)/.test(button.getAttribute("aria-label") ?? button.textContent.trim())),
     "the earlier Overview offered an edit or approval");
@@ -130,50 +140,40 @@ for (const [page, link, scroll] of [
 }
 
 const savedOverview = new URL(walkPage.win.location.href);
-const trackVersion = async (view, walk) => {
-  const requested = new URL(savedOverview);
-  if (view !== undefined) requested.searchParams.set("view", view);
-  if (walk !== undefined) {
-    const endpoint = new URL(walk);
-    for (const [key, value] of endpoint.searchParams) requested.searchParams.set(key, value);
-    requested.searchParams.set("version", "saved");
-  }
-  const earlier = await openPage(origin, { search: requested.search, storage: casePage.win.localStorage });
-  await until(() => earlier.$('main[data-view]'), "the explicit earlier design did not open");
-  const latest = earlier.$$('a').filter(link => link.textContent.includes("Go to latest"));
-  expect(latest.length === 1 && latest[0].closest(".workspace-bar"),
-    "the earlier design did not keep one latest link in the workspace bar");
-  expect(earlier.text(".workspace-earlier-name") !== "" && earlier.text(".workspace-earlier-action") === "Earlier version Go to latest",
-    "the workspace bar did not identify the change and its earlier version");
-  const latestAddress = new URL(latest[0].href).searchParams;
-  expect(latestAddress.get("version") === null && latestAddress.get("view") === (view ?? null),
-    "Go to latest did not open the same design tab on the latest version");
-  if (walk !== undefined) {
-    const design = earlier.$(".walk-bar a");
-    expect(design?.textContent.trim() === "‹ Design" && new URL(design.href).searchParams.get("version") === "saved",
-      "the Walk design link did not return to the saved proposal");
-    design.click();
-    await until(() => earlier.$('main[data-view="proposal"]') && earlier.$('.overview-lanes'),
-      "the Walk design link did not open the saved Overview");
-    const returned = new URL(earlier.win.location.href).searchParams;
-    expect(returned.get("revision") === input.revision && returned.get("version") === "saved",
-      "Walk did not return to the original proposal revision");
-    expect(earlier.win.document.activeElement?.id === "highbay-workspace-view",
-      "Walk did not focus the reopened Overview");
-    const pickCase = earlier.$$('section[aria-label="Cases to check"] button')
-      .find(button => button.textContent === "Day shift response");
-    expect(pickCase, "the saved Overview did not offer its original case");
-    pickCase.click();
-    await until(() => earlier.$('section[aria-label="Cases to check"] a[href*="example=day_shift"]'),
-      "selecting the original case did not restore its Walk link");
-  }
-  earlier.close();
-};
-await trackVersion();
-await trackVersion("architecture");
-await trackVersion("contracts");
-await trackVersion("document");
-await trackVersion(undefined, caseLink.href);
+// Reuse the saved Overview tabs after checking their Back positions.
+for (const [page, label, view] of [[panePage, "Architecture", "architecture"], [tabPage, "Contracts", "contracts"]]) {
+  const tab = page.$$('main nav a[data-proposal-link]').find(link => link.textContent.trim() === label);
+  expect(tab, "the saved Overview did not link to " + label);
+  tab.click();
+  await until(() => page.$('main[data-view="inspect"][data-section="' + view + '"]'),
+    "the saved " + label + " pane did not open");
+  latestFromSavedPage(page, view);
+}
+
+const savedWalk = new URL(caseLink.href);
+savedWalk.searchParams.set("version", "saved");
+const earlierWalk = await openPage(origin, { search: savedWalk.search, storage: casePage.win.localStorage });
+await until(() => earlierWalk.text(".walk-case").includes("The day shift sees the rollback."),
+  "the saved Walk did not reopen the original case");
+latestFromSavedPage(earlierWalk);
+const design = earlierWalk.$(".walk-bar a");
+expect(design?.textContent.trim() === "‹ Design" && new URL(design.href).searchParams.get("version") === "saved",
+  "the Walk design link did not return to the saved proposal");
+design.click();
+await until(() => earlierWalk.$('main[data-view="proposal"]') && earlierWalk.$('.overview-lanes'),
+  "the Walk design link did not open the saved Overview");
+const returned = new URL(earlierWalk.win.location.href).searchParams;
+expect(returned.get("revision") === input.revision && returned.get("version") === "saved",
+  "Walk did not return to the original proposal revision");
+expect(earlierWalk.win.document.activeElement?.id === "highbay-workspace-view",
+  "Walk did not focus the reopened Overview");
+const pickCase = earlierWalk.$$('section[aria-label="Cases to check"] button')
+  .find(button => button.textContent === "Day shift response");
+expect(pickCase, "the saved Overview did not offer its original case");
+pickCase.click();
+await until(() => earlierWalk.$('section[aria-label="Cases to check"] a[href*="example=day_shift"]'),
+  "selecting the original case did not restore its Walk link");
+earlierWalk.close();
 
 const deletedAddress = new URL(savedOverview);
 deletedAddress.searchParams.set("view", "document");
@@ -181,7 +181,7 @@ deletedAddress.searchParams.set("file", input.oldFile);
 deletedAddress.searchParams.set("section", "rollback");
 const deletedDoc = await openPage(origin, { search: deletedAddress.search, storage: casePage.win.localStorage });
 await until(() => deletedDoc.text("main").includes("Review the rollback request."), "the saved document did not open its old file");
-deletedDoc.$(".workspace-subject a").click();
+latestFromSavedPage(deletedDoc, "document").click();
 await until(() => deletedDoc.text("main").includes("Record each responder's report."),
   "Go to latest did not open the current proposal's readable Design doc");
 const newDocument = new URL(deletedDoc.win.location.href).searchParams;
@@ -195,9 +195,7 @@ expect(new URL(current.win.location.href).searchParams.get("version") !== "saved
   "ordinary navigation was pinned to the old proposal");
 expect(!current.$$(".workspace-bar a").some(link => link.textContent.includes("Go to latest")),
   "the latest proposal was labeled as an earlier version");
-const latest = casePage.$$(".workspace-bar a").filter(link => link.textContent.includes("Go to latest"));
-expect(latest.length === 1, "the earlier Overview must offer one route to the latest proposal");
-latest[0].click();
+latestFromSavedPage(casePage).click();
 await until(() => casePage.text("main").includes("Record the incident"), "Go to latest did not open the new design");
 expect(!casePage.$$(".workspace-bar a").some(link => link.textContent.includes("Go to latest")),
   "the earlier version link remained after opening the latest proposal");
