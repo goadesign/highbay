@@ -462,14 +462,18 @@ func TestAssignmentsListOnlyTheCallersOwnChanges(t *testing.T) {
 	assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, noTests.Work.Kind(), "another owner's builds are not bob's test work")
 }
 
-// TestBuildFileDecode checks that the service reads persisted build records,
-// including each Tester outcome and the metadata its consumer receives.
+// TestBuildFileDecode reads saved build records through GetBuild, the read
+// every caller uses. It checks that each Tester outcome a later check writes,
+// and a record carrying fields a later build removed, reach the build view and
+// the Tester's work as saved, and that the read refuses a damaged record for
+// that damage's own reason.
 func TestBuildFileDecode(t *testing.T) {
 	t.Parallel()
 	const changeID = "chg"
 	user := asCaller("alice@example.com", CallerUser)
 	writer := asCaller("alice@example.com", CallerTestWriter)
 	at := time.Date(2026, 11, 13, 9, 30, 0, 0, time.UTC)
+	commit := strings.Repeat("c", 40)
 	needsChanges := testWriterAssignment{
 		State: testsNeedChanges, Findings: []string{"RefundOverLimit is not implemented"}, CheckedAt: at,
 	}
@@ -479,19 +483,35 @@ func TestBuildFileDecode(t *testing.T) {
 	}
 	atLimit := couldNotRun
 	atLimit.Reason, atLimit.Step = strings.Repeat("é", maxCheckReason), strings.Repeat("s", maxCheckStep)
+	assigned := testWriterAssignment{State: testsAssigned}
 
+	// Each case saves its own build, then edit, when set, rewrites the saved
+	// record as an earlier Highbay version left it.
 	cases := []struct {
 		name    string
 		writer  testWriterAssignment
 		report  int
 		atStart bool
+		edit    func(map[string]any) map[string]any
 	}{
-		{name: "assigned with removed fields", writer: testWriterAssignment{State: testsAssigned}},
+		{name: "removed top-level field ignored", writer: assigned, edit: func(f map[string]any) map[string]any {
+			f["extra"] = true
+			return f
+		}},
+		{name: "removed assignment field ignored", writer: assigned, edit: func(f map[string]any) map[string]any {
+			f["builder"].(map[string]any)["extra"] = true
+			return f
+		}},
+		{name: "removed builder state field ignored", writer: assigned, edit: func(f map[string]any) map[string]any {
+			f["builder"].(map[string]any)["state"] = "assigned"
+			return f
+		}},
 		{name: "reported with counted reports", writer: testWriterAssignment{State: testsReported}, report: 3},
 		{name: "needs changes", writer: needsChanges, report: 1},
-		{name: "a verdict given as the build started", writer: needsChanges, report: 1, atStart: true},
+		// A verdict saved before any report was counted keeps report 0.
+		{name: "a verdict given as the build started", writer: needsChanges, atStart: true},
 		{name: "accepted", writer: testWriterAssignment{
-			State: testsAccepted, Commit: strings.Repeat("c", 40), CheckedAt: at,
+			State: testsAccepted, Commit: commit, CheckedAt: at,
 		}, report: 1},
 		{name: "could not run", writer: couldNotRun, report: 1},
 		{name: "could not run, reason at its limit", writer: atLimit, report: 1},
@@ -509,15 +529,10 @@ func TestBuildFileDecode(t *testing.T) {
 			err := cp.cards.saveOpenBuild(saved)
 			cp.mu.Unlock()
 			require.NoError(t, err)
-
-			if saved.TestWriter.State == testsAssigned {
-				editBuildFile(t, cp, changeID, func(fields map[string]any) map[string]any {
-					fields["extra"] = true
-					builder := fields["builder"].(map[string]any)
-					builder["extra"], builder["state"] = true, "assigned"
-					return fields
-				})
+			if tc.edit != nil {
+				editBuildFile(t, cp, changeID, tc.edit)
 			}
+
 			progress := mustStartedBuild(t, cp, user, changeID).TestWriter
 			assert.Equal(t, saved.ReportNumber, progress.Report)
 			assert.Equal(t, saved.TestWriter.State, string(progress.Tests.Kind()))
@@ -571,6 +586,98 @@ func TestBuildFileDecode(t *testing.T) {
 					Reason: saved.TestWriter.Reason, Step: saved.TestWriter.Step, CheckedAt: checkedAt,
 				}, result)
 			}
+		})
+	}
+
+	// Each refusal damages one rule of an otherwise valid saved record, so a
+	// case passes only when GetBuild validates what it decoded and refuses it
+	// for that rule's own reason. The cases rewrite one store's record in turn.
+	verdictAt, finding := at.Format(time.RFC3339), needsChanges.Findings
+	refusals := []struct {
+		name, refusal string
+		edit          func(map[string]any) map[string]any
+	}{
+		{name: "unknown test writer state", edit: func(f map[string]any) map[string]any {
+			f["test_writer"].(map[string]any)["state"] = "approved"
+			return f
+		}, refusal: "unknown test-writer state"},
+		{name: "needs changes without findings", edit: savedTestWriter(map[string]any{
+			"state": "needs_changes", "findings": []string{}, "checked_at": verdictAt,
+		}), refusal: "do not match its state"},
+		{name: "assigned with a commit", edit: savedTestWriter(map[string]any{"state": "assigned", "commit": commit}),
+			refusal: "do not match its state"},
+		{name: "accepted without a commit", edit: savedTestWriter(map[string]any{"state": "accepted", "checked_at": verdictAt}),
+			refusal: "do not match its state"},
+		{name: "not used is never saved", edit: savedTestWriter(map[string]any{"state": "not_used"}),
+			refusal: "unknown test-writer state"},
+		{name: "needs changes with a commit", edit: savedTestWriter(map[string]any{
+			"state": "needs_changes", "findings": finding, "commit": commit, "checked_at": verdictAt,
+		}), refusal: "do not match its state"},
+		{name: "needs changes with a reason", edit: savedTestWriter(map[string]any{
+			"state": "needs_changes", "findings": finding, "reason": "git failed", "checked_at": verdictAt,
+		}), refusal: "do not match its state"},
+		{name: "accepted with findings", edit: savedTestWriter(map[string]any{
+			"state": "accepted", "commit": commit, "findings": finding, "checked_at": verdictAt,
+		}), refusal: "do not match its state"},
+		{name: "accepted with a step", edit: savedTestWriter(map[string]any{
+			"state": "accepted", "commit": commit, "step": "Report again.", "checked_at": verdictAt,
+		}), refusal: "do not match its state"},
+		{name: "could not run with findings", edit: savedTestWriter(map[string]any{
+			"state": "could_not_run", "reason": "git failed", "step": "Report again.", "findings": finding,
+			"checked_at": verdictAt,
+		}), refusal: "do not match its state"},
+		{name: "could not run with a commit", edit: savedTestWriter(map[string]any{
+			"state": "could_not_run", "reason": "git failed", "step": "Report again.", "commit": commit,
+			"checked_at": verdictAt,
+		}), refusal: "do not match its state"},
+		{name: "could not run, reason over its limit", edit: savedTestWriter(map[string]any{
+			"state": "could_not_run", "reason": strings.Repeat("é", maxCheckReason+1), "step": "Report again.",
+			"checked_at": verdictAt,
+		}), refusal: "do not match its state"},
+		{name: "could not run, step over its limit", edit: savedTestWriter(map[string]any{
+			"state": "could_not_run", "reason": "git failed", "step": strings.Repeat("s", maxCheckStep+1),
+			"checked_at": verdictAt,
+		}), refusal: "do not match its state"},
+		{name: "could not run without a step", edit: savedTestWriter(map[string]any{
+			"state": "could_not_run", "reason": "git failed", "checked_at": verdictAt,
+		}), refusal: "do not match its state"},
+		{name: "needs changes without its time", edit: savedTestWriter(map[string]any{
+			"state": "needs_changes", "findings": finding,
+		}), refusal: "verdict time"},
+		{name: "accepted without its time", edit: savedTestWriter(map[string]any{"state": "accepted", "commit": commit}),
+			refusal: "verdict time"},
+		{name: "could not run without its time", edit: savedTestWriter(map[string]any{
+			"state": "could_not_run", "reason": "git failed", "step": "Report again.",
+		}), refusal: "verdict time"},
+		{name: "assigned with a verdict time", edit: savedTestWriter(map[string]any{"state": "assigned", "checked_at": verdictAt}),
+			refusal: "verdict time"},
+		{name: "reported with a reason", edit: savedTestWriter(map[string]any{"state": "reported", "reason": "git failed"}),
+			refusal: "do not match its state"},
+		{name: "assigned with a counted report", edit: func(f map[string]any) map[string]any {
+			f["report_number"] = 3
+			return f
+		}, refusal: "report number does not match"},
+		{name: "reported without a counted report", edit: func(f map[string]any) map[string]any {
+			f["test_writer"].(map[string]any)["state"] = "reported"
+			return f
+		}, refusal: "report number does not match"},
+		// Needs changes accepts any counted report, so only the negative
+		// number refuses this record.
+		{name: "negative report number", edit: func(f map[string]any) map[string]any {
+			f = savedTestWriter(map[string]any{"state": "needs_changes", "findings": finding, "checked_at": verdictAt})(f)
+			f["report_number"] = -1
+			return f
+		}, refusal: "negative report number"},
+	}
+	refusing := newBuildControlPlane(t, Options{})
+	saveAssignedBuildFixture(t, refusing, buildableChange(t, refusing, changeID))
+	baseline := readBuildFile(t, refusing, changeID)
+	record := filepath.Join(refusing.cards.dir, openBuildRecordFile)
+	for _, tc := range refusals {
+		t.Run(tc.name, func(t *testing.T) {
+			require.NoError(t, os.WriteFile(record, editCurrentBuildJSON(t, baseline, tc.edit), 0o600))
+			_, err := refusing.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: changeID})
+			assert.ErrorContains(t, err, tc.refusal)
 		})
 	}
 
