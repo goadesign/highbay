@@ -120,6 +120,7 @@ func TestBuildAdoptedAgentWorkerKeepsItsCommand(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the staged Go generator")
 	}
+	t.Parallel()
 	repo := t.TempDir()
 	const worker = "cmd/report-worker"
 	const implementation = "services/reports"

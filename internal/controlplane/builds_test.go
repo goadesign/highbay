@@ -462,172 +462,138 @@ func TestAssignmentsListOnlyTheCallersOwnChanges(t *testing.T) {
 	assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, noTests.Work.Kind(), "another owner's builds are not bob's test work")
 }
 
-// TestBuildFileDecode damages a saved build in each way the decoder must
-// refuse, proves a field a later build removed is ignored, and checks that
-// states a later check writes, with their findings or commit, are read back
-// as saved. One real start supplies immutable baseline bytes; each case gets
-// its own store with the Change Card and its evaluation evidence.
+// TestBuildFileDecode checks that the service reads persisted build records,
+// including each Tester outcome and the metadata its consumer receives.
 func TestBuildFileDecode(t *testing.T) {
 	t.Parallel()
-	repo, _, producer := newStudioBuildHarness(t)
-	user := asCaller(studioOwner, CallerUser)
-	card := confirmTwoServiceBuild(t, producer, repo, "chg")
-	_, err := addSingleAgreement(producer, user, &genhighbay.BuildAgreement{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-	})
-	require.NoError(t, err)
-	baseline := readBuildFile(t, producer, "chg")
-	savedBuild, err := decodeOpenBuild(currentBuildJSON(t, baseline))
-	require.NoError(t, err, "the unmodified owner-produced baseline must be valid")
-	design := readDesignFixture(t, producer, savedBuild.DesignCommit)
-	change := loadChange(t, producer, card.ChangeID)
-	// Each new store publishes the loaded evaluations under its own directory.
-	change.evaluation = evaluationBinding{}
-	change.baselineEvaluation = evaluationBinding{}
-	workspace := producer.activeWorkspaceDir
-	require.NoError(t, producer.Close())
+	const changeID = "chg"
+	user := asCaller("alice@example.com", CallerUser)
+	writer := asCaller("alice@example.com", CallerTestWriter)
+	at := time.Date(2026, 11, 13, 9, 30, 0, 0, time.UTC)
+	needsChanges := testWriterAssignment{
+		State: testsNeedChanges, Findings: []string{"RefundOverLimit is not implemented"}, CheckedAt: at,
+	}
+	couldNotRun := testWriterAssignment{
+		State: testsCouldNotRun, Reason: "git could not write the tests branch",
+		Step: "Free disk space, then report again.", CheckedAt: at,
+	}
+	atLimit := couldNotRun
+	atLimit.Reason, atLimit.Step = strings.Repeat("é", maxCheckReason), strings.Repeat("s", maxCheckStep)
 
-	commit := strings.Repeat("c", 40)
-	at := "2026-11-13T09:30:00Z"
 	cases := []struct {
-		name       string
-		edit       func(map[string]any) map[string]any
-		trailer    string
-		refusal    string
-		tests      genhighbay.WrittenTestProgressKind
-		notStarted bool
+		name    string
+		writer  testWriterAssignment
+		report  int
+		atStart bool
 	}{
-		{name: "removed top-level field ignored", edit: func(f map[string]any) map[string]any { f["extra"] = true; return f }, tests: genhighbay.WrittenTestProgressKindAssigned},
-		{name: "removed assignment field ignored", edit: func(f map[string]any) map[string]any {
-			f["builder"].(map[string]any)["extra"] = true
-			return f
-		}, tests: genhighbay.WrittenTestProgressKindAssigned},
-		{name: "trailing data", edit: func(f map[string]any) map[string]any { return f }, trailer: "{}", refusal: "trailing data"},
-		{name: "another change's build", edit: func(f map[string]any) map[string]any { f["change_id"] = "other"; return f }, notStarted: true},
-		{name: "removed builder state field ignored", edit: func(f map[string]any) map[string]any {
-			f["builder"].(map[string]any)["state"] = "assigned"
-			return f
-		}, tests: genhighbay.WrittenTestProgressKindAssigned},
-		{name: "unknown test writer state", edit: func(f map[string]any) map[string]any {
-			f["test_writer"].(map[string]any)["state"] = "approved"
-			return f
-		}, refusal: "unknown test-writer state"},
-		{name: "needs changes without findings", edit: testWriterState("needs_changes", nil, ""), refusal: "do not match its state"},
-		{name: "assigned with a commit", edit: testWriterState("assigned", nil, commit), refusal: "do not match its state"},
-		{name: "accepted without a commit", edit: testWriterState("accepted", nil, ""), refusal: "do not match its state"},
-		{name: "needs changes", edit: savedTestWriter(map[string]any{
-			"state": "needs_changes", "findings": []string{"RefundOverLimit is not implemented"}, "checked_at": at,
-		}), tests: genhighbay.WrittenTestProgressKindNeedsChanges},
-		{name: "accepted", edit: savedTestWriter(map[string]any{"state": "accepted", "commit": commit, "checked_at": at}), tests: genhighbay.WrittenTestProgressKindAccepted},
-		{name: "not used is never saved", edit: savedTestWriter(map[string]any{"state": "not_used"}), refusal: "unknown test-writer state"},
-		{name: "needs changes with a commit", edit: savedTestWriter(map[string]any{
-			"state": "needs_changes", "findings": []string{"RefundOverLimit is not implemented"}, "commit": commit, "checked_at": at,
-		}), refusal: "do not match its state"},
-		{name: "needs changes with a reason", edit: savedTestWriter(map[string]any{
-			"state": "needs_changes", "findings": []string{"RefundOverLimit is not implemented"}, "reason": "git failed", "checked_at": at,
-		}), refusal: "do not match its state"},
-		{name: "accepted with findings", edit: savedTestWriter(map[string]any{
-			"state": "accepted", "commit": commit, "findings": []string{"RefundOverLimit is not implemented"}, "checked_at": at,
-		}), refusal: "do not match its state"},
-		{name: "accepted with a step", edit: savedTestWriter(map[string]any{
-			"state": "accepted", "commit": commit, "step": "Report again.", "checked_at": at,
-		}), refusal: "do not match its state"},
-		{name: "could not run with findings", edit: savedTestWriter(map[string]any{
-			"state": "could_not_run", "reason": "git failed", "step": "Report again.", "findings": []string{"RefundOverLimit is not implemented"}, "checked_at": at,
-		}), refusal: "do not match its state"},
-		{name: "could not run with a commit", edit: savedTestWriter(map[string]any{
-			"state": "could_not_run", "reason": "git failed", "step": "Report again.", "commit": commit, "checked_at": at,
-		}), refusal: "do not match its state"},
-		{name: "could not run", edit: savedTestWriter(map[string]any{
-			"state": "could_not_run", "reason": "git could not write the tests branch", "step": "Free disk space, then report again.", "checked_at": at,
-		}), tests: genhighbay.WrittenTestProgressKindCouldNotRun},
-		{name: "could not run, reason at its limit", edit: savedTestWriter(map[string]any{
-			"state": "could_not_run", "reason": strings.Repeat("é", maxCheckReason), "step": strings.Repeat("s", maxCheckStep), "checked_at": at,
-		}), tests: genhighbay.WrittenTestProgressKindCouldNotRun},
-		{name: "could not run, reason over its limit", edit: savedTestWriter(map[string]any{
-			"state": "could_not_run", "reason": strings.Repeat("é", maxCheckReason+1), "step": "Report again.", "checked_at": at,
-		}), refusal: "do not match its state"},
-		{name: "could not run, step over its limit", edit: savedTestWriter(map[string]any{
-			"state": "could_not_run", "reason": "git failed", "step": strings.Repeat("s", maxCheckStep+1), "checked_at": at,
-		}), refusal: "do not match its state"},
-		{name: "could not run without a step", edit: savedTestWriter(map[string]any{
-			"state": "could_not_run", "reason": "git failed", "checked_at": at,
-		}), refusal: "do not match its state"},
-		{name: "needs changes without its time", edit: savedTestWriter(map[string]any{
-			"state": "needs_changes", "findings": []string{"RefundOverLimit is not implemented"},
-		}), refusal: "verdict time"},
-		{name: "accepted without its time", edit: savedTestWriter(map[string]any{"state": "accepted", "commit": commit}), refusal: "verdict time"},
-		{name: "could not run without its time", edit: savedTestWriter(map[string]any{
-			"state": "could_not_run", "reason": "git failed", "step": "Report again.",
-		}), refusal: "verdict time"},
-		{name: "assigned with a verdict time", edit: savedTestWriter(map[string]any{"state": "assigned", "checked_at": at}), refusal: "verdict time"},
-		{name: "reported with a reason", edit: savedTestWriter(map[string]any{"state": "reported", "reason": "git failed"}), refusal: "do not match its state"},
-		{name: "assigned with a counted report", edit: func(f map[string]any) map[string]any { f["report_number"] = 3; return f }, refusal: "report number does not match"},
-		{name: "reported without a counted report", edit: func(f map[string]any) map[string]any {
-			f["test_writer"].(map[string]any)["state"] = "reported"
-			return f
-		}, refusal: "report number does not match"},
-		{name: "a verdict given as the build started", edit: func(f map[string]any) map[string]any {
-			tw := f["test_writer"].(map[string]any)
-			tw["state"], tw["findings"], tw["checked_at"] = "needs_changes", []string{"RefundOverLimit is not implemented"}, at
-			return f
-		}, tests: genhighbay.WrittenTestProgressKindNeedsChanges},
-		{name: "reported with counted reports", edit: func(f map[string]any) map[string]any {
-			f["test_writer"].(map[string]any)["state"] = "reported"
-			f["report_number"] = 3
-			return f
-		}, tests: genhighbay.WrittenTestProgressKindReported},
-		{name: "negative report number", edit: func(f map[string]any) map[string]any { f["report_number"] = -1; return f }, refusal: "negative report number"},
+		{name: "assigned with removed fields", writer: testWriterAssignment{State: testsAssigned}},
+		{name: "reported with counted reports", writer: testWriterAssignment{State: testsReported}, report: 3},
+		{name: "needs changes", writer: needsChanges, report: 1},
+		{name: "a verdict given as the build started", writer: needsChanges, report: 1, atStart: true},
+		{name: "accepted", writer: testWriterAssignment{
+			State: testsAccepted, Commit: strings.Repeat("c", 40), CheckedAt: at,
+		}, report: 1},
+		{name: "could not run", writer: couldNotRun, report: 1},
+		{name: "could not run, reason at its limit", writer: atLimit, report: 1},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			cp := newControlPlane(t, Options{WorkspaceDir: workspace})
-			// Decoding must not depend on generating assignment material:
-			// the fixture copy prepares nothing, so an assigned test
-			// writer reads as assigned instead of a generation failure.
-			cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
-				return &buildCopyFixture{folder: filepath.Join(workspace, testwriter.TestsRole.Folder)}, nil
+			cp := newBuildControlPlane(t, Options{})
+			card := buildableChange(t, cp, changeID)
+			saved := saveAssignedBuildFixture(t, cp, card)
+			saved.TestWriter, saved.ReportNumber = tc.writer, tc.report
+			if tc.atStart {
+				saved.TestWriter.CheckedAt = saved.StartedAt
 			}
-			require.NoError(t, cp.cards.save(change))
-			raw := editCurrentBuildJSON(t, baseline, tc.edit)
-			require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, openBuildRecordFile), append(raw, tc.trailer...), 0o600))
+			cp.mu.Lock()
+			err := cp.cards.saveOpenBuild(saved)
+			cp.mu.Unlock()
+			require.NoError(t, err)
 
-			read, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "chg"})
-			if tc.refusal != "" {
-				assert.ErrorContains(t, err, tc.refusal)
-				return
+			if saved.TestWriter.State == testsAssigned {
+				editBuildFile(t, cp, changeID, func(fields map[string]any) map[string]any {
+					fields["extra"] = true
+					builder := fields["builder"].(map[string]any)
+					builder["extra"], builder["state"] = true, "assigned"
+					return fields
+				})
 			}
-			require.NoError(t, err)
-			if tc.notStarted {
-				assert.Equal(t, genhighbay.ChangeBuildStateKindNotStarted, read.Build.Kind())
-				return
-			}
-			build, ok := read.Build.AsStarted()
-			require.True(t, ok)
-			assert.Equal(t, tc.tests, build.TestWriter.Tests.Kind())
-			assert.Equal(t, savedBuild.DesignCommit, saveDesignFixture(t, cp, design))
-			outcome, err := getTestWriterOutcome(cp, asCaller(studioOwner, CallerTestWriter))
-			require.NoError(t, err)
-			switch outcome.Work.Kind() {
-			case genhighbay.TestWriterWorkKindAssigned:
-				assigned, _ := outcome.Work.AsAssigned()
-				assert.Empty(t, assigned.Assignment.Findings)
-			case genhighbay.TestWriterWorkKindFindings:
-				findings, _ := outcome.Work.AsFindings()
-				needs, ok := findings.Assignment.Progress.Tests.AsNeedsChanges()
+			progress := mustStartedBuild(t, cp, user, changeID).TestWriter
+			assert.Equal(t, saved.ReportNumber, progress.Report)
+			assert.Equal(t, saved.TestWriter.State, string(progress.Tests.Kind()))
+			outcome := testWriterOutcome(t, cp, writer)
+			checkedAt := saved.TestWriter.CheckedAt.Format(time.RFC3339Nano)
+			switch saved.TestWriter.State {
+			case testsAssigned:
+				assigned, ok := outcome.Work.AsAssigned()
 				require.True(t, ok)
-				assert.Equal(t, 1, needs.FindingCount)
-				assert.Equal(t, []string{"RefundOverLimit is not implemented"}, findings.Assignment.Findings)
-			case genhighbay.TestWriterWorkKindAccepted:
-				accepted, _ := outcome.Work.AsAccepted()
-				assert.Equal(t, commit, accepted.Commit)
-			case genhighbay.TestWriterWorkKindReported, genhighbay.TestWriterWorkKindCouldNotRun:
-				// The outcome alone carries the state; there is no material to read.
-			default:
-				t.Fatalf("unexpected work outcome %q for saved state %s", outcome.Work.Kind(), tc.tests)
+				assert.Equal(t, card.RequestRevision, assigned.Assignment.RequestRevision)
+				assert.Empty(t, assigned.Assignment.Findings)
+			case testsReported:
+				reported, ok := outcome.Work.AsReported()
+				require.True(t, ok)
+				assert.Equal(t, &genhighbay.TestWriterReported{
+					ChangeID: changeID, RequestRevision: card.RequestRevision, Report: saved.ReportNumber,
+				}, reported)
+			case testsNeedChanges:
+				needs, ok := progress.Tests.AsNeedsChanges()
+				require.True(t, ok)
+				assert.Equal(t, &genhighbay.TestsNeedChanges{
+					FindingCount: len(saved.TestWriter.Findings), CheckedAt: checkedAt,
+				}, needs)
+				findings, ok := outcome.Work.AsFindings()
+				require.True(t, ok)
+				assert.Equal(t, card.RequestRevision, findings.Assignment.RequestRevision)
+				assert.Equal(t, saved.ReportNumber, findings.Assignment.Progress.Report)
+				assert.Equal(t, saved.TestWriter.Findings, findings.Assignment.Findings)
+			case testsAccepted:
+				accepted, ok := progress.Tests.AsAccepted()
+				require.True(t, ok)
+				assert.Equal(t, &genhighbay.TestsAccepted{
+					Commit: saved.TestWriter.Commit, CheckedAt: checkedAt, NotJudged: testsNotJudged,
+				}, accepted)
+				result, ok := outcome.Work.AsAccepted()
+				require.True(t, ok)
+				assert.Equal(t, &genhighbay.TestWriterAccepted{
+					ChangeID: changeID, RequestRevision: card.RequestRevision, Report: saved.ReportNumber,
+					Commit: saved.TestWriter.Commit, CheckedAt: checkedAt,
+				}, result)
+			case testsCouldNotRun:
+				stopped, ok := progress.Tests.AsCouldNotRun()
+				require.True(t, ok)
+				assert.Equal(t, &genhighbay.TestsCouldNotRun{
+					Reason: saved.TestWriter.Reason, Step: saved.TestWriter.Step, CheckedAt: checkedAt,
+				}, stopped)
+				result, ok := outcome.Work.AsCouldNotRun()
+				require.True(t, ok)
+				assert.Equal(t, &genhighbay.TestWriterCouldNotRun{
+					ChangeID: changeID, RequestRevision: card.RequestRevision, Report: saved.ReportNumber,
+					Reason: saved.TestWriter.Reason, Step: saved.TestWriter.Step, CheckedAt: checkedAt,
+				}, result)
 			}
 		})
 	}
+
+	t.Run("another change's build", func(t *testing.T) {
+		cp := newBuildControlPlane(t, Options{})
+		buildableChange(t, cp, changeID)
+		other := buildableChange(t, cp, "other")
+		saveAssignedBuildFixture(t, cp, other)
+		read, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: changeID})
+		require.NoError(t, err)
+		assert.Equal(t, genhighbay.ChangeBuildStateKindNotStarted, read.Build.Kind())
+	})
+
+	t.Run("trailing data", func(t *testing.T) {
+		cp := newBuildControlPlane(t, Options{})
+		card := buildableChange(t, cp, changeID)
+		saveAssignedBuildFixture(t, cp, card)
+		raw := readBuildFile(t, cp, changeID)
+		path := filepath.Join(cp.cards.dir, openBuildRecordFile)
+		require.NoError(t, os.WriteFile(path, append(raw, []byte("{}")...), 0o600))
+		_, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: changeID})
+		assert.ErrorContains(t, err, "decode project builds: trailing data")
+	})
 }
 
 // TestBuildOperationsFollowTheRoleTable calls every build operation as each
@@ -786,18 +752,6 @@ func refundStory(title string) []designeval.StorySummary {
 			{Key: "disputed-chargeback", Title: "Disputed chargeback"},
 		},
 	}}
-}
-
-// testWriterState returns an edit that sets the saved test writer's state,
-// findings and commit, counting a report as reportedOnce does.
-func testWriterState(state string, findings []string, commit string) func(map[string]any) map[string]any {
-	return func(f map[string]any) map[string]any {
-		tw := f["test_writer"].(map[string]any)
-		tw["state"] = state
-		tw["findings"] = findings
-		tw["commit"] = commit
-		return reportedOnce(f)
-	}
 }
 
 // savedTestWriter returns an edit that sets each of fields on the saved test

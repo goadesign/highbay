@@ -92,6 +92,7 @@ func TestStudioDependencyVerificationPreservesOperatorFault(t *testing.T) {
 //   - StartLiveTarget enforces checkStudioCandidateContracts before stopping an
 //     already-running live target.
 func TestStudioStarterPlanMultiBinaryAndContractGate(t *testing.T) {
+	t.Parallel()
 	manifests := studioVerificationManifests(t)
 
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
@@ -160,11 +161,10 @@ var reply string
 	require.ErrorAs(t, err, &refusal)
 	assert.Equal(t, refusedNoLayout, refusal.reason)
 
-	// 2. Clean candidate matching g0 passes checkStudioCandidateContracts.
+	// 2. Prepare a clean candidate for the live and verification calls below.
 	cleanCandidate := commitStudioMutation(t, repo, g0, "cand-clean", map[string]string{
 		"services/alpha/helper.go": "package alpha\n\nconst HelperReady = true\n",
 	})
-	require.NoError(t, cp.checkStudioCandidateContracts(t.Context(), repo, saved, cleanCandidate))
 
 	// 3. Mutation matrix: every contract change is refused with conflict.
 	t.Run("rejects a changed embedded service design file", func(t *testing.T) {

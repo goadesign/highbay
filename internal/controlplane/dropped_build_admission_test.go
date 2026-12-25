@@ -234,24 +234,12 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 	base := productionBuildGit(t, workspace, "rev-parse", "HEAD")
 	card := confirmStudioChange(t, cp, "same-revision", base, files, goMod, dependencies, evaluation)
 	agreedReview := fixtureReviewID(t, cp, card.ChangeID, card.RequestRevision)
-	if projectUpdate == "" {
-		_, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
-			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-		})
-		require.NoError(t, err)
-	} else {
-		// Admission and generation belong to the successful replay tests. The
-		// denial cases start with a saved build and exercise Drop and Agreement.
-		saveAssignedBuildFixture(t, cp, card)
-	}
+	// Drop reads the saved build. The successful cases prepare a real target
+	// after the drop, when the person agrees to the refreshed revision.
+	original := saveAssignedBuildFixture(t, cp, card)
 	observed, err := cp.GetStoryRefresh(guide)
 	require.NoError(t, err)
 	require.NotNil(t, observed.OpID)
-	cp.mu.RLock()
-	original, found, err := cp.cards.loadOpenBuild()
-	cp.mu.RUnlock()
-	require.NoError(t, err)
-	require.True(t, found)
 	read := func(want bool) *genhighbay.StartedBuild {
 		t.Helper()
 		public, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
@@ -453,6 +441,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 		ChangeID: card.ChangeID, RequestRevision: beforeCard.RequestRevision,
 	})
 	require.NoError(t, err)
+	require.Equal(t, genhighbay.BuildSetupStateKindReady, started.Progress.Setup.Progress.Kind())
 	assert.Equal(t, card.RequestRevision, started.Build.RequestRevision)
 	afterCard, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
