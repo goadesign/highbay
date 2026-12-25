@@ -18,6 +18,8 @@ import {
   describeWorkerBlocker, describeWorkersWaiting, describeWorkerWait, isStartableBlocker, serviceFilesSource, workerWait,
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus, type WorkerWait,
 } from "./build-model";
+import type { WorkspaceRequest } from "../../workspace-route";
+import { IgnoredCollisionPaths } from "./ignored-collision-paths";
 import { ServiceStartupReviewCard } from "./service-startup-review";
 import { VerificationFailureReply, type VerificationReplyActions } from "./verification-failure-reply";
 import {
@@ -297,9 +299,13 @@ type CopyFeedback = { kind: "copied" | "failed"; label: string } |
 const unshownBranch = "a name that is not shown";
 
 // BuilderCopyReview puts the recheck with its instructions so a changed list
-// of saved paths cannot move the action. The paths open the current files.
-export function BuilderCopyReview({ review, builder, checkFor, busy, checking, checkRef, onCheck, onOpenPath, onBrowse, actions }: {
+// of saved paths cannot move the action. Only ordinary paths open current files.
+export function BuilderCopyReview({
+  review, targetID, request, builder, checkFor, busy, checking, checkRef, onCheck, onOpenPath, onBrowse, actions,
+}: {
   review: WorkingCopyReview;
+  targetID: BuildTargetProgress["target"]["id"];
+  request: WorkspaceRequest;
   builder?: string;
   checkFor?: string;
   busy: boolean;
@@ -313,14 +319,24 @@ export function BuilderCopyReview({ review, builder, checkFor, busy, checking, c
   const disclosureID = useId();
   const [expanded, setExpanded] = useState(false);
   const [copy, setCopy] = useState<CopyFeedback>();
+  const [checkAttempt, setCheckAttempt] = useState(0);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
   const copyAttempt = useRef(0);
-  const { checkout, expected_branch: expectedBranch, commit, paths, path_count: pathCount } = review;
+  const { checkout, expected_branch: expectedBranch, commit, paths, path_count: pathCount, ignored_path_count: ignoredCount } = review;
   const detached = checkout.kind === "detached";
   const checkedOutBranch = detached || checkout.name === unshownBranch ? undefined : checkout.name;
-  const blocked = pathCount > 0 && (detached || checkout.name !== expectedBranch);
+  const ordinaryBlocked = pathCount > 0 && (detached || checkout.name !== expectedBranch);
+  const incomplete = review.recovery === "incomplete_checkout";
+  const staged = review.recovery === "staged_versions";
+  const ordinaryInstruction = detached ? "Create a branch and commit, or stash the changes, including new files."
+    : "Commit or stash the changes, including new files.";
+  const heading = staged ? "Staged versions block the branch switch"
+    : incomplete ? "The working copy needs recovery" : ignoredCount === undefined
+    ? ordinaryBlocked ? "Uncommitted changes block the branch switch" : "Review the working copy"
+    : ordinaryBlocked ? "Uncommitted and ignored files block the branch switch" : "Ignored files block the branch switch";
   const folder = displayFilePath(review.folder);
   const details = [
-    { label: "Working copy folder", value: review.folder, shown: folder, action: "Copy folder" },
+    ...(ignoredCount === undefined ? [{ label: "Working copy folder", value: review.folder, shown: folder, action: "Copy folder" }] : []),
     checkedOutBranch === undefined ? { label: "Checked-out commit", value: commit, shown: commit, action: "Copy commit" }
       : { label: "Checked-out branch", value: checkedOutBranch, shown: displayFilePath(checkedOutBranch), action: "Copy checked-out branch" },
     { label: "Build branch", value: expectedBranch, shown: displayFilePath(expectedBranch), action: "Copy Build branch" },
@@ -342,34 +358,67 @@ export function BuilderCopyReview({ review, builder, checkFor, busy, checking, c
 
   return <Alert variant="warning" data-copy-review={review.id}>
     <div className="build-copy-review-lead">
-      <h3 className="build-copy-review-title" data-copy-review-heading="" tabIndex={-1}>
-        {blocked ? "Uncommitted changes block the branch switch" : "Review the working copy"}
+      <h3 ref={reviewHeading} className="build-copy-review-title" data-copy-review-heading="" tabIndex={-1}>
+        {heading}
       </h3>
       {builder === undefined ? null : <p>{builder}’s copy</p>}
-      {blocked ? <p>{detached ? "Create a branch and commit, or stash the changes, including new files. Then check again to resume."
-        : "Commit or stash the changes, including new files, then check again to resume."}</p> : null}
+      {staged || incomplete ? <p>{staged
+        ? "Save the listed staged versions, then reconcile the index with the working files before checking again."
+        : "Save the listed working files and any staged versions in a local backup or stash. Once your work is safe, return the copy to a clean checkout without forcing a switch. Then check again to resume."}
+        {ignoredCount === undefined ? "" : " Move the ignored files that block the switch out of the working copy."}</p>
+        : ignoredCount === undefined ? ordinaryBlocked ? <p>{detached
+        ? "Create a branch and commit, or stash the changes, including new files. Then check again to resume."
+        : "Commit or stash the changes, including new files, then check again to resume."}</p> : null
+        : <p>{ordinaryBlocked ? ordinaryInstruction + " " : ""}Move the ignored files that block the switch out of the working copy.
+          Then check again to resume.</p>}
       <div className="workspace-actions">
         <Button ref={checkRef} variant="primary" disabled={busy && !checking} aria-disabled={checking || undefined}
           aria-busy={checking || undefined} aria-label={checkLabel} data-copy-review-check=""
-          onClick={busy || checking ? undefined : onCheck}>
+          onClick={busy || checking ? undefined : () => {
+            setCheckAttempt((attempt) => attempt + 1);
+            onCheck();
+          }}>
           {checking ? "Checking…" : "Check again"}
         </Button>
         {onBrowse === undefined ? null : <Button variant="secondary" disabled={busy}
-          onClick={(event) => onBrowse(event.currentTarget)}>Browse current files</Button>}
+          onClick={(event) => onBrowse(event.currentTarget)}>
+          {pathCount > paths.length ? "Browse changed files" : "Browse current files"}
+        </Button>}
         {actions}
       </div>
     </div>
     <div className="build-copy-evidence">
-      <p>{pathCount > paths.length ? `${paths.length} of ${pathCount} paths from the last check`
-        : `${pathCount} ${pathCount === 1 ? "path" : "paths"} from the last check`}</p>
+      {ignoredCount !== undefined && pathCount > 0 ? <h4>{staged ? "Staged versions" : "Uncommitted files"}</h4> : null}
+      {ignoredCount === undefined || pathCount > 0 ? <p>
+        {pathCount > paths.length ? `${paths.length} of ${pathCount} paths from the last check`
+          : `${pathCount} ${pathCount === 1 ? "path" : "paths"} from the last check`}
+      </p> : null}
       {paths.length === 0 ? null : <FileReviewRows label="Files from the last check"
         files={paths.map((path, index) => ({ key: String(index), name: displayFilePath(path) }))} disabled={busy}
         onOpen={onOpenPath === undefined ? undefined : (key, opener) => onOpenPath(paths[Number(key)], opener)} />}
+      {ignoredCount === undefined ? null : <section className="build-copy-evidence-group">
+        {pathCount > 0 ? <h4>Ignored files</h4> : null}
+        <dl className="build-copy-location">
+          <div>
+            <dt>Working copy folder</dt>
+            <dd><code>{folder}</code> <LinkButton variant="text" onClick={(event) =>
+              void copyValue("Working copy folder", review.folder, event.currentTarget)}>Copy folder</LinkButton></dd>
+          </div>
+        </dl>
+        <p>{ignoredCount} ignored {ignoredCount === 1 ? "file" : "files"} from the last check. Other files in the copy can stay.</p>
+        <IgnoredCollisionPaths key={review.id} targetID={targetID} reviewID={review.id}
+          observation={review.observed_at + "/" + checkAttempt} request={request} busy={busy}
+          checking={checking} returnFocusTo={reviewHeading} />
+        {copy?.label === "Working copy folder" && copy.kind !== "manual" ?
+          <p role="status">{copy.kind === "copied" ? "Copied working copy folder." : "Couldn't copy working copy folder. Try again."}</p> : null}
+      </section>}
       <LinkButton variant="text" aria-controls={disclosureID} aria-expanded={expanded} onClick={() => {
-        copyAttempt.current++;
-        setCopy(undefined);
+        if (ignoredCount === undefined) {
+          copyAttempt.current++;
+          setCopy(undefined);
+        }
         setExpanded(!expanded);
-      }}>Folder and branches</LinkButton>
+      }}>{ignoredCount === undefined ? "Folder and branches" : detached ? "Commit and branch" : "Branches"}</LinkButton>
       <div id={disclosureID} hidden={!expanded}>
         {checkedOutBranch === undefined && !detached ? <p>The checked-out branch name is unavailable.</p> : null}
         <dl className="build-copy-location">
@@ -379,8 +428,8 @@ export function BuilderCopyReview({ review, builder, checkFor, busy, checking, c
               void copyValue(label, value, event.currentTarget)}>{action}</LinkButton></dd>
           </div>)}
         </dl>
-        {copy?.kind === "copied" ? <p role="status">Copied {copy.label.toLowerCase()}.</p> : null}
-        {copy?.kind === "failed" ? <p role="status">Couldn't copy {copy.label.toLowerCase()}. Try again.</p> : null}
+        {copy?.kind === "copied" && (ignoredCount === undefined || copy.label !== "Working copy folder") ? <p role="status">Copied {copy.label.toLowerCase()}.</p> : null}
+        {copy?.kind === "failed" && (ignoredCount === undefined || copy.label !== "Working copy folder") ? <p role="status">Couldn't copy {copy.label.toLowerCase()}. Try again.</p> : null}
       </div>
     </div>
     <CopyRecoveryDialog id={`${disclosureID}-copy`} title="Copy checkout value" label={recovery?.label ?? "Checkout value"}

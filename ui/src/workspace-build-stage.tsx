@@ -361,6 +361,8 @@ export function WorkspaceBuildStage({
         }, openBuild.started_at, opener);
       }}
       copyReviews={{
+        targetID: activeTarget.id,
+        request,
         requests: copyReviews,
         recheck: (reviewID) => onUpdateBuild({
           operation: "check_build_working_copy",

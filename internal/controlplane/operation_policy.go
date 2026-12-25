@@ -96,15 +96,16 @@ var operationRoles = map[string][]CallerKind{
 	"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder},
 	"start_live_target": {CallerBuilder}, "stop_live_target": {CallerUser, CallerBuilder}, "draft_override": {CallerBuilder},
 	"get_live_target": {CallerUser, CallerBuilder}, "get_model_connection": {CallerUser},
-	"verify_change":                 {CallerBuilder},
-	"verify_build_target":           {CallerUser},
-	"check_build_working_copy":      {CallerUser},
-	"list_build_working_copy_files": {CallerUser},
-	"get_build_working_copy_file":   {CallerUser},
-	"list_service_commit_files":     {CallerUser},
-	"get_service_commit_file":       {CallerUser},
-	"list_target_verifications":     {CallerUser},
-	"prepare_merge_review":          {CallerUser}, "list_merge_review_files": {CallerUser}, "get_merge_review_file": {CallerUser},
+	"verify_change":                      {CallerBuilder},
+	"verify_build_target":                {CallerUser},
+	"check_build_working_copy":           {CallerUser},
+	"list_build_ignored_collision_paths": {CallerUser},
+	"list_build_working_copy_files":      {CallerUser},
+	"get_build_working_copy_file":        {CallerUser},
+	"list_service_commit_files":          {CallerUser},
+	"get_service_commit_file":            {CallerUser},
+	"list_target_verifications":          {CallerUser},
+	"prepare_merge_review":               {CallerUser}, "list_merge_review_files": {CallerUser}, "get_merge_review_file": {CallerUser},
 	"review_verification":            {CallerUser},
 	"get_change":                     {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
 	"preview_architecture":           designEvidenceReaders,
@@ -392,6 +393,7 @@ func applyOperationPolicy(
 	e.FinishBuildSetup = wrap("finish_build_setup", e.FinishBuildSetup)
 	e.StartBuildWorkers = wrap("start_build_workers", e.StartBuildWorkers)
 	e.CheckBuildWorkingCopy = wrap("check_build_working_copy", e.CheckBuildWorkingCopy)
+	e.ListBuildIgnoredCollisionPaths = wrap("list_build_ignored_collision_paths", e.ListBuildIgnoredCollisionPaths)
 	e.ListBuildWorkingCopyFiles = wrap("list_build_working_copy_files", e.ListBuildWorkingCopyFiles)
 	e.GetBuildWorkingCopyFile = wrap("get_build_working_copy_file", e.GetBuildWorkingCopyFile)
 	e.ListServiceCommitFiles = wrap("list_service_commit_files", e.ListServiceCommitFiles)

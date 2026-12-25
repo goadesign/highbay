@@ -19531,6 +19531,17 @@ func ValidateGetBuildResultWorkingCopyBranchTransport(value *GetBuildResultWorki
 	return err
 }
 
+// GetBuildResultWorkingCopyRecoveryTransport stores JSON fields until they have been validated.
+type GetBuildResultWorkingCopyRecoveryTransport string
+
+// ValidateGetBuildResultWorkingCopyRecoveryTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultWorkingCopyRecoveryTransport(value GetBuildResultWorkingCopyRecoveryTransport) (err error) {
+	if !(string(value) == "staged_versions" || string(value) == "incomplete_checkout") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"staged_versions", "incomplete_checkout"}))
+	}
+	return err
+}
+
 // GetBuildResultWorkingCopyReviewIDTransport stores JSON fields until they have been validated.
 type GetBuildResultWorkingCopyReviewIDTransport string
 
@@ -19554,10 +19565,17 @@ type GetBuildResultWorkingCopyReviewTransport struct {
 	ExpectedBranch *string `json:"expected_branch"`
 	// The assigned branch's expected base commit.
 	ExpectedBase *GetBuildResultRepositoryCommitTransport `json:"expected_base"`
-	// Up to five affected paths from the working copy check.
+	// Up to five ordinary uncommitted paths requiring the owner's review.
 	Paths []string `json:"paths"`
-	// Total affected paths in that check.
+	// Total ordinary uncommitted paths requiring the owner's review.
 	PathCount *int `json:"path_count"`
+	// Number of ignored files the last completed review found in the way of the
+	// assigned branch. The project owner can open the live list to locate those
+	// files.
+	IgnoredPathCount *int `json:"ignored_path_count,omitempty"`
+	// The specific recovery needed for the listed ordinary paths, when the review
+	// found one.
+	Recovery *GetBuildResultWorkingCopyRecoveryTransport `json:"recovery,omitempty"`
 	// Time the check captured this evidence.
 	ObservedAt *string `json:"observed_at"`
 }
@@ -19636,6 +19654,16 @@ func ValidateGetBuildResultWorkingCopyReviewTransport(value *GetBuildResultWorki
 	if value.PathCount != nil {
 		if *value.PathCount < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.path_count", *value.PathCount, 0, true))
+		}
+	}
+	if value.IgnoredPathCount != nil {
+		if *value.IgnoredPathCount < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.ignored_path_count", *value.IgnoredPathCount, 1, true))
+		}
+	}
+	if value.Recovery != nil {
+		if !(string(*value.Recovery) == "staged_versions" || string(*value.Recovery) == "incomplete_checkout") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.recovery", string(*value.Recovery), []any{"staged_versions", "incomplete_checkout"}))
 		}
 	}
 	if value.ObservedAt != nil {
@@ -96265,10 +96293,11 @@ func encodeWorkingCopyBranchToGetBuildResultWorkingCopyBranchTransport(v *highba
 
 func encodeWorkingCopyReviewToGetBuildResultWorkingCopyReviewTransport(v *highbay.WorkingCopyReview) *GetBuildResultWorkingCopyReviewTransport {
 	res := &GetBuildResultWorkingCopyReviewTransport{
-		Folder:         &v.Folder,
-		ExpectedBranch: &v.ExpectedBranch,
-		PathCount:      &v.PathCount,
-		ObservedAt:     &v.ObservedAt,
+		Folder:           &v.Folder,
+		ExpectedBranch:   &v.ExpectedBranch,
+		PathCount:        &v.PathCount,
+		IgnoredPathCount: v.IgnoredPathCount,
+		ObservedAt:       &v.ObservedAt,
 	}
 	id := GetBuildResultWorkingCopyReviewIDTransport(v.ID)
 	res.ID = &id
@@ -96276,6 +96305,10 @@ func encodeWorkingCopyReviewToGetBuildResultWorkingCopyReviewTransport(v *highba
 	res.Commit = &commit
 	expectedBase := GetBuildResultRepositoryCommitTransport(v.ExpectedBase)
 	res.ExpectedBase = &expectedBase
+	if v.Recovery != nil {
+		recovery := GetBuildResultWorkingCopyRecoveryTransport(*v.Recovery)
+		res.Recovery = &recovery
+	}
 	var checkoutValue GetBuildResultWorkingCopyCheckoutTransport
 	switch string(v.Checkout.Kind()) {
 	case "on_branch":

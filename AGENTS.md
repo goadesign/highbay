@@ -400,7 +400,7 @@ Close stdin (`</dev/null`) on all commands:
 | `examples/incidents/eval` | `(cd examples/incidents/eval && go test -race -tags e2e ./acceptance) </dev/null` |
 | Starter generation | `go test -race -count=1 -timeout 60m -tags scaffold ./internal/scaffold </dev/null` |
 | `hc` integration (opt-in) | `go test -race -count=1 -timeout 5m -json -tags herdr -run '^TestHC(Client\|Wake)?$' ./internal/hc ./internal/project ./cmd/highbay </dev/null \| go run ./.github/scripts/testcheck/main.go` |
-| Views page policy, session, or layout (PR CI `Full / browser`) | `go test -race -count=1 -tags browser ./internal/project ./internal/controlplane </dev/null` |
+| Views page policy, session, or layout (PR CI `Full / browser`) | Locally, run the changed journey by name with `-run`. `Full / browser` runs `go test -race -count=1 -timeout 5m -tags browser -run '^Test(.*InARealBrowser\|RealBrowserEndsWithItsTest)$' ./internal/project ./internal/controlplane </dev/null`, and `Full / ux-scenarios` runs `TestUXScenariosInBrowser` by group through `bash .github/scripts/ux-scenarios.sh </dev/null` (one scenario: [ui/AGENTS.md](ui/AGENTS.md)). See [browser test naming](docs/REFERENCE.md#committed-test-module-profiles). |
 | Views page TypeScript & architecture | `npm --prefix ui run typecheck </dev/null`, `node ui/build.mjs --check </dev/null`, and `node --test ui/build_test.mjs </dev/null` |
 
 - **Hosted CI runs before review:** Once the focused checks pass and the diff

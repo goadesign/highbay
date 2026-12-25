@@ -12,6 +12,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	goa "goa.design/goa/v3/pkg"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
@@ -23,6 +24,7 @@ func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 	repo := realTempDir(t)
 	require.NoError(t, initCommittedFixtureGit(repo))
 	cp := newControlPlane(t, Options{WorkspaceDir: repo})
+	cp.svgBrowserPath = explicitTestBrowser(t)
 	owner := cp.team.Owner
 	user := asCaller(owner, CallerUser)
 	guide := asCaller(owner, CallerGuide)
@@ -142,4 +144,32 @@ func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 		_, err = cp.ExportAgreedDesignView(user, &export)
 		require.ErrorContains(t, err, "no sequence diagram")
 	})
+
+	t.Run("explicit browser path", func(t *testing.T) {
+		missing := filepath.Join(t.TempDir(), "missing-browser")
+		previous := cp.svgBrowserPath
+		cp.svgBrowserPath = missing
+		t.Cleanup(func() { cp.svgBrowserPath = previous })
+		export.ViewKey, export.Presentation = spatial, "spatial"
+		_, err := cp.ExportAgreedDesignView(user, &export)
+		var svcErr *goa.ServiceError
+		require.ErrorAs(t, err, &svcErr)
+		assert.Equal(t, "unavailable", svcErr.GoaErrorName())
+		assert.ErrorContains(t, err, "missing-browser")
+	})
+}
+
+// explicitTestBrowser returns the executable named by HIGHBAY_TEST_BROWSER
+// after verifying it exists and is not a directory, or "" when unset so
+// callers preserve normal browser discovery.
+func explicitTestBrowser(t *testing.T) string {
+	t.Helper()
+	explicit := os.Getenv("HIGHBAY_TEST_BROWSER")
+	if explicit == "" {
+		return ""
+	}
+	info, err := os.Stat(explicit)
+	require.NoError(t, err, "%s names a browser that does not exist", "HIGHBAY_TEST_BROWSER")
+	require.False(t, info.IsDir(), "%s must name the browser's executable, not a directory", "HIGHBAY_TEST_BROWSER")
+	return explicit
 }

@@ -11253,6 +11253,14 @@ func ValidateWorkingCopyBranchTransport(body *WorkingCopyBranchTransport) (err e
 	return
 }
 
+// ValidateWorkingCopyRecoveryTransport runs the validations defined on WorkingCopyRecoveryTransport.
+func ValidateWorkingCopyRecoveryTransport(body WorkingCopyRecoveryTransport) (err error) {
+	if !(string(body) == "staged_versions" || string(body) == "incomplete_checkout") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"staged_versions", "incomplete_checkout"}))
+	}
+	return
+}
+
 // ValidateWorkingCopyReviewIDTransport runs the validations defined on WorkingCopyReviewIDTransport.
 func ValidateWorkingCopyReviewIDTransport(body WorkingCopyReviewIDTransport) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(body), "^[0-9a-f]{32}$"))
@@ -11330,6 +11338,16 @@ func ValidateWorkingCopyReviewTransport(body *WorkingCopyReviewTransport) (err e
 	if body.PathCount != nil {
 		if *body.PathCount < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.path_count", *body.PathCount, 0, true))
+		}
+	}
+	if body.IgnoredPathCount != nil {
+		if *body.IgnoredPathCount < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.ignored_path_count", *body.IgnoredPathCount, 1, true))
+		}
+	}
+	if body.Recovery != nil {
+		if !(string(*body.Recovery) == "staged_versions" || string(*body.Recovery) == "incomplete_checkout") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.recovery", string(*body.Recovery), []any{"staged_versions", "incomplete_checkout"}))
 		}
 	}
 	if body.ObservedAt != nil {

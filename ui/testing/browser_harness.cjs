@@ -2502,6 +2502,27 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await pressEnter(tab);
   await wait(`(${checkoutDetails})?.hidden && document.activeElement === (${checkout})`, "Closing checkout details moved focus");
 
+  const gateRecheck = async (action) => {
+    const response = await fetch(input.origin + "/__test/" + action, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: input.working_copy_recheck }),
+    });
+    if (!response.ok) throw new Error("The working copy recheck fixture could not " + action);
+  };
+  await gateRecheck("answer-later");
+  await evaluate(tab, `window.highbayRecheckOpener = (${checkAgain}), (${checkAgain}).focus(), true`);
+  await pressEnter(tab);
+  await gateRecheck("wait-held");
+  await wait(`document.activeElement === (${checkAgain}) && (${checkAgain})?.getAttribute('aria-busy') === 'true'`,
+    "A pending recheck lost focus");
+  await gateRecheck("release");
+  await wait(`(${checkAgain}) === window.highbayRecheckOpener && document.activeElement === (${checkAgain}) &&
+    !(${checkAgain})?.hasAttribute('aria-busy')`, "A completed recheck replaced its action or lost focus");
+  const nextReviewPath = `(${savedPaths})?.querySelector('button[aria-label="Open rate.txt"]')`;
+  for (const type of ["keyDown", "keyUp"]) {
+    await tab.dt.send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 }, tab.sessionId);
+  }
+  await wait(`document.activeElement === (${nextReviewPath})`, "Tab after the recheck did not reach the saved path");
+
   await evaluate(tab, `(${browse}).focus(), (${browse}).click()`);
   const row = `document.querySelector('.dp .file-review-rows button[aria-label="Open rate.txt"]')`;
   await wait(`new Set(Array.from(document.querySelectorAll('.dp li button'), (button) => button.getAttribute('aria-label'))).size === 20 &&

@@ -18,158 +18,159 @@ import (
 
 // Server lists the highbay service endpoint HTTP handlers.
 type Server struct {
-	Mounts                        []*MountPoint
-	GoldenPath                    http.Handler
-	ModelDiagramWriting           http.Handler
-	ProposeChange                 http.Handler
-	ReviseChange                  http.Handler
-	ConfirmIntent                 http.Handler
-	GetChange                     http.Handler
-	DeclineRevision               http.Handler
-	PreviewArchitecture           http.Handler
-	DraftOverride                 http.Handler
-	StartLiveTarget               http.Handler
-	StopLiveTarget                http.Handler
-	GetLiveTarget                 http.Handler
-	VerifyChange                  http.Handler
-	GetVerification               http.Handler
-	ListVerifications             http.Handler
-	ApproveMerge                  http.Handler
-	Diff                          http.Handler
-	ConfigureModel                http.Handler
-	GetModelConnection            http.Handler
-	HandOverModelSettings         http.Handler
-	InitProject                   http.Handler
-	GenerateCode                  http.Handler
-	CheckProject                  http.Handler
-	UpdateDependencies            http.Handler
-	ReadCheckOutput               http.Handler
-	ListTraces                    http.Handler
-	RefreshStory                  http.Handler
-	RefreshDesignUpdate           http.Handler
-	GetStoryRefresh               http.Handler
-	UpdateDraft                   http.Handler
-	GetTeam                       http.Handler
-	GetTeamConversation           http.Handler
-	SendTeamMessage               http.Handler
-	DismissPersonQuestion         http.Handler
-	StartTeamAgents               http.Handler
-	StartTeamRole                 http.Handler
-	SetParallelBuilderLimit       http.Handler
-	SetTeamAgentChoice            http.Handler
-	RestartTeamRole               http.Handler
-	CreateTerminalTicket          http.Handler
-	AttachRoleTerminal            http.Handler
-	ListTeamInstalledAgents       http.Handler
-	ListTeamAgentOptions          http.Handler
-	DismissTeamNotice             http.Handler
-	ReportProgress                http.Handler
-	AskPerson                     http.Handler
-	WithdrawQuestion              http.Handler
-	OpenViews                     http.Handler
-	MergeChange                   http.Handler
-	ApproveAndMerge               http.Handler
-	PrepareMergeReview            http.Handler
-	ListMergeReviewFiles          http.Handler
-	GetMergeReviewFile            http.Handler
-	RunBaselineCheck              http.Handler
-	RerunBaselineCheck            http.Handler
-	RetryCheckCleanup             http.Handler
-	ConfirmCheckStopped           http.Handler
-	StopRepositoryCheck           http.Handler
-	RetryRepositoryCheck          http.Handler
-	GetBaselineTestFailures       http.Handler
-	GetBaselineTestSource         http.Handler
-	ListRepositoryFindingFiles    http.Handler
-	GetRepositoryFindingFile      http.Handler
-	ListServiceImportFiles        http.Handler
-	GetServiceImportFile          http.Handler
-	GetWorkspace                  http.Handler
-	ListChanges                   http.Handler
-	WaitForChanges                http.Handler
-	SubmitBrief                   http.Handler
-	StartRepositoryBrief          http.Handler
-	StartSavedRepositoryBrief     http.Handler
-	ContinueRepositoryDesign      http.Handler
-	RecoverBriefSubmission        http.Handler
-	ReadSubmittedBrief            http.Handler
-	SendBriefToArchitect          http.Handler
-	BeginChange                   http.Handler
-	GetBrief                      http.Handler
-	RecordBriefOutcomes           http.Handler
-	RecordBriefSourceReads        http.Handler
-	AddressBriefCorrection        http.Handler
-	SubmitBriefCorrection         http.Handler
-	WithdrawBriefCorrection       http.Handler
-	StartRepositoryMigration      http.Handler
-	StopRepositoryMigration       http.Handler
-	ResumeRepositoryMigration     http.Handler
-	BeginMigrationChange          http.Handler
-	SkipLegacyCleanup             http.Handler
-	StartLegacyCleanup            http.Handler
-	ApproveLegacyCleanup          http.Handler
-	DiscardLegacyCleanup          http.Handler
-	GetLegacyCleanupDiff          http.Handler
-	GetLegacyCleanupFileSource    http.Handler
-	GetLegacyCleanupAssignment    http.Handler
-	CheckLegacyCleanup            http.Handler
-	StartTestRepair               http.Handler
-	ApproveTestRepair             http.Handler
-	RecoverRepositoryDiff         http.Handler
-	DiscardTestRepair             http.Handler
-	GetTestRepairDiff             http.Handler
-	GetTestRepairFile             http.Handler
-	GetTestRepairFileSource       http.Handler
-	GetTestRepairAssignment       http.Handler
-	CheckTestRepair               http.Handler
-	DropBuild                     http.Handler
-	GetBuild                      http.Handler
-	GetTestFindings               http.Handler
-	GetBuilderAssignment          http.Handler
-	GetTestWriterAssignment       http.Handler
-	ReportTestsFinished           http.Handler
-	DeferProposal                 http.Handler
-	AddToBuild                    http.Handler
-	PauseBuild                    http.Handler
-	ResumeBuild                   http.Handler
-	FinishBuildSetup              http.Handler
-	StartBuildWorkers             http.Handler
-	CheckBuildWorkingCopy         http.Handler
-	ListBuildWorkingCopyFiles     http.Handler
-	GetBuildWorkingCopyFile       http.Handler
-	ListServiceCommitFiles        http.Handler
-	GetServiceCommitFile          http.Handler
-	SetAsideChange                http.Handler
-	RestoreSetAsideChange         http.Handler
-	VerifyBuildTarget             http.Handler
-	ListTargetVerifications       http.Handler
-	RunChecksAgain                http.Handler
-	ProposeServiceStartup         http.Handler
-	ApproveServiceStartup         http.Handler
-	ReviewVerification            http.Handler
-	GetRepositoryDocument         http.Handler
-	GetRevisionRepositoryDocument http.Handler
-	ListProposalCommandFiles      http.Handler
-	GetProposalCommandFile        http.Handler
-	GetStudioSnapshot             http.Handler
-	GetStudioSourceIndex          http.Handler
-	AnswerDecisions               http.Handler
-	ChangeDesignAnswer            http.Handler
-	ExportAgreedDesignView        http.Handler
-	GetSkepticAssignment          http.Handler
-	SubmitDesignReview            http.Handler
-	RecordDissentResponse         http.Handler
-	SaveDiagramLayout             http.Handler
-	WriteBaselineLayout           http.Handler
-	SubmitDesignChangeRequest     http.Handler
-	SubmitDesignUpdate            http.Handler
-	OpenDesignDocument            http.Handler
-	CancelDesignUpdate            http.Handler
-	ResolveDesignUpdate           http.Handler
-	UndoDesignUpdate              http.Handler
-	RestoreDesignRevision         http.Handler
-	TakeDesignUpdate              http.Handler
-	ReportDesignUpdateAttention   http.Handler
+	Mounts                         []*MountPoint
+	GoldenPath                     http.Handler
+	ModelDiagramWriting            http.Handler
+	ProposeChange                  http.Handler
+	ReviseChange                   http.Handler
+	ConfirmIntent                  http.Handler
+	GetChange                      http.Handler
+	DeclineRevision                http.Handler
+	PreviewArchitecture            http.Handler
+	DraftOverride                  http.Handler
+	StartLiveTarget                http.Handler
+	StopLiveTarget                 http.Handler
+	GetLiveTarget                  http.Handler
+	VerifyChange                   http.Handler
+	GetVerification                http.Handler
+	ListVerifications              http.Handler
+	ApproveMerge                   http.Handler
+	Diff                           http.Handler
+	ConfigureModel                 http.Handler
+	GetModelConnection             http.Handler
+	HandOverModelSettings          http.Handler
+	InitProject                    http.Handler
+	GenerateCode                   http.Handler
+	CheckProject                   http.Handler
+	UpdateDependencies             http.Handler
+	ReadCheckOutput                http.Handler
+	ListTraces                     http.Handler
+	RefreshStory                   http.Handler
+	RefreshDesignUpdate            http.Handler
+	GetStoryRefresh                http.Handler
+	UpdateDraft                    http.Handler
+	GetTeam                        http.Handler
+	GetTeamConversation            http.Handler
+	SendTeamMessage                http.Handler
+	DismissPersonQuestion          http.Handler
+	StartTeamAgents                http.Handler
+	StartTeamRole                  http.Handler
+	SetParallelBuilderLimit        http.Handler
+	SetTeamAgentChoice             http.Handler
+	RestartTeamRole                http.Handler
+	CreateTerminalTicket           http.Handler
+	AttachRoleTerminal             http.Handler
+	ListTeamInstalledAgents        http.Handler
+	ListTeamAgentOptions           http.Handler
+	DismissTeamNotice              http.Handler
+	ReportProgress                 http.Handler
+	AskPerson                      http.Handler
+	WithdrawQuestion               http.Handler
+	OpenViews                      http.Handler
+	MergeChange                    http.Handler
+	ApproveAndMerge                http.Handler
+	PrepareMergeReview             http.Handler
+	ListMergeReviewFiles           http.Handler
+	GetMergeReviewFile             http.Handler
+	RunBaselineCheck               http.Handler
+	RerunBaselineCheck             http.Handler
+	RetryCheckCleanup              http.Handler
+	ConfirmCheckStopped            http.Handler
+	StopRepositoryCheck            http.Handler
+	RetryRepositoryCheck           http.Handler
+	GetBaselineTestFailures        http.Handler
+	GetBaselineTestSource          http.Handler
+	ListRepositoryFindingFiles     http.Handler
+	GetRepositoryFindingFile       http.Handler
+	ListServiceImportFiles         http.Handler
+	GetServiceImportFile           http.Handler
+	GetWorkspace                   http.Handler
+	ListChanges                    http.Handler
+	WaitForChanges                 http.Handler
+	SubmitBrief                    http.Handler
+	StartRepositoryBrief           http.Handler
+	StartSavedRepositoryBrief      http.Handler
+	ContinueRepositoryDesign       http.Handler
+	RecoverBriefSubmission         http.Handler
+	ReadSubmittedBrief             http.Handler
+	SendBriefToArchitect           http.Handler
+	BeginChange                    http.Handler
+	GetBrief                       http.Handler
+	RecordBriefOutcomes            http.Handler
+	RecordBriefSourceReads         http.Handler
+	AddressBriefCorrection         http.Handler
+	SubmitBriefCorrection          http.Handler
+	WithdrawBriefCorrection        http.Handler
+	StartRepositoryMigration       http.Handler
+	StopRepositoryMigration        http.Handler
+	ResumeRepositoryMigration      http.Handler
+	BeginMigrationChange           http.Handler
+	SkipLegacyCleanup              http.Handler
+	StartLegacyCleanup             http.Handler
+	ApproveLegacyCleanup           http.Handler
+	DiscardLegacyCleanup           http.Handler
+	GetLegacyCleanupDiff           http.Handler
+	GetLegacyCleanupFileSource     http.Handler
+	GetLegacyCleanupAssignment     http.Handler
+	CheckLegacyCleanup             http.Handler
+	StartTestRepair                http.Handler
+	ApproveTestRepair              http.Handler
+	RecoverRepositoryDiff          http.Handler
+	DiscardTestRepair              http.Handler
+	GetTestRepairDiff              http.Handler
+	GetTestRepairFile              http.Handler
+	GetTestRepairFileSource        http.Handler
+	GetTestRepairAssignment        http.Handler
+	CheckTestRepair                http.Handler
+	DropBuild                      http.Handler
+	GetBuild                       http.Handler
+	GetTestFindings                http.Handler
+	GetBuilderAssignment           http.Handler
+	GetTestWriterAssignment        http.Handler
+	ReportTestsFinished            http.Handler
+	DeferProposal                  http.Handler
+	AddToBuild                     http.Handler
+	PauseBuild                     http.Handler
+	ResumeBuild                    http.Handler
+	FinishBuildSetup               http.Handler
+	StartBuildWorkers              http.Handler
+	CheckBuildWorkingCopy          http.Handler
+	ListBuildIgnoredCollisionPaths http.Handler
+	ListBuildWorkingCopyFiles      http.Handler
+	GetBuildWorkingCopyFile        http.Handler
+	ListServiceCommitFiles         http.Handler
+	GetServiceCommitFile           http.Handler
+	SetAsideChange                 http.Handler
+	RestoreSetAsideChange          http.Handler
+	VerifyBuildTarget              http.Handler
+	ListTargetVerifications        http.Handler
+	RunChecksAgain                 http.Handler
+	ProposeServiceStartup          http.Handler
+	ApproveServiceStartup          http.Handler
+	ReviewVerification             http.Handler
+	GetRepositoryDocument          http.Handler
+	GetRevisionRepositoryDocument  http.Handler
+	ListProposalCommandFiles       http.Handler
+	GetProposalCommandFile         http.Handler
+	GetStudioSnapshot              http.Handler
+	GetStudioSourceIndex           http.Handler
+	AnswerDecisions                http.Handler
+	ChangeDesignAnswer             http.Handler
+	ExportAgreedDesignView         http.Handler
+	GetSkepticAssignment           http.Handler
+	SubmitDesignReview             http.Handler
+	RecordDissentResponse          http.Handler
+	SaveDiagramLayout              http.Handler
+	WriteBaselineLayout            http.Handler
+	SubmitDesignChangeRequest      http.Handler
+	SubmitDesignUpdate             http.Handler
+	OpenDesignDocument             http.Handler
+	CancelDesignUpdate             http.Handler
+	ResolveDesignUpdate            http.Handler
+	UndoDesignUpdate               http.Handler
+	RestoreDesignRevision          http.Handler
+	TakeDesignUpdate               http.Handler
+	ReportDesignUpdateAttention    http.Handler
 }
 
 // MountPoint holds information about the mounted endpoints.
@@ -320,6 +321,7 @@ func New(
 			{"FinishBuildSetup", "POST", "/build/target/{target_id}/finish-setup"},
 			{"StartBuildWorkers", "POST", "/build/target/{target_id}/start-workers"},
 			{"CheckBuildWorkingCopy", "POST", "/build/target/{target_id}/working-copy-reviews/{review_id}/check"},
+			{"ListBuildIgnoredCollisionPaths", "GET", "/build/target/{target_id}/working-copy-reviews/{review_id}/ignored-paths"},
 			{"ListBuildWorkingCopyFiles", "GET", "/build/target/{target_id}/services/{service_key}/working-copy/files"},
 			{"GetBuildWorkingCopyFile", "GET", "/build/target/{target_id}/services/{service_key}/working-copy/file"},
 			{"ListServiceCommitFiles", "GET", "/build/target/{target_id}/services/{service_key}/commit/files"},
@@ -356,157 +358,158 @@ func New(
 			{"TakeDesignUpdate", "POST", "/changes/{change_id}/design-updates/take"},
 			{"ReportDesignUpdateAttention", "POST", "/changes/{change_id}/design-updates/{update_id}/attention"},
 		},
-		GoldenPath:                    NewGoldenPathHandler(e.GoldenPath, mux, decoder, encoder, errhandler, formatter),
-		ModelDiagramWriting:           NewModelDiagramWritingHandler(e.ModelDiagramWriting, mux, decoder, encoder, errhandler, formatter),
-		ProposeChange:                 NewProposeChangeHandler(e.ProposeChange, mux, decoder, encoder, errhandler, formatter),
-		ReviseChange:                  NewReviseChangeHandler(e.ReviseChange, mux, decoder, encoder, errhandler, formatter),
-		ConfirmIntent:                 NewConfirmIntentHandler(e.ConfirmIntent, mux, decoder, encoder, errhandler, formatter),
-		GetChange:                     NewGetChangeHandler(e.GetChange, mux, decoder, encoder, errhandler, formatter),
-		DeclineRevision:               NewDeclineRevisionHandler(e.DeclineRevision, mux, decoder, encoder, errhandler, formatter),
-		PreviewArchitecture:           NewPreviewArchitectureHandler(e.PreviewArchitecture, mux, decoder, encoder, errhandler, formatter),
-		DraftOverride:                 NewDraftOverrideHandler(e.DraftOverride, mux, decoder, encoder, errhandler, formatter),
-		StartLiveTarget:               NewStartLiveTargetHandler(e.StartLiveTarget, mux, decoder, encoder, errhandler, formatter),
-		StopLiveTarget:                NewStopLiveTargetHandler(e.StopLiveTarget, mux, decoder, encoder, errhandler, formatter),
-		GetLiveTarget:                 NewGetLiveTargetHandler(e.GetLiveTarget, mux, decoder, encoder, errhandler, formatter),
-		VerifyChange:                  NewVerifyChangeHandler(e.VerifyChange, mux, decoder, encoder, errhandler, formatter),
-		GetVerification:               NewGetVerificationHandler(e.GetVerification, mux, decoder, encoder, errhandler, formatter),
-		ListVerifications:             NewListVerificationsHandler(e.ListVerifications, mux, decoder, encoder, errhandler, formatter),
-		ApproveMerge:                  NewApproveMergeHandler(e.ApproveMerge, mux, decoder, encoder, errhandler, formatter),
-		Diff:                          NewDiffHandler(e.Diff, mux, decoder, encoder, errhandler, formatter),
-		ConfigureModel:                NewConfigureModelHandler(e.ConfigureModel, mux, decoder, encoder, errhandler, formatter),
-		GetModelConnection:            NewGetModelConnectionHandler(e.GetModelConnection, mux, decoder, encoder, errhandler, formatter),
-		HandOverModelSettings:         NewHandOverModelSettingsHandler(e.HandOverModelSettings, mux, decoder, encoder, errhandler, formatter),
-		InitProject:                   NewInitProjectHandler(e.InitProject, mux, decoder, encoder, errhandler, formatter),
-		GenerateCode:                  NewGenerateCodeHandler(e.GenerateCode, mux, decoder, encoder, errhandler, formatter),
-		CheckProject:                  NewCheckProjectHandler(e.CheckProject, mux, decoder, encoder, errhandler, formatter),
-		UpdateDependencies:            NewUpdateDependenciesHandler(e.UpdateDependencies, mux, decoder, encoder, errhandler, formatter),
-		ReadCheckOutput:               NewReadCheckOutputHandler(e.ReadCheckOutput, mux, decoder, encoder, errhandler, formatter),
-		ListTraces:                    NewListTracesHandler(e.ListTraces, mux, decoder, encoder, errhandler, formatter),
-		RefreshStory:                  NewRefreshStoryHandler(e.RefreshStory, mux, decoder, encoder, errhandler, formatter),
-		RefreshDesignUpdate:           NewRefreshDesignUpdateHandler(e.RefreshDesignUpdate, mux, decoder, encoder, errhandler, formatter),
-		GetStoryRefresh:               NewGetStoryRefreshHandler(e.GetStoryRefresh, mux, decoder, encoder, errhandler, formatter),
-		UpdateDraft:                   NewUpdateDraftHandler(e.UpdateDraft, mux, decoder, encoder, errhandler, formatter),
-		GetTeam:                       NewGetTeamHandler(e.GetTeam, mux, decoder, encoder, errhandler, formatter),
-		GetTeamConversation:           NewGetTeamConversationHandler(e.GetTeamConversation, mux, decoder, encoder, errhandler, formatter),
-		SendTeamMessage:               NewSendTeamMessageHandler(e.SendTeamMessage, mux, decoder, encoder, errhandler, formatter),
-		DismissPersonQuestion:         NewDismissPersonQuestionHandler(e.DismissPersonQuestion, mux, decoder, encoder, errhandler, formatter),
-		StartTeamAgents:               NewStartTeamAgentsHandler(e.StartTeamAgents, mux, decoder, encoder, errhandler, formatter),
-		StartTeamRole:                 NewStartTeamRoleHandler(e.StartTeamRole, mux, decoder, encoder, errhandler, formatter),
-		SetParallelBuilderLimit:       NewSetParallelBuilderLimitHandler(e.SetParallelBuilderLimit, mux, decoder, encoder, errhandler, formatter),
-		SetTeamAgentChoice:            NewSetTeamAgentChoiceHandler(e.SetTeamAgentChoice, mux, decoder, encoder, errhandler, formatter),
-		RestartTeamRole:               NewRestartTeamRoleHandler(e.RestartTeamRole, mux, decoder, encoder, errhandler, formatter),
-		CreateTerminalTicket:          NewCreateTerminalTicketHandler(e.CreateTerminalTicket, mux, decoder, encoder, errhandler, formatter),
-		AttachRoleTerminal:            NewAttachRoleTerminalHandler(e.AttachRoleTerminal, mux, decoder, encoder, errhandler, formatter, upgrader, configurer.AttachRoleTerminalFn),
-		ListTeamInstalledAgents:       NewListTeamInstalledAgentsHandler(e.ListTeamInstalledAgents, mux, decoder, encoder, errhandler, formatter),
-		ListTeamAgentOptions:          NewListTeamAgentOptionsHandler(e.ListTeamAgentOptions, mux, decoder, encoder, errhandler, formatter),
-		DismissTeamNotice:             NewDismissTeamNoticeHandler(e.DismissTeamNotice, mux, decoder, encoder, errhandler, formatter),
-		ReportProgress:                NewReportProgressHandler(e.ReportProgress, mux, decoder, encoder, errhandler, formatter),
-		AskPerson:                     NewAskPersonHandler(e.AskPerson, mux, decoder, encoder, errhandler, formatter),
-		WithdrawQuestion:              NewWithdrawQuestionHandler(e.WithdrawQuestion, mux, decoder, encoder, errhandler, formatter),
-		OpenViews:                     NewOpenViewsHandler(e.OpenViews, mux, decoder, encoder, errhandler, formatter),
-		MergeChange:                   NewMergeChangeHandler(e.MergeChange, mux, decoder, encoder, errhandler, formatter),
-		ApproveAndMerge:               NewApproveAndMergeHandler(e.ApproveAndMerge, mux, decoder, encoder, errhandler, formatter),
-		PrepareMergeReview:            NewPrepareMergeReviewHandler(e.PrepareMergeReview, mux, decoder, encoder, errhandler, formatter),
-		ListMergeReviewFiles:          NewListMergeReviewFilesHandler(e.ListMergeReviewFiles, mux, decoder, encoder, errhandler, formatter),
-		GetMergeReviewFile:            NewGetMergeReviewFileHandler(e.GetMergeReviewFile, mux, decoder, encoder, errhandler, formatter),
-		RunBaselineCheck:              NewRunBaselineCheckHandler(e.RunBaselineCheck, mux, decoder, encoder, errhandler, formatter),
-		RerunBaselineCheck:            NewRerunBaselineCheckHandler(e.RerunBaselineCheck, mux, decoder, encoder, errhandler, formatter),
-		RetryCheckCleanup:             NewRetryCheckCleanupHandler(e.RetryCheckCleanup, mux, decoder, encoder, errhandler, formatter),
-		ConfirmCheckStopped:           NewConfirmCheckStoppedHandler(e.ConfirmCheckStopped, mux, decoder, encoder, errhandler, formatter),
-		StopRepositoryCheck:           NewStopRepositoryCheckHandler(e.StopRepositoryCheck, mux, decoder, encoder, errhandler, formatter),
-		RetryRepositoryCheck:          NewRetryRepositoryCheckHandler(e.RetryRepositoryCheck, mux, decoder, encoder, errhandler, formatter),
-		GetBaselineTestFailures:       NewGetBaselineTestFailuresHandler(e.GetBaselineTestFailures, mux, decoder, encoder, errhandler, formatter),
-		GetBaselineTestSource:         NewGetBaselineTestSourceHandler(e.GetBaselineTestSource, mux, decoder, encoder, errhandler, formatter),
-		ListRepositoryFindingFiles:    NewListRepositoryFindingFilesHandler(e.ListRepositoryFindingFiles, mux, decoder, encoder, errhandler, formatter),
-		GetRepositoryFindingFile:      NewGetRepositoryFindingFileHandler(e.GetRepositoryFindingFile, mux, decoder, encoder, errhandler, formatter),
-		ListServiceImportFiles:        NewListServiceImportFilesHandler(e.ListServiceImportFiles, mux, decoder, encoder, errhandler, formatter),
-		GetServiceImportFile:          NewGetServiceImportFileHandler(e.GetServiceImportFile, mux, decoder, encoder, errhandler, formatter),
-		GetWorkspace:                  NewGetWorkspaceHandler(e.GetWorkspace, mux, decoder, encoder, errhandler, formatter),
-		ListChanges:                   NewListChangesHandler(e.ListChanges, mux, decoder, encoder, errhandler, formatter),
-		WaitForChanges:                NewWaitForChangesHandler(e.WaitForChanges, mux, decoder, encoder, errhandler, formatter),
-		SubmitBrief:                   NewSubmitBriefHandler(e.SubmitBrief, mux, decoder, encoder, errhandler, formatter),
-		StartRepositoryBrief:          NewStartRepositoryBriefHandler(e.StartRepositoryBrief, mux, decoder, encoder, errhandler, formatter),
-		StartSavedRepositoryBrief:     NewStartSavedRepositoryBriefHandler(e.StartSavedRepositoryBrief, mux, decoder, encoder, errhandler, formatter),
-		ContinueRepositoryDesign:      NewContinueRepositoryDesignHandler(e.ContinueRepositoryDesign, mux, decoder, encoder, errhandler, formatter),
-		RecoverBriefSubmission:        NewRecoverBriefSubmissionHandler(e.RecoverBriefSubmission, mux, decoder, encoder, errhandler, formatter),
-		ReadSubmittedBrief:            NewReadSubmittedBriefHandler(e.ReadSubmittedBrief, mux, decoder, encoder, errhandler, formatter),
-		SendBriefToArchitect:          NewSendBriefToArchitectHandler(e.SendBriefToArchitect, mux, decoder, encoder, errhandler, formatter),
-		BeginChange:                   NewBeginChangeHandler(e.BeginChange, mux, decoder, encoder, errhandler, formatter),
-		GetBrief:                      NewGetBriefHandler(e.GetBrief, mux, decoder, encoder, errhandler, formatter),
-		RecordBriefOutcomes:           NewRecordBriefOutcomesHandler(e.RecordBriefOutcomes, mux, decoder, encoder, errhandler, formatter),
-		RecordBriefSourceReads:        NewRecordBriefSourceReadsHandler(e.RecordBriefSourceReads, mux, decoder, encoder, errhandler, formatter),
-		AddressBriefCorrection:        NewAddressBriefCorrectionHandler(e.AddressBriefCorrection, mux, decoder, encoder, errhandler, formatter),
-		SubmitBriefCorrection:         NewSubmitBriefCorrectionHandler(e.SubmitBriefCorrection, mux, decoder, encoder, errhandler, formatter),
-		WithdrawBriefCorrection:       NewWithdrawBriefCorrectionHandler(e.WithdrawBriefCorrection, mux, decoder, encoder, errhandler, formatter),
-		StartRepositoryMigration:      NewStartRepositoryMigrationHandler(e.StartRepositoryMigration, mux, decoder, encoder, errhandler, formatter),
-		StopRepositoryMigration:       NewStopRepositoryMigrationHandler(e.StopRepositoryMigration, mux, decoder, encoder, errhandler, formatter),
-		ResumeRepositoryMigration:     NewResumeRepositoryMigrationHandler(e.ResumeRepositoryMigration, mux, decoder, encoder, errhandler, formatter),
-		BeginMigrationChange:          NewBeginMigrationChangeHandler(e.BeginMigrationChange, mux, decoder, encoder, errhandler, formatter),
-		SkipLegacyCleanup:             NewSkipLegacyCleanupHandler(e.SkipLegacyCleanup, mux, decoder, encoder, errhandler, formatter),
-		StartLegacyCleanup:            NewStartLegacyCleanupHandler(e.StartLegacyCleanup, mux, decoder, encoder, errhandler, formatter),
-		ApproveLegacyCleanup:          NewApproveLegacyCleanupHandler(e.ApproveLegacyCleanup, mux, decoder, encoder, errhandler, formatter),
-		DiscardLegacyCleanup:          NewDiscardLegacyCleanupHandler(e.DiscardLegacyCleanup, mux, decoder, encoder, errhandler, formatter),
-		GetLegacyCleanupDiff:          NewGetLegacyCleanupDiffHandler(e.GetLegacyCleanupDiff, mux, decoder, encoder, errhandler, formatter),
-		GetLegacyCleanupFileSource:    NewGetLegacyCleanupFileSourceHandler(e.GetLegacyCleanupFileSource, mux, decoder, encoder, errhandler, formatter),
-		GetLegacyCleanupAssignment:    NewGetLegacyCleanupAssignmentHandler(e.GetLegacyCleanupAssignment, mux, decoder, encoder, errhandler, formatter),
-		CheckLegacyCleanup:            NewCheckLegacyCleanupHandler(e.CheckLegacyCleanup, mux, decoder, encoder, errhandler, formatter),
-		StartTestRepair:               NewStartTestRepairHandler(e.StartTestRepair, mux, decoder, encoder, errhandler, formatter),
-		ApproveTestRepair:             NewApproveTestRepairHandler(e.ApproveTestRepair, mux, decoder, encoder, errhandler, formatter),
-		RecoverRepositoryDiff:         NewRecoverRepositoryDiffHandler(e.RecoverRepositoryDiff, mux, decoder, encoder, errhandler, formatter),
-		DiscardTestRepair:             NewDiscardTestRepairHandler(e.DiscardTestRepair, mux, decoder, encoder, errhandler, formatter),
-		GetTestRepairDiff:             NewGetTestRepairDiffHandler(e.GetTestRepairDiff, mux, decoder, encoder, errhandler, formatter),
-		GetTestRepairFile:             NewGetTestRepairFileHandler(e.GetTestRepairFile, mux, decoder, encoder, errhandler, formatter),
-		GetTestRepairFileSource:       NewGetTestRepairFileSourceHandler(e.GetTestRepairFileSource, mux, decoder, encoder, errhandler, formatter),
-		GetTestRepairAssignment:       NewGetTestRepairAssignmentHandler(e.GetTestRepairAssignment, mux, decoder, encoder, errhandler, formatter),
-		CheckTestRepair:               NewCheckTestRepairHandler(e.CheckTestRepair, mux, decoder, encoder, errhandler, formatter),
-		DropBuild:                     NewDropBuildHandler(e.DropBuild, mux, decoder, encoder, errhandler, formatter),
-		GetBuild:                      NewGetBuildHandler(e.GetBuild, mux, decoder, encoder, errhandler, formatter),
-		GetTestFindings:               NewGetTestFindingsHandler(e.GetTestFindings, mux, decoder, encoder, errhandler, formatter),
-		GetBuilderAssignment:          NewGetBuilderAssignmentHandler(e.GetBuilderAssignment, mux, decoder, encoder, errhandler, formatter),
-		GetTestWriterAssignment:       NewGetTestWriterAssignmentHandler(e.GetTestWriterAssignment, mux, decoder, encoder, errhandler, formatter),
-		ReportTestsFinished:           NewReportTestsFinishedHandler(e.ReportTestsFinished, mux, decoder, encoder, errhandler, formatter),
-		DeferProposal:                 NewDeferProposalHandler(e.DeferProposal, mux, decoder, encoder, errhandler, formatter),
-		AddToBuild:                    NewAddToBuildHandler(e.AddToBuild, mux, decoder, encoder, errhandler, formatter),
-		PauseBuild:                    NewPauseBuildHandler(e.PauseBuild, mux, decoder, encoder, errhandler, formatter),
-		ResumeBuild:                   NewResumeBuildHandler(e.ResumeBuild, mux, decoder, encoder, errhandler, formatter),
-		FinishBuildSetup:              NewFinishBuildSetupHandler(e.FinishBuildSetup, mux, decoder, encoder, errhandler, formatter),
-		StartBuildWorkers:             NewStartBuildWorkersHandler(e.StartBuildWorkers, mux, decoder, encoder, errhandler, formatter),
-		CheckBuildWorkingCopy:         NewCheckBuildWorkingCopyHandler(e.CheckBuildWorkingCopy, mux, decoder, encoder, errhandler, formatter),
-		ListBuildWorkingCopyFiles:     NewListBuildWorkingCopyFilesHandler(e.ListBuildWorkingCopyFiles, mux, decoder, encoder, errhandler, formatter),
-		GetBuildWorkingCopyFile:       NewGetBuildWorkingCopyFileHandler(e.GetBuildWorkingCopyFile, mux, decoder, encoder, errhandler, formatter),
-		ListServiceCommitFiles:        NewListServiceCommitFilesHandler(e.ListServiceCommitFiles, mux, decoder, encoder, errhandler, formatter),
-		GetServiceCommitFile:          NewGetServiceCommitFileHandler(e.GetServiceCommitFile, mux, decoder, encoder, errhandler, formatter),
-		SetAsideChange:                NewSetAsideChangeHandler(e.SetAsideChange, mux, decoder, encoder, errhandler, formatter),
-		RestoreSetAsideChange:         NewRestoreSetAsideChangeHandler(e.RestoreSetAsideChange, mux, decoder, encoder, errhandler, formatter),
-		VerifyBuildTarget:             NewVerifyBuildTargetHandler(e.VerifyBuildTarget, mux, decoder, encoder, errhandler, formatter),
-		ListTargetVerifications:       NewListTargetVerificationsHandler(e.ListTargetVerifications, mux, decoder, encoder, errhandler, formatter),
-		RunChecksAgain:                NewRunChecksAgainHandler(e.RunChecksAgain, mux, decoder, encoder, errhandler, formatter),
-		ProposeServiceStartup:         NewProposeServiceStartupHandler(e.ProposeServiceStartup, mux, decoder, encoder, errhandler, formatter),
-		ApproveServiceStartup:         NewApproveServiceStartupHandler(e.ApproveServiceStartup, mux, decoder, encoder, errhandler, formatter),
-		ReviewVerification:            NewReviewVerificationHandler(e.ReviewVerification, mux, decoder, encoder, errhandler, formatter),
-		GetRepositoryDocument:         NewGetRepositoryDocumentHandler(e.GetRepositoryDocument, mux, decoder, encoder, errhandler, formatter),
-		GetRevisionRepositoryDocument: NewGetRevisionRepositoryDocumentHandler(e.GetRevisionRepositoryDocument, mux, decoder, encoder, errhandler, formatter),
-		ListProposalCommandFiles:      NewListProposalCommandFilesHandler(e.ListProposalCommandFiles, mux, decoder, encoder, errhandler, formatter),
-		GetProposalCommandFile:        NewGetProposalCommandFileHandler(e.GetProposalCommandFile, mux, decoder, encoder, errhandler, formatter),
-		GetStudioSnapshot:             NewGetStudioSnapshotHandler(e.GetStudioSnapshot, mux, decoder, encoder, errhandler, formatter),
-		GetStudioSourceIndex:          NewGetStudioSourceIndexHandler(e.GetStudioSourceIndex, mux, decoder, encoder, errhandler, formatter),
-		AnswerDecisions:               NewAnswerDecisionsHandler(e.AnswerDecisions, mux, decoder, encoder, errhandler, formatter),
-		ChangeDesignAnswer:            NewChangeDesignAnswerHandler(e.ChangeDesignAnswer, mux, decoder, encoder, errhandler, formatter),
-		ExportAgreedDesignView:        NewExportAgreedDesignViewHandler(e.ExportAgreedDesignView, mux, decoder, encoder, errhandler, formatter),
-		GetSkepticAssignment:          NewGetSkepticAssignmentHandler(e.GetSkepticAssignment, mux, decoder, encoder, errhandler, formatter),
-		SubmitDesignReview:            NewSubmitDesignReviewHandler(e.SubmitDesignReview, mux, decoder, encoder, errhandler, formatter),
-		RecordDissentResponse:         NewRecordDissentResponseHandler(e.RecordDissentResponse, mux, decoder, encoder, errhandler, formatter),
-		SaveDiagramLayout:             NewSaveDiagramLayoutHandler(e.SaveDiagramLayout, mux, decoder, encoder, errhandler, formatter),
-		WriteBaselineLayout:           NewWriteBaselineLayoutHandler(e.WriteBaselineLayout, mux, decoder, encoder, errhandler, formatter),
-		SubmitDesignChangeRequest:     NewSubmitDesignChangeRequestHandler(e.SubmitDesignChangeRequest, mux, decoder, encoder, errhandler, formatter),
-		SubmitDesignUpdate:            NewSubmitDesignUpdateHandler(e.SubmitDesignUpdate, mux, decoder, encoder, errhandler, formatter),
-		OpenDesignDocument:            NewOpenDesignDocumentHandler(e.OpenDesignDocument, mux, decoder, encoder, errhandler, formatter),
-		CancelDesignUpdate:            NewCancelDesignUpdateHandler(e.CancelDesignUpdate, mux, decoder, encoder, errhandler, formatter),
-		ResolveDesignUpdate:           NewResolveDesignUpdateHandler(e.ResolveDesignUpdate, mux, decoder, encoder, errhandler, formatter),
-		UndoDesignUpdate:              NewUndoDesignUpdateHandler(e.UndoDesignUpdate, mux, decoder, encoder, errhandler, formatter),
-		RestoreDesignRevision:         NewRestoreDesignRevisionHandler(e.RestoreDesignRevision, mux, decoder, encoder, errhandler, formatter),
-		TakeDesignUpdate:              NewTakeDesignUpdateHandler(e.TakeDesignUpdate, mux, decoder, encoder, errhandler, formatter),
-		ReportDesignUpdateAttention:   NewReportDesignUpdateAttentionHandler(e.ReportDesignUpdateAttention, mux, decoder, encoder, errhandler, formatter),
+		GoldenPath:                     NewGoldenPathHandler(e.GoldenPath, mux, decoder, encoder, errhandler, formatter),
+		ModelDiagramWriting:            NewModelDiagramWritingHandler(e.ModelDiagramWriting, mux, decoder, encoder, errhandler, formatter),
+		ProposeChange:                  NewProposeChangeHandler(e.ProposeChange, mux, decoder, encoder, errhandler, formatter),
+		ReviseChange:                   NewReviseChangeHandler(e.ReviseChange, mux, decoder, encoder, errhandler, formatter),
+		ConfirmIntent:                  NewConfirmIntentHandler(e.ConfirmIntent, mux, decoder, encoder, errhandler, formatter),
+		GetChange:                      NewGetChangeHandler(e.GetChange, mux, decoder, encoder, errhandler, formatter),
+		DeclineRevision:                NewDeclineRevisionHandler(e.DeclineRevision, mux, decoder, encoder, errhandler, formatter),
+		PreviewArchitecture:            NewPreviewArchitectureHandler(e.PreviewArchitecture, mux, decoder, encoder, errhandler, formatter),
+		DraftOverride:                  NewDraftOverrideHandler(e.DraftOverride, mux, decoder, encoder, errhandler, formatter),
+		StartLiveTarget:                NewStartLiveTargetHandler(e.StartLiveTarget, mux, decoder, encoder, errhandler, formatter),
+		StopLiveTarget:                 NewStopLiveTargetHandler(e.StopLiveTarget, mux, decoder, encoder, errhandler, formatter),
+		GetLiveTarget:                  NewGetLiveTargetHandler(e.GetLiveTarget, mux, decoder, encoder, errhandler, formatter),
+		VerifyChange:                   NewVerifyChangeHandler(e.VerifyChange, mux, decoder, encoder, errhandler, formatter),
+		GetVerification:                NewGetVerificationHandler(e.GetVerification, mux, decoder, encoder, errhandler, formatter),
+		ListVerifications:              NewListVerificationsHandler(e.ListVerifications, mux, decoder, encoder, errhandler, formatter),
+		ApproveMerge:                   NewApproveMergeHandler(e.ApproveMerge, mux, decoder, encoder, errhandler, formatter),
+		Diff:                           NewDiffHandler(e.Diff, mux, decoder, encoder, errhandler, formatter),
+		ConfigureModel:                 NewConfigureModelHandler(e.ConfigureModel, mux, decoder, encoder, errhandler, formatter),
+		GetModelConnection:             NewGetModelConnectionHandler(e.GetModelConnection, mux, decoder, encoder, errhandler, formatter),
+		HandOverModelSettings:          NewHandOverModelSettingsHandler(e.HandOverModelSettings, mux, decoder, encoder, errhandler, formatter),
+		InitProject:                    NewInitProjectHandler(e.InitProject, mux, decoder, encoder, errhandler, formatter),
+		GenerateCode:                   NewGenerateCodeHandler(e.GenerateCode, mux, decoder, encoder, errhandler, formatter),
+		CheckProject:                   NewCheckProjectHandler(e.CheckProject, mux, decoder, encoder, errhandler, formatter),
+		UpdateDependencies:             NewUpdateDependenciesHandler(e.UpdateDependencies, mux, decoder, encoder, errhandler, formatter),
+		ReadCheckOutput:                NewReadCheckOutputHandler(e.ReadCheckOutput, mux, decoder, encoder, errhandler, formatter),
+		ListTraces:                     NewListTracesHandler(e.ListTraces, mux, decoder, encoder, errhandler, formatter),
+		RefreshStory:                   NewRefreshStoryHandler(e.RefreshStory, mux, decoder, encoder, errhandler, formatter),
+		RefreshDesignUpdate:            NewRefreshDesignUpdateHandler(e.RefreshDesignUpdate, mux, decoder, encoder, errhandler, formatter),
+		GetStoryRefresh:                NewGetStoryRefreshHandler(e.GetStoryRefresh, mux, decoder, encoder, errhandler, formatter),
+		UpdateDraft:                    NewUpdateDraftHandler(e.UpdateDraft, mux, decoder, encoder, errhandler, formatter),
+		GetTeam:                        NewGetTeamHandler(e.GetTeam, mux, decoder, encoder, errhandler, formatter),
+		GetTeamConversation:            NewGetTeamConversationHandler(e.GetTeamConversation, mux, decoder, encoder, errhandler, formatter),
+		SendTeamMessage:                NewSendTeamMessageHandler(e.SendTeamMessage, mux, decoder, encoder, errhandler, formatter),
+		DismissPersonQuestion:          NewDismissPersonQuestionHandler(e.DismissPersonQuestion, mux, decoder, encoder, errhandler, formatter),
+		StartTeamAgents:                NewStartTeamAgentsHandler(e.StartTeamAgents, mux, decoder, encoder, errhandler, formatter),
+		StartTeamRole:                  NewStartTeamRoleHandler(e.StartTeamRole, mux, decoder, encoder, errhandler, formatter),
+		SetParallelBuilderLimit:        NewSetParallelBuilderLimitHandler(e.SetParallelBuilderLimit, mux, decoder, encoder, errhandler, formatter),
+		SetTeamAgentChoice:             NewSetTeamAgentChoiceHandler(e.SetTeamAgentChoice, mux, decoder, encoder, errhandler, formatter),
+		RestartTeamRole:                NewRestartTeamRoleHandler(e.RestartTeamRole, mux, decoder, encoder, errhandler, formatter),
+		CreateTerminalTicket:           NewCreateTerminalTicketHandler(e.CreateTerminalTicket, mux, decoder, encoder, errhandler, formatter),
+		AttachRoleTerminal:             NewAttachRoleTerminalHandler(e.AttachRoleTerminal, mux, decoder, encoder, errhandler, formatter, upgrader, configurer.AttachRoleTerminalFn),
+		ListTeamInstalledAgents:        NewListTeamInstalledAgentsHandler(e.ListTeamInstalledAgents, mux, decoder, encoder, errhandler, formatter),
+		ListTeamAgentOptions:           NewListTeamAgentOptionsHandler(e.ListTeamAgentOptions, mux, decoder, encoder, errhandler, formatter),
+		DismissTeamNotice:              NewDismissTeamNoticeHandler(e.DismissTeamNotice, mux, decoder, encoder, errhandler, formatter),
+		ReportProgress:                 NewReportProgressHandler(e.ReportProgress, mux, decoder, encoder, errhandler, formatter),
+		AskPerson:                      NewAskPersonHandler(e.AskPerson, mux, decoder, encoder, errhandler, formatter),
+		WithdrawQuestion:               NewWithdrawQuestionHandler(e.WithdrawQuestion, mux, decoder, encoder, errhandler, formatter),
+		OpenViews:                      NewOpenViewsHandler(e.OpenViews, mux, decoder, encoder, errhandler, formatter),
+		MergeChange:                    NewMergeChangeHandler(e.MergeChange, mux, decoder, encoder, errhandler, formatter),
+		ApproveAndMerge:                NewApproveAndMergeHandler(e.ApproveAndMerge, mux, decoder, encoder, errhandler, formatter),
+		PrepareMergeReview:             NewPrepareMergeReviewHandler(e.PrepareMergeReview, mux, decoder, encoder, errhandler, formatter),
+		ListMergeReviewFiles:           NewListMergeReviewFilesHandler(e.ListMergeReviewFiles, mux, decoder, encoder, errhandler, formatter),
+		GetMergeReviewFile:             NewGetMergeReviewFileHandler(e.GetMergeReviewFile, mux, decoder, encoder, errhandler, formatter),
+		RunBaselineCheck:               NewRunBaselineCheckHandler(e.RunBaselineCheck, mux, decoder, encoder, errhandler, formatter),
+		RerunBaselineCheck:             NewRerunBaselineCheckHandler(e.RerunBaselineCheck, mux, decoder, encoder, errhandler, formatter),
+		RetryCheckCleanup:              NewRetryCheckCleanupHandler(e.RetryCheckCleanup, mux, decoder, encoder, errhandler, formatter),
+		ConfirmCheckStopped:            NewConfirmCheckStoppedHandler(e.ConfirmCheckStopped, mux, decoder, encoder, errhandler, formatter),
+		StopRepositoryCheck:            NewStopRepositoryCheckHandler(e.StopRepositoryCheck, mux, decoder, encoder, errhandler, formatter),
+		RetryRepositoryCheck:           NewRetryRepositoryCheckHandler(e.RetryRepositoryCheck, mux, decoder, encoder, errhandler, formatter),
+		GetBaselineTestFailures:        NewGetBaselineTestFailuresHandler(e.GetBaselineTestFailures, mux, decoder, encoder, errhandler, formatter),
+		GetBaselineTestSource:          NewGetBaselineTestSourceHandler(e.GetBaselineTestSource, mux, decoder, encoder, errhandler, formatter),
+		ListRepositoryFindingFiles:     NewListRepositoryFindingFilesHandler(e.ListRepositoryFindingFiles, mux, decoder, encoder, errhandler, formatter),
+		GetRepositoryFindingFile:       NewGetRepositoryFindingFileHandler(e.GetRepositoryFindingFile, mux, decoder, encoder, errhandler, formatter),
+		ListServiceImportFiles:         NewListServiceImportFilesHandler(e.ListServiceImportFiles, mux, decoder, encoder, errhandler, formatter),
+		GetServiceImportFile:           NewGetServiceImportFileHandler(e.GetServiceImportFile, mux, decoder, encoder, errhandler, formatter),
+		GetWorkspace:                   NewGetWorkspaceHandler(e.GetWorkspace, mux, decoder, encoder, errhandler, formatter),
+		ListChanges:                    NewListChangesHandler(e.ListChanges, mux, decoder, encoder, errhandler, formatter),
+		WaitForChanges:                 NewWaitForChangesHandler(e.WaitForChanges, mux, decoder, encoder, errhandler, formatter),
+		SubmitBrief:                    NewSubmitBriefHandler(e.SubmitBrief, mux, decoder, encoder, errhandler, formatter),
+		StartRepositoryBrief:           NewStartRepositoryBriefHandler(e.StartRepositoryBrief, mux, decoder, encoder, errhandler, formatter),
+		StartSavedRepositoryBrief:      NewStartSavedRepositoryBriefHandler(e.StartSavedRepositoryBrief, mux, decoder, encoder, errhandler, formatter),
+		ContinueRepositoryDesign:       NewContinueRepositoryDesignHandler(e.ContinueRepositoryDesign, mux, decoder, encoder, errhandler, formatter),
+		RecoverBriefSubmission:         NewRecoverBriefSubmissionHandler(e.RecoverBriefSubmission, mux, decoder, encoder, errhandler, formatter),
+		ReadSubmittedBrief:             NewReadSubmittedBriefHandler(e.ReadSubmittedBrief, mux, decoder, encoder, errhandler, formatter),
+		SendBriefToArchitect:           NewSendBriefToArchitectHandler(e.SendBriefToArchitect, mux, decoder, encoder, errhandler, formatter),
+		BeginChange:                    NewBeginChangeHandler(e.BeginChange, mux, decoder, encoder, errhandler, formatter),
+		GetBrief:                       NewGetBriefHandler(e.GetBrief, mux, decoder, encoder, errhandler, formatter),
+		RecordBriefOutcomes:            NewRecordBriefOutcomesHandler(e.RecordBriefOutcomes, mux, decoder, encoder, errhandler, formatter),
+		RecordBriefSourceReads:         NewRecordBriefSourceReadsHandler(e.RecordBriefSourceReads, mux, decoder, encoder, errhandler, formatter),
+		AddressBriefCorrection:         NewAddressBriefCorrectionHandler(e.AddressBriefCorrection, mux, decoder, encoder, errhandler, formatter),
+		SubmitBriefCorrection:          NewSubmitBriefCorrectionHandler(e.SubmitBriefCorrection, mux, decoder, encoder, errhandler, formatter),
+		WithdrawBriefCorrection:        NewWithdrawBriefCorrectionHandler(e.WithdrawBriefCorrection, mux, decoder, encoder, errhandler, formatter),
+		StartRepositoryMigration:       NewStartRepositoryMigrationHandler(e.StartRepositoryMigration, mux, decoder, encoder, errhandler, formatter),
+		StopRepositoryMigration:        NewStopRepositoryMigrationHandler(e.StopRepositoryMigration, mux, decoder, encoder, errhandler, formatter),
+		ResumeRepositoryMigration:      NewResumeRepositoryMigrationHandler(e.ResumeRepositoryMigration, mux, decoder, encoder, errhandler, formatter),
+		BeginMigrationChange:           NewBeginMigrationChangeHandler(e.BeginMigrationChange, mux, decoder, encoder, errhandler, formatter),
+		SkipLegacyCleanup:              NewSkipLegacyCleanupHandler(e.SkipLegacyCleanup, mux, decoder, encoder, errhandler, formatter),
+		StartLegacyCleanup:             NewStartLegacyCleanupHandler(e.StartLegacyCleanup, mux, decoder, encoder, errhandler, formatter),
+		ApproveLegacyCleanup:           NewApproveLegacyCleanupHandler(e.ApproveLegacyCleanup, mux, decoder, encoder, errhandler, formatter),
+		DiscardLegacyCleanup:           NewDiscardLegacyCleanupHandler(e.DiscardLegacyCleanup, mux, decoder, encoder, errhandler, formatter),
+		GetLegacyCleanupDiff:           NewGetLegacyCleanupDiffHandler(e.GetLegacyCleanupDiff, mux, decoder, encoder, errhandler, formatter),
+		GetLegacyCleanupFileSource:     NewGetLegacyCleanupFileSourceHandler(e.GetLegacyCleanupFileSource, mux, decoder, encoder, errhandler, formatter),
+		GetLegacyCleanupAssignment:     NewGetLegacyCleanupAssignmentHandler(e.GetLegacyCleanupAssignment, mux, decoder, encoder, errhandler, formatter),
+		CheckLegacyCleanup:             NewCheckLegacyCleanupHandler(e.CheckLegacyCleanup, mux, decoder, encoder, errhandler, formatter),
+		StartTestRepair:                NewStartTestRepairHandler(e.StartTestRepair, mux, decoder, encoder, errhandler, formatter),
+		ApproveTestRepair:              NewApproveTestRepairHandler(e.ApproveTestRepair, mux, decoder, encoder, errhandler, formatter),
+		RecoverRepositoryDiff:          NewRecoverRepositoryDiffHandler(e.RecoverRepositoryDiff, mux, decoder, encoder, errhandler, formatter),
+		DiscardTestRepair:              NewDiscardTestRepairHandler(e.DiscardTestRepair, mux, decoder, encoder, errhandler, formatter),
+		GetTestRepairDiff:              NewGetTestRepairDiffHandler(e.GetTestRepairDiff, mux, decoder, encoder, errhandler, formatter),
+		GetTestRepairFile:              NewGetTestRepairFileHandler(e.GetTestRepairFile, mux, decoder, encoder, errhandler, formatter),
+		GetTestRepairFileSource:        NewGetTestRepairFileSourceHandler(e.GetTestRepairFileSource, mux, decoder, encoder, errhandler, formatter),
+		GetTestRepairAssignment:        NewGetTestRepairAssignmentHandler(e.GetTestRepairAssignment, mux, decoder, encoder, errhandler, formatter),
+		CheckTestRepair:                NewCheckTestRepairHandler(e.CheckTestRepair, mux, decoder, encoder, errhandler, formatter),
+		DropBuild:                      NewDropBuildHandler(e.DropBuild, mux, decoder, encoder, errhandler, formatter),
+		GetBuild:                       NewGetBuildHandler(e.GetBuild, mux, decoder, encoder, errhandler, formatter),
+		GetTestFindings:                NewGetTestFindingsHandler(e.GetTestFindings, mux, decoder, encoder, errhandler, formatter),
+		GetBuilderAssignment:           NewGetBuilderAssignmentHandler(e.GetBuilderAssignment, mux, decoder, encoder, errhandler, formatter),
+		GetTestWriterAssignment:        NewGetTestWriterAssignmentHandler(e.GetTestWriterAssignment, mux, decoder, encoder, errhandler, formatter),
+		ReportTestsFinished:            NewReportTestsFinishedHandler(e.ReportTestsFinished, mux, decoder, encoder, errhandler, formatter),
+		DeferProposal:                  NewDeferProposalHandler(e.DeferProposal, mux, decoder, encoder, errhandler, formatter),
+		AddToBuild:                     NewAddToBuildHandler(e.AddToBuild, mux, decoder, encoder, errhandler, formatter),
+		PauseBuild:                     NewPauseBuildHandler(e.PauseBuild, mux, decoder, encoder, errhandler, formatter),
+		ResumeBuild:                    NewResumeBuildHandler(e.ResumeBuild, mux, decoder, encoder, errhandler, formatter),
+		FinishBuildSetup:               NewFinishBuildSetupHandler(e.FinishBuildSetup, mux, decoder, encoder, errhandler, formatter),
+		StartBuildWorkers:              NewStartBuildWorkersHandler(e.StartBuildWorkers, mux, decoder, encoder, errhandler, formatter),
+		CheckBuildWorkingCopy:          NewCheckBuildWorkingCopyHandler(e.CheckBuildWorkingCopy, mux, decoder, encoder, errhandler, formatter),
+		ListBuildIgnoredCollisionPaths: NewListBuildIgnoredCollisionPathsHandler(e.ListBuildIgnoredCollisionPaths, mux, decoder, encoder, errhandler, formatter),
+		ListBuildWorkingCopyFiles:      NewListBuildWorkingCopyFilesHandler(e.ListBuildWorkingCopyFiles, mux, decoder, encoder, errhandler, formatter),
+		GetBuildWorkingCopyFile:        NewGetBuildWorkingCopyFileHandler(e.GetBuildWorkingCopyFile, mux, decoder, encoder, errhandler, formatter),
+		ListServiceCommitFiles:         NewListServiceCommitFilesHandler(e.ListServiceCommitFiles, mux, decoder, encoder, errhandler, formatter),
+		GetServiceCommitFile:           NewGetServiceCommitFileHandler(e.GetServiceCommitFile, mux, decoder, encoder, errhandler, formatter),
+		SetAsideChange:                 NewSetAsideChangeHandler(e.SetAsideChange, mux, decoder, encoder, errhandler, formatter),
+		RestoreSetAsideChange:          NewRestoreSetAsideChangeHandler(e.RestoreSetAsideChange, mux, decoder, encoder, errhandler, formatter),
+		VerifyBuildTarget:              NewVerifyBuildTargetHandler(e.VerifyBuildTarget, mux, decoder, encoder, errhandler, formatter),
+		ListTargetVerifications:        NewListTargetVerificationsHandler(e.ListTargetVerifications, mux, decoder, encoder, errhandler, formatter),
+		RunChecksAgain:                 NewRunChecksAgainHandler(e.RunChecksAgain, mux, decoder, encoder, errhandler, formatter),
+		ProposeServiceStartup:          NewProposeServiceStartupHandler(e.ProposeServiceStartup, mux, decoder, encoder, errhandler, formatter),
+		ApproveServiceStartup:          NewApproveServiceStartupHandler(e.ApproveServiceStartup, mux, decoder, encoder, errhandler, formatter),
+		ReviewVerification:             NewReviewVerificationHandler(e.ReviewVerification, mux, decoder, encoder, errhandler, formatter),
+		GetRepositoryDocument:          NewGetRepositoryDocumentHandler(e.GetRepositoryDocument, mux, decoder, encoder, errhandler, formatter),
+		GetRevisionRepositoryDocument:  NewGetRevisionRepositoryDocumentHandler(e.GetRevisionRepositoryDocument, mux, decoder, encoder, errhandler, formatter),
+		ListProposalCommandFiles:       NewListProposalCommandFilesHandler(e.ListProposalCommandFiles, mux, decoder, encoder, errhandler, formatter),
+		GetProposalCommandFile:         NewGetProposalCommandFileHandler(e.GetProposalCommandFile, mux, decoder, encoder, errhandler, formatter),
+		GetStudioSnapshot:              NewGetStudioSnapshotHandler(e.GetStudioSnapshot, mux, decoder, encoder, errhandler, formatter),
+		GetStudioSourceIndex:           NewGetStudioSourceIndexHandler(e.GetStudioSourceIndex, mux, decoder, encoder, errhandler, formatter),
+		AnswerDecisions:                NewAnswerDecisionsHandler(e.AnswerDecisions, mux, decoder, encoder, errhandler, formatter),
+		ChangeDesignAnswer:             NewChangeDesignAnswerHandler(e.ChangeDesignAnswer, mux, decoder, encoder, errhandler, formatter),
+		ExportAgreedDesignView:         NewExportAgreedDesignViewHandler(e.ExportAgreedDesignView, mux, decoder, encoder, errhandler, formatter),
+		GetSkepticAssignment:           NewGetSkepticAssignmentHandler(e.GetSkepticAssignment, mux, decoder, encoder, errhandler, formatter),
+		SubmitDesignReview:             NewSubmitDesignReviewHandler(e.SubmitDesignReview, mux, decoder, encoder, errhandler, formatter),
+		RecordDissentResponse:          NewRecordDissentResponseHandler(e.RecordDissentResponse, mux, decoder, encoder, errhandler, formatter),
+		SaveDiagramLayout:              NewSaveDiagramLayoutHandler(e.SaveDiagramLayout, mux, decoder, encoder, errhandler, formatter),
+		WriteBaselineLayout:            NewWriteBaselineLayoutHandler(e.WriteBaselineLayout, mux, decoder, encoder, errhandler, formatter),
+		SubmitDesignChangeRequest:      NewSubmitDesignChangeRequestHandler(e.SubmitDesignChangeRequest, mux, decoder, encoder, errhandler, formatter),
+		SubmitDesignUpdate:             NewSubmitDesignUpdateHandler(e.SubmitDesignUpdate, mux, decoder, encoder, errhandler, formatter),
+		OpenDesignDocument:             NewOpenDesignDocumentHandler(e.OpenDesignDocument, mux, decoder, encoder, errhandler, formatter),
+		CancelDesignUpdate:             NewCancelDesignUpdateHandler(e.CancelDesignUpdate, mux, decoder, encoder, errhandler, formatter),
+		ResolveDesignUpdate:            NewResolveDesignUpdateHandler(e.ResolveDesignUpdate, mux, decoder, encoder, errhandler, formatter),
+		UndoDesignUpdate:               NewUndoDesignUpdateHandler(e.UndoDesignUpdate, mux, decoder, encoder, errhandler, formatter),
+		RestoreDesignRevision:          NewRestoreDesignRevisionHandler(e.RestoreDesignRevision, mux, decoder, encoder, errhandler, formatter),
+		TakeDesignUpdate:               NewTakeDesignUpdateHandler(e.TakeDesignUpdate, mux, decoder, encoder, errhandler, formatter),
+		ReportDesignUpdateAttention:    NewReportDesignUpdateAttentionHandler(e.ReportDesignUpdateAttention, mux, decoder, encoder, errhandler, formatter),
 	}
 }
 
@@ -631,6 +634,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.FinishBuildSetup = m(s.FinishBuildSetup)
 	s.StartBuildWorkers = m(s.StartBuildWorkers)
 	s.CheckBuildWorkingCopy = m(s.CheckBuildWorkingCopy)
+	s.ListBuildIgnoredCollisionPaths = m(s.ListBuildIgnoredCollisionPaths)
 	s.ListBuildWorkingCopyFiles = m(s.ListBuildWorkingCopyFiles)
 	s.GetBuildWorkingCopyFile = m(s.GetBuildWorkingCopyFile)
 	s.ListServiceCommitFiles = m(s.ListServiceCommitFiles)
@@ -789,6 +793,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountFinishBuildSetupHandler(mux, h.FinishBuildSetup)
 	MountStartBuildWorkersHandler(mux, h.StartBuildWorkers)
 	MountCheckBuildWorkingCopyHandler(mux, h.CheckBuildWorkingCopy)
+	MountListBuildIgnoredCollisionPathsHandler(mux, h.ListBuildIgnoredCollisionPaths)
 	MountListBuildWorkingCopyFilesHandler(mux, h.ListBuildWorkingCopyFiles)
 	MountGetBuildWorkingCopyFileHandler(mux, h.GetBuildWorkingCopyFile)
 	MountListServiceCommitFilesHandler(mux, h.ListServiceCommitFiles)
@@ -6839,6 +6844,60 @@ func NewCheckBuildWorkingCopyHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "check_build_working_copy")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountListBuildIgnoredCollisionPathsHandler configures the mux to serve the
+// "highbay" service "list_build_ignored_collision_paths" endpoint.
+func MountListBuildIgnoredCollisionPathsHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/build/target/{target_id}/working-copy-reviews/{review_id}/ignored-paths", f)
+}
+
+// NewListBuildIgnoredCollisionPathsHandler creates a HTTP handler which loads
+// the HTTP request and calls the "highbay" service
+// "list_build_ignored_collision_paths" endpoint.
+func NewListBuildIgnoredCollisionPathsHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeListBuildIgnoredCollisionPathsRequest(mux, decoder)
+		encodeResponse = EncodeListBuildIgnoredCollisionPathsResponse(encoder)
+		encodeError    = EncodeListBuildIgnoredCollisionPathsError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "list_build_ignored_collision_paths")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

@@ -476,6 +476,71 @@ func TestJoinKeepsIgnoredTesterFiles(t *testing.T) {
 	assert.Equal(t, "private\n", string(data))
 }
 
+// TestJoinRefusesIgnoredTesterFileAppearingAtSwitch proves that a late
+// collision leaves the file in place and names it in the refusal. A retry
+// finds the obstruction before committing any ordinary earlier work.
+func TestJoinRefusesIgnoredTesterFileAppearingAtSwitch(t *testing.T) {
+	t.Parallel()
+	const name = "scratch/orders/private/labels"
+	const local = "local ignored file\n"
+	const incoming = "tracked assignment file\n"
+	repo, _ := newProject(t, map[string]string{".gitignore": "/scratch/orders/private/\n"})
+	base := runGit(t, repo, "rev-parse", "HEAD")
+	earlier, assigned := TestsRole.Branch(1), TestsRole.Branch(2)
+	copy, err := MakeCopy(t.Context(), repo, TestsRole, earlier, base)
+	require.NoError(t, err)
+	writeFiles(t, repo, map[string]string{name: incoming})
+	runGit(t, repo, "add", "-f", "--", name)
+	runGit(t, repo, "commit", "-m", "Track assignment file")
+	destination := runGit(t, repo, "rev-parse", "HEAD")
+	index := filepath.Join(copy.gitDir, "index")
+	before, err := os.ReadFile(index)
+	require.NoError(t, err)
+
+	outcome, facts, err := copy.join(t.Context(), TestsRole, 2, destination, "orders", joinHooks{
+		beforeSwitch: func(context.CancelFunc) error {
+			writeFiles(t, copy.Dir(), map[string]string{name: local})
+			return nil
+		},
+	})
+	require.NoError(t, err)
+	require.Equal(t, Refused, outcome)
+	assert.Equal(t, []string{name}, facts.ConflictPaths)
+	assert.Equal(t, base, runGit(t, repo, "rev-parse", earlier))
+	assert.Equal(t, earlier, runGit(t, copy.Dir(), "branch", "--show-current"))
+	assert.Empty(t, runGit(t, repo, "branch", "--list", assigned))
+	after, err := os.ReadFile(index)
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
+
+	const note = "eval/notes"
+	const earlierWork = "ordinary Tester work\n"
+	writeFiles(t, copy.Dir(), map[string]string{note: earlierWork})
+	outcome, facts, err = copy.Join(t.Context(), TestsRole, 2, destination, "orders")
+	require.NoError(t, err)
+	assert.Equal(t, Refused, outcome)
+	assert.Equal(t, []string{name}, facts.ConflictPaths)
+	assert.Equal(t, base, runGit(t, repo, "rev-parse", earlier))
+	after, err = os.ReadFile(index)
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
+
+	backup := filepath.Join(t.TempDir(), "labels")
+	require.NoError(t, os.Rename(filepath.Join(copy.Dir(), name), backup))
+	data, err := os.ReadFile(backup)
+	require.NoError(t, err)
+	assert.Equal(t, local, string(data))
+	outcome, facts, err = copy.Join(t.Context(), TestsRole, 2, destination, "orders")
+	require.NoError(t, err)
+	assert.Equal(t, Joined, outcome)
+	assert.Equal(t, assigned, facts.Branch)
+	assert.Equal(t, destination, runGit(t, copy.Dir(), "rev-parse", "HEAD"))
+	assert.Equal(t, strings.TrimSpace(earlierWork), runGit(t, repo, "show", earlier+":"+note))
+	data, err = os.ReadFile(filepath.Join(copy.Dir(), name))
+	require.NoError(t, err)
+	assert.Equal(t, incoming, string(data))
+}
+
 // TestJoinRecoversFromInterruptedSteps (J8 and review note 5) verifies that:
 //   - a stop right after the private index is written, or right after the
 //     copy's own index is updated by read-tree before update-ref moves the
@@ -484,7 +549,9 @@ func TestJoinKeepsIgnoredTesterFiles(t *testing.T) {
 //   - a stop inside git switch -c after Git unpacked the new base's tree into
 //     the copy's index and working tree while HEAD is still the earlier build
 //     branch does not make a misleading leftover commit reverting the earlier
-//     branch to the base's tree.
+//     branch to the base's tree;
+//   - an exact incoming file alongside an ordinary edit needs recovery, and
+//     a distinct staged version survives that refusal.
 func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 	t.Parallel()
 
@@ -616,7 +683,7 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 			runGit(t, repo, "log", "--stat", "--format=%s", t1+"..highbay/tests-1"))
 	})
 
-	t.Run("cancelled_and_partial_switch_c", func(t *testing.T) {
+	t.Run("cancelled_while_switching", func(t *testing.T) {
 		t.Parallel()
 		repo, _ := newProject(t, map[string]string{"svc/a.go": "package svc // a\n"})
 		b1 := runGit(t, repo, "rev-parse", "HEAD")
@@ -637,18 +704,7 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 		runGit(t, repo, "commit", "--quiet", "-m", "B2")
 		b2 := runGit(t, repo, "rev-parse", "HEAD")
 
-		// 1. Simulate a partial unpack of B2: 15 of B2's 200 files written
-		// with B2's contents plus one 0-byte file (big/f015.txt) interrupted
-		// between open and write while HEAD and index are still at C1 on
-		// highbay/build-1.
-		for i := range 15 {
-			writeFiles(t, wc.Dir(), map[string]string{
-				fmt.Sprintf("big/f%03d.txt", i): fmt.Sprintf("content %d\n", i),
-			})
-		}
-		writeFiles(t, wc.Dir(), map[string]string{"big/f015.txt": ""})
-
-		// 2. A copy already on its own branch (highbay/build-1 for build 1)
+		// A copy already on its own branch (highbay/build-1 for build 1)
 		// writes nothing and returns AlreadyJoined even when index.lock is
 		// held by another process (such as a prompt's or editor's git status).
 		lockPath := filepath.Join(wc.gitDir, "index.lock")
@@ -660,9 +716,8 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 		assert.Empty(t, facts.Step)
 		assert.FileExists(t, lockPath)
 
-		// 3. When index.lock is present on a path that goes on to write (build
-		// 2), Join refuses without deleting index.lock and names the recovery
-		// step for the role.
+		// A first join that needs to write refuses while index.lock is held
+		// and names the recovery step for the role.
 		outcome, facts, err = wc.Join(t.Context(), BuilderRole, 2, b2, "exports")
 		require.NoError(t, err)
 		assert.Equal(t, Refused, outcome)
@@ -671,10 +726,10 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 		assert.Equal(t, lockPath, facts.IndexLock)
 		assert.Contains(t, facts.Step,
 			"If no git command is running in your working folder, delete "+lockPath+", then call get_builder_assignment again.")
-		assert.Equal(t, 16, facts.UncommittedCount)
+		assert.Zero(t, facts.UncommittedCount)
 		assert.FileExists(t, lockPath, "Join must not delete an existing index.lock")
 
-		// 4. If another process acquires index.lock in the middle of Join
+		// If another process acquires index.lock in the middle of Join
 		// (while writeCtx has not timed out), handleJoinWriteError refuses
 		// with the lock's path and recovery step without deleting the lock.
 		require.NoError(t, os.Remove(lockPath))
@@ -691,7 +746,7 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 			"If no git command is running in your working folder, delete "+lockPath+", then call get_builder_assignment again.")
 		assert.FileExists(t, lockPath)
 
-		// 5. Interrupt the write after planting its lock. The next Join
+		// Interrupt the write after planting its lock. The next Join
 		// refuses with the recovery step and leaves the lock in place.
 		require.NoError(t, os.Remove(lockPath))
 		_, _, err = wc.join(t.Context(), BuilderRole, 2, b2, "exports", joinHooks{
@@ -712,18 +767,8 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 			"If no git command is running in your working folder, delete "+lockPath+", then call get_builder_assignment again.")
 		require.NoError(t, os.Remove(lockPath))
 
-		// 6. Re-plant the partial unpack (with the 0-byte big/f015.txt) after
-		// step 4's recoverStoppedSwitch completed, and cancel the caller
-		// context right as beforeSwitch returns to verify the copy-changing
-		// commands finish under writeCtx without leaving index.lock or making
-		// a partial commit on highbay/build-1.
-		runGit(t, wc.Dir(), "read-tree", "-u", "--reset", c1)
-		for i := range 15 {
-			writeFiles(t, wc.Dir(), map[string]string{
-				fmt.Sprintf("big/f%03d.txt", i): fmt.Sprintf("content %d\n", i),
-			})
-		}
-		writeFiles(t, wc.Dir(), map[string]string{"big/f015.txt": ""})
+		// Cancel the caller as the real switch begins. Its write context
+		// still lets Git install the new tree and finish moving HEAD.
 		ctx, cancel := context.WithCancel(t.Context())
 		outcome, facts, err = wc.join(ctx, BuilderRole, 2, b2, "exports", joinHooks{
 			beforeSwitch: func(context.CancelFunc) error {
@@ -738,15 +783,11 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 		assert.Empty(t, facts.Step)
 		assert.NoFileExists(t, lockPath)
 		assert.Equal(t, c1, runGit(t, repo, "rev-parse", "highbay/build-1"),
-			"partial B2 unpack (including one empty blob) must not be committed as leftovers on highbay/build-1")
+			"an interrupted call must not create a leftover commit on highbay/build-1")
 		assert.Equal(t, b2, runGit(t, wc.Dir(), "rev-parse", "HEAD"))
 
-		// 5. Counterexample for isStoppedSwitch: when B3 changes both svc/a.go
-		// and svc/b.go, and the copy on highbay/build-2 has one path equal to
-		// B3's (svc/a.go) alongside a non-empty agent edit to another path B3
-		// changes (svc/b.go), Join must NOT treat the working tree as a
-		// stopped switch; it must commit both files as leftovers on
-		// highbay/build-2 before switching to highbay/build-3.
+		// The first path has B3's bytes and the second has an ordinary edit.
+		// The edit does not resolve how the first file got those bytes.
 		writeFiles(t, repo, map[string]string{
 			"svc/a.go": "package svc // b3 a\n",
 			"svc/b.go": "package svc // b3 b\n",
@@ -759,6 +800,45 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 			"svc/a.go": "package svc // b3 a\n",
 			"svc/b.go": "package svc // agent non-empty edit\n",
 		})
+		index := filepath.Join(wc.gitDir, "index")
+		before, err := os.ReadFile(index)
+		require.NoError(t, err)
+		outcome, facts, err = wc.Join(t.Context(), BuilderRole, 3, b3, "invoices")
+		require.NoError(t, err)
+		require.Equal(t, Refused, outcome)
+		assert.True(t, facts.IncompleteSwitch)
+		assert.Equal(t, "highbay/build-2", facts.Branch)
+		assert.Equal(t, b2, runGit(t, repo, "rev-parse", "highbay/build-2"))
+		assert.Empty(t, runGit(t, repo, "branch", "--list", "highbay/build-3"))
+		after, err := os.ReadFile(index)
+		require.NoError(t, err)
+		assert.Equal(t, before, after)
+		kept, err := os.ReadFile(filepath.Join(wc.Dir(), "svc/a.go"))
+		require.NoError(t, err)
+		assert.Equal(t, "package svc // b3 a\n", string(kept))
+
+		writeFiles(t, wc.Dir(), map[string]string{"svc/b.go": "package svc // staged version\n"})
+		runGit(t, wc.Dir(), "add", "--", "svc/b.go")
+		writeFiles(t, wc.Dir(), map[string]string{"svc/b.go": "package svc // agent non-empty edit\n"})
+		before, err = os.ReadFile(index)
+		require.NoError(t, err)
+		outcome, facts, err = wc.Join(t.Context(), BuilderRole, 3, b3, "invoices")
+		require.NoError(t, err)
+		require.Equal(t, Refused, outcome)
+		assert.Equal(t, []string{"svc/b.go"}, facts.StagedOnly)
+		assert.Equal(t, b2, runGit(t, repo, "rev-parse", "highbay/build-2"))
+		assert.Empty(t, runGit(t, repo, "branch", "--list", "highbay/build-3"))
+		after, err = os.ReadFile(index)
+		require.NoError(t, err)
+		assert.Equal(t, before, after)
+		kept, err = os.ReadFile(filepath.Join(wc.Dir(), "svc/b.go"))
+		require.NoError(t, err)
+		assert.Equal(t, "package svc // agent non-empty edit\n", string(kept))
+
+		// Resolve the fixture's staged version and replace the ambiguous
+		// file with an ordinary earlier edit to the same incoming path.
+		runGit(t, wc.Dir(), "restore", "--staged", "--", "svc/b.go")
+		writeFiles(t, wc.Dir(), map[string]string{"svc/a.go": "package svc // agent earlier edit\n"})
 		outcome, facts, err = wc.Join(t.Context(), BuilderRole, 3, b3, "invoices")
 		require.NoError(t, err)
 		assert.Equal(t, Joined, outcome)
@@ -767,7 +847,7 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 			runGit(t, repo, "log", "-1", "--format=%s", "highbay/build-2"))
 		assert.Equal(t, "package svc // agent non-empty edit",
 			runGit(t, repo, "show", "highbay/build-2:svc/b.go"))
-		assert.Equal(t, "package svc // b3 a",
+		assert.Equal(t, "package svc // agent earlier edit",
 			runGit(t, repo, "show", "highbay/build-2:svc/a.go"))
 	})
 }

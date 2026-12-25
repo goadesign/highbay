@@ -5899,6 +5899,143 @@ paths:
                                 name: unavailable
                                 temporary: false
                                 timeout: false
+    /build/target/{target_id}/working-copy-reviews/{review_id}/ignored-paths:
+        get:
+            tags:
+                - highbay
+            summary: list_build_ignored_collision_paths highbay
+            description: List the ignored files that currently block a Builder's switch for an open working copy review. Only the project owner can read their path labels. The read changes neither the saved review nor the Builder's assignment.
+            operationId: highbay#list_build_ignored_collision_paths
+            parameters:
+                - name: cursor
+                  in: query
+                  description: Continuation for an earlier page of the same listing.
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: Continuation for an earlier page of the same listing.
+                    example: 67a
+                    maxLength: 256
+                  example: 67a
+                - name: target_id
+                  in: path
+                  description: The current build target whose review the owner opened.
+                  required: true
+                  schema:
+                    type: string
+                    description: The current build target whose review the owner opened.
+                    example: 592dfbd056af2253afdd30b581624d0a
+                    pattern: ^[0-9a-f]{32}$
+                  example: 592dfbd056af2253afdd30b581624d0a
+                - name: review_id
+                  in: path
+                  description: The open working copy review whose ignored paths the owner wants to locate.
+                  required: true
+                  schema:
+                    type: string
+                    description: The open working copy review whose ignored paths the owner wants to locate.
+                    example: 6fad45e3eaa8244c5dbc48e4091d2e07
+                    pattern: ^[0-9a-f]{32}$
+                  example: 6fad45e3eaa8244c5dbc48e4091d2e07
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IgnoredCollisionPage'
+                            example:
+                                next_cursor: 4sr
+                                paths:
+                                    - Commodi soluta officiis ut esse asperiores.
+                                    - Voluptas quos iusto.
+                                    - Necessitatibus sit omnis dolorum est.
+                                total: 430437459348659455
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The working copy review is no longer open.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: |-
+                        target_changed: The build target changed before Highbay could list the paths.
+
+                        conflict: The copy is busy, the build is paused, or the listing changed. The owner can reopen the list.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BuildTargetChanged'
+                            example:
+                                message: Dolores dolor temporibus.
+                                name: Dolore doloribus.
+                                target:
+                                    agreements:
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                    id: 592dfbd056af2253afdd30b581624d0a
+                                    project_branch: o
+                                    project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The continuation does not identify a page in this listing.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the working copy or the assigned branch.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
     /change-updates:
         get:
             tags:
@@ -41672,6 +41809,12 @@ components:
                                 minLength: 1
                             id:
                                 $ref: '#/components/schemas/WorkingCopyReviewID'
+                            ignored_path_count:
+                                type: integer
+                                description: Number of ignored files the last completed review found in the way of the assigned branch. The project owner can open the live list to locate those files.
+                                example: 919384042270463742
+                                format: int64
+                                minimum: 1
                             kind:
                                 type: string
                                 enum:
@@ -41683,7 +41826,7 @@ components:
                                 format: date-time
                             path_count:
                                 type: integer
-                                description: Total affected paths in that check.
+                                description: Total ordinary uncommitted paths requiring the owner's review.
                                 example: 3590156051495889261
                                 format: int64
                                 minimum: 0
@@ -41692,12 +41835,14 @@ components:
                                 items:
                                     type: string
                                     example: Nostrum nesciunt.
-                                description: Up to five affected paths from the working copy check.
+                                description: Up to five ordinary uncommitted paths requiring the owner's review.
                                 example:
                                     - Nostrum nesciunt.
                                     - Et nihil asperiores.
                                     - Beatae sapiente qui temporibus.
                                 maxItems: 5
+                            recovery:
+                                $ref: '#/components/schemas/WorkingCopyRecovery'
                           example:
                             checkout:
                                 kind: detached
@@ -41706,12 +41851,14 @@ components:
                             expected_branch: p
                             folder: s
                             id: 6fad45e3eaa8244c5dbc48e4091d2e07
+                            ignored_path_count: 919384042270463742
                             observed_at: "1985-09-17T21:04:03Z"
                             path_count: 3590156051495889261
                             paths:
                                 - Nostrum nesciunt.
                                 - Et nihil asperiores.
                                 - Beatae sapiente qui temporibus.
+                            recovery: staged_versions
                           required:
                             - id
                             - folder
@@ -51224,6 +51371,42 @@ components:
             type: object
             description: A registered agent with no work in progress. The entry remains only for the role's derived milestone rows, so it carries no status.
             example: {}
+        IgnoredCollisionPage:
+            type: object
+            properties:
+                next_cursor:
+                    type: string
+                    description: Continuation for this exact listing, when more paths remain.
+                    example: 4sr
+                    maxLength: 256
+                paths:
+                    type: array
+                    items:
+                        type: string
+                        example: Commodi soluta officiis ut esse asperiores.
+                    description: Escaped paths relative to the working copy folder, displayed as given.
+                    example:
+                        - Commodi soluta officiis ut esse asperiores.
+                        - Voluptas quos iusto.
+                        - Necessitatibus sit omnis dolorum est.
+                    maxItems: 50
+                total:
+                    type: integer
+                    description: Number of ignored paths blocking the switch in this listing.
+                    example: 430437459348659455
+                    format: int64
+                    minimum: 0
+            description: A page of current ignored paths a Builder's branch switch would replace. Reading it does not update the saved review.
+            example:
+                next_cursor: 4sr
+                paths:
+                    - Commodi soluta officiis ut esse asperiores.
+                    - Voluptas quos iusto.
+                    - Necessitatibus sit omnis dolorum est.
+                total: 430437459348659455
+            required:
+                - paths
+                - total
         InitProjectPayload:
             type: object
             properties:
@@ -86650,6 +86833,13 @@ components:
             required:
                 - name
                 - key
+        WorkingCopyRecovery:
+            type: string
+            description: Whether the listed paths need preservation of a separate staged version or recovery of an incomplete checkout.
+            example: staged_versions
+            enum:
+                - staged_versions
+                - incomplete_checkout
         WorkingCopyReviewID:
             type: string
             description: Identity of the same working copy review while Highbay rechecks it.

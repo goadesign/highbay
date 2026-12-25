@@ -3599,6 +3599,17 @@ type CheckBuildWorkingCopyResponseBody struct {
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
 }
 
+// ListBuildIgnoredCollisionPathsResponseBody is the type of the "highbay"
+// service "list_build_ignored_collision_paths" endpoint HTTP response body.
+type ListBuildIgnoredCollisionPathsResponseBody struct {
+	// Escaped paths relative to the working copy folder, displayed as given.
+	Paths []string `form:"paths" json:"paths" xml:"paths"`
+	// Number of ignored paths blocking the switch in this listing.
+	Total int `form:"total" json:"total" xml:"total"`
+	// Continuation for this exact listing, when more paths remain.
+	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
+}
+
 // ListBuildWorkingCopyFilesResponseBody is the type of the "highbay" service
 // "list_build_working_copy_files" endpoint HTTP response body.
 type ListBuildWorkingCopyFilesResponseBody struct {
@@ -13344,6 +13355,114 @@ type CheckBuildWorkingCopyForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// ListBuildIgnoredCollisionPathsNotFoundResponseBody is the type of the
+// "highbay" service "list_build_ignored_collision_paths" endpoint HTTP
+// response body for the "not_found" error.
+type ListBuildIgnoredCollisionPathsNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListBuildIgnoredCollisionPathsConflictResponseBody is the type of the
+// "highbay" service "list_build_ignored_collision_paths" endpoint HTTP
+// response body for the "conflict" error.
+type ListBuildIgnoredCollisionPathsConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListBuildIgnoredCollisionPathsTargetChangedResponseBody is the type of the
+// "highbay" service "list_build_ignored_collision_paths" endpoint HTTP
+// response body for the "target_changed" error.
+type ListBuildIgnoredCollisionPathsTargetChangedResponseBody struct {
+	// Error name.
+	Name string `form:"name" json:"name" xml:"name"`
+	// What the owner can review before trying the action again.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Newest target already accepted into the open build, including a target whose
+	// setup is still underway.
+	Target *BuildTargetResponseBody `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
+}
+
+// ListBuildIgnoredCollisionPathsUnprocessableResponseBody is the type of the
+// "highbay" service "list_build_ignored_collision_paths" endpoint HTTP
+// response body for the "unprocessable" error.
+type ListBuildIgnoredCollisionPathsUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListBuildIgnoredCollisionPathsUnavailableResponseBody is the type of the
+// "highbay" service "list_build_ignored_collision_paths" endpoint HTTP
+// response body for the "unavailable" error.
+type ListBuildIgnoredCollisionPathsUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListBuildIgnoredCollisionPathsForbiddenResponseBody is the type of the
+// "highbay" service "list_build_ignored_collision_paths" endpoint HTTP
+// response body for the "forbidden" error.
+type ListBuildIgnoredCollisionPathsForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // ListBuildWorkingCopyFilesNotFoundResponseBody is the type of the "highbay"
 // service "list_build_working_copy_files" endpoint HTTP response body for the
 // "not_found" error.
@@ -18715,10 +18834,17 @@ type WorkingCopyReviewResponseBody struct {
 	ExpectedBranch string `form:"expected_branch" json:"expected_branch" xml:"expected_branch"`
 	// The assigned branch's expected base commit.
 	ExpectedBase string `form:"expected_base" json:"expected_base" xml:"expected_base"`
-	// Up to five affected paths from the working copy check.
+	// Up to five ordinary uncommitted paths requiring the owner's review.
 	Paths []string `form:"paths" json:"paths" xml:"paths"`
-	// Total affected paths in that check.
+	// Total ordinary uncommitted paths requiring the owner's review.
 	PathCount int `form:"path_count" json:"path_count" xml:"path_count"`
+	// Number of ignored files the last completed review found in the way of the
+	// assigned branch. The project owner can open the live list to locate those
+	// files.
+	IgnoredPathCount *int `form:"ignored_path_count,omitempty" json:"ignored_path_count,omitempty" xml:"ignored_path_count,omitempty"`
+	// The specific recovery needed for the listed ordinary paths, when the review
+	// found one.
+	Recovery *string `form:"recovery,omitempty" json:"recovery,omitempty" xml:"recovery,omitempty"`
 	// Time the check captured this evidence.
 	ObservedAt string `form:"observed_at" json:"observed_at" xml:"observed_at"`
 }
@@ -47615,6 +47741,25 @@ func NewCheckBuildWorkingCopyResponseBody(res *highbay.BuildTargetProgress) *Che
 	return body
 }
 
+// NewListBuildIgnoredCollisionPathsResponseBody builds the HTTP response body
+// from the result of the "list_build_ignored_collision_paths" endpoint of the
+// "highbay" service.
+func NewListBuildIgnoredCollisionPathsResponseBody(res *highbay.IgnoredCollisionPage) *ListBuildIgnoredCollisionPathsResponseBody {
+	body := &ListBuildIgnoredCollisionPathsResponseBody{
+		Total:      res.Total,
+		NextCursor: res.NextCursor,
+	}
+	if res.Paths != nil {
+		body.Paths = make([]string, len(res.Paths))
+		for i, val := range res.Paths {
+			body.Paths[i] = val
+		}
+	} else {
+		body.Paths = []string{}
+	}
+	return body
+}
+
 // NewListBuildWorkingCopyFilesResponseBody builds the HTTP response body from
 // the result of the "list_build_working_copy_files" endpoint of the "highbay"
 // service.
@@ -57251,6 +57396,95 @@ func NewCheckBuildWorkingCopyForbiddenResponseBody(res *goa.ServiceError) *Check
 	return body
 }
 
+// NewListBuildIgnoredCollisionPathsNotFoundResponseBody builds the HTTP
+// response body from the result of the "list_build_ignored_collision_paths"
+// endpoint of the "highbay" service.
+func NewListBuildIgnoredCollisionPathsNotFoundResponseBody(res *goa.ServiceError) *ListBuildIgnoredCollisionPathsNotFoundResponseBody {
+	body := &ListBuildIgnoredCollisionPathsNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListBuildIgnoredCollisionPathsConflictResponseBody builds the HTTP
+// response body from the result of the "list_build_ignored_collision_paths"
+// endpoint of the "highbay" service.
+func NewListBuildIgnoredCollisionPathsConflictResponseBody(res *goa.ServiceError) *ListBuildIgnoredCollisionPathsConflictResponseBody {
+	body := &ListBuildIgnoredCollisionPathsConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListBuildIgnoredCollisionPathsTargetChangedResponseBody builds the HTTP
+// response body from the result of the "list_build_ignored_collision_paths"
+// endpoint of the "highbay" service.
+func NewListBuildIgnoredCollisionPathsTargetChangedResponseBody(res *highbay.BuildTargetChanged) *ListBuildIgnoredCollisionPathsTargetChangedResponseBody {
+	body := &ListBuildIgnoredCollisionPathsTargetChangedResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	if res.Target != nil {
+		body.Target = marshalHighbayBuildTargetToBuildTargetResponseBody(res.Target)
+	}
+	return body
+}
+
+// NewListBuildIgnoredCollisionPathsUnprocessableResponseBody builds the HTTP
+// response body from the result of the "list_build_ignored_collision_paths"
+// endpoint of the "highbay" service.
+func NewListBuildIgnoredCollisionPathsUnprocessableResponseBody(res *goa.ServiceError) *ListBuildIgnoredCollisionPathsUnprocessableResponseBody {
+	body := &ListBuildIgnoredCollisionPathsUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListBuildIgnoredCollisionPathsUnavailableResponseBody builds the HTTP
+// response body from the result of the "list_build_ignored_collision_paths"
+// endpoint of the "highbay" service.
+func NewListBuildIgnoredCollisionPathsUnavailableResponseBody(res *goa.ServiceError) *ListBuildIgnoredCollisionPathsUnavailableResponseBody {
+	body := &ListBuildIgnoredCollisionPathsUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListBuildIgnoredCollisionPathsForbiddenResponseBody builds the HTTP
+// response body from the result of the "list_build_ignored_collision_paths"
+// endpoint of the "highbay" service.
+func NewListBuildIgnoredCollisionPathsForbiddenResponseBody(res *goa.ServiceError) *ListBuildIgnoredCollisionPathsForbiddenResponseBody {
+	body := &ListBuildIgnoredCollisionPathsForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewListBuildWorkingCopyFilesNotFoundResponseBody builds the HTTP response
 // body from the result of the "list_build_working_copy_files" endpoint of the
 // "highbay" service.
@@ -61015,6 +61249,17 @@ func NewCheckBuildWorkingCopyPayload(targetID string, reviewID string) *highbay.
 	v := &highbay.CheckBuildWorkingCopyPayload{}
 	v.TargetID = highbay.BuildTargetID(targetID)
 	v.ReviewID = highbay.WorkingCopyReviewID(reviewID)
+
+	return v
+}
+
+// NewListBuildIgnoredCollisionPathsPayload builds a highbay service
+// list_build_ignored_collision_paths endpoint payload.
+func NewListBuildIgnoredCollisionPathsPayload(targetID string, reviewID string, cursor *string) *highbay.ListBuildIgnoredCollisionPathsPayload {
+	v := &highbay.ListBuildIgnoredCollisionPathsPayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
+	v.ReviewID = highbay.WorkingCopyReviewID(reviewID)
+	v.Cursor = cursor
 
 	return v
 }

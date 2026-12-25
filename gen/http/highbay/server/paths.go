@@ -589,6 +589,11 @@ func CheckBuildWorkingCopyHighbayPath(targetID string, reviewID string) string {
 	return fmt.Sprintf("/build/target/%v/working-copy-reviews/%v/check", targetID, reviewID)
 }
 
+// ListBuildIgnoredCollisionPathsHighbayPath returns the URL path to the highbay service list_build_ignored_collision_paths HTTP endpoint.
+func ListBuildIgnoredCollisionPathsHighbayPath(targetID string, reviewID string) string {
+	return fmt.Sprintf("/build/target/%v/working-copy-reviews/%v/ignored-paths", targetID, reviewID)
+}
+
 // ListBuildWorkingCopyFilesHighbayPath returns the URL path to the highbay service list_build_working_copy_files HTTP endpoint.
 func ListBuildWorkingCopyFilesHighbayPath(targetID string, serviceKey string) string {
 	return fmt.Sprintf("/build/target/%v/services/%v/working-copy/files", targetID, serviceKey)

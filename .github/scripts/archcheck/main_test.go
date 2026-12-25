@@ -48,6 +48,12 @@ func stopProjectAgents(s state) { s.RecordStoppedManagedTerminals(nil) }
 		write(t, root, "internal/project/views_browser_ux_test.go", `package project
 import _ "github.com/goadesign/highbay/internal/uxplayer"
 `)
+		write(t, root, "internal/project/terminal_test.go", `//go:build !windows
+
+package project
+import "testing"
+func TestTerminalResize(t *testing.T) {}
+`)
 		write(t, root, "internal/uxplayer/cmd/uxpreview/main.go", `package main
 import _ "github.com/goadesign/highbay/internal/uxplayer"
 func main() {}
@@ -146,6 +152,13 @@ func main() {}
 			rel:  "internal/project/bad.go",
 			src:  `package project` + "\n" + `import _ "github.com/goadesign/highbay/internal/uxplayer"` + "\n",
 			want: `production code must not import development harness "github.com/goadesign/highbay/internal/uxplayer"`,
+		},
+		{
+			name: "browser-only test the browser job does not select",
+			rel:  "internal/controlplane/views_plan_browser_test.go",
+			src: "//go:build browser && linux\n\npackage controlplane\nimport tt \"testing\"\n" +
+				"func TestViewsPageKeepsPlanReachable(t *tt.T) {}\n",
+			want: "TestViewsPageKeepsPlanReachable compiles only with the browser tag",
 		},
 	}
 

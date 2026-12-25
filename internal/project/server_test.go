@@ -647,6 +647,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"finish_build_setup", http.MethodPost, target + "/finish-setup", ""},
 		{"start_build_workers", http.MethodPost, target + "/start-workers", ""},
 		{"check_build_working_copy", http.MethodPost, target + "/working-copy-reviews/" + strings.Repeat("c", 32) + "/check", ""},
+		{"list_build_ignored_collision_paths", http.MethodGet, target + "/working-copy-reviews/" + strings.Repeat("c", 32) + "/ignored-paths", ""},
 		{"list_build_working_copy_files", http.MethodGet, target + "/services/shop/working-copy/files", ""},
 		{"get_build_working_copy_file", http.MethodGet, target + "/services/shop/working-copy/file?revision=" + strings.Repeat("d", 64) + "&file=ZmlsZS5nbw", ""},
 		{"list_service_commit_files", http.MethodGet, target + "/services/shop/commit/files", ""},

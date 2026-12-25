@@ -307,7 +307,7 @@ func reserveIndex(wc WorkingCopy, fn func() error) (err error) {
 	return fn()
 }
 
-// publishIndex runs one Git command on a private index and moves that index
+// publishIndex runs one command on a private index and moves that index
 // over the copy's own after beforeRename succeeds. With fromCurrent the private
 // index starts as a copy of the current one, as a command that compares with
 // the existing entries or working files needs; otherwise it starts empty. The
@@ -352,11 +352,9 @@ func checkIndexHead(ctx context.Context, wc WorkingCopy, expected string) error 
 	return nil
 }
 
-// replaceIndex installs the pinned tree in the copy's index and, during
-// switch recovery, its working files. Under the index lock it refuses with a
-// *stagedOnlyError, changing nothing, when the index stages an entry that
-// matches neither HEAD nor treeish.
-func replaceIndex(ctx context.Context, wc WorkingCopy, head, treeish string, withFiles bool) error {
+// replaceIndex prepares an index for treeish. It protects entries staged
+// only in the original index and publishes only while HEAD is still pinned.
+func replaceIndex(ctx context.Context, wc WorkingCopy, head, treeish string) error {
 	return reserveIndex(wc, func() error {
 		staged, err := stagedOnlyPaths(ctx, wc, head, treeish)
 		if err != nil {
@@ -365,16 +363,7 @@ func replaceIndex(ctx context.Context, wc WorkingCopy, head, treeish string, wit
 		if len(staged) > 0 {
 			return &stagedOnlyError{paths: staged}
 		}
-		args := []string{"read-tree", treeish}
-		if withFiles {
-			// Recovery writes working files while preparing the private
-			// index, before the final check at index publication.
-			if err := checkIndexHead(ctx, wc, head); err != nil {
-				return err
-			}
-			args = []string{"read-tree", "-u", "--reset", treeish}
-		}
-		return publishIndex(ctx, wc, withFiles, args, func() error {
+		return publishIndex(ctx, wc, false, []string{"read-tree", treeish}, func() error {
 			return checkIndexHead(ctx, wc, head)
 		})
 	})
@@ -417,12 +406,12 @@ func resetFilesToHead(
 // entries, so the caller, holding the index lock, refuses instead. Rename
 // detection is off, so a staged rename keeps both of its paths. Working files
 // are not consulted: they can change at any time.
-func stagedOnlyPaths(ctx context.Context, wc WorkingCopy, head, treeish string) ([]string, error) {
+func stagedOnlyPaths(ctx context.Context, wc WorkingCopy, head, treeish string, objectEnv ...string) ([]string, error) {
 	fromHead, err := indexChanges(ctx, wc, head)
 	if err != nil || fromHead == "" {
 		return nil, err
 	}
-	fromTree, err := indexChanges(ctx, wc, treeish)
+	fromTree, err := indexChanges(ctx, wc, treeish, objectEnv...)
 	if err != nil {
 		return nil, err
 	}
@@ -442,8 +431,8 @@ func stagedOnlyPaths(ctx context.Context, wc WorkingCopy, head, treeish string) 
 // indexChanges lists the NUL-separated paths the index changes from treeish.
 // Both ends of a rename and submodule revisions hidden by .gitmodules must
 // count before replacing the index or resetting any of its entries.
-func indexChanges(ctx context.Context, wc WorkingCopy, treeish string) (string, error) {
-	return wc.git(ctx, wc.dir, nil, "diff-index", "--cached", "--no-renames",
+func indexChanges(ctx context.Context, wc WorkingCopy, treeish string, objectEnv ...string) (string, error) {
+	return wc.git(ctx, wc.dir, objectEnv, "diff-index", "--cached", "--no-renames",
 		"--ignore-submodules=none", "--name-only", "-z", treeish, "--")
 }
 
@@ -466,7 +455,7 @@ func commitTreeWithHook(
 		return "", err
 	}
 	if checkedOut == ref {
-		if err := replaceIndex(ctx, wc, head, commit, false); err != nil {
+		if err := replaceIndex(ctx, wc, head, commit); err != nil {
 			return "", err
 		}
 	}

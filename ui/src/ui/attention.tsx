@@ -194,7 +194,13 @@ export function NeedsYouTray({
                       ? active.worker_blockers.find(({ blocker }) =>
                         blocker.kind === "working_copy_review" && blocker.id === request.value.review_id)
                       : undefined;
-                    const count = item?.blocker.kind === "working_copy_review" ? item.blocker.path_count : undefined;
+                    const evidence = item?.blocker.kind === "working_copy_review" ? item.blocker : undefined;
+                    const ordinary = evidence?.path_count ?? 0;
+                    const ignored = evidence?.ignored_path_count ?? 0;
+                    const summary = [
+                      ...(ordinary > 0 ? [uncommittedCopyFiles(ordinary)] : []),
+                      ...(ignored > 0 ? [`${ignored} ignored ${ignored === 1 ? "file" : "files"}`] : []),
+                    ].join(", ");
                     return (
                       <li key={itemKey} className="needs-you-tray-row">
                         <WorkspaceLink address={{ kind: "build" }} onNavigate={(next) => {
@@ -207,7 +213,7 @@ export function NeedsYouTray({
                               <Badge variant="warning">Build</Badge>
                               <strong>{copyReviewTitle(item?.worker.service_key, serviceTitles, singleServiceKey)}</strong>
                             </div>
-                            {count === undefined ? null : <span>{uncommittedCopyFiles(count)}</span>}
+                            {summary === "" ? null : <span>{summary}</span>}
                           </div>
                         </WorkspaceLink>
                       </li>
