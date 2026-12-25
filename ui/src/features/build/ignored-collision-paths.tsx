@@ -25,6 +25,7 @@ interface IgnoredCollisionPathsProps {
   observation: string;
   request: WorkspaceRequest;
   busy: boolean;
+  paused: boolean;
   checking: boolean;
   returnFocusTo: React.RefObject<HTMLElement | null>;
 }
@@ -51,7 +52,7 @@ export function IgnoredCollisionPaths(props: IgnoredCollisionPathsProps) {
 
 // IgnoredPathDisclosure reopens the first live page after each owner recheck.
 function IgnoredPathDisclosure({
-  targetID, reviewID, observation, request, busy, checking,
+  targetID, reviewID, observation, request, busy, paused, checking,
 }: IgnoredCollisionPathsProps) {
   const disclosureID = useId();
   const [expanded, setExpanded] = useState(false);
@@ -105,7 +106,7 @@ function IgnoredPathDisclosure({
       onBlur={(event) => { focusInList.current = event.currentTarget.contains(event.relatedTarget); }}>
       {current === undefined ? <p ref={status} role="status" tabIndex={-1}>Loading current ignored paths…</p> : current.ok ? <>
         <p ref={status} role="status" tabIndex={-1}>
-          {blockingPaths(current.result.total)} Check again to update the saved review.
+          {blockingPaths(current.result.total)}{paused ? "" : " Check again to update the saved review."}
         </p>
         {current.result.paths.length === 0 ? null : <IgnoredPathRows paths={current.result.paths} />}
         {current.result.total > 0 ? <FileReviewPager

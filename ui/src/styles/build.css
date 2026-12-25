@@ -414,6 +414,12 @@
   font-size: 1rem;
 }
 
+.build-copy-review-lead .ui-button[data-copy-review-check][aria-disabled="true"]:not([aria-busy="true"]) {
+  color: var(--muted);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
 .build-copy-evidence {
   margin-block-start: var(--s3);
 }

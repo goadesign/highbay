@@ -281,7 +281,7 @@ var BuildTargetProgress = Type("BuildTargetProgress", func() {
 	})
 	Attribute("paused", Boolean, "Whether Highbay has paused build assignment and checks for the target.")
 	Attribute("running_attached_workers", ArrayOf(BuildWorker), "User-owned worker sessions still observed running after a pause.")
-	Attribute("worker_blockers", ArrayOf(BuildWorkerBlocker), "Assigned workers observed unable to continue after setup.")
+	Attribute("worker_blockers", ArrayOf(BuildWorkerBlocker), "Assigned workers observed unable to continue after setup. An open working copy review remains visible when the build is paused.")
 	Attribute("assembled_commit", String, "Exact candidate available for verification or trial when the target has assembled.", func() { Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$") })
 	Attribute("auto_verify_failure", AutoVerifyFailure, "Saved failure when automatic verification could not start on the current assembled candidate; omitted once verification starts or before automatic verification runs.")
 	Attribute("verification", BuildVerificationProgress, "Saved verification attempts when this target has been checked.")
@@ -487,7 +487,7 @@ func buildTargetMethods() {
 	})
 
 	Method("list_build_ignored_collision_paths", func() {
-		Description("List the ignored files that currently block a Builder's switch for an open working copy review. Only the project owner can read their path labels. The read changes neither the saved review nor the Builder's assignment.")
+		Description("List the ignored files that currently block a Builder's switch for an open working copy review, even while the build is paused. Only the project owner can read their path labels. The read changes neither the saved review nor the Builder's assignment.")
 		Payload(func() {
 			Attribute("target_id", BuildTargetID, "The current build target whose review the owner opened.")
 			Attribute("review_id", WorkingCopyReviewID, "The open working copy review whose ignored paths the owner wants to locate.")
@@ -497,7 +497,7 @@ func buildTargetMethods() {
 		Result(IgnoredCollisionPage)
 		Error("not_found", ErrorResult, "The working copy review is no longer open.")
 		Error("target_changed", BuildTargetChanged, "The build target changed before Highbay could list the paths.")
-		Error("conflict", ErrorResult, "The copy is busy, the build is paused, or the listing changed. The owner can reopen the list.")
+		Error("conflict", ErrorResult, "The copy is busy, build setup is unfinished, or the listing changed. The owner can reopen the list.")
 		Error("unprocessable", ErrorResult, "The continuation does not identify a page in this listing.")
 		Error("unavailable", ErrorResult, "Highbay could not read the working copy or the assigned branch.")
 		HTTP(func() {

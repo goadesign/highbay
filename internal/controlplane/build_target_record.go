@@ -260,7 +260,8 @@ func (build buildFile) targetProgress(team WorkspaceTeam) *genhighbay.BuildTarge
 		progress.Phase = "implementing"
 		progress.Setup.Progress = genhighbay.NewBuildSetupStateReady(&genhighbay.BuildSetupReady{})
 	}
-	if !build.Paused && build.TargetSetup.State == "ready" {
+	// The owner can review the saved evidence while worker activity is paused.
+	if build.TargetSetup.State == "ready" {
 		for _, saved := range build.CopyReviews {
 			review, current := build.copyReview(saved.Slot)
 			if !current || review.Resumed || review.Evidence.ID != saved.Evidence.ID {

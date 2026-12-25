@@ -800,10 +800,12 @@ export function BuildView({
             const hasMoreOrdinaryPaths = review.path_count > review.paths.length;
             const browseCopy = !selectedService && source !== undefined && (hasMoreOrdinaryPaths ||
               (review.ignored_path_count === undefined && (!canOpenPath || review.paths.length === 0)));
+            const canOpenTerminal = role?.has_terminal === true &&
+              (!paused || (role.availability === "connected" && !role.terminal_managed));
             return <BuilderCopyReview key={review.id} review={review} targetID={copyReviews.targetID} request={copyReviews.request}
               builder={selectedService ? undefined : builder}
               checkFor={copyReviews.requests.length > 1 ? builder : undefined}
-              busy={busy || offline} checking={checkingCopy === review.id}
+              paused={paused} busy={busy || offline} offline={offline} checking={checkingCopy === review.id}
               checkRef={checkingCopy === review.id ? trackCheckingButton : undefined} onCheck={() => {
                 removedFocusedCheck.current = undefined;
                 setCheckingCopy(review.id);
@@ -814,10 +816,10 @@ export function BuildView({
               onBrowse={onReviewFiles === undefined || !browseCopy ? undefined
                 : (opener) => onReviewFiles(serviceKey, undefined, opener)}
               actions={<>
-                {role === undefined || workerActions === undefined ? null : (
+                {paused || role === undefined || workerActions === undefined ? null : (
                   <Button variant="secondary" disabled={busy || offline} onClick={() => workerActions.message(role)}>Message Builder</Button>
                 )}
-                {role === undefined || !role.has_terminal || workerActions === undefined ? null : (
+                {role === undefined || !canOpenTerminal || workerActions === undefined ? null : (
                   <Button variant="secondary" disabled={busy || offline} onClick={(event) => workerActions.terminal(role, event.currentTarget)}>
                     {workerActions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal"}
                   </Button>

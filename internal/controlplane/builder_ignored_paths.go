@@ -56,8 +56,8 @@ func (c *ControlPlane) ListBuildIgnoredCollisionPaths(
 			if err != nil {
 				return err
 			}
-			if current.Paused || !current.targetSetupAcceptsWork() {
-				return genhighbay.MakeConflict(errors.New("Resume the build before opening the Builder's ignored paths."))
+			if !current.targetSetupAcceptsWork() {
+				return genhighbay.MakeConflict(errors.New("The build target is not ready. Reopen the working copy review when setup finishes."))
 			}
 			latest, ok := current.copyReviewByID(string(p.ReviewID))
 			if !ok || latest.Resumed || latest.Handle != review.Handle ||
