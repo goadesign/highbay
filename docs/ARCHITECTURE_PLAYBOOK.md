@@ -728,6 +728,13 @@ Agreement checks pass. The Skeptic's findings carry over
 to later revisions by their target key, and a finding whose target changed is
 marked stale.
 
+An agreement's revision ID includes the owner's finalized Story choices.
+The card store checks the saved choices against that ID each time it opens
+an agreement. After a Drop, an agreement can reuse the same design files.
+Agreeing to the same choices preserves the ID when the other agreement
+inputs match. A different choice produces its own ID, so earlier builds
+continue to open the choices they were built from.
+
 The Change Card gives each review a durable `review_id` when the proposal
 first owes it. The same ID identifies the Skeptic's assignment, inspection,
 submission, and the person's explicit waiver. The card retains that ID across

@@ -497,7 +497,7 @@ func baselineCommitMatchesDraft(commit string, draft *madeFromSnapshot) bool {
 
 // decodeRevision turns one saved revision into its Change Card and Stories,
 // checking its status and that it matches its own request_revision, which is
-// the digest of its content, owner, design commit, and any transitive DesignDeps.
+// the digest of its content, owner, design commit and saved agreement facts.
 func decodeRevision(
 	label, owner string,
 	saved *savedCard,
@@ -506,6 +506,7 @@ func decodeRevision(
 	savedStories []designeval.StorySummary,
 	skepticStatus string,
 	skepticFindings []*genhighbay.SkepticFinding,
+	decisionAnswers []*genhighbay.DecisionAnswerState,
 ) (*genhighbay.ChangeCard, []designeval.StorySummary, error) {
 	stories := cloneStorySummaries(savedStories)
 	card := &genhighbay.ChangeCard{
@@ -544,7 +545,9 @@ func decodeRevision(
 	if err := validateDesignPredecessors(saved.ChangeID, saved.BasedOn); err != nil {
 		return nil, nil, fmt.Errorf("change card %q has invalid earlier agreements: %w", label, err)
 	}
-	rev, err := computeCanonicalRevisionWithStories(card, owner, designCommit, designDeps, stories)
+	rev, err := computeCanonicalRevisionWithStories(
+		card, owner, designCommit, designDeps, stories, decisionAnswers,
+	)
 	if err != nil {
 		return nil, nil, err
 	}

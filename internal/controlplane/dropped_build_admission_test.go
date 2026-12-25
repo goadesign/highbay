@@ -28,6 +28,127 @@ func TestDroppedBuildSameRevisionRecovery(t *testing.T) {
 	})
 }
 
+// TestDroppedBuildRecoveryKeepsTheEarlierChoice agrees to a different
+// finalized option after Drop and reopens the original design and build.
+func TestDroppedBuildRecoveryKeepsTheEarlierChoice(t *testing.T) {
+	t.Parallel()
+	workspace, _, cp := newStudioBuildHarness(t)
+	guide := asCaller(studioOwner, CallerGuide)
+	user := asCaller(studioOwner, CallerUser)
+	skeptic := asCaller(studioOwner, CallerSkeptic)
+	const changeID, decision = "receipt-recovery", "receipt_route"
+	files := studioTwoServiceFiles()
+	const storyPath = "design/stories/flows.go"
+	const flow = "\tFlow(\"ping_flow\", \"Ping first service\", func() {"
+	require.Contains(t, files[storyPath], flow)
+	files[storyPath] = strings.Replace(files[storyPath], flow, flow+`
+		Decision("receipt_route", "Who should receive a receipt?", func() {
+			Option("Requester", func() {
+				NoStructuralChange()
+				Commitment("Send the receipt to the requester.")
+			})
+			Option("Both teams", func() {
+				NoStructuralChange()
+				Commitment("Send the receipt to the requester and the operating team.")
+			})
+		})`, 1)
+
+	// Evaluate the same authored sources on both sides of Drop.
+	writeDraft := func() {
+		t.Helper()
+		readDraftForTest(t, cp)
+		writeWorkspaceFiles(t, filepath.Join(workspace, draftFolderName), files)
+	}
+	choose := func(revision, label string) {
+		t.Helper()
+		result, err := cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
+			ChangeID: changeID, RequestRevision: revision,
+			Answers: []*genhighbay.DecisionSubmission{{
+				DecisionKey: decision,
+				Answer: genhighbay.NewDecisionChoiceSelectedOption(
+					genhighbay.DecisionChoiceBranchSelectedOption(label),
+				),
+			}},
+		})
+		require.NoError(t, err)
+		require.Len(t, result.Receipts, 1)
+		answer, ok := result.Receipts[0].Destination.AsRecorded()
+		require.True(t, ok)
+		require.Equal(t, label, answer.Answer)
+		require.Equal(t, decisionStatusConfirmed, answer.Status)
+	}
+	agree := func(revision string, examples []*genhighbay.AcceptanceExample) *genhighbay.ChangeCard {
+		t.Helper()
+		work, err := cp.GetSkepticAssignment(skeptic)
+		require.NoError(t, err)
+		review, ok := work.Work.AsReviewOwed()
+		require.True(t, ok)
+		require.Equal(t, revision, review.ReviewedRevision)
+		_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+			ChangeID: changeID, ReviewedRevision: revision, ReviewID: review.ReviewID,
+			Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+		})
+		require.NoError(t, err)
+		card, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+			ChangeID: changeID, RequestRevision: revision,
+			Answers: map[string]string{}, Examples: examples,
+		})
+		require.NoError(t, err)
+		return card
+	}
+
+	writeDraft()
+	initial := mustProposeFromRefresh(t, cp, guide, changeID,
+		"Record a receipt for each completed ping.", studioCP1Analysis())
+	choose(initial.RequestRevision, "Requester")
+	before := agree(initial.RequestRevision, initial.Examples)
+	started, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
+		ChangeID: changeID, RequestRevision: before.RequestRevision,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, started.Build)
+	_, err = cp.DropBuild(user, &genhighbay.DropBuildPayload{
+		ChangeID: changeID, StartedAt: started.Build.StartedAt,
+	})
+	require.NoError(t, err)
+
+	writeDraft()
+	fresh := mustRefreshStory(t, cp, guide)
+	revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		ChangeID: changeID, RequestRevision: before.RequestRevision,
+		Prompt: before.Prompt, RevisionNote: "Refresh after dropping the build.",
+		StoryRefreshOpID: fresh.OpID, Analysis: studioCP1RevisionAnalysis(before.Examples),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, revised.ProposedRevision)
+	choose(revised.ProposedRevision.RequestRevision, "Both teams")
+	after := agree(revised.ProposedRevision.RequestRevision, revised.ProposedRevision.Examples)
+	require.NotEqual(t, before.RequestRevision, after.RequestRevision)
+
+	// Link readers and old builds must continue to use the earlier choice.
+	oldBuild, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: changeID})
+	require.NoError(t, err)
+	dropped, ok := oldBuild.Build.AsStarted()
+	require.True(t, ok)
+	assert.Equal(t, started.Build.StartedAt, dropped.StartedAt)
+	assert.Equal(t, genhighbay.BuildDispositionKindDropped, dropped.Taking.Kind())
+	assert.Equal(t, before.RequestRevision, dropped.RequestRevision)
+	assert.False(t, dropped.InForce)
+
+	for _, version := range []struct{ revision, choice string }{
+		{dropped.RequestRevision, "Requester"},
+		{after.RequestRevision, "Both teams"},
+	} {
+		snapshot, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
+			ChangeID: new(changeID), RequestRevision: &version.revision,
+		})
+		require.NoError(t, err)
+		answer := findAnswerByKey(snapshot.DecisionAnswers, decision)
+		require.NotNil(t, answer)
+		assert.Equal(t, version.choice, answer.Answer)
+	}
+}
+
 // TestDroppedBuildRecoveryChecksTheNewBase confirms that reusing an
 // agreed design still needs a meaningful change against the new project commit.
 func TestDroppedBuildRecoveryChecksTheNewBase(t *testing.T) {
