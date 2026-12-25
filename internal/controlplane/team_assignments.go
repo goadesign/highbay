@@ -160,36 +160,40 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	var runs []verifyrun.Run
 	var damaged []verifyrun.DamagedRun
 	var landed bool
+	var landingErr error
 	if workerWork || reviewQueue.build != nil {
-		runs, damaged, err = c.buildRunsWithDamage(ctx, c.team.Owner, saved)
-		if err != nil {
-			return TeamAssignments{}, err
+		runs, damaged, landingErr = c.buildRunsWithDamage(ctx, c.team.Owner, saved)
+		if landingErr != nil && workerWork {
+			return TeamAssignments{}, landingErr
 		}
-		// A matching superseded waiver cannot be offered without knowing
-		// whether the build landed. Existing worker notices still use
-		// readable runs when the latest evidence is unknown.
-		if err := c.requireReadableBuildRuns(ctx, saved, runs, damaged); err != nil {
-			if reviewQueue.build != nil {
-				return TeamAssignments{}, err
+		if landingErr == nil {
+			landingErr = c.requireReadableBuildRuns(ctx, saved, runs, damaged)
+			if landingErr == nil {
+				taken, err := c.observedBuildLanding(ctx, saved, runs)
+				if err != nil && workerWork {
+					return TeamAssignments{}, err
+				}
+				landingErr = err
+				landed = taken != nil
 			}
-		} else {
-			taken, err := c.observedBuildLanding(ctx, saved, runs)
-			if err != nil {
-				return TeamAssignments{}, err
-			}
-			landed = taken != nil
 		}
 	}
-	if reviewQueue.build != nil {
+	if reviewQueue.build != nil && landingErr == nil {
 		c.mu.RLock()
 		current, err := c.loadSkepticOpenBuild()
 		c.mu.RUnlock()
-		if err != nil {
-			return TeamAssignments{}, err
+		landingErr = err
+		if landingErr == nil && (current == nil || !sameBuildLandingInputs(*reviewQueue.build, *current)) {
+			landingErr = errors.New("the build changed while reading the Skeptic assignment notices")
 		}
-		if current == nil || !sameBuildLandingInputs(*reviewQueue.build, *current) {
-			return TeamAssignments{}, errors.New("the build changed while reading the Skeptic assignment notices")
-		}
+	}
+	if reviewQueue.build != nil && landingErr != nil && !errors.Is(landingErr, errBuildRunsUnreadable) {
+		_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.read_skeptic_notices")
+		recordBuildError(span, landingErr, "read the build for Skeptic assignment notices")
+		span.End()
+	}
+	if err := ctx.Err(); err != nil {
+		return TeamAssignments{}, err
 	}
 	if workerWork {
 		build := *open
@@ -321,12 +325,21 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	if notice.Generation != "" && (!result.Merged || !notice.Owed()) {
 		result.addGeneration(notice)
 	}
-	for _, item := range reviewQueue.owedAfterLanding(landed) {
-		studioWork, err = appendSkepticAssignment(studioWork, item.changeID, item.reviewID)
+	for _, item := range reviewQueue.work {
+		switch item.eligibility(landed, landingErr) {
+		case skepticReviewEnded:
+			continue
+		case skepticReviewUnresolved:
+			result.UnresolvedSkeptic, err = appendSkepticAssignment(
+				result.UnresolvedSkeptic, item.changeID, item.reviewID,
+			)
+		case skepticReviewOwed:
+			studioWork, err = appendSkepticAssignment(studioWork, item.changeID, item.reviewID)
+			result.SkepticHasWork = true
+		}
 		if err != nil {
 			return TeamAssignments{}, err
 		}
-		result.SkepticHasWork = true
 	}
 	for _, generation := range studioWork {
 		result.addGeneration(generation)

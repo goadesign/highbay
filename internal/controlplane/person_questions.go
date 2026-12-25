@@ -164,15 +164,28 @@ func (c *ControlPlane) personQuestionSubject(
 // assignmentGenerations also use, which returns owed work oldest draft
 // first.
 func (c *ControlPlane) oldestOwedSkepticChange(ctx context.Context) (string, bool, error) {
-	queue, observed, err := c.readSkepticQueue(ctx, c.team.Owner, skepticBuildObservation{})
-	if err != nil {
+	c.mu.RLock()
+	queue, err := c.skepticQueueLocked(c.team.Owner)
+	c.mu.RUnlock()
+	if len(queue.work) == 0 {
 		return "", false, err
 	}
-	owed := queue.owedAfterLanding(observed.landed)
-	if len(owed) == 0 {
-		return "", false, nil
+	if !queue.work[0].requiresOpenBuild {
+		return queue.work[0].changeID, true, nil
 	}
-	return owed[0].changeID, true, nil
+	var observed skepticBuildObservation
+	if err == nil {
+		queue, observed, err = c.observeSkepticQueue(ctx, c.team.Owner, queue)
+	}
+	for _, item := range queue.work {
+		switch item.eligibility(observed.landed, err) {
+		case skepticReviewOwed:
+			return item.changeID, true, nil
+		case skepticReviewUnresolved:
+			return "", false, err
+		}
+	}
+	return "", false, err
 }
 
 // personQuestionChangeSubject builds the subject naming one saved change.

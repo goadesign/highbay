@@ -3470,7 +3470,10 @@ while that exact earlier Agreement belongs to the newest accepted target of
 the open build. A landing Highbay sees in Git ends that build's review work
 before the owner records the merge. A Skeptic who already took the review
 can still submit it by ID after it leaves the queue. If Highbay cannot read
-the current assignment, it returns `unavailable` (`503`).
+the current assignment, it returns `unavailable` (`503`). A saved review can
+still be waiting while an unreadable build result prevents Highbay from
+ordering the queue. Highbay wakes the Skeptic when it can read the queue
+again and a review is still owed.
 
 `submit_design_review` returns this same outcome envelope, derived from the
 saved state after the submission (or unchanged on an exact replay), so the

@@ -437,7 +437,7 @@ func TestReminderRechecksActivityAfterConnectingToChorus(t *testing.T) {
 		Role: worker.Role, Handle: worker.Handle, Generation: "slice",
 		Delivery: controlplane.AssignmentOpenedWork,
 	}
-	server.team.observed.assignmentPosted(work, false, server.now().Add(-chorusOnlineWindow), 1)
+	server.team.observed.assignmentPosted(work, initialAssignmentPost, server.now().Add(-chorusOnlineWindow), 1)
 	server.team.chorus.forget(fakes.chorus)
 	server.team.dependencies.ConnectChorus = func(ctx context.Context) (TeamChorus, error) {
 		server.team.observed.beginRoleRequest(worker, server.now())
@@ -445,13 +445,13 @@ func TestReminderRechecksActivityAfterConnectingToChorus(t *testing.T) {
 	}
 
 	assignments := controlplane.TeamAssignments{Opened: []controlplane.AssignmentGeneration{work}}
-	server.notifyAssignments(t.Context(), assignments)
+	server.notifyAssignments(t.Context(), assignments, 0)
 	assert.Empty(t, fakes.chorus.posted(), "the new request holds the reminder")
 
 	server.team.observed.finishRoleRequest(worker.Handle, server.now())
 	current := server.now()
 	server.now = func() time.Time { return current.Add(chorusOnlineWindow) }
-	server.notifyAssignments(t.Context(), assignments)
+	server.notifyAssignments(t.Context(), assignments, 0)
 	assert.Len(t, fakes.chorus.posted(), 1, "the next quiet period still earns one reminder")
 }
 
@@ -751,6 +751,96 @@ func TestSuperviseDeduplicatesOverlappingSkepticGenerations(t *testing.T) {
 		synctest.Wait()
 		assert.Len(t, fakes.chorus.posted(), 4, "re-entering gen-c after leaving Unread wakes Skeptic again")
 	})
+}
+
+// TestSkepticQueueRecoveryReawakensOnce proves recovery wakes a Skeptic
+// even after its reminder was sent. A served self-read retires the wake,
+// and a newer failure survives both an older read and an in-flight post.
+func TestSkepticQueueRecoveryReawakensOnce(t *testing.T) {
+	server, fakes := teamServer(t)
+	server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
+		return []InstalledAgent{{
+			Option: &genhighbay.InstalledAgentOption{
+				Client: "codex", Program: "/bin/codex", ModelSupported: true, LaunchOptionsStatus: "reported",
+			},
+		}}, nil
+	}
+	require.NoError(t, server.EnsureSkeptic(t.Context()))
+	record, _ := server.currentTeam()
+	handle, channel := teamName("skeptic", record.ID), "#"+record.Team
+	server.team.observed.chorusRead(&genchorus.SwarmView{
+		Agents: []*genchorus.Agent{{Handle: handle, Channels: []string{channel}}},
+	}, true)
+	archived := controlplane.AssignmentGeneration{
+		Role: "skeptic", Generation: "archived", Delivery: controlplane.AssignmentUnreadWork,
+	}
+	current := controlplane.AssignmentGeneration{
+		Role: "skeptic", Generation: "current", Delivery: controlplane.AssignmentUnreadWork,
+	}
+	newReview := controlplane.AssignmentGeneration{
+		Role: "skeptic", Generation: "new-review", Delivery: controlplane.AssignmentUnreadWork,
+	}
+	healthy := controlplane.TeamAssignments{
+		SkepticHasWork: true, Unread: []controlplane.AssignmentGeneration{archived, current},
+	}
+	read := func(assignments controlplane.TeamAssignments) {
+		t.Helper()
+		_, known := server.refreshAssignments(t.Context(), func(context.Context) (controlplane.TeamAssignments, error) {
+			return assignments, nil
+		})
+		require.True(t, known)
+	}
+	read(healthy)
+	require.Len(t, fakes.chorus.posted(), 1)
+	server.team.observed.assignmentPosted(current, reminderAssignmentPost, server.now(), 2)
+	read(controlplane.TeamAssignments{
+		SkepticHasWork: true, Unread: []controlplane.AssignmentGeneration{current, newReview},
+		UnresolvedSkeptic: []controlplane.AssignmentGeneration{archived},
+	})
+	posts := fakes.chorus.posted()
+	require.Len(t, posts, 2)
+	assert.Contains(t, posts[1].Text, "Highbay will notify you when it can read the assignment")
+	assert.True(t, server.team.observed.notifiedOf(archived), "unknown eligibility does not discard its delivery")
+
+	healthy.Unread = append(healthy.Unread, newReview)
+	_, known := server.refreshAssignments(t.Context(), func(context.Context) (controlplane.TeamAssignments, error) {
+		server.SkepticQueueReadBlocked()
+		return healthy, nil
+	})
+	assert.True(t, known)
+	assert.Len(t, fakes.chorus.posted(), 2, "a failure during the read requires fresh evidence")
+	read(healthy)
+	posts = fakes.chorus.posted()
+	require.Len(t, posts, 3, "recovery wakes all affected reviews in one post even after the reminder")
+	assert.Contains(t, posts[2].Text, "the design review queue is available again")
+	read(healthy)
+	assert.Len(t, fakes.chorus.posted(), 3, "the next read has no recovery notice to send")
+
+	server.SkepticQueueReadBlocked()
+	served := server.BeginSkepticQueueRead()
+	served()
+	read(healthy)
+	assert.Len(t, fakes.chorus.posted(), 3, "an exact agent read already delivered work")
+
+	server.SkepticQueueReadBlocked()
+	olderRead := server.BeginSkepticQueueRead()
+	server.SkepticQueueReadBlocked()
+	olderRead()
+	fakes.chorus.mu.Lock()
+	fakes.chorus.beforePost = func(context.Context, *genchorus.PostMessagePayload) error {
+		server.SkepticQueueReadBlocked()
+		return nil
+	}
+	fakes.chorus.mu.Unlock()
+	read(healthy)
+	require.Len(t, fakes.chorus.posted(), 4, "the older exact read did not cover the newer failure")
+	fakes.chorus.mu.Lock()
+	fakes.chorus.beforePost = nil
+	fakes.chorus.mu.Unlock()
+	read(healthy)
+	require.Len(t, fakes.chorus.posted(), 5, "the preceding post did not cover the failure it raced")
+	read(healthy)
+	assert.Len(t, fakes.chorus.posted(), 5, "the fresh accepted post covers that failure once")
 }
 
 // TestTesterNoticesReachAJoinedMember checks that a new verdict reaches the

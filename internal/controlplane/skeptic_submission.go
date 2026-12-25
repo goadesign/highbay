@@ -56,6 +56,7 @@ func (c *ControlPlane) SubmitDesignReview(
 	queue, err := c.skepticQueueAfterReportLocked(principal.ID, staged)
 	if err != nil {
 		c.mu.Unlock()
+		c.noteSkepticQueueFailure(ctx, queue)
 		return nil, staged.assignmentUnavailable(ctx, err)
 	}
 	if queue.build == nil {
@@ -80,14 +81,17 @@ func (c *ControlPlane) SubmitDesignReview(
 			return nil, err
 		}
 	}
-	if observeErr != nil {
-		return nil, staged.assignmentUnavailable(ctx, observeErr)
-	}
 	queue, err = c.skepticQueueAfterReportLocked(principal.ID, staged)
 	if err != nil {
+		c.noteSkepticQueueFailure(ctx, queue)
 		return nil, staged.assignmentUnavailable(ctx, err)
 	}
+	if queue.build != nil && observeErr != nil {
+		c.noteSkepticQueueFailure(ctx, queue)
+		return nil, staged.assignmentUnavailable(ctx, observeErr)
+	}
 	if !observed.covers(queue.build) {
+		c.noteSkepticQueueFailure(ctx, queue)
 		return nil, staged.assignmentUnavailable(ctx, errors.New("the build changed while reading the Skeptic assignment"))
 	}
 	return c.saveSkepticReportLocked(ctx, staged, queue.snapshot(observed))

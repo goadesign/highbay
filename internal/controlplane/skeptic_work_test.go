@@ -202,7 +202,10 @@ func TestDeriveSupersededSkepticWork(t *testing.T) {
 			})
 			if tc.loadErr != nil {
 				assert.ErrorIs(t, err, tc.loadErr)
-				assert.Empty(t, queue.work)
+				require.Len(t, queue.work, 2)
+				assert.Equal(t, skepticReviewUnresolved, queue.work[0].eligibility(false, err))
+				assert.Equal(t, nextID, queue.work[1].reviewID)
+				assert.Equal(t, skepticReviewOwed, queue.work[1].eligibility(false, err))
 				return
 			}
 			require.NoError(t, err)
@@ -216,9 +219,10 @@ func TestDeriveSupersededSkepticWork(t *testing.T) {
 				require.Len(t, owed, 2)
 				assert.Equal(t, genhighbay.SkepticWorkKindEarlyAgreementOwed, owed[0].kind)
 				assert.Equal(t, waivedID, owed[0].reviewID)
-				afterLanding := queue.owedAfterLanding(true)
-				require.Len(t, afterLanding, 1)
-				assert.Equal(t, nextID, afterLanding[0].reviewID)
+				afterLanding := queue.snapshot(skepticBuildObservation{landed: true})
+				require.NotNil(t, afterLanding.owed)
+				assert.Equal(t, nextID, afterLanding.owed.reviewID)
+				assert.Zero(t, afterLanding.remainingOwed)
 			} else {
 				require.Len(t, owed, 1)
 				assert.Equal(t, nextID, owed[0].reviewID)

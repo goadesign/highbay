@@ -121,6 +121,12 @@ type (
 		StartBuildWorkers(context.Context, genhighbay.BuildTargetID) error
 		// AssignmentNotified reports whether Chorus accepted a notice for this generation.
 		AssignmentNotified(AssignmentGeneration) bool
+		// SkepticQueueReadBlocked records a served failure on the historical
+		// queue so a later successful assignment observation can wake the agent.
+		SkepticQueueReadBlocked()
+		// BeginSkepticQueueRead returns an acknowledgment for the queue failure
+		// observed before this read. Call it only when the exact answer is served.
+		BeginSkepticQueueRead() func()
 		// EnsureSkeptic starts the project's read-only Skeptic role when missing
 		// so a pending 4-layer Studio revision can be reviewed independently.
 		EnsureSkeptic(context.Context) error
@@ -239,8 +245,11 @@ type (
 		// that could not produce a report. LatestRunPassed is false for that failure.
 		LatestCompletedRunID string
 		LatestRunPassed      bool
-		// SkepticHasWork reports whether the read-only Skeptic currently owes a Studio design review.
+		// SkepticHasWork reports whether at least one design review is known to be owed.
 		SkepticHasWork bool
+		// UnresolvedSkeptic contains exact reviews that still need build evidence.
+		// Keep any existing delivery history for them without posting a notice.
+		UnresolvedSkeptic []AssignmentGeneration
 		// BuilderHasWork reports whether at least one builder currently has work on the open build.
 		BuilderHasWork bool
 		// TestWriterHasWork reports whether the test writer currently has work on the open build.
