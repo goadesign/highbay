@@ -1682,7 +1682,7 @@ paths:
             tags:
                 - highbay
             summary: list_build_ignored_collision_paths highbay
-            description: List the ignored files that currently block a Builder's switch for an open working copy review. Only the project owner can read their path labels. The read changes neither the saved review nor the Builder's assignment.
+            description: List the ignored files that currently block a Builder's switch for an open working copy review, even while the build is paused. Only the project owner can read their path labels. The read changes neither the saved review nor the Builder's assignment.
             operationId: highbay#list_build_ignored_collision_paths
             parameters:
                 - name: cursor
@@ -1739,7 +1739,7 @@ paths:
                     description: |-
                         target_changed: The build target changed before Highbay could list the paths.
 
-                        conflict: The copy is busy, the build is paused, or the listing changed. The owner can reopen the list.
+                        conflict: The copy is busy, build setup is unfinished, or the listing changed. The owner can reopen the list.
                     schema:
                         $ref: '#/definitions/BuildTargetChanged'
                         required:
@@ -15156,7 +15156,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/BuildWorkerBlocker'
-                description: Assigned workers observed unable to continue after setup.
+                description: Assigned workers observed unable to continue after setup. An open working copy review remains visible when the build is paused.
                 example:
                     - blocker:
                         kind: ended_managed

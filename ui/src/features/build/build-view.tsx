@@ -61,6 +61,9 @@ interface BuildRecovery {
 interface BuildRunControls {
   pause?: () => void;
   resume?: () => void;
+  // pending is true while this build's Pause or Resume request is outstanding:
+  // the one control keeps focus as it turns into the other, and ignores presses.
+  pending: boolean;
 }
 
 // PausableBuild ties the confirmation to the build named in the workspace bar.
@@ -371,24 +374,15 @@ export function BuildView({
   testFeedback, notice, checkNotice, testerRecovery, onRetryRead, recovery, controls, busy,
 }: BuildViewProps) {
   const [checkingCopy, setCheckingCopy] = useState<WorkingCopyReview["id"]>();
-  const removedFocusedCheck = useRef<{ visible: boolean }>(undefined);
-  // React detaches the ref before removing the button. Only a check the
-  // person still focused can return focus to the service heading.
-  const trackCheckingButton = useCallback((button: HTMLButtonElement | null) => {
-    if (button === null) return;
-    return () => {
-      if (document.activeElement !== button) return;
-      const bounds = button.getBoundingClientRect();
-      removedFocusedCheck.current = {
-        visible: button.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)),
-      };
-    };
-  }, []);
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
   // manualSelection is the row the person chose; focusPinned is the row
   // whose detail they moved focus into.
   const [manualSelection, setManualSelection] = useState<string>();
   const [focusPinned, setFocusPinned] = useState<string>();
+  // shownRow is the row on screen at the last render and the target it
+  // belongs to. Pausing keeps that row, even when the paused result no longer
+  // reports its worker's blocker; a fresh mount has none to keep.
+  const shownRow = useRef<{ targetID?: string; key?: string }>({});
   const detailRef = useRef<HTMLElement | null>(null);
   const detailRequested = useRef(false);
   const focusedDestination = useRef<BuildAddress["focus"]>(undefined);
@@ -507,9 +501,14 @@ export function BuildView({
   const recoveryKey = recoveryService !== undefined ? `service:${recoveryService.id}`
     : activityFocusHandle !== undefined && testerActivity?.handle === activityFocusHandle ? "tests" : undefined;
   const pinnedKey = recoveryKey ?? manualSelection ?? focusPinned ?? (testerRecovery === undefined ? undefined : "tests");
-  const activeKey = rows.some((row) => row.key === pinnedKey)
-    ? pinnedKey : defaultSelectedBuildRow(rows, phase);
+  const heldKey = paused && shownRow.current.targetID === targetID ? shownRow.current.key : undefined;
+  const activeKey = [pinnedKey, heldKey].find((key) => rows.some((row) => row.key === key)) ??
+    defaultSelectedBuildRow(rows, phase, paused);
   const selectedRow = rows.find((row) => row.key === activeKey);
+
+  useLayoutEffect(() => {
+    shownRow.current = { targetID, key: activeKey };
+  });
 
   useLayoutEffect(() => {
     const focus = buildFocus?.focus;
@@ -547,15 +546,7 @@ export function BuildView({
 
   useLayoutEffect(() => {
     const detail = detailRef.current;
-    if (!busy && checkingCopy !== undefined) {
-      const removed = removedFocusedCheck.current;
-      if (removed !== undefined && focusLeftPage()) {
-        const destination = detail?.querySelector<HTMLElement>("h2");
-        if (removed.visible) destination?.scrollIntoView?.({ block: "nearest" });
-        destination?.focus({ preventScroll: true });
-      }
-      setCheckingCopy(undefined);
-    }
+    if (!busy && checkingCopy !== undefined) setCheckingCopy(undefined);
     if (requestedReview !== undefined && loadingSlices) return;
     if (requestedReview === undefined && recoveryKey === undefined && !detailRequested.current) return;
     const action = requestedReview !== undefined
@@ -602,11 +593,13 @@ export function BuildView({
             </WorkspaceLink>
           ) : null}
           {controls?.resume !== undefined ? (
-            <Button variant={recovery === undefined ? "primary" : "secondary"} disabled={busy} onClick={controls.resume}>
+            <Button variant={recovery === undefined ? "primary" : "secondary"} disabled={busy && !controls.pending}
+              busy={controls.pending} onClick={controls.resume}>
               Resume build
             </Button>
           ) : controls?.pause === undefined ? null : (
-            <Button variant="secondary" aria-label="Pause build" disabled={busy} onClick={controls.pause}>
+            <Button variant="secondary" aria-label="Pause build" disabled={busy && !controls.pending}
+              busy={controls.pending} onClick={controls.pause}>
               <Icon name="pause" /> Pause
             </Button>
           )}
@@ -800,12 +793,13 @@ export function BuildView({
             const hasMoreOrdinaryPaths = review.path_count > review.paths.length;
             const browseCopy = !selectedService && source !== undefined && (hasMoreOrdinaryPaths ||
               (review.ignored_path_count === undefined && (!canOpenPath || review.paths.length === 0)));
+            const canOpenTerminal = role?.has_terminal === true &&
+              (!paused || (role.availability === "connected" && !role.terminal_managed));
             return <BuilderCopyReview key={review.id} review={review} targetID={copyReviews.targetID} request={copyReviews.request}
               builder={selectedService ? undefined : builder}
               checkFor={copyReviews.requests.length > 1 ? builder : undefined}
-              busy={busy || offline} checking={checkingCopy === review.id}
-              checkRef={checkingCopy === review.id ? trackCheckingButton : undefined} onCheck={() => {
-                removedFocusedCheck.current = undefined;
+              paused={paused} busy={busy || offline} offline={offline} checking={checkingCopy === review.id}
+              onCheck={() => {
                 setCheckingCopy(review.id);
                 copyReviews.recheck(review.id);
               }}
@@ -813,16 +807,11 @@ export function BuildView({
                 : (path, opener) => onReviewFiles(serviceKey, path, opener)}
               onBrowse={onReviewFiles === undefined || !browseCopy ? undefined
                 : (opener) => onReviewFiles(serviceKey, undefined, opener)}
-              actions={<>
-                {role === undefined || workerActions === undefined ? null : (
-                  <Button variant="secondary" disabled={busy || offline} onClick={() => workerActions.message(role)}>Message Builder</Button>
-                )}
-                {role === undefined || !role.has_terminal || workerActions === undefined ? null : (
-                  <Button variant="secondary" disabled={busy || offline} onClick={(event) => workerActions.terminal(role, event.currentTarget)}>
-                    {workerActions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal"}
-                  </Button>
-                )}
-              </>} />;
+              onMessage={paused || role === undefined || workerActions === undefined ? undefined : () => workerActions.message(role)}
+              terminal={role === undefined || !canOpenTerminal || workerActions === undefined ? undefined : {
+                open: workerActions.visibleTerminal === role.handle,
+                toggle: (opener) => workerActions.terminal(role, opener),
+              }} />;
           })}
           {recovery === undefined ? null : (
             <Alert variant="warning" role="alert">

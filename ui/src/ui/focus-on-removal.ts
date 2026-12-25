@@ -23,6 +23,7 @@ function fallbackTarget(stage: HTMLElement | null, selector: string | undefined)
 // navigation can place focus during the commit before the heading recovers it.
 // Callers whose card can remount or leave the page pass fallbackSelector to
 // name the surviving page's marked recovery destination inside main.
+// A visible control that leaves its card can bring the fallback into view.
 export function useFocusOnRemoval(heading: RefObject<HTMLElement | null>, fallbackSelector?: string) {
   return useCallback((node: HTMLElement | null) => {
     if (node === null) return;
@@ -31,11 +32,16 @@ export function useFocusOnRemoval(heading: RefObject<HTMLElement | null>, fallba
       const active = doc.activeElement;
       if (active === null || !node.contains(active)) return;
       const stage = fallbackSelector === undefined ? null : node.closest<HTMLElement>("main");
+      const bounds = stage === null ? undefined : active.getBoundingClientRect();
+      const wasInView = bounds !== undefined &&
+        active.contains(doc.elementFromPoint?.(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2) ?? null);
 
       queueMicrotask(() => {
         const current = doc.activeElement;
         if (active.isConnected || (current !== doc.body && current !== doc.documentElement)) return;
-        const target = isVisibleTarget(heading.current) ? heading.current : fallbackTarget(stage, fallbackSelector);
+        const local = isVisibleTarget(heading.current) ? heading.current : null;
+        const target = local ?? fallbackTarget(stage, fallbackSelector);
+        if (local === null && wasInView) target?.scrollIntoView?.({ block: "nearest" });
         target?.focus({ preventScroll: true });
       });
     };

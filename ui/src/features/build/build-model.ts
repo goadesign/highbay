@@ -615,9 +615,13 @@ export function buildVerifySummary(
 
 // defaultSelectedBuildRow chooses the highest-signal stage row to auto-follow
 // in the List-Detail Build view until the user manually clicks another row.
+// A paused build has no running worker to follow, so it opens on the first
+// unfinished worker, where the work resumes, and on Verify once every worker
+// is done.
 export function defaultSelectedBuildRow(
   rows: readonly BuildStageListItem[],
   phase: BuildTargetProgress["phase"],
+  paused: boolean,
 ): string | undefined {
   if (rows.length === 0) return undefined;
   const findKind = (kind: BuildStageListItem["kind"]) => rows.find((row) => row.kind === kind)?.key;
@@ -633,6 +637,9 @@ export function defaultSelectedBuildRow(
   if (blockedWorker !== undefined) return blockedWorker.key;
   const activeWorker = rows.find((row) => (row.kind === "service" || row.kind === "tests") && row.status === "active");
   if (activeWorker !== undefined) return activeWorker.key;
+  const unfinishedWorker = paused
+    ? rows.find((row) => (row.kind === "service" || row.kind === "tests") && row.status !== "done") : undefined;
+  if (unfinishedWorker !== undefined) return unfinishedWorker.key;
   return findKind("verify") ?? rows[0].key;
 }
 

@@ -10179,6 +10179,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin: 0;
     font-size: 1rem;
   }
+  .build-copy-review-lead .ui-button[data-copy-review-check][aria-disabled=true]:not([aria-busy=true]) {
+    color: var(--muted);
+    cursor: not-allowed;
+    box-shadow: none;
+  }
   .build-copy-evidence {
     margin-block-start: var(--s3);
   }
@@ -10192,6 +10197,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: grid;
     gap: var(--s2);
     min-inline-size: 0;
+  }
+  body:has([data-copy-review-disclosure]:focus-within),
+  main:has([data-copy-review-disclosure]:focus-within) {
+    overflow-anchor: none;
   }
   .build-copy-evidence h4 {
     margin: 0;
@@ -39519,7 +39528,7 @@ return { status: "failed", summary: "Run #".concat(cause.number, " failed"), pul
 }
 return allReady && !paused ? { status: "active", summary: "Starting\u2026", pulse: !1, settled: !1 } : { status: "pending", summary: "Waiting", pulse: !1, settled: !1 };
 }
-function defaultSelectedBuildRow(rows, phase) {
+function defaultSelectedBuildRow(rows, phase, paused) {
 if (rows.length === 0) return;
 let findKind = (kind) => rows.find((row) => row.kind === kind)?.key;
 if (phase === "preparing" || phase === "setup_blocked")
@@ -39530,7 +39539,9 @@ if (rows.some((row) => row.kind === "verify" && row.status === "attention")) ret
 let blockedWorker = rows.find((row) => (row.kind === "service" || row.kind === "tests") && (row.status === "attention" || row.status === "failed"));
 if (blockedWorker !== void 0) return blockedWorker.key;
 let activeWorker = rows.find((row) => (row.kind === "service" || row.kind === "tests") && row.status === "active");
-return activeWorker !== void 0 ? activeWorker.key : findKind("verify") ?? rows[0].key;
+if (activeWorker !== void 0) return activeWorker.key;
+let unfinishedWorker = paused ? rows.find((row) => (row.kind === "service" || row.kind === "tests") && row.status !== "done") : void 0;
+return unfinishedWorker !== void 0 ? unfinishedWorker.key : findKind("verify") ?? rows[0].key;
 }
 function buildPreparationSteps(target) {
 if (target.setup.progress.state !== "preparing") return [];
@@ -47076,11 +47087,12 @@ if (node2 !== null)
 return () => {
 let doc = node2.ownerDocument, active = doc.activeElement;
 if (active === null || !node2.contains(active)) return;
-let stage = fallbackSelector === void 0 ? null : node2.closest("main");
+let stage = fallbackSelector === void 0 ? null : node2.closest("main"), bounds = stage === null ? void 0 : active.getBoundingClientRect(), wasInView = bounds !== void 0 && active.contains(doc.elementFromPoint?.(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2) ?? null);
 queueMicrotask(() => {
 let current = doc.activeElement;
 if (active.isConnected || current !== doc.body && current !== doc.documentElement) return;
-(isVisibleTarget(heading.current) ? heading.current : fallbackTarget(stage, fallbackSelector))?.focus({ preventScroll: !0 });
+let local = isVisibleTarget(heading.current) ? heading.current : null, target = local ?? fallbackTarget(stage, fallbackSelector);
+local === null && wasInView && target?.scrollIntoView?.({ block: "nearest" }), target?.focus({ preventScroll: !0 });
 });
 };
 }, [heading, fallbackSelector]);
@@ -128272,15 +128284,16 @@ var import_react47 = __toESM(require_react());
 var import_react44 = __toESM(require_react());
 var import_jsx_runtime67 = __toESM(require_jsx_runtime()), firstPathPage = { offset: 0 };
 function IgnoredCollisionPaths(props) {
-let { returnFocusTo } = props, previousDisclosure = (0, import_react44.useRef)(null), trackDisclosure = (0, import_react44.useCallback)((node2) => {
-let previous = previousDisclosure.current;
-if (previousDisclosure.current = node2, node2 !== null || previous === null) return;
-let owner = previous.ownerDocument;
-previous.contains(owner.activeElement) && queueMicrotask(() => {
-owner.activeElement === owner.body && returnFocusTo.current?.focus({ preventScroll: !0 });
-});
-}, [returnFocusTo]);
-return /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("div", { className: "build-copy-evidence-group", ref: trackDisclosure, children: /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(IgnoredPathDisclosure, { ...props }) });
+let recoverFocus = useFocusOnRemoval(props.returnFocusTo);
+return /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(
+"div",
+{
+className: "build-copy-evidence-group",
+"data-copy-review-disclosure": "",
+ref: recoverFocus,
+children: /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(IgnoredPathDisclosure, { ...props })
+}
+);
 }
 function IgnoredPathDisclosure({
 targetID,
@@ -128288,6 +128301,7 @@ reviewID,
 observation,
 request,
 busy,
+paused,
 checking
 }) {
 let disclosureID = (0, import_react44.useId)(), [expanded, setExpanded] = (0, import_react44.useState)(!1), [selection, select] = (0, import_react44.useState)({ observation, position: firstPathPage }), [read, setRead] = (0, import_react44.useState)(), content = (0, import_react44.useRef)(null), retry = (0, import_react44.useRef)(null), status = (0, import_react44.useRef)(null), focusInList = (0, import_react44.useRef)(!1), restoreReadFocus = (0, import_react44.useRef)(!1), position = selection.observation === observation ? selection.position : firstPathPage, loaded = read?.position === position && read.observation === observation, current = read?.observation === observation ? read.outcome : void 0, previous = read?.position.previous, fetching = expanded && !loaded;
@@ -128337,7 +128351,7 @@ focusInList.current = event.currentTarget.contains(event.relatedTarget);
 children: current === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("p", { ref: status, role: "status", tabIndex: -1, children: "Loading current ignored paths\u2026" }) : current.ok ? /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)(import_jsx_runtime67.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)("p", { ref: status, role: "status", tabIndex: -1, children: [
 blockingPaths(current.result.total),
-" Check again to update the saved review."
+paused ? "" : " Check again to update the saved review."
 ] }),
 current.result.paths.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(IgnoredPathRows, { paths: current.result.paths }),
 current.result.total > 0 ? /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(
@@ -128939,15 +128953,17 @@ targetID,
 request,
 builder,
 checkFor,
+paused,
 busy,
+offline,
 checking,
-checkRef,
 onCheck,
 onOpenPath,
 onBrowse,
-actions
+onMessage,
+terminal
 }) {
-let disclosureID = (0, import_react47.useId)(), [expanded, setExpanded] = (0, import_react47.useState)(!1), [copy, setCopy] = (0, import_react47.useState)(), [checkAttempt, setCheckAttempt] = (0, import_react47.useState)(0), reviewHeading = (0, import_react47.useRef)(null), copyAttempt = (0, import_react47.useRef)(0), { checkout, expected_branch: expectedBranch, commit, paths: paths2, path_count: pathCount, ignored_path_count: ignoredCount } = review, detached = checkout.kind === "detached", checkedOutBranch = detached || checkout.name === unshownBranch ? void 0 : checkout.name, ordinaryBlocked = pathCount > 0 && (detached || checkout.name !== expectedBranch), incomplete = review.recovery === "incomplete_checkout", staged = review.recovery === "staged_versions", ordinaryInstruction = detached ? "Create a branch and commit, or stash the changes, including new files." : "Commit or stash the changes, including new files.", heading = staged ? "Staged versions block the branch switch" : incomplete ? "The working copy needs recovery" : ignoredCount === void 0 ? ordinaryBlocked ? "Uncommitted changes block the branch switch" : "Review the working copy" : ordinaryBlocked ? "Uncommitted and ignored files block the branch switch" : "Ignored files block the branch switch", folder = displayFilePath(review.folder), details2 = [
+let disclosureID = (0, import_react47.useId)(), [expanded, setExpanded] = (0, import_react47.useState)(!1), [copy, setCopy] = (0, import_react47.useState)(), [checkAttempt, setCheckAttempt] = (0, import_react47.useState)(0), reviewHeading = (0, import_react47.useRef)(null), recoverReviewFocus = useFocusOnRemoval(reviewHeading, "#build-stage-detail h2"), recoverActionFocus = useFocusOnRemoval(reviewHeading), copyAttempt = (0, import_react47.useRef)(0), { checkout, expected_branch: expectedBranch, commit, paths: paths2, path_count: pathCount, ignored_path_count: ignoredCount } = review, detached = checkout.kind === "detached", checkedOutBranch = detached || checkout.name === unshownBranch ? void 0 : checkout.name, ordinaryBlocked = pathCount > 0 && (detached || checkout.name !== expectedBranch), incomplete = review.recovery === "incomplete_checkout", staged = review.recovery === "staged_versions", instructions = [staged ? "Save the listed staged versions, then reconcile the index with the working files." : incomplete ? "Save the listed working files and any staged versions in a local backup or stash. Once your work is safe, return the copy to a clean checkout without forcing a switch." : ordinaryBlocked ? detached ? "Create a branch and commit, or stash the changes, including new files." : "Commit or stash the changes, including new files." : void 0, ignoredCount === void 0 ? void 0 : "Move the ignored files that block the switch out of the working copy."].filter(Boolean).join(" "), resumeHintID = "".concat(disclosureID, "-resume"), heading = staged ? "Staged versions block the branch switch" : incomplete ? "The working copy needs recovery" : ignoredCount === void 0 ? ordinaryBlocked ? "Uncommitted changes block the branch switch" : "Review the working copy" : ordinaryBlocked ? "Uncommitted and ignored files block the branch switch" : "Ignored files block the branch switch", folder = displayFilePath(review.folder), details2 = [
 ...ignoredCount === void 0 ? [{ label: "Working copy folder", value: review.folder, shown: folder, action: "Copy folder" }] : [],
 checkedOutBranch === void 0 ? { label: "Checked-out commit", value: commit, shown: commit, action: "Copy commit" } : { label: "Checked-out branch", value: checkedOutBranch, shown: displayFilePath(checkedOutBranch), action: "Copy checked-out branch" },
 { label: "Build branch", value: expectedBranch, shown: displayFilePath(expectedBranch), action: "Copy Build branch" }
@@ -128958,32 +128974,30 @@ setCopy(void 0);
 let copied = await writeClipboardText(value);
 attempt !== copyAttempt.current || !opener.isConnected || (copied ? setCopy({ kind: "copied", label }) : canFocusCopyRecovery(opener, previousFocus) ? setCopy({ kind: "manual", label, value, opener }) : setCopy({ kind: "failed", label }));
 }
-return /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(Alert, { variant: "warning", "data-copy-review": review.id, children: [
+return /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(Alert, { ref: recoverReviewFocus, variant: "warning", "data-copy-review": review.id, children: [
 /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("div", { className: "build-copy-review-lead", children: [
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("h3", { ref: reviewHeading, className: "build-copy-review-title", "data-copy-review-heading": "", tabIndex: -1, children: heading }),
 builder === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("p", { children: [
 builder,
 "\u2019s copy"
 ] }),
-staged || incomplete ? /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("p", { children: [
-staged ? "Save the listed staged versions, then reconcile the index with the working files before checking again." : "Save the listed working files and any staged versions in a local backup or stash. Once your work is safe, return the copy to a clean checkout without forcing a switch. Then check again to resume.",
-ignoredCount === void 0 ? "" : " Move the ignored files that block the switch out of the working copy."
-] }) : ignoredCount === void 0 ? ordinaryBlocked ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { children: detached ? "Create a branch and commit, or stash the changes, including new files. Then check again to resume." : "Commit or stash the changes, including new files, then check again to resume." }) : null : /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("p", { children: [
-ordinaryBlocked ? ordinaryInstruction + " " : "",
-"Move the ignored files that block the switch out of the working copy. Then check again to resume."
+instructions === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("p", { children: [
+instructions,
+paused ? "" : " Then check again to resume."
 ] }),
+paused ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { id: resumeHintID, children: "Resume the build before checking again." }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
 Button,
 {
-ref: checkRef,
-variant: "primary",
-disabled: busy && !checking,
-"aria-disabled": checking || void 0,
+variant: paused ? "secondary" : "primary",
+disabled: busy && !paused && !checking,
+"aria-disabled": paused || checking || void 0,
 "aria-busy": checking || void 0,
+"aria-describedby": paused ? resumeHintID : void 0,
 "aria-label": checkLabel,
 "data-copy-review-check": "",
-onClick: busy || checking ? void 0 : () => {
+onClick: paused || busy || checking ? void 0 : () => {
 setCheckAttempt((attempt) => attempt + 1), onCheck();
 },
 children: checking ? "Checking\u2026" : "Check again"
@@ -128993,12 +129007,31 @@ onBrowse === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
 Button,
 {
 variant: "secondary",
-disabled: busy,
+disabled: offline,
 onClick: (event) => onBrowse(event.currentTarget),
 children: pathCount > paths2.length ? "Browse changed files" : "Browse current files"
 }
 ),
-actions
+onMessage === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
+Button,
+{
+ref: recoverActionFocus,
+variant: "secondary",
+disabled: busy,
+onClick: onMessage,
+children: "Message Builder"
+}
+),
+terminal === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
+Button,
+{
+ref: recoverActionFocus,
+variant: "secondary",
+disabled: busy,
+onClick: (event) => terminal.toggle(event.currentTarget),
+children: terminal.open ? "Close terminal" : "Open terminal"
+}
+)
 ] })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("div", { className: "build-copy-evidence", children: [
@@ -129009,7 +129042,7 @@ FileReviewRows,
 {
 label: "Files from the last check",
 files: paths2.map((path, index2) => ({ key: String(index2), name: displayFilePath(path) })),
-disabled: busy,
+disabled: offline,
 onOpen: onOpenPath === void 0 ? void 0 : (key, opener) => onOpenPath(paths2[Number(key)], opener)
 }
 ),
@@ -129036,7 +129069,8 @@ targetID,
 reviewID: review.id,
 observation: review.observed_at + "/" + checkAttempt,
 request,
-busy,
+busy: offline || checking,
+paused,
 checking,
 returnFocusTo: reviewHeading
 },
@@ -129044,7 +129078,7 @@ review.id
 ),
 copy?.label === "Working copy folder" && copy.kind !== "manual" ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { role: "status", children: copy.kind === "copied" ? "Copied working copy folder." : "Couldn't copy working copy folder. Try again." }) : null
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime70.jsx)(LinkButton, { variant: "text", "aria-controls": disclosureID, "aria-expanded": expanded, onClick: () => {
+/* @__PURE__ */ (0, import_jsx_runtime70.jsx)(LinkButton, { variant: "text", "data-copy-review-disclosure": "", "aria-controls": disclosureID, "aria-expanded": expanded, onClick: () => {
 ignoredCount === void 0 && (copyAttempt.current++, setCopy(void 0)), setExpanded(!expanded);
 }, children: ignoredCount === void 0 ? "Folder and branches" : detached ? "Commit and branch" : "Branches" }),
 /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("div", { id: disclosureID, hidden: !expanded, children: [
@@ -129387,7 +129421,11 @@ autoVerifyFailure.reason
 ] }),
 onVerifyNow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(Button, { variant: "primary", disabled: busy, onClick: onVerifyNow, children: "Run verification now" })
 ] }) : null,
-!paused && startupReview === void 0 && startup?.state !== "preparing" && phase !== "review_ready" && phase !== "verification_unreadable" && latest === void 0 && repair === void 0 && autoVerifyFailure === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "build-detail-note", children: allReady ? testerStatus === void 0 ? "All services are checked. Verification is starting automatically." : "All services are checked and acceptance tests are accepted. Verification is starting automatically." : testerStatus === void 0 ? "Verification runs automatically once every service is checked." : "Verification runs automatically once every service is checked and acceptance tests are accepted." }) : null
+startupReview === void 0 && startup?.state !== "preparing" && phase !== "review_ready" && phase !== "verification_unreadable" && latest === void 0 && repair === void 0 && autoVerifyFailure === void 0 ? (
+// An otherwise empty Verify says when verification runs; a paused build
+// starts nothing until the person resumes it.
+/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "build-detail-note", children: allReady ? "".concat(testerStatus === void 0 ? "All services are checked." : "All services are checked and acceptance tests are accepted.", " ").concat(paused ? "Verification runs automatically after you resume." : "Verification is starting automatically.") : "".concat(paused ? "After you resume, verification" : "Verification", " runs automatically once every service is checked").concat(testerStatus === void 0 ? "" : " and acceptance tests are accepted", ".") })
+) : null
 ] });
 }
 function StartupRecovery({ failure: failure2, approved, serviceTitles, disabled, retry, messageTester }) {
@@ -129791,16 +129829,7 @@ recovery,
 controls,
 busy
 }) {
-let [checkingCopy, setCheckingCopy] = (0, import_react49.useState)(), removedFocusedCheck = (0, import_react49.useRef)(void 0), trackCheckingButton = (0, import_react49.useCallback)((button) => {
-if (button !== null)
-return () => {
-if (document.activeElement !== button) return;
-let bounds = button.getBoundingClientRect();
-removedFocusedCheck.current = {
-visible: button.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2))
-};
-};
-}, []), [changeToSetAside, setChangeToSetAside] = (0, import_react49.useState)(), [manualSelection, setManualSelection] = (0, import_react49.useState)(), [focusPinned, setFocusPinned] = (0, import_react49.useState)(), detailRef = (0, import_react49.useRef)(null), detailRequested = (0, import_react49.useRef)(!1), focusedDestination = (0, import_react49.useRef)(void 0), focusedWaitingGroup = (0, import_react49.useRef)(void 0), buildHeading2 = (0, import_react49.useRef)(null), waitingHeading = (0, import_react49.useRef)(null), addWaitingButton = (0, import_react49.useRef)(null), railRef = (0, import_react49.useRef)(null), railLayout = (0, import_react49.useRef)(void 0);
+let [checkingCopy, setCheckingCopy] = (0, import_react49.useState)(), [changeToSetAside, setChangeToSetAside] = (0, import_react49.useState)(), [manualSelection, setManualSelection] = (0, import_react49.useState)(), [focusPinned, setFocusPinned] = (0, import_react49.useState)(), shownRow = (0, import_react49.useRef)({}), detailRef = (0, import_react49.useRef)(null), detailRequested = (0, import_react49.useRef)(!1), focusedDestination = (0, import_react49.useRef)(void 0), focusedWaitingGroup = (0, import_react49.useRef)(void 0), buildHeading2 = (0, import_react49.useRef)(null), waitingHeading = (0, import_react49.useRef)(null), addWaitingButton = (0, import_react49.useRef)(null), railRef = (0, import_react49.useRef)(null), railLayout = (0, import_react49.useRef)(void 0);
 (0, import_react49.useLayoutEffect)(() => {
 let rail = railRef.current;
 if (rail === null) return;
@@ -129873,8 +129902,10 @@ pulse: verifyMeta.pulse && !offline && !paused,
 settled: verifyMeta.settled
 });
 }
-let requestedReview = copyReviews?.requests.find(({ handle }) => handle === activityFocusHandle), recoveryService = activityFocusHandle === void 0 ? void 0 : services.find((service) => service.activity?.handle === activityFocusHandle || service.id === requestedReview?.serviceKey), recoveryKey = recoveryService !== void 0 ? "service:".concat(recoveryService.id) : activityFocusHandle !== void 0 && testerActivity?.handle === activityFocusHandle ? "tests" : void 0, pinnedKey = recoveryKey ?? manualSelection ?? focusPinned ?? (testerRecovery === void 0 ? void 0 : "tests"), activeKey = rows.some((row) => row.key === pinnedKey) ? pinnedKey : defaultSelectedBuildRow(rows, phase), selectedRow = rows.find((row) => row.key === activeKey);
+let requestedReview = copyReviews?.requests.find(({ handle }) => handle === activityFocusHandle), recoveryService = activityFocusHandle === void 0 ? void 0 : services.find((service) => service.activity?.handle === activityFocusHandle || service.id === requestedReview?.serviceKey), recoveryKey = recoveryService !== void 0 ? "service:".concat(recoveryService.id) : activityFocusHandle !== void 0 && testerActivity?.handle === activityFocusHandle ? "tests" : void 0, pinnedKey = recoveryKey ?? manualSelection ?? focusPinned ?? (testerRecovery === void 0 ? void 0 : "tests"), heldKey = paused && shownRow.current.targetID === targetID ? shownRow.current.key : void 0, activeKey = [pinnedKey, heldKey].find((key) => rows.some((row) => row.key === key)) ?? defaultSelectedBuildRow(rows, phase, paused), selectedRow = rows.find((row) => row.key === activeKey);
 (0, import_react49.useLayoutEffect)(() => {
+shownRow.current = { targetID, key: activeKey };
+}), (0, import_react49.useLayoutEffect)(() => {
 let focus2 = buildFocus?.focus;
 if (focus2 === void 0) {
 focusedDestination.current = void 0;
@@ -129897,15 +129928,7 @@ let heading2 = detailRef.current?.querySelector("[data-service-startup-review]")
 heading2 != null && (focusedDestination.current = focus2, heading2.scrollIntoView({ block: "start" }), heading2.focus({ preventScroll: !0 }));
 }), (0, import_react49.useLayoutEffect)(() => {
 let detail = detailRef.current;
-if (!busy && checkingCopy !== void 0) {
-let removed = removedFocusedCheck.current;
-if (removed !== void 0 && focusLeftPage()) {
-let destination2 = detail?.querySelector("h2");
-removed.visible && destination2?.scrollIntoView?.({ block: "nearest" }), destination2?.focus({ preventScroll: !0 });
-}
-setCheckingCopy(void 0);
-}
-if (requestedReview !== void 0 && loadingSlices || requestedReview === void 0 && recoveryKey === void 0 && !detailRequested.current) return;
+if (!busy && checkingCopy !== void 0 && setCheckingCopy(void 0), requestedReview !== void 0 && loadingSlices || requestedReview === void 0 && recoveryKey === void 0 && !detailRequested.current) return;
 let destination = (requestedReview !== void 0 ? detail?.querySelector('[data-copy-review="'.concat(requestedReview.review.id, '"] [data-copy-review-heading]')) : recoveryKey === void 0 ? null : detail?.querySelector("[data-activity-recovery]:not(:disabled)")) ?? detail?.querySelector("h2");
 detailRequested.current = !1, (recoveryKey !== void 0 || requestedReview !== void 0 || detailStacked()) && destination?.scrollIntoView?.({ block: recoveryKey === void 0 && requestedReview === void 0 ? "start" : "center" }), destination?.focus({ preventScroll: !0 }), recoveryKey !== void 0 && manualSelection !== recoveryKey && setManualSelection(recoveryKey), (recoveryKey !== void 0 || requestedReview !== void 0) && onActivityFocused?.();
 }), (0, import_react49.useEffect)(() => {
@@ -129933,10 +129956,29 @@ phase === "review_ready" && selectedRow?.kind !== "verify" && verdict !== void 0
 "Review result ",
 /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(Icon, { name: "arrow" })
 ] }) : null,
-controls?.resume !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(Button, { variant: recovery === void 0 ? "primary" : "secondary", disabled: busy, onClick: controls.resume, children: "Resume build" }) : controls?.pause === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)(Button, { variant: "secondary", "aria-label": "Pause build", disabled: busy, onClick: controls.pause, children: [
+controls?.resume !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(
+Button,
+{
+variant: recovery === void 0 ? "primary" : "secondary",
+disabled: busy && !controls.pending,
+busy: controls.pending,
+onClick: controls.resume,
+children: "Resume build"
+}
+) : controls?.pause === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)(
+Button,
+{
+variant: "secondary",
+"aria-label": "Pause build",
+disabled: busy && !controls.pending,
+busy: controls.pending,
+onClick: controls.pause,
+children: [
 /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(Icon, { name: "pause" }),
 " Pause"
-] })
+]
+}
+)
 ] })
 ] }),
 checkNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime71.jsx)("div", { className: "build-alerts", children: checkNotice }),
@@ -130117,7 +130159,7 @@ detailRequested.current = !0, rowFocus.select(key);
 selectedRow?.key
 ),
 copyReviews?.requests.map(({ review, role, serviceKey }) => {
-let selectedService = selectedRow?.key === "service:".concat(serviceKey), service = services.find(({ id }) => id === serviceKey), source = service === void 0 ? void 0 : serviceFilesSource(service), canOpenPath = source?.type === "working_copy", builder = serviceBuilderTitle(serviceKey, serviceTitles, singleServiceKey), hasMoreOrdinaryPaths = review.path_count > review.paths.length, browseCopy = !selectedService && source !== void 0 && (hasMoreOrdinaryPaths || review.ignored_path_count === void 0 && (!canOpenPath || review.paths.length === 0));
+let selectedService = selectedRow?.key === "service:".concat(serviceKey), service = services.find(({ id }) => id === serviceKey), source = service === void 0 ? void 0 : serviceFilesSource(service), canOpenPath = source?.type === "working_copy", builder = serviceBuilderTitle(serviceKey, serviceTitles, singleServiceKey), hasMoreOrdinaryPaths = review.path_count > review.paths.length, browseCopy = !selectedService && source !== void 0 && (hasMoreOrdinaryPaths || review.ignored_path_count === void 0 && (!canOpenPath || review.paths.length === 0)), canOpenTerminal = role?.has_terminal === !0 && (!paused || role.availability === "connected" && !role.terminal_managed);
 return /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(
 BuilderCopyReview,
 {
@@ -130126,18 +130168,20 @@ targetID: copyReviews.targetID,
 request: copyReviews.request,
 builder: selectedService ? void 0 : builder,
 checkFor: copyReviews.requests.length > 1 ? builder : void 0,
+paused,
 busy: busy || offline,
+offline,
 checking: checkingCopy === review.id,
-checkRef: checkingCopy === review.id ? trackCheckingButton : void 0,
 onCheck: () => {
-removedFocusedCheck.current = void 0, setCheckingCopy(review.id), copyReviews.recheck(review.id);
+setCheckingCopy(review.id), copyReviews.recheck(review.id);
 },
 onOpenPath: onReviewFiles === void 0 || !canOpenPath ? void 0 : (path, opener) => onReviewFiles(serviceKey, path, opener),
 onBrowse: onReviewFiles === void 0 || !browseCopy ? void 0 : (opener) => onReviewFiles(serviceKey, void 0, opener),
-actions: /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)(import_jsx_runtime71.Fragment, { children: [
-role === void 0 || workerActions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(Button, { variant: "secondary", disabled: busy || offline, onClick: () => workerActions.message(role), children: "Message Builder" }),
-role === void 0 || !role.has_terminal || workerActions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(Button, { variant: "secondary", disabled: busy || offline, onClick: (event) => workerActions.terminal(role, event.currentTarget), children: workerActions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal" })
-] })
+onMessage: paused || role === void 0 || workerActions === void 0 ? void 0 : () => workerActions.message(role),
+terminal: role === void 0 || !canOpenTerminal || workerActions === void 0 ? void 0 : {
+open: workerActions.visibleTerminal === role.handle,
+toggle: (opener) => workerActions.terminal(role, opener)
+}
 },
 review.id
 );
@@ -136885,6 +136929,7 @@ testFindingsError,
 buildError,
 subjectError,
 buildBusy,
+buildRunPending,
 disconnected,
 agents,
 serviceTitles,
@@ -137156,7 +137201,8 @@ testerRole !== void 0 ? agents.focusAgentInChannel(testerRole, void 0, team.rece
 ) : void 0,
 controls: {
 pause: onPauseBuild !== void 0 && !missingAgreementTitle && !verificationUnreadable ? onPauseBuild : void 0,
-resume: paused && !missingAgreementTitle && !verificationUnreadable ? () => onUpdateBuild({ operation: "resume_build", payload: { target_id: activeTarget.id } }) : void 0
+resume: paused && !missingAgreementTitle && !verificationUnreadable ? () => onUpdateBuild({ operation: "resume_build", payload: { target_id: activeTarget.id } }) : void 0,
+pending: buildRunPending
 },
 recovery,
 addWaiting
@@ -144302,6 +144348,7 @@ workspace,
 disconnected,
 disabled,
 buildBusy,
+buildRunPending,
 showBuild,
 onPauseBuild,
 heading,
@@ -144504,6 +144551,7 @@ testFindingsError,
 buildError,
 subjectError: subjectError?.message ?? null,
 buildBusy,
+buildRunPending,
 disconnected,
 agents,
 serviceTitles,
@@ -145503,7 +145551,7 @@ agreementTitles,
 missingAgreementTitle,
 (payload) => void updateBuild({ operation: "set_aside_change", payload }),
 (agreement) => void updateBuild({ operation: "restore_set_aside_change", payload: agreement })
-), buildBusy = disabled || pendingBuild !== void 0 || proposalPending, agreementPhase = agreementAction?.visit === visit2 ? agreementAction.phase : void 0, buildRecovery = agreementPhase === void 0 && !showBuild && address.kind === "change" && !address.discover && address.proposal?.saved !== !0 && address.proposal?.design === void 0 && selected?.brief.change_id === address.id && selected.design !== void 0 ? designBuildRecovery(workspace, {
+), buildBusy = disabled || pendingBuild !== void 0 || proposalPending, buildRunPending = pendingBuild?.operation === "pause_build" || pendingBuild?.operation === "resume_build", agreementPhase = agreementAction?.visit === visit2 ? agreementAction.phase : void 0, buildRecovery = agreementPhase === void 0 && !showBuild && address.kind === "change" && !address.discover && address.proposal?.saved !== !0 && address.proposal?.design === void 0 && selected?.brief.change_id === address.id && selected.design !== void 0 ? designBuildRecovery(workspace, {
 change_id: address.id,
 request_revision: selected.design.revision.request_revision
 }, buildAdmission, pendingBuild?.operation === "add_to_build" ? pendingBuild.payload : void 0) : void 0, buildErrorForView = buildError ?? (buildAdmission?.receivedOnOtherVisit === visit2 && buildRecovery?.message === void 0 ? buildAdmission.message : void 0), buildAddress = target === void 0 ? { kind: "build" } : addressForBuildTarget(target.agreements), buildVerdict = buildVerdictAddress(openBuild, waiting), heading = targetProgress === void 0 || openBuild === void 0 ? void 0 : buildHeading(openBuild, targetProgress), buildTitle = new Intl.ListFormat("en").format(included.map((item) => item.title)), knownContracts = (buildDesign?.snapshot ?? selected?.design?.snapshot ?? mergedDesign)?.service_contracts ?? [], serviceTitles = new Map(knownContracts.map((service) => [service.service_key, service.title])), singleServiceKey = knownContracts.length === 1 ? knownContracts[0]?.service_key : void 0, building = targetProgress !== void 0 && !targetProgress.paused && targetProgress.setup.progress.state !== "stopped", agreedSubject = showBuild || address.kind === "verdict" || address.kind === "change" && card?.status === "confirmed" && (address.proposal === void 0 || address.proposal.revision === card.request_revision) && selected?.design !== void 0 && selected.design.revision.request_revision === card.request_revision, disconnected = sessionStatus === "ended" || reconnecting, { buildWork, guideWork, backgroundWork, stageAgents, working } = selectStageActivity(
@@ -145618,6 +145666,7 @@ workspace,
 disconnected,
 disabled,
 buildBusy,
+buildRunPending,
 showBuild,
 onPauseBuild: pauseBuildHandler,
 heading,

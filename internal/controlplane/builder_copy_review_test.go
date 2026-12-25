@@ -3,6 +3,7 @@ package controlplane
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -294,8 +295,6 @@ func TestBuilderCopyReviewChecksIgnoredFilesAtTheAssignedTip(t *testing.T) {
 	targetID := genhighbay.BuildTargetID(saved.AttemptID)
 	list := &genhighbay.ListBuildIgnoredCollisionPathsPayload{TargetID: targetID, ReviewID: review.ID}
 	recheck := &genhighbay.CheckBuildWorkingCopyPayload{TargetID: targetID, ReviewID: review.ID}
-	_, err = cp.ListBuildIgnoredCollisionPaths(builder, list)
-	assertRefused(t, err, "forbidden")
 	t.Run("stale target", func(t *testing.T) {
 		request := *list
 		request.TargetID = genhighbay.BuildTargetID(strings.Repeat("0", 32))
@@ -356,6 +355,45 @@ func TestBuilderCopyReviewChecksIgnoredFilesAtTheAssignedTip(t *testing.T) {
 	assert.Equal(t, []string{work}, mixed.Paths)
 	assert.Equal(t, 1, mixed.PathCount)
 	assert.NotContains(t, builderCopyReviewMessage(*mixed), paths[0])
+
+	// Pausing keeps the saved review and the same Needs you entry. Reading
+	// either kind of file evidence during the pause never renews the assignment.
+	paused, err := cp.PauseBuild(user, &genhighbay.PauseBuildPayload{TargetID: targetID})
+	require.NoError(t, err)
+	require.True(t, paused.Paused)
+	require.Equal(t, progress.WorkerBlockers, paused.WorkerBlockers)
+	state, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, state.OpenBuild)
+	assert.Equal(t, paused.WorkerBlockers, state.OpenBuild.TargetProgress.WorkerBlockers)
+	require.Len(t, state.Waiting, 1)
+	request, ok := state.Waiting[0].Request.AsWorkingCopyReview()
+	require.True(t, ok)
+	assert.Equal(t, targetID, request.TargetID)
+	assert.Equal(t, mixed.ID, request.ReviewID)
+	detail, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	started, ok := detail.Build.AsStarted()
+	require.True(t, ok)
+	assert.Equal(t, paused.WorkerBlockers, started.TargetProgress.WorkerBlockers)
+	pausedBuild := readBuildFile(t, cp, card.ChangeID)
+	_, err = cp.CheckBuildWorkingCopy(user, recheck)
+	assertRefused(t, err, "conflict")
+	assert.ErrorContains(t, err, "Resume the build")
+	waiting, err := cp.GetBuilderAssignment(builder)
+	require.NoError(t, err)
+	worker, ok := waiting.Work.AsWaiting()
+	require.True(t, ok)
+	assert.Equal(t, workerWaitOwner, worker.Reason)
+	for _, caller := range []context.Context{builder, asCaller("bob@example.com", CallerUser)} {
+		_, err = cp.ListBuildIgnoredCollisionPaths(caller, list)
+		assertRefused(t, err, "forbidden")
+	}
+	page, err = cp.ListBuildIgnoredCollisionPaths(user, list)
+	require.NoError(t, err)
+	assert.Equal(t, initialCount-1, page.Total)
+	assert.Equal(t, paths[1:initialCount], page.Paths)
+
 	files, err := cp.ListBuildWorkingCopyFiles(user, &genhighbay.ListBuildWorkingCopyFilesPayload{
 		TargetID: targetID, ServiceKey: "shop",
 	})
@@ -381,6 +419,12 @@ func TestBuilderCopyReviewChecksIgnoredFilesAtTheAssignedTip(t *testing.T) {
 	assert.Equal(t, mixedIndex, afterRead)
 	assert.Equal(t, base, productionBuildGit(t, dir, "rev-parse", "HEAD"))
 	assertFileContent(t, filepath.Join(dir, paths[0]), local)
+	assert.Equal(t, pausedBuild, readBuildFile(t, cp, card.ChangeID))
+	resumed, err := cp.ResumeBuild(user, &genhighbay.ResumeBuildPayload{TargetID: targetID})
+	require.NoError(t, err)
+	assert.False(t, resumed.Paused)
+	assert.Equal(t, targetID, resumed.Target.ID)
+	assert.Equal(t, paused.WorkerBlockers, resumed.WorkerBlockers)
 	productionBuildGit(t, dir, "update-index", "--force-remove", "--", paths[0])
 	_, err = cp.CheckBuildWorkingCopy(user, recheck)
 	require.NoError(t, err)

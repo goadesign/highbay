@@ -21,8 +21,8 @@ type ignoredPathsPageFixture struct {
 }
 
 // TestViewsPageShowsIgnoredPathsWithoutOpeningFiles proves that a mixed review
-// keeps ordinary links, makes every ignored collision locatable and keeps
-// the same recheck control while its ordinary blocker clears.
+// keeps ordinary links and live ignored names available through a pause,
+// and keeps the same recheck control while its ordinary blocker clears.
 func TestViewsPageShowsIgnoredPathsWithoutOpeningFiles(t *testing.T) {
 	t.Parallel()
 	base, review := newWorkingCopyPageFixture(t)
@@ -38,6 +38,18 @@ func TestViewsPageShowsIgnoredPathsWithoutOpeningFiles(t *testing.T) {
 		ps.browserBuild = strings.Repeat("f", 64)
 		ps.mu.Unlock()
 	})
+	ps.act("toggle-copy-review-pause", func() {
+		fixture.mu.Lock()
+		defer fixture.mu.Unlock()
+		progress := *fixture.progress
+		progress.Paused = !progress.Paused
+		if progress.Paused {
+			progress.RunningAttachedWorkers = []*genhighbay.BuildWorker{progress.WorkerBlockers[0].Worker}
+		} else {
+			progress.RunningAttachedWorkers = []*genhighbay.BuildWorker{}
+		}
+		fixture.progress = &progress
+	})
 	runPageScript(t, ps, map[string]any{
 		"target": base.progress.Target.ID, "review": review.ID, "paths": paths,
 	}, `
@@ -48,6 +60,15 @@ const checkRoute = "/build/target/" + input.target + "/working-copy-reviews/" + 
 const fileRoute = "/build/target/" + input.target + "/services/shipments/working-copy/files";
 const heading = () => page.$(selector + " [data-copy-review-heading]");
 const named = label => page.$$(selector + " button").find(item => item.textContent.trim() === label);
+const showLatest = async () => {
+  await control(origin, "reply", {key: "GET /change-updates", status: 200, body: {version: "copy-review-changed"}});
+  page.setHidden(false);
+};
+const togglePause = async () => {
+  page.setHidden(true);
+  await control(origin, "act", {key: "toggle-copy-review-pause"});
+  await showLatest();
+};
 
 await until(() => heading()?.textContent === "Uncommitted and ignored files block the branch switch",
   "the mixed review lost one of its remedies");
@@ -93,16 +114,90 @@ expect(!page.$(ignoredList + " button") && page.sent("GET", fileRoute).length ==
 
 const ordinary = page.$(selector + ' button[aria-label="Open rate.txt"]');
 expect(ordinary !== undefined, "the mixed review lost its ordinary file link");
+expect(named("Message Builder") && named("Open terminal"), "the active review lost its Builder controls");
+
+// Another view pauses the build while the owner is still reading this card.
+check.focus();
+await togglePause();
+await until(() => check.getAttribute("aria-disabled") === "true" && page.text(selector).includes("Resume the build before checking again."),
+  "the paused review did not explain why it cannot check again");
+expect(page.$(":focus") === check && named("Hide current ignored paths") &&
+  page.text(ignoredList).includes(input.paths[16]), "pausing replaced the focused check or closed the ignored paths");
+expect(!named("Message Builder") && named("Open terminal"), "pausing lost the attached terminal or offered Builder messaging");
+check.click();
+expect(page.sent("POST", checkRoute).length === 1, "the paused check sent an operation");
+named("Hide current ignored paths").click();
+const namesReads = page.sent("GET", namesRoute).length;
+const showNames = await until(() => named("Show current ignored paths"), "the ignored-path disclosure did not close");
+showNames.click();
+await until(() => page.sent("GET", namesRoute).length > namesReads && page.text(ignoredList).includes(input.paths[16]),
+  "the paused review could not reopen the live ignored paths");
+ordinary.focus();
+ordinary.click();
+await until(() => page.text(".dp pre code") === "7\n", "the paused review could not read the current ordinary file");
+page.$(".dp-close").click();
+await until(() => page.$(":focus") === ordinary, "closing the file lost the paused review's focus");
+
+const reopened = await openPage(origin, {storage: page.win.localStorage, search: "?view=build"});
+await until(() => reopened.$("#highbay-needs-you-toggle"), "reopening the paused build lost Needs you");
+reopened.$("#highbay-needs-you-toggle").click();
+const links = await until(() => {
+  const items = reopened.$$("#highbay-needs-you-tray a").filter(item => item.textContent.includes("working copy"));
+  return items.length > 0 ? items : undefined;
+}, "the reopened tray lost the saved copy");
+expect(links.length === 1 && links[0].textContent.includes("2 uncommitted files, 17 ignored files"),
+  "the paused review was duplicated or lost its saved counts");
+links[0].click();
+await until(() => reopened.$(":focus") && reopened.$(":focus") === reopened.$(selector + " [data-copy-review-heading]"),
+  "the paused Needs you entry did not focus its review");
+reopened.close();
+
+check.focus();
+await togglePause();
+await until(() => !check.hasAttribute("aria-disabled"), "resuming did not enable the same check");
+expect(page.$(":focus") === check && named("Hide current ignored paths"), "resuming lost the check or the open disclosure");
+
+named("Message Builder").focus();
+await togglePause();
+await until(() => !named("Message Builder") && page.$(":focus") === heading(), "a removed Builder action lost focus");
+await togglePause();
+await until(() => !check.hasAttribute("aria-disabled"), "the second resume did not reopen the check");
 
 check.click();
 await until(() => heading()?.textContent === "Ignored files block the branch switch", "the review did not keep the ignored blocker");
 expect(page.$(selector + " [data-copy-review-check]") === check &&
   !page.text(selector).includes("Commit or stash") && named("Hide current ignored paths") !== undefined,
   "the recheck replaced the control, closed the disclosure, or offered the wrong remedy");
-check.click();
+named("Hide current ignored paths").focus();
+page.setHidden(true);
+const other = await openPage(origin, {storage: page.win.localStorage, search: "?view=build"});
+const otherCheck = await until(() => {
+  const button = other.$(selector + " [data-copy-review-check]");
+  return button && !button.hasAttribute("aria-disabled") && !button.disabled && button;
+}, "the second tab did not reopen the resumed review");
+otherCheck.click();
+await until(() => other.sent("POST", checkRoute).length === 1 && !other.$(selector),
+  "checking from the second tab did not clear the review");
+other.close();
+await showLatest();
 await until(() => !page.$(selector), "the review stayed after both blockers cleared");
+await until(() => page.$(":focus") === page.$("#build-stage-detail h2"), "clearing the review lost the reader's place in Build");
 page.close();
 `)
+}
+
+// GetWorkspace gives the review a Builder whose attached terminal stays open
+// after the build stops assigning work.
+func (fixture *ignoredPathsPageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
+	workspace, err := fixture.buildOperationsPageFixture.GetWorkspace(ctx)
+	if err != nil {
+		return nil, err
+	}
+	workspace.Team.Roles = []*genhighbay.TeamRoleState{{
+		Role: "builder", Handle: "shipment-builder", ServiceKey: new("shipments"),
+		Assignment: "nothing_owed", Availability: "connected", State: "waiting", Attention: "none", HasTerminal: true,
+	}}
+	return workspace, nil
 }
 
 // ListBuildIgnoredCollisionPaths returns only the live fixture names. It

@@ -656,6 +656,10 @@ shows the operation or lock and keeps the previous review visible. When the
 obstruction clears, Highbay notifies the Builder. The service's files stay
 available from its row.
 
+While the build is paused, **Needs you** still opens the saved review. You
+can inspect ordinary changes and locate current ignored paths. Resume the
+build before selecting **Check again**.
+
 ### What a build adds
 
 A build links the agreed revision, generated code, service changes, and
