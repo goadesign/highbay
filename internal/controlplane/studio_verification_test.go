@@ -160,11 +160,10 @@ var reply string
 	require.ErrorAs(t, err, &refusal)
 	assert.Equal(t, refusedNoLayout, refusal.reason)
 
-	// 2. Clean candidate matching g0 passes checkStudioCandidateContracts.
+	// 2. The live and verification calls check this candidate against g0.
 	cleanCandidate := commitStudioMutation(t, repo, g0, "cand-clean", map[string]string{
 		"services/alpha/helper.go": "package alpha\n\nconst HelperReady = true\n",
 	})
-	require.NoError(t, cp.checkStudioCandidateContracts(t.Context(), repo, saved, cleanCandidate))
 
 	// 3. Mutation matrix: every contract change is refused with conflict.
 	t.Run("rejects a changed embedded service design file", func(t *testing.T) {

@@ -465,8 +465,8 @@ func TestAssignmentsListOnlyTheCallersOwnChanges(t *testing.T) {
 // TestBuildFileDecode damages a saved build in each way the decoder must
 // refuse, proves a field a later build removed is ignored, and checks that
 // states a later check writes, with their findings or commit, are read back
-// as saved. One real start supplies immutable baseline bytes; each case gets
-// its own store with the Change Card and its evaluation evidence.
+// as saved. One real start supplies immutable baseline bytes. Refusals share
+// a store. Accepted records get separate stores because Tester reads save progress.
 func TestBuildFileDecode(t *testing.T) {
 	t.Parallel()
 	repo, _, producer := newStudioBuildHarness(t)
@@ -578,20 +578,33 @@ func TestBuildFileDecode(t *testing.T) {
 			f["report_number"] = 3
 			return f
 		}, tests: genhighbay.WrittenTestProgressKindReported},
-		{name: "negative report number", edit: func(f map[string]any) map[string]any { f["report_number"] = -1; return f }, refusal: "negative report number"},
+		{name: "negative report number", edit: func(f map[string]any) map[string]any {
+			f = savedTestWriter(map[string]any{
+				"state": "needs_changes", "findings": []string{"RefundOverLimit is not implemented"}, "checked_at": at,
+			})(f)
+			f["report_number"] = -1
+			return f
+		}, refusal: "negative report number"},
 	}
+	refusing := newControlPlane(t, Options{WorkspaceDir: workspace})
+	require.NoError(t, refusing.cards.save(change))
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			cp := newControlPlane(t, Options{WorkspaceDir: workspace})
-			// Decoding must not depend on generating assignment material:
-			// the fixture copy prepares nothing, so an assigned test
-			// writer reads as assigned instead of a generation failure.
-			cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
-				return &buildCopyFixture{folder: filepath.Join(workspace, testwriter.TestsRole.Folder)}, nil
+			cp := refusing
+			if tc.refusal == "" {
+				cp = newControlPlane(t, Options{WorkspaceDir: workspace})
+				// Tester reads must see saved progress without generating a suite.
+				cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+					return &buildCopyFixture{folder: filepath.Join(workspace, testwriter.TestsRole.Folder)}, nil
+				}
+				require.NoError(t, cp.cards.save(change))
 			}
-			require.NoError(t, cp.cards.save(change))
+			// Replace the full record so neither a previous edit nor its trailing
+			// bytes can affect what GetBuild or a background reader opens.
 			raw := editCurrentBuildJSON(t, baseline, tc.edit)
-			require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, openBuildRecordFile), append(raw, tc.trailer...), 0o600))
+			record := filepath.Join(cp.cards.dir, openBuildRecordFile)
+			require.NoError(t, os.WriteFile(record+".next", append(raw, tc.trailer...), 0o600))
+			require.NoError(t, os.Rename(record+".next", record))
 
 			read, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "chg"})
 			if tc.refusal != "" {
