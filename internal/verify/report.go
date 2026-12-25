@@ -404,8 +404,8 @@ func DecodeReport(r io.Reader) (Report, error) {
 	return report, nil
 }
 
-// CheckDigest confirms that the report body matches its issued digest. An
-// exact-run reader uses it after matching that digest to the saved result.
+// CheckDigest confirms that the report body matches its issued digest.
+// Saved-report readers call it after matching the digest to the result they requested.
 func (r Report) CheckDigest() error {
 	digest, err := r.computeDigest()
 	if err != nil {

@@ -5146,7 +5146,11 @@ earlier result in Merged and starts a new build at the current project commit
 with the same agreements. Merged still shows the result if Highbay cannot
 establish whether an older target changed a service or cannot read one
 of its exact agreed revisions. The rerun action is unavailable in those
-cases. [Build controls](#build-controls).
+cases. When you select the action, Highbay also reads the agreed design
+and checks the current commit's test module. The landing stays in Merged.
+A rerun starts only when both inputs are available.
+To run the checks from another commit, check out one with a valid `eval`
+module and select the action again. [Build controls](#build-controls).
 
 **Required tests.** For a build with a Tester, Highbay writes the test
 module's Story table, `eval/design/story_tests.go`, which declares one scenario

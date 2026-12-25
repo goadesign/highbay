@@ -5,9 +5,11 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"path"
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
@@ -35,8 +37,7 @@ func (c *ControlPlane) RunChecksAgain(
 		return nil, genhighbay.MakeUnavailable(err)
 	}
 	defer release()
-	workspace := c.currentWorkspaceDir()
-	repo, _, err := resolveStarterRepo(work, workspace)
+	workspace, repo, prefix, err := c.boundBuildRepository(work)
 	if err != nil {
 		return nil, genhighbay.MakeUnavailable(err)
 	}
@@ -93,6 +94,20 @@ func (c *ControlPlane) RunChecksAgain(
 			}
 		}
 		return nil, genhighbay.MakeNotFound(errors.New("No eligible merged target has this ID."))
+	}
+	// These inputs belong to the new Tester assignment. Check the historical
+	// design and the exact checkout before saving a build that needs them.
+	if _, err := c.cards.readAuthoredDesign(work, original.DesignCommit); err != nil {
+		return nil, checksAgainRefusal(work, err)
+	}
+	suite := path.Join(prefix, scaffold.SuiteDir)
+	if _, err := starterLayoutAt(work, repo, commit, prefix, suite, testWriterActs); err != nil {
+		if isLayoutRefusal(err) {
+			return nil, genhighbay.MakeConflict(errors.New(
+				"The checked-out commit has no usable written test module. Check out a commit with a valid eval module, then try again.",
+			))
+		}
+		return nil, checksAgainRefusal(work, err)
 	}
 	last := 0
 	if len(state.Finished) > 0 {

@@ -2,7 +2,10 @@
 package controlplane
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -88,15 +91,23 @@ func TestChecksAgainFollowsTheLandedTarget(t *testing.T) {
 			productionBuildGit(t, repo, "merge", "--ff-only", selected.Plan.SuiteCommit)
 			requestPath := filepath.Join(opts.RunsDir, selected.RunID, "request.json")
 			if tc.offer {
-				// Without a readable passing run the existing Git observation
-				// cannot establish the take, even when both commits are present.
+				// Without the issued passing report, Git alone cannot establish
+				// the take or close the current build, even with both commits.
+				assertUnproved := func() {
+					t.Helper()
+					unproved, err := cp.GetWorkspace(user)
+					require.NoError(t, err)
+					assert.NotNil(t, unproved.OpenBuild)
+					assert.Empty(t, unproved.Merged)
+					assert.Empty(t, unproved.CheckableMerges)
+					assertChecksAgainRefusesWithoutChanges(t, cp, user, payload, "conflict", "Finish the open build")
+				}
 				require.NoError(t, os.Rename(requestPath, requestPath+".held"))
-				unproved, err := cp.GetWorkspace(user)
-				require.NoError(t, err)
-				assert.NotNil(t, unproved.OpenBuild)
-				assert.Empty(t, unproved.Merged)
-				assert.Empty(t, unproved.CheckableMerges)
+				assertUnproved()
 				require.NoError(t, os.Rename(requestPath+".held", requestPath))
+				restoreReport := changeIssuedChecksReport(t, opts.RunsDir, selected)
+				assertUnproved()
+				restoreReport()
 			}
 			assertLanded := func(cp *ControlPlane, offer bool) *genhighbay.WorkspaceOverview {
 				t.Helper()
@@ -146,16 +157,7 @@ func TestChecksAgainFollowsTheLandedTarget(t *testing.T) {
 				assertLegacyRefusal := func(t *testing.T, refusal, message string) {
 					t.Helper()
 					assertLanded(cp, false)
-					refs := productionBuildGit(t, repo, "for-each-ref", "--format=%(refname) %(objectname)")
-					_, err := cp.RunChecksAgain(user, payload)
-					assertRefusalSays(t, err, refusal, message)
-					cp.mu.RLock()
-					saved, err := cp.cards.loadProjectBuilds()
-					cp.mu.RUnlock()
-					require.NoError(t, err)
-					assert.Nil(t, saved.Current)
-					assert.Equal(t, legacy.Finished, saved.Finished)
-					assert.Equal(t, refs, productionBuildGit(t, repo, "for-each-ref", "--format=%(refname) %(objectname)"))
+					assertChecksAgainRefusesWithoutChanges(t, cp, user, payload, refusal, message)
 				}
 				switch {
 				case tc.offer:
@@ -163,17 +165,9 @@ func TestChecksAgainFollowsTheLandedTarget(t *testing.T) {
 					require.NoError(t, os.Rename(resultPath, resultPath+".held"))
 					assertLegacyRefusal(t, "conflict", "does not establish")
 					require.NoError(t, os.Rename(resultPath+".held", resultPath))
-					_, issued, err := verifyrun.Read(opts.RunsDir, selected.RunID)
-					require.NoError(t, err)
-					reportPath := filepath.Join(selected.Plan.ReportDir, issued.Report.Digest+".json")
-					reportBytes, err := os.ReadFile(reportPath)
-					require.NoError(t, err)
-					issued.Report.SuiteExit = 1
-					damaged, err := json.Marshal(issued.Report)
-					require.NoError(t, err)
-					require.NoError(t, os.WriteFile(reportPath, damaged, 0o600))
+					restoreReport := changeIssuedChecksReport(t, opts.RunsDir, selected)
 					assertLegacyRefusal(t, "unavailable", "could not read the saved inputs")
-					require.NoError(t, os.WriteFile(reportPath, reportBytes, 0o600))
+					restoreReport()
 					ref := "refs/heads/" + testwriter.BaseBranch(first.Number, 0)
 					productionBuildGit(t, repo, "update-ref", "-d", ref, first.BaseCommits[0])
 					assertLegacyRefusal(t, "conflict", "does not establish")
@@ -231,6 +225,123 @@ func TestChecksAgainFollowsTheLandedTarget(t *testing.T) {
 				assertRefused(t, err, "conflict")
 			}
 		})
+	}
+}
+
+// TestChecksAgainNeedsRunnableInputs checks that an eligible landing stays
+// visible while the new build's authored design or pinned test layout is missing.
+func TestChecksAgainNeedsRunnableInputs(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, refusal, message string
+		missingDesign          bool
+	}{
+		{"missing authored file", "unavailable", "could not read the saved inputs", true},
+		{"checkout without an eval module", "conflict", "no usable written test module", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			layout := newLayoutRepo(t, filepath.Join(realTempDir(t), "repo"))
+			repo := layout.workspace
+			productionBuildGit(t, repo, "config", "--local", "user.name", "Fixture")
+			productionBuildGit(t, repo, "config", "--local", "user.email", "fixture@example.com")
+			productionBuildGit(t, repo, "switch", "-c", "project", layout.candidate)
+			cp := newBuildControlPlane(t, Options{
+				WorkspaceDir: repo, CardsDir: t.TempDir(), RunsDir: t.TempDir(), HighbayVersion: testHighbayVersion,
+				WrittenTestRuns: &WrittenTestRuns{ReportDir: t.TempDir(), Timeout: time.Minute},
+			})
+			user := asCaller(agreedOwner, CallerUser)
+			card := buildableChange(t, cp, "chg-checked")
+			build := numberedTargetFixture(t, cp, card, 1)
+			target := build.Targets[0].buildTarget
+			landing := &buildMerge{TargetID: target.ID, RunID: verifyrun.NewRunID(), ChecksOnly: new(true)}
+			saveProjectTargetFixture(t, cp, projectBuilds{Finished: []finishedBuild{{
+				Number: build.Number, ChangeID: build.ChangeID, StartedAt: build.StartedAt,
+				Targets: []buildTarget{target}, Merge: landing,
+			}}})
+			payload := &genhighbay.RunChecksAgainPayload{TargetID: genhighbay.BuildTargetID(target.ID)}
+			expectedLanding := &genhighbay.MergedChange{
+				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Summary: card.Summary,
+				TargetID: payload.TargetID, RunID: landing.RunID,
+			}
+			assertClickRefused := func() {
+				t.Helper()
+				view, err := cp.GetWorkspace(user)
+				require.NoError(t, err)
+				require.Len(t, view.CheckableMerges, 1)
+				assert.Equal(t, payload.TargetID, view.CheckableMerges[0].ID)
+				assert.Contains(t, view.Merged, expectedLanding)
+				assertChecksAgainRefusesWithoutChanges(t, cp, user, payload, tc.refusal, tc.message)
+			}
+			if tc.missingDesign {
+				// The card metadata and commit still exist. The Tester's first
+				// assignment needs the actual authored file.
+				designRepo := filepath.Join(cp.cards.dir, designRepoName)
+				files, err := cp.cards.readAuthoredDesign(t.Context(), target.DesignCommit)
+				require.NoError(t, err)
+				paths := slices.Sorted(maps.Keys(files))
+				require.NotEmpty(t, paths)
+				blob := productionBuildGit(t, designRepo, "rev-parse", target.DesignCommit+":"+paths[0])
+				require.Len(t, blob, 40)
+				object := filepath.Join(designRepo, "objects", blob[:2], blob[2:])
+				require.NoError(t, os.Rename(object, object+".held"))
+				assertClickRefused()
+				require.NoError(t, os.Rename(object+".held", object))
+			} else {
+				productionBuildGit(t, repo, "switch", "-c", "without-eval")
+				productionBuildGit(t, repo, "rm", "--", "eval/go.mod")
+				productionBuildGit(t, repo, "commit", "-m", "Remove the written test module")
+				assertClickRefused()
+				productionBuildGit(t, repo, "switch", "project")
+			}
+			next, err := cp.RunChecksAgain(user, payload)
+			require.NoError(t, err)
+			assert.Equal(t, layout.candidate, next.Target.ProjectCommit)
+			assert.Equal(t, genhighbay.BuildSetupStateKindReady, next.Setup.Progress.Kind())
+			view, err := cp.GetWorkspace(user)
+			require.NoError(t, err)
+			assert.Contains(t, view.Merged, expectedLanding)
+		})
+	}
+}
+
+// assertChecksAgainRefusesWithoutChanges verifies that the stored build and
+// every Git ref still hold their original values after the refused request.
+func assertChecksAgainRefusesWithoutChanges(
+	t *testing.T, cp *ControlPlane, user context.Context,
+	payload *genhighbay.RunChecksAgainPayload, refusal, message string,
+) {
+	t.Helper()
+	statePath := filepath.Join(cp.cards.dir, openBuildRecordFile)
+	before, err := os.ReadFile(statePath)
+	require.NoError(t, err)
+	repo := cp.currentWorkspaceDir()
+	refs := productionBuildGit(t, repo, "for-each-ref", "--format=%(refname) %(objectname)")
+	_, err = cp.RunChecksAgain(user, payload)
+	assertRefusalSays(t, err, refusal, message)
+	after, err := os.ReadFile(statePath)
+	require.NoError(t, err)
+	assert.True(t, bytes.Equal(before, after), "a refusal must keep the exact build record")
+	assert.Equal(t, refs, productionBuildGit(t, repo, "for-each-ref", "--format=%(refname) %(objectname)"))
+}
+
+// changeIssuedChecksReport changes a report body without changing the digest
+// or the passing verdict saved with its run. It returns the restoration step.
+func changeIssuedChecksReport(t *testing.T, runsDir string, req verifyrun.Request) func() {
+	t.Helper()
+	_, issued, err := verifyrun.Read(runsDir, req.RunID)
+	require.NoError(t, err)
+	require.Equal(t, verifyrun.StateCompleted, issued.Kind)
+	reportPath := filepath.Join(req.Plan.ReportDir, issued.Report.Digest+".json")
+	original, err := os.ReadFile(reportPath)
+	require.NoError(t, err)
+	issued.Report.SuiteExit = 1
+	changed, err := json.Marshal(issued.Report)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(reportPath, changed, 0o600))
+	return func() {
+		t.Helper()
+		require.NoError(t, os.WriteFile(reportPath, original, 0o600))
 	}
 }
 

@@ -214,7 +214,7 @@ func (c *ControlPlane) readEarlierChecksProof(
 	if !checksAgainReportMatches(req, state) {
 		return errChecksAgainUnproved
 	}
-	return state.Report.CheckDigest()
+	return nil
 }
 
 // checksAgainReportMatches compares the run's accepted inputs to the

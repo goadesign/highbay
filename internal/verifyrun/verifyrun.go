@@ -616,6 +616,9 @@ func LoadReport(reportDir, digest string) (verify.Report, error) {
 	if report.Digest != digest {
 		return verify.Report{}, fmt.Errorf("report %s has digest %s", digest, report.Digest)
 	}
+	if err := report.CheckDigest(); err != nil {
+		return verify.Report{}, err
+	}
 	return report, nil
 }
 
