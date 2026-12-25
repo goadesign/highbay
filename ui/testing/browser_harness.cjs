@@ -453,6 +453,15 @@ function listedChanges(count) {
   })()`;
 }
 
+// AGENTS_DOCK_SETTLED waits for the open panel to reach its place in the viewport.
+const AGENTS_DOCK_SETTLED = `(() => {
+  const dock = document.getElementById("highbay-agents");
+  if (!dock || dock.dataset.state !== "open") return false;
+  const bounds = dock.getBoundingClientRect();
+  return getComputedStyle(dock).transform === "none" &&
+    bounds.height > 0 && bounds.top >= -1 && bounds.bottom <= innerHeight + 1;
+})()`;
+
 async function runSessionAndSecurityScenario(dt, input, facts) {
   const views = await openTab(dt);
   const setDesktop = () => setViewport(views, 1280, 820);
@@ -1130,13 +1139,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   // a later resize.
   await setViewport(views, 390, 844, true);
   await evaluate(views, `document.getElementById("highbay-agents-toggle").click(), true`);
-  if ((await until(views, `(() => {
-    const dockEl = document.getElementById("highbay-agents");
-    if (!dockEl || dockEl.dataset.state !== "open") return false;
-    const dock = dockEl.getBoundingClientRect();
-    return getComputedStyle(dockEl).transform === "none" &&
-      dock.height > 0 && dock.top >= -1 && dock.bottom <= innerHeight + 1;
-  })()`)).timed_out) {
+  if ((await until(views, AGENTS_DOCK_SETTLED)).timed_out) {
     throw new Error("Agents dock did not settle open inside the viewport over the ended session");
   }
   const noticeLayout = () => evaluate(views, `(() => {
@@ -1848,7 +1851,7 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
       .find((item) => item.textContent.startsWith('Commit'))?.querySelector('code');
     return (opening ?? readiness)?.textContent.trim() ?? '';
   })()`;
-  const read = () => evaluate(tab, `(() => {
+  const read = (target = tab) => evaluate(target, `(() => {
     const section = ${section};
     const actions = Array.from(section?.querySelectorAll('.adoption-actions button') ?? []);
     return {
@@ -1862,16 +1865,16 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
       focused: document.activeElement === document.body ? 'body' : document.activeElement?.textContent.trim().slice(0, 80) ?? '',
     };
   })()`);
-  const waitFor = async (label, predicate) => {
-    const shown = await until(tab, `(() => {
+  const waitFor = async (label, predicate, target = tab) => {
+    const shown = await until(target, `(() => {
       const section = ${section};
       const head = section?.querySelector('.adoption-baseline-head')?.textContent ?? '';
       const actions = Array.from(section?.querySelectorAll('.adoption-actions button') ?? [])
         .map((item) => item.textContent.trim());
       return ${predicate};
     })()`);
-    if (shown.timed_out) throw new Error(label + ": " + JSON.stringify(await read()));
-    return read();
+    if (shown.timed_out) throw new Error(label + ": " + JSON.stringify(await read(target)));
+    return read(target);
   };
   // Every capture fits its viewport: no horizontal overflow at any size.
   const fits = async () => {
@@ -1885,17 +1888,17 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
       features: [{ name: "prefers-color-scheme", value: "light" }],
     }, tab.sessionId);
   };
-  const tabTo = async (label) => {
+  const tabTo = async (label, target = tab) => {
     for (let presses = 0; presses < 80; presses++) {
-      if (await evaluate(tab, `document.activeElement === (${button(label)})`)) return presses;
-      await tab.dt.send("Input.dispatchKeyEvent", {
+      if (await evaluate(target, `document.activeElement === (${button(label)})`)) return presses;
+      await target.dt.send("Input.dispatchKeyEvent", {
         type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
-      }, tab.sessionId);
-      await tab.dt.send("Input.dispatchKeyEvent", {
+      }, target.sessionId);
+      await target.dt.send("Input.dispatchKeyEvent", {
         type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
-      }, tab.sessionId);
+      }, target.sessionId);
     }
-    throw new Error("Tab never reached " + label + ": " + JSON.stringify(await read()));
+    throw new Error("Tab never reached " + label + ": " + JSON.stringify(await read(target)));
   };
   const click = (label) => evaluate(tab, `(${button(label)}).click(), true`);
   const running = `actions.includes(${JSON.stringify(CHECK_STOP_LABELS.stop)}) && head.includes('Running')`;
@@ -2084,15 +2087,88 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   }
 
   // A Stop that reaches the server after the tests passed changes nothing,
-  // and the page says the check changed.
+  // and the page says the check changed. While that same check is running,
+  // open one Discover window with keyboard focus on Stop tests so one real
+  // pass-download proves automatic-completion focus recovery across desktop
+  // and phone widths alongside the late Stop without changing the saved record.
   await evaluate(tab, `${status}.textContent = '', true`);
   await act("hold-stop");
   await click(CHECK_STOP_LABELS.stop);
   await act("wait-stop-held");
   await waitFor("The pending Stop did not show its progress",
     `actions.some((label) => label === ${JSON.stringify(CHECK_STOP_LABELS.stopping)})`);
+  const discoverWin = await openWindow(dt);
+  await setViewport(discoverWin, 1440, 900);
+  await navigate(discoverWin, input.origin + "/views");
+  await waitFor("Discover window did not show running Stop", running, discoverWin);
+  await discoverWin.dt.send("Page.bringToFront", {}, discoverWin.sessionId);
+  await tabTo(CHECK_STOP_LABELS.stop, discoverWin);
+  const before = await evaluate(discoverWin, `({
+    scrollY: window.scrollY,
+    maxScroll: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+  })`);
   await act("pass-download");
   await act("wait-passed");
+  await waitFor("Discover window did not show Passed",
+    `head.includes('Passed') && !actions.includes(${JSON.stringify(CHECK_STOP_LABELS.stop)})`, discoverWin);
+  if ((await until(discoverWin, `document.activeElement === document.querySelector('.adoption-card h2')`)).timed_out) {
+    throw new Error("Automatic completion lost focus: " + JSON.stringify(await read(discoverWin)));
+  }
+  const inspectFocus = (name) => evaluate(discoverWin, `(() => {
+    const el = document.activeElement;
+    const style = el ? getComputedStyle(el) : null;
+    const rect = el ? el.getBoundingClientRect() : null;
+    return {
+      width: ${JSON.stringify(name)},
+      text: el?.textContent.trim() ?? '',
+      inMain: Boolean(el?.closest('main')),
+      destinations: document.querySelectorAll('main [data-check-destination]').length,
+      focusVisible: Boolean(el?.matches(':focus-visible')),
+      outlineStyle: style?.outlineStyle ?? '',
+      outlineWidth: parseFloat(style?.outlineWidth ?? '0'),
+      scrollY: window.scrollY,
+      maxScroll: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+      top: rect ? Math.round(rect.top) : -1,
+      bottom: rect ? Math.round(rect.bottom) : -1,
+      viewportHeight: window.innerHeight,
+      overflow: document.documentElement.scrollWidth - innerWidth,
+    };
+  })()`);
+  const assertFocus = (check, checkScroll) => {
+    const clampedScroll = Math.min(before.scrollY, check.maxScroll);
+    if (!check.inMain || check.text !== "Baseline tests" || check.destinations !== 1 ||
+        !check.focusVisible || check.outlineStyle === "none" || !(check.outlineWidth >= 2) ||
+        check.top < 0 || check.bottom > check.viewportHeight || check.overflow > 0 ||
+        (checkScroll && Math.abs(check.scrollY - clampedScroll) > 2)) {
+      throw new Error("Automatic completion focus check failed (" + check.width + "): " + JSON.stringify({ before, check }));
+    }
+  };
+  const snapFocus = async (name) => {
+    if (!input.capture_directory) return;
+    const shot = await discoverWin.dt.send("Page.captureScreenshot", { format: "png" }, discoverWin.sessionId);
+    fs.mkdirSync(input.capture_directory, { recursive: true });
+    fs.writeFileSync(path.join(input.capture_directory, "check-stop-auto-pass-" + name + ".png"),
+      Buffer.from(shot.data, "base64"));
+  };
+  const desktop = await inspectFocus("desktop");
+  assertFocus(desktop, true);
+  await snapFocus("desktop");
+  await setViewport(discoverWin, 390, 844, true);
+  const phone = await inspectFocus("phone");
+  assertFocus(phone, false);
+  await snapFocus("phone");
+  await discoverWin.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+  }, discoverWin.sessionId);
+  await discoverWin.dt.send("Input.dispatchKeyEvent", {
+    type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+  }, discoverWin.sessionId);
+  const nextTab = await evaluate(discoverWin, `document.activeElement?.textContent.trim() ?? ''`);
+  if (nextTab !== "View check output") {
+    throw new Error("Next Tab after automatic completion did not reach View check output: " + nextTab);
+  }
+  facts.check_stop.auto_pass = { desktop, phone: { ...phone, nextTab } };
+  await closeTab(dt, tab, discoverWin);
   await act("release-stop");
   if ((await until(tab, `${status}?.textContent === ${JSON.stringify(CHECK_STOP_LABELS.stale)}`)).timed_out) {
     throw new Error("The late Stop was not announced: " + JSON.stringify(await read()));
@@ -7605,15 +7681,22 @@ async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
   const terminalAction = `Array.from(document.querySelectorAll('#highbay-agents [data-activity-role] button'))
     .find((button) => button.textContent.trim() === 'Open terminal' &&
       button.closest('[data-activity-role]').textContent.includes('Test repair'))`;
-  if ((await until(tab, `Boolean(${terminalAction})`)).timed_out) throw new Error("Activity did not offer the repair terminal.");
-  // Record minimal boolean capture-path facts inside activateLogControl's own
-  // pre-dispatch evaluation (no extra awaits, no geometry or selector work in
-  // handlers). Capture-phase click.hit shows whether the click reached the
-  // button's target path, not whether a handler processed it.
-  const repairTerminalButton = `(() => {
+  // The button is mounted while the dock slides in. Take its pointer coordinates
+  // once it is in place, so both halves of the gesture use the same target.
+  if ((await until(tab, `(${AGENTS_DOCK_SETTLED}) && Boolean(${terminalAction})`)).timed_out) {
+    throw new Error("Activity did not settle open with the repair terminal action.");
+  }
+  const target = await evaluate(tab, `(() => {
     window.__repairTerminalClick?.stop();
     const button = ${terminalAction};
-    if (!button) return button;
+    if (!button || button.disabled || !(${AGENTS_DOCK_SETTLED})) return null;
+    button.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const bounds = button.getBoundingClientRect();
+    const x = bounds.left + bounds.width / 2;
+    const y = bounds.top + bounds.height / 2;
+    if (!button.contains(document.elementFromPoint(x, y))) return null;
+    // Record whether the original button received each event without measuring
+    // layout or looking for a new button between the press and release.
     const cleanup = new AbortController();
     const seen = {};
     const stop = () => {
@@ -7631,9 +7714,12 @@ async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
     }
     window.addEventListener('pagehide', stop, { once: true, signal: cleanup.signal });
     window.__repairTerminalClick = { button, seen, stop };
-    return button;
-  })()`;
-  await activateLogControl(tab, repairTerminalButton);
+    return { x, y };
+  })()`);
+  if (target === null) throw new Error("A pointer cannot reach Open terminal in the settled Activity panel.");
+  for (const type of ["mousePressed", "mouseReleased"]) {
+    await tab.dt.send("Input.dispatchMouseEvent", { ...target, type, button: "left", clickCount: 1 }, tab.sessionId);
+  }
   const liveTerminal = `document.querySelector('#highbay-agents[data-terminal][data-state="open"] .xterm-helper-textarea')`;
   const state = `(() => {
     const saved = window.__coveredStartingFile;

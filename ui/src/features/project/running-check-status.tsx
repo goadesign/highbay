@@ -47,7 +47,7 @@ export function RunningCheckBadge({ running, label = "Running" }: {
 // used; while reconnecting Stop can't be, and the paragraph stays hidden so
 // the description runningCheckStopDescription(id) gives Stop still finds it.
 // live makes the notice a status region.
-export function RunningCheckNotice({ running, id, outdated, purpose, holds, label, live = false }: {
+export function RunningCheckNotice({ running, id, outdated, purpose, holds, label, live = false, noticeRef }: {
   running?: RunningRepositoryCheck;
   id: string;
   outdated?: React.ReactNode;
@@ -55,6 +55,7 @@ export function RunningCheckNotice({ running, id, outdated, purpose, holds, labe
   holds?: string;
   label?: string;
   live?: boolean;
+  noticeRef?: React.Ref<HTMLParagraphElement>;
 }) {
   const contact = checkContact(useServerContact(), running);
   const reconnecting = contact?.state === "reconnecting";
@@ -68,7 +69,7 @@ export function RunningCheckNotice({ running, id, outdated, purpose, holds, labe
   const observation = [...(outdated === undefined ? [] : [progress, wait]), contactLine].filter(Boolean).join(" ");
   return (
     <>
-      <p id={id} className="adoption-baseline-copy" role={live ? "status" : undefined} tabIndex={-1}>{status}</p>
+      <p ref={noticeRef} id={id} className="adoption-baseline-copy" role={live ? "status" : undefined} tabIndex={-1}>{status}</p>
       {purpose === undefined || outdated !== undefined ? null : <p className="adoption-baseline-copy">{purpose}</p>}
       {observation === "" ? null : <p className="adoption-baseline-copy">{observation}</p>}
       {holds === undefined ? null : (

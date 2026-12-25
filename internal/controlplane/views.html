@@ -3182,6 +3182,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .discover-opening h1[tabindex="-1"],
   .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"],
   .adoption-card h2[tabindex="-1"],
+  .adoption-blockers :is(h1, h2)[tabindex="-1"],
   .repair-card h2[tabindex="-1"] {
     inline-size: fit-content;
     max-inline-size: 100%;
@@ -3189,12 +3190,16 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .discover-opening h1[tabindex="-1"]:focus:not(:focus-visible),
   .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"]:focus:not(:focus-visible),
   .adoption-card h2[tabindex="-1"]:focus:not(:focus-visible),
+  .adoption-card .workspace-error[tabindex="-1"]:focus:not(:focus-visible),
+  .adoption-blockers :is(h1, h2)[tabindex="-1"]:focus:not(:focus-visible),
   .repair-card h2[tabindex="-1"]:focus:not(:focus-visible) {
     outline: none;
   }
   .discover-opening h1[tabindex="-1"]:focus-visible,
   .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"]:focus-visible,
   .adoption-card h2[tabindex="-1"]:focus-visible,
+  .adoption-card .workspace-error[tabindex="-1"]:focus-visible,
+  .adoption-blockers :is(h1, h2)[tabindex="-1"]:focus-visible,
   .repair-card h2[tabindex="-1"]:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: var(--s1);
@@ -12359,11 +12364,21 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: var(--s2);
     font-size: 14px;
   }
+  .adoption-baseline-head h2 {
+    margin: 0;
+    font-size: inherit;
+    font-weight: 700;
+    line-height: inherit;
+    letter-spacing: inherit;
+  }
   .adoption-baseline-copy {
     margin: 0;
     color: var(--muted);
     font-size: 13.5px;
     overflow-wrap: anywhere;
+  }
+  .adoption-baseline-copy:focus:not(:focus-visible) {
+    outline: none;
   }
   .adoption-baseline-copy:focus-visible {
     outline: 2px solid var(--accent);
@@ -47044,17 +47059,31 @@ cancelAnimationFrame(frame), resize?.disconnect(), choices.disconnect(), rows.re
 }
 
 var import_react12 = __toESM(require_react());
-function useFocusOnRemoval(heading) {
+function isVisibleTarget(target) {
+if (target === null || !target.isConnected || target.closest("[hidden], [inert]") !== null) return !1;
+let style = target.ownerDocument.defaultView?.getComputedStyle(target);
+return style === void 0 || style.display !== "none" && style.visibility !== "hidden";
+}
+function fallbackTarget(stage, selector) {
+if (selector === void 0 || !isVisibleTarget(stage)) return null;
+for (let candidate of stage.querySelectorAll(selector))
+if (isVisibleTarget(candidate)) return candidate;
+return null;
+}
+function useFocusOnRemoval(heading, fallbackSelector) {
 return (0, import_react12.useCallback)((node2) => {
 if (node2 !== null)
 return () => {
 let doc = node2.ownerDocument, active = doc.activeElement;
-active === null || !node2.contains(active) || queueMicrotask(() => {
-let current = doc.activeElement, target = heading.current;
-!active.isConnected && (current === doc.body || current === doc.documentElement) && target?.isConnected && target.closest("[hidden], [inert]") === null && target.focus({ preventScroll: !0 });
+if (active === null || !node2.contains(active)) return;
+let stage = fallbackSelector === void 0 ? null : node2.closest("main");
+queueMicrotask(() => {
+let current = doc.activeElement;
+if (active.isConnected || current !== doc.body && current !== doc.documentElement) return;
+(isVisibleTarget(heading.current) ? heading.current : fallbackTarget(stage, fallbackSelector))?.focus({ preventScroll: !0 });
 });
 };
-}, [heading]);
+}, [heading, fallbackSelector]);
 }
 
 var import_jsx_runtime27 = __toESM(require_jsx_runtime());
@@ -126651,10 +126680,10 @@ function RunningCheckBadge({ running, label = "Running" }) {
 let badge = runningCheckBadge(running, useCheckContactState(running.op_id), label);
 return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: badge.variant, children: badge.label });
 }
-function RunningCheckNotice({ running, id, outdated, purpose, holds, label, live = !1 }) {
+function RunningCheckNotice({ running, id, outdated, purpose, holds, label, live = !1, noticeRef }) {
 let contact2 = checkContact(useServerContact(), running), reconnecting = contact2?.state === "reconnecting", progress = running === void 0 ? void 0 : runningCheckReport(running, reconnecting).sentence, wait = reconnecting ? holds === void 0 ? "Reconnecting to Highbay." : "Stop is available after reconnecting." : contact2?.state === "stale" ? staleCheckWait : void 0, status = outdated ?? [label, progress, wait].filter(Boolean).join(" "), contactLine = contact2 === void 0 ? void 0 : "Highbay last answered at ".concat(contactTime(contact2.at), "."), observation = [...outdated === void 0 ? [] : [progress, wait], contactLine].filter(Boolean).join(" ");
 return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)(import_jsx_runtime62.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { id, className: "adoption-baseline-copy", role: live ? "status" : void 0, tabIndex: -1, children: status }),
+/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { ref: noticeRef, id, className: "adoption-baseline-copy", role: live ? "status" : void 0, tabIndex: -1, children: status }),
 purpose === void 0 || outdated !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "adoption-baseline-copy", children: purpose }),
 observation === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "adoption-baseline-copy", children: observation }),
 holds === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { id: holdsID(id), className: "adoption-baseline-copy", hidden: reconnecting, children: holds })
@@ -126706,7 +126735,7 @@ children: restarting === "restart" ? "Restarting\u2026" : checkActionLabels[rest
 ] });
 }
 function DependencyCheckSection({ adoption, openRequest, controls, disabled, recoverFocus }) {
-let noticeID = (0, import_react41.useId)(), stoppable = controls.onStop === void 0 ? void 0 : stoppableCheck(adoption), restartable = controls.onRestart === void 0 ? void 0 : restartableCheck(adoption), stop = stoppable?.check === "dependencies" ? stoppable : void 0, restart = restartable?.check === "dependencies" ? restartable : void 0;
+let noticeID = (0, import_react41.useId)(), noticeRef = (0, import_react41.useRef)(null), recoverNotice = useFocusOnRemoval(noticeRef, "[data-check-destination]"), stoppable = controls.onStop === void 0 ? void 0 : stoppableCheck(adoption), restartable = controls.onRestart === void 0 ? void 0 : restartableCheck(adoption), stop = stoppable?.check === "dependencies" ? stoppable : void 0, restart = restartable?.check === "dependencies" ? restartable : void 0;
 if (!(adoption.next_action === "checking_design_dependencies" && adoption.dependency_check?.state !== "passed" && controls.onStop !== void 0) && restart === void 0) return null;
 let observation = runningCheckFor(adoption, adoption.dependency_check?.op_id), held = restart !== void 0 || adoption.dependency_check?.state === "stopping", shown2 = stop ?? restart, error62 = shown2 === void 0 ? null : controls.changeFor(shown2.opID)?.error ?? null, notice = held ? heldDesign("dependencies", openRequest) : designStartNotice(adoption);
 return /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "adoption-baseline", "aria-label": "Design dependency check", children: [
@@ -126715,6 +126744,7 @@ RunningCheckNotice,
 {
 running: observation,
 id: noticeID,
+noticeRef,
 live: observation === void 0,
 outdated: observation === void 0 ? notice : void 0,
 purpose: observation?.progress.type === "unobserved" ? dependencyCheckPurpose : void 0,
@@ -126729,7 +126759,7 @@ stop,
 restart,
 controls,
 disabled,
-recoverFocus,
+recoverFocus: recoverFocus ?? recoverNotice,
 describedBy: noticeID,
 stopDescribedBy: runningCheckStopDescription(noticeID)
 }
@@ -126765,7 +126795,7 @@ default:
 return;
 }
 }
-function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, hasUnsavedRequest, onRefresh, renderFindingFiles }) {
+function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, hasUnsavedRequest, headingRef, onRefresh, renderFindingFiles }) {
 let headingID2 = (0, import_react42.useId)(), { check: check2, recheck } = useRepositoryRecheck(onRefresh), { repository } = adoption, commitShort = shortCommit(repository.commit), fixes = blockers.map((finding) => blockerFix(finding.code, repository.source)), single = blockers.length === 1, singleFix = fixes[0], heading = single ? singleFix === void 0 ? blockers[0].title : "".concat(singleFix.action, " to continue") : "Fix these to continue", Heading = inFeatureBrief ? "h2" : "h1", needsCommitReminder = fixes.every((fix) => fix?.needsCommitReminder === !0), relatedFindings = repository.findings.filter(({ severity, files }) => severity === "warning" && files.type === "listed"), checking = check2?.read === !1, stillBlocked = check2?.read === !0 && check2.from !== adoption && check2.from.repository.commit === repository.commit;
 return /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("section", { className: "adoption-blockers", "aria-labelledby": headingID2, children: [
 repository.module_path === void 0 && commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("div", { className: "adoption-meta", children: [
@@ -126775,7 +126805,7 @@ commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("code", { children: commitShort })
 ] })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Heading, { id: headingID2, children: heading }),
+/* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Heading, { ref: headingRef, id: headingID2, tabIndex: -1, "data-check-destination": "", children: heading }),
 single ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(BlockerEvidence, { finding: blockers[0], renderFindingFiles }) : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("ul", { className: "adoption-blocker-list", children: blockers.map((finding, index2) => /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("li", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("h3", { children: fixes[index2]?.action ?? finding.title }),
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(BlockerEvidence, { finding, renderFindingFiles })
@@ -126807,10 +126837,11 @@ disabled,
 starting,
 error: error62,
 onPrepare,
-waitDetail
+waitDetail,
+headingRef
 }) {
 return /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("section", { className: "adoption-card", "aria-label": "Dependency update", children: [
-/* @__PURE__ */ (0, import_jsx_runtime65.jsx)("h2", { children: "The design needs newer dependencies" }),
+/* @__PURE__ */ (0, import_jsx_runtime65.jsx)("h2", { ref: headingRef, tabIndex: -1, "data-check-destination": "", children: "The design needs newer dependencies" }),
 /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("ul", { className: "adoption-findings", children: block.modules.map((module) => /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("li", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("code", { children: module.module }),
 " uses ",
@@ -126855,7 +126886,9 @@ onOpenBaselineOutput,
 onRefresh,
 renderFindingFiles
 }) {
-let headingRef = (0, import_react43.useRef)(null), recoverFocus = useFocusOnRemoval(headingRef), serviceNoticeID = (0, import_react43.useId)(), baselineNoticeID = (0, import_react43.useId)(), { repository, baseline, next_action: next } = adoption;
+let headingRef = (0, import_react43.useRef)(null), setHeading = (0, import_react43.useCallback)((node2) => {
+headingRef.current = node2;
+}, []), recoverFocus = useFocusOnRemoval(headingRef, "[data-check-destination]"), serviceNoticeID = (0, import_react43.useId)(), baselineNoticeID = (0, import_react43.useId)(), { repository, baseline, next_action: next } = adoption;
 if (repository.dependency_floor_block !== void 0) {
 let commit = repository.commit, prepare = canStartRepair && commit !== void 0 && onStartRepair !== void 0 ? () => onStartRepair(commit) : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
@@ -126866,6 +126899,7 @@ disabled,
 starting: startingRepair,
 error: repairError,
 onPrepare: prepare,
+headingRef: setHeading,
 waitDetail: adoption.repository_check_wait === void 0 ? void 0 : repositoryCheckWaitDetail(adoption.repository_check_wait)
 }
 );
@@ -126880,6 +126914,7 @@ blockers,
 disabled,
 inFeatureBrief,
 hasUnsavedRequest,
+headingRef: setHeading,
 onRefresh,
 renderFindingFiles
 }
@@ -126934,7 +126969,7 @@ className: "adoption-card",
 children: [
 compactRecovery || discoverOpening ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("header", { className: "adoption-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("div", { className: "adoption-title", children: [
-/* @__PURE__ */ (0, import_jsx_runtime65.jsx)("h2", { ref: headingRef, tabIndex: -1, children: repositoryClassLabel(repository.class) }),
+/* @__PURE__ */ (0, import_jsx_runtime65.jsx)("h2", { ref: setHeading, tabIndex: -1, "data-check-destination": "", children: repositoryClassLabel(repository.class) }),
 /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("div", { className: "adoption-meta", children: [
 repository.module_path === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("code", { children: repository.module_path }),
 commitShort === void 0 || openRequest === "waits" ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("span", { id: firstCommitTest ? baselineNoticeID : void 0, children: [
@@ -126949,13 +126984,31 @@ showBaseline && !showReview && !servicePending && !dependencyRestart || inFeatur
 ] }),
 compactRecovery ? null : repositoryFindings,
 showHomeServiceFailure ? /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("div", { className: "adoption-baseline", "aria-label": retryDependencies ? "Design dependency check" : "Service boundary check", children: [
-checkFailure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("p", { className: "workspace-error", role: "alert", children: checkFailure }),
+checkFailure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
+"p",
+{
+className: "workspace-error",
+role: "alert",
+tabIndex: discoverOpening ? -1 : void 0,
+"data-check-destination": discoverOpening ? "" : void 0,
+children: checkFailure
+}
+),
 retryBrief === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("p", { className: "adoption-baseline-copy", children: [
 "Saved request: ",
 /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("strong", { children: retryBrief.summary }),
 "."
 ] }),
-homeServiceNotice !== void 0 && (serviceCheckAction?.onRetry !== void 0 || retryBrief !== void 0) ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("p", { className: "adoption-baseline-copy", id: serviceNoticeID, children: homeServiceNotice }) : null,
+homeServiceNotice !== void 0 && (serviceCheckAction?.onRetry !== void 0 || retryBrief !== void 0) ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
+"p",
+{
+className: "adoption-baseline-copy",
+id: serviceNoticeID,
+tabIndex: discoverOpening && checkFailure === void 0 ? -1 : void 0,
+"data-check-destination": discoverOpening && checkFailure === void 0 ? "" : void 0,
+children: homeServiceNotice
+}
+) : null,
 retryError !== null ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("p", { className: "workspace-error", role: "alert", children: retryError }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("div", { className: "adoption-actions", children: [
 serviceCheckAction?.onRetry === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
@@ -126987,11 +127040,11 @@ adoption,
 openRequest,
 controls: checkControls,
 disabled,
-recoverFocus
+recoverFocus: discoverOpening ? void 0 : recoverFocus
 }
 ),
 importReviewEvidence ?? (showBaseline && (!firstCommitTest || baselineError !== null) ? /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("div", { className: "adoption-baseline", "data-recovery": compactRecovery || void 0, children: [
-compactRecovery ? /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("p", { id: baselineNoticeID, className: "adoption-baseline-copy", tabIndex: -1, children: [
+compactRecovery ? /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("p", { ref: setHeading, id: baselineNoticeID, className: "adoption-baseline-copy", tabIndex: -1, children: [
 baseline === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)(import_jsx_runtime65.Fragment, { children: [
 "Checked commit ",
 /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("code", { children: shortCommit(baseline.commit) }),
@@ -127002,8 +127055,8 @@ requestSaved ? "Your request is saved. " : null,
 "Rerun the tests locally. Commit your fix to test it here. ",
 continuesRequest ?? "Tests must pass before design can continue."
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)(import_jsx_runtime65.Fragment, { children: [
-optionalOpeningTest ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("div", { className: "adoption-baseline-head", children: /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("strong", { children: "Existing tests" }) }) : summary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("div", { className: "adoption-baseline-head", children: [
-/* @__PURE__ */ (0, import_jsx_runtime65.jsx)("strong", { children: summary.heading }),
+optionalOpeningTest ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("div", { className: "adoption-baseline-head", children: discoverOpening && !servicePending ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("h2", { ref: setHeading, tabIndex: -1, "data-check-destination": "", children: "Existing tests" }) : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("strong", { children: "Existing tests" }) }) : summary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("div", { className: "adoption-baseline-head", children: [
+discoverOpening && !servicePending ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("h2", { ref: setHeading, tabIndex: -1, "data-check-destination": "", children: summary.heading }) : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("strong", { children: summary.heading }),
 currentRun ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(RunningCheckBadge, { running: runningCheck }) : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(Badge, { variant: summary.badgeVariant, children: summary.badgeLabel })
 ] }),
 runningCheck === void 0 && baselineDetail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
@@ -130800,7 +130853,7 @@ onContinue,
 onNavigate,
 onRefresh
 }) {
-let headingID2 = (0, import_react52.useId)(), headingRef = (0, import_react52.useRef)(null), recoverFocus = useFocusOnRemoval(headingRef), confirmID = (0, import_react52.useId)(), serviceNoticeID = (0, import_react52.useId)(), cleanup = migration.cleanup, activeCleanup = isActiveLegacyCleanup(cleanup) ? cleanup : void 0, restoreOriginalFolder = migration.state === "original_folder_required", showCheckoutMoved = migration.state === "checkout_changed", retainedCleanup = activeCleanup ?? ((showCheckoutMoved || restoreOriginalFolder) && cleanup?.candidate !== void 0 ? cleanup : void 0), startShort = shortCommit(migration.starting_commit), migrationShort = shortCommit(migration.migration_commit), featureShort = shortCommit(migration.feature_commit), candidate = retainedCleanup?.candidate, candidateShort = shortCommit(candidate?.commit), busy = disabled || pending !== null, canApproveCleanup = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "available" && candidate !== void 0 && diffProblem === void 0, status = activeCleanup !== void 0 && migration.state === "cleanup" ? cleanupStatusSummary(activeCleanup, migration.target_branch, canApproveCleanup) : migrationStatusSummary(migration, failedBaselineCommit, incompleteBaseline), showUnavailableApproval = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "unavailable", approvalReasonVisible = migration.state === "cleanup" && activeCleanup?.state === "ready_for_approval" && (diffProblem !== void 0 || showUnavailableApproval), showCleanupResume = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.worker_action !== "none", showCleanupDiscard = activeCleanup !== void 0 && canDiscardLegacyCleanup(activeCleanup), showCleanupChoice = migration.state === "cleanup" && activeCleanup === void 0, retiredCount = candidate?.retired_files.length ?? 0, canReviewFiles = retainedCleanup !== void 0 && retiredCount > 0 && retainedCleanup.state !== "discarding" && retainedCleanup.state !== "discarded", partitionedRetired = candidate === void 0 ? null : partitionRetiredFiles(candidate.retired_files), confirmKey = activeCleanup === void 0 ? null : cleanupConfirmationKey(activeCleanup), needsConfirmation = candidate !== void 0 && requiresDeliberateCleanupConfirmation(candidate), confirmed = confirmKey !== null && confirmedKey === confirmKey, showTopResume = !canApproveCleanup && showCleanupResume, showTopDiscard = !canApproveCleanup && showCleanupDiscard, showMigrationLink = migration.state === "designing", featureChangeID = migration.feature_change_id, showFeatureLink = featureChangeID !== void 0 && !inFeatureBrief && (migration.state === "ready" || migration.state === "restart" || migrationOffersImportReview(migration) || serviceCheck !== void 0), checkingDesign = serviceCheck?.action === "checking_service_imports" || serviceCheck?.action === "checking_design_dependencies", showServiceAction = !inFeatureBrief && serviceCheck?.onRetry !== void 0 && !checkingDesign, showStop = !inFeatureBrief && checkingDesign && serviceCheck.onStop !== void 0, showRetryButton = !inFeatureBrief && migration.state === "retry_architect", readyToPlan = migration.state === "ready_to_plan", showStatusBadge = !(approvalReasonVisible && serviceCheck === void 0) && !(readyToPlan && inFeatureBrief), layoutReason = readyToPlan && repository !== void 0 && hasRepositoryLayoutReason(repository) ? repository : void 0, boundaryFiles = readyToPlan ? boundaryReview : void 0, showTopActions = showCleanupChoice || showTopResume || canReviewFiles || showTopDiscard || showMigrationLink || showFeatureLink || showServiceAction || showStop || showRetryButton || readyToPlan || migration.can_stop, storySummary = candidate === void 0 ? null : cleanupStoryCheckSummary(candidate), storyRunID = candidate?.story_run_id;
+let headingID2 = (0, import_react52.useId)(), headingRef = (0, import_react52.useRef)(null), recoverFocus = useFocusOnRemoval(headingRef, "[data-check-destination]"), confirmID = (0, import_react52.useId)(), serviceNoticeID = (0, import_react52.useId)(), cleanup = migration.cleanup, activeCleanup = isActiveLegacyCleanup(cleanup) ? cleanup : void 0, restoreOriginalFolder = migration.state === "original_folder_required", showCheckoutMoved = migration.state === "checkout_changed", retainedCleanup = activeCleanup ?? ((showCheckoutMoved || restoreOriginalFolder) && cleanup?.candidate !== void 0 ? cleanup : void 0), startShort = shortCommit(migration.starting_commit), migrationShort = shortCommit(migration.migration_commit), featureShort = shortCommit(migration.feature_commit), candidate = retainedCleanup?.candidate, candidateShort = shortCommit(candidate?.commit), busy = disabled || pending !== null, canApproveCleanup = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "available" && candidate !== void 0 && diffProblem === void 0, status = activeCleanup !== void 0 && migration.state === "cleanup" ? cleanupStatusSummary(activeCleanup, migration.target_branch, canApproveCleanup) : migrationStatusSummary(migration, failedBaselineCommit, incompleteBaseline), showUnavailableApproval = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "unavailable", approvalReasonVisible = migration.state === "cleanup" && activeCleanup?.state === "ready_for_approval" && (diffProblem !== void 0 || showUnavailableApproval), showCleanupResume = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.worker_action !== "none", showCleanupDiscard = activeCleanup !== void 0 && canDiscardLegacyCleanup(activeCleanup), showCleanupChoice = migration.state === "cleanup" && activeCleanup === void 0, retiredCount = candidate?.retired_files.length ?? 0, canReviewFiles = retainedCleanup !== void 0 && retiredCount > 0 && retainedCleanup.state !== "discarding" && retainedCleanup.state !== "discarded", partitionedRetired = candidate === void 0 ? null : partitionRetiredFiles(candidate.retired_files), confirmKey = activeCleanup === void 0 ? null : cleanupConfirmationKey(activeCleanup), needsConfirmation = candidate !== void 0 && requiresDeliberateCleanupConfirmation(candidate), confirmed = confirmKey !== null && confirmedKey === confirmKey, showTopResume = !canApproveCleanup && showCleanupResume, showTopDiscard = !canApproveCleanup && showCleanupDiscard, showMigrationLink = migration.state === "designing", featureChangeID = migration.feature_change_id, showFeatureLink = featureChangeID !== void 0 && !inFeatureBrief && (migration.state === "ready" || migration.state === "restart" || migrationOffersImportReview(migration) || serviceCheck !== void 0), checkingDesign = serviceCheck?.action === "checking_service_imports" || serviceCheck?.action === "checking_design_dependencies", showServiceAction = !inFeatureBrief && serviceCheck?.onRetry !== void 0 && !checkingDesign, showStop = !inFeatureBrief && checkingDesign && serviceCheck.onStop !== void 0, showRetryButton = !inFeatureBrief && migration.state === "retry_architect", readyToPlan = migration.state === "ready_to_plan", showStatusBadge = !(approvalReasonVisible && serviceCheck === void 0) && !(readyToPlan && inFeatureBrief), layoutReason = readyToPlan && repository !== void 0 && hasRepositoryLayoutReason(repository) ? repository : void 0, boundaryFiles = readyToPlan ? boundaryReview : void 0, showTopActions = showCleanupChoice || showTopResume || canReviewFiles || showTopDiscard || showMigrationLink || showFeatureLink || showServiceAction || showStop || showRetryButton || readyToPlan || migration.can_stop, storySummary = candidate === void 0 ? null : cleanupStoryCheckSummary(candidate), storyRunID = candidate?.story_run_id;
 return /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)(
 "section",
 {
@@ -135466,7 +135519,7 @@ setWithdrawing(!1);
 }
 return /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)(WorkspaceStage, { layout: requestInLead ? "solo" : "split", view: "brief", children: [
 /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)(StageLead, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime95.jsx)("h1", { ref: headingRef, tabIndex: -1, children: stage.text }),
+/* @__PURE__ */ (0, import_jsx_runtime95.jsx)("h1", { ref: headingRef, tabIndex: -1, "data-check-destination": "", children: stage.text }),
 showDeliveryStatus ? /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("p", { className: "stage-subtitle brief-delivery-status", children: deliveryStatus }) : null,
 repairLeads && settledRepair?.state === "merged" ? /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("p", { className: "stage-subtitle", children: [
 "On branch ",
@@ -136039,7 +136092,7 @@ view !== "start" && !direct ? /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)("di
 layoutChoice && review === void 0 ? compare : null
 ] }) : null,
 view === "start" ? /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)("section", { className: "discover-choices", "aria-label": "Choose how to start", children: [
-/* @__PURE__ */ (0, import_jsx_runtime97.jsx)("h1", { children: review === void 0 ? layoutHeading : "Review existing imports" }),
+/* @__PURE__ */ (0, import_jsx_runtime97.jsx)("h1", { tabIndex: -1, "data-check-destination": review !== void 0 ? "" : void 0, children: review === void 0 ? layoutHeading : "Review existing imports" }),
 review === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)("p", { className: "discover-finding", children: [
 plain ? "Highbay uses a Goa design to generate API code." : /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)(import_jsx_runtime97.Fragment, { children: [
 "Highbay groups each service\u2019s Goa design with its code.",
@@ -136226,7 +136279,7 @@ className: "adoption-card",
 "aria-label": namedByStage ? "Earlier check" : void 0,
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("header", { className: "adoption-head", children: /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("div", { className: "adoption-title", children: [
-namedByStage ? null : /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("h2", { id: headingID2, children: "Check whether the earlier commands stopped" }),
+namedByStage ? null : /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("h2", { id: headingID2, tabIndex: -1, "data-check-destination": tester === void 0 ? "" : void 0, children: "Check whether the earlier commands stopped" }),
 /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("div", { className: "adoption-meta", children: [
 repository === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)(import_jsx_runtime98.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("span", { children: repository.check === "baseline" ? "Baseline tests" : serviceBoundary ? "Service boundary check" : "Dependency check" }),

@@ -70,7 +70,7 @@ export function UnconfirmedCheckNotice({
       aria-labelledby={namedByStage ? undefined : headingID} aria-label={namedByStage ? "Earlier check" : undefined}>
       <header className="adoption-head">
         <div className="adoption-title">
-          {namedByStage ? null : <h2 id={headingID}>Check whether the earlier commands stopped</h2>}
+          {namedByStage ? null : <h2 id={headingID} tabIndex={-1} data-check-destination={tester === undefined ? "" : undefined}>Check whether the earlier commands stopped</h2>}
           <div className="adoption-meta">
             {repository === undefined ? null : <>
               <span>{repository.check === "baseline" ? "Baseline tests"
