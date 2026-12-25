@@ -66,6 +66,10 @@ export interface RepositoryMigrationPanelProps {
   onOpenOutput: OpenCheckOutput;
   onOpenStoryReport: (runID: string) => void;
   onRetryArchitect: (changeID: string) => void;
+  // onContinue asks the Architect to plan a migration whose checks passed,
+  // naming the saved work (the feature, or the standalone migration) and the
+  // commit this page showed.
+  onContinue: (changeID: string, commit: string) => void;
   onNavigate: (address: WorkspaceAddress) => void;
   onRefresh: () => void;
 }
@@ -101,6 +105,7 @@ export function RepositoryMigrationPanel({
   onOpenOutput,
   onOpenStoryReport,
   onRetryArchitect,
+  onContinue,
   onNavigate,
   onRefresh,
 }: RepositoryMigrationPanelProps) {
@@ -161,8 +166,10 @@ export function RepositoryMigrationPanel({
   const showServiceAction = !inFeatureBrief && serviceCheck?.onRetry !== undefined && !checkingDesign;
   const showStop = !inFeatureBrief && checkingDesign && serviceCheck.onStop !== undefined;
   const showRetryButton = !inFeatureBrief && migration.state === "retry_architect";
+  // On the feature's own page its request card offers the same continue.
+  const showContinueButton = !inFeatureBrief && migration.state === "ready_to_plan";
   const showTopActions = showCleanupChoice || showTopResume || canReviewFiles ||
-    showTopDiscard || showMigrationLink || showFeatureLink || showServiceAction || showStop || showRetryButton || migration.can_stop;
+    showTopDiscard || showMigrationLink || showFeatureLink || showServiceAction || showStop || showRetryButton || showContinueButton || migration.can_stop;
 
   const storySummary = candidate === undefined ? null : cleanupStoryCheckSummary(candidate);
   const storyRunID = candidate?.story_run_id;
@@ -329,6 +336,15 @@ export function RepositoryMigrationPanel({
               onClick={() => onRetryArchitect(migration.migration_change_id)}
             >
               Send to Architect
+            </Button>
+          ) : null}
+          {showContinueButton ? (
+            <Button
+              variant="primary"
+              disabled={busy || migrationActionPending}
+              onClick={() => onContinue(migration.feature_change_id ?? migration.migration_change_id, migration.starting_commit)}
+            >
+              Plan migration
             </Button>
           ) : null}
           {migration.can_stop ? (

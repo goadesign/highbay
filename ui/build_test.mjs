@@ -6341,6 +6341,69 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(cleanupTicketCalls[0].payload.service_key, undefined);
 });
 
+test("a migration ready to plan offers Plan migration once, naming the saved work and the commit the page showed", async () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const startCommit = "0123456789abcdef0123456789abcdef01234567";
+  const standalone = {
+    migration_change_id: "change-migration",
+    starting_commit: startCommit,
+    target_branch: "main",
+    checkout_commit: startCommit,
+    state: "ready_to_plan",
+    can_stop: true,
+  };
+  const feature = { ...standalone, feature_change_id: "change-feature", can_stop: false };
+  const continued = [];
+  const props = (migration, inFeatureBrief = false) => ({
+    migration, inFeatureBrief, disabled: false, pending: null, error: null, confirmedKey: null,
+    onStopMigration() {}, onStartCleanup() {}, onSkipCleanup() {}, onApproveCleanup() {}, onDiscardCleanup() {},
+    onConfirmChange() {}, onReviewFiles() {}, onRestoreCleanupDiff() {}, onReadRestoredDiff() {},
+    onOpenOutput() {}, onOpenStoryReport() {}, onRetryArchitect() {},
+    onContinue: (changeID, commit) => continued.push([changeID, commit]),
+    onNavigate() {}, onRefresh() {},
+  });
+  const plans = (html) => (html.match(/>Plan migration</g) ?? []).length;
+
+  const { RepositoryMigrationPanel: Panel } = bundleChannelModule("src/features/project/migration-panel.tsx");
+  const discover = renderToStaticMarkup(React.createElement(Panel, props(standalone)));
+  assert.equal(plans(discover), 1);
+  assert.match(discover, /Ready to plan/);
+  assert.match(discover, /The Architect has not been asked to open the migration yet/);
+  assert.doesNotMatch(discover, /Send to Architect|Starting migration/);
+  const featurePage = renderToStaticMarkup(React.createElement(Panel, props(feature, true)));
+  assert.equal(plans(featurePage), 0, "the feature's request card owns its continue");
+  assert.match(featurePage, /Your feature stays queued/);
+  for (const state of ["waiting_for_architect", "retry_architect"]) {
+    const html = renderToStaticMarkup(React.createElement(Panel, props({ ...standalone, state })));
+    assert.equal(plans(html), 0, state);
+  }
+
+  const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
+  const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const root = createRoot(window.document.getElementById("root"));
+  try {
+    const { RepositoryMigrationPanel } = bundleChannelModule("src/features/project/migration-panel.tsx", new Map(), runtime);
+    for (const migration of [standalone, feature]) {
+      await React.act(() => root.render(React.createElement(RepositoryMigrationPanel, props(migration))));
+      const button = Array.from(window.document.querySelectorAll("button"))
+        .find((item) => item.textContent.trim() === "Plan migration");
+      assert.ok(button, "Plan migration");
+      await React.act(() => button.click());
+    }
+  } finally {
+    await React.act(() => root.unmount());
+    Object.assign(globalThis, previous);
+    window.close();
+  }
+  assert.deepEqual(continued, [["change-migration", startCommit], ["change-feature", startCommit]]);
+});
+
 function bundleChannelModule(entry, stored = new Map(), runtime = {}) {
   const window = { localStorage: {
     get length() { return stored.size; },

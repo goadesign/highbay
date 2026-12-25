@@ -212,6 +212,90 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	assert.Nil(t, changes.MigrationToFrame)
 }
 
+// TestMigrationContinuesAfterChecksPassAway covers a migration whose
+// baseline passes while another commit is checked out. On return the owner
+// plans it once through the shared continue operation; a page from an
+// earlier moment never sends a second notice.
+func TestMigrationContinuesAfterChecksPassAway(t *testing.T) {
+	t.Parallel()
+	for _, row := range []struct {
+		name    string
+		feature bool
+	}{
+		{name: "standalone migration"},
+		{name: "feature behind its migration", feature: true},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
+			f := newBaselineAway(t)
+			saved := startAwayMigration(t, f, row.feature)
+			f.passAway(t)
+
+			elsewhere := readAwayMigration(t, f)
+			assert.NotEqual(t, "ready_to_plan", elsewhere.State, "nothing is ready on another commit")
+			f.returnToChecked(t)
+
+			migration := readAwayMigration(t, f)
+			assert.Equal(t, "ready_to_plan", migration.State)
+			assert.Equal(t, f.checked, migration.StartingCommit)
+			if row.feature {
+				assertMigrationBriefAction(t, f.cp, f.user, saved, "continue")
+			}
+			changes, err := f.cp.ListChanges(f.guide)
+			require.NoError(t, err)
+			assert.Equal(t, &genhighbay.MigrationAssignment{
+				ChangeID: migration.MigrationChangeID, StartingCommit: f.checked,
+			}, changes.MigrationToFrame)
+			assert.Empty(t, migrationWakes(f))
+
+			// A page that showed the migration on another starting commit,
+			// such as a feature's migration since restarted, is refused.
+			stale := &genhighbay.ContinueRepositoryDesignPayload{ChangeID: saved, Commit: f.away}
+			assert.Equal(t, "conflict", goaErrorName(f.cp.ContinueRepositoryDesign(f.user, stale)))
+			assert.Empty(t, migrationWakes(f))
+
+			continued := &genhighbay.ContinueRepositoryDesignPayload{ChangeID: saved, Commit: f.checked}
+			require.NoError(t, f.cp.ContinueRepositoryDesign(f.user, continued))
+			assert.Equal(t, []string{"wake-migration"}, migrationWakes(f))
+			assert.Equal(t, "waiting_for_architect", readAwayMigration(t, f).State)
+			assert.Equal(t, "conflict", goaErrorName(f.cp.ContinueRepositoryDesign(f.user, continued)),
+				"a second click finds the notice sent")
+
+			_, err = f.cp.BeginMigrationChange(f.guide, &genhighbay.BeginMigrationChangePayload{
+				ChangeID: migration.MigrationChangeID, StartingCommit: f.checked,
+				Brief: "Preserve the existing program.",
+			})
+			require.NoError(t, err)
+			// Framing saves a request under the migration's ID with a sent
+			// delivery, so continuing it again finds nothing outstanding.
+			assert.Equal(t, "conflict", goaErrorName(f.cp.ContinueRepositoryDesign(f.user, continued)))
+			assert.Equal(t, []string{"wake-migration"}, migrationWakes(f))
+		})
+	}
+	t.Run("stale page after the automatic post failed", func(t *testing.T) {
+		t.Parallel()
+		f := newBaselineAway(t)
+		saved := startAwayMigration(t, f, false)
+		f.passAway(t)
+		f.returnToChecked(t)
+		require.Equal(t, "ready_to_plan", readAwayMigration(t, f).State)
+		// The page shows Plan migration; startup then delivers the same notice
+		// and the Architect is offline.
+		f.fixture.mu.Lock()
+		f.fixture.wakeErr = errors.New("the Architect was offline")
+		f.fixture.mu.Unlock()
+		f.reopen(t)
+		f.cp.work.wait(checkWork)
+		require.Equal(t, []string{"wake-migration"}, migrationWakes(f))
+		require.Equal(t, "retry_architect", readAwayMigration(t, f).State)
+
+		continued := &genhighbay.ContinueRepositoryDesignPayload{ChangeID: saved, Commit: f.checked}
+		assert.Equal(t, "conflict", goaErrorName(f.cp.ContinueRepositoryDesign(f.user, continued)))
+		assert.Equal(t, []string{"wake-migration"}, migrationWakes(f), "only the owner's retry may post again")
+		assert.Equal(t, "retry_architect", readAwayMigration(t, f).State)
+	})
+}
+
 // assertMigrationBriefAction checks both places the owner can open the saved feature.
 func assertMigrationBriefAction(
 	t *testing.T, cp *ControlPlane, ctx context.Context, changeID string, expected genhighbay.BriefAction,
@@ -227,4 +311,49 @@ func assertMigrationBriefAction(
 	})
 	require.NotEqual(t, -1, index)
 	assert.Equal(t, &expected, workspace.Designing[index].Action)
+}
+
+// startAwayMigration accepts a migration on the fixture's checked commit and
+// returns the ID the page continues: the standalone migration's, or the
+// feature's when the migration holds a feature.
+func startAwayMigration(t *testing.T, f *baselineAway, feature bool) string {
+	t.Helper()
+	service := genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."})
+	if feature {
+		saved, err := f.cp.StartRepositoryBrief(f.user, &genhighbay.StartRepositoryBriefPayload{
+			SubmissionKey: "0d6f5b0e-3b55-4f58-9a6d-2f3c4e5a6b7c", Commit: f.checked,
+			Brief: "Add a report after migration.", Attachments: []*genhighbay.TeamMessageAttachment{},
+			Strategy: new(genhighbay.RepositoryStrategy("migrate_first")), Service: service,
+		})
+		require.NoError(t, err)
+		return saved.ChangeID
+	}
+	started, err := f.cp.StartRepositoryMigration(f.user, &genhighbay.StartRepositoryMigrationPayload{
+		Commit: f.checked, SubmissionKey: "5b1c7e2a-8d3f-4a6b-9c0d-1e2f3a4b5c6d", Branch: "main",
+		Service: service,
+	})
+	require.NoError(t, err)
+	return started.MigrationChangeID
+}
+
+// readAwayMigration reads the workspace's migration as the owner's page does.
+func readAwayMigration(t *testing.T, f *baselineAway) *genhighbay.RepositoryMigration {
+	t.Helper()
+	workspace, err := f.cp.GetWorkspace(f.user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Migration)
+	return workspace.Migration
+}
+
+// migrationWakes lists the Architect's migration notices in send order.
+func migrationWakes(f *baselineAway) []string {
+	f.fixture.mu.Lock()
+	defer f.fixture.mu.Unlock()
+	var wakes []string
+	for _, call := range f.fixture.calls {
+		if call == "wake-migration" {
+			wakes = append(wakes, call)
+		}
+	}
+	return wakes
 }

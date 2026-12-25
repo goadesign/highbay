@@ -174,7 +174,7 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 	}
 	if principal, _ := PrincipalFromContext(ctx); principal.Kind == CallerGuide && state.migration != nil {
 		switch state.migration.State {
-		case "waiting_for_architect", "retry_architect":
+		case "waiting_for_architect", "retry_architect", "ready_to_plan":
 			state.list.MigrationToFrame = &genhighbay.MigrationAssignment{
 				ChangeID: state.migration.MigrationChangeID, StartingCommit: state.migration.StartingCommit,
 			}

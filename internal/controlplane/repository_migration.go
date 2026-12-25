@@ -497,6 +497,57 @@ func (c *ControlPlane) deliverMigrationNotice(ctx context.Context, changeID stri
 	if err != nil || notice.Task.Kind == "" {
 		return err
 	}
+	return c.sendMigrationNotice(ctx, changeID, notice)
+}
+
+// continueMigration sends the ordinary notice of a migration the owner saw
+// ready to plan on commit: its checks passed, for example while another
+// commit was checked out, and no notice has been sent. The caller holds the
+// workspace lock. A page that is no longer current is refused, so a stale
+// click never retries an unconfirmed notice, starts a check or clears a
+// failure.
+func (c *ControlPlane) continueMigration(
+	ctx context.Context, changeID string, commit genhighbay.RepositoryCommit,
+) error {
+	notice, err := c.claimContinuedMigration(ctx, changeID, commit)
+	if err != nil {
+		return err
+	}
+	return c.sendMigrationNotice(ctx, changeID, notice)
+}
+
+// claimContinuedMigration compares the observed commit, checks readiness and
+// claims the queued notice in one card-lock hold. A migration that restarted
+// on a newer commit keeps its identity, so the commit comparison belongs here.
+func (c *ControlPlane) claimContinuedMigration(
+	ctx context.Context, changeID string, commit genhighbay.RepositoryCommit,
+) (ArchitectNotice, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	start, err := c.loadMigrationAuthorization(changeID)
+	if err != nil {
+		return ArchitectNotice{}, err
+	}
+	if start.binding.Target.Commit != commit {
+		return ArchitectNotice{}, migrationChangedSincePage()
+	}
+	notice, err := c.claimMigrationNoticeLocked(ctx, start, false)
+	switch {
+	case err != nil && !expectedRequestRefusal(err):
+		return ArchitectNotice{}, err
+	case err != nil || notice.Task.Kind == "":
+		// Sent, being sent, unconfirmed, framed, stopped or no longer ready:
+		// the reread page shows the step that applies now.
+		return ArchitectNotice{}, migrationChangedSincePage()
+	}
+	return notice, nil
+}
+
+// sendMigrationNotice makes the team call for a claimed notice after the card
+// lock is released, then saves whether the Architect received it.
+func (c *ControlPlane) sendMigrationNotice(
+	ctx context.Context, changeID string, notice ArchitectNotice,
+) error {
 	noticeErr := c.team.Service.WakeArchitect(ctx, notice, nil)
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -525,6 +576,17 @@ func (c *ControlPlane) claimMigrationNotice(
 	if err != nil {
 		return ArchitectNotice{}, err
 	}
+	return c.claimMigrationNoticeLocked(ctx, start, explicit)
+}
+
+// claimMigrationNoticeLocked checks the loaded migration's readiness on the
+// current checkout and saves the sending claim. A readiness caller claims
+// only a queued notice; the owner's explicit retry also claims an unconfirmed
+// one. The caller holds the card lock.
+func (c *ControlPlane) claimMigrationNoticeLocked(
+	ctx context.Context, start migrationAuthorization, explicit bool,
+) (ArchitectNotice, error) {
+	changeID := start.changeID
 	if start.standalone != nil && start.standalone.Stopped {
 		return ArchitectNotice{}, genhighbay.MakeConflict(errors.New("the owner stopped this migration"))
 	}
@@ -673,7 +735,14 @@ func (c *ControlPlane) renderRepositoryMigration(
 		return result, nil
 	}
 	result.State = "waiting_for_architect"
-	if migration.Notice == "retry" && c.requireMigrationCheckout(ctx, *migration, migration.Target.Commit) == nil {
+	switch {
+	case migration.Notice == "queued":
+		// The checks passed and no notice was claimed, for example because
+		// they finished while another commit was checked out. The owner
+		// continues it, and claimContinuedMigration rechecks this readiness
+		// under the card lock before it claims the notice.
+		result.State = "ready_to_plan"
+	case migration.Notice == "retry" && c.requireMigrationCheckout(ctx, *migration, migration.Target.Commit) == nil:
 		result.State = "retry_architect"
 	}
 	return result, nil
@@ -797,6 +866,12 @@ func migrationHoldsFeature() error {
 // local ref or commit, or a checkout whose Git state could not be verified.
 func migrationStartingPointChanged() error {
 	return genhighbay.MakeConflict(errMigrationCheckoutMoved)
+}
+
+// migrationChangedSincePage refuses a continue whose page no longer shows the
+// migration's current step; the page reads the migration again.
+func migrationChangedSincePage() error {
+	return genhighbay.MakeConflict(errors.New("this migration changed after the page loaded; Discover shows its next step"))
 }
 
 // migrationFolderRequired refuses migration actions when the server can

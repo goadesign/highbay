@@ -474,6 +474,8 @@ func (c *ControlPlane) briefNextAction(
 			switch migration.State {
 			case "retry_architect":
 				return "retry"
+			case "ready_to_plan":
+				return "continue"
 			case "ready", "restart", migrationImportReviewRequired, "unowned_files":
 				return "start"
 			}
