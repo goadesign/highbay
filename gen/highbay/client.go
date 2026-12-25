@@ -2241,7 +2241,7 @@ func (c *Client) CheckBuildWorkingCopy(ctx context.Context, p *CheckBuildWorking
 // ListBuildIgnoredCollisionPaths may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The working copy review is no longer open.
 //   - "target_changed" (type *BuildTargetChanged): The build target changed before Highbay could list the paths.
-//   - "conflict" (type *goa.ServiceError): The copy is busy, the build is paused, or the listing changed. The owner can reopen the list.
+//   - "conflict" (type *goa.ServiceError): The copy is busy, build setup is unfinished, or the listing changed. The owner can reopen the list.
 //   - "unprocessable" (type *goa.ServiceError): The continuation does not identify a page in this listing.
 //   - "unavailable" (type *goa.ServiceError): Highbay could not read the working copy or the assigned branch.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.

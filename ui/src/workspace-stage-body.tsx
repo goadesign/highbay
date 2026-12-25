@@ -71,6 +71,8 @@ export interface WorkspaceStageBodyProps {
   disconnected: boolean;
   disabled: boolean;
   buildBusy: boolean;
+  // buildRunPending is true while this build's Pause or Resume request is outstanding.
+  buildRunPending: boolean;
   showBuild: boolean;
   onPauseBuild?: () => void;
   heading: string | undefined;
@@ -158,7 +160,7 @@ export interface WorkspaceStageBodyProps {
 
 export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactElement {
   const {
-    mergeNotice, proposalArrival, address, workspace, disconnected, disabled, buildBusy, showBuild, onPauseBuild,
+    mergeNotice, proposalArrival, address, workspace, disconnected, disabled, buildBusy, buildRunPending, showBuild, onPauseBuild,
     heading, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
     included, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
@@ -299,6 +301,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         buildError={buildError}
         subjectError={subjectError?.message ?? null}
         buildBusy={buildBusy}
+        buildRunPending={buildRunPending}
         disconnected={disconnected}
         agents={agents}
         serviceTitles={serviceTitles}

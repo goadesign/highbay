@@ -410,79 +410,39 @@ var _ = m.Design("Architecture", "Model-only system", func() {
 	})
 }
 
+// TestEvaluateRejectsInvalidStoryDeclarations checks that the evaluator
+// returns every invalid flow's diagnostic when a Story-only project pins
+// Goa before CompleteSources was added.
 func TestEvaluateRejectsInvalidStoryDeclarations(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
 	}
-	ctx := t.Context()
-
-	cases := []struct {
-		name    string
-		design  string
-		wantErr string
-	}{
-		{
-			name: "undeclared_actor_in_step",
-			design: `package design
+	const design = `package design
 
 import . "github.com/goadesign/highbay/story/dsl"
 
 var _ = Story("Returns", func() {
 	Actor("warehouse-worker", "Warehouse Worker")
-	Flow("return-parcel", "Return a parcel", func() {
-		Trigger("logged", "ghost-actor", "Logs a parcel")
+
+	Flow("unknown-return-actor", "Return handled by an unknown actor", func() {
+		Trigger("unknown-actor-log", "ghost-actor", "Logs a parcel")
 	})
-})
-`,
-			wantErr: `actor "ghost-actor" is not declared in Story "Returns"`,
-		},
-		{
-			name: "duplicate_step_key_in_flow",
-			design: `package design
-
-import . "github.com/goadesign/highbay/story/dsl"
-
-var _ = Story("Returns", func() {
-	Actor("warehouse-worker", "Warehouse Worker")
-	Flow("return-parcel", "Return a parcel", func() {
+	Flow("duplicate-return-step", "Return with a repeated step key", func() {
 		Trigger("logged", "warehouse-worker", "Logs a parcel")
-		Happens("logged", "Finishes logging", func() {
-			After("logged")
-			AsOutcome()
-		})
+		Happens("logged", "Finishes logging", func() { AsOutcome() })
 	})
-})
-`,
-			wantErr: `duplicate key "logged"`,
-		},
-		{
-			name: "multiple_starts_in_flow",
-			design: `package design
-
-import . "github.com/goadesign/highbay/story/dsl"
-
-var _ = Story("Returns", func() {
-	Actor("warehouse-worker", "Warehouse Worker")
-	Flow("return-parcel", "Return a parcel", func() {
+	Flow("return-parcel", "Return with two starts", func() {
 		Trigger("first-start", "warehouse-worker", "Logs a parcel")
 		Trigger("second-start", "warehouse-worker", "Logs another parcel")
 	})
 })
-`,
-			wantErr: `flow "return-parcel" has more than one starting step`,
-		},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			files := storySnapshot(t, preCompleteSourcesGoa, map[string]string{
-				"design/stories.go": tc.design,
-			})
-			_, err := testEvaluator.Evaluate(ctx, ModuleSnapshot{Files: files})
-			require.Error(t, err)
-			assert.ErrorContains(t, err, tc.wantErr)
-		})
-	}
+`
+	files := storySnapshot(t, preCompleteSourcesGoa, map[string]string{"design/stories.go": design})
+	_, err := testEvaluator.Evaluate(t.Context(), ModuleSnapshot{Files: files})
+	require.Error(t, err)
+	assert.ErrorContains(t, err, `actor "ghost-actor" is not declared in Story "Returns"`)
+	assert.ErrorContains(t, err, `duplicate key "logged"`)
+	assert.ErrorContains(t, err, `flow "return-parcel" has more than one starting step`)
 }
 
 // storySnapshot adds the manifest for the requested Story and Goa combination.

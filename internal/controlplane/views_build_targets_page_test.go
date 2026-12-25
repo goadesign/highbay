@@ -104,7 +104,7 @@ const openBuild = link => openPage(origin, {link, search: "?view=build"});
 const openReview = async page => {
   await until(() => page.$(selector)?.textContent.includes("Uncommitted changes block the branch switch"), "Build lost the working copy review");
   expect(page.text(selector).includes("2 paths from the last check") &&
-    page.text(selector).includes("Commit or stash the changes, including new files, then check again to resume."),
+    page.text(selector).includes("Commit or stash the changes, including new files. Then check again to resume."),
     "the review did not explain the blocking checkout and how to preserve the work");
   page.$("#highbay-needs-you-toggle").click();
   await until(() => page.text("#highbay-needs-you-tray").includes("2 uncommitted files"), "Needs you lost the same review");

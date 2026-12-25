@@ -67,6 +67,9 @@ func (c *ControlPlane) CheckBuildWorkingCopy(
 func (c *ControlPlane) recheckBuilderCopyReview(ctx context.Context, targetID, reviewID string) error {
 	_, err := c.withBuilderCopyReview(ctx, targetID, reviewID,
 		func(workspace string, build buildFile, review builderCopyReview) error {
+			if build.Paused {
+				return genhighbay.MakeConflict(errors.New("Resume the build before checking the Builder's copy."))
+			}
 			observation, err := c.observeBuilderCopyReview(ctx, workspace, build, review)
 			if err != nil {
 				return genhighbay.MakeUnavailable(err)
@@ -96,9 +99,9 @@ func (c *ControlPlane) withBuilderCopyReview(
 		c.mu.RUnlock()
 		return false, nil
 	}
-	if build.Paused || !build.targetSetupAcceptsWork() {
+	if !build.targetSetupAcceptsWork() {
 		c.mu.RUnlock()
-		return true, genhighbay.MakeConflict(errors.New("Resume the build before checking the Builder's copy."))
+		return true, genhighbay.MakeConflict(errors.New("The build target is not ready. Reopen the working copy review when setup finishes."))
 	}
 	turn := c.builderSlotTurns[review.Slot]
 	select {

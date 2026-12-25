@@ -5008,9 +5008,10 @@ keeps the last completed review. A failed Git read or record write returns
 The project owner calls
 `GET /build/target/{target_id}/working-copy-reviews/{review_id}/ignored-paths`
 to locate ignored files that currently block a Builder's branch switch.
-The result contains escaped paths relative to the working copy folder and
-the current count. When present, send `next_cursor` as `cursor` for the
-next page. If the live list changes, the continuation returns `conflict`
+The list is available for an open review while the build is paused. The
+result contains escaped paths relative to the working copy folder and the
+current count. When present, send `next_cursor` as `cursor` for the next
+page. If the live list changes, the continuation returns `conflict`
 (`409`). Open the list again from its first page. A closed review returns
 `not_found` (`404`). Reading these names grants no access to file contents
 and leaves the saved review and assignment untouched.

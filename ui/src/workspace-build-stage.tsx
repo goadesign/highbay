@@ -43,6 +43,8 @@ export interface WorkspaceBuildStageProps {
   buildError?: string;
   subjectError: string | null;
   buildBusy: boolean;
+  // buildRunPending is true while this build's Pause or Resume request is outstanding.
+  buildRunPending: boolean;
   disconnected: boolean;
   agents: AgentsController;
   serviceTitles: ReadonlyMap<string, string>;
@@ -59,7 +61,7 @@ export function WorkspaceBuildStage({
   workspace, draftScope, buildFocus, addWaiting, proposalArrival, heading, buildVerdict,
   missingAgreementTitle, agreementRow,
   included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
-  buildError, subjectError, buildBusy, disconnected, agents,
+  buildError, subjectError, buildBusy, buildRunPending, disconnected, agents,
   serviceTitles, singleServiceKey, onPauseBuild, onNavigate, onRefresh, adoption, request, onUpdateBuild,
 }: WorkspaceBuildStageProps) {
   const team = workspace.team;
@@ -399,6 +401,7 @@ export function WorkspaceBuildStage({
         resume: paused && !missingAgreementTitle && !verificationUnreadable
           ? () => onUpdateBuild({ operation: "resume_build", payload: { target_id: activeTarget.id } })
           : undefined,
+        pending: buildRunPending,
       }}
       recovery={recovery}
       addWaiting={addWaiting}

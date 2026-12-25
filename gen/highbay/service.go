@@ -860,8 +860,9 @@ type Service interface {
 	// previous evidence in place.
 	CheckBuildWorkingCopy(context.Context, *CheckBuildWorkingCopyPayload) (res *BuildTargetProgress, err error)
 	// List the ignored files that currently block a Builder's switch for an open
-	// working copy review. Only the project owner can read their path labels. The
-	// read changes neither the saved review nor the Builder's assignment.
+	// working copy review, even while the build is paused. Only the project owner
+	// can read their path labels. The read changes neither the saved review nor
+	// the Builder's assignment.
 	ListBuildIgnoredCollisionPaths(context.Context, *ListBuildIgnoredCollisionPathsPayload) (res *IgnoredCollisionPage, err error)
 	// List the files the Builder working on one service in the current target
 	// changed: its commits since the assignment's base and what it has not
@@ -2019,7 +2020,8 @@ type BuildTargetProgress struct {
 	Paused bool
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorker
-	// Assigned workers observed unable to continue after setup.
+	// Assigned workers observed unable to continue after setup. An open working
+	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlocker
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
@@ -13743,7 +13745,8 @@ type jsonBuildTargetProgressTransport struct {
 	Paused *bool `json:"paused"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*jsonBuildWorkerTransport `json:"running_attached_workers"`
-	// Assigned workers observed unable to continue after setup.
+	// Assigned workers observed unable to continue after setup. An open working
+	// copy review remains visible when the build is paused.
 	WorkerBlockers []*jsonBuildWorkerBlockerTransport `json:"worker_blockers"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
@@ -159007,7 +159010,7 @@ func validateBuildTargetProgressJSONValue(path string, value any, description st
 		case "worker_blockers":
 			if err := validateBuildTargetProgressJSONValue44(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Assigned workers observed unable to continue after setup.",
+				typed[key], "Assigned workers observed unable to continue after setup. An open working copy review remains visible when the build is paused.",
 			); err != nil {
 				return err
 			}

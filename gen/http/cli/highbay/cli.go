@@ -2385,7 +2385,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    finish-build-setup: Continue the saved setup of the named target from the step that stopped. The target keeps the same agreement membership and working copies.`)
 	fmt.Fprintln(os.Stderr, `    start-build-workers: Start missing assigned Builders and Tester for the exact ready target the owner saw. Running and attached workers keep their terminals.`)
 	fmt.Fprintln(os.Stderr, `    check-build-working-copy: Recheck the working copy the project owner reviewed without modifying its files, index or refs. A completed check returns fresh evidence or retires the request and notifies the assigned Builder. An in-use conflict leaves the previous evidence in place.`)
-	fmt.Fprintln(os.Stderr, `    list-build-ignored-collision-paths: List the ignored files that currently block a Builder's switch for an open working copy review. Only the project owner can read their path labels. The read changes neither the saved review nor the Builder's assignment.`)
+	fmt.Fprintln(os.Stderr, `    list-build-ignored-collision-paths: List the ignored files that currently block a Builder's switch for an open working copy review, even while the build is paused. Only the project owner can read their path labels. The read changes neither the saved review nor the Builder's assignment.`)
 	fmt.Fprintln(os.Stderr, `    list-build-working-copy-files: List the files the Builder working on one service in the current target changed: its commits since the assignment's base and what it has not committed yet, read from its working copy now. Only the project owner can read them. More files can be read from the same listing and search.`)
 	fmt.Fprintln(os.Stderr, `    get-build-working-copy-file: Open one file from a listing of the Builder's changes on one service. Return its current text and its committed, staged and unstaged comparisons. Only the project owner can read it.`)
 	fmt.Fprintln(os.Stderr, `    list-service-commit-files: List the paths the commits of one finished service changed in the current target, from the commit the service started from to the commit Highbay checked. Highbay reads the project's commits, never a Builder's working copy, so the listing stays the same after the Builder's slot takes other work. Only the project owner can read it. More files can be read from the same listing and search.`)
@@ -4601,7 +4601,7 @@ func highbayListBuildIgnoredCollisionPathsUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `List the ignored files that currently block a Builder's switch for an open working copy review. Only the project owner can read their path labels. The read changes neither the saved review nor the Builder's assignment.`)
+	fmt.Fprintln(os.Stderr, `List the ignored files that currently block a Builder's switch for an open working copy review, even while the build is paused. Only the project owner can read their path labels. The read changes neither the saved review nor the Builder's assignment.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -target-id STRING: The current build target whose review the owner opened.`)

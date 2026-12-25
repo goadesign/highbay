@@ -20907,7 +20907,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers")},
 		JSONType:    "array",
-		Description: "Assigned workers observed unable to continue after setup.",
+		Description: "Assigned workers observed unable to continue after setup. An open working copy review remains visible when the build is paused.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -20918,7 +20918,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Assigned workers observed unable to continue after setup.",
+		Description: "Assigned workers observed unable to continue after setup. An open working copy review remains visible when the build is paused.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -90604,7 +90604,7 @@ func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, va
 		case "worker_blockers":
 			if err := validateGetBuildResultBuildTargetProgressTransportWorkerBlockersJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Assigned workers observed unable to continue after setup.",
+				typed[key], "Assigned workers observed unable to continue after setup. An open working copy review remains visible when the build is paused.",
 			); err != nil {
 				return err
 			}
