@@ -712,6 +712,9 @@ function openWorkspace(
       (agreement) => void updateBuild({ operation: "restore_set_aside_change", payload: agreement }),
     );
     const buildBusy = disabled || pendingBuild !== undefined || proposalPending;
+    // The Build's Pause or Resume control stays focusable while its own request
+    // is outstanding; any other pending work disables it.
+    const buildRunPending = pendingBuild?.operation === "pause_build" || pendingBuild?.operation === "resume_build";
     const agreementPhase = agreementAction?.visit === visit ? agreementAction.phase : undefined;
     const buildRecovery = agreementPhase === undefined && !showBuild && address.kind === "change" && !address.discover &&
       address.proposal?.saved !== true && address.proposal?.design === undefined && selected?.brief.change_id === address.id &&
@@ -846,6 +849,7 @@ function openWorkspace(
           disconnected={disconnected}
           disabled={disabled}
           buildBusy={buildBusy}
+          buildRunPending={buildRunPending}
           showBuild={showBuild}
           onPauseBuild={pauseBuildHandler}
           heading={heading}

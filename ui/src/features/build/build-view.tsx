@@ -60,6 +60,9 @@ interface BuildRecovery {
 interface BuildRunControls {
   pause?: () => void;
   resume?: () => void;
+  // pending is true while this build's Pause or Resume request is outstanding:
+  // the one control keeps focus as it turns into the other, and ignores presses.
+  pending: boolean;
 }
 
 // PausableBuild ties the confirmation to the build named in the workspace bar.
@@ -386,6 +389,10 @@ export function BuildView({
   // whose detail they moved focus into.
   const [manualSelection, setManualSelection] = useState<string>();
   const [focusPinned, setFocusPinned] = useState<string>();
+  // shownRow is the row on screen at the last render and the target it
+  // belongs to. Pausing keeps that row, even when the paused result no longer
+  // reports its worker's blocker; a fresh mount has none to keep.
+  const shownRow = useRef<{ targetID?: string; key?: string }>({});
   const detailRef = useRef<HTMLElement | null>(null);
   const detailRequested = useRef(false);
   const focusedDestination = useRef<BuildAddress["focus"]>(undefined);
@@ -504,9 +511,14 @@ export function BuildView({
   const recoveryKey = recoveryService !== undefined ? `service:${recoveryService.id}`
     : activityFocusHandle !== undefined && testerActivity?.handle === activityFocusHandle ? "tests" : undefined;
   const pinnedKey = recoveryKey ?? manualSelection ?? focusPinned ?? (testerRecovery === undefined ? undefined : "tests");
-  const activeKey = rows.some((row) => row.key === pinnedKey)
-    ? pinnedKey : defaultSelectedBuildRow(rows, phase);
+  const heldKey = paused && shownRow.current.targetID === targetID ? shownRow.current.key : undefined;
+  const activeKey = [pinnedKey, heldKey].find((key) => rows.some((row) => row.key === key)) ??
+    defaultSelectedBuildRow(rows, phase, paused);
   const selectedRow = rows.find((row) => row.key === activeKey);
+
+  useLayoutEffect(() => {
+    shownRow.current = { targetID, key: activeKey };
+  });
 
   useLayoutEffect(() => {
     const focus = buildFocus?.focus;
@@ -599,11 +611,13 @@ export function BuildView({
             </WorkspaceLink>
           ) : null}
           {controls?.resume !== undefined ? (
-            <Button variant={recovery === undefined ? "primary" : "secondary"} disabled={busy} onClick={controls.resume}>
+            <Button variant={recovery === undefined ? "primary" : "secondary"} disabled={busy && !controls.pending}
+              busy={controls.pending} onClick={controls.resume}>
               Resume build
             </Button>
           ) : controls?.pause === undefined ? null : (
-            <Button variant="secondary" aria-label="Pause build" disabled={busy} onClick={controls.pause}>
+            <Button variant="secondary" aria-label="Pause build" disabled={busy && !controls.pending}
+              busy={controls.pending} onClick={controls.pause}>
               <Icon name="pause" /> Pause
             </Button>
           )}

@@ -732,17 +732,18 @@ export function BuildDetailPane({
         )}
       </Alert>
     ) : null}
-    {!paused && startupReview === undefined && startup?.state !== "preparing" &&
+    {startupReview === undefined && startup?.state !== "preparing" &&
       phase !== "review_ready" && phase !== "verification_unreadable" &&
       latest === undefined && repair === undefined && autoVerifyFailure === undefined ? (
+      // An otherwise empty Verify says when verification runs; a paused build
+      // starts nothing until the person resumes it.
       <p className="build-detail-note">
         {allReady
-          ? (testerStatus === undefined
-            ? "All services are checked. Verification is starting automatically."
-            : "All services are checked and acceptance tests are accepted. Verification is starting automatically.")
-          : (testerStatus === undefined
-            ? "Verification runs automatically once every service is checked."
-            : "Verification runs automatically once every service is checked and acceptance tests are accepted.")}
+          ? `${testerStatus === undefined ? "All services are checked."
+            : "All services are checked and acceptance tests are accepted."} ${paused
+            ? "Verification runs automatically after you resume." : "Verification is starting automatically."}`
+          : `${paused ? "After you resume, verification" : "Verification"} runs automatically once every service is checked${
+            testerStatus === undefined ? "" : " and acceptance tests are accepted"}.`}
       </p>
     ) : null}
   </>;

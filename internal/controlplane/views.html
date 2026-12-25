@@ -39450,7 +39450,7 @@ return { status: "failed", summary: "Run #".concat(cause.number, " failed"), pul
 }
 return allReady && !paused ? { status: "active", summary: "Starting\u2026", pulse: !1, settled: !1 } : { status: "pending", summary: "Waiting", pulse: !1, settled: !1 };
 }
-function defaultSelectedBuildRow(rows, phase) {
+function defaultSelectedBuildRow(rows, phase, paused) {
 if (rows.length === 0) return;
 let findKind = (kind) => rows.find((row) => row.kind === kind)?.key;
 if (phase === "preparing" || phase === "setup_blocked")
@@ -39461,7 +39461,9 @@ if (rows.some((row) => row.kind === "verify" && row.status === "attention")) ret
 let blockedWorker = rows.find((row) => (row.kind === "service" || row.kind === "tests") && (row.status === "attention" || row.status === "failed"));
 if (blockedWorker !== void 0) return blockedWorker.key;
 let activeWorker = rows.find((row) => (row.kind === "service" || row.kind === "tests") && row.status === "active");
-return activeWorker !== void 0 ? activeWorker.key : findKind("verify") ?? rows[0].key;
+if (activeWorker !== void 0) return activeWorker.key;
+let unfinishedWorker = paused ? rows.find((row) => (row.kind === "service" || row.kind === "tests") && row.status !== "done") : void 0;
+return unfinishedWorker !== void 0 ? unfinishedWorker.key : findKind("verify") ?? rows[0].key;
 }
 function buildPreparationSteps(target) {
 if (target.setup.progress.state !== "preparing") return [];
@@ -129012,7 +129014,11 @@ autoVerifyFailure.reason
 ] }),
 onVerifyNow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(Button, { variant: "primary", disabled: busy, onClick: onVerifyNow, children: "Run verification now" })
 ] }) : null,
-!paused && startupReview === void 0 && startup?.state !== "preparing" && phase !== "review_ready" && phase !== "verification_unreadable" && latest === void 0 && repair === void 0 && autoVerifyFailure === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("p", { className: "build-detail-note", children: allReady ? testerStatus === void 0 ? "All services are checked. Verification is starting automatically." : "All services are checked and acceptance tests are accepted. Verification is starting automatically." : testerStatus === void 0 ? "Verification runs automatically once every service is checked." : "Verification runs automatically once every service is checked and acceptance tests are accepted." }) : null
+startupReview === void 0 && startup?.state !== "preparing" && phase !== "review_ready" && phase !== "verification_unreadable" && latest === void 0 && repair === void 0 && autoVerifyFailure === void 0 ? (
+// An otherwise empty Verify says when verification runs; a paused build
+// starts nothing until the person resumes it.
+/* @__PURE__ */ (0, import_jsx_runtime69.jsx)("p", { className: "build-detail-note", children: allReady ? "".concat(testerStatus === void 0 ? "All services are checked." : "All services are checked and acceptance tests are accepted.", " ").concat(paused ? "Verification runs automatically after you resume." : "Verification is starting automatically.") : "".concat(paused ? "After you resume, verification" : "Verification", " runs automatically once every service is checked").concat(testerStatus === void 0 ? "" : " and acceptance tests are accepted", ".") })
+) : null
 ] });
 }
 function StartupRecovery({ failure: failure2, approved, serviceTitles, disabled, retry, messageTester }) {
@@ -129425,7 +129431,7 @@ removedFocusedCheck.current = {
 visible: button.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2))
 };
 };
-}, []), [changeToSetAside, setChangeToSetAside] = (0, import_react48.useState)(), [manualSelection, setManualSelection] = (0, import_react48.useState)(), [focusPinned, setFocusPinned] = (0, import_react48.useState)(), detailRef = (0, import_react48.useRef)(null), detailRequested = (0, import_react48.useRef)(!1), focusedDestination = (0, import_react48.useRef)(void 0), focusedWaitingGroup = (0, import_react48.useRef)(void 0), buildHeading2 = (0, import_react48.useRef)(null), waitingHeading = (0, import_react48.useRef)(null), addWaitingButton = (0, import_react48.useRef)(null), railRef = (0, import_react48.useRef)(null), railLayout = (0, import_react48.useRef)(void 0);
+}, []), [changeToSetAside, setChangeToSetAside] = (0, import_react48.useState)(), [manualSelection, setManualSelection] = (0, import_react48.useState)(), [focusPinned, setFocusPinned] = (0, import_react48.useState)(), shownRow = (0, import_react48.useRef)({}), detailRef = (0, import_react48.useRef)(null), detailRequested = (0, import_react48.useRef)(!1), focusedDestination = (0, import_react48.useRef)(void 0), focusedWaitingGroup = (0, import_react48.useRef)(void 0), buildHeading2 = (0, import_react48.useRef)(null), waitingHeading = (0, import_react48.useRef)(null), addWaitingButton = (0, import_react48.useRef)(null), railRef = (0, import_react48.useRef)(null), railLayout = (0, import_react48.useRef)(void 0);
 (0, import_react48.useLayoutEffect)(() => {
 let rail = railRef.current;
 if (rail === null) return;
@@ -129498,8 +129504,10 @@ pulse: verifyMeta.pulse && !offline && !paused,
 settled: verifyMeta.settled
 });
 }
-let requestedReview = copyReviews?.requests.find(({ handle }) => handle === activityFocusHandle), recoveryService = activityFocusHandle === void 0 ? void 0 : services.find((service) => service.activity?.handle === activityFocusHandle || service.id === requestedReview?.serviceKey), recoveryKey = recoveryService !== void 0 ? "service:".concat(recoveryService.id) : activityFocusHandle !== void 0 && testerActivity?.handle === activityFocusHandle ? "tests" : void 0, pinnedKey = recoveryKey ?? manualSelection ?? focusPinned ?? (testerRecovery === void 0 ? void 0 : "tests"), activeKey = rows.some((row) => row.key === pinnedKey) ? pinnedKey : defaultSelectedBuildRow(rows, phase), selectedRow = rows.find((row) => row.key === activeKey);
+let requestedReview = copyReviews?.requests.find(({ handle }) => handle === activityFocusHandle), recoveryService = activityFocusHandle === void 0 ? void 0 : services.find((service) => service.activity?.handle === activityFocusHandle || service.id === requestedReview?.serviceKey), recoveryKey = recoveryService !== void 0 ? "service:".concat(recoveryService.id) : activityFocusHandle !== void 0 && testerActivity?.handle === activityFocusHandle ? "tests" : void 0, pinnedKey = recoveryKey ?? manualSelection ?? focusPinned ?? (testerRecovery === void 0 ? void 0 : "tests"), heldKey = paused && shownRow.current.targetID === targetID ? shownRow.current.key : void 0, activeKey = [pinnedKey, heldKey].find((key) => rows.some((row) => row.key === key)) ?? defaultSelectedBuildRow(rows, phase, paused), selectedRow = rows.find((row) => row.key === activeKey);
 (0, import_react48.useLayoutEffect)(() => {
+shownRow.current = { targetID, key: activeKey };
+}), (0, import_react48.useLayoutEffect)(() => {
 let focus2 = buildFocus?.focus;
 if (focus2 === void 0) {
 focusedDestination.current = void 0;
@@ -129558,10 +129566,29 @@ phase === "review_ready" && selectedRow?.kind !== "verify" && verdict !== void 0
 "Review result ",
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(Icon, { name: "arrow" })
 ] }) : null,
-controls?.resume !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(Button, { variant: recovery === void 0 ? "primary" : "secondary", disabled: busy, onClick: controls.resume, children: "Resume build" }) : controls?.pause === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(Button, { variant: "secondary", "aria-label": "Pause build", disabled: busy, onClick: controls.pause, children: [
+controls?.resume !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
+Button,
+{
+variant: recovery === void 0 ? "primary" : "secondary",
+disabled: busy && !controls.pending,
+busy: controls.pending,
+onClick: controls.resume,
+children: "Resume build"
+}
+) : controls?.pause === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(
+Button,
+{
+variant: "secondary",
+"aria-label": "Pause build",
+disabled: busy && !controls.pending,
+busy: controls.pending,
+onClick: controls.pause,
+children: [
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(Icon, { name: "pause" }),
 " Pause"
-] })
+]
+}
+)
 ] })
 ] }),
 checkNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("div", { className: "build-alerts", children: checkNotice }),
@@ -136475,6 +136502,7 @@ testFindingsError,
 buildError,
 subjectError,
 buildBusy,
+buildRunPending,
 disconnected,
 agents,
 serviceTitles,
@@ -136744,7 +136772,8 @@ testerRole !== void 0 ? agents.focusAgentInChannel(testerRole, void 0, team.rece
 ) : void 0,
 controls: {
 pause: onPauseBuild !== void 0 && !missingAgreementTitle && !verificationUnreadable ? onPauseBuild : void 0,
-resume: paused && !missingAgreementTitle && !verificationUnreadable ? () => onUpdateBuild({ operation: "resume_build", payload: { target_id: activeTarget.id } }) : void 0
+resume: paused && !missingAgreementTitle && !verificationUnreadable ? () => onUpdateBuild({ operation: "resume_build", payload: { target_id: activeTarget.id } }) : void 0,
+pending: buildRunPending
 },
 recovery,
 addWaiting
@@ -143890,6 +143919,7 @@ workspace,
 disconnected,
 disabled,
 buildBusy,
+buildRunPending,
 showBuild,
 onPauseBuild,
 heading,
@@ -144092,6 +144122,7 @@ testFindingsError,
 buildError,
 subjectError: subjectError?.message ?? null,
 buildBusy,
+buildRunPending,
 disconnected,
 agents,
 serviceTitles,
@@ -145091,7 +145122,7 @@ agreementTitles,
 missingAgreementTitle,
 (payload) => void updateBuild({ operation: "set_aside_change", payload }),
 (agreement) => void updateBuild({ operation: "restore_set_aside_change", payload: agreement })
-), buildBusy = disabled || pendingBuild !== void 0 || proposalPending, agreementPhase = agreementAction?.visit === visit2 ? agreementAction.phase : void 0, buildRecovery = agreementPhase === void 0 && !showBuild && address.kind === "change" && !address.discover && address.proposal?.saved !== !0 && address.proposal?.design === void 0 && selected?.brief.change_id === address.id && selected.design !== void 0 ? designBuildRecovery(workspace, {
+), buildBusy = disabled || pendingBuild !== void 0 || proposalPending, buildRunPending = pendingBuild?.operation === "pause_build" || pendingBuild?.operation === "resume_build", agreementPhase = agreementAction?.visit === visit2 ? agreementAction.phase : void 0, buildRecovery = agreementPhase === void 0 && !showBuild && address.kind === "change" && !address.discover && address.proposal?.saved !== !0 && address.proposal?.design === void 0 && selected?.brief.change_id === address.id && selected.design !== void 0 ? designBuildRecovery(workspace, {
 change_id: address.id,
 request_revision: selected.design.revision.request_revision
 }, buildAdmission, pendingBuild?.operation === "add_to_build" ? pendingBuild.payload : void 0) : void 0, buildErrorForView = buildError ?? (buildAdmission?.receivedOnOtherVisit === visit2 && buildRecovery?.message === void 0 ? buildAdmission.message : void 0), buildAddress = target === void 0 ? { kind: "build" } : addressForBuildTarget(target.agreements), buildVerdict = buildVerdictAddress(openBuild, waiting), heading = targetProgress === void 0 || openBuild === void 0 ? void 0 : buildHeading(openBuild, targetProgress), buildTitle = new Intl.ListFormat("en").format(included.map((item) => item.title)), knownContracts = (buildDesign?.snapshot ?? selected?.design?.snapshot ?? mergedDesign)?.service_contracts ?? [], serviceTitles = new Map(knownContracts.map((service) => [service.service_key, service.title])), singleServiceKey = knownContracts.length === 1 ? knownContracts[0]?.service_key : void 0, building = targetProgress !== void 0 && !targetProgress.paused && targetProgress.setup.progress.state !== "stopped", agreedSubject = showBuild || address.kind === "verdict" || address.kind === "change" && card?.status === "confirmed" && (address.proposal === void 0 || address.proposal.revision === card.request_revision) && selected?.design !== void 0 && selected.design.revision.request_revision === card.request_revision, disconnected = sessionStatus === "ended" || reconnecting, { buildWork, guideWork, backgroundWork, stageAgents, working } = selectStageActivity(
@@ -145206,6 +145237,7 @@ workspace,
 disconnected,
 disabled,
 buildBusy,
+buildRunPending,
 showBuild,
 onPauseBuild: pauseBuildHandler,
 heading,
