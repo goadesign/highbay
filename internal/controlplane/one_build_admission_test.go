@@ -96,6 +96,7 @@ func TestBuildAndTeamStartSurfaceBoundedPolicyRefusal(t *testing.T) {
 	}
 	refuse(refusals[0].refusal)
 	card := confirmTwoServiceBuild(t, cp, repo, "x")
+	useStudioTwoServiceGeneration(t, cp)
 	user := asCaller(studioOwner, CallerUser)
 	started, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
 		ChangeID:        "x",
