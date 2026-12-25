@@ -1,6 +1,6 @@
 // Discover summary, readiness findings, baseline test controls, per-request
 // service selector, and captured check-output pane for existing repositories.
-import React, { useId, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { Badge, Button, DetailPane, LinkButton, PillSwitch, Select, WorkspaceLink, useFocusOnRemoval } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type {
@@ -79,18 +79,14 @@ interface AdoptionPanelProps {
 
 // DependencyUpdate shows the dependency versions that block design evaluation.
 export function DependencyUpdate({
-  block, disabled, starting, error, onPrepare, waitDetail,
+  block, disabled, starting, error, onPrepare, waitDetail, headingRef,
 }: {
-  block: DependencyFloorBlock;
-  disabled: boolean;
-  starting: boolean;
-  error: string | null;
-  onPrepare?: () => void;
-  waitDetail?: string;
+  block: DependencyFloorBlock; disabled: boolean; starting: boolean; error: string | null;
+  onPrepare?: () => void; waitDetail?: string; headingRef?: React.Ref<HTMLHeadingElement>;
 }) {
   return (
     <section className="adoption-card" aria-label="Dependency update">
-      <h2>The design needs newer dependencies</h2>
+      <h2 ref={headingRef} tabIndex={-1} data-check-destination="">The design needs newer dependencies</h2>
       <ul className="adoption-findings">
         {block.modules.map((module) => (
           <li key={module.module}>
@@ -146,8 +142,9 @@ export function AdoptionPanel({
   onRefresh,
   renderFindingFiles,
 }: AdoptionPanelProps) {
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  const recoverFocus = useFocusOnRemoval(headingRef);
+  const headingRef = useRef<HTMLElement>(null);
+  const setHeading = useCallback((node: HTMLElement | null) => { headingRef.current = node; }, []);
+  const recoverFocus = useFocusOnRemoval(headingRef, "[data-check-destination]");
   const serviceNoticeID = useId();
   const baselineNoticeID = useId();
   const { repository, baseline, next_action: next } = adoption;
@@ -157,7 +154,7 @@ export function AdoptionPanel({
       ? () => onStartRepair(commit) : undefined;
     return (
       <DependencyUpdate block={repository.dependency_floor_block} disabled={disabled}
-        starting={startingRepair} error={repairError} onPrepare={prepare}
+        starting={startingRepair} error={repairError} onPrepare={prepare} headingRef={setHeading}
         waitDetail={adoption.repository_check_wait === undefined ? undefined : repositoryCheckWaitDetail(adoption.repository_check_wait)} />
     );
   }
@@ -165,8 +162,8 @@ export function AdoptionPanel({
   if (blockers.length > 0) {
     return (
       <RepositoryBlockers adoption={adoption} blockers={blockers} disabled={disabled}
-        inFeatureBrief={inFeatureBrief} hasUnsavedRequest={hasUnsavedRequest} onRefresh={onRefresh}
-        renderFindingFiles={renderFindingFiles} />
+        inFeatureBrief={inFeatureBrief} hasUnsavedRequest={hasUnsavedRequest} headingRef={setHeading}
+        onRefresh={onRefresh} renderFindingFiles={renderFindingFiles} />
     );
   }
   const currentCommit = repository.commit;
@@ -310,7 +307,7 @@ export function AdoptionPanel({
     >
       {compactRecovery || discoverOpening ? null : <header className="adoption-head">
         <div className="adoption-title">
-          <h2 ref={headingRef} tabIndex={-1}>{repositoryClassLabel(repository.class)}</h2>
+          <h2 ref={setHeading} tabIndex={-1} data-check-destination="">{repositoryClassLabel(repository.class)}</h2>
           <div className="adoption-meta">
             {repository.module_path === undefined ? null : <code>{repository.module_path}</code>}
             {commitShort === undefined || openRequest === "waits" ? null : (
@@ -331,16 +328,12 @@ export function AdoptionPanel({
 
       {showHomeServiceFailure ? (
         <div className="adoption-baseline" aria-label={retryDependencies ? "Design dependency check" : "Service boundary check"}>
-          {checkFailure === undefined ? null : (
-            <p className="workspace-error" role="alert">{checkFailure}</p>
-          )}
-          {retryBrief === undefined ? null : (
-            <p className="adoption-baseline-copy">
-              Saved request: <strong>{retryBrief.summary}</strong>.
-            </p>
-          )}
+          {checkFailure === undefined ? null : <p className="workspace-error" role="alert"
+            tabIndex={discoverOpening ? -1 : undefined} data-check-destination={discoverOpening ? "" : undefined}>{checkFailure}</p>}
+          {retryBrief === undefined ? null : <p className="adoption-baseline-copy">Saved request: <strong>{retryBrief.summary}</strong>.</p>}
           {homeServiceNotice !== undefined && (serviceCheckAction?.onRetry !== undefined || retryBrief !== undefined) ? (
-            <p className="adoption-baseline-copy" id={serviceNoticeID}>{homeServiceNotice}</p>
+            <p className="adoption-baseline-copy" id={serviceNoticeID} tabIndex={discoverOpening && checkFailure === undefined ? -1 : undefined}
+              data-check-destination={discoverOpening && checkFailure === undefined ? "" : undefined}>{homeServiceNotice}</p>
           ) : null}
           {retryError !== null ? <p className="workspace-error" role="alert">{retryError}</p> : null}
           <div className="adoption-actions">
@@ -374,14 +367,15 @@ export function AdoptionPanel({
 
       {checkControls === undefined ? null : (
         <DependencyCheckSection
-          adoption={adoption} openRequest={openRequest} controls={checkControls} disabled={disabled} recoverFocus={recoverFocus}
+          adoption={adoption} openRequest={openRequest} controls={checkControls} disabled={disabled}
+          recoverFocus={discoverOpening ? undefined : recoverFocus}
         />
       )}
 
       {importReviewEvidence ?? (showBaseline && (!firstCommitTest || baselineError !== null) ? (
         <div className="adoption-baseline" data-recovery={compactRecovery || undefined}>
           {compactRecovery ? (
-            <p id={baselineNoticeID} className="adoption-baseline-copy" tabIndex={-1}>
+            <p ref={setHeading} id={baselineNoticeID} className="adoption-baseline-copy" tabIndex={-1}>
               {baseline === undefined ? null : <>Checked commit <code>{shortCommit(baseline.commit)}</code>.{" "}</>}
               {requestSaved ? "Your request is saved. " : null}
               Rerun the tests locally. Commit your fix to test it here. {continuesRequest ?? "Tests must pass before design can continue."}
@@ -389,13 +383,15 @@ export function AdoptionPanel({
           ) : (
             <>
               {optionalOpeningTest ? <div className="adoption-baseline-head">
-                <strong>Existing tests</strong>
+                {discoverOpening && !servicePending
+                  ? <h2 ref={setHeading} tabIndex={-1} data-check-destination="">Existing tests</h2>
+                  : <strong>Existing tests</strong>}
               </div> : summary === undefined ? null : (
                 <div className="adoption-baseline-head">
-                  <strong>{summary.heading}</strong>
-                  {currentRun ? <RunningCheckBadge running={runningCheck} /> : (
-                    <Badge variant={summary.badgeVariant}>{summary.badgeLabel}</Badge>
-                  )}
+                  {discoverOpening && !servicePending
+                    ? <h2 ref={setHeading} tabIndex={-1} data-check-destination="">{summary.heading}</h2>
+                    : <strong>{summary.heading}</strong>}
+                  {currentRun ? <RunningCheckBadge running={runningCheck} /> : <Badge variant={summary.badgeVariant}>{summary.badgeLabel}</Badge>}
                 </div>
               )}
               {runningCheck === undefined && baselineDetail === undefined ? null : (

@@ -114,7 +114,7 @@ export function ExistingRepositoryOpening({
       ) : null}
       {view === "start" ? (
         <section className="discover-choices" aria-label="Choose how to start">
-          <h1>{review === undefined ? layoutHeading : "Review existing imports"}</h1>
+          <h1 tabIndex={-1} data-check-destination={review !== undefined ? "" : undefined}>{review === undefined ? layoutHeading : "Review existing imports"}</h1>
           {review === undefined ? (
             <p className="discover-finding">
               {plain ? "Highbay uses a Goa design to generate API code."
