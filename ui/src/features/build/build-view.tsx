@@ -56,18 +56,10 @@ interface BuildRecovery {
   recover: () => void;
 }
 
-// BuildRebuild names the saved branch or commit the server will rebuild from.
-interface BuildRebuild {
-  source: string;
-  start: () => void;
-}
-
-// BuildRunControls names the active build and presents the actions it can accept.
+// BuildRunControls presents the actions the active build can accept.
 interface BuildRunControls {
-  title: string;
   pause?: () => void;
   resume?: () => void;
-  rebuild?: BuildRebuild;
 }
 
 // PausableBuild ties the confirmation to the build named in the workspace bar.
@@ -390,7 +382,6 @@ export function BuildView({
     };
   }, []);
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
-  const [buildToRebuild, setBuildToRebuild] = useState<BuildRebuild & { title: string }>();
   // manualSelection is the row the person chose; focusPinned is the row
   // whose detail they moved focus into.
   const [manualSelection, setManualSelection] = useState<string>();
@@ -428,7 +419,6 @@ export function BuildView({
     }
   });
 
-  const rebuild = controls?.rebuild === undefined ? undefined : { title: controls.title, ...controls.rebuild };
   const nowMs = useCalmNow(!offline);
   const preparing = preparationSteps.length > 0;
   const setupStopped = phase === "setup_blocked";
@@ -616,10 +606,6 @@ export function BuildView({
             <Button variant="secondary" aria-label="Pause build" disabled={busy} onClick={controls.pause}>
               <Icon name="pause" /> Pause
             </Button>
-          )}
-          {rebuild === undefined ? null : (
-            <BuildActionMenu label="Build options" action="Rebuild from scratch" disabled={busy}
-              onSelect={() => setBuildToRebuild(rebuild)} />
           )}
         </div>
       </header>
@@ -843,21 +829,6 @@ export function BuildView({
       </div>
     </WorkspaceStage>
     {files?.pane}
-    <ModalDialog id="rebuild-from-scratch" open={buildToRebuild !== undefined} title="Rebuild from scratch?"
-      onClose={() => setBuildToRebuild(undefined)}
-      footer={<div className="build-confirm-actions">
-        <Button variant="primary" onClick={() => setBuildToRebuild(undefined)}>Keep current build</Button>
-        <Button variant="secondary" disabled={busy} onClick={() => {
-          const start = buildToRebuild?.start;
-          setBuildToRebuild(undefined);
-          start?.();
-        }}>Rebuild from scratch</Button>
-      </div>}>
-      {buildToRebuild === undefined ? null : <>
-        <strong>{buildToRebuild.title}</strong>
-        <p>Discards this build’s unmerged working copies and starts Builders, tests, and verification over from <code className="build-rebuild-source">{buildToRebuild.source}</code>. Your agreed proposal is kept.</p>
-      </>}
-    </ModalDialog>
     <SetAsideDialog selection={changeToSetAside} waiting={waiting}
       busy={busy} onClose={() => setChangeToSetAside(undefined)} />
   </>;
@@ -903,12 +874,12 @@ function BuildChangeAction({ item, description, disabled, onSelect }: {
       onClick={() => onSelect(selection)}>Set aside</LinkButton>;
   }
   const label = selection.kind === "waiting" ? `Actions for waiting request ${item.title}` : `Actions for ${item.title}`;
-  return <BuildActionMenu label={label} action="Set aside" disabled={disabled} onSelect={() => onSelect(selection)} />;
+  return <SetAsideMenu label={label} disabled={disabled} onSelect={() => onSelect(selection)} />;
 }
 
-// BuildActionMenu waits for focus to return to the trigger before opening the confirmation.
-function BuildActionMenu({ label, action, disabled, onSelect }: {
-  label: string; action: string; disabled?: boolean; onSelect: () => void;
+// SetAsideMenu waits for focus to return to the trigger before opening the confirmation.
+function SetAsideMenu({ label, disabled, onSelect }: {
+  label: string; disabled?: boolean; onSelect: () => void;
 }) {
   const pending = useRef<(() => void) | undefined>(undefined);
   return <DropdownMenu label={label} trigger={<Icon name="more" />} disabled={disabled}
@@ -917,7 +888,7 @@ function BuildActionMenu({ label, action, disabled, onSelect }: {
       pending.current = undefined;
       if (!disabled) selected?.();
     }}>
-    <DropdownItem onSelect={() => { pending.current = onSelect; }}>{action}</DropdownItem>
+    <DropdownItem onSelect={() => { pending.current = onSelect; }}>Set aside</DropdownItem>
   </DropdownMenu>;
 }
 

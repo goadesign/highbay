@@ -3822,40 +3822,6 @@ type RestoreSetAsideChangeResponseBody struct {
 	Migration *RepositoryMigrationResponseBody `form:"migration,omitempty" json:"migration,omitempty" xml:"migration,omitempty"`
 }
 
-// RebuildFromScratchResponseBody is the type of the "highbay" service
-// "rebuild_from_scratch" endpoint HTTP response body.
-type RebuildFromScratchResponseBody struct {
-	// Newest accepted target, including one whose setup is still underway.
-	Target *BuildTargetResponseBody `form:"target" json:"target" xml:"target"`
-	// Earlier published target when workers are still on it while the newest
-	// target is prepared.
-	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
-	// The saved setup outcome for the newest target.
-	Setup *BuildTargetSetupResponseBody `form:"setup" json:"setup" xml:"setup"`
-	// Work the build is doing or the next outcome the owner can act on. In
-	// verification_unreadable, the latest result could not be read and the owner
-	// can verify the current target again. Pause is recorded independently.
-	Phase string `form:"phase" json:"phase" xml:"phase"`
-	// Whether Highbay has paused build assignment and checks for the target.
-	Paused bool `form:"paused" json:"paused" xml:"paused"`
-	// User-owned worker sessions still observed running after a pause.
-	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
-	// Assigned workers observed unable to continue after setup.
-	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers" json:"worker_blockers" xml:"worker_blockers"`
-	// Exact candidate available for verification or trial when the target has
-	// assembled.
-	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
-	// Saved failure when automatic verification could not start on the current
-	// assembled candidate; omitted once verification starts or before automatic
-	// verification runs.
-	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
-	// Saved verification attempts when this target has been checked.
-	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Startup for project-owned commands after Highbay publishes their locations.
-	// A target with only Highbay-generated commands has no review.
-	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
-}
-
 // VerifyBuildTargetResponseBody is the type of the "highbay" service
 // "verify_build_target" endpoint HTTP response body.
 type VerifyBuildTargetResponseBody struct {
@@ -14127,74 +14093,6 @@ type RestoreSetAsideChangeConflictResponseBody struct {
 // service "restore_set_aside_change" endpoint HTTP response body for the
 // "forbidden" error.
 type RestoreSetAsideChangeForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// RebuildFromScratchConflictResponseBody is the type of the "highbay" service
-// "rebuild_from_scratch" endpoint HTTP response body for the "conflict" error.
-type RebuildFromScratchConflictResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// RebuildFromScratchTargetChangedResponseBody is the type of the "highbay"
-// service "rebuild_from_scratch" endpoint HTTP response body for the
-// "target_changed" error.
-type RebuildFromScratchTargetChangedResponseBody struct {
-	// Error name.
-	Name string `form:"name" json:"name" xml:"name"`
-	// What the owner can review before trying the action again.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Newest target already accepted into the open build, including a target whose
-	// setup is still underway.
-	Target *BuildTargetResponseBody `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
-}
-
-// RebuildFromScratchUnavailableResponseBody is the type of the "highbay"
-// service "rebuild_from_scratch" endpoint HTTP response body for the
-// "unavailable" error.
-type RebuildFromScratchUnavailableResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// RebuildFromScratchForbiddenResponseBody is the type of the "highbay" service
-// "rebuild_from_scratch" endpoint HTTP response body for the "forbidden" error.
-type RebuildFromScratchForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -48210,59 +48108,6 @@ func NewRestoreSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *Resto
 	return body
 }
 
-// NewRebuildFromScratchResponseBody builds the HTTP response body from the
-// result of the "rebuild_from_scratch" endpoint of the "highbay" service.
-func NewRebuildFromScratchResponseBody(res *highbay.BuildTargetProgress) *RebuildFromScratchResponseBody {
-	body := &RebuildFromScratchResponseBody{
-		Phase:           res.Phase,
-		Paused:          res.Paused,
-		AssembledCommit: res.AssembledCommit,
-	}
-	if res.Target != nil {
-		body.Target = marshalHighbayBuildTargetToBuildTargetResponseBody(res.Target)
-	}
-	if res.PreviousTarget != nil {
-		body.PreviousTarget = marshalHighbayBuildTargetToBuildTargetResponseBody(res.PreviousTarget)
-	}
-	if res.Setup != nil {
-		body.Setup = marshalHighbayBuildTargetSetupToBuildTargetSetupResponseBody(res.Setup)
-	}
-	if res.RunningAttachedWorkers != nil {
-		body.RunningAttachedWorkers = make([]*BuildWorkerResponseBody, len(res.RunningAttachedWorkers))
-		for i, val := range res.RunningAttachedWorkers {
-			if val == nil {
-				body.RunningAttachedWorkers[i] = nil
-				continue
-			}
-			body.RunningAttachedWorkers[i] = marshalHighbayBuildWorkerToBuildWorkerResponseBody(val)
-		}
-	} else {
-		body.RunningAttachedWorkers = []*BuildWorkerResponseBody{}
-	}
-	if res.WorkerBlockers != nil {
-		body.WorkerBlockers = make([]*BuildWorkerBlockerResponseBody, len(res.WorkerBlockers))
-		for i, val := range res.WorkerBlockers {
-			if val == nil {
-				body.WorkerBlockers[i] = nil
-				continue
-			}
-			body.WorkerBlockers[i] = marshalHighbayBuildWorkerBlockerToBuildWorkerBlockerResponseBody(val)
-		}
-	} else {
-		body.WorkerBlockers = []*BuildWorkerBlockerResponseBody{}
-	}
-	if res.AutoVerifyFailure != nil {
-		body.AutoVerifyFailure = marshalHighbayAutoVerifyFailureToAutoVerifyFailureResponseBody(res.AutoVerifyFailure)
-	}
-	if res.Verification != nil {
-		body.Verification = marshalHighbayBuildVerificationProgressToBuildVerificationProgressResponseBody(res.Verification)
-	}
-	if res.ServiceStartup != nil {
-		body.ServiceStartup = marshalHighbayServiceStartupStatusToServiceStartupStatusResponseBody(res.ServiceStartup)
-	}
-	return body
-}
-
 // NewVerifyBuildTargetResponseBody builds the HTTP response body from the
 // result of the "verify_build_target" endpoint of the "highbay" service.
 func NewVerifyBuildTargetResponseBody(res *highbay.VerificationRun) *VerifyBuildTargetResponseBody {
@@ -58026,64 +57871,6 @@ func NewRestoreSetAsideChangeForbiddenResponseBody(res *goa.ServiceError) *Resto
 	return body
 }
 
-// NewRebuildFromScratchConflictResponseBody builds the HTTP response body from
-// the result of the "rebuild_from_scratch" endpoint of the "highbay" service.
-func NewRebuildFromScratchConflictResponseBody(res *goa.ServiceError) *RebuildFromScratchConflictResponseBody {
-	body := &RebuildFromScratchConflictResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewRebuildFromScratchTargetChangedResponseBody builds the HTTP response body
-// from the result of the "rebuild_from_scratch" endpoint of the "highbay"
-// service.
-func NewRebuildFromScratchTargetChangedResponseBody(res *highbay.BuildTargetChanged) *RebuildFromScratchTargetChangedResponseBody {
-	body := &RebuildFromScratchTargetChangedResponseBody{
-		Name:    res.Name,
-		Message: res.Message,
-	}
-	if res.Target != nil {
-		body.Target = marshalHighbayBuildTargetToBuildTargetResponseBody(res.Target)
-	}
-	return body
-}
-
-// NewRebuildFromScratchUnavailableResponseBody builds the HTTP response body
-// from the result of the "rebuild_from_scratch" endpoint of the "highbay"
-// service.
-func NewRebuildFromScratchUnavailableResponseBody(res *goa.ServiceError) *RebuildFromScratchUnavailableResponseBody {
-	body := &RebuildFromScratchUnavailableResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewRebuildFromScratchForbiddenResponseBody builds the HTTP response body
-// from the result of the "rebuild_from_scratch" endpoint of the "highbay"
-// service.
-func NewRebuildFromScratchForbiddenResponseBody(res *goa.ServiceError) *RebuildFromScratchForbiddenResponseBody {
-	body := &RebuildFromScratchForbiddenResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
 // NewVerifyBuildTargetNotFoundResponseBody builds the HTTP response body from
 // the result of the "verify_build_target" endpoint of the "highbay" service.
 func NewVerifyBuildTargetNotFoundResponseBody(res *goa.ServiceError) *VerifyBuildTargetNotFoundResponseBody {
@@ -61316,15 +61103,6 @@ func NewRestoreSetAsideChangeBuildAgreement(body *RestoreSetAsideChangeRequestBo
 		ChangeID:        *body.ChangeID,
 		RequestRevision: *body.RequestRevision,
 	}
-
-	return v
-}
-
-// NewRebuildFromScratchPayload builds a highbay service rebuild_from_scratch
-// endpoint payload.
-func NewRebuildFromScratchPayload(targetID string) *highbay.RebuildFromScratchPayload {
-	v := &highbay.RebuildFromScratchPayload{}
-	v.TargetID = highbay.BuildTargetID(targetID)
 
 	return v
 }

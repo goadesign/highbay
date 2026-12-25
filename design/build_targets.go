@@ -659,25 +659,6 @@ func buildTargetMethods() {
 		})
 	})
 
-	Method("rebuild_from_scratch", func() {
-		Description("Start fresh working copies for the exact target the owner chose to rebuild. The saved agreements and earlier Git commits remain available.")
-		Payload(func() {
-			Attribute("target_id", BuildTargetID, "Target named in the owner's rebuild confirmation.")
-			Required("target_id")
-		})
-		Result(BuildTargetProgress)
-		Error("target_changed", BuildTargetChanged, "The target changed after the owner opened the rebuild confirmation.")
-		Error("conflict", ErrorResult, "Highbay cannot rebuild the requested target from the current project commit.")
-		Error("unavailable", ErrorResult, "Highbay could not accept the rebuild.")
-		HTTP(func() {
-			POST("/build/target/{target_id}/rebuild")
-			Response(StatusOK)
-			Response("target_changed", StatusConflict)
-			Response("conflict", StatusConflict)
-			Response("unavailable", StatusServiceUnavailable)
-		})
-	})
-
 	Method("verify_build_target", func() {
 		Description("Start a new verification of the exact current assembled target selected by the owner. Highbay chooses the candidate and accepted tests, records the run, and continues it if the browser disconnects.")
 		Payload(func() {

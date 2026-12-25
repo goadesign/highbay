@@ -135,24 +135,26 @@ func TestStartRefusesOverOpenBuildWithUnknownLatestResult(t *testing.T) {
 // history with a durable fixture report. Moving a ref after the report passed
 // must not erase that pass, make the page unreadable, or require new consent.
 // The stacked native journey separately proves the actual verification run.
+// This test starts from a saved target bound to the fixture's Git branch.
+// TestRepeatingAddDuringATestCheckKeepsTheTarget exercises the original acceptance and replay.
 func TestOneBuildPassRemainsReadableAfterItsBranchMovesOrDisappears(t *testing.T) {
 	t.Parallel()
 	for _, action := range []string{"moved", "deleted"} {
 		t.Run(action, func(t *testing.T) {
 			cfg := verificationConfig(t)
-			workspace, _, cp := newStudioBuildHarness(t, func(opts *Options) {
-				opts.Team.Owner = "alice@example.com"
-				opts.Verification = cfg
-				if opts.BuildCacheDir == "" {
-					opts.BuildCacheDir = t.TempDir()
-				}
-			})
-			card := confirmTwoServiceBuild(t, cp, workspace, "x")
+			cp := newBuildControlPlane(t, Options{Verification: cfg})
+			workspace := cp.currentWorkspaceDir()
+			card := buildableChange(t, cp, "x")
 			user := asCaller("alice@example.com", CallerUser)
-			first, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
-				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-			})
-			require.NoError(t, err)
+			initial := fixtureOpenBuild(t, cp, card, buildRolesBuilderOnly)
+			initial.Targets[0].ProjectBranch = productionBuildGit(t, workspace, "branch", "--show-current")
+			require.NotEmpty(t, initial.Targets[0].ProjectBranch)
+			saveProjectTargetFixture(t, cp, projectBuilds{Current: &initial})
+			makeBuildFixtureBuilderCopy(t, cp)
+			first := mustStartedBuild(t, cp, user, card.ChangeID)
+			require.NotNil(t, first.TargetProgress)
+			require.Equal(t, genhighbay.BuildSetupStateKindReady, first.TargetProgress.Setup.Progress.Kind())
+
 			saved := assembleCheckedStudioFixture(t, cp, workspace, "candidate change")
 			candidate := saved.AssembledCommit
 			branch := testwriter.BuilderRole.Branch(saved.Number)
@@ -183,8 +185,8 @@ func TestOneBuildPassRemainsReadableAfterItsBranchMovesOrDisappears(t *testing.T
 			assert.Equal(t, before.Version, after.Version)
 			restarted, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{ChangeID: "x", RequestRevision: card.RequestRevision})
 			require.NoError(t, err, "repeating the original Add returns the same target")
-			assert.Equal(t, first.Progress.Target, restarted.Progress.Target)
-			assert.Equal(t, first.Build.StartedAt, restarted.Build.StartedAt)
+			assert.Equal(t, first.TargetProgress.Target, restarted.Progress.Target)
+			assert.Equal(t, first.StartedAt, restarted.Build.StartedAt)
 		})
 	}
 }

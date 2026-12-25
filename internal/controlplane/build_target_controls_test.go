@@ -2,8 +2,6 @@
 package controlplane
 
 import (
-	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,9 +16,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestRebuildFromScratch checks each refusal before allowing the owner to
-// replace the selected copies. Earlier branch commits remain available.
-func TestRebuildFromScratch(t *testing.T) {
+// TestVerifyBuildTargetWaitsForServiceStartupReview refuses the owner's
+// verification of an assembled build whose service startup the owner has
+// not reviewed yet. The build shows that review instead.
+func TestVerifyBuildTargetWaitsForServiceStartupReview(t *testing.T) {
 	t.Parallel()
 	team := &mergeLifecycleTeam{teamServiceFixture: &teamServiceFixture{}}
 	cp := newBuildControlPlane(t, Options{
@@ -48,103 +47,12 @@ func TestRebuildFromScratch(t *testing.T) {
 	saved.Slices[0].TreeDigest = tree
 	saved.Slices[0].ProofDigest = computeSliceProofDigest(saved.AttemptID, 0, "shop", saved.Base, tree, "fixture")
 	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
-	target := saved.newestAcceptedTarget()
-	ownerRequest := &genhighbay.RebuildFromScratchPayload{TargetID: genhighbay.BuildTargetID(target.ID)}
-	_, err := cp.VerifyBuildTarget(user, &genhighbay.VerifyBuildTargetPayload{TargetID: ownerRequest.TargetID})
+	target := genhighbay.BuildTargetID(saved.newestAcceptedTarget().ID)
+	_, err := cp.VerifyBuildTarget(user, &genhighbay.VerifyBuildTargetPayload{TargetID: target})
 	assertRefusalSays(t, err, "conflict", errStartupReviewNeeded.Error())
 	blocked := mustStartedBuild(t, cp, user, card.ChangeID)
 	require.NotNil(t, blocked.TargetProgress)
-	require.NotNil(t, blocked.TargetProgress.ServiceStartup)
-	builder, err := testwriter.MakeCopy(user, repo, testwriter.BuilderSlotRole(0), testwriter.SliceBranch(1, "shop"), saved.Base)
-	require.NoError(t, err)
-	tester, err := testwriter.MakeCopy(user, repo, testwriter.TestsRole, testwriter.TestsRole.Branch(1), saved.Base)
-	require.NoError(t, err)
-	writeWorkspaceFiles(t, builder.Project(), map[string]string{"kept.txt": "previous committed work\n"})
-	productionBuildGit(t, builder.Project(), "add", "kept.txt")
-	productionBuildGit(t, builder.Project(), "commit", "-m", "Keep the earlier Builder work")
-	kept := productionBuildGit(t, builder.Project(), "rev-parse", "HEAD")
-	writeWorkspaceFiles(t, builder.Project(), map[string]string{"unfinished.txt": "damaged Builder copy\n"})
-	writeWorkspaceFiles(t, tester.Project(), map[string]string{"unfinished.txt": "damaged Tester copy\n"})
-	writeWorkspaceFiles(t, repo, map[string]string{"operator.txt": "the project owner's file\n"})
-	parent := t
-
-	for _, tc := range []struct {
-		name    string
-		prepare func(*testing.T, *genhighbay.RebuildFromScratchPayload)
-		message string
-	}{
-		{name: "stale target", prepare: func(_ *testing.T, p *genhighbay.RebuildFromScratchPayload) {
-			p.TargetID = genhighbay.BuildTargetID(strings.Repeat("f", 32))
-		}},
-		{name: "incomplete setup", prepare: func(t *testing.T, _ *genhighbay.RebuildFromScratchPayload) {
-			preparing := saved
-			preparing.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
-			saveProjectTargetFixture(t, cp, projectBuilds{Current: &preparing})
-			t.Cleanup(func() { saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved}) })
-		}, message: "Finish setup for this target"},
-		{name: "attached worker", prepare: func(t *testing.T, _ *genhighbay.RebuildFromScratchPayload) {
-			team.mu.Lock()
-			team.snapshot.Roles = []*genhighbay.TeamRoleState{{Role: "builder", HasTerminal: true, State: "working", Availability: "connected"}}
-			team.mu.Unlock()
-			t.Cleanup(func() {
-				team.mu.Lock()
-				team.snapshot.Roles = nil
-				team.mu.Unlock()
-			})
-		}, message: "Close the attached workers"},
-		{name: "moved checkout", prepare: func(t *testing.T, _ *genhighbay.RebuildFromScratchPayload) {
-			productionBuildGit(t, repo, "switch", "-c", "other")
-			t.Cleanup(func() { productionBuildGit(parent, repo, "switch", target.ProjectBranch) })
-		}, message: "The project checkout changed"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			request := *ownerRequest
-			tc.prepare(t, &request)
-			before := readBuildFile(t, cp, card.ChangeID)
-			_, err := cp.RebuildFromScratch(user, &request)
-			if tc.message == "" {
-				var changed *genhighbay.BuildTargetChanged
-				require.ErrorAs(t, err, &changed)
-				assert.Equal(t, ownerRequest.TargetID, changed.Target.ID)
-			} else {
-				assertRefusalSays(t, err, "conflict", tc.message)
-			}
-			assert.Equal(t, before, readBuildFile(t, cp, card.ChangeID))
-			assert.Empty(t, team.stopped)
-			assert.FileExists(t, filepath.Join(builder.Project(), "unfinished.txt"))
-			assert.FileExists(t, filepath.Join(tester.Project(), "unfinished.txt"))
-		})
-	}
-
-	team.onStop = func(context.Context) error { return errors.New("fixture could not stop managed workers") }
-	_, err = cp.RebuildFromScratch(user, ownerRequest)
-	assertRefusalSays(t, err, "unavailable", "could not stop managed workers")
-	assert.True(t, mustOpenBuildFile(t, cp).Paused)
-	assert.FileExists(t, filepath.Join(builder.Project(), "unfinished.txt"))
-	team.onStop = nil
-
-	progress, err := cp.RebuildFromScratch(user, ownerRequest)
-	require.NoError(t, err)
-	identity := BuildIdentity{ChangeID: saved.ChangeID, StartedAt: saved.StartedAt}
-	assert.Equal(t, []BuildIdentity{identity, identity}, team.stopped)
-	assert.NotEqual(t, ownerRequest.TargetID, progress.Target.ID)
-	assert.Equal(t, genhighbay.BuildSetupStateKindReady, progress.Setup.Progress.Kind())
-	assert.Equal(t, target.Agreements, buildAgreements(progress.Target.Agreements))
-	current := mustOpenBuildFile(t, cp)
-	assert.Equal(t, 2, current.Number)
-	assert.Equal(t, buildRolesBuilderAndTestWriter, current.Roles)
-	assert.Empty(t, current.existingSuiteCommit())
-	outcome, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter))
-	require.NoError(t, err)
-	startup, ok := outcome.Work.AsStartup()
-	require.True(t, ok)
-	assert.Equal(t, progress.Target.ID, startup.TargetID)
-	assert.Equal(t, kept, productionBuildGit(t, repo, "rev-parse", testwriter.SliceBranch(1, "shop")))
-	assert.Equal(t, testwriter.SliceBranch(2, "shop"), productionBuildGit(t, builder.Project(), "branch", "--show-current"))
-	assert.Equal(t, testwriter.TestsRole.Branch(2), productionBuildGit(t, tester.Project(), "branch", "--show-current"))
-	assert.NoFileExists(t, filepath.Join(builder.Project(), "unfinished.txt"))
-	assert.NoFileExists(t, filepath.Join(tester.Project(), "unfinished.txt"))
-	assert.FileExists(t, filepath.Join(repo, "operator.txt"))
+	assert.NotNil(t, blocked.TargetProgress.ServiceStartup)
 }
 
 // TestVerifyBuildTargetRecordsCurrentInputs verifies that the owner can

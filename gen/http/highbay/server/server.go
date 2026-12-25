@@ -141,7 +141,6 @@ type Server struct {
 	GetServiceCommitFile          http.Handler
 	SetAsideChange                http.Handler
 	RestoreSetAsideChange         http.Handler
-	RebuildFromScratch            http.Handler
 	VerifyBuildTarget             http.Handler
 	ListTargetVerifications       http.Handler
 	RunChecksAgain                http.Handler
@@ -327,7 +326,6 @@ func New(
 			{"GetServiceCommitFile", "GET", "/build/target/{target_id}/services/{service_key}/commit/file"},
 			{"SetAsideChange", "POST", "/build/set-aside"},
 			{"RestoreSetAsideChange", "POST", "/build/set-aside/restore"},
-			{"RebuildFromScratch", "POST", "/build/target/{target_id}/rebuild"},
 			{"VerifyBuildTarget", "POST", "/build/target/{target_id}/verify"},
 			{"ListTargetVerifications", "GET", "/build/target/{target_id}/verifications"},
 			{"RunChecksAgain", "POST", "/build/target/{target_id}/check-again"},
@@ -480,7 +478,6 @@ func New(
 		GetServiceCommitFile:          NewGetServiceCommitFileHandler(e.GetServiceCommitFile, mux, decoder, encoder, errhandler, formatter),
 		SetAsideChange:                NewSetAsideChangeHandler(e.SetAsideChange, mux, decoder, encoder, errhandler, formatter),
 		RestoreSetAsideChange:         NewRestoreSetAsideChangeHandler(e.RestoreSetAsideChange, mux, decoder, encoder, errhandler, formatter),
-		RebuildFromScratch:            NewRebuildFromScratchHandler(e.RebuildFromScratch, mux, decoder, encoder, errhandler, formatter),
 		VerifyBuildTarget:             NewVerifyBuildTargetHandler(e.VerifyBuildTarget, mux, decoder, encoder, errhandler, formatter),
 		ListTargetVerifications:       NewListTargetVerificationsHandler(e.ListTargetVerifications, mux, decoder, encoder, errhandler, formatter),
 		RunChecksAgain:                NewRunChecksAgainHandler(e.RunChecksAgain, mux, decoder, encoder, errhandler, formatter),
@@ -640,7 +637,6 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GetServiceCommitFile = m(s.GetServiceCommitFile)
 	s.SetAsideChange = m(s.SetAsideChange)
 	s.RestoreSetAsideChange = m(s.RestoreSetAsideChange)
-	s.RebuildFromScratch = m(s.RebuildFromScratch)
 	s.VerifyBuildTarget = m(s.VerifyBuildTarget)
 	s.ListTargetVerifications = m(s.ListTargetVerifications)
 	s.RunChecksAgain = m(s.RunChecksAgain)
@@ -799,7 +795,6 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountGetServiceCommitFileHandler(mux, h.GetServiceCommitFile)
 	MountSetAsideChangeHandler(mux, h.SetAsideChange)
 	MountRestoreSetAsideChangeHandler(mux, h.RestoreSetAsideChange)
-	MountRebuildFromScratchHandler(mux, h.RebuildFromScratch)
 	MountVerifyBuildTargetHandler(mux, h.VerifyBuildTarget)
 	MountListTargetVerificationsHandler(mux, h.ListTargetVerifications)
 	MountRunChecksAgainHandler(mux, h.RunChecksAgain)
@@ -7164,59 +7159,6 @@ func NewRestoreSetAsideChangeHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "restore_set_aside_change")
-		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
-		payload, err := decodeRequest(r)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		res, err := endpoint(ctx, payload)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		if err := encodeResponse(ctx, w, res); err != nil {
-			if errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-		}
-	})
-}
-
-// MountRebuildFromScratchHandler configures the mux to serve the "highbay"
-// service "rebuild_from_scratch" endpoint.
-func MountRebuildFromScratchHandler(mux goahttp.Muxer, h http.Handler) {
-	f, ok := h.(http.HandlerFunc)
-	if !ok {
-		f = func(w http.ResponseWriter, r *http.Request) {
-			h.ServeHTTP(w, r)
-		}
-	}
-	mux.Handle("POST", "/build/target/{target_id}/rebuild", f)
-}
-
-// NewRebuildFromScratchHandler creates a HTTP handler which loads the HTTP
-// request and calls the "highbay" service "rebuild_from_scratch" endpoint.
-func NewRebuildFromScratchHandler(
-	endpoint goa.Endpoint,
-	mux goahttp.Muxer,
-	decoder func(*http.Request) goahttp.Decoder,
-	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
-	errhandler func(context.Context, http.ResponseWriter, error),
-	formatter func(ctx context.Context, err error) goahttp.Statuser,
-) http.Handler {
-	var (
-		decodeRequest  = DecodeRebuildFromScratchRequest(mux, decoder)
-		encodeResponse = EncodeRebuildFromScratchResponse(encoder)
-		encodeError    = EncodeRebuildFromScratchError(encoder, formatter)
-	)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
-		ctx = context.WithValue(ctx, goa.MethodKey, "rebuild_from_scratch")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

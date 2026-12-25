@@ -78,7 +78,7 @@ type (
 	// Decoding the saved JSON preserves that form, so value equality compares
 	// the start instant along with the other assignment fields.
 	savedAgentAssignment struct {
-		// ChangeID and StartedAt distinguish rebuilds of the same request.
+		// ChangeID and StartedAt distinguish numbered builds of the same request.
 		ChangeID  string    `json:"change_id"`
 		StartedAt time.Time `json:"started_at"`
 		// TargetID names the accepted target.

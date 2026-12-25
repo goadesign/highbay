@@ -159,12 +159,6 @@ func (c *ControlPlane) testerCheckRecovery(
 func (c *ControlPlane) requireTesterCopyAvailable() error {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	return c.requireTesterCopyAvailableLocked()
-}
-
-// requireTesterCopyAvailableLocked is the same gate for a caller already
-// holding the card lock while it prepares or replaces the Tester copy.
-func (c *ControlPlane) requireTesterCopyAvailableLocked() error {
 	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
 		return err

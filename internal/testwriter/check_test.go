@@ -139,20 +139,19 @@ func TestPrepareGivesTheAuthorItsGenerationFailure(t *testing.T) {
 //   - a missing hook method;
 //   - an edit of the generated folder that drops a requirement;
 //   - a hand-written program that only prints the required names;
-//   - a listing that writes 256 MiB to its error stream, quoted from a
-//     bounded excerpt of its end while allocating far less than that;
 //   - a scenario tagged holdout.
 //
 // A complete copy whose package prints noise, including a JSON object, on
 // standard error and starts a child process while starting is accepted, and
 // no child a listing started still runs afterwards: each listing's process
-// group was stopped. Recording makes one commit holding
-// the files as checked, with the generated folder written from the Story,
-// unsigned though the repository asks for signed commits, and recording the
-// unchanged copy again returns that commit.
+// group was stopped. Recording makes one unsigned commit holding the files
+// as checked, with the generated folder written from the Story, even when
+// the repository asks for signed commits.
 func TestCheckJudgesTheWorkingCopy(t *testing.T) {
+	t.Parallel()
 	skipInShortMode(t)
-	repo, markers := newProject(t, fixtureProject(t))
+	project := fixtureProject(t)
+	repo, markers := newProject(t, project)
 	start := runGit(t, repo, "rev-parse", "HEAD")
 	branch := TestsRole.Branch(1)
 	wc, err := MakeCopy(t.Context(), repo, TestsRole, branch, "HEAD")
@@ -163,20 +162,16 @@ func TestCheckJudgesTheWorkingCopy(t *testing.T) {
 	require.NoError(t, err)
 	pidFile := filepath.Join(t.TempDir(), "children")
 	quiet := childInit(pidFile, false)
-	design := fixtureProject(t)["eval/design/design.go"]
+	design := project["eval/design/design.go"]
 
 	steps := []struct {
 		name string
 		// files are written into the copy's suite module before the check.
 		files map[string]string
-		// remove lists files of the suite module removed before the check.
-		remove []string
 		// wantKind is the one expected finding's kind; empty means accepted.
 		wantKind FindingKind
 		// wantMessage lists fragments of that finding's message.
 		wantMessage []string
-		// maxAlloc, when not zero, bounds the bytes the check allocates.
-		maxAlloc uint64
 	}{
 		{
 			name:        "an unwritten hook method",
@@ -186,7 +181,7 @@ func TestCheckJudgesTheWorkingCopy(t *testing.T) {
 		},
 		{
 			name:        "the generated folder edited to drop the requirement",
-			files:       map[string]string{generatedSuite: fixtureProject(t)["eval/"+generatedSuite]},
+			files:       map[string]string{generatedSuite: project["eval/"+generatedSuite]},
 			wantKind:    FindingBuild,
 			wantMessage: []string{"RefundOverLimit"},
 		},
@@ -195,17 +190,6 @@ func TestCheckJudgesTheWorkingCopy(t *testing.T) {
 			files:       map[string]string{"cmd/shop-evals/main.go": hollowMain},
 			wantKind:    FindingBuild,
 			wantMessage: []string{"RefundOverLimit"},
-		},
-		{
-			name:        "a listing that fails after flooding its error stream",
-			files:       map[string]string{"acceptance/acceptance.go": fixtureAcceptance(floodInit, "RefundOverLimit", "StoreCreditWithinLimit")},
-			wantKind:    FindingListing,
-			wantMessage: []string{"exited with status 3", "earlier output left out", "end of the error stream"},
-			// The error stream is read only as a bounded excerpt. The whole
-			// check allocated 2.5 MB under the race detector (measured with
-			// this 256 MiB stream); 32 MiB leaves room for that to vary and
-			// is an eighth of what reading the stream whole would allocate.
-			maxAlloc: 32 << 20,
 		},
 		{
 			name: "a scenario tagged holdout",
@@ -225,18 +209,8 @@ func TestCheckJudgesTheWorkingCopy(t *testing.T) {
 	var accepted Verdict
 	for _, step := range steps {
 		writeFiles(t, filepath.Join(wc.Project(), "eval"), step.files)
-		for _, name := range step.remove {
-			require.NoError(t, os.Remove(filepath.Join(wc.Project(), "eval", filepath.FromSlash(name))))
-		}
-		var before, after runtime.MemStats
-		runtime.ReadMemStats(&before)
 		v, err := testChecker.Check(t.Context(), wc, fixtureSuite, branch, start, refundStories)
-		runtime.ReadMemStats(&after)
 		require.NoError(t, err, step.name)
-		if step.maxAlloc > 0 {
-			t.Logf("%s: the check allocated %d bytes", step.name, after.TotalAlloc-before.TotalAlloc)
-			assert.Less(t, after.TotalAlloc-before.TotalAlloc, step.maxAlloc, "%s: bytes allocated", step.name)
-		}
 		t.Logf("%s: %+v", step.name, v.Findings)
 		assertNoAbsolutePath(t, v.Findings)
 		if step.wantKind == "" {
@@ -254,7 +228,9 @@ func TestCheckJudgesTheWorkingCopy(t *testing.T) {
 		}
 		assert.LessOrEqual(t, len(v.Findings[0].Message), maxFindingBytes, step.name)
 	}
-	for _, pid := range readPIDs(t, pidFile) {
+	pids := readPIDs(t, pidFile)
+	require.Len(t, pids, 2, "both successfully built listings started a child")
+	for _, pid := range pids {
 		assert.ErrorIs(t, syscall.Kill(pid, 0), syscall.ESRCH, "the listing's child %d was stopped with its group", pid)
 	}
 
@@ -279,12 +255,6 @@ func TestCheckJudgesTheWorkingCopy(t *testing.T) {
 	}
 	assert.Empty(t, runGit(t, repo, "status", "--porcelain", "--untracked-files=all"))
 
-	again, err := testChecker.Check(t.Context(), wc, fixtureSuite, branch, start, refundStories)
-	require.NoError(t, err)
-	require.True(t, again.Accepted(), "%+v", again.Findings)
-	same, err := Record(t.Context(), again, branch, runGit(t, repo, "rev-parse", branch), "Add the accepted tests")
-	require.NoError(t, err)
-	assert.Equal(t, commit, same, "an unchanged copy returns the existing commit")
 	assert.Empty(t, ranHooks(t, markers))
 }
 
@@ -292,11 +262,13 @@ func TestCheckJudgesTheWorkingCopy(t *testing.T) {
 // the two ways its author could, to a repository whose configuration defines
 // the filter the copy's attributes name. Check still accepts the copy, the
 // filter never runs, and Record commits the generated suite written from the
-// Story.
+// Story. Checking again after the author edits that suite returns the same
+// commit and leaves the author's edit in place.
 func TestCheckIgnoresTheCopysOwnRepository(t *testing.T) {
 	t.Parallel()
 	skipInShortMode(t)
-	repo, markers := newProject(t, fixtureProject(t))
+	project := fixtureProject(t)
+	repo, markers := newProject(t, project)
 	start := runGit(t, repo, "rev-parse", "HEAD")
 	branch := TestsRole.Branch(1)
 	wc, err := MakeCopy(t.Context(), repo, TestsRole, branch, "HEAD")
@@ -310,8 +282,8 @@ func TestCheckIgnoresTheCopysOwnRepository(t *testing.T) {
 		"eval/acceptance/acceptance.go": fixtureAcceptance(quietInit, "RefundOverLimit", "StoreCreditWithinLimit"),
 	})
 	marker := filepath.Join(t.TempDir(), "filter-ran")
-	for _, rewrite := range []func(t *testing.T, dir, marker string){replaceCopysGit, pointCopysGitInside} {
-		rewrite(t, wc.Dir(), marker)
+	record := func() string {
+		t.Helper()
 		v, err := testChecker.Check(t.Context(), wc, fixtureSuite, branch, start, refundStories)
 		require.NoError(t, err)
 		require.True(t, v.Accepted(), "%+v", v.Findings)
@@ -319,7 +291,23 @@ func TestCheckIgnoresTheCopysOwnRepository(t *testing.T) {
 		commit, err := Record(t.Context(), v, branch, runGit(t, repo, "rev-parse", branch), "Add the accepted tests")
 		require.NoError(t, err)
 		assert.Equal(t, strings.TrimSpace(string(prepared)), runGit(t, repo, "show", commit+":eval/"+generatedSuite))
+		return commit
 	}
+	// Put the author's nested repository in the snapshot before the first
+	// Check so the second Check sees no new files when .git changes.
+	pointCopysGitInside(t, wc.Dir(), marker)
+	first := record()
+	require.NotEqual(t, start, first)
+
+	stale := project["eval/"+generatedSuite]
+	require.NotEqual(t, string(prepared), stale)
+	writeFiles(t, wc.Project(), map[string]string{"eval/" + generatedSuite: stale})
+	replaceCopysGit(t, wc.Dir(), marker)
+	assert.Equal(t, first, record(), "recording the regenerated tree reuses the previous commit")
+	assert.Equal(t, first, runGit(t, repo, "rev-parse", branch))
+	live, err := os.ReadFile(filepath.Join(wc.Project(), "eval", generatedSuite))
+	require.NoError(t, err)
+	assert.Equal(t, stale, string(live), "the author's edit stays in the working copy")
 	assert.Empty(t, ranHooks(t, markers))
 }
 
@@ -513,6 +501,71 @@ func TestCheckLimitsTheBuildAndTheListing(t *testing.T) {
 	})
 }
 
+// TestListScenariosReportsFailedProcess runs a suite command that writes
+// 64 MiB of standard error before exiting unsuccessfully. The finding gives
+// its exit status and the end of the log while the runner and finding reader
+// stay within the allocation budget.
+func TestListScenariosReportsFailedProcess(t *testing.T) {
+	const (
+		chunkBytes  = 64 << 10
+		stderrBytes = 64 << 20
+		firstLine   = "no declaration today"
+		lastLine    = "end of the error stream"
+	)
+	tmp := t.TempDir()
+	c := *testChecker
+	c.workDir = t.TempDir()
+	c.download = func(context.Context, string, string, func(*exec.Cmd) error) error {
+		return nil
+	}
+	c.build = func(_ context.Context, spec candidate.BuildSpec, _ func(*exec.Cmd) error) error {
+		program := fmt.Sprintf(`#!/bin/sh
+if [ "$#" -ne 1 ] || [ "$1" != "--describe" ]; then
+    exit 4
+fi
+printf '%%s\n' '%s' >&2 || exit 4
+chunk='%s'
+i=0
+while [ "$i" -lt %d ]; do
+    printf '%%s' "$chunk" >&2 || exit 4
+    i=$((i+1))
+done
+printf '\n%%s\n' '%s' >&2 || exit 4
+exit 3
+`, firstLine, strings.Repeat("x", chunkBytes), stderrBytes/chunkBytes, lastLine)
+		return os.WriteFile(spec.Out, []byte(program), 0o700)
+	}
+	t.Cleanup(func() {
+		require.NoError(t, candidate.RemoveStore(filepath.Join(tmp, "store")))
+	})
+	var keep bool
+	// The allocation counters cover this process. Keep this test serial so
+	// allocations from other checks cannot affect the reading.
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	scenarios, findings, err := c.listScenarios(
+		t.Context(), WorkingCopy{}, "", tmp, filepath.Join(tmp, "src"), "eval", ".",
+		designeval.ContractFilesClosure{}, &keep,
+	)
+	runtime.ReadMemStats(&after)
+	require.NoError(t, err)
+	assert.False(t, keep)
+	assert.Empty(t, scenarios)
+	require.Len(t, findings, 1)
+	assert.Equal(t, FindingListing, findings[0].Kind)
+	assert.Contains(t, findings[0].Message, "exited with status 3")
+	assert.Contains(t, findings[0].Message, "earlier output left out")
+	assert.Contains(t, findings[0].Message, lastLine)
+	assert.NotContains(t, findings[0].Message, firstLine)
+	assert.LessOrEqual(t, len(findings[0].Message), maxFindingBytes)
+	assertNoAbsolutePath(t, findings)
+	log, err := os.Stat(filepath.Join(tmp, "describe.log"))
+	require.NoError(t, err)
+	assert.Equal(t, int64(stderrBytes+len(firstLine)+len(lastLine)+3), log.Size())
+	assert.Less(t, after.TotalAlloc-before.TotalAlloc, uint64(32<<20),
+		"bytes allocated to run the listing and read its log tail")
+}
+
 // generatedSuite is the fixture's generated suite file, relative to its
 // module.
 const generatedSuite = "gen/evals/shop_acceptance/suite.go"
@@ -681,22 +734,6 @@ func readPIDs(t *testing.T, pidFile string) []int {
 	}
 	return pids
 }
-
-// floodInit is an init body that writes 256 MiB to standard error, then a last
-// line, and exits with status 3.
-const floodInit = `	fmt.Fprintln(os.Stderr, "no declaration today")
-	line := make([]byte, 1<<20)
-	for i := range line {
-		line[i] = 'x'
-	}
-	for range 256 {
-		if _, err := os.Stderr.Write(line); err != nil {
-			os.Exit(4)
-		}
-	}
-	fmt.Fprintln(os.Stderr, "\nend of the error stream")
-	os.Exit(3)
-`
 
 // hollowMain is a hand-written program that prints the required scenario
 // names as a declaration without building the generated tests.

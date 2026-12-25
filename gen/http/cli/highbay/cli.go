@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|retry-check-cleanup|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|continue-repository-design|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|retry-check-cleanup|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|continue-repository-design|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -514,9 +514,6 @@ func ParseEndpoint(
 		highbayRestoreSetAsideChangeFlags    = flag.NewFlagSet("restore-set-aside-change", flag.ExitOnError)
 		highbayRestoreSetAsideChangeBodyFlag = new(cliStringFlag)
 
-		highbayRebuildFromScratchFlags        = flag.NewFlagSet("rebuild-from-scratch", flag.ExitOnError)
-		highbayRebuildFromScratchTargetIDFlag = new(cliStringFlag)
-
 		highbayVerifyBuildTargetFlags        = flag.NewFlagSet("verify-build-target", flag.ExitOnError)
 		highbayVerifyBuildTargetTargetIDFlag = new(cliStringFlag)
 
@@ -804,7 +801,6 @@ func ParseEndpoint(
 	highbayGetServiceCommitFileFlags.Var(highbayGetServiceCommitFileFileFlag, "file", "")
 	highbaySetAsideChangeFlags.Var(highbaySetAsideChangeBodyFlag, "body", "")
 	highbayRestoreSetAsideChangeFlags.Var(highbayRestoreSetAsideChangeBodyFlag, "body", "")
-	highbayRebuildFromScratchFlags.Var(highbayRebuildFromScratchTargetIDFlag, "target-id", "Target named in the owner's rebuild confirmation.")
 	highbayVerifyBuildTargetFlags.Var(highbayVerifyBuildTargetTargetIDFlag, "target-id", "Current assembled target the owner chose to verify again.")
 	highbayListTargetVerificationsFlags.Var(highbayListTargetVerificationsTargetIDFlag, "target-id", "A current or historical target belonging to the numbered build to review.")
 	highbayRunChecksAgainFlags.Var(highbayRunChecksAgainTargetIDFlag, "target-id", "Earlier merged target the owner chose to check again.")
@@ -999,7 +995,6 @@ func ParseEndpoint(
 	highbayGetServiceCommitFileFlags.Usage = highbayGetServiceCommitFileUsage
 	highbaySetAsideChangeFlags.Usage = highbaySetAsideChangeUsage
 	highbayRestoreSetAsideChangeFlags.Usage = highbayRestoreSetAsideChangeUsage
-	highbayRebuildFromScratchFlags.Usage = highbayRebuildFromScratchUsage
 	highbayVerifyBuildTargetFlags.Usage = highbayVerifyBuildTargetUsage
 	highbayListTargetVerificationsFlags.Usage = highbayListTargetVerificationsUsage
 	highbayRunChecksAgainFlags.Usage = highbayRunChecksAgainUsage
@@ -1468,9 +1463,6 @@ func ParseEndpoint(
 
 			case "restore-set-aside-change":
 				epf = highbayRestoreSetAsideChangeFlags
-
-			case "rebuild-from-scratch":
-				epf = highbayRebuildFromScratchFlags
 
 			case "verify-build-target":
 				epf = highbayVerifyBuildTargetFlags
@@ -1958,9 +1950,6 @@ func ParseEndpoint(
 			case "restore-set-aside-change":
 				endpoint = c.RestoreSetAsideChange()
 				data, err = highbayc.BuildRestoreSetAsideChangePayload(highbayRestoreSetAsideChangeBodyFlag.value)
-			case "rebuild-from-scratch":
-				endpoint = c.RebuildFromScratch()
-				data, err = highbayc.BuildRebuildFromScratchPayload(highbayRebuildFromScratchTargetIDFlag.value)
 			case "verify-build-target":
 				endpoint = c.VerifyBuildTarget()
 				data, err = highbayc.BuildVerifyBuildTargetPayload(highbayVerifyBuildTargetTargetIDFlag.value)
@@ -2387,7 +2376,6 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    get-service-commit-file: Open one file from a listing of a finished service's commits. Return its text at the commit the service started from and at its checked commit, with the comparison between them. Only the project owner can read it.`)
 	fmt.Fprintln(os.Stderr, `    set-aside-change: Keep the agreement and take it out of build work. Highbay checks that it still waits or belongs to the target the person saw. Dependent designs return to the Architect for reconciliation. Setting aside the last agreement ends the build and keeps its working copies and commits.`)
 	fmt.Fprintln(os.Stderr, `    restore-set-aside-change: Return an agreement that was set aside to the waiting designs. The Architect checks it with earlier changes before it becomes eligible to enter a build.`)
-	fmt.Fprintln(os.Stderr, `    rebuild-from-scratch: Start fresh working copies for the exact target the owner chose to rebuild. The saved agreements and earlier Git commits remain available.`)
 	fmt.Fprintln(os.Stderr, `    verify-build-target: Start a new verification of the exact current assembled target selected by the owner. Highbay chooses the candidate and accepted tests, records the run, and continues it if the browser disconnects.`)
 	fmt.Fprintln(os.Stderr, `    list-target-verifications: List the selected numbered build's verification runs by exact target, including historical runs after a target changes or a build ends.`)
 	fmt.Fprintln(os.Stderr, `    run-checks-again: Start a checks-only build for the exact merged target whose agreements changed no service. Highbay reads the current checked-out project commit and keeps the earlier merge in the project record.`)
@@ -4717,24 +4705,6 @@ func highbayRestoreSetAsideChangeUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay restore-set-aside-change --body '{\n      \"change_id\": \"6iu\",\n      \"request_revision\": \"a3f71e3869d9227ccd588c0d71c7666a39f81f77bc1fa48bae60511e0e2d70ac\"\n   }'")
-}
-
-func highbayRebuildFromScratchUsage() {
-	// Header with flags
-	fmt.Fprintf(os.Stderr, "%s [flags] highbay rebuild-from-scratch", os.Args[0])
-	fmt.Fprint(os.Stderr, " -target-id STRING")
-	fmt.Fprintln(os.Stderr)
-
-	// Description
-	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Start fresh working copies for the exact target the owner chose to rebuild. The saved agreements and earlier Git commits remain available.`)
-
-	// Flags list
-	fmt.Fprintln(os.Stderr, `    -target-id STRING: Target named in the owner's rebuild confirmation.`)
-
-	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay rebuild-from-scratch --target-id \"eedbb2f530b5fb90dee1b555811d3695\"")
 }
 
 func highbayVerifyBuildTargetUsage() {

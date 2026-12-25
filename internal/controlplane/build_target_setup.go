@@ -372,11 +372,6 @@ func (c *ControlPlane) prepareInitialBuildTarget(
 	}
 
 	step = "prepare_workers"
-	if saved.ReplaceCopies {
-		if err := c.discardRebuiltCopies(ctx, saved, workspace, repo); err != nil {
-			return fmt.Errorf("rebuild the selected working copies: %w", err)
-		}
-	}
 	builders := make([]BuilderWorkerSlot, 0, len(saved.WorkerSlots))
 	for _, slice := range saved.Slices {
 		if slice.WorkerSlot < 0 {

@@ -203,10 +203,6 @@
   gap: var(--s2);
 }
 
-.build-rebuild-source {
-  overflow-wrap: anywhere;
-}
-
 .build-test-findings {
   display: grid;
   gap: var(--s2);

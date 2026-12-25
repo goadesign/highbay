@@ -900,7 +900,8 @@ func TestStudioApprovalNamesAutomaticVerificationForStaleSuite(t *testing.T) {
 // TestSavedApprovalStaysValidOnlyWhileChosenTestsMatch verifies Proof clause 3:
 // an approval recorded for written tests at T is returned while T is accepted,
 // hidden when the test writer reports again, hidden when Highbay accepts U != T,
-// and returned again after a rebuild whose tests are accepted at T again.
+// returned again when Highbay accepts T again in the same build, and hidden in
+// a replacement build.
 func TestSavedApprovalStaysValidOnlyWhileChosenTestsMatch(t *testing.T) {
 	prevProvider := otel.GetTracerProvider()
 	recorder := &recordingTracerProvider{}

@@ -137,7 +137,6 @@ type Endpoints struct {
 	GetServiceCommitFile          goa.Endpoint
 	SetAsideChange                goa.Endpoint
 	RestoreSetAsideChange         goa.Endpoint
-	RebuildFromScratch            goa.Endpoint
 	VerifyBuildTarget             goa.Endpoint
 	ListTargetVerifications       goa.Endpoint
 	RunChecksAgain                goa.Endpoint
@@ -307,7 +306,6 @@ func NewEndpoints(s Service) *Endpoints {
 		GetServiceCommitFile:          NewGetServiceCommitFileEndpoint(s),
 		SetAsideChange:                NewSetAsideChangeEndpoint(s),
 		RestoreSetAsideChange:         NewRestoreSetAsideChangeEndpoint(s),
-		RebuildFromScratch:            NewRebuildFromScratchEndpoint(s),
 		VerifyBuildTarget:             NewVerifyBuildTargetEndpoint(s),
 		ListTargetVerifications:       NewListTargetVerificationsEndpoint(s),
 		RunChecksAgain:                NewRunChecksAgainEndpoint(s),
@@ -467,7 +465,6 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetServiceCommitFile = m(e.GetServiceCommitFile)
 	e.SetAsideChange = m(e.SetAsideChange)
 	e.RestoreSetAsideChange = m(e.RestoreSetAsideChange)
-	e.RebuildFromScratch = m(e.RebuildFromScratch)
 	e.VerifyBuildTarget = m(e.VerifyBuildTarget)
 	e.ListTargetVerifications = m(e.ListTargetVerifications)
 	e.RunChecksAgain = m(e.RunChecksAgain)
@@ -1575,15 +1572,6 @@ func NewRestoreSetAsideChangeEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*BuildAgreement)
 		return s.RestoreSetAsideChange(ctx, p)
-	}
-}
-
-// NewRebuildFromScratchEndpoint returns an endpoint function that calls the
-// method "rebuild_from_scratch" of service "highbay".
-func NewRebuildFromScratchEndpoint(s Service) goa.Endpoint {
-	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*RebuildFromScratchPayload)
-		return s.RebuildFromScratch(ctx, p)
 	}
 }
 

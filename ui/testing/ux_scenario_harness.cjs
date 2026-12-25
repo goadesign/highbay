@@ -7276,29 +7276,54 @@ async function checkCollapseEndsAgentsHeader(tab, stage) {
 
 // Section actions should share the row with the content they open. Check the
 // rendered width of the link's wrapper so an inline link in its own row fails too.
+// The walk and the row comparison follow the boxes the page lays out: an element
+// with display: contents has no box, so its children are laid out, and compared,
+// as children of its nearest ancestor that has one. Only visible elements and
+// visible text count as content beside the link.
 async function checkStageLinkRows(tab, stage) {
   const detached = await evaluate(tab, `(() => {
     const visible = element => {
       const bounds = element.getBoundingClientRect();
       return bounds.width > 2 && bounds.height > 2 && getComputedStyle(element).visibility !== "hidden";
     };
-    const onlyChild = (parent, child) => Array.from(parent.childNodes).every(node =>
-      node === child || (node.nodeType === Node.ELEMENT_NODE ? !visible(node) : !node.textContent?.trim()));
+    const boxless = node => node.nodeType === Node.ELEMENT_NODE && getComputedStyle(node).display === "contents";
+    const layoutParent = (node, section) => {
+      let parent = node.parentElement;
+      while (parent !== section && boxless(parent)) parent = parent.parentElement;
+      return parent;
+    };
+    const layoutChildren = element => Array.from(element.childNodes).flatMap(node =>
+      boxless(node) ? layoutChildren(node) : [node]);
+    // shownBox returns the box of a visible element or of visible text, else null.
+    const shownBox = node => {
+      if (node.nodeType === Node.ELEMENT_NODE) return visible(node) ? node.getBoundingClientRect() : null;
+      if (node.nodeType !== Node.TEXT_NODE || !node.textContent.trim() ||
+        getComputedStyle(node.parentElement).visibility === "hidden") return null;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const bounds = range.getBoundingClientRect();
+      return bounds.width > 0 && bounds.height > 0 ? bounds : null;
+    };
+    const peerBoxes = (parent, row) => layoutChildren(parent).flatMap(node => {
+      const bounds = node === row ? null : shownBox(node);
+      return bounds === null ? [] : [bounds];
+    });
     const problems = [];
     for (const section of document.querySelectorAll("main")) {
       for (const action of section.querySelectorAll("a.workspace-link, button.ui-link-button")) {
         if (!visible(action) || action.closest("h1, h2, h3, h4, h5, h6, li, dl, table, nav, [role=tablist], .section-heading")) continue;
         let row = action;
-        while (row.parentElement !== section && onlyChild(row.parentElement, row)) row = row.parentElement;
-        const parent = row.parentElement;
+        let parent = layoutParent(row, section);
+        let peers = peerBoxes(parent, row);
+        while (parent !== section && peers.length === 0) {
+          row = parent;
+          parent = layoutParent(row, section);
+          peers = peerBoxes(parent, row);
+        }
         const bounds = row.getBoundingClientRect();
         const style = getComputedStyle(parent);
         const width = parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-        const sharesRow = Array.from(parent.children).some(peer => {
-          if (peer === row || !visible(peer)) return false;
-          const other = peer.getBoundingClientRect();
-          return other.top < bounds.bottom - 1 && bounds.top < other.bottom - 1;
-        });
+        const sharesRow = peers.some(other => other.top < bounds.bottom - 1 && bounds.top < other.bottom - 1);
         if (!sharesRow && bounds.width >= width - 2) problems.push(action.textContent.trim());
       }
     }

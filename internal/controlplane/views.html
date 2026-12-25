@@ -9636,9 +9636,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     justify-content: end;
     gap: var(--s2);
   }
-  .build-rebuild-source {
-    overflow-wrap: anywhere;
-  }
   .build-test-findings {
     display: grid;
     gap: var(--s2);
@@ -104268,9 +104265,6 @@ return { path: "/build/set-aside", body: JSON.stringify(request) };
 function encodeRestoreSetAsideChange(request) {
 return { path: "/build/set-aside/restore", body: JSON.stringify(request) };
 }
-function encodeRebuildFromScratch(request) {
-return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/rebuild", body: void 0 };
-}
 function encodeRunChecksAgain(request) {
 return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/check-again", body: void 0 };
 }
@@ -104644,9 +104638,6 @@ return isServerError(value) || status === 409 && matchesSchema(value, { $ref: "#
 function decodeRestoreSetAsideChangeFailure(_status, value) {
 return isServerError(value);
 }
-function decodeRebuildFromScratchFailure(status, value) {
-return isServerError(value) || status === 409 && matchesSchema(value, { $ref: "#/$defs/BuildTargetChanged" });
-}
 function decodeRunChecksAgainFailure(_status, value) {
 return isServerError(value);
 }
@@ -104855,7 +104846,6 @@ list_service_commit_files: { method: "GET", success: 200, encode: encodeListServ
 get_service_commit_file: { method: "GET", success: 200, encode: encodeGetServiceCommitFile, decode: isFileChangeDetail, decodeFailure: decodeGetServiceCommitFileFailure },
 set_aside_change: { method: "POST", success: 200, encode: encodeSetAsideChange, decode: isWorkspaceOverview, decodeFailure: decodeSetAsideChangeFailure },
 restore_set_aside_change: { method: "POST", success: 200, encode: encodeRestoreSetAsideChange, decode: isWorkspaceOverview, decodeFailure: decodeRestoreSetAsideChangeFailure },
-rebuild_from_scratch: { method: "POST", success: 200, encode: encodeRebuildFromScratch, decode: isBuildTargetProgress, decodeFailure: decodeRebuildFromScratchFailure },
 run_checks_again: { method: "POST", success: 200, encode: encodeRunChecksAgain, decode: isBuildTargetProgress, decodeFailure: decodeRunChecksAgainFailure },
 verify_build_target: { method: "POST", success: 200, encode: encodeVerifyBuildTarget, decode: isVerificationRun, decodeFailure: decodeVerifyBuildTargetFailure },
 approve_service_startup: { method: "POST", success: 200, encode: encodeApproveServiceStartup, decode: isServiceStartupReview, decodeFailure: decodeApproveServiceStartupFailure },
@@ -129503,7 +129493,7 @@ removedFocusedCheck.current = {
 visible: button.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2))
 };
 };
-}, []), [changeToSetAside, setChangeToSetAside] = (0, import_react48.useState)(), [buildToRebuild, setBuildToRebuild] = (0, import_react48.useState)(), [manualSelection, setManualSelection] = (0, import_react48.useState)(), [focusPinned, setFocusPinned] = (0, import_react48.useState)(), detailRef = (0, import_react48.useRef)(null), detailRequested = (0, import_react48.useRef)(!1), focusedDestination = (0, import_react48.useRef)(void 0), focusedWaitingGroup = (0, import_react48.useRef)(void 0), buildHeading2 = (0, import_react48.useRef)(null), waitingHeading = (0, import_react48.useRef)(null), addWaitingButton = (0, import_react48.useRef)(null), railRef = (0, import_react48.useRef)(null), railLayout = (0, import_react48.useRef)(void 0);
+}, []), [changeToSetAside, setChangeToSetAside] = (0, import_react48.useState)(), [manualSelection, setManualSelection] = (0, import_react48.useState)(), [focusPinned, setFocusPinned] = (0, import_react48.useState)(), detailRef = (0, import_react48.useRef)(null), detailRequested = (0, import_react48.useRef)(!1), focusedDestination = (0, import_react48.useRef)(void 0), focusedWaitingGroup = (0, import_react48.useRef)(void 0), buildHeading2 = (0, import_react48.useRef)(null), waitingHeading = (0, import_react48.useRef)(null), addWaitingButton = (0, import_react48.useRef)(null), railRef = (0, import_react48.useRef)(null), railLayout = (0, import_react48.useRef)(void 0);
 (0, import_react48.useLayoutEffect)(() => {
 let rail = railRef.current;
 if (rail === null) return;
@@ -129516,7 +129506,7 @@ railLayout.current = { width, positions }, !(previous === void 0 || previous.wid
 }), (0, import_react48.useEffect)(() => {
 focusPinned === void 0 || detailRef.current === null || typeof document > "u" || detailRef.current.contains(document.activeElement) || setFocusPinned(void 0);
 });
-let rebuild = controls?.rebuild === void 0 ? void 0 : { title: controls.title, ...controls.rebuild }, nowMs = useCalmNow(!offline), preparing = preparationSteps.length > 0, setupStopped = phase === "setup_blocked", rows = [];
+let nowMs = useCalmNow(!offline), preparing = preparationSteps.length > 0, setupStopped = phase === "setup_blocked", rows = [];
 if (preparing || setupStopped) {
 let activeStep = preparationSteps.find((step) => step.status === "active");
 rows.push({
@@ -129639,16 +129629,7 @@ phase === "review_ready" && selectedRow?.kind !== "verify" && verdict !== void 0
 controls?.resume !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(Button, { variant: recovery === void 0 ? "primary" : "secondary", disabled: busy, onClick: controls.resume, children: "Resume build" }) : controls?.pause === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(Button, { variant: "secondary", "aria-label": "Pause build", disabled: busy, onClick: controls.pause, children: [
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(Icon, { name: "pause" }),
 " Pause"
-] }),
-rebuild === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
-BuildActionMenu,
-{
-label: "Build options",
-action: "Rebuild from scratch",
-disabled: busy,
-onSelect: () => setBuildToRebuild(rebuild)
-}
-)
+] })
 ] })
 ] }),
 checkNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("div", { className: "build-alerts", children: checkNotice }),
@@ -129863,30 +129844,6 @@ recovery === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(Aler
 ] }),
 files?.pane,
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
-ModalDialog,
-{
-id: "rebuild-from-scratch",
-open: buildToRebuild !== void 0,
-title: "Rebuild from scratch?",
-onClose: () => setBuildToRebuild(void 0),
-footer: /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("div", { className: "build-confirm-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime70.jsx)(Button, { variant: "primary", onClick: () => setBuildToRebuild(void 0), children: "Keep current build" }),
-/* @__PURE__ */ (0, import_jsx_runtime70.jsx)(Button, { variant: "secondary", disabled: busy, onClick: () => {
-let start = buildToRebuild?.start;
-setBuildToRebuild(void 0), start?.();
-}, children: "Rebuild from scratch" })
-] }),
-children: buildToRebuild === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("strong", { children: buildToRebuild.title }),
-/* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("p", { children: [
-"Discards this build\u2019s unmerged working copies and starts Builders, tests, and verification over from ",
-/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("code", { className: "build-rebuild-source", children: buildToRebuild.source }),
-". Your agreed proposal is kept."
-] })
-] })
-}
-),
-/* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
 SetAsideDialog,
 {
 selection: changeToSetAside,
@@ -129941,9 +129898,9 @@ children: "Set aside"
 }
 );
 let label = selection.kind === "waiting" ? "Actions for waiting request ".concat(item.title) : "Actions for ".concat(item.title);
-return /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(BuildActionMenu, { label, action: "Set aside", disabled, onSelect: () => onSelect(selection) });
+return /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(SetAsideMenu, { label, disabled, onSelect: () => onSelect(selection) });
 }
-function BuildActionMenu({ label, action, disabled, onSelect }) {
+function SetAsideMenu({ label, disabled, onSelect }) {
 let pending = (0, import_react48.useRef)(void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
 DropdownMenu2,
@@ -129957,7 +129914,7 @@ pending.current = void 0, disabled || selected?.();
 },
 children: /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(DropdownItem, { onSelect: () => {
 pending.current = onSelect;
-}, children: action })
+}, children: "Set aside" })
 }
 );
 }
@@ -136607,7 +136564,6 @@ buildFocus,
 addWaiting,
 proposalArrival,
 heading,
-buildTitle,
 buildVerdict,
 missingAgreementTitle,
 agreementRow,
@@ -136888,13 +136844,8 @@ testerRole !== void 0 ? agents.focusAgentInChannel(testerRole, void 0, team.rece
 }
 ) : void 0,
 controls: {
-title: buildTitle,
 pause: onPauseBuild !== void 0 && !missingAgreementTitle && !verificationUnreadable ? onPauseBuild : void 0,
-resume: paused && !missingAgreementTitle && !verificationUnreadable ? () => onUpdateBuild({ operation: "resume_build", payload: { target_id: activeTarget.id } }) : void 0,
-rebuild: setup.progress.state !== "preparing" && !missingAgreementTitle && !verificationUnreadable ? {
-source: activeTarget.project_branch ?? activeTarget.project_commit,
-start: () => onUpdateBuild({ operation: "rebuild_from_scratch", payload: { target_id: activeTarget.id } })
-} : void 0
+resume: paused && !missingAgreementTitle && !verificationUnreadable ? () => onUpdateBuild({ operation: "resume_build", payload: { target_id: activeTarget.id } }) : void 0
 },
 recovery,
 addWaiting
@@ -144043,7 +143994,6 @@ buildBusy,
 showBuild,
 onPauseBuild,
 heading,
-buildTitle,
 buildAddress,
 buildVerdict,
 building,
@@ -144230,7 +144180,6 @@ buildFocus: address.kind === "build" ? address : void 0,
 addWaiting,
 proposalArrival,
 heading,
-buildTitle,
 buildAddress,
 buildVerdict,
 missingAgreementTitle,
@@ -145361,7 +145310,6 @@ buildBusy,
 showBuild,
 onPauseBuild: pauseBuildHandler,
 heading,
-buildTitle,
 buildAddress,
 buildVerdict,
 building,
