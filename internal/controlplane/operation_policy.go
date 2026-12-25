@@ -167,7 +167,7 @@ var operationRoles = map[string][]CallerKind{
 	"add_to_build": {CallerUser}, "pause_build": {CallerUser}, "resume_build": {CallerUser},
 	"defer_proposal":     {CallerUser},
 	"finish_build_setup": {CallerUser}, "start_build_workers": {CallerUser}, "set_aside_change": {CallerUser},
-	"restore_set_aside_change": {CallerUser}, "rebuild_from_scratch": {CallerUser}, "run_checks_again": {CallerUser},
+	"restore_set_aside_change": {CallerUser}, "run_checks_again": {CallerUser},
 	// get_builder_assignment and get_test_writer_assignment are GET routes that
 	// record that the assignment was read. The diagnostics history leaves out
 	// the user's GET requests that succeed (diagnosticTracer in traces.go), so
@@ -398,7 +398,6 @@ func applyOperationPolicy(
 	e.GetServiceCommitFile = wrap("get_service_commit_file", e.GetServiceCommitFile)
 	e.SetAsideChange = wrap("set_aside_change", e.SetAsideChange)
 	e.RestoreSetAsideChange = wrap("restore_set_aside_change", e.RestoreSetAsideChange)
-	e.RebuildFromScratch = wrap("rebuild_from_scratch", e.RebuildFromScratch)
 	e.RunChecksAgain = wrap("run_checks_again", e.RunChecksAgain)
 	e.GetBuild = wrap("get_build", e.GetBuild)
 	e.GetTestFindings = wrap("get_test_findings", e.GetTestFindings)

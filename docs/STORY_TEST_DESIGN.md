@@ -869,8 +869,7 @@ checks its assignment. Highbay preserves its working files and reports any
 conflicting paths. The Tester carries its commits when it takes the next
 assignment, then reports and gets its tests checked against the new design.
 After a merge, compatible waiting agreements can enter the next build from the
-new project commit. A rebuild from scratch names the exact target and starts
-fresh working copies while preserving the earlier branches.
+new project commit.
 
 **Who has work.** The Builder and Tester each read one argument-free
 assignment tool. Highbay selects the open build and the work for their

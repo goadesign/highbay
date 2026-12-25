@@ -407,7 +407,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"add_to_build": {CallerUser}, "pause_build": {CallerUser}, "resume_build": {CallerUser},
 		"defer_proposal":     {CallerUser},
 		"finish_build_setup": {CallerUser}, "start_build_workers": {CallerUser}, "set_aside_change": {CallerUser},
-		"restore_set_aside_change": {CallerUser}, "rebuild_from_scratch": {CallerUser}, "run_checks_again": {CallerUser},
+		"restore_set_aside_change": {CallerUser}, "run_checks_again": {CallerUser},
 		"get_builder_assignment":         {CallerBuilder},
 		"get_test_writer_assignment":     {CallerTestWriter},
 		"report_tests_finished":          {CallerTestWriter},

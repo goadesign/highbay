@@ -504,10 +504,6 @@ type Client struct {
 	// restore_set_aside_change endpoint.
 	RestoreSetAsideChangeDoer goahttp.Doer
 
-	// RebuildFromScratch Doer is the HTTP client used to make requests to the
-	// rebuild_from_scratch endpoint.
-	RebuildFromScratchDoer goahttp.Doer
-
 	// VerifyBuildTarget Doer is the HTTP client used to make requests to the
 	// verify_build_target endpoint.
 	VerifyBuildTargetDoer goahttp.Doer
@@ -780,7 +776,6 @@ func NewClient(
 		GetServiceCommitFileDoer:          doer,
 		SetAsideChangeDoer:                doer,
 		RestoreSetAsideChangeDoer:         doer,
-		RebuildFromScratchDoer:            doer,
 		VerifyBuildTargetDoer:             doer,
 		ListTargetVerificationsDoer:       doer,
 		RunChecksAgainDoer:                doer,
@@ -3515,25 +3510,6 @@ func (c *Client) RestoreSetAsideChange() goa.Endpoint {
 		resp, err := c.RestoreSetAsideChangeDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "restore_set_aside_change", err)
-		}
-		return decodeResponse(resp)
-	}
-}
-
-// RebuildFromScratch returns an endpoint that makes HTTP requests to the
-// highbay service rebuild_from_scratch server.
-func (c *Client) RebuildFromScratch() goa.Endpoint {
-	var (
-		decodeResponse = DecodeRebuildFromScratchResponse(c.decoder, c.RestoreResponseBody)
-	)
-	return func(ctx context.Context, v any) (any, error) {
-		req, err := c.BuildRebuildFromScratchRequest(ctx, v)
-		if err != nil {
-			return nil, err
-		}
-		resp, err := c.RebuildFromScratchDoer.Do(req)
-		if err != nil {
-			return nil, goahttp.ErrRequestError("highbay", "rebuild_from_scratch", err)
 		}
 		return decodeResponse(resp)
 	}

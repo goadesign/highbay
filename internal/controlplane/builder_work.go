@@ -34,7 +34,7 @@ type (
 	builderClosure struct {
 		// changeID and revision name the exact agreement the Builder was implementing.
 		changeID, revision string
-		// startedAt distinguishes a rebuild of that same agreement.
+		// startedAt distinguishes a later numbered build of that same agreement.
 		startedAt time.Time
 		// read means this handle already received the terminal outcome.
 		read bool

@@ -2851,10 +2851,6 @@ export type SetAsideChangeRequest = SetAsideChangeRequestBody;
 
 export type RestoreSetAsideChangeRequest = BuildAgreement;
 
-export interface RebuildFromScratchRequest {
-  "target_id": string;
-}
-
 export interface RunChecksAgainRequest {
   "target_id": string;
 }
@@ -3076,7 +3072,6 @@ export interface Operations {
   get_service_commit_file: { request: GetServiceCommitFileRequest; result: FileChangeDetail; failure: ServerError | BuildTargetChanged };
   set_aside_change: { request: SetAsideChangeRequest; result: WorkspaceOverview; failure: ServerError | BuildTargetChanged };
   restore_set_aside_change: { request: RestoreSetAsideChangeRequest; result: WorkspaceOverview; failure: ServerError };
-  rebuild_from_scratch: { request: RebuildFromScratchRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
   run_checks_again: { request: RunChecksAgainRequest; result: BuildTargetProgress; failure: ServerError };
   verify_build_target: { request: VerifyBuildTargetRequest; result: VerificationRun; failure: ServerError | BuildTargetChanged };
   approve_service_startup: { request: ApproveServiceStartupRequest; result: ServiceStartupReview; failure: ServerError };
@@ -3517,10 +3512,6 @@ function encodeSetAsideChange(request: SetAsideChangeRequest): EncodedRequest {
 
 function encodeRestoreSetAsideChange(request: RestoreSetAsideChangeRequest): EncodedRequest {
   return { path: "/build/set-aside/restore", body: JSON.stringify(request) };
-}
-
-function encodeRebuildFromScratch(request: RebuildFromScratchRequest): EncodedRequest {
-  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/rebuild", body: undefined };
 }
 
 function encodeRunChecksAgain(request: RunChecksAgainRequest): EncodedRequest {
@@ -4058,11 +4049,6 @@ function decodeRestoreSetAsideChangeFailure(_status: number, value: unknown): va
   return isServerError(value);
 }
 
-function decodeRebuildFromScratchFailure(status: number, value: unknown): value is Operations["rebuild_from_scratch"]["failure"] {
-  return isServerError(value) ||
-    (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
-}
-
 function decodeRunChecksAgainFailure(_status: number, value: unknown): value is Operations["run_checks_again"]["failure"] {
   return isServerError(value);
 }
@@ -4325,7 +4311,6 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_service_commit_file: { method: "GET", success: 200, encode: encodeGetServiceCommitFile, decode: isFileChangeDetail, decodeFailure: decodeGetServiceCommitFileFailure },
   set_aside_change: { method: "POST", success: 200, encode: encodeSetAsideChange, decode: isWorkspaceOverview, decodeFailure: decodeSetAsideChangeFailure },
   restore_set_aside_change: { method: "POST", success: 200, encode: encodeRestoreSetAsideChange, decode: isWorkspaceOverview, decodeFailure: decodeRestoreSetAsideChangeFailure },
-  rebuild_from_scratch: { method: "POST", success: 200, encode: encodeRebuildFromScratch, decode: isBuildTargetProgress, decodeFailure: decodeRebuildFromScratchFailure },
   run_checks_again: { method: "POST", success: 200, encode: encodeRunChecksAgain, decode: isBuildTargetProgress, decodeFailure: decodeRunChecksAgainFailure },
   verify_build_target: { method: "POST", success: 200, encode: encodeVerifyBuildTarget, decode: isVerificationRun, decodeFailure: decodeVerifyBuildTargetFailure },
   approve_service_startup: { method: "POST", success: 200, encode: encodeApproveServiceStartup, decode: isServiceStartupReview, decodeFailure: decodeApproveServiceStartupFailure },

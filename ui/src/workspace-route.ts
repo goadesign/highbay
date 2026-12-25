@@ -47,7 +47,6 @@ export type BuildAction =
   | "approve_service_startup"
   | "set_aside_change"
   | "restore_set_aside_change"
-  | "rebuild_from_scratch"
   | "run_checks_again";
 
 export type BuildOperation = {

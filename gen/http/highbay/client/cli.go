@@ -4363,27 +4363,6 @@ func BuildRestoreSetAsideChangePayload(highbayRestoreSetAsideChangeBody *string)
 	return v, nil
 }
 
-// BuildRebuildFromScratchPayload builds the payload for the highbay
-// rebuild_from_scratch endpoint from CLI flags.
-func BuildRebuildFromScratchPayload(highbayRebuildFromScratchTargetID *string) (*highbay.RebuildFromScratchPayload, error) {
-	var err error
-	var targetID string
-	{
-		if highbayRebuildFromScratchTargetID == nil {
-			return nil, fmt.Errorf("missing required flag --target-id")
-		}
-		targetID = *highbayRebuildFromScratchTargetID
-		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
-		if err != nil {
-			return nil, err
-		}
-	}
-	v := &highbay.RebuildFromScratchPayload{}
-	v.TargetID = highbay.BuildTargetID(targetID)
-
-	return v, nil
-}
-
 // BuildVerifyBuildTargetPayload builds the payload for the highbay
 // verify_build_target endpoint from CLI flags.
 func BuildVerifyBuildTargetPayload(highbayVerifyBuildTargetTargetID *string) (*highbay.VerifyBuildTargetPayload, error) {

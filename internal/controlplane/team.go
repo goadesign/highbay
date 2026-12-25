@@ -276,7 +276,8 @@ type (
 		// to only one of these lists.
 		Opened []AssignmentGeneration
 	}
-	// BuildIdentity distinguishes rebuilds of the same change without exposing work content.
+	// BuildIdentity distinguishes the numbered builds of one change without
+	// exposing work content.
 	BuildIdentity struct {
 		ChangeID  string
 		StartedAt time.Time

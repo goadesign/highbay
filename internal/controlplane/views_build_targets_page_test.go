@@ -157,9 +157,8 @@ const browse = page.$$("main button").find(item => item.textContent.trim() === "
 expect(!page.$$(selector + " button").some(item => item.textContent.trim() === "Review files"),
   "the warning duplicated the service's Review files route");
 expect(browse !== undefined && !browse.disabled, "the review had no way to open its files");
-expect(page.text("main").includes("Highbay could not read all request titles.") &&
-  !page.$('main button[aria-label="Build options"]'),
-  "the unrelated missing title did not hide Rebuild from scratch");
+expect(page.text("main").includes("Highbay could not read all request titles."),
+  "the unrelated missing title had no notice");
 await control(origin, "act", {key: "remove-working-copy"});
 browse.focus();
 browse.click();
@@ -249,8 +248,8 @@ page.close();
 `)
 }
 
-// TestViewsPageActsOnTheBuildItShows follows preparation, pause, rebuild,
-// set aside, restore, and another check of an earlier merge through the page.
+// TestViewsPageActsOnTheBuildItShows follows preparation, pause, set aside,
+// restore, and another check of an earlier merge through the page.
 func TestViewsPageActsOnTheBuildItShows(t *testing.T) {
 	t.Parallel()
 	cp := pageControlPlane(t, Options{})
@@ -283,19 +282,9 @@ func TestViewsPageActsOnTheBuildItShows(t *testing.T) {
 		ControlPlane: cp, progress: preparing, merged: &merged, summaries: summaries,
 	}
 	ps := startPageServer(t, fixture)
-	ps.act("finish-preparation", func() {
-		fixture.mu.Lock()
-		defer fixture.mu.Unlock()
-		ready := *fixture.progress
-		ready.Setup = &genhighbay.BuildTargetSetup{
-			Progress: genhighbay.NewBuildSetupStateReady(&genhighbay.BuildSetupReady{}),
-		}
-		fixture.progress = &ready
-	})
 	runPageScript(t, ps, map[string]any{
 		"target": preparing.Target.ID, "mergedTarget": merged.ID,
 		"change": agreed.ChangeID, "revision": agreed.RequestRevision, "title": title, "laterTitle": laterTitle,
-		"rebuiltTarget": strings.Repeat("b", 32),
 	}, `
 const button = (page, text, root = "") => page.$$(root + " button").find(b => b.textContent.trim() === text);
 const clickButton = async (page, text, root) => {
@@ -333,33 +322,18 @@ expect(button(page, "Resume build", ".build-stage-actions") !== undefined,
   "Resume build did not take the Pause slot");
 page.close();
 
-await control(origin, "act", {key: "finish-preparation"});
-page = await openBuild(input.link + "-1");
-await until(() => page.text("main h1") === "Build paused", "the paused target was lost when reopening Build");
-await menu(page, "Build options", "Rebuild from scratch");
-const rebuild = await until(() => page.$("#rebuild-from-scratch[open]"), "rebuild did not ask for confirmation");
-expect(rebuild.textContent.includes(input.title) && rebuild.querySelector("code")?.textContent === "main",
-  "the rebuild dialog did not show the saved agreement and source");
-const rebuildPath = "/build/target/" + input.target + "/rebuild";
-expect(page.sent("POST", rebuildPath).length === 0, "opening the rebuild dialog rebuilt the target");
-await clickButton(page, "Rebuild from scratch", "#rebuild-from-scratch[open]");
-await until(() => page.sent("POST", rebuildPath).length === 1, "rebuild did not name the current target");
-await until(() => page.text("main h1") === "Generating service contracts and code", "the accepted rebuild did not appear");
-expect(page.text(".build-membership").includes(input.title), "the rebuilt target lost its agreement");
-page.close();
-
 const endingConfirmations = [];
 const openSetAside = async page => {
   await menu(page, "Actions for " + input.title, "Set aside");
   const aside = await until(() => page.$("#build-set-aside[open]"), "set aside did not ask for confirmation");
   endingConfirmations.push(aside.textContent);
 };
-page = await openPage(origin, {link: input.link + "-2"});
+page = await openPage(origin, {link: input.link + "-1"});
 await until(() => page.text('[aria-label="Requests in this build"]').includes(input.laterTitle), "Project lost the second request");
 await openSetAside(page);
 page.close();
 
-page = await openBuild(input.link + "-3");
+page = await openBuild(input.link + "-2");
 await until(() => page.text(".build-membership").includes(input.laterTitle), "Build lost the second agreement");
 await openSetAside(page);
 expect(endingConfirmations.every(text => text.includes("This build will end.") && text.includes("depend on it") &&
@@ -368,12 +342,12 @@ expect(page.sent("POST", "/build/set-aside").length === 0, "opening the confirma
 await clickButton(page, "Set aside", "#build-set-aside[open]");
 const setAside = await until(() => page.sent("POST", "/build/set-aside")[0], "the browser did not set the agreement aside");
 expect(setAside.body.agreement.change_id === input.change && setAside.body.agreement.request_revision === input.revision &&
-  setAside.body.from.kind === "current_target" && setAside.body.from.target_id === input.rebuiltTarget,
-  "set aside did not name the exact agreement and the rebuilt target");
+  setAside.body.from.kind === "current_target" && setAside.body.from.target_id === input.target,
+  "set aside did not name the exact agreement and the current target");
 await until(() => page.text("main").includes("The build ended."), "the page did not return to the project after the build ended");
 page.close();
 
-page = await openPage(origin, {link: input.link + "-4"});
+page = await openPage(origin, {link: input.link + "-3"});
 await clickButton(page, "Set aside (1)");
 const restore = await until(() => page.$('#project-set-aside:not([hidden]) button[aria-label="Resume ' + input.title + '"]'),
   "the saved agreement could not be resumed from the project");
@@ -1095,23 +1069,6 @@ func (fixture *buildOperationsPageFixture) PauseBuild(
 	paused := *fixture.progress
 	paused.Paused = true
 	fixture.progress = &paused
-	return fixture.progress, nil
-}
-
-// RebuildFromScratch exposes a different preparing target with the same agreement.
-func (fixture *buildOperationsPageFixture) RebuildFromScratch(
-	context.Context, *genhighbay.RebuildFromScratchPayload,
-) (*genhighbay.BuildTargetProgress, error) {
-	fixture.mu.Lock()
-	defer fixture.mu.Unlock()
-	rebuilt, target := *fixture.progress, *fixture.progress.Target
-	target.ID = genhighbay.BuildTargetID(strings.Repeat("b", 32))
-	rebuilt.Target = &target
-	rebuilt.Paused = false
-	rebuilt.Setup = &genhighbay.BuildTargetSetup{
-		Progress: genhighbay.NewBuildSetupStatePreparing(&genhighbay.BuildSetupPreparing{Step: "prepare_base"}),
-	}
-	fixture.progress = &rebuilt
 	return fixture.progress, nil
 }
 

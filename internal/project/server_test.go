@@ -653,7 +653,6 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"get_service_commit_file", http.MethodGet, target + "/services/shop/commit/file?commit=" + strings.Repeat("e", 40) + "&file=ZmlsZS5nbw", ""},
 		{"set_aside_change", http.MethodPost, "/build/set-aside", fmt.Sprintf(`{"agreement":{"change_id":"change","request_revision":%q},"from":{"kind":"waiting"}}`, revision)},
 		{"restore_set_aside_change", http.MethodPost, "/build/set-aside/restore", fmt.Sprintf(`{"change_id":"change","request_revision":%q}`, revision)},
-		{"rebuild_from_scratch", http.MethodPost, target + "/rebuild", ""},
 		{"verify_build_target", http.MethodPost, target + "/verify", ""},
 		{"propose_service_startup", http.MethodPost, target + "/service-startup/propose",
 			`{"setup":{"services":{"shop":{"args":[],"env":{},"listeners":["http"],"readiness":{"listener":"http","check":{"kind":"tcp","value":{}}},"sources":[{"file":"Makefile","section":"serve"}]}},"dependencies":{}}}`},
