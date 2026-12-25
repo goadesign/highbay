@@ -236,6 +236,7 @@ while :; do sleep 1; done
 // the server stopped before the outcome was saved. When the helper cannot
 // remove its own temporary folder, cleanup holds that same setup failure.
 func TestBaselineKeepsAMissingGoWhenTheServerStops(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		// name is how the Go settings read ends.
 		name string
@@ -251,10 +252,12 @@ func TestBaselineKeepsAMissingGoWhenTheServerStops(t *testing.T) {
 		{name: "Go unavailable with files kept", unavailable: true, removeOwner: true, state: "cleanup_pending"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			gate := newHelperGate(t)
+			env := []string{checkHelperGoSettingsGateEnv + "=" + gate.dir}
 			if tc.unavailable {
-				t.Setenv(checkHelperGoUnavailableEnv, "1")
+				env = append(env, checkHelperGoUnavailableEnv+"=1")
 			}
-			gate := newHelperGate(t, checkHelperGoSettingsGateEnv)
 			repo := realTempDir(t)
 			writeTree(t, repo, map[string]string{
 				"go.mod":                   "module example.com/shop\n\ngo 1.27\n",
@@ -268,7 +271,7 @@ func TestBaselineKeepsAMissingGoWhenTheServerStops(t *testing.T) {
 			team := testTeamBinding()
 			cp := newControlPlane(t, Options{
 				CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-				CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+				CheckHelper: testCheckHelper(t, env...), CheckTimeout: time.Minute,
 			})
 			if tc.removeOwner && !checkClaimsShortScratch(t, cp.checkWorkDir) {
 				t.Skip("the test host has no short executable directory on the data volume")

@@ -19,8 +19,8 @@ import (
 // verdict is saved for the same candidate and survives a restart, instead of
 // the restart reporting an interrupted check to run again.
 func TestLegacyCleanupKeepsAFinishedCheckWhenTheServerStops(t *testing.T) {
-	t.Setenv(checkHelperGoUnavailableEnv, "1")
-	gate := newHelperGate(t, checkHelperGoSettingsGateEnv)
+	t.Parallel()
+	gate := newHelperGate(t)
 	repo := realTempDir(t)
 	writeWorkspaceFiles(t, repo, map[string]string{
 		"go.mod":          "module example.com/service\n\ngo 1.27\n",
@@ -30,10 +30,12 @@ func TestLegacyCleanupKeepsAFinishedCheckWhenTheServerStops(t *testing.T) {
 	adoptionTestGit(t, repo, "init", "--initial-branch=main")
 	adoptionTestGit(t, repo, "add", "--", "go.mod", "service.go", "cmd/old/main.go")
 	adoptionTestGit(t, repo, "commit", "-m", "Migrated service")
+	// The restart below reuses opts, so its helpers get the same settings.
+	helper := testCheckHelper(t, checkHelperGoUnavailableEnv+"=1", checkHelperGoSettingsGateEnv+"="+gate.dir)
 	opts := Options{
 		WorkspaceDir: repo, CardsDir: t.TempDir(), ObserveWorkspace: ObserveLocalWorkspace,
 		Team:        &TeamBinding{Owner: "owner", Service: &teamServiceFixture{}},
-		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: helper, CheckTimeout: time.Minute,
 	}
 	cp := newControlPlane(t, opts)
 	user := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, Kind: CallerUser})

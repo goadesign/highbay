@@ -48,13 +48,12 @@ type (
 		Events []string
 	}
 
-	// helperGate holds a check helper of this test binary at one point of
-	// its operation until the test releases it: inside its first manifest
-	// write, while it holds that directory's lock, or while it reads the Go
-	// settings. TestMain's check-run role joins the gate whose directory the
-	// point's environment variable names: it opens dir/release for reading,
-	// opens dir/in-write for writing, which returns once held's reader is
-	// there, and waits for one byte on dir/release.
+	// helperGate holds a process the test starts at one point until the test
+	// releases it: a check helper of this test binary while it reads the Go
+	// settings, when its environment names dir in checkHelperGoSettingsGateEnv,
+	// or a stand-in script the test writes. The process opens dir/release for
+	// reading, opens dir/in-write for writing, which returns once held's
+	// reader is there, and waits for one byte on dir/release.
 	helperGate struct {
 		// dir holds the two FIFOs.
 		dir string
@@ -69,9 +68,6 @@ const (
 	// checkHelperSpansEnv names the file TestMain's check-run role writes
 	// its spans to, when set.
 	checkHelperSpansEnv = "CONTROLPLANE_TEST_HELPER_SPANS"
-	// checkHelperPublishGateEnv names the directory of the helperGate
-	// TestMain's check-run role joins in its first manifest write, when set.
-	checkHelperPublishGateEnv = "CONTROLPLANE_TEST_PUBLISH_GATE"
 	// checkHelperGoSettingsGateEnv names the directory of the helperGate
 	// TestMain's check-run role joins while it reads the Go settings, when
 	// set. Once released, the read waits for the operation to end, then fails
@@ -367,15 +363,16 @@ func TestCheckLaunchFailureUnlocksBeforeAnInheritedDescriptorCloses(t *testing.T
 }
 
 func TestCheckHelperSpansJoinTheServerTrace(t *testing.T) {
+	t.Parallel()
 	checkGo := newFakeCheckGo(t)
 	spansFile := filepath.Join(realTempDir(t), "spans.jsonl")
-	t.Setenv(checkHelperSpansEnv, spansFile)
 	exporter := tracetest.NewInMemoryExporter()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
 	t.Cleanup(func() { assert.NoError(t, tp.Shutdown(context.Background())) })
 	cp := newControlPlane(t, Options{
 		CardsDir: filepath.Join(realTempDir(t), "cards"), WorkspaceDir: newShopModule(t, nil),
-		CheckHelper: checkGo.checkHelper(t), CheckTimeout: time.Minute, TracerProvider: tp,
+		CheckHelper:  checkGo.checkHelper(t, checkHelperSpansEnv+"="+spansFile),
+		CheckTimeout: time.Minute, TracerProvider: tp,
 	})
 	readCheckBuilderFixture(t, cp)
 	res, err := cp.CheckProject(WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder}))
@@ -433,16 +430,15 @@ func waitForUnlock(t *testing.T, ctx context.Context, dir string) {
 	t.Fatal("the check helper still holds the operation directory")
 }
 
-// newHelperGate creates a helper gate and points the check helpers this
-// test starts at it through env. Its cleanup releases a held helper and ends
-// the wait for one that never came.
-func newHelperGate(t *testing.T, env string) *helperGate {
+// newHelperGate creates a helper gate. The test points a process at it
+// through that process's own environment. Its cleanup releases a held
+// process and ends the wait for one that never came.
+func newHelperGate(t *testing.T) *helperGate {
 	t.Helper()
 	dir := realTempDir(t)
 	for _, name := range []string{"in-write", "release"} {
 		require.NoError(t, unix.Mkfifo(filepath.Join(dir, name), 0o600))
 	}
-	t.Setenv(env, dir)
 	g := &helperGate{dir: dir, held: make(chan struct{})}
 	go func() {
 		// Opening the FIFO for reading returns once a helper opens it to
@@ -615,9 +611,9 @@ func TestHelperCleanupErrorAccompaniesAResult(t *testing.T) {
 
 // runTestCheckHelper is TestMain's check-run role: the check helper with the
 // native Go runner, recording spans to checkHelperSpansEnv, joining the helper
-// gates of checkHelperPublishGateEnv and checkHelperGoSettingsGateEnv, and
-// failing to read the Go settings for checkHelperGoUnavailableEnv, when they
-// are set. With checkHelperStandInEnv set, it is standInCheckHelper's stand-in.
+// gate of checkHelperGoSettingsGateEnv, and failing to read the Go settings for
+// checkHelperGoUnavailableEnv, when they are set. With checkHelperStandInEnv
+// set, it is standInCheckHelper's stand-in.
 func runTestCheckHelper() int {
 	if result := os.Getenv(checkHelperStandInEnv); result != "" {
 		return runStandInCheckHelper(result)
@@ -631,15 +627,6 @@ func runTestCheckHelper() int {
 	var tp trace.TracerProvider = noop.NewTracerProvider()
 	if path := os.Getenv(checkHelperSpansEnv); path != "" {
 		tp = sdktrace.NewTracerProvider(sdktrace.WithSyncer(spanFileExporter{path: path}))
-	}
-	if gate := os.Getenv(checkHelperPublishGateEnv); gate != "" {
-		prior := fsyncDir
-		var once sync.Once
-		fsyncDir = func(fd int) error {
-			var err error
-			once.Do(func() { err = holdAtHelperGate(gate) })
-			return errors.Join(err, prior(fd))
-		}
 	}
 	if fault := os.Getenv(checkHelperScratchFaultEnv); fault != "" {
 		removeCheckScratch = func(lock *os.File) (bool, error) { return false, failCheckScratchRemoval(lock, fault) }
