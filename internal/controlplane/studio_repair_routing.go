@@ -702,12 +702,16 @@ func (c *ControlPlane) reopenStudioSlicesForRepair(
 	}
 
 	reopenSlice := func(sl *sliceAssignment, state string, slot int, handle, repairKind string) {
+		sl.PendingBaseGen = nil
+		if sl.SourceBranchCommit != nil {
+			sl.PendingBaseGen = new(saved.BaseGeneration)
+		}
 		sl.SliceCommit = ""
+		sl.SourceBranchCommit = nil
 		sl.TreeDigest = ""
 		sl.ProofDigest = ""
 		sl.FindingCount = 0
 		sl.Findings = nil
-		sl.PendingBaseGen = nil
 		sl.LastCheckPassed = nil
 		sl.LastCheckAt = nil
 		sl.BaseGeneration = saved.BaseGeneration

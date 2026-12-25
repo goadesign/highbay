@@ -34,6 +34,14 @@ func codecOpenBuild() buildFile {
 // while ignoring unrecognized fields and rejecting trailing data.
 func TestOpenBuildRecordDecode(t *testing.T) {
 	t.Parallel()
+	commit := strings.Repeat("b", 40)
+	checkedSlice := func(source *string) func(*buildFile) {
+		return func(build *buildFile) {
+			slice := &build.Slices[0]
+			slice.State, slice.SliceCommit, slice.TreeDigest, slice.ProofDigest = "checked", commit, commit, "proof"
+			slice.SourceBranchCommit = source
+		}
+	}
 	cases := []struct {
 		name  string
 		edit  func(*buildFile)
@@ -62,6 +70,12 @@ func TestOpenBuildRecordDecode(t *testing.T) {
 		{name: "no agreed terms", edit: func(b *buildFile) { b.Answers, b.Examples, b.PreservedBehaviors = nil, nil, nil }},
 		{name: "no provenance", edit: func(b *buildFile) { b.MadeFrom = madeFromSnapshot{} }},
 		{name: "builder without a slice", edit: func(b *buildFile) { b.Slices, b.WorkerSlots = nil, nil }},
+		{name: "checked slice without separate branch tip", valid: true, edit: checkedSlice(nil)},
+		{name: "rechecked slice with separate branch tip", valid: true, edit: checkedSlice(new(strings.Repeat("e", 40)))},
+		{name: "unchecked slice with branch tip", edit: func(b *buildFile) { b.Slices[0].SourceBranchCommit = new(commit) }},
+		{name: "rechecked slice with malformed branch tip", edit: checkedSlice(new("HEAD"))},
+		{name: "rechecked slice with empty branch tip", edit: checkedSlice(new(""))},
+		{name: "rechecked slice with redundant branch tip", edit: checkedSlice(new(commit))},
 		{name: "unknown role", edit: func(b *buildFile) { b.Roles = "automatic" }},
 		{name: "negative report", edit: func(b *buildFile) { b.ReportNumber = -1 }},
 		{name: "assigned report", edit: func(b *buildFile) { b.ReportNumber = 1 }},

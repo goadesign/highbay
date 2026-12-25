@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -119,6 +120,15 @@ func builderDisplaySlice(build buildFile, slot int) *sliceAssignment {
 	return &build.Slices[index]
 }
 
+// checkedBranchCommit returns the editing-branch commit that supplied the
+// checked work. A direct check already records that commit as SliceCommit.
+func (sl sliceAssignment) checkedBranchCommit() string {
+	if sl.SourceBranchCommit != nil {
+		return *sl.SourceBranchCommit
+	}
+	return sl.SliceCommit
+}
+
 // builderSlotCopyFolder resolves repo, module folder, and copy root for a
 // numbered Studio Builder copy slot (0 -> .highbay-build, 1..4 -> .highbay-build-1..4).
 func builderSlotCopyFolder(
@@ -137,18 +147,18 @@ func builderSlotCopyFolder(
 	return repo, folder, copyRoot, nil
 }
 
-// rebaseActiveSliceCopy rebases an active slice branch from oldBase onto
-// targetBase only when the working copy is clean and conflict-free, leaving
-// dirty or conflicting worktrees untouched and reporting the Git condition.
+// rebaseActiveSliceCopy brings the Builder's actual branch onto the current
+// base. A checked result may have advanced farther than its editing branch.
 func (c *ControlPlane) rebaseActiveSliceCopy(
 	ctx context.Context,
 	wc testwriter.WorkingCopy,
 	role testwriter.Role,
 	saved buildFile,
 	sl sliceAssignment,
-	targetGen int,
-	oldBase, targetBase, operation string,
+	operation string,
 ) error {
+	targetGen := saved.BaseGeneration
+	targetBase := saved.BaseCommits[targetGen]
 	sliceBranch := testwriter.SliceBranch(saved.Number, sl.ServiceKey)
 	repo, prefix, err := resolveStarterRepo(ctx, c.activeWorkspaceDir)
 	if err != nil {
@@ -158,9 +168,13 @@ func (c *ControlPlane) rebaseActiveSliceCopy(
 	if err != nil {
 		return err
 	}
-	outcome, _, facts, err := wc.RebaseSliceOntoBase(
-		ctx, role, sliceBranch, oldBase, targetBase, location.Implementation,
-	)
+	priorBases := make([]string, 0, len(saved.BaseCommits)-1)
+	for _, generation := range slices.Backward(slices.Sorted(maps.Keys(saved.BaseCommits))) {
+		if generation < targetGen {
+			priorBases = append(priorBases, saved.BaseCommits[generation])
+		}
+	}
+	outcome, _, facts, err := wc.RebaseSliceOntoBase(ctx, role, sliceBranch, targetBase, location.Implementation, priorBases)
 	if err != nil {
 		return err
 	}
@@ -264,7 +278,7 @@ func (c *ControlPlane) saveSliceBase(
 		return buildFile{}, builderAssignmentChanged()
 	}
 	slice := &current.Slices[index]
-	if slice.BaseGeneration < generation {
+	if slice.PendingBaseGen != nil || slice.BaseGeneration < generation {
 		slice.BaseGeneration = generation
 		slice.PendingBaseGen = nil
 		slice.ConflictPaths = nil
@@ -332,7 +346,8 @@ func studioSliceProgressItems(saved buildFile) []*genhighbay.BuilderSliceProgres
 			LastCheckPassed: sl.LastCheckPassed,
 			ConflictPaths:   append([]string{}, sl.ConflictPaths...),
 		}
-		if target, exists := published[saved.BaseCommits[sl.BaseGeneration]]; exists {
+		if target, exists := published[saved.BaseCommits[sl.BaseGeneration]]; exists &&
+			(sl.PendingBaseGen == nil || *sl.PendingBaseGen != sl.BaseGeneration) {
 			item.AdoptedTargetID = &target
 		}
 		switch {
@@ -563,23 +578,15 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	rebasedGen := sl.BaseGeneration
 	if hasCopy {
 		targetGen := owned.file.BaseGeneration
-		targetBase := owned.file.BaseCommits[targetGen]
 		destination, _ := owned.file.builderCopyDestination(slot)
 		sliceBranch := destination.branch
 
-		// If the copy is already on sliceBranch and PendingBaseGen is set, rebase
-		// cleanly onto targetBase before joining.
+		// Join only when needed before carrying the editing branch.
 		factsBefore, factsErr := wc.Facts(work)
 		if factsErr != nil {
 			return builderAssignmentRead{}, recordBuildError(span, factsErr, "inspect slice copy")
 		}
-		if !factsBefore.Detached && factsBefore.Branch == sliceBranch && sl.PendingBaseGen != nil && sl.BaseGeneration < targetGen {
-			oldBase := owned.file.BaseCommits[sl.BaseGeneration]
-			if rebaseErr := c.rebaseActiveSliceCopy(work, wc, role, owned.file, sl, targetGen, oldBase, targetBase, "get_builder_assignment"); rebaseErr != nil {
-				return builderAssignmentRead{}, recordBuildError(span, rebaseErr, "rebase slice onto updated base")
-			}
-			rebasedGen = targetGen
-		} else {
+		if sl.PendingBaseGen == nil || factsBefore.Detached || factsBefore.Branch != sliceBranch {
 			outcome, facts, joinErr := wc.JoinSlice(
 				work, role, owned.file.Number, sl.ServiceKey, destination.joinBase, owned.file.ChangeID,
 			)
@@ -597,13 +604,12 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 				refusal := c.refuseBuilderCheckout(work, owned.file, slot, wc, joined, facts, "get_builder_assignment")
 				return builderAssignmentRead{}, recordBuildError(span, refusal, "join slice copy")
 			}
-			if sl.PendingBaseGen != nil && sl.BaseGeneration < targetGen {
-				oldBase := owned.file.BaseCommits[sl.BaseGeneration]
-				if rebaseErr := c.rebaseActiveSliceCopy(work, wc, role, owned.file, sl, targetGen, oldBase, targetBase, "get_builder_assignment"); rebaseErr != nil {
-					return builderAssignmentRead{}, recordBuildError(span, rebaseErr, "rebase slice onto updated base")
-				}
-				rebasedGen = targetGen
+		}
+		if sl.PendingBaseGen != nil {
+			if rebaseErr := c.rebaseActiveSliceCopy(work, wc, role, owned.file, sl, "get_builder_assignment"); rebaseErr != nil {
+				return builderAssignmentRead{}, recordBuildError(span, rebaseErr, "rebase slice onto updated base")
 			}
+			rebasedGen = targetGen
 		}
 		if info, statErr := os.Stat(folder); errors.Is(statErr, fs.ErrNotExist) || (statErr == nil && !info.IsDir()) {
 			return builderAssignmentRead{}, recordBuildError(span, genhighbay.MakeWorkingFolderMissing(fmt.Errorf(
@@ -616,7 +622,7 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 		}
 	}
 
-	if rebasedGen > sl.BaseGeneration {
+	if hasCopy && sl.PendingBaseGen != nil {
 		if _, err := c.saveSliceBase(owned.file, slot, sl.ServiceKey, rebasedGen); err != nil {
 			return builderAssignmentRead{}, recordBuildError(span, err, "save slice base")
 		}
@@ -837,13 +843,10 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 		}
 		// Advance onto latest base_generation cleanly if PendingBaseGen is set.
 		if sl.PendingBaseGen != nil || sl.BaseGeneration < saved.BaseGeneration {
-			targetGen := saved.BaseGeneration
-			oldBase := saved.BaseCommits[sl.BaseGeneration]
-			targetBase := saved.BaseCommits[targetGen]
-			if rebaseErr := c.rebaseActiveSliceCopy(work, wc, role, saved, sl, targetGen, oldBase, targetBase, operation); rebaseErr != nil {
+			if rebaseErr := c.rebaseActiveSliceCopy(work, wc, role, saved, sl, operation); rebaseErr != nil {
 				return builderReadyCopy{}, rebaseErr
 			}
-			updated, err := c.saveSliceBase(saved, slot, sl.ServiceKey, targetGen)
+			updated, err := c.saveSliceBase(saved, slot, sl.ServiceKey, saved.BaseGeneration)
 			if err != nil {
 				return builderReadyCopy{}, err
 			}

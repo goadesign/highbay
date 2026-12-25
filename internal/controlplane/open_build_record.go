@@ -226,8 +226,11 @@ type (
 		PendingBaseGen *int `json:"pending_base_gen,omitempty"`
 		// Read records whether the assigned Builder read this slice assignment at BaseGeneration.
 		Read bool `json:"read"`
-		// SliceCommit is the verified Git commit on highbay/build-<n>-<service_key> when State is "checked".
+		// SliceCommit is the verified Git commit when State is "checked".
 		SliceCommit string `json:"slice_commit,omitempty"`
+		// SourceBranchCommit is the checked editing-branch tip when Highbay
+		// rechecked the work on a new base without moving the editing branch.
+		SourceBranchCommit *string `json:"source_branch_commit,omitempty"`
 		// TreeDigest is the Git tree OID of SliceCommit when State is "checked".
 		TreeDigest string `json:"tree_digest,omitempty"`
 		// ProofDigest binds (AttemptID, BaseGeneration, ServiceKey, SliceCommit, TreeDigest, OpID).
@@ -469,6 +472,10 @@ func validateStudioOpenBuild(saved buildFile) error {
 			(sl.State != "needs_changes" || failure.Count < 1 || failure.Message == "" ||
 				len(failure.Message) > maxSliceFailureMessageBytes) {
 			return errors.New("a failed slice check requires a needs_changes slice, a positive count, and a bounded message")
+		}
+		if source := sl.SourceBranchCommit; source != nil && (sl.State != "checked" ||
+			!commitIDPattern.MatchString(*source) || len(*source) != len(sl.SliceCommit) || *source == sl.SliceCommit) {
+			return errors.New("a checked slice source_branch_commit must name a distinct commit on its editing branch")
 		}
 		switch sl.State {
 		case "queued":

@@ -11,7 +11,45 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/testwriter"
 )
+
+// TestAgreedTargetCarriesOnlyTheCheckedBranchTip checks the original editing
+// commit before carrying a separately retained result to an agreed target.
+func TestAgreedTargetCarriesOnlyTheCheckedBranchTip(t *testing.T) {
+	repo := t.TempDir()
+	writeWorkspaceFiles(t, repo, map[string]string{"go.mod": "module example.com/shop\n"})
+	require.NoError(t, initCommittedFixtureGit(repo))
+	source := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	branch := testwriter.SliceBranch(1, "orders")
+	productionBuildGit(t, repo, "branch", branch, source)
+	rechecked := commitStudioMutation(t, repo, source, "result", map[string]string{"go.mod": "module example.com/shop\n// g1\n"})
+	slice := sliceAssignment{ServiceKey: "orders", SliceCommit: rechecked, SourceBranchCommit: new(source)}
+
+	available, err := checkedSliceCanCarry(t.Context(), repo, 1, slice)
+	require.NoError(t, err)
+	assert.True(t, available, "the detached editing branch still holds the checked source")
+	copy, err := testwriter.MakeCopy(t.Context(), repo, testwriter.BuilderRole, branch, source)
+	require.NoError(t, err)
+	available, err = checkedSliceCanCarry(t.Context(), repo, 1, slice)
+	require.NoError(t, err)
+	assert.False(t, available, "an attached branch stays with its Builder")
+
+	writeWorkspaceFiles(t, copy.Project(), map[string]string{"services/orders/later.go": "package orders\n"})
+	productionBuildGit(t, copy.Project(), "add", "--", "services/orders/later.go")
+	productionBuildGit(t, copy.Project(), "commit", "-m", "Save later Orders work")
+	later := productionBuildGit(t, copy.Project(), "rev-parse", "HEAD")
+	productionBuildGit(t, copy.Project(), "switch", "--detach", later)
+	available, err = checkedSliceCanCarry(t.Context(), repo, 1, slice)
+	require.NoError(t, err)
+	assert.False(t, available, "the later commit is not part of the checked result")
+	assert.Equal(t, later, productionBuildGit(t, repo, "rev-parse", "refs/heads/"+branch))
+
+	slice.ServiceKey = "missing"
+	available, err = checkedSliceCanCarry(t.Context(), repo, 1, slice)
+	require.NoError(t, err)
+	assert.False(t, available, "the carry never invents a missing editing branch")
+}
 
 // TestStudioSliceCarriedOntoANewBaseNamesItsDisallowedPaths carries a slice
 // whose project command sits at the module root onto a new base. The edit to

@@ -1039,6 +1039,7 @@ flowchart LR
   Add --> Target["Saved target and project commit"]
   Target --> Git["Generated base and carried commits"]
   Git --> Team["Builder and Tester assignments"]
+  Git --> Checks["Retained checked commits for file review and assembly"]
 ```
 
 The current build keeps these inputs and progress fields:
@@ -1056,7 +1057,7 @@ The current build keeps these inputs and progress fields:
 | `studio_build`, `attempt_id` | Marks a Studio build, and identifies this start across base advances |
 | `base_generation`, `base_commits`, `pending_base_gen` | The current base generation `k`, the commit of each `highbay/base-<n>-g<k>`, and an advance saved before its commit was published |
 | `design_deps` | The agreed archive versions and checksums, and content digests for imported repository packages outside the authored design |
-| `worker_slots`, `slices` | Each Builder slot's handle, and each affected service's slice: its state, slot, base generation and checked commit |
+| `worker_slots`, `slices` | Each Builder slot's handle and each service slice's state, slot, base generation and checked commit. A carried check also records its source branch commit when the checked commit differs. |
 | `assembled_commit` | The candidate commit on `highbay/build-<n>` once every slice is checked; the first base commit on a Tester-only build |
 | `last_repaired_run_id` | The failed run that last reopened slices, so one run reopens them once |
 | `test_writer_only` | Marks a build with no Builder |
@@ -1152,10 +1153,19 @@ Project channel notice.
 to the control plane. The control plane verifies that they preserve the
 agreed design, the generated contract files and the design dependency
 versions, records the transition, then commits a new immutable base,
-`highbay/base-<n>-g<k+1>`. It moves clean slice copies onto it and re-checks
-checked slices there. If the command's Git outcome is uncertain, the saved
-transition lets recovery, when the server starts or before the next dependency
-update, verify or finish the same commit.
+`highbay/base-<n>-g<k+1>`. It moves the requesting Builder's clean copy to the
+new base. It replays the other checked commits and tests their contents in
+private operation files. A Git reference keeps each passing recheck reachable
+before the build record names its commit as checked. Build file review and
+candidate assembly read that saved commit. When the editing branch differs,
+the record also keeps the exact branch commit that supplied the checked work.
+A later agreement reuses that work only while the editing branch has no
+checkout and still points to the saved source. A Builder taking work carries its actual branch from the newest
+recorded base it includes, so a separate later commit survives the transition.
+If Git's outcome is uncertain, startup or the next dependency update replays
+the saved transition and validates any retained result before using it.
+Dropping a build preserves its branches and retained checked commits. Git
+ownership checks also use those references to identify another build's work.
 
 **Repair.** When a verification run of the assembled commit fails, the
 control plane decides which slices to reopen using only the Builders' view of

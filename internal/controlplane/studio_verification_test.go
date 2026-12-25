@@ -785,7 +785,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	const intakeCarry = "The intake slice did not pass on the new dependency base."
 	applyCommittedBaseGeneration(&withDependencies, generation-1, generation, g0, 2,
 		map[string]transplantedSliceOutcome{"intake": {
-			branchUpdated: true, finding: intakeCarry,
+			finding: intakeCarry,
 		}})
 	withDependencies.Targets = append(withDependencies.Targets, publishedBuildTarget{buildTarget: dependency, BaseCommit: g0})
 	withDependencies.TargetSetup = buildTargetSetup{State: "ready"}

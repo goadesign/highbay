@@ -490,6 +490,7 @@ func (c *ControlPlane) recordStudioSliceCheck(
 		sl.BaseGeneration = baseGen
 		sl.PendingBaseGen = nil
 		sl.SliceCommit = checkedCommit
+		sl.SourceBranchCommit = nil
 		sl.TreeDigest = treeDigest
 		sl.ProofDigest = proof
 		sl.FindingCount = 0

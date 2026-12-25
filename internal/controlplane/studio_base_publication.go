@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"go.opentelemetry.io/otel"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/semver"
 
@@ -328,61 +327,27 @@ func (c *ControlPlane) transplantAndRecheckSlice(
 	return outcome, nil
 }
 
-// publishTransplantedStudioSlice advances a clean dependency-update copy
-// before recording the rechecked result.
-func publishTransplantedStudioSlice(
+// retainTransplantedStudioSlice protects a passed commit before publishing its
+// proof. Retry uses the actual retained commit's identity in the proof digest.
+func retainTransplantedStudioSlice(
 	ctx context.Context,
-	workspace, repo, nextBase, branch, attemptID string,
-	nextGen int,
+	repo string,
+	build buildFile,
+	generation int,
+	base string,
 	slice sliceAssignment,
 	outcome transplantedSliceOutcome,
-) transplantedSliceOutcome {
-	updated, err := syncOrUpdateSliceBranch(ctx, workspace, repo, branch, slice.SliceCommit, outcome.sliceCommit)
-	return recordTransplantedStudioSlice(ctx, repo, nextBase, branch, attemptID, nextGen, slice, outcome, updated, err)
-}
-
-// recordTransplantedStudioSlice binds the check to the commit installed on the
-// branch. A retry can find the same validated tree with a new Git timestamp.
-func recordTransplantedStudioSlice(
-	ctx context.Context,
-	repo, nextBase, branch, attemptID string,
-	nextGen int,
-	slice sliceAssignment,
-	outcome transplantedSliceOutcome,
-	updated bool,
-	syncErr error,
-) transplantedSliceOutcome {
-	if !updated {
-		ref := "refs/heads/" + branch
-		raw, readErr := runGitRead(ctx, repo, "show", "--no-patch", "--format=%H%n%T", "--end-of-options", ref)
-		fields := strings.Fields(string(raw))
-		if readErr == nil && len(fields) == 2 && fields[1] == outcome.treeDigest {
-			var ancestorErr error
-			updated, ancestorErr = buildCommitInHistory(ctx, repo, nextBase, fields[0])
-			if updated {
-				outcome.sliceCommit = fields[0]
-				syncErr = nil
-			} else {
-				syncErr = errors.Join(syncErr, ancestorErr)
-			}
-		} else {
-			syncErr = errors.Join(syncErr, readErr)
-		}
+) (transplantedSliceOutcome, error) {
+	commit, err := testwriter.RetainCheckedSlice(ctx, repo, testwriter.CheckedSlice{
+		Number: build.Number, Attempt: build.AttemptID, Generation: generation,
+		Service: slice.ServiceKey, Base: base, Commit: outcome.sliceCommit, Tree: outcome.treeDigest,
+	})
+	if err != nil {
+		return transplantedSliceOutcome{}, err
 	}
-	if syncErr != nil {
-		otel.Handle(syncErr)
-	}
-	outcome.branchUpdated = updated
-	if !updated {
-		outcome.passed = false
-		if outcome.finding == "" {
-			outcome.finding = "The checked slice could not move to the new base. Preserve your edits and check it again."
-		}
-	}
-	if outcome.passed {
-		outcome.proofDigest = computeSliceProofDigest(
-			attemptID, nextGen, slice.ServiceKey, outcome.sliceCommit, outcome.treeDigest, "transplant",
-		)
-	}
-	return outcome
+	outcome.sliceCommit = commit
+	outcome.proofDigest = computeSliceProofDigest(
+		build.AttemptID, generation, slice.ServiceKey, commit, outcome.treeDigest, "transplant",
+	)
+	return outcome, nil
 }

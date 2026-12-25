@@ -11,8 +11,8 @@
 // hold; a commit Highbay uses must be on its build's branch, descend from B and
 // hold no such commit.
 //
-// The checks read the branches of the repository the copies share with the
-// project, which any program of the user can move or delete, so they keep
+// The checks read the branches and retained checks of the repository the
+// copies share with the project, which any program of the user can move or delete, so they keep
 // builds apart for agents that follow their instructions; they are not
 // isolation. CheckBuildCommit states what they cannot see.
 package testwriter
@@ -49,15 +49,14 @@ type (
 	}
 
 	// ForeignWork is another build's work that a checked commit holds: a
-	// best common ancestor of the commit and another build's branch that the
-	// build's base does not hold, and the files of the commits it reaches
+	// best common ancestor of the commit and another build's branch or retained check
+	// that the build's base does not hold, and the files of the commits it reaches
 	// beyond the base.
 	ForeignWork struct {
 		// MergeBase is the full object name of that common ancestor, a commit
 		// of the other build.
 		MergeBase string
-		// Branch is the other build's branch, as git lists it or as a
-		// recorded BranchTip names it.
+		// Branch is the other build's short branch name or full checked-slice ref.
 		Branch string
 		// Files are the first five, in byte order, of the paths that the
 		// commits MergeBase reaches and the base does not changed: a moved
@@ -89,10 +88,9 @@ type (
 		Foreign []ForeignWork
 	}
 
-	// highbayBranch is a branch under refs/heads/highbay/ and its commit, as one
-	// listing showed them.
-	highbayBranch struct {
-		// name is the branch's short name, such as highbay/build-1.
+	// buildReference names a branch or retained check in one Git listing.
+	buildReference struct {
+		// name is the short branch name or the full name of a retained check.
 		name string
 		// tip is the full object name of the commit it points at.
 		tip string
@@ -229,7 +227,7 @@ func ParseBuildBranch(name string) (Role, int, bool) {
 
 // NextNumber returns the number Build gives a new build of the project in the
 // folder project: one more than the larger of saved, the open build's number
-// or 0 when no build is saved, and the largest number of a build or base branch
+// or 0 when no build is saved, and the largest number in a branch or retained check
 // that git for-each-ref lists in the project's repository. So no number is given
 // twice: a build dropped before either copy made its branches is counted
 // through saved, every other through its branches. A branch an agent named
@@ -242,18 +240,20 @@ func NextNumber(ctx context.Context, project string, saved int) (int, error) {
 	if saved < 0 {
 		return 0, fmt.Errorf("the open build's number %d is negative", saved)
 	}
-	branches, err := listHighbayBranches(ctx, project)
+	refs, err := listBuildReferences(ctx, project)
 	if err != nil {
 		return 0, err
 	}
 	largest, source := saved, "the open build"
-	for _, b := range branches {
+	for _, b := range refs {
 		if _, n, ok := ParseBuildBranch(b.name); ok && n > largest {
 			largest, source = n, "branch "+b.name
 		} else if n, _, ok := ParseBaseBranch(b.name); ok && n > largest {
 			largest, source = n, "branch "+b.name
 		} else if n, _, ok := ParseSliceBranch(b.name); ok && n > largest {
 			largest, source = n, "branch "+b.name
+		} else if n, _, ok := parseCheckedSliceRef(b.name); ok && n > largest {
+			largest, source = n, "ref "+b.name
 		}
 	}
 	if largest == math.MaxInt {
@@ -275,7 +275,7 @@ func NextNumber(ctx context.Context, project string, saved int) (int, error) {
 // so moving or deleting a dropped build's branch hides none of its commits.
 //
 // commit and base are resolved once, and the branches read in one listing of
-// refs/heads/highbay/, so every fact describes one state of the repository:
+// the build branches and retained checks, so every fact describes one read:
 //
 //   - OnBranch: git merge-base --is-ancestor commit <ownBranch's tip> exits 0;
 //   - FromBase: git merge-base --is-ancestor base commit exits 0, and IsBase:
@@ -283,8 +283,8 @@ func NextNumber(ctx context.Context, project string, saved int) (int, error) {
 //   - Foreign: one entry for each commit m that git merge-base --all prints
 //     for commit and another build's tip and that base does not hold (git
 //     merge-base --is-ancestor m base exits 1), with the files workFiles lists
-//     for m. Another build's tips are those of the build branches other than
-//     the build's two, and the recorded tips that no such branch of the same
+//     for m. Another build's tips include its retained checks and build branches,
+//     and the recorded tips that no such branch of the same
 //     name reaches; a recorded tip whose commit the repository does not hold
 //     (git rev-parse exits 1) is skipped, as no commit can hold it. git
 //     merge-base exits 1, printing nothing, only when the two share no
@@ -305,7 +305,7 @@ func NextNumber(ctx context.Context, project string, saved int) (int, error) {
 // repository cuts short, which git then treats as having no parents, so a
 // commit of another build below the cut is not found. An info/grafts file,
 // like a replace ref, is ignored.
-func CheckBuildCommit(ctx context.Context, project, commit, ownBranch, base string,
+func CheckBuildCommit(ctx context.Context, project, commit, ownBranch, base, attempt string,
 	buildBranches [2]string, recorded []BranchTip) (CommitCheck, error) {
 	if !slices.Contains(buildBranches[:], ownBranch) {
 		return CommitCheck{}, fmt.Errorf("branch %s is not one of the build's branches %s and %s",
@@ -319,7 +319,7 @@ func CheckBuildCommit(ctx context.Context, project, commit, ownBranch, base stri
 	if err != nil {
 		return CommitCheck{}, err
 	}
-	branches, err := listHighbayBranches(ctx, project)
+	refs, err := listBuildReferences(ctx, project)
 	if err != nil {
 		return CommitCheck{}, err
 	}
@@ -327,7 +327,7 @@ func CheckBuildCommit(ctx context.Context, project, commit, ownBranch, base stri
 	if check.FromBase, err = isAncestor(ctx, project, b, x); err != nil {
 		return CommitCheck{}, err
 	}
-	for _, br := range branches {
+	for _, br := range refs {
 		if br.name != ownBranch {
 			continue
 		}
@@ -335,7 +335,7 @@ func CheckBuildCommit(ctx context.Context, project, commit, ownBranch, base stri
 			return CommitCheck{}, err
 		}
 	}
-	others, err := otherBuilds(ctx, project, branches, buildBranches, recorded)
+	others, err := otherBuilds(ctx, project, attempt, refs, buildBranches, recorded)
 	if err != nil {
 		return CommitCheck{}, err
 	}
@@ -349,29 +349,33 @@ func CheckBuildCommit(ctx context.Context, project, commit, ownBranch, base stri
 	return check, nil
 }
 
-// listHighbayBranches lists every branch under refs/heads/highbay/ in the
-// project's repository with its commit, sorted by name as git for-each-ref
-// sorts them. Git refuses spaces and line breaks in a branch's name, so each
-// line it prints is an object name, a space and a name.
-func listHighbayBranches(ctx context.Context, project string) ([]highbayBranch, error) {
+// listBuildReferences reads the numbered branch and checked-slice namespaces
+// in one Git listing. A symbolic ref cannot record a retained slice check.
+func listBuildReferences(ctx context.Context, project string) ([]buildReference, error) {
 	out, err := readGit(ctx, project,
-		"for-each-ref", "--format=%(objectname) %(refname:lstrip=2)", highbayBranchRefs)
+		"for-each-ref", "--format=%(objectname) %(refname) %(symref)", highbayBranchRefs, checkedSliceRefs)
 	if err != nil {
-		return nil, fmt.Errorf("list the build branches: %w", err)
+		return nil, fmt.Errorf("list the build references: %w", err)
 	}
 	if out == "" {
 		return nil, nil
 	}
 	lines := strings.Split(out, "\n")
-	branches := make([]highbayBranch, 0, len(lines))
+	refs := make([]buildReference, 0, len(lines))
 	for _, line := range lines {
-		tip, name, ok := strings.Cut(line, " ")
-		if !ok {
-			return nil, fmt.Errorf("list the build branches: git printed %q, not an object name and a branch", line)
+		tip, names, ok := strings.Cut(line, " ")
+		name, symbolic, separated := strings.Cut(names, " ")
+		if !ok || !separated || tip == "" || name == "" {
+			return nil, fmt.Errorf("list the build references: invalid Git output %q", line)
 		}
-		branches = append(branches, highbayBranch{name: name, tip: tip})
+		if short, branch := strings.CutPrefix(name, "refs/heads/"); branch {
+			name = short
+		} else if _, _, ok := parseCheckedSliceRef(name); !ok || symbolic != "" {
+			return nil, fmt.Errorf("invalid retained check reference %s", name)
+		}
+		refs = append(refs, buildReference{name: name, tip: tip})
 	}
-	return branches, nil
+	return refs, nil
 }
 
 // otherBuilds returns the tips CheckBuildCommit looks for another build's work
@@ -379,25 +383,29 @@ func listHighbayBranches(ctx context.Context, project string) ([]highbayBranch, 
 // recorded tip whose commit the repository still holds and that no branch of
 // its name among those already reaches, so a branch an agent moved or deleted
 // is checked where Drop recorded it and an unmoved one only once.
-func otherBuilds(ctx context.Context, project string, branches []highbayBranch, own [2]string,
-	recorded []BranchTip) ([]BranchTip, error) {
+func otherBuilds(ctx context.Context, project, attempt string, refs []buildReference, own [2]string,
+	recorded []BranchTip) ([]buildReference, error) {
 	var ownNumber int
 	if _, n, ok := ParseBuildBranch(own[0]); ok {
 		ownNumber = n
 	}
-	var others []BranchTip
+	var others []buildReference
 	checked := map[string]string{}
-	for _, br := range branches {
+	for _, br := range refs {
 		switch {
 		case slices.Contains(own[:], br.name):
 			continue
 		case func() bool { _, _, ok := ParseBuildBranch(br.name); return ok }():
 		case func() bool { n, _, ok := ParseBaseBranch(br.name); return ok && n != ownNumber }():
 		case func() bool { n, _, ok := ParseSliceBranch(br.name); return ok && n != ownNumber }():
+		case func() bool {
+			n, savedAttempt, ok := parseCheckedSliceRef(br.name)
+			return ok && (n != ownNumber || savedAttempt != attempt)
+		}():
 		default:
 			continue
 		}
-		others = append(others, BranchTip{Branch: br.name, Commit: br.tip})
+		others = append(others, br)
 		checked[br.name] = br.tip
 	}
 	for _, rec := range recorded {
@@ -417,7 +425,7 @@ func otherBuilds(ctx context.Context, project string, branches []highbayBranch, 
 				continue
 			}
 		}
-		others = append(others, BranchTip{Branch: rec.Branch, Commit: id})
+		others = append(others, buildReference{name: rec.Branch, tip: id})
 	}
 	return others, nil
 }
@@ -426,15 +434,15 @@ func otherBuilds(ctx context.Context, project string, branches []highbayBranch, 
 // build's tip: each commit git merge-base --all prints for x and the tip that
 // base b does not hold, with the files of its work.
 func foreignWork(ctx context.Context, project, x, b string,
-	other BranchTip) ([]ForeignWork, error) {
-	out, err := readGit(ctx, project, "merge-base", "--all", x, other.Commit)
+	other buildReference) ([]ForeignWork, error) {
+	out, err := readGit(ctx, project, "merge-base", "--all", x, other.tip)
 	if exitCode(err) == 1 {
 		// git merge-base exits 1, printing nothing, only when x and the tip
 		// share no commit, so x holds none of that build's.
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("find the commits %s shares with %s: %w", x, other.Branch, err)
+		return nil, fmt.Errorf("find the commits %s shares with %s: %w", x, other.name, err)
 	}
 	var found []ForeignWork
 	for _, m := range strings.Fields(out) {
@@ -449,7 +457,7 @@ func foreignWork(ctx context.Context, project, x, b string,
 		if err != nil {
 			return nil, err
 		}
-		found = append(found, ForeignWork{MergeBase: m, Branch: other.Branch, Files: files, FileCount: count})
+		found = append(found, ForeignWork{MergeBase: m, Branch: other.name, Files: files, FileCount: count})
 	}
 	return found, nil
 }

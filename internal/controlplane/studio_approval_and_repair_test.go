@@ -124,6 +124,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 				ServiceKey: "intake", State: "checked", WorkerSlot: 1, WorkerHandle: "builder-1",
 				BaseGeneration: 1, SliceCommit: strings.Repeat("4", 40), TreeDigest: strings.Repeat("5", 40),
 				ProofDigest: strings.Repeat("6", 64), LastCheckAt: &t1, Read: true,
+				SourceBranchCommit: new(strings.Repeat("a", 40)),
 			},
 			{
 				ServiceKey: "triage", State: "checked", WorkerSlot: 2, WorkerHandle: "builder-2",
@@ -328,6 +329,10 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	assert.Equal(t, "active", reopenedNarrow.Slices[0].State, "intake must reopen via Story flow ownership")
+	assert.Nil(t, reopenedNarrow.Slices[0].SourceBranchCommit, "the reopened slice no longer owns a proof")
+	require.NotNil(t, reopenedNarrow.Slices[0].PendingBaseGen, "repair must carry the source branch before delivering its assignment")
+	assert.Equal(t, reopenedNarrow.BaseGeneration, *reopenedNarrow.Slices[0].PendingBaseGen)
+	assert.Nil(t, reopenedNarrow.Slices[1].PendingBaseGen, "a direct check already used the current branch")
 	assert.Equal(t, "active", reopenedNarrow.Slices[1].State, "triage must reopen via its recorded implementation path")
 	assert.Equal(t, "checked", reopenedNarrow.Slices[2].State, "unrelated clean audit stays checked")
 
@@ -348,11 +353,20 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, payload.Text, posted.Text)
 
+		opened, err := cp.saveSliceBase(reopenedNarrow, 1, "intake", reopenedNarrow.BaseGeneration)
+		require.NoError(t, err)
+		require.Nil(t, opened.Slices[0].PendingBaseGen)
+		opened.Slices[0].Read = true
+		saveProjectTargetFixture(t, cp, projectBuilds{Current: &opened})
+		posted, err = cp.SendTeamMessage(owner, payload)
+		require.NoError(t, err, "opening the same repair keeps its reply address")
+		require.Equal(t, payload.Text, posted.Text)
+
 		// Publishing a new base changes the assignment while keeping the
 		// originating failed run, service, and registered handle.
-		reassigned := reopenedNarrow
+		reassigned := opened
 		reassigned.BaseGeneration++
-		reassigned.BaseCommits = maps.Clone(reopenedNarrow.BaseCommits)
+		reassigned.BaseCommits = maps.Clone(opened.BaseCommits)
 		reassigned.BaseCommits[reassigned.BaseGeneration] = strings.Repeat("b", 40)
 		saveProjectTargetFixture(t, cp, projectBuilds{Current: &reassigned})
 		current, err := cp.verificationRepairBuilder(reassigned, &recWithEval, mixedConclusive, "intake_accepts_alert")
@@ -374,7 +388,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 				posts++
 			}
 		}
-		assert.Equal(t, 1, posts)
+		assert.Equal(t, 2, posts)
 	})
 
 	// Case 3: Unpathed failure on a Story flow that publishes a Pulse event

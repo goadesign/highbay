@@ -4414,13 +4414,17 @@ checksums using the Builder's service files (adding what the slice's
 packages need, never running `go mod tidy` on the root). It checks the
 proposed changes against the agreed design and commits them to a new shared
 base commit for all slices, `highbay/base-<n>-g<k+1>`, which changes only the
-root `go.mod` and `go.sum`. A clean working copy moves to the new base and
-reports its changed manifests in `files_written`. A working copy with
+root `go.mod` and `go.sum`. The requesting Builder's clean working copy moves
+to the new base and reports its changed manifests in `files_written`. A working copy with
 uncommitted edits keeps its files. Commit the intended service changes, set
 other edits aside, and call `check_project` or `get_builder_assignment` to
 move it to the new base. Other Builders' active slices move on their next
-call; checked slices are replayed onto the new base and checked again, and a
-slice that no longer passes returns to the queue with a finding.
+call. For checked slices Highbay replays the saved commits onto the new base
+and checks them in private operation files. Build reviews and assembles the
+resulting commits while the other Builders' branches and folders stay in
+place. A slice that no longer passes returns to the queue with a finding.
+A later assignment carries the Builder's branch and preserves any newer
+work or reports a conflict to resolve.
 
 If Highbay cannot confirm that the Go commands validating new manifests
 stopped, it keeps the current base and returns a
@@ -5409,7 +5413,10 @@ Marks the open build
 `building`, `passed`, or `merged` build. Records the build's branches that already hold commits beyond
 its starting commit in `kept_branches` (`highbay/build-<n>`,
 `highbay/tests-<n>`, and for a system every `highbay/base-<n>-g<k>` and
-`highbay/build-<n>-<service_key>` branch), stops that build's workers, refuses their tools with
+`highbay/build-<n>-<service_key>` branch). A service's editing branch may still
+be on an earlier base when Highbay retained a passing recheck separately.
+Drop leaves both the editing branch and the retained check intact. It stops
+that build's workers, refuses their tools with
 `no_build`, and causes the next [`refresh_story`](#refresh_story) to remake
 `.highbay-draft` from the project folder. The dropped build no longer blocks starting another build,
 but an agreement drafted before the drop still cannot be built. The Architect

@@ -71,12 +71,16 @@ func hasBuilderOutcome(outcomes []AssignmentGeneration, handle string) bool {
 
 // studioSliceNotice names the slice and the base the Builder must adopt.
 // Adopting that base or reading the working copy keeps the same generation.
+// A repair keeps its notice while its editing branch joins the repair's base.
 func studioSliceNotice(saved buildFile, slice sliceAssignment, handle string) (AssignmentGeneration, error) {
 	noticeKind := slice.RepairNoticeKind
 	baseGen := slice.BaseGeneration
 	delivery := AssignmentUnreadWork
 	if slice.PendingBaseGen != nil {
-		baseGen, noticeKind = *slice.PendingBaseGen, ""
+		baseGen = *slice.PendingBaseGen
+		if baseGen != slice.BaseGeneration {
+			noticeKind = ""
+		}
 	} else if slice.Read {
 		delivery = AssignmentOpenedWork
 	}

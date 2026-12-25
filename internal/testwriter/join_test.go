@@ -462,7 +462,7 @@ func TestJoinKeepsIgnoredTesterFiles(t *testing.T) {
 	runGit(t, repo, "add", "-f", name)
 	runGit(t, repo, "commit", "-m", "Track project data")
 	next := runGit(t, repo, "rev-parse", "HEAD")
-	carried, _, blocked, err := copy.RebaseSliceOntoBase(t.Context(), TestsRole, TestsRole.Branch(1), base, next, "")
+	carried, _, blocked, err := copy.RebaseSliceOntoBase(t.Context(), TestsRole, TestsRole.Branch(1), next, "", []string{base})
 	require.NoError(t, err)
 	require.Equal(t, SliceRebaseConflict, carried)
 	assert.Equal(t, []string{name}, blocked.ConflictPaths)
@@ -1031,6 +1031,7 @@ func TestGitIgnoresRepositoryGrafts(t *testing.T) {
 		x,
 		"highbay/build-2",
 		b0,
+		"",
 		[2]string{"highbay/build-2", "highbay/tests-2"},
 		nil,
 	)

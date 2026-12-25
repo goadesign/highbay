@@ -134,7 +134,8 @@ func TestStudioDropWhileResolvingDependencies(t *testing.T) {
 }
 
 // TestStudioBaseReplayKeepsCheckedSlice retains the accepted proof on an
-// interrupted check and binds a completed replay to the actual branch tip.
+// interrupted check and binds a completed replay to the retained commit
+// while its editing branch remains checked out at the original commit.
 func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 	checkGo := newFakeCheckGo(t)
 
@@ -164,7 +165,7 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 			saved.Answers = []*genhighbay.ConfirmedAnswer{}
 			saved.Examples = []*genhighbay.AcceptanceExample{}
 			saved.PreservedBehaviors = []string{}
-			saved.AttemptID = "replay"
+			saved.AttemptID = strings.Repeat("d", 32)
 			saved.BaseCommits = map[int]string{0: base}
 			saved.Slices = []sliceAssignment{{
 				ServiceKey: "one", State: "checked", WorkerSlot: -1,
@@ -189,6 +190,10 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 				target.ID, target.Cause = strings.Repeat("c", 32), buildTargetDependencies
 				saved.PendingBaseGen.Target = &target
 			}
+			copy, err := testwriter.MakeCopy(t.Context(), repo, testwriter.BuilderRole,
+				testwriter.SliceBranch(saved.Number, "one"), tip)
+			require.NoError(t, err)
+			manifestPath := filepath.Join(copy.Project(), "go.mod")
 			cards, err := openCardStore(realTempDir(t))
 			require.NoError(t, err)
 			t.Cleanup(func() { assert.NoError(t, cards.close()) })
@@ -242,7 +247,7 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 					assert.Equal(t, tip, productionBuildGit(t, repo, "rev-parse", ref))
 				})
 			case "already published slice":
-				t.Run("simulate process exit after Git ref publication", func(t *testing.T) {
+				t.Run("simulate process exit after checked commit retention", func(t *testing.T) {
 					t.Setenv("GIT_COMMITTER_DATE", "2000-01-01T00:00:00Z")
 					current := saved.PendingBaseGen
 					next, err := cp.commitManifestBaseGeneration(
@@ -252,8 +257,12 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 					previous, conflict, err := testwriter.TransplantOntoBase(t.Context(), repo, base, next, tip)
 					require.NoError(t, err)
 					require.Empty(t, conflict)
-					productionBuildGit(t, repo, "update-ref", ref, previous, tip)
-					previousRef = previous
+					previousTree := productionBuildGit(t, repo, "rev-parse", previous+"^{tree}")
+					previousRef, err = testwriter.RetainCheckedSlice(t.Context(), repo, testwriter.CheckedSlice{
+						Number: saved.Number, Attempt: saved.AttemptID, Generation: 1,
+						Service: "one", Base: next, Commit: previous, Tree: previousTree,
+					})
+					require.NoError(t, err)
 				})
 			}
 
@@ -268,14 +277,19 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 				assert.Equal(t, recovered.CurrentBaseCommit(), recovered.writtenSuiteCommit())
 				assert.Equal(t, buildRolesBuilderOnly, recovered.Roles)
 			}
-			actual := productionBuildGit(t, repo, "rev-parse", ref)
+			assert.Equal(t, tip, productionBuildGit(t, repo, "rev-parse", ref))
+			assert.Equal(t, tip, productionBuildGit(t, copy.Project(), "rev-parse", "HEAD"))
+			assertFileContent(t, manifestPath, manifest)
+			require.Len(t, recovered.Slices, 1)
+			actual := recovered.Slices[0].SliceCommit
 			if previousRef != "" {
 				assert.Equal(t, previousRef, actual)
 			}
-			require.Len(t, recovered.Slices, 1)
+			assert.Equal(t, actual, productionBuildGit(t, repo, "for-each-ref", "--format=%(objectname)", "refs/highbay/checked"))
 			assert.Equal(t, "checked", recovered.Slices[0].State)
 			assert.Equal(t, 1, recovered.Slices[0].BaseGeneration)
-			assert.Equal(t, actual, recovered.Slices[0].SliceCommit)
+			require.NotNil(t, recovered.Slices[0].SourceBranchCommit)
+			assert.Equal(t, tip, *recovered.Slices[0].SourceBranchCommit)
 			assert.Equal(t, computeSliceProofDigest(
 				saved.AttemptID, 1, "one", actual, recovered.Slices[0].TreeDigest, "transplant",
 			), recovered.Slices[0].ProofDigest)

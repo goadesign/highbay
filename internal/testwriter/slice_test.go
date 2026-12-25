@@ -85,7 +85,7 @@ exec "$HIGHBAY_TEST_SLICE_GIT" "$@"
 			}
 			t.Setenv("PATH", shim+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-			advanced, err := copy.AdvanceCleanSliceToCommit(t.Context(), role, branch, oldHead, newTip)
+			advanced, _, err := copy.advanceCleanSliceToCommit(t.Context(), role, branch, oldHead, newTip)
 			wantHead := oldHead
 			if tc.refWritten {
 				assert.NoError(t, err)
@@ -455,7 +455,7 @@ func TestSliceChecksPreserveGitDirectory(t *testing.T) {
 }
 
 // TestTransplantNonAncestorAndAdvanceCleanSliceSafety verifies TransplantOntoBase
-// rejects commits that do not descend from oldBase and AdvanceCleanSliceToCommit
+// rejects commits that do not descend from oldBase and a clean slice advance
 // leaves dirty or moved worktrees untouched.
 func TestTransplantNonAncestorAndAdvanceCleanSliceSafety(t *testing.T) {
 	t.Parallel()
@@ -482,7 +482,7 @@ func TestTransplantNonAncestorAndAdvanceCleanSliceSafety(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "does not descend")
 
-	// AdvanceCleanSliceToCommit refuses if the branch moved past oldHead or has dirty files.
+	// The advance refuses if the branch moved past oldHead or has dirty files.
 	role := BuilderSlotRole(1)
 	branch := SliceBranch(1, "s1")
 	wc, err := MakeCopy(t.Context(), repo, role, branch, base1)
@@ -499,17 +499,42 @@ func TestTransplantNonAncestorAndAdvanceCleanSliceSafety(t *testing.T) {
 	// Dirty tree refuses without touching dirty file or moving branch.
 	dirtyPath := filepath.Join(wc.Project(), "services", "s1", "wip.go")
 	require.NoError(t, os.WriteFile(dirtyPath, []byte("package s1\n"), 0o600))
-	advanced, err := wc.AdvanceCleanSliceToCommit(t.Context(), role, branch, oldHead, transplanted)
+	advanced, _, err := wc.advanceCleanSliceToCommit(t.Context(), role, branch, oldHead, transplanted)
 	require.NoError(t, err)
 	assert.False(t, advanced)
 	assert.Equal(t, oldHead, runGit(t, repo, "rev-parse", "refs/heads/"+branch))
 
 	// Removing dirty file allows clean advance to exact transplanted commit.
 	require.NoError(t, os.Remove(dirtyPath))
-	advanced, err = wc.AdvanceCleanSliceToCommit(t.Context(), role, branch, oldHead, transplanted)
+	advanced, _, err = wc.advanceCleanSliceToCommit(t.Context(), role, branch, oldHead, transplanted)
 	require.NoError(t, err)
 	assert.True(t, advanced)
 	assert.Equal(t, transplanted, runGit(t, repo, "rev-parse", "refs/heads/"+branch))
+}
+
+// TestSliceRebaseUsesTheCheckoutsOwnBase preserves a separate Builder commit
+// based on g0 when the server already rechecked that service against g1.
+func TestSliceRebaseUsesTheCheckoutsOwnBase(t *testing.T) {
+	t.Parallel()
+	const module = "module example.com/orders\n\ngo 1.27\n"
+	const changed = "services/orders/later.go"
+	const source = "package orders"
+	repo, _ := newProject(t, map[string]string{"go.mod": module})
+	g0 := revision(t, repo, "HEAD")
+	g1 := commitAll(t, repo, "Advance to g1", map[string]string{"go.mod": module + "// g1\n"})
+	g2 := commitAll(t, repo, "Advance to g2", map[string]string{"go.mod": module + "// g2\n"})
+	role := BuilderSlotRole(1)
+	branch := SliceBranch(1, "orders")
+	copy, err := MakeCopy(t.Context(), repo, role, branch, g0)
+	require.NoError(t, err)
+	commitAll(t, copy.Project(), "Save separate Orders work", map[string]string{changed: source + "\n"})
+
+	outcome, tip, _, err := copy.RebaseSliceOntoBase(t.Context(), role, branch, g2, "services/orders", []string{g1, g0})
+	require.NoError(t, err)
+	require.Equal(t, SliceRebased, outcome)
+	assert.Equal(t, g2, revision(t, repo, tip+"^"))
+	assert.Equal(t, "Save separate Orders work", runGit(t, repo, "log", "-1", "--format=%s", tip))
+	assert.Equal(t, source, runGit(t, repo, "show", tip+":"+changed))
 }
 
 // TestRebaseBuilderGeneratedConflict checks that only files owned by
@@ -564,7 +589,7 @@ func TestRebaseBuilderGeneratedConflict(t *testing.T) {
 			runGit(t, repo, "add", test.file)
 			runGit(t, repo, "commit", "-m", "Advance the build base")
 			newBase := runGit(t, repo, "rev-parse", "HEAD")
-			outcome, tip, facts, err := copy.RebaseSliceOntoBase(t.Context(), role, branch, oldBase, newBase, "services/inventory")
+			outcome, tip, facts, err := copy.RebaseSliceOntoBase(t.Context(), role, branch, newBase, "services/inventory", []string{oldBase})
 			require.NoError(t, err)
 			require.Equal(t, test.outcome, outcome)
 			if outcome == SliceRebaseConflict {
@@ -610,7 +635,7 @@ func TestRebaseTesterIgnoresPreparedOutputs(t *testing.T) {
 		outsidePath:                     "outside eval\n",
 	})
 
-	outcome, _, _, err := copy.RebaseSliceOntoBase(t.Context(), TestsRole, branch, oldBase, newBase, "")
+	outcome, _, _, err := copy.RebaseSliceOntoBase(t.Context(), TestsRole, branch, newBase, "", []string{oldBase})
 	require.NoError(t, err)
 	require.Equal(t, SliceRebaseDirty, outcome)
 	assert.Equal(t, oldBase, runGit(t, copy.Project(), "rev-parse", "HEAD"))
@@ -618,7 +643,7 @@ func TestRebaseTesterIgnoresPreparedOutputs(t *testing.T) {
 	assert.FileExists(t, filepath.Join(copy.Project(), authoredPath))
 	require.NoError(t, os.Remove(filepath.Join(copy.Project(), outsidePath)))
 
-	outcome, tip, _, err := copy.RebaseSliceOntoBase(t.Context(), TestsRole, branch, oldBase, newBase, "")
+	outcome, tip, _, err := copy.RebaseSliceOntoBase(t.Context(), TestsRole, branch, newBase, "", []string{oldBase})
 	require.NoError(t, err)
 	assert.Equal(t, SliceRebased, outcome)
 	assert.Equal(t, newBase, tip)
@@ -690,7 +715,7 @@ func TestTesterReplayKeepsProjectConflicts(t *testing.T) {
 			writeVersion(repo, tc.baseHeader+"updated\n", tc.baseRecorded)
 			runGit(t, repo, "commit", "-am", "Advance the base")
 			next := runGit(t, repo, "rev-parse", "HEAD")
-			outcome, _, facts, err := copy.RebaseSliceOntoBase(t.Context(), TestsRole, branch, base, next, "")
+			outcome, _, facts, err := copy.RebaseSliceOntoBase(t.Context(), TestsRole, branch, next, "", []string{base})
 			require.NoError(t, err)
 			require.Equal(t, tc.want, outcome)
 			if outcome == SliceRebaseConflict {
@@ -748,7 +773,7 @@ func TestJoinSliceRebaseAndAssembleCandidate(t *testing.T) {
 	// Dirty working tree in wc must refuse rebase and leave dirty file untouched!
 	dirtyPath := filepath.Join(wc.Project(), "services", "s1", "wip.go")
 	require.NoError(t, os.WriteFile(dirtyPath, []byte("package s1\n// dirty\n"), 0o600))
-	rebOut, _, rebFacts, err := wc.RebaseSliceOntoBase(t.Context(), slotRole, SliceBranch(2, "s1"), base0, base1, "services/s1")
+	rebOut, _, rebFacts, err := wc.RebaseSliceOntoBase(t.Context(), slotRole, SliceBranch(2, "s1"), base1, "services/s1", []string{base0})
 	require.NoError(t, err)
 	assert.Equal(t, SliceRebaseDirty, rebOut)
 	assert.Equal(t, 1, rebFacts.UncommittedCount)
@@ -759,7 +784,7 @@ func TestJoinSliceRebaseAndAssembleCandidate(t *testing.T) {
 	// Once committed cleanly, RebaseSliceOntoBase replays onto base1.
 	runGit(t, wc.Project(), "add", "services/s1/wip.go")
 	runGit(t, wc.Project(), "commit", "-m", "Commit wip")
-	rebOut, s1Tip, _, err := wc.RebaseSliceOntoBase(t.Context(), slotRole, SliceBranch(2, "s1"), base0, base1, "services/s1")
+	rebOut, s1Tip, _, err := wc.RebaseSliceOntoBase(t.Context(), slotRole, SliceBranch(2, "s1"), base1, "services/s1", []string{base0})
 	require.NoError(t, err)
 	assert.Equal(t, SliceRebased, rebOut)
 	anc, err := isAncestor(t.Context(), repo, base1, s1Tip)
@@ -795,7 +820,7 @@ func TestJoinSliceRebaseAndAssembleCandidate(t *testing.T) {
 	// CheckBuildCommit accepts assembled commit on build 2 (own slice/base branches ignored)
 	// and flags foreignCommit if merged into build 2.
 	ownBranches := [2]string{BuilderRole.Branch(2), TestsRole.Branch(2)}
-	checkOK, err := CheckBuildCommit(t.Context(), repo, assembled, BuilderRole.Branch(2), base0, ownBranches, nil)
+	checkOK, err := CheckBuildCommit(t.Context(), repo, assembled, BuilderRole.Branch(2), base0, "", ownBranches, nil)
 	require.NoError(t, err)
 	assert.True(t, checkOK.OnBranch)
 	assert.True(t, checkOK.FromBase)
@@ -809,7 +834,7 @@ func TestJoinSliceRebaseAndAssembleCandidate(t *testing.T) {
 	require.NoError(t, err)
 	runGit(t, repo, "update-ref", "refs/heads/"+BuilderRole.Branch(2), badCandidate)
 
-	checkBad, err := CheckBuildCommit(t.Context(), repo, badCandidate, BuilderRole.Branch(2), base0, ownBranches, nil)
+	checkBad, err := CheckBuildCommit(t.Context(), repo, badCandidate, BuilderRole.Branch(2), base0, "", ownBranches, nil)
 	require.NoError(t, err)
 	require.NotEmpty(t, checkBad.Foreign)
 	assert.Equal(t, SliceBranch(1, "s1"), checkBad.Foreign[0].Branch)
@@ -860,7 +885,7 @@ func TestRebaseTesterCarriesAuthoredEvalFiles(t *testing.T) {
 			}
 			moved := runGit(t, repo, "commit-tree", "--no-gpg-sign", base+"^{tree}", "-p", base, "-m", "Moved")
 			armGitMutation(t, "reset", repo, "refs/heads/"+branch, base, moved, "")
-			outcome, tip, facts, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, branch, base, next, "")
+			outcome, tip, facts, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, branch, next, "", []string{base})
 			require.NoError(t, err)
 			assert.Equal(t, SliceRebaseDirty, outcome)
 			assert.Empty(t, tip)
@@ -883,7 +908,7 @@ func TestRebaseTesterCarriesAuthoredEvalFiles(t *testing.T) {
 		})
 		runGit(t, wc.Project(), "add", "eval/staged_only_test.go")
 
-		outcome, tip, _, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, base0, base1, "")
+		outcome, tip, _, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, base1, "", []string{base0})
 		require.NoError(t, err)
 		assert.Equal(t, SliceRebased, outcome)
 		assert.Equal(t, base1, tip)
@@ -914,14 +939,14 @@ func TestRebaseTesterCarriesAuthoredEvalFiles(t *testing.T) {
 			"eval/new_test.go":           "package eval\n",
 			"services/orders/service.go": "package orders\nconst Hacked = true\n",
 		})
-		outcome, _, _, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, base0, base1, "")
+		outcome, _, _, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, base1, "", []string{base0})
 		require.NoError(t, err)
 		assert.Equal(t, SliceRebaseDirty, outcome)
 		assert.Equal(t, base0, runGit(t, wc.Project(), "rev-parse", "HEAD"))
 
 		runGit(t, wc.Project(), "restore", "services/orders/service.go")
 		writeFiles(t, wc.Project(), map[string]string{"outside_untracked.txt": "keep me\n"})
-		outcome, _, _, err = wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, base0, base1, "")
+		outcome, _, _, err = wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, base1, "", []string{base0})
 		require.NoError(t, err)
 		assert.Equal(t, SliceRebaseDirty, outcome)
 		assert.Equal(t, base0, runGit(t, wc.Project(), "rev-parse", "HEAD"))
@@ -936,7 +961,7 @@ func TestRebaseTesterCarriesAuthoredEvalFiles(t *testing.T) {
 		require.NoError(t, os.WriteFile(secret, []byte("secret"), 0o600))
 		require.NoError(t, os.Symlink(secret, filepath.Join(wc.Project(), "eval", "leak_test.go")))
 
-		outcome, _, _, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, base0, base1, "")
+		outcome, _, _, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, base1, "", []string{base0})
 		require.NoError(t, err)
 		assert.Equal(t, SliceRebaseDirty, outcome)
 		assert.Equal(t, base0, runGit(t, wc.Project(), "rev-parse", "HEAD"))
@@ -951,7 +976,7 @@ func TestRebaseTesterCarriesAuthoredEvalFiles(t *testing.T) {
 		beforeInfo, err := os.Stat(targetPath)
 		require.NoError(t, err)
 
-		outcome, tip, _, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, base0, base1, "")
+		outcome, tip, _, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, base1, "", []string{base0})
 		require.NoError(t, err)
 		assert.Equal(t, SliceRebased, outcome)
 		assert.Equal(t, base1, tip)
@@ -979,7 +1004,7 @@ func TestRebaseTesterCarriesAuthoredEvalFiles(t *testing.T) {
 			_ = os.WriteFile(targetPath, []byte("package eval\n\nconst Existing = 999 // newer concurrent edit\n"), 0o600)
 		}
 
-		outcome, tip, _, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, base0, base1, "")
+		outcome, tip, _, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, base1, "", []string{base0})
 		require.NoError(t, err)
 		assert.Equal(t, SliceRebased, outcome)
 		assert.Equal(t, base1, tip)
@@ -1003,7 +1028,7 @@ func TestRebaseTesterCarriesAuthoredEvalFiles(t *testing.T) {
 			runGit(t, wc.Project(), "add", "eval/existing_test.go")
 		}
 
-		outcome, tip, _, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, base0, base1, "")
+		outcome, tip, _, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, base1, "", []string{base0})
 		require.NoError(t, err)
 		assert.Equal(t, SliceRebased, outcome)
 		assert.Equal(t, base1, tip)
@@ -1023,7 +1048,7 @@ func TestRebaseTesterCarriesAuthoredEvalFiles(t *testing.T) {
 			_ = os.WriteFile(collidingBasePath, []byte("package orders\n\nconst LocalDraft = true\n"), 0o600)
 		}
 
-		outcome, _, _, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, base0, base1, "")
+		outcome, _, _, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, base1, "", []string{base0})
 		require.NoError(t, err)
 		assert.Equal(t, SliceRebaseDirty, outcome)
 		assert.Equal(t, base0, runGit(t, wc.Project(), "rev-parse", "HEAD"))
@@ -1058,7 +1083,7 @@ func TestRebaseTesterCarriesAuthoredEvalFiles(t *testing.T) {
 			_ = os.WriteFile(refLock, []byte("locked"), 0o600)
 		}
 
-		_, _, _, err = wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, base0, base1, "")
+		_, _, _, err = wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, base1, "", []string{base0})
 		require.Error(t, err)
 		require.NoError(t, os.Remove(refLock))
 
@@ -1090,7 +1115,7 @@ func TestRebaseTesterCarriesAuthoredEvalFiles(t *testing.T) {
 		targetPath := filepath.Join(wc.Project(), "eval", "existing_test.go")
 		require.NoError(t, os.WriteFile(targetPath, []byte("package eval\n\nconst Existing = 555 // tester edit\n"), 0o600))
 
-		outcome, _, facts, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, base0, conflictBase, "")
+		outcome, _, facts, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, conflictBase, "", []string{base0})
 		require.NoError(t, err)
 		assert.Equal(t, SliceRebaseConflict, outcome)
 		assert.Contains(t, facts.ConflictPaths, "eval/existing_test.go")
@@ -1104,7 +1129,7 @@ func TestRebaseTesterCarriesAuthoredEvalFiles(t *testing.T) {
 		untrackedPath := filepath.Join(wc.Project(), "eval", "base_added_test.go")
 		require.NoError(t, os.WriteFile(untrackedPath, []byte("package eval\n\nconst TesterAdded = true\n"), 0o600))
 
-		outcome, _, facts, err = wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, base0, conflictBase, "")
+		outcome, _, facts, err = wc.RebaseSliceOntoBase(t.Context(), TestsRole, testsBranch, conflictBase, "", []string{base0})
 		require.NoError(t, err)
 		assert.Equal(t, SliceRebaseConflict, outcome)
 		assert.Contains(t, facts.ConflictPaths, "eval/base_added_test.go")

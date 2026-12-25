@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -199,11 +200,11 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 		if slice.State != "checked" || !slices.Contains(next.Services, slice.ServiceKey) {
 			continue
 		}
-		branch := testwriter.SliceBranch(number, slice.ServiceKey)
-		if _, held, err := worktreeHoldingBranch(ctx, repo, branch); err != nil || held {
-			if err != nil {
-				return err
-			}
+		available, err := checkedSliceCanCarry(ctx, repo, number, slice)
+		if err != nil {
+			return err
+		}
+		if !available {
 			continue
 		}
 		next.RecheckingService = slice.ServiceKey
@@ -235,31 +236,30 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 	}
 	for _, slice := range saved.Slices {
 		outcome, checked := carry[slice.ServiceKey]
-		if !checked || outcome.sliceCommit == "" {
+		if !checked {
 			continue
 		}
-		branch := testwriter.SliceBranch(number, slice.ServiceKey)
-		// Transplant on a hidden branch only while no working copy uses it.
 		// A late commit or checkout leaves the work for the next assignment.
+		// A passing result only changes its own Git reference.
 		c.mu.RLock()
 		_, err = c.pendingTargetBuild(next.ID)
 		if err != nil {
 			c.mu.RUnlock()
 			return err
 		}
-		if _, held, err := worktreeHoldingBranch(ctx, repo, branch); err != nil || held {
-			c.mu.RUnlock()
-			if err != nil {
-				return err
-			}
+		available, carryErr := checkedSliceCanCarry(ctx, repo, number, slice)
+		if carryErr == nil && available && outcome.passed {
+			outcome, carryErr = retainTransplantedStudioSlice(ctx, repo, saved, generation, next.BaseCommit, slice, outcome)
+		}
+		c.mu.RUnlock()
+		if carryErr != nil {
+			return carryErr
+		}
+		if !available {
 			delete(carry, slice.ServiceKey)
 			continue
 		}
-		publishErr := testwriter.PublishBranchRef(ctx, repo, branch, outcome.sliceCommit, slice.SliceCommit)
-		carry[slice.ServiceKey] = recordTransplantedStudioSlice(
-			ctx, repo, next.BaseCommit, branch, saved.AttemptID, generation, slice, outcome, publishErr == nil, publishErr,
-		)
-		c.mu.RUnlock()
+		carry[slice.ServiceKey] = outcome
 	}
 
 	step = "prepare_workers"
@@ -462,6 +462,21 @@ func (c *ControlPlane) advancePublishedTargetSetup(id string) error {
 	return c.cards.saveOpenBuild(saved)
 }
 
+// checkedSliceCanCarry leaves attached, missing, or changed editing branches
+// for an assignment read. A checked commit can outlive the branch that supplied it.
+func checkedSliceCanCarry(ctx context.Context, repo string, number int, slice sliceAssignment) (bool, error) {
+	branch := testwriter.SliceBranch(number, slice.ServiceKey)
+	if attached, err := branchCheckedOut(ctx, repo, branch); err != nil || attached {
+		return false, err
+	}
+	tip, err := runGitRead(ctx, repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch+"^{commit}")
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return false, nil
+	}
+	return strings.TrimSpace(string(tip)) == slice.checkedBranchCommit(), err
+}
+
 // transitionBuild prepares the next assignments from the new base and the
 // old slices' work. Only rechecked slices carry a positive proof forward.
 func transitionBuild(
@@ -586,7 +601,7 @@ func (c *ControlPlane) publishTargetRecord(
 	}
 	if next.CandidateCommit != "" {
 		branch := testwriter.BuilderRole.Branch(saved.Number)
-		_, held, err := worktreeHoldingBranch(ctx, repo, branch)
+		held, err := branchCheckedOut(ctx, repo, branch)
 		if err != nil {
 			return err
 		}
@@ -609,4 +624,14 @@ func (c *ControlPlane) publishTargetRecord(
 	}
 	c.clearAllUnconsumedChecks()
 	return nil
+}
+
+// branchCheckedOut checks every worktree for the exact Git branch the build
+// intends to carry or publish. NUL separators keep paths out of branch matching.
+func branchCheckedOut(ctx context.Context, repo, branch string) (bool, error) {
+	out, err := runGitRead(ctx, repo, "worktree", "list", "--porcelain", "-z")
+	if err != nil {
+		return false, err
+	}
+	return slices.Contains(strings.Split(string(out), "\x00"), "branch refs/heads/"+branch), nil
 }
