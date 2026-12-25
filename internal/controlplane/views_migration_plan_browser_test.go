@@ -17,11 +17,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestViewsPageKeepsMigrationPlanActionReachable checks the held feature's
-// primary action at desktop and phone widths before scrolling. A click near
-// its lower edge on the phone asks the Architect once and leaves the migration
-// waiting for the Architect on the checked commit.
-func TestViewsPageKeepsMigrationPlanActionReachable(t *testing.T) {
+// TestViewsPageKeepsMigrationPlanActionReachableInARealBrowser checks the
+// held feature's primary action at desktop and phone widths before scrolling.
+// A click near its lower edge on the phone asks the Architect once and leaves
+// the migration waiting for the Architect on the checked commit.
+func TestViewsPageKeepsMigrationPlanActionReachableInARealBrowser(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
 		missingPageTool(t, "node is required to drive the browser through DevTools")

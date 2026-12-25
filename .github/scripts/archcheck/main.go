@@ -3,7 +3,8 @@
 // gen-prefixed aliases for generated packages, generated clients instead of
 // handwritten HTTP requests in domain packages, single-owner role attention,
 // assignment delivery and landed-change reads in internal/controlplane,
-// person-answer delivery, and the 1,000-line ceiling on handwritten Go files.
+// person-answer delivery, browser-only tests that a CI job runs, and the
+// 1,000-line ceiling on handwritten Go files.
 package main
 
 import (
@@ -11,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"go/ast"
+	"go/build/constraint"
 	"go/parser"
 	"go/token"
 	"io/fs"
@@ -48,6 +50,17 @@ var (
 	forbiddenHTTPFuncs     = map[string]bool{
 		"Get": true, "Head": true, "NewRequest": true,
 		"NewRequestWithContext": true, "Post": true, "PostForm": true,
+	}
+	// browserTestsOutsideConvention names, by package, the browser-only tests
+	// that run without the InARealBrowser naming docs/REFERENCE.md documents.
+	browserTestsOutsideConvention = map[string]bool{
+		// Full / browser selects it by name: it starts its own child helper.
+		"internal/project.TestRealBrowserEndsWithItsTest": true,
+		// TestRealBrowserEndsWithItsTest runs it as that child; alone it skips.
+		"internal/project.TestRealBrowserHelper": true,
+		// The Full / ux-scenarios jobs run it by group through
+		// .github/scripts/ux-scenarios.sh.
+		"internal/project.TestUXScenariosInBrowser": true,
 	}
 )
 
@@ -104,6 +117,9 @@ func checkDir(root string) error {
 		}
 		isTest := strings.HasSuffix(rel, "_test.go")
 		checkGeneratedImports(fset, file, &findings)
+		if isTest {
+			checkBrowserTestSelection(rel, fset, file, &findings)
+		}
 		if !isTest {
 			checkLineBudget(rel, raw, &findings)
 			checkNoUXPlayerImports(rel, fset, file, &findings)
@@ -456,6 +472,71 @@ func checkNoUXPlayerImports(rel string, fset *token.FileSet, file *ast.File, fin
 			))
 		}
 	}
+}
+
+// checkBrowserTestSelection enforces the browser test naming convention. A
+// test file whose //go:build line needs the browser tag compiles in no other
+// build, and Full / browser runs only the top-level tests of internal/project
+// and internal/controlplane whose names end with InARealBrowser. Every other
+// top-level function named Test..., except TestMain, would never run, unless
+// browserTestsOutsideConvention names it.
+func checkBrowserTestSelection(rel string, fset *token.FileSet, file *ast.File, findings *[]error) {
+	browserOnly, err := needsBrowserTag(file)
+	if err != nil {
+		*findings = append(*findings, fmt.Errorf("%s: %w", rel, err))
+	}
+	if !browserOnly {
+		return
+	}
+	pkg := filepath.ToSlash(filepath.Dir(rel))
+	jobPackage := pkg == "internal/project" || pkg == "internal/controlplane"
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Recv != nil || fn.Name.Name == "TestMain" ||
+			!strings.HasPrefix(fn.Name.Name, "Test") {
+			continue
+		}
+		name := fn.Name.Name
+		if browserTestsOutsideConvention[pkg+"."+name] ||
+			(jobPackage && strings.HasSuffix(name, "InARealBrowser")) {
+			continue
+		}
+		pos := fset.Position(fn.Pos())
+		*findings = append(*findings, fmt.Errorf(
+			"%s:%d: %s compiles only with the browser tag, but Full / browser runs only "+
+				"internal/project and internal/controlplane tests ending in InARealBrowser",
+			pos.Filename, pos.Line, name,
+		))
+	}
+}
+
+// needsBrowserTag reports whether the file's //go:build expression names the
+// browser tag and is false with browser unset and every other tag set, as
+// "browser && (darwin || linux)" is. A line without browser, such as
+// "!windows", never counts.
+func needsBrowserTag(file *ast.File) (bool, error) {
+	for _, group := range file.Comments {
+		if group.Pos() >= file.Package {
+			break
+		}
+		for _, c := range group.List {
+			if !constraint.IsGoBuild(c.Text) {
+				continue
+			}
+			expr, err := constraint.Parse(c.Text)
+			if err != nil {
+				return false, err
+			}
+			// Eval asks about every tag the expression names.
+			named := false
+			needed := !expr.Eval(func(tag string) bool {
+				named = named || tag == "browser"
+				return tag != "browser"
+			})
+			return named && needed, nil
+		}
+	}
+	return false, nil
 }
 
 // checkNoRawHTTPRequests forbids handwritten http.NewRequest/Get/Post calls in domain packages.
