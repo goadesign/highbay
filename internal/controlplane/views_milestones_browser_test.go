@@ -222,13 +222,8 @@ func TestViewsPageMilestonesInARealBrowser(t *testing.T) {
 // process group. It skips through missingPageTool when no browser exists.
 func startMilestoneBrowser(t *testing.T) (string, func()) {
 	t.Helper()
-	executable := ""
-	if explicit := os.Getenv("HIGHBAY_TEST_BROWSER"); explicit != "" {
-		info, err := os.Stat(explicit)
-		require.NoError(t, err, "%s names a browser that does not exist", "HIGHBAY_TEST_BROWSER")
-		require.False(t, info.IsDir(), "%s must name the browser's executable, not a directory", "HIGHBAY_TEST_BROWSER")
-		executable = explicit
-	} else {
+	executable := explicitTestBrowser(t)
+	if executable == "" {
 		for _, candidate := range []string{
 			"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
 			"/Applications/Chromium.app/Contents/MacOS/Chromium",

@@ -37,7 +37,11 @@ func (c *ControlPlane) ExportAgreedDesignView(
 			"the agreed design has no %s diagram for view %q", p.Presentation, p.ViewKey,
 		))
 	}
-	options := svg.Options{Views: []string{p.ViewKey}, Sequence: sequence}
+	options := svg.Options{
+		Views:       []string{p.ViewKey},
+		Sequence:    sequence,
+		BrowserPath: c.svgBrowserPath,
+	}
 	if !sequence {
 		options.LayoutJSON = snapshot.LayoutJSON
 	}
