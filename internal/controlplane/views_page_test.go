@@ -381,17 +381,17 @@ func TestViewsPageCarriesAnswerWhenReviewingRevision(t *testing.T) {
 			card, err := proposeWithBriefFixture(t, cp, guide, "Show customers when their delivery status changes.",
 				&genhighbay.ProposeChangePayload{ChangeID: "delivery", StoryRefreshOpID: &initial, Analysis: studioCP1Analysis()})
 			require.NoError(t, err)
+			revised := baseStudioSystemEval()
+			revised.Decisions = nil
+			if scenario.keepQuestion {
+				revised.Decisions = evaluation.Decisions
+			} else if scenario.changeWording {
+				changed := *evaluation.Decisions[0]
+				changed.Prompt = "When should the carrier start sending delivery updates?"
+				revised.Decisions = []*genhighbay.StudioDecision{&changed}
+			}
 			ps := startPageServer(t, cp)
 			ps.act("revise", func() {
-				revised := baseStudioSystemEval()
-				revised.Decisions = nil
-				if scenario.keepQuestion {
-					revised.Decisions = evaluation.Decisions
-				} else if scenario.changeWording {
-					changed := *evaluation.Decisions[0]
-					changed.Prompt = "When should the carrier start sending delivery updates?"
-					revised.Decisions = []*genhighbay.StudioDecision{&changed}
-				}
 				op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("e", 32), "delivery-revised", revised)
 				analysis := studioCP1RevisionAnalysis(card.Examples)
 				analysis.Summary = "Notify after the package leaves the depot"
@@ -404,7 +404,7 @@ func TestViewsPageCarriesAnswerWhenReviewingRevision(t *testing.T) {
 			ps.act("revise-again", func() {
 				current, err := cp.GetChange(guide, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
 				require.NoError(t, err)
-				op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("f", 32), "delivery-third", evaluation)
+				op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("f", 32), "delivery-third", revised)
 				analysis := studioCP1RevisionAnalysis(current.Examples)
 				analysis.Summary = "Make delivery updates clearer"
 				_, err = cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
@@ -681,27 +681,57 @@ if (!input.keep) {
   const draftStorage = current.win.localStorage;
   const original = draftStorage.getItem(key);
   const changed = await openPage(origin, { search: current.win.location.search, storage: draftStorage });
-  await until(() => hasDraft(changed), "the original answer did not open before replacing its saved value");
+  const originalArticle = await until(() => hasDraft(changed) && changed.$(draftCard),
+    "the original answer did not open before replacing its saved value");
+  await until(() => changed.sent("GET", "/change-updates").some(request => !request.aborted),
+    "the reader did not start waiting for the held workspace update");
+  await control(origin, "hold", { key: "GET /workspace/overview" });
   const replacementWords = "The newer answer from another editor.";
   const replacement = JSON.stringify({ ...JSON.parse(original), words: replacementWords });
-  changed.win.localStorage.setItem(key, replacement);
   const staleDiscard = answerButton(changed, "Discard draft");
+  expect(originalArticle.isConnected && staleDiscard && originalArticle.contains(staleDiscard) && !staleDiscard.disabled,
+    "the reader was no longer showing the original discard control");
   staleDiscard.focus();
+  expect(changed.doc.activeElement === staleDiscard && changed.text(draftCard + " .unsent-answer-words") === words,
+    "the reader was no longer showing the original draft at Discard");
+  changed.win.localStorage.setItem(key, replacement);
   staleDiscard.click();
-  await until(() => changed.text(draftCard + ' [role="status"]') === "The newer draft is still saved.",
-    "discard did not confirm that the newer draft was kept");
+  expect(changed.win.localStorage.getItem(key) === replacement, "discard removed or changed the replacement bytes");
+  await until(() => {
+    const status = originalArticle.querySelector('[role="status"]');
+    return status?.isConnected && status.textContent === "The newer draft is still saved." &&
+      !status.closest('[hidden], [aria-hidden="true"]') && changed.win.getComputedStyle(status).display !== "none";
+  }, "the original article did not show that the newer draft was kept while refresh was held");
   const earlierProposal = changed.$(draftCard + " a");
   expect(earlierProposal?.textContent === "Read the earlier proposal" && changed.doc.activeElement === earlierProposal,
     "discard did not return focus to the earlier proposal link");
   expect(!changed.$(draftCard + " .unsent-answer-words") && !changed.$(draftCard + ' [role="alert"]') &&
     !sendDraft(changed) && !answerButton(changed, "Discard draft"), "discard left the old words or actions available");
-  expect(changed.win.localStorage.getItem(key) === replacement && changed.sent("POST", postPath).length === 0,
-    "discard changed the newer draft or sent a message");
+  const sentDraft = (tab) => tab.sent("POST", postPath).length > 0 || tab.sent("POST", path).length > 0;
+  expect(changed.win.localStorage.getItem(key) === replacement && !sentDraft(changed),
+    "discard changed the newer draft or posted it");
+
+  await control(origin, "release", { key: "GET /workspace/overview" });
+  let latestTitle = "Notify after the package leaves the depot";
+  if (!input.changed) {
+    // Release a real proposal update after checking the visible confirmation.
+    await control(origin, "act", { key: "revise-again" });
+    await control(origin, "release", { key: "GET /change-updates" });
+    latestTitle = "Make delivery updates clearer";
+    await until(() => changed.text("main h1") === latestTitle && current.text("main h1") === latestTitle &&
+      changed.text(draftCard + " .unsent-answer-words") === replacementWords,
+      "refreshing the proposal did not show the newer draft");
+    expect(changed.win.localStorage.getItem(key) === replacement && !sentDraft(changed),
+      "refreshing changed the replacement bytes or posted the draft");
+  }
 
   const sending = await openPage(origin, { search: changed.win.location.search, storage: changed.win.localStorage });
   changed.close();
-  await until(() => sending.text(draftCard + " .unsent-answer-words") === replacementWords,
+  await until(() => sending.text("main h1") === latestTitle &&
+    sending.text(draftCard + " .unsent-answer-words") === replacementWords,
     "reopening did not show the newer draft");
+  expect(sending.win.localStorage.getItem(key) === replacement && !sentDraft(sending),
+    "reopening changed the replacement bytes or posted the draft");
   const postKey = "POST " + postPath;
   await control(origin, "hold", { key: postKey });
   sendDraft(sending).click();
@@ -735,7 +765,7 @@ if (!input.keep) {
   expect(draftStorage.getItem(key) === null && current.sent("POST", "/team/messages").length === 0,
     "Discard kept the stored draft or sent a message");
   const discarded = await openPage(origin, { search: current.win.location.search, storage: draftStorage });
-  await until(() => discarded.text("main h1") === "Notify after the package leaves the depot",
+  await until(() => discarded.text("main h1") === latestTitle,
     "the new proposal did not reopen after discard");
   expect(!hasDraft(discarded), "the discarded draft returned after reopening");
   discarded.close();
