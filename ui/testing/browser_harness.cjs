@@ -453,6 +453,15 @@ function listedChanges(count) {
   })()`;
 }
 
+// AGENTS_DOCK_SETTLED waits for the open panel to reach its place in the viewport.
+const AGENTS_DOCK_SETTLED = `(() => {
+  const dock = document.getElementById("highbay-agents");
+  if (!dock || dock.dataset.state !== "open") return false;
+  const bounds = dock.getBoundingClientRect();
+  return getComputedStyle(dock).transform === "none" &&
+    bounds.height > 0 && bounds.top >= -1 && bounds.bottom <= innerHeight + 1;
+})()`;
+
 async function runSessionAndSecurityScenario(dt, input, facts) {
   const views = await openTab(dt);
   const setDesktop = () => setViewport(views, 1280, 820);
@@ -1130,13 +1139,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   // a later resize.
   await setViewport(views, 390, 844, true);
   await evaluate(views, `document.getElementById("highbay-agents-toggle").click(), true`);
-  if ((await until(views, `(() => {
-    const dockEl = document.getElementById("highbay-agents");
-    if (!dockEl || dockEl.dataset.state !== "open") return false;
-    const dock = dockEl.getBoundingClientRect();
-    return getComputedStyle(dockEl).transform === "none" &&
-      dock.height > 0 && dock.top >= -1 && dock.bottom <= innerHeight + 1;
-  })()`)).timed_out) {
+  if ((await until(views, AGENTS_DOCK_SETTLED)).timed_out) {
     throw new Error("Agents dock did not settle open inside the viewport over the ended session");
   }
   const noticeLayout = () => evaluate(views, `(() => {
@@ -7584,15 +7587,22 @@ async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
   const terminalAction = `Array.from(document.querySelectorAll('#highbay-agents [data-activity-role] button'))
     .find((button) => button.textContent.trim() === 'Open terminal' &&
       button.closest('[data-activity-role]').textContent.includes('Test repair'))`;
-  if ((await until(tab, `Boolean(${terminalAction})`)).timed_out) throw new Error("Activity did not offer the repair terminal.");
-  // Record minimal boolean capture-path facts inside activateLogControl's own
-  // pre-dispatch evaluation (no extra awaits, no geometry or selector work in
-  // handlers). Capture-phase click.hit shows whether the click reached the
-  // button's target path, not whether a handler processed it.
-  const repairTerminalButton = `(() => {
+  // The button is mounted while the dock slides in. Take its pointer coordinates
+  // once it is in place, so both halves of the gesture use the same target.
+  if ((await until(tab, `(${AGENTS_DOCK_SETTLED}) && Boolean(${terminalAction})`)).timed_out) {
+    throw new Error("Activity did not settle open with the repair terminal action.");
+  }
+  const target = await evaluate(tab, `(() => {
     window.__repairTerminalClick?.stop();
     const button = ${terminalAction};
-    if (!button) return button;
+    if (!button || button.disabled || !(${AGENTS_DOCK_SETTLED})) return null;
+    button.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const bounds = button.getBoundingClientRect();
+    const x = bounds.left + bounds.width / 2;
+    const y = bounds.top + bounds.height / 2;
+    if (!button.contains(document.elementFromPoint(x, y))) return null;
+    // Record whether the original button received each event without measuring
+    // layout or looking for a new button between the press and release.
     const cleanup = new AbortController();
     const seen = {};
     const stop = () => {
@@ -7610,9 +7620,12 @@ async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
     }
     window.addEventListener('pagehide', stop, { once: true, signal: cleanup.signal });
     window.__repairTerminalClick = { button, seen, stop };
-    return button;
-  })()`;
-  await activateLogControl(tab, repairTerminalButton);
+    return { x, y };
+  })()`);
+  if (target === null) throw new Error("A pointer cannot reach Open terminal in the settled Activity panel.");
+  for (const type of ["mousePressed", "mouseReleased"]) {
+    await tab.dt.send("Input.dispatchMouseEvent", { ...target, type, button: "left", clickCount: 1 }, tab.sessionId);
+  }
   const liveTerminal = `document.querySelector('#highbay-agents[data-terminal][data-state="open"] .xterm-helper-textarea')`;
   const state = `(() => {
     const saved = window.__coveredStartingFile;
