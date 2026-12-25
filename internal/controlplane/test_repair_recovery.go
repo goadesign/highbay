@@ -56,18 +56,24 @@ func (c *ControlPlane) resumeTestRepair() {
 		}
 		c.startRepositoryWork(c.serverCtx, string(repair.ID), func(ctx context.Context) { c.prepareTestRepair(ctx, repair) })
 	case "checking":
-		repair.State = "interrupted"
-		repair.Message = "The repair check was interrupted. Start the same repair again to resume checking this candidate."
-		for _, check := range []*genhighbay.RepairCheck{repair.Candidate.CandidateCheck, repair.Candidate.OriginalTestProof} {
-			if check != nil && check.State == "running" {
-				check.State, check.Message = "interrupted", &repair.Message
-			}
-		}
+		repair.interruptCheck()
 		if err := c.cards.saveTestRepair(repair); err != nil {
 			otel.Handle(err)
 		}
 	case "merging", "discarding":
 		c.work.start(checkWork, func() { c.reconcileRepairWrite(repair) })
+	}
+}
+
+// interruptCheck settles only the execution that lacked a saved verdict.
+// Any check that already published its result keeps that result and its log.
+func (repair *testRepairRecord) interruptCheck() {
+	repair.State = "interrupted"
+	repair.Message = "Highbay has no saved result for the repair check. Resume the repair to check this candidate again."
+	for _, check := range []*genhighbay.RepairCheck{repair.Candidate.CandidateCheck, repair.Candidate.OriginalTestProof} {
+		if check != nil && check.State == "running" {
+			check.State, check.Message = "interrupted", &repair.Message
+		}
 	}
 }
 

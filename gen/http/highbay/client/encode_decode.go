@@ -10547,6 +10547,167 @@ func DecodeStartSavedRepositoryBriefResponse(decoder func(*http.Response) goahtt
 	}
 }
 
+// BuildContinueRepositoryDesignRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service
+// "continue_repository_design" endpoint
+func (c *Client) BuildContinueRepositoryDesignRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID string
+	)
+	{
+		p, ok := v.(*highbay.ContinueRepositoryDesignPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "continue_repository_design", "*highbay.ContinueRepositoryDesignPayload", v)
+		}
+		changeID = p.ChangeID
+	}
+
+	rawPath := fmt.Sprintf("/workspace/adoption/changes/%v/continue", url.PathEscape(fmt.Sprint(changeID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ContinueRepositoryDesignHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "continue_repository_design", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeContinueRepositoryDesignRequest returns an encoder for requests sent
+// to the highbay continue_repository_design server.
+func EncodeContinueRepositoryDesignRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.ContinueRepositoryDesignPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "continue_repository_design", "*highbay.ContinueRepositoryDesignPayload", v)
+		}
+		body := NewContinueRepositoryDesignRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "continue_repository_design", err)
+		}
+		return nil
+	}
+}
+
+// DecodeContinueRepositoryDesignResponse returns a decoder for responses
+// returned by the highbay continue_repository_design endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeContinueRepositoryDesignResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeContinueRepositoryDesignResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_repository_design", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "continue_repository_design", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusNoContent:
+			return nil, nil
+		case http.StatusNotFound:
+			var (
+				body ContinueRepositoryDesignNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_repository_design", err)
+			}
+			err = ValidateContinueRepositoryDesignNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "continue_repository_design", err)
+			}
+			return nil, NewContinueRepositoryDesignNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body ContinueRepositoryDesignConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_repository_design", err)
+			}
+			err = ValidateContinueRepositoryDesignConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "continue_repository_design", err)
+			}
+			return nil, NewContinueRepositoryDesignConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body ContinueRepositoryDesignUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_repository_design", err)
+			}
+			err = ValidateContinueRepositoryDesignUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "continue_repository_design", err)
+			}
+			return nil, NewContinueRepositoryDesignUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ContinueRepositoryDesignTeamUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_repository_design", err)
+			}
+			err = ValidateContinueRepositoryDesignTeamUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "continue_repository_design", err)
+			}
+			return nil, NewContinueRepositoryDesignTeamUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body ContinueRepositoryDesignForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_repository_design", err)
+			}
+			err = ValidateContinueRepositoryDesignForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "continue_repository_design", err)
+			}
+			return nil, NewContinueRepositoryDesignForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_repository_design", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "continue_repository_design", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildRecoverBriefSubmissionRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service "recover_brief_submission"
 // endpoint
@@ -26965,6 +27126,15 @@ func unmarshalWorkspaceActivityWorkResponseBodyToHighbayWorkspaceActivityWork(v 
 		u := res.Actor
 		u.SetHighbay((highbay.WorkspaceOperationActivity)(obj))
 		res.Actor = u
+	case "repository_check":
+		actual, _ := v.Actor.AsRepositoryCheck()
+		var obj *highbay.RepositoryCheckActivity
+		if actual != nil {
+			obj = unmarshalRepositoryCheckActivityResponseBodyToHighbayRepositoryCheckActivity(actual)
+		}
+		u := res.Actor
+		u.SetRepositoryCheck((*highbay.RepositoryCheckActivity)(obj))
+		res.Actor = u
 	case "design_check":
 		actual, _ := v.Actor.AsDesignCheck()
 		var obj *highbay.DesignCheckProgress
@@ -27171,6 +27341,186 @@ func unmarshalStoppedAgentActivityResponseBodyToHighbayStoppedAgentActivity(v *S
 // *EmptyAgentReportResponseBody.
 func unmarshalEmptyAgentReportResponseBodyToHighbayEmptyAgentReport(v *EmptyAgentReportResponseBody) *highbay.EmptyAgentReport {
 	res := &highbay.EmptyAgentReport{}
+
+	return res
+}
+
+// unmarshalRepositoryCheckActivityResponseBodyToHighbayRepositoryCheckActivity
+// builds a value of type *highbay.RepositoryCheckActivity from a value of type
+// *RepositoryCheckActivityResponseBody.
+func unmarshalRepositoryCheckActivityResponseBodyToHighbayRepositoryCheckActivity(v *RepositoryCheckActivityResponseBody) *highbay.RepositoryCheckActivity {
+	res := &highbay.RepositoryCheckActivity{}
+	switch string(v.State.Kind()) {
+	case "progress":
+		actual, _ := v.State.AsProgress()
+		var obj *highbay.ObservedRepositoryCheck
+		if actual != nil {
+			obj = unmarshalObservedRepositoryCheckResponseBodyToHighbayObservedRepositoryCheck(actual)
+		}
+		u := res.State
+		u.SetProgress((*highbay.ObservedRepositoryCheck)(obj))
+		res.State = u
+	case "stopping":
+		actual, _ := v.State.AsStopping()
+		var obj *highbay.StoppingRepositoryCheck
+		if actual != nil {
+			obj = unmarshalStoppingRepositoryCheckResponseBodyToHighbayStoppingRepositoryCheck(actual)
+		}
+		u := res.State
+		u.SetStopping((*highbay.StoppingRepositoryCheck)(obj))
+		res.State = u
+	case "dependencies_passed":
+		actual, _ := v.State.AsDependenciesPassed()
+		var obj *highbay.PassedDependencyCheck
+		if actual != nil {
+			obj = unmarshalPassedDependencyCheckResponseBodyToHighbayPassedDependencyCheck(actual)
+		}
+		u := res.State
+		u.SetDependenciesPassed((*highbay.PassedDependencyCheck)(obj))
+		res.State = u
+	case "service_imports":
+		actual, _ := v.State.AsServiceImports()
+		var obj *highbay.ServiceImportCheck
+		if actual != nil {
+			obj = unmarshalServiceImportCheckResponseBodyToHighbayServiceImportCheck(actual)
+		}
+		u := res.State
+		u.SetServiceImports((*highbay.ServiceImportCheck)(obj))
+		res.State = u
+	}
+
+	return res
+}
+
+// unmarshalObservedRepositoryCheckResponseBodyToHighbayObservedRepositoryCheck
+// builds a value of type *highbay.ObservedRepositoryCheck from a value of type
+// *ObservedRepositoryCheckResponseBody.
+func unmarshalObservedRepositoryCheckResponseBodyToHighbayObservedRepositoryCheck(v *ObservedRepositoryCheckResponseBody) *highbay.ObservedRepositoryCheck {
+	res := &highbay.ObservedRepositoryCheck{
+		Check: *v.Check,
+	}
+	res.Observation = unmarshalRunningRepositoryCheckResponseBodyToHighbayRunningRepositoryCheck(v.Observation)
+
+	return res
+}
+
+// unmarshalRunningRepositoryCheckResponseBodyToHighbayRunningRepositoryCheck
+// builds a value of type *highbay.RunningRepositoryCheck from a value of type
+// *RunningRepositoryCheckResponseBody.
+func unmarshalRunningRepositoryCheckResponseBodyToHighbayRunningRepositoryCheck(v *RunningRepositoryCheckResponseBody) *highbay.RunningRepositoryCheck {
+	res := &highbay.RunningRepositoryCheck{
+		OpID: *v.OpID,
+	}
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *highbay.RepositoryCheckPreparation
+		if actual != nil {
+			obj = unmarshalRepositoryCheckPreparationResponseBodyToHighbayRepositoryCheckPreparation(actual)
+		}
+		u := res.Progress
+		u.SetPreparing((*highbay.RepositoryCheckPreparation)(obj))
+		res.Progress = u
+	case "testing":
+		actual, _ := v.Progress.AsTesting()
+		var obj *highbay.GoTestPackages
+		if actual != nil {
+			obj = unmarshalGoTestPackagesResponseBodyToHighbayGoTestPackages(actual)
+		}
+		u := res.Progress
+		u.SetTesting((*highbay.GoTestPackages)(obj))
+		res.Progress = u
+	case "unobserved":
+		actual, _ := v.Progress.AsUnobserved()
+		var obj *highbay.UnobservedRepositoryCheck
+		if actual != nil {
+			obj = unmarshalUnobservedRepositoryCheckResponseBodyToHighbayUnobservedRepositoryCheck(actual)
+		}
+		u := res.Progress
+		u.SetUnobserved((*highbay.UnobservedRepositoryCheck)(obj))
+		res.Progress = u
+	case "unsaved":
+		actual, _ := v.Progress.AsUnsaved()
+		var obj *highbay.UnsavedRepositoryCheck
+		if actual != nil {
+			obj = unmarshalUnsavedRepositoryCheckResponseBodyToHighbayUnsavedRepositoryCheck(actual)
+		}
+		u := res.Progress
+		u.SetUnsaved((*highbay.UnsavedRepositoryCheck)(obj))
+		res.Progress = u
+	}
+
+	return res
+}
+
+// unmarshalRepositoryCheckPreparationResponseBodyToHighbayRepositoryCheckPreparation
+// builds a value of type *highbay.RepositoryCheckPreparation from a value of
+// type *RepositoryCheckPreparationResponseBody.
+func unmarshalRepositoryCheckPreparationResponseBodyToHighbayRepositoryCheckPreparation(v *RepositoryCheckPreparationResponseBody) *highbay.RepositoryCheckPreparation {
+	res := &highbay.RepositoryCheckPreparation{
+		Step: highbay.RepositoryCheckStep(*v.Step),
+	}
+
+	return res
+}
+
+// unmarshalGoTestPackagesResponseBodyToHighbayGoTestPackages builds a value of
+// type *highbay.GoTestPackages from a value of type
+// *GoTestPackagesResponseBody.
+func unmarshalGoTestPackagesResponseBodyToHighbayGoTestPackages(v *GoTestPackagesResponseBody) *highbay.GoTestPackages {
+	res := &highbay.GoTestPackages{
+		Finished: *v.Finished,
+		Failed:   *v.Failed,
+	}
+
+	return res
+}
+
+// unmarshalUnobservedRepositoryCheckResponseBodyToHighbayUnobservedRepositoryCheck
+// builds a value of type *highbay.UnobservedRepositoryCheck from a value of
+// type *UnobservedRepositoryCheckResponseBody.
+func unmarshalUnobservedRepositoryCheckResponseBodyToHighbayUnobservedRepositoryCheck(v *UnobservedRepositoryCheckResponseBody) *highbay.UnobservedRepositoryCheck {
+	res := &highbay.UnobservedRepositoryCheck{}
+
+	return res
+}
+
+// unmarshalUnsavedRepositoryCheckResponseBodyToHighbayUnsavedRepositoryCheck
+// builds a value of type *highbay.UnsavedRepositoryCheck from a value of type
+// *UnsavedRepositoryCheckResponseBody.
+func unmarshalUnsavedRepositoryCheckResponseBodyToHighbayUnsavedRepositoryCheck(v *UnsavedRepositoryCheckResponseBody) *highbay.UnsavedRepositoryCheck {
+	res := &highbay.UnsavedRepositoryCheck{
+		Reason: highbay.RepositoryCheckSaveFailure(*v.Reason),
+	}
+
+	return res
+}
+
+// unmarshalStoppingRepositoryCheckResponseBodyToHighbayStoppingRepositoryCheck
+// builds a value of type *highbay.StoppingRepositoryCheck from a value of type
+// *StoppingRepositoryCheckResponseBody.
+func unmarshalStoppingRepositoryCheckResponseBodyToHighbayStoppingRepositoryCheck(v *StoppingRepositoryCheckResponseBody) *highbay.StoppingRepositoryCheck {
+	res := &highbay.StoppingRepositoryCheck{
+		Check: *v.Check,
+	}
+
+	return res
+}
+
+// unmarshalPassedDependencyCheckResponseBodyToHighbayPassedDependencyCheck
+// builds a value of type *highbay.PassedDependencyCheck from a value of type
+// *PassedDependencyCheckResponseBody.
+func unmarshalPassedDependencyCheckResponseBodyToHighbayPassedDependencyCheck(v *PassedDependencyCheckResponseBody) *highbay.PassedDependencyCheck {
+	res := &highbay.PassedDependencyCheck{}
+
+	return res
+}
+
+// unmarshalServiceImportCheckResponseBodyToHighbayServiceImportCheck builds a
+// value of type *highbay.ServiceImportCheck from a value of type
+// *ServiceImportCheckResponseBody.
+func unmarshalServiceImportCheckResponseBodyToHighbayServiceImportCheck(v *ServiceImportCheckResponseBody) *highbay.ServiceImportCheck {
+	res := &highbay.ServiceImportCheck{}
 
 	return res
 }
@@ -28357,6 +28707,9 @@ func unmarshalWorkspaceAdoptionResponseBodyToHighbayWorkspaceAdoption(v *Workspa
 	if v.Baseline != nil {
 		res.Baseline = unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(v.Baseline)
 	}
+	if v.RunningCheck != nil {
+		res.RunningCheck = unmarshalRunningRepositoryCheckResponseBodyToHighbayRunningRepositoryCheck(v.RunningCheck)
+	}
 	if v.PreviousBaseline != nil {
 		res.PreviousBaseline = unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(v.PreviousBaseline)
 	}
@@ -28676,6 +29029,15 @@ func unmarshalRepositoryCheckWaitResponseBodyToHighbayRepositoryCheckWait(v *Rep
 		u := res.Reason
 		u.SetEarlierCheck((*highbay.EarlierRepositoryCheck)(obj))
 		res.Reason = u
+	case "unsaved_check":
+		actual, _ := v.Reason.AsUnsavedCheck()
+		var obj *highbay.UnsavedEarlierRepositoryCheck
+		if actual != nil {
+			obj = unmarshalUnsavedEarlierRepositoryCheckResponseBodyToHighbayUnsavedEarlierRepositoryCheck(actual)
+		}
+		u := res.Reason
+		u.SetUnsavedCheck((*highbay.UnsavedEarlierRepositoryCheck)(obj))
+		res.Reason = u
 	case "reading_saved_check":
 		actual, _ := v.Reason.AsReadingSavedCheck()
 		var obj *highbay.ReadingSavedRepositoryCheck
@@ -28698,6 +29060,20 @@ func unmarshalEarlierRepositoryCheckResponseBodyToHighbayEarlierRepositoryCheck(
 		Check:      *v.Check,
 		Commit:     highbay.RepositoryCommit(*v.Commit),
 		ModulePath: *v.ModulePath,
+	}
+
+	return res
+}
+
+// unmarshalUnsavedEarlierRepositoryCheckResponseBodyToHighbayUnsavedEarlierRepositoryCheck
+// builds a value of type *highbay.UnsavedEarlierRepositoryCheck from a value
+// of type *UnsavedEarlierRepositoryCheckResponseBody.
+func unmarshalUnsavedEarlierRepositoryCheckResponseBodyToHighbayUnsavedEarlierRepositoryCheck(v *UnsavedEarlierRepositoryCheckResponseBody) *highbay.UnsavedEarlierRepositoryCheck {
+	res := &highbay.UnsavedEarlierRepositoryCheck{
+		Check:      *v.Check,
+		Commit:     highbay.RepositoryCommit(*v.Commit),
+		ModulePath: *v.ModulePath,
+		Reason:     highbay.RepositoryCheckSaveFailure(*v.Reason),
 	}
 
 	return res
@@ -28726,6 +29102,9 @@ func unmarshalTestRepairResponseBodyToHighbayTestRepair(v *TestRepairResponseBod
 	}
 	if v.Candidate != nil {
 		res.Candidate = unmarshalRepairCandidateResponseBodyToHighbayRepairCandidate(v.Candidate)
+	}
+	if v.RunningCheck != nil {
+		res.RunningCheck = unmarshalRunningRepositoryCheckResponseBodyToHighbayRunningRepositoryCheck(v.RunningCheck)
 	}
 	switch string(v.Approval.Kind()) {
 	case "available":

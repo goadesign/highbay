@@ -8,7 +8,6 @@ import { ReviewFilesPane } from "./features/project/review-files-pane";
 import { AffectedFilesPane, affectedFilesKey } from "./features/project/affected-files-pane";
 import { RepairDiffDialog } from "./features/project/test-repair-panel";
 import { CheckedFileSourceContent } from "./features/project/checked-file-source";
-import { useFocusOnRemoval } from "./features/project/review-focus";
 import { WorkspaceReference } from "./features/project/project-view";
 import { SessionEndedNotice } from "./features/project/session-view";
 import { SupportInfo } from "./features/project/support-info";
@@ -20,7 +19,7 @@ import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
 import {
   ArrivalToast, Button, CopyRecoveryDialog, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, ProjectChannelAudience,
-  Select, TerminalPane, Textarea, finishLiveLayout, useAgentsWaiting,
+  Select, TerminalPane, Textarea, finishLiveLayout, useAgentsWaiting, useFocusOnRemoval,
 } from "./ui";
 import { baselineEvidenceForOperation } from "./domain/adoption";
 import { channelReplyParent, showsChannelMessage, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";

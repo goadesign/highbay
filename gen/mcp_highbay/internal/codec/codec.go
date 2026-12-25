@@ -4222,13 +4222,15 @@ type BeginChangeResultBaselineCheckTransport struct {
 	// Import path of the selected Go module at that commit.
 	ModulePath *string `json:"module_path"`
 	// Progress or outcome of the selected module's check. Only a running check can
-	// be stopped, with stop_repository_check. stopping: the owner stopped it and
-	// Highbay is ending its commands. cleanup_pending: the check's commands ended
-	// with verdict, but Highbay has not yet confirmed that the check's temporary
-	// files were removed, so the verdict is not used; retry_check_cleanup confirms
-	// the removal and makes verdict the state. cleanup_unverified: Highbay can no
-	// longer confirm the removal, so the verdict is never used and only a fresh
-	// check (rerun_baseline_check) replaces it.
+	// be stopped, with stop_repository_check, and not one the workspace's
+	// running_check marks unobserved or unsaved. stopping: the owner stopped it
+	// and Highbay is ending its commands. cleanup_pending: the check's commands
+	// ended with verdict, but Highbay has not yet confirmed that the check's
+	// temporary files were removed, so the verdict is not used;
+	// retry_check_cleanup confirms the removal and makes verdict the state.
+	// cleanup_unverified: Highbay can no longer confirm the removal, so the
+	// verdict is never used and only a fresh check (rerun_baseline_check) replaces
+	// it.
 	State *string `json:"state"`
 	// The outcome a cleanup_pending or cleanup_unverified check reached. Present
 	// exactly in those two states.
@@ -4718,11 +4720,13 @@ type BeginChangeResultDependencyCheckTransport struct {
 	OpID *string `json:"op_id"`
 	// Exact commit whose dependencies Go selects.
 	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit"`
-	// Running means Go is selecting dependencies and the owner can stop the check.
-	// Stopping means Highbay is ending the commands after the owner's stop. A
-	// stopped check restarts only with retry_repository_check. Failed means the
-	// check could not advance design. Passed means the next check is starting with
-	// the selected dependencies.
+	// Running means the check has no saved result yet: Go is selecting
+	// dependencies and the owner can stop the check, unless the workspace's
+	// running_check marks it unobserved or unsaved. Stopping means Highbay is
+	// ending the commands after the owner's stop. A stopped check restarts only
+	// with retry_repository_check. Failed means the check could not advance
+	// design. Passed means the next check is starting with the selected
+	// dependencies.
 	State *string `json:"state"`
 	// Why the check could not advance design, any dependency evidence it
 	// collected, and what the owner can do before retrying. Present exactly when
@@ -4824,6 +4828,39 @@ func ValidateBeginChangeResultEarlierRepositoryCheckTransport(value *BeginChange
 	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
+// BeginChangeResultGoTestPackagesTransport stores JSON fields until they have been validated.
+type BeginChangeResultGoTestPackagesTransport struct {
+	// Packages go test reported as passed, failed or skipped, including packages
+	// without tests.
+	Finished *int `json:"finished"`
+	// Finished packages whose tests or build failed.
+	Failed *int `json:"failed"`
+}
+
+// ValidateBeginChangeResultGoTestPackagesTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultGoTestPackagesTransport(value *BeginChangeResultGoTestPackagesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Finished == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("finished", "body"))
+	}
+	if value.Failed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed", "body"))
+	}
+	if value.Finished != nil {
+		if *value.Finished < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.finished", *value.Finished, 0, true))
+		}
+	}
+	if value.Failed != nil {
+		if *value.Failed < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.failed", *value.Failed, 0, true))
+		}
 	}
 	return err
 }
@@ -5003,6 +5040,50 @@ func ValidateBeginChangeResultRemovedBriefOutcomeTransport(value *BeginChangeRes
 	return err
 }
 
+// BeginChangeResultRepositoryCheckPreparationTransport stores JSON fields until they have been validated.
+type BeginChangeResultRepositoryCheckPreparationTransport struct {
+	// The preparation the check reported last.
+	Step *BeginChangeResultRepositoryCheckStepTransport `json:"step"`
+}
+
+// ValidateBeginChangeResultRepositoryCheckPreparationTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRepositoryCheckPreparationTransport(value *BeginChangeResultRepositoryCheckPreparationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
+	}
+	if value.Step != nil {
+		if !(string(*value.Step) == "source" || string(*value.Step) == "modules" || string(*value.Step) == "dependency_source" || string(*value.Step) == "dependencies" || string(*value.Step) == "repair_design") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
+		}
+	}
+	return err
+}
+
+// BeginChangeResultRepositoryCheckSaveFailureTransport stores JSON fields until they have been validated.
+type BeginChangeResultRepositoryCheckSaveFailureTransport string
+
+// ValidateBeginChangeResultRepositoryCheckSaveFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRepositoryCheckSaveFailureTransport(value BeginChangeResultRepositoryCheckSaveFailureTransport) (err error) {
+	if !(string(value) == "no_space" || string(value) == "storage") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"no_space", "storage"}))
+	}
+	return err
+}
+
+// BeginChangeResultRepositoryCheckStepTransport stores JSON fields until they have been validated.
+type BeginChangeResultRepositoryCheckStepTransport string
+
+// ValidateBeginChangeResultRepositoryCheckStepTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRepositoryCheckStepTransport(value BeginChangeResultRepositoryCheckStepTransport) (err error) {
+	if !(string(value) == "source" || string(value) == "modules" || string(value) == "dependency_source" || string(value) == "dependencies" || string(value) == "repair_design") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
+	}
+	return err
+}
+
 // BeginChangeResultRepositoryCheckWaitTransport stores JSON fields until they have been validated.
 type BeginChangeResultRepositoryCheckWaitTransport struct {
 	// What Highbay must settle before the current checkout can start another check
@@ -5043,6 +5124,13 @@ func ValidateBeginChangeResultRepositoryCheckWaitTransport(value *BeginChangeRes
 				actual, _ := value.Reason.AsEarlierCheck()
 				if actual != nil {
 					if err2 := ValidateBeginChangeResultEarlierRepositoryCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "unsaved_check":
+				actual, _ := value.Reason.AsUnsavedCheck()
+				if actual != nil {
+					if err2 := ValidateBeginChangeResultUnsavedEarlierRepositoryCheckTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -5359,6 +5447,61 @@ func ValidateBeginChangeResultRevisedBriefWordingTransport(value *BeginChangeRes
 	return err
 }
 
+// BeginChangeResultRunningRepositoryCheckTransport stores JSON fields until they have been validated.
+type BeginChangeResultRunningRepositoryCheckTransport struct {
+	// Operation ID of the running check this observation describes.
+	OpID *string `json:"op_id"`
+	// What the check reported last, that Highbay cannot observe it, or that
+	// Highbay is still saving its result. Only a check reporting preparing or
+	// testing can be stopped.
+	Progress *BeginChangeResultRepositoryCheckProgressTransport `json:"progress"`
+}
+
+// ValidateBeginChangeResultRunningRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRunningRepositoryCheckTransport(value *BeginChangeResultRunningRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
+	if value.Progress != nil {
+
+		if err2 := value.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Progress.Kind()) {
+			case "preparing":
+				actual, _ := value.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := ValidateBeginChangeResultRepositoryCheckPreparationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "testing":
+				actual, _ := value.Progress.AsTesting()
+				if actual != nil {
+					if err2 := ValidateBeginChangeResultGoTestPackagesTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "unsaved":
+				actual, _ := value.Progress.AsUnsaved()
+				if actual != nil {
+					if err2 := ValidateBeginChangeResultUnsavedRepositoryCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
 // BeginChangeResultServiceFilesWithoutOwnerTransport stores JSON fields until they have been validated.
 type BeginChangeResultServiceFilesWithoutOwnerTransport struct {
 	// Number of Go files that no service owns.
@@ -5600,12 +5743,99 @@ func ValidateBeginChangeResultUnconfirmedCheckTransport(value *BeginChangeResult
 	return err
 }
 
+// BeginChangeResultUnobservedRepositoryCheckTransport stores JSON fields until they have been validated.
+type BeginChangeResultUnobservedRepositoryCheckTransport struct {
+}
+
+// ValidateBeginChangeResultUnobservedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultUnobservedRepositoryCheckTransport(value *BeginChangeResultUnobservedRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// BeginChangeResultUnsavedEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
+type BeginChangeResultUnsavedEarlierRepositoryCheckTransport struct {
+	// Which check's result is unsaved: dependencies selects Go modules, and
+	// baseline runs the module's tests.
+	Check *string `json:"check"`
+	// Exact commit read by the earlier check.
+	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit"`
+	// Go module read by the earlier check.
+	ModulePath *string `json:"module_path"`
+	// Why the latest save failed.
+	Reason *BeginChangeResultRepositoryCheckSaveFailureTransport `json:"reason"`
+}
+
+// ValidateBeginChangeResultUnsavedEarlierRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultUnsavedEarlierRepositoryCheckTransport(value *BeginChangeResultUnsavedEarlierRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Check != nil {
+		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Reason != nil {
+		if !(string(*value.Reason) == "no_space" || string(*value.Reason) == "storage") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", string(*value.Reason), []any{"no_space", "storage"}))
+		}
+	}
+	return err
+}
+
+// BeginChangeResultUnsavedRepositoryCheckTransport stores JSON fields until they have been validated.
+type BeginChangeResultUnsavedRepositoryCheckTransport struct {
+	// Why the latest save failed.
+	Reason *BeginChangeResultRepositoryCheckSaveFailureTransport `json:"reason"`
+}
+
+// ValidateBeginChangeResultUnsavedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultUnsavedRepositoryCheckTransport(value *BeginChangeResultUnsavedRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Reason != nil {
+		if !(string(*value.Reason) == "no_space" || string(*value.Reason) == "storage") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", string(*value.Reason), []any{"no_space", "storage"}))
+		}
+	}
+	return err
+}
+
 // BeginChangeResultWorkspaceAdoptionTransport stores JSON fields until they have been validated.
 type BeginChangeResultWorkspaceAdoptionTransport struct {
 	// Facts about the currently bound workspace.
 	Repository *BeginChangeResultRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BeginChangeResultBaselineCheckTransport `json:"baseline,omitempty"`
+	// What Highbay observes of the running baseline or design dependency check,
+	// named by its operation ID. Present when that check is shown as running,
+	// including while an earlier helper still holds it or while Highbay retries
+	// saving its result, and when the owner stopped it while Highbay retries
+	// saving its result.
+	RunningCheck *BeginChangeResultRunningRepositoryCheckTransport `json:"running_check,omitempty"`
 	// Earlier failed baseline on the same commit when the owner starts a fresh
 	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *BeginChangeResultBaselineCheckTransport `json:"previous_baseline,omitempty"`
@@ -5651,6 +5881,11 @@ func ValidateBeginChangeResultWorkspaceAdoptionTransport(value *BeginChangeResul
 	}
 	if value.Baseline != nil {
 		if err2 := ValidateBeginChangeResultBaselineCheckTransport(value.Baseline); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RunningCheck != nil {
+		if err2 := ValidateBeginChangeResultRunningRepositoryCheckTransport(value.RunningCheck); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -5759,13 +5994,15 @@ type BeginMigrationChangeResultBaselineCheckTransport struct {
 	// Import path of the selected Go module at that commit.
 	ModulePath *string `json:"module_path"`
 	// Progress or outcome of the selected module's check. Only a running check can
-	// be stopped, with stop_repository_check. stopping: the owner stopped it and
-	// Highbay is ending its commands. cleanup_pending: the check's commands ended
-	// with verdict, but Highbay has not yet confirmed that the check's temporary
-	// files were removed, so the verdict is not used; retry_check_cleanup confirms
-	// the removal and makes verdict the state. cleanup_unverified: Highbay can no
-	// longer confirm the removal, so the verdict is never used and only a fresh
-	// check (rerun_baseline_check) replaces it.
+	// be stopped, with stop_repository_check, and not one the workspace's
+	// running_check marks unobserved or unsaved. stopping: the owner stopped it
+	// and Highbay is ending its commands. cleanup_pending: the check's commands
+	// ended with verdict, but Highbay has not yet confirmed that the check's
+	// temporary files were removed, so the verdict is not used;
+	// retry_check_cleanup confirms the removal and makes verdict the state.
+	// cleanup_unverified: Highbay can no longer confirm the removal, so the
+	// verdict is never used and only a fresh check (rerun_baseline_check) replaces
+	// it.
 	State *string `json:"state"`
 	// The outcome a cleanup_pending or cleanup_unverified check reached. Present
 	// exactly in those two states.
@@ -6255,11 +6492,13 @@ type BeginMigrationChangeResultDependencyCheckTransport struct {
 	OpID *string `json:"op_id"`
 	// Exact commit whose dependencies Go selects.
 	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit"`
-	// Running means Go is selecting dependencies and the owner can stop the check.
-	// Stopping means Highbay is ending the commands after the owner's stop. A
-	// stopped check restarts only with retry_repository_check. Failed means the
-	// check could not advance design. Passed means the next check is starting with
-	// the selected dependencies.
+	// Running means the check has no saved result yet: Go is selecting
+	// dependencies and the owner can stop the check, unless the workspace's
+	// running_check marks it unobserved or unsaved. Stopping means Highbay is
+	// ending the commands after the owner's stop. A stopped check restarts only
+	// with retry_repository_check. Failed means the check could not advance
+	// design. Passed means the next check is starting with the selected
+	// dependencies.
 	State *string `json:"state"`
 	// Why the check could not advance design, any dependency evidence it
 	// collected, and what the owner can do before retrying. Present exactly when
@@ -6361,6 +6600,39 @@ func ValidateBeginMigrationChangeResultEarlierRepositoryCheckTransport(value *Be
 	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
+// BeginMigrationChangeResultGoTestPackagesTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultGoTestPackagesTransport struct {
+	// Packages go test reported as passed, failed or skipped, including packages
+	// without tests.
+	Finished *int `json:"finished"`
+	// Finished packages whose tests or build failed.
+	Failed *int `json:"failed"`
+}
+
+// ValidateBeginMigrationChangeResultGoTestPackagesTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultGoTestPackagesTransport(value *BeginMigrationChangeResultGoTestPackagesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Finished == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("finished", "body"))
+	}
+	if value.Failed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed", "body"))
+	}
+	if value.Finished != nil {
+		if *value.Finished < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.finished", *value.Finished, 0, true))
+		}
+	}
+	if value.Failed != nil {
+		if *value.Failed < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.failed", *value.Failed, 0, true))
+		}
 	}
 	return err
 }
@@ -6540,6 +6812,50 @@ func ValidateBeginMigrationChangeResultRemovedBriefOutcomeTransport(value *Begin
 	return err
 }
 
+// BeginMigrationChangeResultRepositoryCheckPreparationTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRepositoryCheckPreparationTransport struct {
+	// The preparation the check reported last.
+	Step *BeginMigrationChangeResultRepositoryCheckStepTransport `json:"step"`
+}
+
+// ValidateBeginMigrationChangeResultRepositoryCheckPreparationTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRepositoryCheckPreparationTransport(value *BeginMigrationChangeResultRepositoryCheckPreparationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
+	}
+	if value.Step != nil {
+		if !(string(*value.Step) == "source" || string(*value.Step) == "modules" || string(*value.Step) == "dependency_source" || string(*value.Step) == "dependencies" || string(*value.Step) == "repair_design") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
+		}
+	}
+	return err
+}
+
+// BeginMigrationChangeResultRepositoryCheckSaveFailureTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRepositoryCheckSaveFailureTransport string
+
+// ValidateBeginMigrationChangeResultRepositoryCheckSaveFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRepositoryCheckSaveFailureTransport(value BeginMigrationChangeResultRepositoryCheckSaveFailureTransport) (err error) {
+	if !(string(value) == "no_space" || string(value) == "storage") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"no_space", "storage"}))
+	}
+	return err
+}
+
+// BeginMigrationChangeResultRepositoryCheckStepTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRepositoryCheckStepTransport string
+
+// ValidateBeginMigrationChangeResultRepositoryCheckStepTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRepositoryCheckStepTransport(value BeginMigrationChangeResultRepositoryCheckStepTransport) (err error) {
+	if !(string(value) == "source" || string(value) == "modules" || string(value) == "dependency_source" || string(value) == "dependencies" || string(value) == "repair_design") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
+	}
+	return err
+}
+
 // BeginMigrationChangeResultRepositoryCheckWaitTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultRepositoryCheckWaitTransport struct {
 	// What Highbay must settle before the current checkout can start another check
@@ -6580,6 +6896,13 @@ func ValidateBeginMigrationChangeResultRepositoryCheckWaitTransport(value *Begin
 				actual, _ := value.Reason.AsEarlierCheck()
 				if actual != nil {
 					if err2 := ValidateBeginMigrationChangeResultEarlierRepositoryCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "unsaved_check":
+				actual, _ := value.Reason.AsUnsavedCheck()
+				if actual != nil {
+					if err2 := ValidateBeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -6896,6 +7219,61 @@ func ValidateBeginMigrationChangeResultRevisedBriefWordingTransport(value *Begin
 	return err
 }
 
+// BeginMigrationChangeResultRunningRepositoryCheckTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRunningRepositoryCheckTransport struct {
+	// Operation ID of the running check this observation describes.
+	OpID *string `json:"op_id"`
+	// What the check reported last, that Highbay cannot observe it, or that
+	// Highbay is still saving its result. Only a check reporting preparing or
+	// testing can be stopped.
+	Progress *BeginMigrationChangeResultRepositoryCheckProgressTransport `json:"progress"`
+}
+
+// ValidateBeginMigrationChangeResultRunningRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRunningRepositoryCheckTransport(value *BeginMigrationChangeResultRunningRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
+	if value.Progress != nil {
+
+		if err2 := value.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Progress.Kind()) {
+			case "preparing":
+				actual, _ := value.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := ValidateBeginMigrationChangeResultRepositoryCheckPreparationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "testing":
+				actual, _ := value.Progress.AsTesting()
+				if actual != nil {
+					if err2 := ValidateBeginMigrationChangeResultGoTestPackagesTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "unsaved":
+				actual, _ := value.Progress.AsUnsaved()
+				if actual != nil {
+					if err2 := ValidateBeginMigrationChangeResultUnsavedRepositoryCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
 // BeginMigrationChangeResultServiceFilesWithoutOwnerTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultServiceFilesWithoutOwnerTransport struct {
 	// Number of Go files that no service owns.
@@ -7137,12 +7515,99 @@ func ValidateBeginMigrationChangeResultUnconfirmedCheckTransport(value *BeginMig
 	return err
 }
 
+// BeginMigrationChangeResultUnobservedRepositoryCheckTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultUnobservedRepositoryCheckTransport struct {
+}
+
+// ValidateBeginMigrationChangeResultUnobservedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultUnobservedRepositoryCheckTransport(value *BeginMigrationChangeResultUnobservedRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport struct {
+	// Which check's result is unsaved: dependencies selects Go modules, and
+	// baseline runs the module's tests.
+	Check *string `json:"check"`
+	// Exact commit read by the earlier check.
+	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit"`
+	// Go module read by the earlier check.
+	ModulePath *string `json:"module_path"`
+	// Why the latest save failed.
+	Reason *BeginMigrationChangeResultRepositoryCheckSaveFailureTransport `json:"reason"`
+}
+
+// ValidateBeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport(value *BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Check != nil {
+		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Reason != nil {
+		if !(string(*value.Reason) == "no_space" || string(*value.Reason) == "storage") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", string(*value.Reason), []any{"no_space", "storage"}))
+		}
+	}
+	return err
+}
+
+// BeginMigrationChangeResultUnsavedRepositoryCheckTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultUnsavedRepositoryCheckTransport struct {
+	// Why the latest save failed.
+	Reason *BeginMigrationChangeResultRepositoryCheckSaveFailureTransport `json:"reason"`
+}
+
+// ValidateBeginMigrationChangeResultUnsavedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultUnsavedRepositoryCheckTransport(value *BeginMigrationChangeResultUnsavedRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Reason != nil {
+		if !(string(*value.Reason) == "no_space" || string(*value.Reason) == "storage") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", string(*value.Reason), []any{"no_space", "storage"}))
+		}
+	}
+	return err
+}
+
 // BeginMigrationChangeResultWorkspaceAdoptionTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultWorkspaceAdoptionTransport struct {
 	// Facts about the currently bound workspace.
 	Repository *BeginMigrationChangeResultRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BeginMigrationChangeResultBaselineCheckTransport `json:"baseline,omitempty"`
+	// What Highbay observes of the running baseline or design dependency check,
+	// named by its operation ID. Present when that check is shown as running,
+	// including while an earlier helper still holds it or while Highbay retries
+	// saving its result, and when the owner stopped it while Highbay retries
+	// saving its result.
+	RunningCheck *BeginMigrationChangeResultRunningRepositoryCheckTransport `json:"running_check,omitempty"`
 	// Earlier failed baseline on the same commit when the owner starts a fresh
 	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *BeginMigrationChangeResultBaselineCheckTransport `json:"previous_baseline,omitempty"`
@@ -7188,6 +7653,11 @@ func ValidateBeginMigrationChangeResultWorkspaceAdoptionTransport(value *BeginMi
 	}
 	if value.Baseline != nil {
 		if err2 := ValidateBeginMigrationChangeResultBaselineCheckTransport(value.Baseline); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RunningCheck != nil {
+		if err2 := ValidateBeginMigrationChangeResultRunningRepositoryCheckTransport(value.RunningCheck); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -13923,13 +14393,15 @@ type GetBriefResultBaselineCheckTransport struct {
 	// Import path of the selected Go module at that commit.
 	ModulePath *string `json:"module_path"`
 	// Progress or outcome of the selected module's check. Only a running check can
-	// be stopped, with stop_repository_check. stopping: the owner stopped it and
-	// Highbay is ending its commands. cleanup_pending: the check's commands ended
-	// with verdict, but Highbay has not yet confirmed that the check's temporary
-	// files were removed, so the verdict is not used; retry_check_cleanup confirms
-	// the removal and makes verdict the state. cleanup_unverified: Highbay can no
-	// longer confirm the removal, so the verdict is never used and only a fresh
-	// check (rerun_baseline_check) replaces it.
+	// be stopped, with stop_repository_check, and not one the workspace's
+	// running_check marks unobserved or unsaved. stopping: the owner stopped it
+	// and Highbay is ending its commands. cleanup_pending: the check's commands
+	// ended with verdict, but Highbay has not yet confirmed that the check's
+	// temporary files were removed, so the verdict is not used;
+	// retry_check_cleanup confirms the removal and makes verdict the state.
+	// cleanup_unverified: Highbay can no longer confirm the removal, so the
+	// verdict is never used and only a fresh check (rerun_baseline_check) replaces
+	// it.
 	State *string `json:"state"`
 	// The outcome a cleanup_pending or cleanup_unverified check reached. Present
 	// exactly in those two states.
@@ -14548,11 +15020,13 @@ type GetBriefResultDependencyCheckTransport struct {
 	OpID *string `json:"op_id"`
 	// Exact commit whose dependencies Go selects.
 	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
-	// Running means Go is selecting dependencies and the owner can stop the check.
-	// Stopping means Highbay is ending the commands after the owner's stop. A
-	// stopped check restarts only with retry_repository_check. Failed means the
-	// check could not advance design. Passed means the next check is starting with
-	// the selected dependencies.
+	// Running means the check has no saved result yet: Go is selecting
+	// dependencies and the owner can stop the check, unless the workspace's
+	// running_check marks it unobserved or unsaved. Stopping means Highbay is
+	// ending the commands after the owner's stop. A stopped check restarts only
+	// with retry_repository_check. Failed means the check could not advance
+	// design. Passed means the next check is starting with the selected
+	// dependencies.
 	State *string `json:"state"`
 	// Why the check could not advance design, any dependency evidence it
 	// collected, and what the owner can do before retrying. Present exactly when
@@ -14678,6 +15152,39 @@ func ValidateGetBriefResultExistingServiceTransport(value *GetBriefResultExistin
 		}
 		if utf8.RuneCountInString(*value.PackageDir) > 4096 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *value.PackageDir, utf8.RuneCountInString(*value.PackageDir), 4096, false))
+		}
+	}
+	return err
+}
+
+// GetBriefResultGoTestPackagesTransport stores JSON fields until they have been validated.
+type GetBriefResultGoTestPackagesTransport struct {
+	// Packages go test reported as passed, failed or skipped, including packages
+	// without tests.
+	Finished *int `json:"finished"`
+	// Finished packages whose tests or build failed.
+	Failed *int `json:"failed"`
+}
+
+// ValidateGetBriefResultGoTestPackagesTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultGoTestPackagesTransport(value *GetBriefResultGoTestPackagesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Finished == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("finished", "body"))
+	}
+	if value.Failed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed", "body"))
+	}
+	if value.Finished != nil {
+		if *value.Finished < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.finished", *value.Finished, 0, true))
+		}
+	}
+	if value.Failed != nil {
+		if *value.Failed < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.failed", *value.Failed, 0, true))
 		}
 	}
 	return err
@@ -14871,6 +15378,50 @@ func ValidateGetBriefResultRemovedBriefOutcomeTransport(value *GetBriefResultRem
 	return err
 }
 
+// GetBriefResultRepositoryCheckPreparationTransport stores JSON fields until they have been validated.
+type GetBriefResultRepositoryCheckPreparationTransport struct {
+	// The preparation the check reported last.
+	Step *GetBriefResultRepositoryCheckStepTransport `json:"step"`
+}
+
+// ValidateGetBriefResultRepositoryCheckPreparationTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRepositoryCheckPreparationTransport(value *GetBriefResultRepositoryCheckPreparationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
+	}
+	if value.Step != nil {
+		if !(string(*value.Step) == "source" || string(*value.Step) == "modules" || string(*value.Step) == "dependency_source" || string(*value.Step) == "dependencies" || string(*value.Step) == "repair_design") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
+		}
+	}
+	return err
+}
+
+// GetBriefResultRepositoryCheckSaveFailureTransport stores JSON fields until they have been validated.
+type GetBriefResultRepositoryCheckSaveFailureTransport string
+
+// ValidateGetBriefResultRepositoryCheckSaveFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRepositoryCheckSaveFailureTransport(value GetBriefResultRepositoryCheckSaveFailureTransport) (err error) {
+	if !(string(value) == "no_space" || string(value) == "storage") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"no_space", "storage"}))
+	}
+	return err
+}
+
+// GetBriefResultRepositoryCheckStepTransport stores JSON fields until they have been validated.
+type GetBriefResultRepositoryCheckStepTransport string
+
+// ValidateGetBriefResultRepositoryCheckStepTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRepositoryCheckStepTransport(value GetBriefResultRepositoryCheckStepTransport) (err error) {
+	if !(string(value) == "source" || string(value) == "modules" || string(value) == "dependency_source" || string(value) == "dependencies" || string(value) == "repair_design") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
+	}
+	return err
+}
+
 // GetBriefResultRepositoryCheckWaitTransport stores JSON fields until they have been validated.
 type GetBriefResultRepositoryCheckWaitTransport struct {
 	// What Highbay must settle before the current checkout can start another check
@@ -14911,6 +15462,13 @@ func ValidateGetBriefResultRepositoryCheckWaitTransport(value *GetBriefResultRep
 				actual, _ := value.Reason.AsEarlierCheck()
 				if actual != nil {
 					if err2 := ValidateGetBriefResultEarlierRepositoryCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "unsaved_check":
+				actual, _ := value.Reason.AsUnsavedCheck()
+				if actual != nil {
+					if err2 := ValidateGetBriefResultUnsavedEarlierRepositoryCheckTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -15402,6 +15960,61 @@ func ValidateGetBriefResultRevisedBriefWordingTransport(value *GetBriefResultRev
 	return err
 }
 
+// GetBriefResultRunningRepositoryCheckTransport stores JSON fields until they have been validated.
+type GetBriefResultRunningRepositoryCheckTransport struct {
+	// Operation ID of the running check this observation describes.
+	OpID *string `json:"op_id"`
+	// What the check reported last, that Highbay cannot observe it, or that
+	// Highbay is still saving its result. Only a check reporting preparing or
+	// testing can be stopped.
+	Progress *GetBriefResultRepositoryCheckProgressTransport `json:"progress"`
+}
+
+// ValidateGetBriefResultRunningRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRunningRepositoryCheckTransport(value *GetBriefResultRunningRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
+	if value.Progress != nil {
+
+		if err2 := value.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Progress.Kind()) {
+			case "preparing":
+				actual, _ := value.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := ValidateGetBriefResultRepositoryCheckPreparationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "testing":
+				actual, _ := value.Progress.AsTesting()
+				if actual != nil {
+					if err2 := ValidateGetBriefResultGoTestPackagesTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "unsaved":
+				actual, _ := value.Progress.AsUnsaved()
+				if actual != nil {
+					if err2 := ValidateGetBriefResultUnsavedRepositoryCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
 // GetBriefResultServiceFilesWithoutOwnerTransport stores JSON fields until they have been validated.
 type GetBriefResultServiceFilesWithoutOwnerTransport struct {
 	// Number of Go files that no service owns.
@@ -15687,12 +16300,99 @@ func ValidateGetBriefResultUnconfirmedCheckTransport(value *GetBriefResultUnconf
 	return err
 }
 
+// GetBriefResultUnobservedRepositoryCheckTransport stores JSON fields until they have been validated.
+type GetBriefResultUnobservedRepositoryCheckTransport struct {
+}
+
+// ValidateGetBriefResultUnobservedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultUnobservedRepositoryCheckTransport(value *GetBriefResultUnobservedRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetBriefResultUnsavedEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
+type GetBriefResultUnsavedEarlierRepositoryCheckTransport struct {
+	// Which check's result is unsaved: dependencies selects Go modules, and
+	// baseline runs the module's tests.
+	Check *string `json:"check"`
+	// Exact commit read by the earlier check.
+	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
+	// Go module read by the earlier check.
+	ModulePath *string `json:"module_path"`
+	// Why the latest save failed.
+	Reason *GetBriefResultRepositoryCheckSaveFailureTransport `json:"reason"`
+}
+
+// ValidateGetBriefResultUnsavedEarlierRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultUnsavedEarlierRepositoryCheckTransport(value *GetBriefResultUnsavedEarlierRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Check != nil {
+		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Reason != nil {
+		if !(string(*value.Reason) == "no_space" || string(*value.Reason) == "storage") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", string(*value.Reason), []any{"no_space", "storage"}))
+		}
+	}
+	return err
+}
+
+// GetBriefResultUnsavedRepositoryCheckTransport stores JSON fields until they have been validated.
+type GetBriefResultUnsavedRepositoryCheckTransport struct {
+	// Why the latest save failed.
+	Reason *GetBriefResultRepositoryCheckSaveFailureTransport `json:"reason"`
+}
+
+// ValidateGetBriefResultUnsavedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultUnsavedRepositoryCheckTransport(value *GetBriefResultUnsavedRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Reason != nil {
+		if !(string(*value.Reason) == "no_space" || string(*value.Reason) == "storage") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", string(*value.Reason), []any{"no_space", "storage"}))
+		}
+	}
+	return err
+}
+
 // GetBriefResultWorkspaceAdoptionTransport stores JSON fields until they have been validated.
 type GetBriefResultWorkspaceAdoptionTransport struct {
 	// Facts about the currently bound workspace.
 	Repository *GetBriefResultRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *GetBriefResultBaselineCheckTransport `json:"baseline,omitempty"`
+	// What Highbay observes of the running baseline or design dependency check,
+	// named by its operation ID. Present when that check is shown as running,
+	// including while an earlier helper still holds it or while Highbay retries
+	// saving its result, and when the owner stopped it while Highbay retries
+	// saving its result.
+	RunningCheck *GetBriefResultRunningRepositoryCheckTransport `json:"running_check,omitempty"`
 	// Earlier failed baseline on the same commit when the owner starts a fresh
 	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *GetBriefResultBaselineCheckTransport `json:"previous_baseline,omitempty"`
@@ -15738,6 +16438,11 @@ func ValidateGetBriefResultWorkspaceAdoptionTransport(value *GetBriefResultWorks
 	}
 	if value.Baseline != nil {
 		if err2 := ValidateGetBriefResultBaselineCheckTransport(value.Baseline); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RunningCheck != nil {
+		if err2 := ValidateGetBriefResultRunningRepositoryCheckTransport(value.RunningCheck); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -24509,13 +25214,15 @@ type GetTestRepairAssignmentResultBaselineCheckTransport struct {
 	// Import path of the selected Go module at that commit.
 	ModulePath *string `json:"module_path"`
 	// Progress or outcome of the selected module's check. Only a running check can
-	// be stopped, with stop_repository_check. stopping: the owner stopped it and
-	// Highbay is ending its commands. cleanup_pending: the check's commands ended
-	// with verdict, but Highbay has not yet confirmed that the check's temporary
-	// files were removed, so the verdict is not used; retry_check_cleanup confirms
-	// the removal and makes verdict the state. cleanup_unverified: Highbay can no
-	// longer confirm the removal, so the verdict is never used and only a fresh
-	// check (rerun_baseline_check) replaces it.
+	// be stopped, with stop_repository_check, and not one the workspace's
+	// running_check marks unobserved or unsaved. stopping: the owner stopped it
+	// and Highbay is ending its commands. cleanup_pending: the check's commands
+	// ended with verdict, but Highbay has not yet confirmed that the check's
+	// temporary files were removed, so the verdict is not used;
+	// retry_check_cleanup confirms the removal and makes verdict the state.
+	// cleanup_unverified: Highbay can no longer confirm the removal, so the
+	// verdict is never used and only a fresh check (rerun_baseline_check) replaces
+	// it.
 	State *string `json:"state"`
 	// The outcome a cleanup_pending or cleanup_unverified check reached. Present
 	// exactly in those two states.
@@ -47356,10 +48063,165 @@ func (u BeginChangeResultBriefNextActionTransport) MarshalJSON() ([]byte, error)
 	}{Type: string(u.kind), Value: value})
 }
 
+// BeginChangeResultRepositoryCheckProgressTransport stores exactly one selected Goa OneOf branch.
+type BeginChangeResultRepositoryCheckProgressTransport struct {
+	kind       BeginChangeResultRepositoryCheckProgressTransportKind
+	Preparing  *BeginChangeResultRepositoryCheckPreparationTransport
+	Testing    *BeginChangeResultGoTestPackagesTransport
+	Unobserved *BeginChangeResultUnobservedRepositoryCheckTransport
+	Unsaved    *BeginChangeResultUnsavedRepositoryCheckTransport
+}
+
+// BeginChangeResultRepositoryCheckProgressTransportKind identifies the selected branch of BeginChangeResultRepositoryCheckProgressTransport.
+type BeginChangeResultRepositoryCheckProgressTransportKind string
+
+const (
+	BeginChangeResultRepositoryCheckProgressTransportKindPreparing  BeginChangeResultRepositoryCheckProgressTransportKind = "preparing"
+	BeginChangeResultRepositoryCheckProgressTransportKindTesting    BeginChangeResultRepositoryCheckProgressTransportKind = "testing"
+	BeginChangeResultRepositoryCheckProgressTransportKindUnobserved BeginChangeResultRepositoryCheckProgressTransportKind = "unobserved"
+	BeginChangeResultRepositoryCheckProgressTransportKindUnsaved    BeginChangeResultRepositoryCheckProgressTransportKind = "unsaved"
+)
+
+// Kind returns the selected branch.
+func (u BeginChangeResultRepositoryCheckProgressTransport) Kind() BeginChangeResultRepositoryCheckProgressTransportKind {
+	return u.kind
+}
+
+// NewBeginChangeResultRepositoryCheckProgressTransportPreparing creates BeginChangeResultRepositoryCheckProgressTransport with its preparing branch selected.
+func NewBeginChangeResultRepositoryCheckProgressTransportPreparing(value *BeginChangeResultRepositoryCheckPreparationTransport) BeginChangeResultRepositoryCheckProgressTransport {
+	return BeginChangeResultRepositoryCheckProgressTransport{kind: BeginChangeResultRepositoryCheckProgressTransportKindPreparing, Preparing: value}
+}
+
+// AsPreparing returns the preparing branch when it is selected.
+func (u BeginChangeResultRepositoryCheckProgressTransport) AsPreparing() (_ *BeginChangeResultRepositoryCheckPreparationTransport, ok bool) {
+	if u.kind != BeginChangeResultRepositoryCheckProgressTransportKindPreparing {
+		return
+	}
+	return u.Preparing, true
+}
+
+// SetPreparing selects the preparing branch.
+func (u *BeginChangeResultRepositoryCheckProgressTransport) SetPreparing(value *BeginChangeResultRepositoryCheckPreparationTransport) {
+	u.kind = BeginChangeResultRepositoryCheckProgressTransportKindPreparing
+	u.Preparing = value
+}
+
+// NewBeginChangeResultRepositoryCheckProgressTransportTesting creates BeginChangeResultRepositoryCheckProgressTransport with its testing branch selected.
+func NewBeginChangeResultRepositoryCheckProgressTransportTesting(value *BeginChangeResultGoTestPackagesTransport) BeginChangeResultRepositoryCheckProgressTransport {
+	return BeginChangeResultRepositoryCheckProgressTransport{kind: BeginChangeResultRepositoryCheckProgressTransportKindTesting, Testing: value}
+}
+
+// AsTesting returns the testing branch when it is selected.
+func (u BeginChangeResultRepositoryCheckProgressTransport) AsTesting() (_ *BeginChangeResultGoTestPackagesTransport, ok bool) {
+	if u.kind != BeginChangeResultRepositoryCheckProgressTransportKindTesting {
+		return
+	}
+	return u.Testing, true
+}
+
+// SetTesting selects the testing branch.
+func (u *BeginChangeResultRepositoryCheckProgressTransport) SetTesting(value *BeginChangeResultGoTestPackagesTransport) {
+	u.kind = BeginChangeResultRepositoryCheckProgressTransportKindTesting
+	u.Testing = value
+}
+
+// NewBeginChangeResultRepositoryCheckProgressTransportUnobserved creates BeginChangeResultRepositoryCheckProgressTransport with its unobserved branch selected.
+func NewBeginChangeResultRepositoryCheckProgressTransportUnobserved(value *BeginChangeResultUnobservedRepositoryCheckTransport) BeginChangeResultRepositoryCheckProgressTransport {
+	return BeginChangeResultRepositoryCheckProgressTransport{kind: BeginChangeResultRepositoryCheckProgressTransportKindUnobserved, Unobserved: value}
+}
+
+// AsUnobserved returns the unobserved branch when it is selected.
+func (u BeginChangeResultRepositoryCheckProgressTransport) AsUnobserved() (_ *BeginChangeResultUnobservedRepositoryCheckTransport, ok bool) {
+	if u.kind != BeginChangeResultRepositoryCheckProgressTransportKindUnobserved {
+		return
+	}
+	return u.Unobserved, true
+}
+
+// SetUnobserved selects the unobserved branch.
+func (u *BeginChangeResultRepositoryCheckProgressTransport) SetUnobserved(value *BeginChangeResultUnobservedRepositoryCheckTransport) {
+	u.kind = BeginChangeResultRepositoryCheckProgressTransportKindUnobserved
+	u.Unobserved = value
+}
+
+// NewBeginChangeResultRepositoryCheckProgressTransportUnsaved creates BeginChangeResultRepositoryCheckProgressTransport with its unsaved branch selected.
+func NewBeginChangeResultRepositoryCheckProgressTransportUnsaved(value *BeginChangeResultUnsavedRepositoryCheckTransport) BeginChangeResultRepositoryCheckProgressTransport {
+	return BeginChangeResultRepositoryCheckProgressTransport{kind: BeginChangeResultRepositoryCheckProgressTransportKindUnsaved, Unsaved: value}
+}
+
+// AsUnsaved returns the unsaved branch when it is selected.
+func (u BeginChangeResultRepositoryCheckProgressTransport) AsUnsaved() (_ *BeginChangeResultUnsavedRepositoryCheckTransport, ok bool) {
+	if u.kind != BeginChangeResultRepositoryCheckProgressTransportKindUnsaved {
+		return
+	}
+	return u.Unsaved, true
+}
+
+// SetUnsaved selects the unsaved branch.
+func (u *BeginChangeResultRepositoryCheckProgressTransport) SetUnsaved(value *BeginChangeResultUnsavedRepositoryCheckTransport) {
+	u.kind = BeginChangeResultRepositoryCheckProgressTransportKindUnsaved
+	u.Unsaved = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u BeginChangeResultRepositoryCheckProgressTransport) Validate() error {
+	switch u.kind {
+	case BeginChangeResultRepositoryCheckProgressTransportKindPreparing:
+		if u.Preparing == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultRepositoryCheckProgressTransport")
+		}
+		return nil
+	case BeginChangeResultRepositoryCheckProgressTransportKindTesting:
+		if u.Testing == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultRepositoryCheckProgressTransport")
+		}
+		return nil
+	case BeginChangeResultRepositoryCheckProgressTransportKindUnobserved:
+		if u.Unobserved == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultRepositoryCheckProgressTransport")
+		}
+		return nil
+	case BeginChangeResultRepositoryCheckProgressTransportKindUnsaved:
+		if u.Unsaved == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultRepositoryCheckProgressTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "BeginChangeResultRepositoryCheckProgressTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginChangeResultRepositoryCheckProgressTransportKindPreparing), string(BeginChangeResultRepositoryCheckProgressTransportKindTesting), string(BeginChangeResultRepositoryCheckProgressTransportKindUnobserved), string(BeginChangeResultRepositoryCheckProgressTransportKindUnsaved)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u BeginChangeResultRepositoryCheckProgressTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case BeginChangeResultRepositoryCheckProgressTransportKindPreparing:
+		value = u.Preparing
+	case BeginChangeResultRepositoryCheckProgressTransportKindTesting:
+		value = u.Testing
+	case BeginChangeResultRepositoryCheckProgressTransportKindUnobserved:
+		value = u.Unobserved
+	case BeginChangeResultRepositoryCheckProgressTransportKindUnsaved:
+		value = u.Unsaved
+	default:
+		return nil, fmt.Errorf("unexpected BeginChangeResultRepositoryCheckProgressTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // BeginChangeResultRepositoryCheckWaitReasonTransport stores exactly one selected Goa OneOf branch.
 type BeginChangeResultRepositoryCheckWaitReasonTransport struct {
 	kind              BeginChangeResultRepositoryCheckWaitReasonTransportKind
 	EarlierCheck      *BeginChangeResultEarlierRepositoryCheckTransport
+	UnsavedCheck      *BeginChangeResultUnsavedEarlierRepositoryCheckTransport
 	ReadingSavedCheck *BeginChangeResultReadingSavedRepositoryCheckTransport
 }
 
@@ -47368,6 +48230,7 @@ type BeginChangeResultRepositoryCheckWaitReasonTransportKind string
 
 const (
 	BeginChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck      BeginChangeResultRepositoryCheckWaitReasonTransportKind = "earlier_check"
+	BeginChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck      BeginChangeResultRepositoryCheckWaitReasonTransportKind = "unsaved_check"
 	BeginChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck BeginChangeResultRepositoryCheckWaitReasonTransportKind = "reading_saved_check"
 )
 
@@ -47393,6 +48256,25 @@ func (u BeginChangeResultRepositoryCheckWaitReasonTransport) AsEarlierCheck() (_
 func (u *BeginChangeResultRepositoryCheckWaitReasonTransport) SetEarlierCheck(value *BeginChangeResultEarlierRepositoryCheckTransport) {
 	u.kind = BeginChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck
 	u.EarlierCheck = value
+}
+
+// NewBeginChangeResultRepositoryCheckWaitReasonTransportUnsavedCheck creates BeginChangeResultRepositoryCheckWaitReasonTransport with its unsaved_check branch selected.
+func NewBeginChangeResultRepositoryCheckWaitReasonTransportUnsavedCheck(value *BeginChangeResultUnsavedEarlierRepositoryCheckTransport) BeginChangeResultRepositoryCheckWaitReasonTransport {
+	return BeginChangeResultRepositoryCheckWaitReasonTransport{kind: BeginChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck, UnsavedCheck: value}
+}
+
+// AsUnsavedCheck returns the unsaved_check branch when it is selected.
+func (u BeginChangeResultRepositoryCheckWaitReasonTransport) AsUnsavedCheck() (_ *BeginChangeResultUnsavedEarlierRepositoryCheckTransport, ok bool) {
+	if u.kind != BeginChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck {
+		return
+	}
+	return u.UnsavedCheck, true
+}
+
+// SetUnsavedCheck selects the unsaved_check branch.
+func (u *BeginChangeResultRepositoryCheckWaitReasonTransport) SetUnsavedCheck(value *BeginChangeResultUnsavedEarlierRepositoryCheckTransport) {
+	u.kind = BeginChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck
+	u.UnsavedCheck = value
 }
 
 // NewBeginChangeResultRepositoryCheckWaitReasonTransportReadingSavedCheck creates BeginChangeResultRepositoryCheckWaitReasonTransport with its reading_saved_check branch selected.
@@ -47422,6 +48304,11 @@ func (u BeginChangeResultRepositoryCheckWaitReasonTransport) Validate() error {
 			return goa.MissingFieldError("value", "BeginChangeResultRepositoryCheckWaitReasonTransport")
 		}
 		return nil
+	case BeginChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck:
+		if u.UnsavedCheck == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultRepositoryCheckWaitReasonTransport")
+		}
+		return nil
 	case BeginChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck:
 		if u.ReadingSavedCheck == nil {
 			return goa.MissingFieldError("value", "BeginChangeResultRepositoryCheckWaitReasonTransport")
@@ -47430,7 +48317,7 @@ func (u BeginChangeResultRepositoryCheckWaitReasonTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "BeginChangeResultRepositoryCheckWaitReasonTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck), string(BeginChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck), string(BeginChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck), string(BeginChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck)})
 	}
 }
 
@@ -47443,6 +48330,8 @@ func (u BeginChangeResultRepositoryCheckWaitReasonTransport) MarshalJSON() ([]by
 	switch u.kind {
 	case BeginChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck:
 		value = u.EarlierCheck
+	case BeginChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck:
+		value = u.UnsavedCheck
 	case BeginChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck:
 		value = u.ReadingSavedCheck
 	default:
@@ -48308,10 +49197,165 @@ func (u BeginMigrationChangeResultBriefNextActionTransport) MarshalJSON() ([]byt
 	}{Type: string(u.kind), Value: value})
 }
 
+// BeginMigrationChangeResultRepositoryCheckProgressTransport stores exactly one selected Goa OneOf branch.
+type BeginMigrationChangeResultRepositoryCheckProgressTransport struct {
+	kind       BeginMigrationChangeResultRepositoryCheckProgressTransportKind
+	Preparing  *BeginMigrationChangeResultRepositoryCheckPreparationTransport
+	Testing    *BeginMigrationChangeResultGoTestPackagesTransport
+	Unobserved *BeginMigrationChangeResultUnobservedRepositoryCheckTransport
+	Unsaved    *BeginMigrationChangeResultUnsavedRepositoryCheckTransport
+}
+
+// BeginMigrationChangeResultRepositoryCheckProgressTransportKind identifies the selected branch of BeginMigrationChangeResultRepositoryCheckProgressTransport.
+type BeginMigrationChangeResultRepositoryCheckProgressTransportKind string
+
+const (
+	BeginMigrationChangeResultRepositoryCheckProgressTransportKindPreparing  BeginMigrationChangeResultRepositoryCheckProgressTransportKind = "preparing"
+	BeginMigrationChangeResultRepositoryCheckProgressTransportKindTesting    BeginMigrationChangeResultRepositoryCheckProgressTransportKind = "testing"
+	BeginMigrationChangeResultRepositoryCheckProgressTransportKindUnobserved BeginMigrationChangeResultRepositoryCheckProgressTransportKind = "unobserved"
+	BeginMigrationChangeResultRepositoryCheckProgressTransportKindUnsaved    BeginMigrationChangeResultRepositoryCheckProgressTransportKind = "unsaved"
+)
+
+// Kind returns the selected branch.
+func (u BeginMigrationChangeResultRepositoryCheckProgressTransport) Kind() BeginMigrationChangeResultRepositoryCheckProgressTransportKind {
+	return u.kind
+}
+
+// NewBeginMigrationChangeResultRepositoryCheckProgressTransportPreparing creates BeginMigrationChangeResultRepositoryCheckProgressTransport with its preparing branch selected.
+func NewBeginMigrationChangeResultRepositoryCheckProgressTransportPreparing(value *BeginMigrationChangeResultRepositoryCheckPreparationTransport) BeginMigrationChangeResultRepositoryCheckProgressTransport {
+	return BeginMigrationChangeResultRepositoryCheckProgressTransport{kind: BeginMigrationChangeResultRepositoryCheckProgressTransportKindPreparing, Preparing: value}
+}
+
+// AsPreparing returns the preparing branch when it is selected.
+func (u BeginMigrationChangeResultRepositoryCheckProgressTransport) AsPreparing() (_ *BeginMigrationChangeResultRepositoryCheckPreparationTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultRepositoryCheckProgressTransportKindPreparing {
+		return
+	}
+	return u.Preparing, true
+}
+
+// SetPreparing selects the preparing branch.
+func (u *BeginMigrationChangeResultRepositoryCheckProgressTransport) SetPreparing(value *BeginMigrationChangeResultRepositoryCheckPreparationTransport) {
+	u.kind = BeginMigrationChangeResultRepositoryCheckProgressTransportKindPreparing
+	u.Preparing = value
+}
+
+// NewBeginMigrationChangeResultRepositoryCheckProgressTransportTesting creates BeginMigrationChangeResultRepositoryCheckProgressTransport with its testing branch selected.
+func NewBeginMigrationChangeResultRepositoryCheckProgressTransportTesting(value *BeginMigrationChangeResultGoTestPackagesTransport) BeginMigrationChangeResultRepositoryCheckProgressTransport {
+	return BeginMigrationChangeResultRepositoryCheckProgressTransport{kind: BeginMigrationChangeResultRepositoryCheckProgressTransportKindTesting, Testing: value}
+}
+
+// AsTesting returns the testing branch when it is selected.
+func (u BeginMigrationChangeResultRepositoryCheckProgressTransport) AsTesting() (_ *BeginMigrationChangeResultGoTestPackagesTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultRepositoryCheckProgressTransportKindTesting {
+		return
+	}
+	return u.Testing, true
+}
+
+// SetTesting selects the testing branch.
+func (u *BeginMigrationChangeResultRepositoryCheckProgressTransport) SetTesting(value *BeginMigrationChangeResultGoTestPackagesTransport) {
+	u.kind = BeginMigrationChangeResultRepositoryCheckProgressTransportKindTesting
+	u.Testing = value
+}
+
+// NewBeginMigrationChangeResultRepositoryCheckProgressTransportUnobserved creates BeginMigrationChangeResultRepositoryCheckProgressTransport with its unobserved branch selected.
+func NewBeginMigrationChangeResultRepositoryCheckProgressTransportUnobserved(value *BeginMigrationChangeResultUnobservedRepositoryCheckTransport) BeginMigrationChangeResultRepositoryCheckProgressTransport {
+	return BeginMigrationChangeResultRepositoryCheckProgressTransport{kind: BeginMigrationChangeResultRepositoryCheckProgressTransportKindUnobserved, Unobserved: value}
+}
+
+// AsUnobserved returns the unobserved branch when it is selected.
+func (u BeginMigrationChangeResultRepositoryCheckProgressTransport) AsUnobserved() (_ *BeginMigrationChangeResultUnobservedRepositoryCheckTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultRepositoryCheckProgressTransportKindUnobserved {
+		return
+	}
+	return u.Unobserved, true
+}
+
+// SetUnobserved selects the unobserved branch.
+func (u *BeginMigrationChangeResultRepositoryCheckProgressTransport) SetUnobserved(value *BeginMigrationChangeResultUnobservedRepositoryCheckTransport) {
+	u.kind = BeginMigrationChangeResultRepositoryCheckProgressTransportKindUnobserved
+	u.Unobserved = value
+}
+
+// NewBeginMigrationChangeResultRepositoryCheckProgressTransportUnsaved creates BeginMigrationChangeResultRepositoryCheckProgressTransport with its unsaved branch selected.
+func NewBeginMigrationChangeResultRepositoryCheckProgressTransportUnsaved(value *BeginMigrationChangeResultUnsavedRepositoryCheckTransport) BeginMigrationChangeResultRepositoryCheckProgressTransport {
+	return BeginMigrationChangeResultRepositoryCheckProgressTransport{kind: BeginMigrationChangeResultRepositoryCheckProgressTransportKindUnsaved, Unsaved: value}
+}
+
+// AsUnsaved returns the unsaved branch when it is selected.
+func (u BeginMigrationChangeResultRepositoryCheckProgressTransport) AsUnsaved() (_ *BeginMigrationChangeResultUnsavedRepositoryCheckTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultRepositoryCheckProgressTransportKindUnsaved {
+		return
+	}
+	return u.Unsaved, true
+}
+
+// SetUnsaved selects the unsaved branch.
+func (u *BeginMigrationChangeResultRepositoryCheckProgressTransport) SetUnsaved(value *BeginMigrationChangeResultUnsavedRepositoryCheckTransport) {
+	u.kind = BeginMigrationChangeResultRepositoryCheckProgressTransportKindUnsaved
+	u.Unsaved = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u BeginMigrationChangeResultRepositoryCheckProgressTransport) Validate() error {
+	switch u.kind {
+	case BeginMigrationChangeResultRepositoryCheckProgressTransportKindPreparing:
+		if u.Preparing == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultRepositoryCheckProgressTransport")
+		}
+		return nil
+	case BeginMigrationChangeResultRepositoryCheckProgressTransportKindTesting:
+		if u.Testing == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultRepositoryCheckProgressTransport")
+		}
+		return nil
+	case BeginMigrationChangeResultRepositoryCheckProgressTransportKindUnobserved:
+		if u.Unobserved == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultRepositoryCheckProgressTransport")
+		}
+		return nil
+	case BeginMigrationChangeResultRepositoryCheckProgressTransportKindUnsaved:
+		if u.Unsaved == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultRepositoryCheckProgressTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "BeginMigrationChangeResultRepositoryCheckProgressTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginMigrationChangeResultRepositoryCheckProgressTransportKindPreparing), string(BeginMigrationChangeResultRepositoryCheckProgressTransportKindTesting), string(BeginMigrationChangeResultRepositoryCheckProgressTransportKindUnobserved), string(BeginMigrationChangeResultRepositoryCheckProgressTransportKindUnsaved)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u BeginMigrationChangeResultRepositoryCheckProgressTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case BeginMigrationChangeResultRepositoryCheckProgressTransportKindPreparing:
+		value = u.Preparing
+	case BeginMigrationChangeResultRepositoryCheckProgressTransportKindTesting:
+		value = u.Testing
+	case BeginMigrationChangeResultRepositoryCheckProgressTransportKindUnobserved:
+		value = u.Unobserved
+	case BeginMigrationChangeResultRepositoryCheckProgressTransportKindUnsaved:
+		value = u.Unsaved
+	default:
+		return nil, fmt.Errorf("unexpected BeginMigrationChangeResultRepositoryCheckProgressTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // BeginMigrationChangeResultRepositoryCheckWaitReasonTransport stores exactly one selected Goa OneOf branch.
 type BeginMigrationChangeResultRepositoryCheckWaitReasonTransport struct {
 	kind              BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKind
 	EarlierCheck      *BeginMigrationChangeResultEarlierRepositoryCheckTransport
+	UnsavedCheck      *BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport
 	ReadingSavedCheck *BeginMigrationChangeResultReadingSavedRepositoryCheckTransport
 }
 
@@ -48320,6 +49364,7 @@ type BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKind string
 
 const (
 	BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck      BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKind = "earlier_check"
+	BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck      BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKind = "unsaved_check"
 	BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKind = "reading_saved_check"
 )
 
@@ -48345,6 +49390,25 @@ func (u BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) AsEarlierC
 func (u *BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) SetEarlierCheck(value *BeginMigrationChangeResultEarlierRepositoryCheckTransport) {
 	u.kind = BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck
 	u.EarlierCheck = value
+}
+
+// NewBeginMigrationChangeResultRepositoryCheckWaitReasonTransportUnsavedCheck creates BeginMigrationChangeResultRepositoryCheckWaitReasonTransport with its unsaved_check branch selected.
+func NewBeginMigrationChangeResultRepositoryCheckWaitReasonTransportUnsavedCheck(value *BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport) BeginMigrationChangeResultRepositoryCheckWaitReasonTransport {
+	return BeginMigrationChangeResultRepositoryCheckWaitReasonTransport{kind: BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck, UnsavedCheck: value}
+}
+
+// AsUnsavedCheck returns the unsaved_check branch when it is selected.
+func (u BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) AsUnsavedCheck() (_ *BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck {
+		return
+	}
+	return u.UnsavedCheck, true
+}
+
+// SetUnsavedCheck selects the unsaved_check branch.
+func (u *BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) SetUnsavedCheck(value *BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport) {
+	u.kind = BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck
+	u.UnsavedCheck = value
 }
 
 // NewBeginMigrationChangeResultRepositoryCheckWaitReasonTransportReadingSavedCheck creates BeginMigrationChangeResultRepositoryCheckWaitReasonTransport with its reading_saved_check branch selected.
@@ -48374,6 +49438,11 @@ func (u BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) Validate()
 			return goa.MissingFieldError("value", "BeginMigrationChangeResultRepositoryCheckWaitReasonTransport")
 		}
 		return nil
+	case BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck:
+		if u.UnsavedCheck == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultRepositoryCheckWaitReasonTransport")
+		}
+		return nil
 	case BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck:
 		if u.ReadingSavedCheck == nil {
 			return goa.MissingFieldError("value", "BeginMigrationChangeResultRepositoryCheckWaitReasonTransport")
@@ -48382,7 +49451,7 @@ func (u BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) Validate()
 	case "":
 		return goa.MissingFieldError("type", "BeginMigrationChangeResultRepositoryCheckWaitReasonTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck), string(BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck), string(BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck), string(BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck)})
 	}
 }
 
@@ -48395,6 +49464,8 @@ func (u BeginMigrationChangeResultRepositoryCheckWaitReasonTransport) MarshalJSO
 	switch u.kind {
 	case BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindEarlierCheck:
 		value = u.EarlierCheck
+	case BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindUnsavedCheck:
+		value = u.UnsavedCheck
 	case BeginMigrationChangeResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck:
 		value = u.ReadingSavedCheck
 	default:
@@ -52364,10 +53435,165 @@ func (u GetBriefResultBriefNextActionTransport) MarshalJSON() ([]byte, error) {
 	}{Type: string(u.kind), Value: value})
 }
 
+// GetBriefResultRepositoryCheckProgressTransport stores exactly one selected Goa OneOf branch.
+type GetBriefResultRepositoryCheckProgressTransport struct {
+	kind       GetBriefResultRepositoryCheckProgressTransportKind
+	Preparing  *GetBriefResultRepositoryCheckPreparationTransport
+	Testing    *GetBriefResultGoTestPackagesTransport
+	Unobserved *GetBriefResultUnobservedRepositoryCheckTransport
+	Unsaved    *GetBriefResultUnsavedRepositoryCheckTransport
+}
+
+// GetBriefResultRepositoryCheckProgressTransportKind identifies the selected branch of GetBriefResultRepositoryCheckProgressTransport.
+type GetBriefResultRepositoryCheckProgressTransportKind string
+
+const (
+	GetBriefResultRepositoryCheckProgressTransportKindPreparing  GetBriefResultRepositoryCheckProgressTransportKind = "preparing"
+	GetBriefResultRepositoryCheckProgressTransportKindTesting    GetBriefResultRepositoryCheckProgressTransportKind = "testing"
+	GetBriefResultRepositoryCheckProgressTransportKindUnobserved GetBriefResultRepositoryCheckProgressTransportKind = "unobserved"
+	GetBriefResultRepositoryCheckProgressTransportKindUnsaved    GetBriefResultRepositoryCheckProgressTransportKind = "unsaved"
+)
+
+// Kind returns the selected branch.
+func (u GetBriefResultRepositoryCheckProgressTransport) Kind() GetBriefResultRepositoryCheckProgressTransportKind {
+	return u.kind
+}
+
+// NewGetBriefResultRepositoryCheckProgressTransportPreparing creates GetBriefResultRepositoryCheckProgressTransport with its preparing branch selected.
+func NewGetBriefResultRepositoryCheckProgressTransportPreparing(value *GetBriefResultRepositoryCheckPreparationTransport) GetBriefResultRepositoryCheckProgressTransport {
+	return GetBriefResultRepositoryCheckProgressTransport{kind: GetBriefResultRepositoryCheckProgressTransportKindPreparing, Preparing: value}
+}
+
+// AsPreparing returns the preparing branch when it is selected.
+func (u GetBriefResultRepositoryCheckProgressTransport) AsPreparing() (_ *GetBriefResultRepositoryCheckPreparationTransport, ok bool) {
+	if u.kind != GetBriefResultRepositoryCheckProgressTransportKindPreparing {
+		return
+	}
+	return u.Preparing, true
+}
+
+// SetPreparing selects the preparing branch.
+func (u *GetBriefResultRepositoryCheckProgressTransport) SetPreparing(value *GetBriefResultRepositoryCheckPreparationTransport) {
+	u.kind = GetBriefResultRepositoryCheckProgressTransportKindPreparing
+	u.Preparing = value
+}
+
+// NewGetBriefResultRepositoryCheckProgressTransportTesting creates GetBriefResultRepositoryCheckProgressTransport with its testing branch selected.
+func NewGetBriefResultRepositoryCheckProgressTransportTesting(value *GetBriefResultGoTestPackagesTransport) GetBriefResultRepositoryCheckProgressTransport {
+	return GetBriefResultRepositoryCheckProgressTransport{kind: GetBriefResultRepositoryCheckProgressTransportKindTesting, Testing: value}
+}
+
+// AsTesting returns the testing branch when it is selected.
+func (u GetBriefResultRepositoryCheckProgressTransport) AsTesting() (_ *GetBriefResultGoTestPackagesTransport, ok bool) {
+	if u.kind != GetBriefResultRepositoryCheckProgressTransportKindTesting {
+		return
+	}
+	return u.Testing, true
+}
+
+// SetTesting selects the testing branch.
+func (u *GetBriefResultRepositoryCheckProgressTransport) SetTesting(value *GetBriefResultGoTestPackagesTransport) {
+	u.kind = GetBriefResultRepositoryCheckProgressTransportKindTesting
+	u.Testing = value
+}
+
+// NewGetBriefResultRepositoryCheckProgressTransportUnobserved creates GetBriefResultRepositoryCheckProgressTransport with its unobserved branch selected.
+func NewGetBriefResultRepositoryCheckProgressTransportUnobserved(value *GetBriefResultUnobservedRepositoryCheckTransport) GetBriefResultRepositoryCheckProgressTransport {
+	return GetBriefResultRepositoryCheckProgressTransport{kind: GetBriefResultRepositoryCheckProgressTransportKindUnobserved, Unobserved: value}
+}
+
+// AsUnobserved returns the unobserved branch when it is selected.
+func (u GetBriefResultRepositoryCheckProgressTransport) AsUnobserved() (_ *GetBriefResultUnobservedRepositoryCheckTransport, ok bool) {
+	if u.kind != GetBriefResultRepositoryCheckProgressTransportKindUnobserved {
+		return
+	}
+	return u.Unobserved, true
+}
+
+// SetUnobserved selects the unobserved branch.
+func (u *GetBriefResultRepositoryCheckProgressTransport) SetUnobserved(value *GetBriefResultUnobservedRepositoryCheckTransport) {
+	u.kind = GetBriefResultRepositoryCheckProgressTransportKindUnobserved
+	u.Unobserved = value
+}
+
+// NewGetBriefResultRepositoryCheckProgressTransportUnsaved creates GetBriefResultRepositoryCheckProgressTransport with its unsaved branch selected.
+func NewGetBriefResultRepositoryCheckProgressTransportUnsaved(value *GetBriefResultUnsavedRepositoryCheckTransport) GetBriefResultRepositoryCheckProgressTransport {
+	return GetBriefResultRepositoryCheckProgressTransport{kind: GetBriefResultRepositoryCheckProgressTransportKindUnsaved, Unsaved: value}
+}
+
+// AsUnsaved returns the unsaved branch when it is selected.
+func (u GetBriefResultRepositoryCheckProgressTransport) AsUnsaved() (_ *GetBriefResultUnsavedRepositoryCheckTransport, ok bool) {
+	if u.kind != GetBriefResultRepositoryCheckProgressTransportKindUnsaved {
+		return
+	}
+	return u.Unsaved, true
+}
+
+// SetUnsaved selects the unsaved branch.
+func (u *GetBriefResultRepositoryCheckProgressTransport) SetUnsaved(value *GetBriefResultUnsavedRepositoryCheckTransport) {
+	u.kind = GetBriefResultRepositoryCheckProgressTransportKindUnsaved
+	u.Unsaved = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetBriefResultRepositoryCheckProgressTransport) Validate() error {
+	switch u.kind {
+	case GetBriefResultRepositoryCheckProgressTransportKindPreparing:
+		if u.Preparing == nil {
+			return goa.MissingFieldError("value", "GetBriefResultRepositoryCheckProgressTransport")
+		}
+		return nil
+	case GetBriefResultRepositoryCheckProgressTransportKindTesting:
+		if u.Testing == nil {
+			return goa.MissingFieldError("value", "GetBriefResultRepositoryCheckProgressTransport")
+		}
+		return nil
+	case GetBriefResultRepositoryCheckProgressTransportKindUnobserved:
+		if u.Unobserved == nil {
+			return goa.MissingFieldError("value", "GetBriefResultRepositoryCheckProgressTransport")
+		}
+		return nil
+	case GetBriefResultRepositoryCheckProgressTransportKindUnsaved:
+		if u.Unsaved == nil {
+			return goa.MissingFieldError("value", "GetBriefResultRepositoryCheckProgressTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "GetBriefResultRepositoryCheckProgressTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(GetBriefResultRepositoryCheckProgressTransportKindPreparing), string(GetBriefResultRepositoryCheckProgressTransportKindTesting), string(GetBriefResultRepositoryCheckProgressTransportKindUnobserved), string(GetBriefResultRepositoryCheckProgressTransportKindUnsaved)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetBriefResultRepositoryCheckProgressTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetBriefResultRepositoryCheckProgressTransportKindPreparing:
+		value = u.Preparing
+	case GetBriefResultRepositoryCheckProgressTransportKindTesting:
+		value = u.Testing
+	case GetBriefResultRepositoryCheckProgressTransportKindUnobserved:
+		value = u.Unobserved
+	case GetBriefResultRepositoryCheckProgressTransportKindUnsaved:
+		value = u.Unsaved
+	default:
+		return nil, fmt.Errorf("unexpected GetBriefResultRepositoryCheckProgressTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // GetBriefResultRepositoryCheckWaitReasonTransport stores exactly one selected Goa OneOf branch.
 type GetBriefResultRepositoryCheckWaitReasonTransport struct {
 	kind              GetBriefResultRepositoryCheckWaitReasonTransportKind
 	EarlierCheck      *GetBriefResultEarlierRepositoryCheckTransport
+	UnsavedCheck      *GetBriefResultUnsavedEarlierRepositoryCheckTransport
 	ReadingSavedCheck *GetBriefResultReadingSavedRepositoryCheckTransport
 }
 
@@ -52376,6 +53602,7 @@ type GetBriefResultRepositoryCheckWaitReasonTransportKind string
 
 const (
 	GetBriefResultRepositoryCheckWaitReasonTransportKindEarlierCheck      GetBriefResultRepositoryCheckWaitReasonTransportKind = "earlier_check"
+	GetBriefResultRepositoryCheckWaitReasonTransportKindUnsavedCheck      GetBriefResultRepositoryCheckWaitReasonTransportKind = "unsaved_check"
 	GetBriefResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck GetBriefResultRepositoryCheckWaitReasonTransportKind = "reading_saved_check"
 )
 
@@ -52401,6 +53628,25 @@ func (u GetBriefResultRepositoryCheckWaitReasonTransport) AsEarlierCheck() (_ *G
 func (u *GetBriefResultRepositoryCheckWaitReasonTransport) SetEarlierCheck(value *GetBriefResultEarlierRepositoryCheckTransport) {
 	u.kind = GetBriefResultRepositoryCheckWaitReasonTransportKindEarlierCheck
 	u.EarlierCheck = value
+}
+
+// NewGetBriefResultRepositoryCheckWaitReasonTransportUnsavedCheck creates GetBriefResultRepositoryCheckWaitReasonTransport with its unsaved_check branch selected.
+func NewGetBriefResultRepositoryCheckWaitReasonTransportUnsavedCheck(value *GetBriefResultUnsavedEarlierRepositoryCheckTransport) GetBriefResultRepositoryCheckWaitReasonTransport {
+	return GetBriefResultRepositoryCheckWaitReasonTransport{kind: GetBriefResultRepositoryCheckWaitReasonTransportKindUnsavedCheck, UnsavedCheck: value}
+}
+
+// AsUnsavedCheck returns the unsaved_check branch when it is selected.
+func (u GetBriefResultRepositoryCheckWaitReasonTransport) AsUnsavedCheck() (_ *GetBriefResultUnsavedEarlierRepositoryCheckTransport, ok bool) {
+	if u.kind != GetBriefResultRepositoryCheckWaitReasonTransportKindUnsavedCheck {
+		return
+	}
+	return u.UnsavedCheck, true
+}
+
+// SetUnsavedCheck selects the unsaved_check branch.
+func (u *GetBriefResultRepositoryCheckWaitReasonTransport) SetUnsavedCheck(value *GetBriefResultUnsavedEarlierRepositoryCheckTransport) {
+	u.kind = GetBriefResultRepositoryCheckWaitReasonTransportKindUnsavedCheck
+	u.UnsavedCheck = value
 }
 
 // NewGetBriefResultRepositoryCheckWaitReasonTransportReadingSavedCheck creates GetBriefResultRepositoryCheckWaitReasonTransport with its reading_saved_check branch selected.
@@ -52430,6 +53676,11 @@ func (u GetBriefResultRepositoryCheckWaitReasonTransport) Validate() error {
 			return goa.MissingFieldError("value", "GetBriefResultRepositoryCheckWaitReasonTransport")
 		}
 		return nil
+	case GetBriefResultRepositoryCheckWaitReasonTransportKindUnsavedCheck:
+		if u.UnsavedCheck == nil {
+			return goa.MissingFieldError("value", "GetBriefResultRepositoryCheckWaitReasonTransport")
+		}
+		return nil
 	case GetBriefResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck:
 		if u.ReadingSavedCheck == nil {
 			return goa.MissingFieldError("value", "GetBriefResultRepositoryCheckWaitReasonTransport")
@@ -52438,7 +53689,7 @@ func (u GetBriefResultRepositoryCheckWaitReasonTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "GetBriefResultRepositoryCheckWaitReasonTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(GetBriefResultRepositoryCheckWaitReasonTransportKindEarlierCheck), string(GetBriefResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(GetBriefResultRepositoryCheckWaitReasonTransportKindEarlierCheck), string(GetBriefResultRepositoryCheckWaitReasonTransportKindUnsavedCheck), string(GetBriefResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck)})
 	}
 }
 
@@ -52451,6 +53702,8 @@ func (u GetBriefResultRepositoryCheckWaitReasonTransport) MarshalJSON() ([]byte,
 	switch u.kind {
 	case GetBriefResultRepositoryCheckWaitReasonTransportKindEarlierCheck:
 		value = u.EarlierCheck
+	case GetBriefResultRepositoryCheckWaitReasonTransportKindUnsavedCheck:
+		value = u.UnsavedCheck
 	case GetBriefResultRepositoryCheckWaitReasonTransportKindReadingSavedCheck:
 		value = u.ReadingSavedCheck
 	default:
@@ -81726,6 +82979,33 @@ func encodeExistingServiceToListChangesResultExistingServiceTransport(v *highbay
 	return res
 }
 
+func encodeGoTestPackagesToBeginChangeResultGoTestPackagesTransport(v *highbay.GoTestPackages) *BeginChangeResultGoTestPackagesTransport {
+	res := &BeginChangeResultGoTestPackagesTransport{
+		Finished: &v.Finished,
+		Failed:   &v.Failed,
+	}
+
+	return res
+}
+
+func encodeGoTestPackagesToBeginMigrationChangeResultGoTestPackagesTransport(v *highbay.GoTestPackages) *BeginMigrationChangeResultGoTestPackagesTransport {
+	res := &BeginMigrationChangeResultGoTestPackagesTransport{
+		Finished: &v.Finished,
+		Failed:   &v.Failed,
+	}
+
+	return res
+}
+
+func encodeGoTestPackagesToGetBriefResultGoTestPackagesTransport(v *highbay.GoTestPackages) *GetBriefResultGoTestPackagesTransport {
+	res := &GetBriefResultGoTestPackagesTransport{
+		Finished: &v.Finished,
+		Failed:   &v.Failed,
+	}
+
+	return res
+}
+
 func encodeInitializeProjectToAddressBriefCorrectionResultInitializeProjectTransport(v *highbay.InitializeProject) *AddressBriefCorrectionResultInitializeProjectTransport {
 	res := &AddressBriefCorrectionResultInitializeProjectTransport{}
 
@@ -86294,6 +87574,30 @@ func encodeRepairCheckToGetLegacyCleanupAssignmentResultRepairCheckTransport(v *
 	return res
 }
 
+func encodeRepositoryCheckPreparationToBeginChangeResultRepositoryCheckPreparationTransport(v *highbay.RepositoryCheckPreparation) *BeginChangeResultRepositoryCheckPreparationTransport {
+	res := &BeginChangeResultRepositoryCheckPreparationTransport{}
+	step := BeginChangeResultRepositoryCheckStepTransport(v.Step)
+	res.Step = &step
+
+	return res
+}
+
+func encodeRepositoryCheckPreparationToBeginMigrationChangeResultRepositoryCheckPreparationTransport(v *highbay.RepositoryCheckPreparation) *BeginMigrationChangeResultRepositoryCheckPreparationTransport {
+	res := &BeginMigrationChangeResultRepositoryCheckPreparationTransport{}
+	step := BeginMigrationChangeResultRepositoryCheckStepTransport(v.Step)
+	res.Step = &step
+
+	return res
+}
+
+func encodeRepositoryCheckPreparationToGetBriefResultRepositoryCheckPreparationTransport(v *highbay.RepositoryCheckPreparation) *GetBriefResultRepositoryCheckPreparationTransport {
+	res := &GetBriefResultRepositoryCheckPreparationTransport{}
+	step := GetBriefResultRepositoryCheckStepTransport(v.Step)
+	res.Step = &step
+
+	return res
+}
+
 func encodeRepositoryCheckWaitToBeginChangeResultRepositoryCheckWaitTransport(v *highbay.RepositoryCheckWait) *BeginChangeResultRepositoryCheckWaitTransport {
 	res := &BeginChangeResultRepositoryCheckWaitTransport{
 		BlockedStep:     &v.BlockedStep,
@@ -86309,6 +87613,15 @@ func encodeRepositoryCheckWaitToBeginChangeResultRepositoryCheckWaitTransport(v 
 		}
 		u := reasonValue
 		u.SetEarlierCheck((*BeginChangeResultEarlierRepositoryCheckTransport)(obj))
+		reasonValue = u
+	case "unsaved_check":
+		actual, _ := v.Reason.AsUnsavedCheck()
+		var obj *BeginChangeResultUnsavedEarlierRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnsavedEarlierRepositoryCheckToBeginChangeResultUnsavedEarlierRepositoryCheckTransport(actual)
+		}
+		u := reasonValue
+		u.SetUnsavedCheck((*BeginChangeResultUnsavedEarlierRepositoryCheckTransport)(obj))
 		reasonValue = u
 	case "reading_saved_check":
 		actual, _ := v.Reason.AsReadingSavedCheck()
@@ -86341,6 +87654,15 @@ func encodeRepositoryCheckWaitToBeginMigrationChangeResultRepositoryCheckWaitTra
 		u := reasonValue
 		u.SetEarlierCheck((*BeginMigrationChangeResultEarlierRepositoryCheckTransport)(obj))
 		reasonValue = u
+	case "unsaved_check":
+		actual, _ := v.Reason.AsUnsavedCheck()
+		var obj *BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnsavedEarlierRepositoryCheckToBeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport(actual)
+		}
+		u := reasonValue
+		u.SetUnsavedCheck((*BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport)(obj))
+		reasonValue = u
 	case "reading_saved_check":
 		actual, _ := v.Reason.AsReadingSavedCheck()
 		var obj *BeginMigrationChangeResultReadingSavedRepositoryCheckTransport
@@ -86371,6 +87693,15 @@ func encodeRepositoryCheckWaitToGetBriefResultRepositoryCheckWaitTransport(v *hi
 		}
 		u := reasonValue
 		u.SetEarlierCheck((*GetBriefResultEarlierRepositoryCheckTransport)(obj))
+		reasonValue = u
+	case "unsaved_check":
+		actual, _ := v.Reason.AsUnsavedCheck()
+		var obj *GetBriefResultUnsavedEarlierRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnsavedEarlierRepositoryCheckToGetBriefResultUnsavedEarlierRepositoryCheckTransport(actual)
+		}
+		u := reasonValue
+		u.SetUnsavedCheck((*GetBriefResultUnsavedEarlierRepositoryCheckTransport)(obj))
 		reasonValue = u
 	case "reading_saved_check":
 		actual, _ := v.Reason.AsReadingSavedCheck()
@@ -87269,6 +88600,150 @@ func encodeRunningLiveTargetToGetLiveTargetResultRunningLiveTargetTransport(v *h
 		}
 	}
 	res.ActiveModel = encodeModelConnectionToGetLiveTargetResultModelConnectionTransport(v.ActiveModel)
+
+	return res
+}
+
+func encodeRunningRepositoryCheckToBeginChangeResultRunningRepositoryCheckTransport(v *highbay.RunningRepositoryCheck) *BeginChangeResultRunningRepositoryCheckTransport {
+	res := &BeginChangeResultRunningRepositoryCheckTransport{
+		OpID: &v.OpID,
+	}
+	var progressValue BeginChangeResultRepositoryCheckProgressTransport
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *BeginChangeResultRepositoryCheckPreparationTransport
+		if actual != nil {
+			obj = encodeRepositoryCheckPreparationToBeginChangeResultRepositoryCheckPreparationTransport(actual)
+		}
+		u := progressValue
+		u.SetPreparing((*BeginChangeResultRepositoryCheckPreparationTransport)(obj))
+		progressValue = u
+	case "testing":
+		actual, _ := v.Progress.AsTesting()
+		var obj *BeginChangeResultGoTestPackagesTransport
+		if actual != nil {
+			obj = encodeGoTestPackagesToBeginChangeResultGoTestPackagesTransport(actual)
+		}
+		u := progressValue
+		u.SetTesting((*BeginChangeResultGoTestPackagesTransport)(obj))
+		progressValue = u
+	case "unobserved":
+		actual, _ := v.Progress.AsUnobserved()
+		var obj *BeginChangeResultUnobservedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnobservedRepositoryCheckToBeginChangeResultUnobservedRepositoryCheckTransport(actual)
+		}
+		u := progressValue
+		u.SetUnobserved((*BeginChangeResultUnobservedRepositoryCheckTransport)(obj))
+		progressValue = u
+	case "unsaved":
+		actual, _ := v.Progress.AsUnsaved()
+		var obj *BeginChangeResultUnsavedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnsavedRepositoryCheckToBeginChangeResultUnsavedRepositoryCheckTransport(actual)
+		}
+		u := progressValue
+		u.SetUnsaved((*BeginChangeResultUnsavedRepositoryCheckTransport)(obj))
+		progressValue = u
+	}
+	res.Progress = &progressValue
+
+	return res
+}
+
+func encodeRunningRepositoryCheckToBeginMigrationChangeResultRunningRepositoryCheckTransport(v *highbay.RunningRepositoryCheck) *BeginMigrationChangeResultRunningRepositoryCheckTransport {
+	res := &BeginMigrationChangeResultRunningRepositoryCheckTransport{
+		OpID: &v.OpID,
+	}
+	var progressValue BeginMigrationChangeResultRepositoryCheckProgressTransport
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *BeginMigrationChangeResultRepositoryCheckPreparationTransport
+		if actual != nil {
+			obj = encodeRepositoryCheckPreparationToBeginMigrationChangeResultRepositoryCheckPreparationTransport(actual)
+		}
+		u := progressValue
+		u.SetPreparing((*BeginMigrationChangeResultRepositoryCheckPreparationTransport)(obj))
+		progressValue = u
+	case "testing":
+		actual, _ := v.Progress.AsTesting()
+		var obj *BeginMigrationChangeResultGoTestPackagesTransport
+		if actual != nil {
+			obj = encodeGoTestPackagesToBeginMigrationChangeResultGoTestPackagesTransport(actual)
+		}
+		u := progressValue
+		u.SetTesting((*BeginMigrationChangeResultGoTestPackagesTransport)(obj))
+		progressValue = u
+	case "unobserved":
+		actual, _ := v.Progress.AsUnobserved()
+		var obj *BeginMigrationChangeResultUnobservedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnobservedRepositoryCheckToBeginMigrationChangeResultUnobservedRepositoryCheckTransport(actual)
+		}
+		u := progressValue
+		u.SetUnobserved((*BeginMigrationChangeResultUnobservedRepositoryCheckTransport)(obj))
+		progressValue = u
+	case "unsaved":
+		actual, _ := v.Progress.AsUnsaved()
+		var obj *BeginMigrationChangeResultUnsavedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnsavedRepositoryCheckToBeginMigrationChangeResultUnsavedRepositoryCheckTransport(actual)
+		}
+		u := progressValue
+		u.SetUnsaved((*BeginMigrationChangeResultUnsavedRepositoryCheckTransport)(obj))
+		progressValue = u
+	}
+	res.Progress = &progressValue
+
+	return res
+}
+
+func encodeRunningRepositoryCheckToGetBriefResultRunningRepositoryCheckTransport(v *highbay.RunningRepositoryCheck) *GetBriefResultRunningRepositoryCheckTransport {
+	res := &GetBriefResultRunningRepositoryCheckTransport{
+		OpID: &v.OpID,
+	}
+	var progressValue GetBriefResultRepositoryCheckProgressTransport
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *GetBriefResultRepositoryCheckPreparationTransport
+		if actual != nil {
+			obj = encodeRepositoryCheckPreparationToGetBriefResultRepositoryCheckPreparationTransport(actual)
+		}
+		u := progressValue
+		u.SetPreparing((*GetBriefResultRepositoryCheckPreparationTransport)(obj))
+		progressValue = u
+	case "testing":
+		actual, _ := v.Progress.AsTesting()
+		var obj *GetBriefResultGoTestPackagesTransport
+		if actual != nil {
+			obj = encodeGoTestPackagesToGetBriefResultGoTestPackagesTransport(actual)
+		}
+		u := progressValue
+		u.SetTesting((*GetBriefResultGoTestPackagesTransport)(obj))
+		progressValue = u
+	case "unobserved":
+		actual, _ := v.Progress.AsUnobserved()
+		var obj *GetBriefResultUnobservedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnobservedRepositoryCheckToGetBriefResultUnobservedRepositoryCheckTransport(actual)
+		}
+		u := progressValue
+		u.SetUnobserved((*GetBriefResultUnobservedRepositoryCheckTransport)(obj))
+		progressValue = u
+	case "unsaved":
+		actual, _ := v.Progress.AsUnsaved()
+		var obj *GetBriefResultUnsavedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnsavedRepositoryCheckToGetBriefResultUnsavedRepositoryCheckTransport(actual)
+		}
+		u := progressValue
+		u.SetUnsaved((*GetBriefResultUnsavedRepositoryCheckTransport)(obj))
+		progressValue = u
+	}
+	res.Progress = &progressValue
 
 	return res
 }
@@ -93688,11 +95163,92 @@ func encodeUnconfirmedCheckToGetBriefResultUnconfirmedCheckTransport(v *highbay.
 	return res
 }
 
+func encodeUnobservedRepositoryCheckToBeginChangeResultUnobservedRepositoryCheckTransport(v *highbay.UnobservedRepositoryCheck) *BeginChangeResultUnobservedRepositoryCheckTransport {
+	res := &BeginChangeResultUnobservedRepositoryCheckTransport{}
+
+	return res
+}
+
+func encodeUnobservedRepositoryCheckToBeginMigrationChangeResultUnobservedRepositoryCheckTransport(v *highbay.UnobservedRepositoryCheck) *BeginMigrationChangeResultUnobservedRepositoryCheckTransport {
+	res := &BeginMigrationChangeResultUnobservedRepositoryCheckTransport{}
+
+	return res
+}
+
+func encodeUnobservedRepositoryCheckToGetBriefResultUnobservedRepositoryCheckTransport(v *highbay.UnobservedRepositoryCheck) *GetBriefResultUnobservedRepositoryCheckTransport {
+	res := &GetBriefResultUnobservedRepositoryCheckTransport{}
+
+	return res
+}
+
 func encodeUnreadableWorkspaceChangeToListChangesResultUnreadableWorkspaceChangeTransport(v *highbay.UnreadableWorkspaceChange) *ListChangesResultUnreadableWorkspaceChangeTransport {
 	res := &ListChangesResultUnreadableWorkspaceChangeTransport{
 		ChangeID: v.ChangeID,
 		Summary:  v.Summary,
 	}
+
+	return res
+}
+
+func encodeUnsavedEarlierRepositoryCheckToBeginChangeResultUnsavedEarlierRepositoryCheckTransport(v *highbay.UnsavedEarlierRepositoryCheck) *BeginChangeResultUnsavedEarlierRepositoryCheckTransport {
+	res := &BeginChangeResultUnsavedEarlierRepositoryCheckTransport{
+		Check:      &v.Check,
+		ModulePath: &v.ModulePath,
+	}
+	commit := BeginChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+	reason := BeginChangeResultRepositoryCheckSaveFailureTransport(v.Reason)
+	res.Reason = &reason
+
+	return res
+}
+
+func encodeUnsavedEarlierRepositoryCheckToBeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport(v *highbay.UnsavedEarlierRepositoryCheck) *BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport {
+	res := &BeginMigrationChangeResultUnsavedEarlierRepositoryCheckTransport{
+		Check:      &v.Check,
+		ModulePath: &v.ModulePath,
+	}
+	commit := BeginMigrationChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+	reason := BeginMigrationChangeResultRepositoryCheckSaveFailureTransport(v.Reason)
+	res.Reason = &reason
+
+	return res
+}
+
+func encodeUnsavedEarlierRepositoryCheckToGetBriefResultUnsavedEarlierRepositoryCheckTransport(v *highbay.UnsavedEarlierRepositoryCheck) *GetBriefResultUnsavedEarlierRepositoryCheckTransport {
+	res := &GetBriefResultUnsavedEarlierRepositoryCheckTransport{
+		Check:      &v.Check,
+		ModulePath: &v.ModulePath,
+	}
+	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+	reason := GetBriefResultRepositoryCheckSaveFailureTransport(v.Reason)
+	res.Reason = &reason
+
+	return res
+}
+
+func encodeUnsavedRepositoryCheckToBeginChangeResultUnsavedRepositoryCheckTransport(v *highbay.UnsavedRepositoryCheck) *BeginChangeResultUnsavedRepositoryCheckTransport {
+	res := &BeginChangeResultUnsavedRepositoryCheckTransport{}
+	reason := BeginChangeResultRepositoryCheckSaveFailureTransport(v.Reason)
+	res.Reason = &reason
+
+	return res
+}
+
+func encodeUnsavedRepositoryCheckToBeginMigrationChangeResultUnsavedRepositoryCheckTransport(v *highbay.UnsavedRepositoryCheck) *BeginMigrationChangeResultUnsavedRepositoryCheckTransport {
+	res := &BeginMigrationChangeResultUnsavedRepositoryCheckTransport{}
+	reason := BeginMigrationChangeResultRepositoryCheckSaveFailureTransport(v.Reason)
+	res.Reason = &reason
+
+	return res
+}
+
+func encodeUnsavedRepositoryCheckToGetBriefResultUnsavedRepositoryCheckTransport(v *highbay.UnsavedRepositoryCheck) *GetBriefResultUnsavedRepositoryCheckTransport {
+	res := &GetBriefResultUnsavedRepositoryCheckTransport{}
+	reason := GetBriefResultRepositoryCheckSaveFailureTransport(v.Reason)
+	res.Reason = &reason
 
 	return res
 }
@@ -94758,6 +96314,9 @@ func encodeWorkspaceAdoptionToBeginChangeResultWorkspaceAdoptionTransport(v *hig
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBeginChangeResultBaselineCheckTransport(v.Baseline)
 	}
+	if v.RunningCheck != nil {
+		res.RunningCheck = encodeRunningRepositoryCheckToBeginChangeResultRunningRepositoryCheckTransport(v.RunningCheck)
+	}
 	if v.PreviousBaseline != nil {
 		res.PreviousBaseline = encodeBaselineCheckToBeginChangeResultBaselineCheckTransport2(v.PreviousBaseline)
 	}
@@ -94788,6 +96347,9 @@ func encodeWorkspaceAdoptionToBeginMigrationChangeResultWorkspaceAdoptionTranspo
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBeginMigrationChangeResultBaselineCheckTransport(v.Baseline)
 	}
+	if v.RunningCheck != nil {
+		res.RunningCheck = encodeRunningRepositoryCheckToBeginMigrationChangeResultRunningRepositoryCheckTransport(v.RunningCheck)
+	}
 	if v.PreviousBaseline != nil {
 		res.PreviousBaseline = encodeBaselineCheckToBeginMigrationChangeResultBaselineCheckTransport2(v.PreviousBaseline)
 	}
@@ -94817,6 +96379,9 @@ func encodeWorkspaceAdoptionToGetBriefResultWorkspaceAdoptionTransport(v *highba
 	res.Repository = encodeRepositoryInspectionToGetBriefResultRepositoryInspectionTransport(v.Repository)
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToGetBriefResultBaselineCheckTransport(v.Baseline)
+	}
+	if v.RunningCheck != nil {
+		res.RunningCheck = encodeRunningRepositoryCheckToGetBriefResultRunningRepositoryCheckTransport(v.RunningCheck)
 	}
 	if v.PreviousBaseline != nil {
 		res.PreviousBaseline = encodeBaselineCheckToGetBriefResultBaselineCheckTransport2(v.PreviousBaseline)

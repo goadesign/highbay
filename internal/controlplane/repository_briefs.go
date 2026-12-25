@@ -438,7 +438,8 @@ func (c *ControlPlane) adoptionAllowsBriefStart(adoption *genhighbay.WorkspaceAd
 // Architect has neither opened nor reported on, which can be retried while
 // checks still run, or the follow-up that its checks passed. A delivery state
 // of "retry" names the first; any other state with this action names the
-// follow-up.
+// follow-up. Continue sends a notice the request's checks left due; see
+// awaitsReadinessNotice.
 func (c *ControlPlane) briefNextAction(
 	brief briefRecord, adoption *genhighbay.WorkspaceAdoption, migration *genhighbay.RepositoryMigration,
 ) genhighbay.BriefAction {
@@ -473,6 +474,8 @@ func (c *ControlPlane) briefNextAction(
 			switch migration.State {
 			case "retry_architect":
 				return "retry"
+			case "ready_to_plan":
+				return "continue"
 			case "ready", "restart", migrationImportReviewRequired, "unowned_files":
 				return "start"
 			}
@@ -511,6 +514,9 @@ func (c *ControlPlane) briefNextAction(
 	}
 	if ready && delivery.Resume == "retry" {
 		return "retry"
+	}
+	if brief.awaitsReadinessNotice(adoption) {
+		return "continue"
 	}
 	return "none"
 }

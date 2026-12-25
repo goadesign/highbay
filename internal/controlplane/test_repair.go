@@ -18,6 +18,9 @@ type repositoryWorkTask struct {
 	id     string
 	cancel context.CancelFunc
 	done   chan struct{}
+	// repairCheck reports a running Test Repair operation. The card lock
+	// protects which operation this task shows.
+	repairCheck *runningRepairCheck
 }
 
 // repositoryWorkerLaunchFailure tells the owner which setup step failed without
@@ -125,10 +128,18 @@ func (c *ControlPlane) CheckTestRepair(ctx context.Context) (*genhighbay.TestRep
 			"another repository check is running or waits for the project owner; check this repair again after it finishes"))
 	}
 	repair = repair.withCandidateCheck(commit, changes)
-	if err := c.cards.saveTestRepair(repair); err != nil {
+	err = c.cards.saveTestRepair(repair)
+	if !savePublished(err) {
 		return nil, err
 	}
-	c.startRepositoryWork(ctx, string(repair.ID), func(work context.Context) { c.verifyTestRepair(work, repair) })
+	if err != nil {
+		otel.Handle(err)
+	}
+	check := newRunningRepairCheck(repair.Candidate.CandidateCheck.OpID)
+	task := c.startRepositoryWork(ctx, string(repair.ID), func(work context.Context) {
+		c.verifyTestRepair(work, repair, check)
+	})
+	task.repairCheck = check
 	return repair.progress(), nil
 }
 
@@ -139,7 +150,7 @@ func (c *ControlPlane) admitTestRepair(
 ) (testRepairRecord, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	current, found, err := c.cards.loadTestRepair()
+	current, found, err := c.loadTestRepairState()
 	if err != nil {
 		return testRepairRecord{}, err
 	}
@@ -273,7 +284,7 @@ func (c *ControlPlane) testRepairReason(
 
 // startRepositoryWork transfers preparation or checking to the project
 // lifetime. The caller holds the card lock and admits work before Close waits.
-func (c *ControlPlane) startRepositoryWork(ctx context.Context, id string, run func(context.Context)) {
+func (c *ControlPlane) startRepositoryWork(ctx context.Context, id string, run func(context.Context)) *repositoryWorkTask {
 	work, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	stop := context.AfterFunc(c.serverCtx, cancel)
 	task := &repositoryWorkTask{id: id, cancel: cancel, done: make(chan struct{})}
@@ -289,6 +300,7 @@ func (c *ControlPlane) startRepositoryWork(ctx context.Context, id string, run f
 		}()
 		run(work)
 	})
+	return task
 }
 
 // repositoryTask returns only the work an operation may wait for or cancel.
@@ -379,7 +391,7 @@ func (c *ControlPlane) ownedTestRepair(ctx context.Context) (testRepairRecord, e
 	if !ok || principal.Kind != CallerTestRepair || principal.ID != c.team.Owner {
 		return testRepairRecord{}, missingRepairAssignment()
 	}
-	repair, found, err := c.cards.loadTestRepair()
+	repair, found, err := c.loadTestRepairState()
 	if err != nil {
 		return testRepairRecord{}, err
 	}
@@ -434,6 +446,7 @@ func (c *ControlPlane) testRepairResult(ctx context.Context, repair testRepairRe
 	c.mu.RLock()
 	approvalErr := c.requireRepairApproval(ctx, repair)
 	workerAction, workerErr := c.repairWorkerAction(ctx, repair)
+	result.RunningCheck = c.runningRepairProgress(repair)
 	c.mu.RUnlock()
 	if approvalErr == nil && !result.DiffAvailable {
 		approvalErr = errRepositoryDiffMissing
@@ -456,12 +469,23 @@ func (c *ControlPlane) readTestRepairOverview(ctx context.Context) (*genhighbay.
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	c.mu.RLock()
-	repair, found, err := c.cards.loadTestRepair()
+	repair, found, err := c.loadTestRepairState()
 	c.mu.RUnlock()
 	if err != nil || !found {
 		return nil, err
 	}
 	return c.testRepairResult(ctx, repair), nil
+}
+
+// loadTestRepairState gives the owner and worker the same recovery action
+// when the saved check has no task, even if startup could not save that state.
+// The caller holds the card lock.
+func (c *ControlPlane) loadTestRepairState() (testRepairRecord, bool, error) {
+	repair, found, err := c.cards.loadTestRepair()
+	if err == nil && found && repair.State == "checking" && c.repositoryTask(string(repair.ID)) == nil {
+		repair.interruptCheck()
+	}
+	return repair, found, err
 }
 
 // repairWorkerAction is shared by Discover and repeat Start. The caller holds

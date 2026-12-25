@@ -167,16 +167,6 @@
   gap: var(--s1) var(--s5);
 }
 
-.adoption-card[data-optional-tests] .adoption-baseline-head {
-  justify-content: start;
-}
-
-.adoption-card[data-optional-tests] .adoption-baseline-head > span {
-  color: var(--faint);
-  font-size: 12.5px;
-  font-weight: 500;
-}
-
 .adoption-card[data-optional-tests] .adoption-actions > .ui-button {
   min-block-size: 44px;
 }

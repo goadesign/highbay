@@ -104,13 +104,26 @@ observed repository class, module path, commit, and any readiness findings:
   A passing result can also advance a request already waiting on the same check.
   If a required command is missing, Highbay reports which command to install.
   [Commands required by Go tests](REFERENCE.md#test-commands)
+  While the tests run, Discover shows how many packages have finished their
+  tests and when the page last heard from Highbay. A long-running test can
+  stay quiet for minutes; the count holds until the next package finishes.
+  If the page gets no answer for ten seconds, it keeps the last count and
+  says no recent update arrived. If it loses contact, it shows
+  **Reconnecting** with the count as last heard and keeps **Stop tests**
+  disabled until it reconnects, because Highbay may still be running the
+  tests.
 - **Start designing** saves your request, files, and selected commit first.
   You can reopen the request while Highbay checks the commit's Goa
   dependencies and runs or joins its baseline tests. If you switch commits
   while an earlier check holds up the new commit's checks or a new repair,
-  Discover names that check while Highbay settles it. While a check runs,
-  Discover offers **Stop dependency check** or **Stop tests** beside it. A
-  stopped check holds the requests saved on that commit, through server
+  Discover names that check while Highbay settles it, and Activity keeps
+  showing what that check is doing. During a dependency
+  check, Discover shows its current step and when the page last heard from
+  Highbay. **Stop dependency check** or **Stop tests** is available while the
+  page is connected and the current server runs that check. If the check
+  started before Highbay restarted, Discover says Highbay can't track or stop
+  it, and updates once the check ends.
+  A stopped check holds the requests saved on that commit, through server
   restarts and checkouts of other commits, until you select **Restart
   dependency check** or **Restart tests**. If Highbay cannot
   resolve the dependencies, open the saved request and select **Retry
@@ -131,6 +144,9 @@ observed repository class, module path, commit, and any readiness findings:
   The Architect can read your request and report what the change should cover
   while Highbay runs the checks. Drafting and proposing start after the checks
   pass and you finish any required review.
+  If the checks pass while another commit is checked out, check out the
+  checked commit again and select **Ask for a design**, or **Request
+  migration plan** for a migration, to tell the Architect.
 - When you start designing in a project that has no test module or configured
   evaluator, Highbay prepares `eval/` in the Architect's draft. Highbay
   resolves the test module's dependencies when it checks the design, and the
@@ -212,7 +228,10 @@ observed repository class, module path, commit, and any readiness findings:
   tests and verifies that the starting commit's test packages were checked
   against the fix. One execution supplies both results when the tests and fixtures
   are identical. Changed tests or fixtures require a separate run with the
-  originals. Discover shows the evidence and counts changed files by category.
+  originals. While Highbay checks a repair, Discover and Activity show what
+  the active run is doing and the test package counts it has reported. A
+  separate run of the original tests starts its own count. Discover also
+  shows the saved evidence and counts changed files by category.
   Select **Review files** to search the checked paths. Open a file to compare it
   with the starting commit. **Back to files** returns to the same search and
   row. Select **Open complete file** to read the checked version,

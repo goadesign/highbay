@@ -1255,6 +1255,7 @@ all act for that owner.
 | [`check_test_repair`](#check_test_repair) |  |  | | | | | MCP tool and HTTP (`test_repair` worker) |
 | [`start_repository_brief`](#start_repository_brief) | ✓ |  | | | | | HTTP |
 | [`start_saved_repository_brief`](#start_saved_repository_brief) | ✓ |  | | | | | HTTP |
+| [`continue_repository_design`](#continue_repository_design) | ✓ |  | | | | | HTTP |
 | [`begin_migration_change`](#begin_migration_change) |  | ✓ | | | | | MCP tool and HTTP |
 | [`skip_legacy_cleanup`](#skip_legacy_cleanup) | ✓ |  | | | | | HTTP |
 | [`start_legacy_cleanup`](#start_legacy_cleanup) | ✓ |  | | | | | HTTP |
@@ -1476,7 +1477,7 @@ nonblank `brief`, an `attachments` array with up to five files, and optional
 with the existing permissions, commits the brief and files, then tries to wake the
 Architect when repository setup allows design work. It returns the change ID,
 original words, file metadata, submission time, and server-computed `action`
-(`start`, `retry`, or `none`). A replay with the same UUID, words, and files
+(`start`, `continue`, `retry`, or `none`). A replay with the same UUID, words, and files
 returns the original brief. Different words or files with that UUID return
 `conflict`.
 
@@ -1528,7 +1529,19 @@ When a repository check holds up the current checkout's next check or new
 repair, `get_workspace` and saved requests report
 `adoption.next_action: wait_for_repository_check`. The
 `adoption.repository_check_wait` reason names the check, commit and module,
-or says Highbay is still reconciling its saved check. The `blocked_step`
+or says Highbay is still reconciling its saved check. When Highbay could not
+save that check's result and keeps trying, the reason is `unsaved_check`,
+with the same check, commit and module and the latest failure's `reason`:
+`no_space` or `storage`, as for an `unsaved` running check. The check does
+not run again, and saving its result can still leave follow-up work, such as
+the service boundary check after a passed baseline. Highbay saves the result
+for the commit and module the check read, even after a checkout of another
+commit, and starts that follow-up work only while that commit is checked
+out. Highbay keeps one saved result per kind of check, so a later check of
+the same kind on another commit replaces it. The save is retried only while
+the server keeps running: a result still unsaved when the server stops is
+lost, and the next server has no result for that check.
+The `blocked_step`
 identifies the checkout's own step whose operation must wait. A stopped
 check or saved failure remains available for review. The `accepts_requests`
 field says whether [`start_repository_brief`](#start_repository_brief) saves
@@ -1735,7 +1748,11 @@ outcome replaces that outcome; once the outcome is saved, the stop returns
 
 Anyone but the project owner gets `forbidden` (`403`). An `op_id` of a check
 that finished, is already stopping, or was replaced returns `conflict`
-(`409`). The call returns `unavailable` (`503`) during shutdown, and `fault`
+(`409`). So does a check that `adoption.running_check` marks `unobserved`:
+Discover updates once the earlier check releases its files. A check marked
+`unsaved` also returns `conflict` (`409`), with "You can't stop this check
+while Highbay retries saving its result." The call returns
+`unavailable` (`503`) during shutdown, and `fault`
 (`500`) when Highbay records the stop but cannot flush it; see
 [`confirm_check_stopped`](#confirm_check_stopped).
 
@@ -2182,6 +2199,34 @@ notice is being sent, or for any other commit. Returns `SubmittedBrief`
 (`202 Accepted`), or `not_found` (`404`), `conflict` (`409`), `unprocessable`
 (`422`), `not_implemented` (`501`), or `unavailable` (`503`).
 
+#### `continue_repository_design`
+
+`POST /workspace/adoption/changes/{change_id}/continue`, the browser user.
+Highbay tells the Architect about a saved request or migration in the step
+after its last check, and only while the checkout is on the checked commit.
+When that check passed while another commit was checked out, the request's
+`action` is `continue`, or the migration's `state` is `ready_to_plan`, once the
+checkout is back on that commit. Discover then offers **Ask for a design**,
+or **Request migration plan** for a migration. Pass the `change_id` of the saved
+request, of the feature a migration holds, or of a standalone migration, and
+the `commit` Discover showed. Highbay sends only the notice that waits: the
+request itself, the follow-up for an Architect told to wait for the checks, or
+the migration notice. It keeps the saved scope and answers, starts no check,
+and never resends a notice it could not confirm; use
+[`send_brief_to_architect`](#send_brief_to_architect) or
+[`resume_repository_migration`](#resume_repository_migration) for that.
+Returns `204 No Content` after the Architect is notified, or `not_found`
+(`404`) when the owner has no such request or migration, `conflict` (`409`)
+when the request, the migration, the checkout or its check readiness changed
+after the page loaded, or when the inspected folder differs from the migration's
+saved folder. Highbay sent nothing, and Discover shows the next step once it
+refreshes. Highbay returns `unprocessable` (`422`) when it cannot inspect the
+project folder it opened at startup because that folder was replaced or removed,
+or when the Architect's selected client or permissions prevent starting it.
+The message explains how to recover. Highbay returns `team_unavailable` (`503`)
+when it could not check the Architect client's launch options, reach the project
+channel, or wake the Architect. A notice that fails to post waits for that retry.
+
 #### `start_repository_migration`
 
 `POST /workspace/adoption/migrations`, the browser user. Pass a
@@ -2331,7 +2376,7 @@ accepted brief for that owner.
 `GET /changes/briefs/{change_id}`, the browser user. Returns the saved brief,
 the Architect's first read time, any outcomes and private source notes it
 recorded, any `delivery` scope/state, and the server-computed `action` (`start`,
-`retry`, or `none`). With `correction_details=true`, the response includes
+`continue`, `retry`, or `none`). With `correction_details=true`, the response includes
 the saved corrections and their current dispositions. This read does not
 mark the brief as opened. Returns `not_found` if the caller has no such brief.
 
@@ -2521,6 +2566,39 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 `target_branch`, `target_branch_commit`, `initializing_phase`, `adoption`,
 `test_repair`, `migration`, and `current_design_source`.
 
+While a baseline or design dependency check runs, `adoption.running_check` names its `op_id` and
+what Highbay observed of it in `progress`. A check the owner stopped, shown
+as `stopping`, carries it only while its progress is `unsaved`:
+
+- `preparing`, with `step` `source` while Highbay copies the committed
+  module and `modules` while Go downloads its modules. A design dependency
+  check reports `dependency_source` while Highbay prepares the checked
+  repository and `dependencies` while it checks the selected Go module graph.
+- `testing`, with the `finished` and `failed` package counts Go reported so
+  far. Counts arrive at most every five seconds.
+- `unobserved` when the check started before this server started. This
+  server can neither follow nor stop it.
+- `unsaved` when Highbay could not save the check's result and keeps trying
+  until a save succeeds. `reason` is `no_space` when the disk or quota that
+  holds the project's state folder, where Highbay saves the result, is full, so
+  freeing space lets the next try succeed, and `storage` for any other
+  failure. The check can't be stopped meanwhile.
+  Whether its Go commands ended is for the saved result to say once a save
+  succeeds.
+
+Highbay keeps this progress in memory and never saves it. A change in it
+changes the workspace version, so an open
+[`wait_for_changes`](#wait_for_changes) returns. The field is absent once
+the check stops reporting as running, except for a stopped check's
+`unsaved` result.
+
+While this server checks a Test Repair, `test_repair.running_check` follows
+the candidate's operation, then the original tests' operation if they need
+a separate run. A dependency update also reports the `repair_design` step
+while Highbay evaluates the committed design. The workspace uses these
+reports for the Highbay row in Activity. The repair's saved candidate and
+test evidence keep their own verdicts and output IDs.
+
 The workspace includes the cause of an incomplete baseline when Highbay
 recorded it. `time_limit` means an `interrupted` check reached its deadline.
 `dependency_preparation` and `service_imports_unreadable` identify a
@@ -2579,6 +2657,23 @@ project. It shows its ordinary reconnect state for a lost connection.
   A check skips stages its draft does not need. The entry stays on the
   project because the draft names no change. It disappears when the check
   ends, or when `refresh_story` fails before starting the check.
+  While a first-use check holds Highbay's check slot, the project subject
+  carries a `repository_check` entry for it, whichever commit is checked
+  out: after a checkout of another commit, `adoption` describes that commit
+  while the entry follows the check. Its `state` is one of:
+  - `progress`, while the check runs or its result waits to be saved, with
+    `check` (`dependencies` or `baseline`) and the `observation` that
+    `adoption.running_check` describes, including `unobserved` after a
+    restart and `unsaved`, also for a check the owner stopped.
+  - `stopping`, with `check`, while the owner's stop ends the check's Go
+    commands.
+  - `dependencies_passed`, while a passed dependency check waits for its
+    next step to take the slot.
+  - `service_imports`, while Highbay checks the passed baseline's service
+    boundaries. It reports no progress.
+
+  A check that waits for the owner's confirmation (`adoption.unconfirmed_check`)
+  has no entry.
   A change in activity can wake the browser through `wait_for_changes`.
 - `has_current_design` is `true` when the project has at least one merged
   change or a committed Goa Golden Path repository design readable under
@@ -2642,7 +2737,7 @@ project. It shows its ordinary reconnect state for a lost connection.
   `feature_change_id`, `starting_commit`, `target_branch`, `checkout_commit`, `can_stop`, optional
   `migration_commit` and `feature_commit`, optional `cleanup`, and `state`:
   `waiting_for_baseline`, `waiting_for_architect`, `retry_architect`,
-  `restart`, `review_service_imports`, `unowned_files`, `designing`, `cleanup`, `checkout_changed`,
+  `ready_to_plan`, `restart`, `review_service_imports`, `unowned_files`, `designing`, `cleanup`, `checkout_changed`,
   `original_folder_required`, or `ready`) even after `adoption` clears when
   the migration opens its design.
   For `checkout_changed`, `target_branch` and `checkout_commit` identify
@@ -2651,6 +2746,10 @@ project. It shows its ordinary reconnect state for a lost connection.
   For `original_folder_required`, the project owner must stop Highbay,
   restore the original folder at the project path, and open the saved request
   again. The migration and any cleanup evidence remain saved.
+  `ready_to_plan` means the checks passed on `starting_commit` and the
+  Architect has not been asked to plan the migration, for example because
+  another commit was checked out when they finished;
+  [`continue_repository_design`](#continue_repository_design) sends that notice.
   `restart` keeps the saved migration choice on the passing commit.
   `review_service_imports` asks the owner to submit a choice with
   `import_check_op_id` from the passing rerun before that migration may start.

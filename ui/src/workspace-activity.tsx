@@ -4,6 +4,7 @@ import {
   agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine, agentReportStep,
   describeActivitySubject, questionActivitySubject, selectActivityRows,
 } from "./domain/activity";
+import { checkObservation, slotCheckOperation } from "./domain/check-progress";
 import { teamMessageRefID, teamMessageRefMatches, type MessageDeliveryTracker } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import { matchesStart } from "./domain/launch-choices";
@@ -11,8 +12,9 @@ import {
   canStartRoleSession, describeRoleChip, describeRoleError, firstTurnWithoutTools, formatSenderName,
   isConfigurableAgentRole, needsYouLabel, terminalActivityNotice,
 } from "./domain/roles";
+import { isRunningOriginalTestProof } from "./domain/test-repair";
 import type {
-  DesignCheckProgress, PersonQuestionRequest, TeamRoleState,
+  DesignCheckProgress, PersonQuestionRequest, RepositoryCheckActivity, TeamRoleState,
   WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
 } from "./types";
 import {
@@ -227,6 +229,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
         } satisfies ActivityPresentation];
       }
       if (actor.type === "design_check") return [describeDesignCheck(actor.value)];
+      if (actor.type === "repository_check") return [describeRepositoryCheck(actor.value, props.disconnected)];
       if (actor.type !== "highbay") return [];
       const run = subject.type === "verification" ? subject.value : undefined;
       const finished = actor.value === "verification_passed";
@@ -235,7 +238,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
         label: "Open",
         onClick: () => onNavigate({ kind: "verdict", id: run.change_id, runID: run.run_id }),
       } : undefined;
-      return [describeOperation(actor.value, open, run?.run_id)];
+      return [describeOperation(actor.value, open, run?.run_id, workspace, props.disconnected)];
     });
     return presented.length === 0 ? [] : [{ id, title: onPage ? undefined : title, onPage, presented }];
   });
@@ -932,26 +935,50 @@ function describeDesignCheck({ step }: DesignCheckProgress): ActivityPresentatio
   };
 }
 
-// describeOperation formats work the server already selected.
+// describeOperation formats work the server already selected. Every row
+// names its operation, and a running Test Repair check's row adds what
+// Highbay observed of it (checkObservation).
 function describeOperation(
   kind: Extract<WorkspaceActivityWork["actor"], { type: "highbay" }>["value"],
   open: ActivityPanelAction | undefined,
   runID: string | undefined,
+  workspace: WorkspaceOverview,
+  disconnected: boolean | undefined,
 ): ActivityPresentation {
-  const detail = {
+  const operation = {
     initializing: "Preparing the project",
-    baseline: "Checking the repository",
+    repair_check: isRunningOriginalTestProof(workspace.test_repair) ? "Checking the original tests"
+      : workspace.test_repair?.reason.type === "dependency_floor" ? "Checking the dependency update" : "Checking the fix",
     build_setup: "Preparing the build",
     verification_running: "Checking the build",
     verification_passed: "Verification passed",
   }[kind];
+  const running = kind === "repair_check" ? workspace.test_repair?.running_check : undefined;
+  const { summary, detail } = checkObservation(operation, running, disconnected);
   const tone = kind === "verification_passed" ? "done" : "working";
   return {
     runID,
-    row: { title: "Highbay", detail, tone, announcement: detail, action: open },
+    row: { title: "Highbay", detail, tone, announcement: summary, action: open },
     role: {
-      handle: kind, title: "Highbay", summary: detail,
+      handle: kind, title: "Highbay", summary,
       actions: open === undefined ? [] : [{ id: "result", ...open }],
     },
+  };
+}
+
+// describeRepositoryCheck formats the first-use check holding Highbay's
+// check slot, in the words Discover uses for that check, from the server's
+// reading of the check itself. It never reads the selected checkout's
+// readiness, which can describe another commit while this check holds the
+// slot. The first-use checks take the slot in turn, so they share one row,
+// which an open list keeps in its place as the slot passes on.
+function describeRepositoryCheck(
+  { state }: RepositoryCheckActivity, disconnected: boolean | undefined,
+): ActivityPresentation {
+  const { operation, running } = slotCheckOperation(state);
+  const { summary, detail } = checkObservation(operation, running, disconnected);
+  return {
+    row: { title: "Highbay", detail, tone: "working", announcement: summary },
+    role: { handle: "repository_check", title: "Highbay", summary, actions: [] },
   };
 }

@@ -1,15 +1,36 @@
 // Native controls use a closed set of workspace variants and keep browser input behavior.
 import React from "react";
 
-interface ButtonProps extends Omit<React.ComponentPropsWithRef<"button">, "className"> {
+type ButtonProps = Omit<React.ComponentPropsWithRef<"button">, "className" | "children"> & {
   variant?: "default" | "primary" | "secondary" | "ghost" | "step";
-}
+  // busy marks the pressed action while its reply is outstanding: the button
+  // keeps focus, reads as busy and unavailable, and ignores every press,
+  // including a form's submit.
+  busy?: boolean;
+} & (
+  // busyLabel replaces the button's label while busy, such as "Stopping…"
+  // for "Stop migration". The button stays as wide as the wider of the two
+  // labels, so nothing beside it moves under the pointer when the label
+  // changes.
+  | { busyLabel: string; children: string }
+  | { busyLabel?: undefined; children?: React.ReactNode }
+);
 
 // Button renders an action. The primary variant identifies the action that advances the view.
-export function Button({ variant = "default", type = "button", ...props }: ButtonProps) {
+export function Button(props: ButtonProps) {
+  const { variant = "default", type = "button", busy = false, busyLabel, children, onClick, ...button } = props;
+  // The label not shown is kept, invisible and unnamed, in the same column:
+  // the stylesheet renders data-reserve beneath the shown label at no height.
+  const label = props.busyLabel === undefined ? children : (
+    <span className="ui-button-label" data-reserve={busy ? props.children : busyLabel}>
+      {busy ? busyLabel : props.children}
+    </span>
+  );
   return (
     <button className="ui-button" type={type} data-variant={variant}
-      data-primary-action={variant === "primary" ? "true" : undefined} {...props} />
+      data-primary-action={variant === "primary" ? "true" : undefined}
+      aria-disabled={busy || undefined} aria-busy={busy || undefined}
+      onClick={busy ? (event) => event.preventDefault() : onClick} {...button}>{label}</button>
   );
 }
 

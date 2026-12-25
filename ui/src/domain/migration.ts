@@ -143,6 +143,16 @@ export function migrationStatusSummary(
         badgeLabel: "Starting migration",
         detail: `Baseline tests passed on commit ${startShort}. Next, the Architect opens a migration to preserve existing behavior.${standalone ? "" : " Your feature stays queued."}`,
       };
+    case "ready_to_plan":
+      // The detail sits beside Request migration plan, and beside Stop
+      // migration while the owner may still withdraw the migration.
+      return {
+        badgeVariant: "accent",
+        badgeLabel: "Ready to plan",
+        detail: "The Architect drafts a plan for your review before any code changes." +
+          (standalone ? "" : " Your feature stays queued.") +
+          (migration.can_stop ? " Stopping returns to the opening choices and keeps the check results." : ""),
+      };
     case "retry_architect":
       return {
         badgeVariant: "warning",
@@ -372,6 +382,8 @@ export function migrationHeadingForBrief(
         : "Checking baseline tests before migrating";
     case "waiting_for_architect":
       return "Starting Golden Path migration first";
+    case "ready_to_plan":
+      return "Ready to plan the Golden Path migration";
     case "retry_architect":
       return "Could not confirm migration delivery to the Architect";
     case "restart":
@@ -427,6 +439,8 @@ export function migrationRowLabel(
       return repairRowLabel(testRepair) ?? (baselineFailed ? "Fix baseline tests" : "Waiting for baseline");
     case "waiting_for_architect":
       return "Starting migration";
+    case "ready_to_plan":
+      return "Ready to plan";
     case "restart":
       return "Restart migration";
     case "review_service_imports":

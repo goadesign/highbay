@@ -174,7 +174,7 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 	}
 	if principal, _ := PrincipalFromContext(ctx); principal.Kind == CallerGuide && state.migration != nil {
 		switch state.migration.State {
-		case "waiting_for_architect", "retry_architect":
+		case "waiting_for_architect", "retry_architect", "ready_to_plan":
 			state.list.MigrationToFrame = &genhighbay.MigrationAssignment{
 				ChangeID: state.migration.MigrationChangeID, StartingCommit: state.migration.StartingCommit,
 			}
@@ -412,7 +412,7 @@ func (c *ControlPlane) readProjectChanges(
 	initializing := c.initPhase.Load()
 	approvalAvailable := false
 	var adoption string
-	var baselineChecking bool
+	var slotCheck *genhighbay.RepositoryCheckActivity
 	var (
 		story      storyEvaluationVersion
 		draftState *string
@@ -426,7 +426,7 @@ func (c *ControlPlane) readProjectChanges(
 			}
 		}
 		if !hasSavedWorkspaceDesign(records) {
-			adoption, baselineChecking, err = c.adoptionVersion(ctx)
+			adoption, slotCheck, err = c.adoptionVersion(ctx)
 			if err != nil {
 				return nil, err
 			}
@@ -650,7 +650,7 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	if team != nil {
 		state.terminalRequests = workspaceTerminalRequests(state)
-		state.activity = selectWorkspaceActivity(state, baselineChecking)
+		state.activity = selectWorkspaceActivity(state, slotCheck)
 	}
 	// Use the wire encoders so an absent progress union is omitted from
 	// settled runs and a new stage changes the version a browser waits on.

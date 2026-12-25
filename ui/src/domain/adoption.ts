@@ -1,8 +1,10 @@
 // Pure presentation helpers for first-use existing-repository Discover state.
 import type {
-  BaselineCheck, BaselineTestFailure, BaselineTestFailurePage, BaselineTestSource, BriefDelivery, RepositoryFinding, RepositoryInspection, RepositoryMigration, ServiceImportReview,
-  TestRepair, WorkspaceAdoption, WorkspaceChange,
+  BaselineCheck, BaselineTestFailure, BaselineTestFailurePage, BaselineTestSource, BriefDelivery, DependencyCheck, RepositoryFinding, RepositoryInspection, RepositoryMigration,
+  RunningRepositoryCheck, ServiceImportReview, TestRepair, UnsavedRepositoryCheck, WorkspaceAdoption,
+  WorkspaceChange,
 } from "../types";
+import type { Failure } from "../transport";
 import { migrationRowLabel } from "./migration";
 import type { CheckLogSection } from "./check-log";
 import { isActiveTestRepair, repairRowLabel } from "./test-repair";
@@ -14,6 +16,25 @@ export type AdoptionService = NonNullable<BriefDelivery["service"]>;
 export type AdoptionStrategy = NonNullable<BriefDelivery["strategy"]>;
 
 export type BoundaryChoice = Extract<AdoptionStrategy, "leave_as_is" | "migrate_first">;
+
+// StartState is a saved request's Start button: starting while its own Start
+// waits for the server, held (disabled, with its usual label) while another
+// request's Start does, since every Start acts on the checkout's checks.
+export type StartState = "ready" | "starting" | "held";
+
+// continueError is the alert a failed Continue leaves once the workspace read
+// after it settles the action, or null for none. continue_repository_design
+// answers conflict, and sends nothing, only when the page no longer matched
+// (design/briefs.go): the request or migration changed or was already sent,
+// the checkout or the migration's branch moved, or the owner stopped the
+// migration. The page read after that shows the current step in the
+// refusal's place: the sent request or started migration, the moved commit,
+// the migration card's branch and commit to check out, or no migration. So a
+// conflict leaves no alert once reread reports that read returned; every
+// other failure, or a conflict whose read failed, keeps the server's message.
+export function continueError(failure: Failure, reread: boolean): string | null {
+  return reread && failure.body?.name === "conflict" ? null : failure.message;
+}
 
 export interface BoundaryReview {
   baseline: BaselineCheck;
@@ -314,9 +335,15 @@ export function designStartNotice(
     case "retry_design_dependencies":
       return "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally.";
     case "checking_design_dependencies":
-      return adoption.dependency_check?.state === "stopping"
-        ? heldDesign("dependencies")
-        : "Highbay checks that this commit’s Go dependencies support its design.";
+      switch (adoption.dependency_check?.state) {
+        case "stopping":
+          return heldDesign("dependencies");
+        case "passed":
+          // The badge says the check passed, once; nothing runs for it now.
+          return undefined;
+        default:
+          return dependencyCheckPurpose;
+      }
     case "restart_check":
       return heldDesign(restartableCheck(adoption)?.check === "dependencies" ? "dependencies" : "baseline");
   }
@@ -342,6 +369,23 @@ export interface CheckAction<Step> {
   error: string | null;
 }
 
+// runningCheckFor attaches progress only to the check it describes.
+export function runningCheckFor(adoption: WorkspaceAdoption | undefined, opID: string | undefined): RunningRepositoryCheck | undefined {
+  const running = adoption?.running_check;
+  return running?.op_id === opID ? running : undefined;
+}
+
+// unsavedCheckResult returns why Highbay couldn't save the result of the
+// check the workspace waits for, while it retries the save. That check's
+// helper returned, so no view says it still runs, and only its saved result
+// says whether its Go commands ended.
+function unsavedCheckResult(adoption: WorkspaceAdoption): UnsavedRepositoryCheck | undefined {
+  const check = adoption.next_action === "wait_for_baseline" ? adoption.baseline
+    : adoption.next_action === "checking_design_dependencies" ? adoption.dependency_check : undefined;
+  const progress = runningCheckFor(adoption, check?.op_id)?.progress;
+  return progress?.type === "unsaved" ? progress.value : undefined;
+}
+
 // stoppableCheck returns the check the owner can stop now, while Highbay
 // still runs it. Every view that offers Stop asks this function, so the button
 // appears only beside the running check and never outlives the server's stop
@@ -350,12 +394,33 @@ export function stoppableCheck(adoption: WorkspaceAdoption | undefined): Reposit
   switch (adoption?.next_action) {
     case "checking_design_dependencies": {
       const check = adoption.dependency_check;
-      return check?.state === "running" ? { opID: check.op_id, check: "dependencies" } : undefined;
+      const running = runningCheckFor(adoption, check?.op_id);
+      return check?.state === "running" && running?.progress.type === "preparing"
+        ? { opID: check.op_id, check: "dependencies" } : undefined;
     }
-    case "wait_for_baseline":
-      return adoption.baseline?.state === "running" ? { opID: adoption.baseline.op_id, check: "baseline" } : undefined;
+    case "wait_for_baseline": {
+      // Highbay cannot stop a check that started before this server, nor
+      // one whose result it is still saving.
+      const progress = runningCheckFor(adoption, adoption.baseline?.op_id)?.progress.type;
+      return adoption.baseline?.state === "running" && progress !== "unobserved" && progress !== "unsaved"
+        ? { opID: adoption.baseline.op_id, check: "baseline" } : undefined;
+    }
   }
 }
+
+// baselineTestsPurpose says what the baseline tests a running check runs
+// are for, beside its progress, to someone who finds the check already
+// running.
+export const baselineTestsPurpose = "These tests show which failures were already present before your change.";
+
+// dependencyCheckPurpose says why the design dependency check runs, where no
+// step sentence of the running check already says it: before this server
+// observes the check, and for a check an earlier server started.
+export const dependencyCheckPurpose = "Highbay checks that this commit’s Go dependencies support its design.";
+
+// unsavedResultLabel names a check whose result Highbay retries to save, on
+// the setup badge and on the check's own badge alike.
+export const unsavedResultLabel = "Result not saved";
 
 // restartableCheck returns the check the owner stopped on the checked-out
 // commit, which only its restart starts again.
@@ -451,8 +516,29 @@ export function repositoryClassLabel(cls: RepositoryInspection["class"]): string
   }
 }
 
+// dependencyCheckLabel names what the design dependency check holding
+// Highbay's check slot is doing, for Discover's badge and the project's
+// Activity alike, from the check's state: stopping after the owner's Stop,
+// passed while its saved result waits for the next step to take the slot, or
+// checking. A passed check has no running progress and offers no Stop.
+export function dependencyCheckLabel(state: DependencyCheck["state"] | undefined): string {
+  switch (state) {
+    case "stopping":
+      return "Stopping dependency check";
+    case "passed":
+      return "Design dependencies passed";
+    default:
+      return "Checking design dependencies";
+  }
+}
+
+// serviceBoundaryCheckLabel is what Discover's badge and the project's
+// Activity say while the service boundary check runs.
+export const serviceBoundaryCheckLabel = "Checking service boundaries";
+
 // adoptionReadinessBadge summarizes the overall setup state for the card header.
 export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: AdoptionBadgeVariant; label: string } {
+  if (unsavedCheckResult(adoption) !== undefined) return { variant: "warning", label: unsavedResultLabel };
   switch (adoption.next_action) {
     case "resolve_findings":
       return { variant: "destructive", label: "Action needed" };
@@ -479,9 +565,7 @@ export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: 
     case "check_design_dependencies":
       return { variant: "warning", label: "Check design dependencies" };
     case "checking_design_dependencies":
-      return adoption.dependency_check?.state === "stopping"
-        ? { variant: "accent", label: "Stopping dependency check" }
-        : { variant: "accent", label: "Checking design dependencies" };
+      return { variant: "accent", label: dependencyCheckLabel(adoption.dependency_check?.state) };
     case "retry_design_dependencies":
       return { variant: "warning", label: "Dependency check failed" };
     case "confirm_check_stopped":
@@ -489,7 +573,7 @@ export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: 
     case "prepare_service_imports":
       return { variant: "warning", label: "Check service boundaries" };
     case "checking_service_imports":
-      return { variant: "accent", label: "Checking service boundaries" };
+      return { variant: "accent", label: serviceBoundaryCheckLabel };
     case "retry_service_imports":
       return { variant: "warning", label: "Service boundary check failed" };
     case "review_service_imports":
@@ -498,6 +582,20 @@ export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: 
     case "write_request":
       return { variant: "success", label: "Ready" };
   }
+}
+
+// baselineTestsLabel names the baseline tests holding the check slot, in the
+// heading Work and Discover share.
+export function baselineTestsLabel(adoption: WorkspaceAdoption): string {
+  return unsavedCheckResult(adoption) !== undefined ? "Baseline test result not saved"
+    : baselineCheckLabel(adoption.baseline?.state);
+}
+
+// baselineCheckLabel names what the baseline tests holding Highbay's check
+// slot are doing, for that heading and the project's Activity alike, from
+// the tests' state: stopping after the owner's Stop, or checking.
+export function baselineCheckLabel(state: BaselineCheck["state"] | undefined): string {
+  return state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
 }
 
 // repositorySetupHeading names a repository setup step that can hold a saved
@@ -509,8 +607,14 @@ export function repositorySetupHeading(adoption: WorkspaceAdoption | undefined):
     case "retry_check_cleanup": return "Waiting for cleanup";
     case "rerun_baseline": return "Needs fresh check";
     case "wait_for_baseline":
-      return adoption.baseline?.state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
-    case "wait_for_repository_check": return "Waiting for a repository check";
+      return baselineTestsLabel(adoption);
+    case "wait_for_repository_check": {
+      // A wait on a result Highbay couldn't save names the save, and the
+      // person's action when the disk is full.
+      const reason = adoption.repository_check_wait?.reason;
+      if (reason?.type !== "unsaved_check") return "Waiting for a repository check";
+      return reason.value.reason === "no_space" ? "Free up disk space" : "Waiting to save a check result";
+    }
     case "restart_check":
       return restartableCheck(adoption)?.check === "dependencies" ? "Dependency check stopped" : "Baseline tests stopped";
     case "prepare_dependency_update": return "Update design dependencies";
@@ -613,7 +717,9 @@ function baselineNotReadyDetail(adoption: WorkspaceAdoption): string {
 }
 
 // repositoryCheckWaitDetail names who can act next and what becomes available
-// when Highbay settles the check holding up this checkout.
+// when Highbay settles the check holding up this checkout. A check whose
+// result Highbay couldn't save names the save as the cause of that wait, and
+// leads with the person's action when the disk is full.
 export function repositoryCheckWaitDetail(wait: NonNullable<WorkspaceAdoption["repository_check_wait"]>): string {
   const action = {
     run_baseline: "run baseline tests here",
@@ -624,6 +730,16 @@ export function repositoryCheckWaitDetail(wait: NonNullable<WorkspaceAdoption["r
   }[wait.blocked_step];
   if (wait.reason.type === "reading_saved_check") {
     return `Highbay is recovering its saved repository check before you can ${action}.`;
+  }
+  if (wait.reason.type === "unsaved_check") {
+    const { check, commit, module_path: modulePath, reason } = wait.reason.value;
+    const result = `the ${check === "dependencies" ? "dependency check result" : "baseline test results"} for ` +
+      `${modulePath} at commit ${shortCommit(commit)}`;
+    const cause = reason === "no_space"
+      ? `Free up disk space so Highbay can save ${result}. You can’t ${action} until ` +
+        `${check === "dependencies" ? "the result is" : "the results are"} saved.`
+      : `Before you can ${action}, Highbay needs to save ${result}.`;
+    return `${cause} Highbay will retry the save automatically.`;
   }
   const { check, commit, module_path: modulePath } = wait.reason.value;
   const work = {
@@ -727,13 +843,9 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
   }
   switch (baseline.state) {
     case "running":
-      return {
-        badgeVariant: "accent",
-        badgeLabel: "Running",
-        heading: "Baseline tests",
-        detail: "These tests show which failures were already present before your change.",
-        stale: false,
-      };
+      // Its running_check, which the server attaches to every running
+      // baseline, supplies the card's words.
+      return { badgeVariant: "accent", badgeLabel: "Running", heading: "Baseline tests", stale: false };
     case "stopping":
       return {
         badgeVariant: "accent",
@@ -796,6 +908,8 @@ export function deliveryRowLabel(
     if (needsServiceChoice(adoption)) return "Choose service";
     return "Ready to start";
   }
+  // The Architect may already be reading; only the owner's Continue moves it on.
+  if (change.action === "continue") return "Ready to continue";
   const setupHeading = repositorySetupHeading(adoption);
   if (change.state === "reading" && setupHeading === undefined) return "Being drafted";
   if (change.delivery === undefined) return repairRowLabel(testRepair) ?? setupHeading ?? "Starting the Architect";

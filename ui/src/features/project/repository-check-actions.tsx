@@ -4,9 +4,10 @@ import React, { useId } from "react";
 import { Button } from "../../ui";
 import type { WorkspaceAdoption } from "../../types";
 import {
-  designStartNotice, heldDesign, restartableCheck, stopHoldsDesign, stoppableCheck, type CheckAction,
-  type OpenRequestCheck, type RepositoryCheck, type RepositoryCheckChange,
+  dependencyCheckPurpose, designStartNotice, heldDesign, restartableCheck, runningCheckFor, stopHoldsDesign, stoppableCheck,
+  type CheckAction, type OpenRequestCheck, type RepositoryCheck, type RepositoryCheckChange,
 } from "../../domain/adoption";
+import { RunningCheckNotice, runningCheckStopDescription } from "./running-check-status";
 
 // RepositoryCheckControls carry the owner's actions to the server.
 // changeFor gives a check its own action still in flight, or its
@@ -32,19 +33,22 @@ const checkActionLabels = {
 } as const;
 
 // RepositoryCheckButtons renders Stop for the running check and Restart for
-// the stopped one, named for the check they affect. The Restart of a check
-// this page stopped takes the focus once, if Stop left the focus nowhere.
+// the stopped one, named for the check they affect. stopDescribedBy lists
+// what describes Stop: its notice, and what stopping holds where the notice
+// shows it. The Restart of a check this page stopped takes the focus once it
+// can be used, if Stop left the focus nowhere.
 // Restart is replaced once the check runs again, and the server names no new
 // check to hand the focus to, so the Restart the owner just pressed moves the
 // focus to the notice describedBy names: it stays beside the check whatever
 // the check does next, Tab reaches Stop from it, and a repeated Enter there
 // does nothing.
-export function RepositoryCheckButtons({ stop, restart, controls, disabled, describedBy }: {
+export function RepositoryCheckButtons({ stop, restart, controls, disabled, describedBy, stopDescribedBy }: {
   stop?: RepositoryCheck;
   restart?: RepositoryCheck;
   controls: RepositoryCheckControls;
   disabled: boolean;
   describedBy?: string;
+  stopDescribedBy?: string;
 }) {
   const { changeFor, onStop, onRestart, takeRestartFocus } = controls;
   const stopping = stop === undefined ? undefined : changeFor(stop.opID)?.pending;
@@ -55,7 +59,7 @@ export function RepositoryCheckButtons({ stop, restart, controls, disabled, desc
         <Button
           variant="secondary"
           disabled={disabled || (stopping ?? null) !== null}
-          aria-describedby={describedBy}
+          aria-describedby={stopDescribedBy}
           onClick={() => onStop(stop)}
         >
           {stopping === "stop" ? "Stopping…" : checkActionLabels[stop.check].stop}
@@ -64,7 +68,10 @@ export function RepositoryCheckButtons({ stop, restart, controls, disabled, desc
       {restart === undefined || onRestart === undefined ? null : (
         <Button
           ref={(button) => {
-            if (button !== null && takeRestartFocus(restart.opID) && document.activeElement === document.body) {
+            // A read can show the stopped check while its Stop is still in
+            // flight: the focus waits until Restart can take it.
+            if (button !== null && !button.disabled && takeRestartFocus(restart.opID) &&
+              document.activeElement === document.body) {
               button.focus({ preventScroll: true });
             }
           }}
@@ -101,22 +108,30 @@ export function DependencyCheckSection({ adoption, openRequest, controls, disabl
   const restartable = controls.onRestart === undefined ? undefined : restartableCheck(adoption);
   const stop = stoppable?.check === "dependencies" ? stoppable : undefined;
   const restart = restartable?.check === "dependencies" ? restartable : undefined;
-  const running = adoption.next_action === "checking_design_dependencies" && controls.onStop !== undefined;
+  // A passed check that keeps the slot for the next step has nothing running
+  // to report or stop: the card's badge says it passed.
+  const running = adoption.next_action === "checking_design_dependencies" &&
+    adoption.dependency_check?.state !== "passed" && controls.onStop !== undefined;
   if (!running && restart === undefined) return null;
+  const observation = runningCheckFor(adoption, adoption.dependency_check?.op_id);
   const held = restart !== undefined || adoption.dependency_check?.state === "stopping";
   const shown = stop ?? restart;
   const error = shown === undefined ? null : controls.changeFor(shown.opID)?.error ?? null;
-  const notice = held ? heldDesign("dependencies", openRequest)
-    : [designStartNotice(adoption), stop === undefined ? undefined : stopHoldsDesign("dependencies")].filter(Boolean).join(" ");
+  const notice = held ? heldDesign("dependencies", openRequest) : designStartNotice(adoption);
   return (
     <div className="adoption-baseline" aria-label="Design dependency check">
-      <p className="adoption-baseline-copy" id={noticeID} role="status" tabIndex={-1}>{notice}</p>
+      {/* A live step sentence says why the check runs; a check an earlier
+          server started has none, so its card keeps the reason line. */}
+      <RunningCheckNotice running={observation} id={noticeID} live={observation === undefined}
+        outdated={observation === undefined ? notice : undefined}
+        purpose={observation?.progress.type === "unobserved" ? dependencyCheckPurpose : undefined}
+        holds={stop === undefined ? undefined : stopHoldsDesign("dependencies")} />
       {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
       {stop === undefined && restart === undefined ? null : (
         <div className="adoption-actions">
           <RepositoryCheckButtons
             stop={stop} restart={restart} controls={controls} disabled={disabled}
-            describedBy={noticeID}
+            describedBy={noticeID} stopDescribedBy={runningCheckStopDescription(noticeID)}
           />
         </div>
       )}

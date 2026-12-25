@@ -26,7 +26,12 @@ var activitySubjectOrder = map[genhighbay.WorkspaceActivitySubjectKind]int{
 
 // selectWorkspaceActivity relates live role work to its exact saved subject.
 // New reports do not move their subject or change team order within it.
-func selectWorkspaceActivity(state *projectChanges, baselineChecking bool) []*genhighbay.WorkspaceActivity {
+// slotCheck is the first-use check holding the slot, from adoptionVersion's
+// read (slotCheckActivity), or nil for none; the project's initialization
+// comes first.
+func selectWorkspaceActivity(
+	state *projectChanges, slotCheck *genhighbay.RepositoryCheckActivity,
+) []*genhighbay.WorkspaceActivity {
 	project := genhighbay.NewWorkspaceActivitySubjectProject(&genhighbay.ProjectActivitySubject{})
 	briefs := make(map[string]briefRecord, len(state.pendingBriefs))
 	for _, brief := range state.pendingBriefs {
@@ -143,8 +148,14 @@ func selectWorkspaceActivity(state *projectChanges, baselineChecking bool) []*ge
 	}
 	if state.list.InitializingPhase != nil {
 		operation(project, "project", "initializing")
-	} else if baselineChecking {
-		operation(project, "project", "baseline")
+	} else if slotCheck != nil {
+		entries = append(entries, activityWork{
+			subject: project, key: "project",
+			work: &genhighbay.WorkspaceActivityWork{Actor: genhighbay.NewWorkspaceActivityActorRepositoryCheck(slotCheck)},
+		})
+	}
+	if state.testRepair != nil && state.testRepair.RunningCheck != nil {
+		operation(project, "project", "repair_check")
 	}
 	// The draft names no change, so its check in progress belongs to the
 	// project and stays there when the Architect stops or moves to another
@@ -343,4 +354,54 @@ func lastReportBuild(report *genhighbay.AgentReport) (genhighbay.BuildTargetID, 
 		return "", false
 	}
 	return build.TargetID, true
+}
+
+// slotCheckActivity is the project's Activity for the first-use check whose
+// operation active holds the slot, or nil for none, from the saved checks and
+// observed, one load of runningCheck. It follows the slot's operation, never
+// the selected checkout, so a check of an earlier checkout reads as itself
+// while Discover waits for it. The owner's stop comes first, because it
+// outlives the check's own record. Otherwise the check savedCheckAtSlot finds
+// keeps its name while it holds the slot: a dependency check whose passed
+// result waits for the next step, and the service boundary check that reuses
+// the baseline's operation and reports no progress. Progress follows the same
+// rules as the check's card in Discover. A check waiting for the owner to
+// confirm that its commands ended, and a free slot, have no Activity. The
+// caller holds mu.
+func (c *ControlPlane) slotCheckActivity(
+	saved savedAdoption, active string, observed *runningCheckObservation,
+) *genhighbay.RepositoryCheckActivity {
+	if _, unconfirmed := saved.unconfirmedCheck(); active == "" || unconfirmed == active {
+		return nil
+	}
+	var state genhighbay.RepositoryCheckActivityState
+	stop := slices.IndexFunc(saved.Stopped, func(entry stoppedCheck) bool { return entry.OpID == active })
+	if stop >= 0 {
+		check := saved.Stopped[stop].Check
+		if saving := c.stoppingCheckProgress(observed, active); saving != nil {
+			state = genhighbay.NewRepositoryCheckActivityStateProgress(
+				&genhighbay.ObservedRepositoryCheck{Check: check, Observation: saving},
+			)
+		} else {
+			state = genhighbay.NewRepositoryCheckActivityStateStopping(
+				&genhighbay.StoppingRepositoryCheck{Check: check},
+			)
+		}
+		return &genhighbay.RepositoryCheckActivity{State: state}
+	}
+	switch _, check := savedCheckAtSlot(saved, active); {
+	case check == "service_imports":
+		state = genhighbay.NewRepositoryCheckActivityStateServiceImports(&genhighbay.ServiceImportCheck{})
+	case check == stoppedDependencies && saved.Dependencies.State == "passed":
+		state = genhighbay.NewRepositoryCheckActivityStateDependenciesPassed(&genhighbay.PassedDependencyCheck{})
+	case check != "":
+		state = genhighbay.NewRepositoryCheckActivityStateProgress(&genhighbay.ObservedRepositoryCheck{
+			Check: check, Observation: &genhighbay.RunningRepositoryCheck{
+				OpID: active, Progress: c.runningCheckProgress(observed, active),
+			},
+		})
+	default:
+		return nil
+	}
+	return &genhighbay.RepositoryCheckActivity{State: state}
 }

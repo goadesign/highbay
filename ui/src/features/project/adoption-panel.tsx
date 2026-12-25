@@ -7,12 +7,12 @@ import type {
   BaselineTestFailure, DependencyFloorBlock, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
 } from "../../types";
 import {
-  adoptionReadinessBadge, baselineAwaitsCleanup, baselineRecovery, baselineSummary, canRunFirstBaseline, dependencyCheckFailure, designStartNotice,
+  baselineAwaitsCleanup, baselineRecovery, baselineSummary, baselineTestsPurpose, canRunFirstBaseline, dependencyCheckFailure, designStartNotice,
   findingBadge, hasServiceCheck, isGoRepositoryClass,
   heldDesign, repositoryBlockers, repositoryCheckWaitDetail, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, restartableCheck,
-  retryableBaselineCleanup, shortCommit, stopHoldsDesign, stoppableCheck,
+  retryableBaselineCleanup, runningCheckFor, shortCommit, stopHoldsDesign, stoppableCheck,
   type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineOutputState,
-  type BoundaryChoice, type BoundaryReview, type OpenCheckOutput, type OpenRequestCheck,
+  type BoundaryChoice, type BoundaryReview, type OpenCheckOutput, type OpenRequestCheck, type StartState,
 } from "../../domain/adoption";
 import { displayFilePath } from "../../domain/file-paths";
 import { BaselineTestFailures, CodeIdentifier, revealFailureRow } from "./baseline-test-failures";
@@ -23,10 +23,11 @@ import {
   DependencyCheckSection, RepositoryCheckButtons, type RepositoryCheckControls,
 } from "./repository-check-actions";
 import { RepositoryBlockers, type FindingFilesRenderer } from "./repository-blockers";
+import { RepositoryReadinessBadge, RunningCheckBadge, RunningCheckNotice, runningCheckStopDescription } from "./running-check-status";
 
 export interface ServiceCheckActionState {
   brief?: Pick<WorkspaceChange, "change_id" | "summary" | "action">;
-  starting?: boolean;
+  start: StartState;
   error?: string | null;
   onRetry?: () => void;
   onNavigate?: (address: WorkspaceAddress) => void;
@@ -166,7 +167,6 @@ export function AdoptionPanel({
         renderFindingFiles={renderFindingFiles} />
     );
   }
-  const headBadge = adoptionReadinessBadge(adoption);
   const currentCommit = repository.commit;
   const commitShort = shortCommit(currentCommit);
   const showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== undefined;
@@ -203,6 +203,12 @@ export function AdoptionPanel({
     : undefined;
   // Tests that are stopping or stopped on this commit hold its requests.
   const baselineHeld = restartBaseline !== undefined || (!summary?.stale && baseline?.state === "stopping");
+  // A running baseline's notice follows the page's contact with Highbay. On
+  // its own commit the notice says what the check reported; a check another
+  // step waits for, or one on an earlier commit, keeps the card's detail and
+  // reports its progress beside the contact time.
+  const runningCheck = summary === undefined ? undefined : runningCheckFor(adoption, baseline?.op_id);
+  const currentRun = runningCheck !== undefined && adoption.repository_check_wait === undefined && !summary?.stale;
   const baselineDetail = firstCommitTest ? undefined : canRunBaseline
     ? [summary?.detail, incompleteCheck ? undefined : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ")
     : baselineHeld ? heldDesign("baseline", openRequest)
@@ -256,7 +262,7 @@ export function AdoptionPanel({
   const dependencyRestart = restartable?.check === "dependencies";
   const homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : undefined;
   const retryBrief = serviceCheckAction?.brief;
-  const retryStarting = serviceCheckAction?.starting === true;
+  const retryStart = serviceCheckAction?.start ?? "ready";
   const retryError = serviceCheckAction?.error ?? null;
   const repositoryFindings = findings.length === 0 ? null : (
     <ul className="adoption-findings" aria-label={quietNotes ? "Repository notes" : "Repository findings"}
@@ -315,8 +321,9 @@ export function AdoptionPanel({
         </div>
         {firstCommitTest ? <div className="adoption-actions">{baselineAction}</div> : null}
         {(showBaseline && !showReview && !servicePending && !dependencyRestart) ||
-          (requestSaved && headBadge.label === "Ready") || (inFeatureBrief && servicePending && openRequest !== "waits")
-          ? null : <Badge variant={headBadge.variant}>{headBadge.label}</Badge>}
+          (inFeatureBrief && servicePending && openRequest !== "waits") ? null : (
+            <RepositoryReadinessBadge adoption={adoption} requestSaved={requestSaved} showsDependencyCheck={checkControls?.onStop !== undefined} />
+          )}
       </header>}
       {compactRecovery ? null : repositoryFindings}
 
@@ -339,10 +346,10 @@ export function AdoptionPanel({
               <Button
                 variant="primary"
                 aria-describedby={homeServiceNotice === undefined ? undefined : serviceNoticeID}
-                disabled={disabled || retryStarting}
+                disabled={disabled || retryStart !== "ready"}
                 onClick={serviceCheckAction.onRetry}
               >
-                {retryStarting ? "Starting…" : retryDependencies ? "Retry dependency check" : "Retry boundary check"}
+                {retryStart === "starting" ? "Starting…" : retryDependencies ? "Retry dependency check" : "Retry boundary check"}
               </Button>
             )}
             {retryBrief !== undefined && serviceCheckAction?.onNavigate !== undefined ? (
@@ -355,7 +362,7 @@ export function AdoptionPanel({
               </WorkspaceLink>
             ) : null}
             {retryDependencies ? null : (
-              <Button variant="ghost" disabled={disabled || retryStarting} onClick={onRefresh}>
+              <Button variant="ghost" disabled={disabled || retryStart === "starting"} onClick={onRefresh}>
                 Refresh repository status
               </Button>
             )}
@@ -380,23 +387,30 @@ export function AdoptionPanel({
           ) : (
             <>
               {optionalOpeningTest ? <div className="adoption-baseline-head">
-                <strong>Existing tests</strong><span>Optional</span>
+                <strong>Existing tests</strong>
               </div> : summary === undefined ? null : (
                 <div className="adoption-baseline-head">
                   <strong>{summary.heading}</strong>
-                  <Badge variant={summary.badgeVariant}>{summary.badgeLabel}</Badge>
+                  {currentRun ? <RunningCheckBadge running={runningCheck} /> : (
+                    <Badge variant={summary.badgeVariant}>{summary.badgeLabel}</Badge>
+                  )}
                 </div>
               )}
-              {baselineDetail === undefined ? null : (
-                <p id={baselineNoticeID} className="adoption-baseline-copy" tabIndex={-1}>
-                  {failedCheck && requestSaved ? "Your request is saved. " : null}
-                  {optionalOpeningTest ? "Run now to spot existing failures, or let Highbay check when you start." : diagnosticExcerpt === undefined ? baselineDetail : (
+              {runningCheck === undefined && baselineDetail === undefined ? null : (
+                <RunningCheckNotice running={runningCheck} id={baselineNoticeID}
+                  purpose={currentRun ? baselineTestsPurpose : undefined}
+                  outdated={runningCheck === undefined ? (
                     <>
-                      <code className="check-diagnostic-excerpt">{diagnosticExcerpt}</code>
-                      {canRunBaseline && continuesRequest !== undefined ? ` ${continuesRequest}` : null}
+                      {failedCheck && requestSaved ? "Your request is saved. " : null}
+                      {optionalOpeningTest ? "Run now to spot existing failures, or let Highbay check when you start." : diagnosticExcerpt === undefined ? baselineDetail : (
+                        <>
+                          <code className="check-diagnostic-excerpt">{diagnosticExcerpt}</code>
+                          {canRunBaseline && continuesRequest !== undefined ? ` ${continuesRequest}` : null}
+                        </>
+                      )}
                     </>
-                  )}
-                </p>
+                  ) : currentRun ? undefined : baselineDetail}
+                  holds={currentRun && stopBaseline !== undefined ? stopHoldsDesign("baseline") : undefined} />
               )}
             </>
           )}
@@ -422,6 +436,8 @@ export function AdoptionPanel({
               <RepositoryCheckButtons
                 stop={stopBaseline} restart={restartBaseline} controls={checkControls} disabled={disabled}
                 describedBy={baselineDetail === undefined ? undefined : baselineNoticeID}
+                stopDescribedBy={baselineDetail === undefined ? undefined
+                  : currentRun ? runningCheckStopDescription(baselineNoticeID) : baselineNoticeID}
               />
             )}
             {recovery || cleanupHeld ? null : openOutput}
@@ -471,12 +487,16 @@ export function AdoptionPanel({
 // before the check output and example paths. A delivered request keeps its scope
 // when it confirms the exceptions. omitHeading leaves the name to the page.
 export function ServiceBoundaryReview({
-  review, continuingRequest, omitHeading = false, disabled, outputOpen, onChoose, onOpenOutput, onOpenFiles,
+  review, continuingRequest, omitHeading = false, disabled, starting = false, outputOpen, onChoose, onOpenOutput,
+  onOpenFiles,
 }: {
   review: BoundaryReview;
   continuingRequest: boolean;
   omitHeading?: boolean;
   disabled: boolean;
+  // starting says the request's Start waits for its reply. The choice the
+  // owner pressed stays focused as busy; the other choice waits.
+  starting?: boolean;
   outputOpen: boolean;
   onChoose?: (choice: BoundaryChoice) => void;
   onOpenOutput: OpenCheckOutput;
@@ -487,6 +507,18 @@ export function ServiceBoundaryReview({
   // file no service owns leaves only Leave as is until that file moves.
   const unowned = migration.type === "unowned_files" ? migration.value : undefined;
   const exceptions = total === 1 ? "this exception" : "these exceptions";
+  // pressed is the choice the owner pressed last. Only these choices start
+  // this review's request, so while a Start waits it is the busy one.
+  const [pressed, setPressed] = useState<BoundaryChoice | null>(null);
+  const choice = (option: BoundaryChoice, busyLabel: string) => ({
+    disabled: disabled || (starting && pressed !== option),
+    busy: starting && pressed === option,
+    busyLabel,
+    onClick: () => {
+      setPressed(option);
+      onChoose?.(option);
+    },
+  });
   return (
     <section className="adoption-service adoption-boundary-review" data-embedded="true" aria-label="Service boundary exceptions">
       <div className="adoption-baseline-head">
@@ -501,7 +533,7 @@ export function ServiceBoundaryReview({
       </div>
       {onChoose === undefined ? null : <div className="adoption-boundary-outcomes">
         <div className="adoption-boundary-outcome">
-          <Button variant="primary" disabled={disabled} onClick={() => onChoose("leave_as_is")}>
+          <Button variant="primary" {...choice("leave_as_is", continuingRequest ? "Confirming exceptions…" : "Starting design…")}>
             {continuingRequest ? "Keep existing exceptions" : "Keep and start design"}
           </Button>
           <p>{continuingRequest ? `Design continues with only ${exceptions}.` : `Only ${exceptions} may stay.`}
@@ -509,7 +541,7 @@ export function ServiceBoundaryReview({
         </div>
         {unowned === undefined && !continuingRequest ? (
           <div className="adoption-boundary-outcome">
-            <Button variant="secondary" disabled={disabled} onClick={() => onChoose("migrate_first")}>
+            <Button variant="secondary" {...choice("migrate_first", "Starting migration…")}>
               Fix imports first
             </Button>
             <p>Review a separate migration first. Your request waits until it merges.</p>
@@ -644,38 +676,13 @@ export function StrategyChoiceSection({
   const choiceID = useId();
   const selected = resolveStrategySelection(value);
   const plainGo = repository.class === "go";
-  const outsideServiceDesignPackages = repository.outside_service_design_packages;
-  const missingProjectDesign = repository.findings.some(({ code }) => code === "missing_goa_project_design");
-  const missingServiceDesign = repository.findings.some(({ code }) => code === "missing_goa_service_design");
-  const hasReason = showRepositoryReason && (outsideServiceDesignPackages !== undefined || plainGo ||
-    missingProjectDesign || missingServiceDesign);
+  const hasReason = showRepositoryReason && hasRepositoryLayoutReason(repository);
   return (
     <div className="adoption-service" data-embedded={embedded || undefined} role="group" aria-labelledby={choiceID}
       aria-describedby={hasReason ? `${choiceID}-layout` : undefined}>
       <div className="adoption-service-head">
         <strong id={choiceID}>Where should Highbay start?</strong>
-        {!hasReason ? null : outsideServiceDesignPackages !== undefined ? (
-          <p id={`${choiceID}-layout`}>
-            {outsideServiceDesignPackages.count === 1
-              ? "Your Goa service design is in "
-              : `Highbay found Goa service designs in ${outsideServiceDesignPackages.count} folders outside the service layout, including `}
-            {outsideServiceDesignPackages.example_dir === "."
-              ? "the module root"
-              : <code>{outsideServiceDesignPackages.example_dir}/</code>}.
-            {" "}Highbay looks for each service design in <code>services/&lt;service&gt;/design/</code>.
-          </p>
-        ) : plainGo ? (
-          <p id={`${choiceID}-layout`}>
-            This module has no Goa v3 design. Highbay needs a design to generate API code.
-          </p>
-        ) : (
-          <p id={`${choiceID}-layout`}>
-            This module is missing {missingProjectDesign ? <>a project design in <code>design/</code></> : null}
-            {missingProjectDesign && missingServiceDesign ? " and " : null}
-            {missingServiceDesign ? <>a service design in <code>services/&lt;service&gt;/design/</code></> : null}.
-            {" "}Highbay uses Goa designs to generate API code.
-          </p>
-        )}
+        {hasReason ? <p id={`${choiceID}-layout`}><RepositoryLayoutReason repository={repository} /></p> : null}
       </div>
       <div className="adoption-strategy-options">
         <Button variant="secondary" aria-pressed={selected === "adopt_with_request"} disabled={disabled}
@@ -694,6 +701,46 @@ export function StrategyChoiceSection({
         </Button>
       </div>
     </div>
+  );
+}
+
+// hasRepositoryLayoutReason reports whether the inspection recorded why this
+// module needs a Goa design or a layout move: designs outside the service
+// layout, no Goa design at all, or a missing project or service design.
+export function hasRepositoryLayoutReason(repository: RepositoryInspection): boolean {
+  return repository.outside_service_design_packages !== undefined || repository.class === "go" ||
+    repository.findings.some(({ code }) => code === "missing_goa_project_design" || code === "missing_goa_service_design");
+}
+
+// RepositoryLayoutReason states the reason hasRepositoryLayoutReason found,
+// in the inspection's own counts and folders. The start choice and a
+// migration that is ready to plan put the same sentence in their own
+// paragraph, only when hasRepositoryLayoutReason holds.
+export function RepositoryLayoutReason({ repository }: { repository: RepositoryInspection }) {
+  const outside = repository.outside_service_design_packages;
+  const missingProjectDesign = repository.findings.some(({ code }) => code === "missing_goa_project_design");
+  const missingServiceDesign = repository.findings.some(({ code }) => code === "missing_goa_service_design");
+  if (outside !== undefined) {
+    return (
+      <>
+        {outside.count === 1
+          ? "Your Goa service design is in "
+          : `Highbay found Goa service designs in ${outside.count} folders outside the service layout, including `}
+        {outside.example_dir === "." ? "the module root" : <code>{outside.example_dir}/</code>}.
+        {" "}Highbay looks for each service design in <code>services/&lt;service&gt;/design/</code>.
+      </>
+    );
+  }
+  if (repository.class === "go") {
+    return <>This module has no Goa v3 design. Highbay needs a design to generate API code.</>;
+  }
+  return (
+    <>
+      This module is missing {missingProjectDesign ? <>a project design in <code>design/</code></> : null}
+      {missingProjectDesign && missingServiceDesign ? " and " : null}
+      {missingServiceDesign ? <>a service design in <code>services/&lt;service&gt;/design/</code></> : null}.
+      {" "}Highbay uses Goa designs to generate API code.
+    </>
   );
 }
 

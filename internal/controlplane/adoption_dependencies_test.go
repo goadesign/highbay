@@ -79,8 +79,18 @@ func TestSavedDependencyCheckResumesOnlyWhenItsGoCommandsStopped(t *testing.T) {
 		assert.Equal(t, s.pending.OpID, s.slot())
 		saved := s.load(t)
 		assert.Equal(t, s.pending, *saved.Dependencies)
-		assert.EqualValues(t, "checking_design_dependencies",
-			s.cp.adoptionForDesign(s.insp, s.target, saved, s.slot()).NextAction)
+		shown, err := s.cp.readWorkspaceAdoption(s.user)
+		require.NoError(t, err)
+		assert.EqualValues(t, "checking_design_dependencies", shown.NextAction)
+		if assert.NotNil(t, shown.RunningCheck) {
+			assert.Equal(t, s.pending.OpID, shown.RunningCheck.OpID)
+			_, unobserved := shown.RunningCheck.Progress.AsUnobserved()
+			assert.True(t, unobserved, "this server cannot follow the earlier check")
+		}
+		assertRefusalSays(t, s.cp.StopRepositoryCheck(s.user, &genhighbay.StopRepositoryCheckPayload{
+			OpID: s.pending.OpID,
+		}), "conflict", "it started before this Highbay server started")
+		assert.Empty(t, s.load(t).Stopped, "the refusal records no owner stop")
 		// A request saved meanwhile waits for the held check.
 		assert.EqualValues(t, "queued", s.saveRequest(t, s.target.Commit, "5c1d6e0b-2f9e-4a37-9d63-2b0f61c4a8e1").Delivery.State)
 
@@ -248,6 +258,16 @@ func TestUnconfirmedDependencyCheckIsSavedOnceStorageRecovers(t *testing.T) {
 			s.restart(t)
 			assert.Equal(t, running, s.load(t), "the check still reads as running")
 			assert.Equal(t, op, s.slot())
+			// The restarted server reports its own save retry, not a check
+			// an earlier server still runs, and refuses Stop for it.
+			shown, err := s.cp.readWorkspaceAdoption(s.user)
+			require.NoError(t, err)
+			if assert.NotNil(t, shown.RunningCheck) {
+				_, unsaved := shown.RunningCheck.Progress.AsUnsaved()
+				assert.True(t, unsaved, "the check reports its unsaved result")
+			}
+			assertRefusalSays(t, s.cp.StopRepositoryCheck(s.user, &genhighbay.StopRepositoryCheckPayload{OpID: op}),
+				"conflict", unsavedCheckMessage)
 
 			// The next pass's save is published but not flushed.
 			restore := failAdoptionFlushes(t, s.cp, everyAdoption)
@@ -263,6 +283,7 @@ func TestUnconfirmedDependencyCheckIsSavedOnceStorageRecovers(t *testing.T) {
 			if assert.NotNil(t, overview.Adoption.UnconfirmedCheck) {
 				assert.Equal(t, op, overview.Adoption.UnconfirmedCheck.OpID)
 			}
+			assert.Nil(t, overview.Adoption.RunningCheck, "the published save ends the retry")
 		})
 	}
 }
@@ -284,7 +305,8 @@ func testUnconfirmedDependencyCheckSavedWhileServing(t *testing.T) {
 		s.cp.adoptionForDesign(s.insp, s.target, saved, s.slot()).NextAction)
 
 	// On the other checkout, a save refused before publication still keeps
-	// the earlier check's slot. The owner cannot confirm it just yet.
+	// the earlier check's slot, and the wait says its result is unsaved. The
+	// owner cannot confirm it just yet.
 	current := s.advance(t)
 	waiting, err := s.cp.GetWorkspace(s.user)
 	require.NoError(t, err)
@@ -292,12 +314,24 @@ func testUnconfirmedDependencyCheckSavedWhileServing(t *testing.T) {
 	assert.EqualValues(t, "wait_for_repository_check", waiting.Adoption.NextAction)
 	assert.Nil(t, waiting.Adoption.UnconfirmedCheck)
 	require.NotNil(t, waiting.Adoption.RepositoryCheckWait)
-	earlier, found := waiting.Adoption.RepositoryCheckWait.Reason.AsEarlierCheck()
-	require.True(t, found)
-	assert.Equal(t, &genhighbay.EarlierRepositoryCheck{
-		Check: "dependencies", Commit: s.target.Commit, ModulePath: s.target.Module,
+	earlier, found := waiting.Adoption.RepositoryCheckWait.Reason.AsUnsavedCheck()
+	require.True(t, found, "the wait says the earlier check's result is unsaved")
+	assert.Equal(t, &genhighbay.UnsavedEarlierRepositoryCheck{
+		Check: "dependencies", Commit: s.target.Commit, ModulePath: s.target.Module, Reason: "storage",
 	}, earlier)
 	assert.True(t, waiting.Adoption.RepositoryCheckWait.AcceptsRequests)
+	// Activity reads the earlier check from its own record, never from the
+	// selected checkout's readiness: its result is not saved.
+	assert.Nil(t, waiting.Adoption.RunningCheck, "the selected checkout runs no check")
+	if shown := projectRepositoryCheck(waiting); assert.NotNil(t, shown) {
+		observed, ok := shown.State.AsProgress()
+		if assert.True(t, ok, "the check holding the slot reports its progress") {
+			assert.Equal(t, stoppedDependencies, observed.Check)
+			assert.Equal(t, s.pending.OpID, observed.Observation.OpID)
+			_, unsaved := observed.Observation.Progress.AsUnsaved()
+			assert.True(t, unsaved, "the check reports its unsaved result")
+		}
+	}
 	_, err = s.cp.RunBaselineCheck(s.user, &genhighbay.RunBaselineCheckPayload{Commit: current})
 	assertRefusalSays(t, err, "conflict", "wait for the repository check shown in Discover")
 	confirmation := &genhighbay.ConfirmCheckStoppedPayload{OpID: s.pending.OpID}
@@ -894,7 +928,8 @@ func TestDependencyCheckKeepsObservedVersionsUntilRetry(t *testing.T) {
 				active := s.slot()
 				assert.NotEmpty(t, active)
 				assert.NotEqual(t, held.OpID, active)
-				assert.ErrorContains(t, s.cp.saveAdoptionDependencyResult(s.user, priorCheck), "lost its active operation")
+				_, err := s.cp.saveAdoptionDependencyResult(priorCheck)
+				assert.ErrorContains(t, err, "lost its active operation")
 				assert.Equal(t, active, s.slot())
 				triedLateSave.Store(true)
 			})

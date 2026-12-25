@@ -64,6 +64,26 @@ function assertAppearsBefore(haystack, first, second, message) {
   assert.ok(firstAt < secondAt, message);
 }
 
+// alerts lists the text of each workspace error alert in rendered markup, in
+// page order, so a test can see a result shown twice or not at all.
+function alerts(markup) {
+  return [...markup.matchAll(/<p class="workspace-error" role="alert">([^<]*)<\/p>/g)].map(([, text]) => text);
+}
+
+// busyButton matches a button that waits for its reply: busy and
+// unavailable, yet not disabled, so it keeps keyboard focus. It shows label
+// and keeps idle, the label it had, in its width.
+function busyButton(label, idle) {
+  return new RegExp(`<button(?=[^>]*aria-busy="true")(?=[^>]*aria-disabled="true")(?![^>]*\\sdisabled="")[^>]*>` +
+    `<span class="ui-button-label" data-reserve="${idle}">${label}</span></button>`);
+}
+
+// labelled matches the rest of a button after its attributes: label, inside
+// the span that keeps a busy label's width when the button has one.
+function labelled(label) {
+  return `>(?:<span class="ui-button-label" data-reserve="[^"]*">${label}</span>|${label})</button>`;
+}
+
 // consumer builds the generated module from an authored failure composition.
 // The real server contract is exercised separately without these substitutions.
 function consumer(extraTyped = false) {
@@ -178,8 +198,12 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   const options = { agents: installed, suggested_choices: { guide: { ...codex, yolo: true }, skeptic: { ...claude, yolo: true } } };
   const team = { roles: [], saved_choices: {} };
   const calls = [];
+  // visit is the page the person has open; a test opens another page by
+  // counting it up.
+  let visit = 0;
   const host = {
     draftScope: "first",
+    visit: () => visit,
     getTeam: () => team,
     getAdoption: () => undefined,
     adoption: { isOutputOpen: () => false, openImportPath: () => undefined },
@@ -485,7 +509,162 @@ test("the Work brief shows saved Models choices and submits only draft overrides
       ...(beginsCheck ? ["check"] : []),
       ...(canAct ? ["start_saved_repository_brief"] : []),
     ], `saved request for ${step}, allowed=${canAct}`);
-    assert.equal(saved.state.startSavedMessage, canAct ? "The workspace cannot start this check." : null);
+    assert.equal(saved.state.requestActions.get("change")?.error ?? null,
+      canAct ? "The workspace cannot start this check." : null);
+  }
+
+  // Each saved request owns its Start or Architect notice until the server
+  // replies: a second Continue, an earlier Retry or a Start on that request
+  // sends nothing, and a Start waits while another request's Start does. A
+  // reply changes only its own request and never opens another page. Each
+  // refused call is checked before it is awaited: a call that wrongly reached
+  // the server would wait on its held reply, so the count fails first.
+  const replies = new Map();
+  const sent = [];
+  const notified = [];
+  const opened = [];
+  const scoped = module.exports.createBriefController({
+    ...host,
+    getAdoption: () => ({ next_action: "check_design_dependencies" }),
+    adoption: { ...host.adoption, beginCheckAction: () => {} },
+    announceStatus: (text) => notified.push(text),
+    onBriefAccepted: (brief) => opened.push(brief.change_id),
+    onBriefUpdated: () => {},
+    rereadAfterAction: async () => true,
+    request: (operation, payload) => {
+      sent.push(`${operation} ${payload.change_id}`);
+      return new Promise((resolve) => replies.set(payload.change_id, resolve));
+    },
+  });
+  const { startError, startState } = module.exports;
+  const actions = scoped.state.requestActions;
+  const commitA = "a".repeat(40);
+  const continuedA = scoped.continueDesign("chg-a", commitA);
+  const repeated = [scoped.continueDesign("chg-a", commitA), scoped.sendBrief("chg-a"),
+    scoped.startSavedBrief("chg-a", commitA, undefined, undefined)];
+  await nextTurn();
+  assert.deepEqual(sent, ["continue_repository_design chg-a"], "one action per request until its reply");
+  await Promise.all(repeated);
+  assert.equal(startState(actions, "chg-b"), "ready", "a notice on A leaves B's Start alone");
+  const startedB = scoped.startSavedBrief("chg-b", commitA, undefined, undefined);
+  const heldC = scoped.startSavedBrief("chg-c", commitA, undefined, undefined);
+  await nextTurn();
+  assert.deepEqual(sent.slice(1), ["start_saved_repository_brief chg-b"], "one Start at a time across requests");
+  await heldC;
+  assert.equal(startState(actions, "chg-b"), "starting");
+  assert.equal(startState(actions, "chg-c"), "held");
+  assert.equal(startState(actions, "chg-a"), "held");
+  replies.get("chg-a")(serverReply(503, "team_unavailable", "Highbay could not connect to Chorus. Run highbay up, then try again."));
+  await continuedA;
+  assert.equal(actions.get("chg-a")?.error, "Highbay could not connect to Chorus. Run highbay up, then try again.");
+  assert.equal(startError(actions, "chg-a"), null, "a notice's error is not a Start error");
+  assert.equal(actions.get("chg-b")?.error, null, "A's refusal stays on A");
+  assert.deepEqual(notified, []);
+  scoped.clearRequestErrors();
+  assert.equal(actions.has("chg-a"), false, "opening another page drops a settled error");
+  assert.equal(startState(actions, "chg-b"), "starting", "and keeps a Start still waiting for its reply");
+  replies.get("chg-b")({ ok: true, result: { change_id: "chg-b", delivery: { state: "queued", commit: commitA } } });
+  await startedB;
+  assert.equal(actions.size, 0, "a successful reply leaves nothing behind");
+  assert.deepEqual(notified, [`Request saved for commit ${commitA.slice(0, 7)}.`]);
+  assert.deepEqual(opened, [], "no reply opens another request's page");
+
+  // A Start or notice stays pending until the page has reread what its reply
+  // changed, so the stale page never offers that action again and a second
+  // press sends nothing. Only an accepted reply is announced; a refused one
+  // leaves its error. Continue's conflict leaves none once the server answers
+  // the reread, since the page shows the current step, also when the reread's
+  // parts changed between them and the page reads them again; its failed
+  // reread, a failed wake and every Start refusal keep their errors. A Start
+  // refusal other than a conflict changes nothing to reread.
+  const rereads = [];
+  const replyFor = new Map();
+  const posts = [];
+  const announcements = [];
+  const lifecycle = module.exports.createBriefController({
+    ...host,
+    getAdoption: () => ({ next_action: "check_design_dependencies" }),
+    adoption: { ...host.adoption, beginCheckAction: () => {} },
+    announceStatus: (text) => announcements.push(text),
+    onBriefAccepted: () => {},
+    onBriefUpdated: () => {},
+    rereadAfterAction: () => new Promise((resolve) => rereads.push(resolve)),
+    request: async (operation, payload) => {
+      posts.push(`${operation} ${payload.change_id}`);
+      return replyFor.get(payload.change_id);
+    },
+  });
+  const notice = (changeID) => lifecycle.continueDesign(changeID, commitA);
+  const start = (changeID) => lifecycle.startSavedBrief(changeID, commitA, undefined, undefined);
+  const wakeFailure = "Highbay could not connect to Chorus. Run highbay up, then try again.";
+  for (const [name, changeID, press, reply, reread, error, announcement] of [
+    ["accepted notice", "n-accepted", notice, { ok: true, result: {} }, true, undefined, ["The Architect was notified."]],
+    ["notice another tab already sent", "n-other-tab", notice,
+      serverReply(409, "conflict", "This page was out of date. It sent no new message."), true, undefined, []],
+    ["refused notice whose reread failed", "n-reread-failed", notice,
+      serverReply(409, "conflict", "This page was out of date. It sent no new message."), false, "This page was out of date. It sent no new message.", []],
+    ["refused notice whose reread was outdated", "n-reread-outdated", notice,
+      serverReply(409, "conflict", "This page was out of date. It sent no new message."), "outdated", undefined, []],
+    ["notice the Architect could not receive", "n-wake-failed", notice,
+      serverReply(503, "team_unavailable", wakeFailure), true, wakeFailure, []],
+    ["accepted Start", "s-accepted", start,
+      { ok: true, result: { change_id: "s-accepted", delivery: { state: "queued", commit: commitA } } }, true, undefined,
+      [`Request saved for commit ${commitA.slice(0, 7)}.`]],
+    ["Start after the checkout moved", "s-moved", start,
+      serverReply(409, "conflict", "the checkout moved"), true, "the checkout moved", []],
+    ["refused Start", "s-refused", start,
+      serverReply(422, "unprocessable", "The workspace cannot start this check."), undefined,
+      "The workspace cannot start this check.", []],
+  ]) {
+    posts.length = 0;
+    announcements.length = 0;
+    rereads.length = 0;
+    replyFor.set(changeID, reply);
+    const pressed = press(changeID);
+    await nextTurn();
+    const operation = press === notice ? "continue_repository_design" : "start_saved_repository_brief";
+    assert.deepEqual(posts, [`${operation} ${changeID}`], `${name}: one post`);
+    if (reread !== undefined) {
+      assert.equal(rereads.length, 1, `${name}: the page rereads after the reply`);
+      assert.equal(lifecycle.state.requestActions.get(changeID)?.pending, true, `${name}: pending through the reread`);
+      await press(changeID);
+      assert.equal(posts.length, 1, `${name}: a press during the reread sends nothing`);
+      rereads[0](reread);
+    } else {
+      assert.equal(rereads.length, 0, `${name}: nothing to reread`);
+    }
+    await pressed;
+    assert.equal(lifecycle.state.requestActions.get(changeID)?.pending ?? false, false, `${name}: settled`);
+    assert.equal(lifecycle.state.requestActions.get(changeID)?.error, error, `${name}: error`);
+    assert.deepEqual(announcements, announcement, `${name}: announcement`);
+  }
+
+  // A reply that arrives after the person opened another page is not
+  // announced there, and still settles once its reread returns.
+  let releaseReply;
+  const away = module.exports.createBriefController({
+    ...host,
+    getAdoption: () => ({ next_action: "check_design_dependencies" }),
+    adoption: { ...host.adoption, beginCheckAction: () => {} },
+    announceStatus: (text) => announcements.push(text),
+    onBriefAccepted: () => {},
+    onBriefUpdated: () => {},
+    rereadAfterAction: async () => true,
+    request: () => new Promise((resolve) => { releaseReply = resolve; }),
+  });
+  for (const [name, changeID, press, reply] of [
+    ["notice", "n-left", (id) => away.continueDesign(id, commitA), { ok: true, result: {} }],
+    ["Start", "s-left", (id) => away.startSavedBrief(id, commitA, undefined, undefined),
+      { ok: true, result: { change_id: "s-left", delivery: { state: "queued", commit: commitA } } }],
+  ]) {
+    announcements.length = 0;
+    const pressed = press(changeID);
+    await nextTurn();
+    visit++;
+    releaseReply(reply);
+    await pressed;
+    assert.deepEqual(announcements, [], `${name}: not announced on the page opened since`);
+    assert.equal(away.state.requestActions.has(changeID), false, `${name}: settled`);
   }
 });
 
@@ -1192,6 +1371,29 @@ test("workspace reads explain known recovery failures and preserve other errors"
       assert.equal(waitingBuildActions(underReview, false, () => {}).addWaiting, undefined);
     }
   });
+  await t.test("a revision between the two reads shows only the newer request", async () => {
+    // The workspace listed refunds@1 and the card already holds refunds@2.
+    const latest = { unreadable: [], merged: [], agreement_summaries: [],
+      designing: [{ change_id: "refunds", state: "proposal", request_revision: "refunds@1" }] };
+    const newer = { change_id: "refunds", brief: "Cap refunds", action: "none" };
+    const older = { change_id: "refunds", brief: "Cap refunds", action: "continue" };
+    const card = { change_id: "refunds", request_revision: "refunds@2", status: "needs_confirmation", based_on: [] };
+    const reading = async (op) => ({ ok: true, result: op === "read_submitted_brief" ? newer : card });
+    const page = { kind: "change", id: "refunds" };
+    for (const [name, at, existing, shown] of [
+      ["the request page shows the request its reply changed", page, { brief: older }, true],
+      ["a design on the page is not mixed with it", page, { brief: older, card }, false],
+      ["an open proposal is not mixed with it", { ...page, proposal: { revision: "refunds@1" } }, { brief: older }, false],
+      ["another request's page keeps its own", page, { brief: { ...older, change_id: "other" } }, false],
+      ["a page still opening waits for both", page, null, false],
+    ]) {
+      const read = await readSelectedChange(at, latest, existing, signal, reading,
+        { editingProposal: () => false, observeUpdates: () => {} });
+      assert.equal(read.kind, "outdated", name);
+      assert.equal(read.selected?.brief, shown ? newer : undefined, name);
+      if (shown) assert.deepEqual(Object.keys(read.selected), ["brief"], `${name}: no design comes with it`);
+    }
+  });
 });
 
 test("terminal OSC 52 decoder accepts UTF-8 writes, rejects read queries, and requires terminal focus", () => {
@@ -1683,9 +1885,8 @@ test("Discover views derive manual actions strictly from server brief.action and
     messages: [],
     disabled: false,
     sending: false,
-    message: null,
-    startingSaved: false,
-    startSavedMessage: null,
+    actionError: null,
+    start: "ready",
     activeNote: null,
     sendingNote: false,
     onSend: () => {},
@@ -1712,7 +1913,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     ...baseBriefProps,
     brief: sentBrief,
   }));
-  assert.match(sentHtml, /<h1>Your request<\/h1>/);
+  assert.match(sentHtml, /<h1 tabindex="-1">Your request<\/h1>/);
   assert.match(sentHtml, /class="stage-subtitle brief-delivery-status">Sent to the Architect\. It hasn’t been opened yet\.<\/p><section class="brief-original"/);
   assert.ok(sentHtml.includes("cmd/orders"), "right rail must show the bound service scope");
   assert.equal(sentHtml.includes("Send to Architect"), false, "durable sent state must never show manual Send");
@@ -1757,7 +1958,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
     }] },
   }));
-  assert.match(startingHtml, /<h1>Your request<\/h1>/);
+  assert.match(startingHtml, /<h1 tabindex="-1">Your request<\/h1>/);
   const stoppedHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     brief: sentBrief,
@@ -1766,7 +1967,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       attention: "none", assignment: "nothing_owed", has_terminal: false, terminal_managed: true,
     }] },
   }));
-  assert.match(stoppedHtml, /<h1>Your request<\/h1>/);
+  assert.match(stoppedHtml, /<h1 tabindex="-1">Your request<\/h1>/);
   assert.equal(stoppedHtml.includes("Start the Architect"), false, "recovery belongs to the activity panel");
   assert.equal(stoppedHtml.includes("Send to Architect"), false, "Start is the only recovery action");
   const waitingHtml = renderToStaticMarkup(React.createElement(BriefView, {
@@ -1778,7 +1979,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
     }] },
   }));
-  assert.match(waitingHtml, /<h1>Your request<\/h1>/);
+  assert.match(waitingHtml, /<h1 tabindex="-1">Your request<\/h1>/);
   assert.equal(waitingHtml.includes("Send to Architect"), false, "a reachable Architect already received the request");
   assert.equal(waitingHtml.includes("The Architect is idle"), false, "show one waiting cue");
   const unsentHtml = renderToStaticMarkup(React.createElement(BriefView, {
@@ -1805,19 +2006,31 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.equal(queuedHtml.includes("Send to Architect"), false, "queued state must never show manual Send");
   assert.equal(queuedHtml.includes("Start designing"), false);
 
-  // An interrupted first delivery still has an explicit action for the saved request.
-  const retryHtml = renderToStaticMarkup(React.createElement(BriefView, {
-    ...baseBriefProps,
-    brief: {
-      change_id: "chg-retry",
-      brief: "Add refund webhooks.",
-      attachments: [],
-      submitted_at: "2026-12-08T12:00:00Z",
-      action: "retry",
-      delivery: { commit: commitA, state: "retry" },
-    },
-  }));
-  assert.match(retryHtml, /could not confirm that the Architect received your saved request\.[\s\S]*>Retry request delivery</);
+  // An interrupted first delivery still has an explicit action for the saved
+  // request. Its Retry block states the next step once: the request says
+  // nothing more, never that it waits for the checks, and the repository card
+  // stays beside it, after the checks passed and while they still run.
+  for (const [name, adoption] of [
+    ["after the checks passed", passingAdoption],
+    ["while the checks run", { ...passingAdoption, next_action: "wait_for_baseline" }],
+  ]) {
+    const retryHtml = renderToStaticMarkup(React.createElement(BriefView, {
+      ...baseBriefProps,
+      adoption,
+      adoptionPanel: () => React.createElement("section", { "data-repository-card": "" }),
+      brief: {
+        change_id: "chg-retry",
+        brief: "Add refund webhooks.",
+        attachments: [],
+        submitted_at: "2026-12-08T12:00:00Z",
+        action: "retry",
+        delivery: { commit: commitA, state: "retry" },
+      },
+    }));
+    assert.match(retryHtml, /could not confirm that the Architect received your saved request\.[\s\S]*>Retry request delivery</, name);
+    assert.deepEqual([retryHtml.match(/could not confirm/g)?.length, /Waiting for the repository checks|hasn’t opened this request/.test(retryHtml),
+      retryHtml.includes("data-repository-card")], [1, false, true], name);
+  }
 
   const earlyDirection = {
     revision: 1,
@@ -1880,6 +2093,8 @@ test("Discover views derive manual actions strictly from server brief.action and
     },
   }));
   assert.ok(staleHtml.includes("Repository is at a different commit"));
+  // That heading names the commit, so the request's section names itself.
+  assert.match(staleHtml, /<h2 id="highbay-saved-request"[^>]*>Your request<\/h2><p>Add refund webhooks\./);
   // With nothing to choose but the start, the request keeps leading.
   assert.match(staleHtml, /^<main class="workspace-main" data-layout="solo"[\s\S]*Add refund webhooks\.[\s\S]*Start designing/);
   assert.ok(staleHtml.includes("Start designing"), "start action on a different commit must show Start designing");
@@ -1895,7 +2110,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     ...baseBriefProps,
     adoption: failedCommit,
     brief: { ...sentBrief, architect_read_at: "2026-12-08T12:01:00Z" },
-    adoptionPanel: React.createElement(AdoptionPanel, {
+    adoptionPanel: () => React.createElement(AdoptionPanel, {
       adoption: failedCommit,
       inFeatureBrief: true,
       requestSaved: true,
@@ -1913,7 +2128,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       ...olderRequest,
       brief: { ...sentBrief, attachments: [{ name: "requirements.txt", size_bytes: 12 }], ...progress },
     }));
-    assert.match(failedHtml, /<h1>Existing tests failed<\/h1>/);
+    assert.match(failedHtml, /<h1 tabindex="-1">Existing tests failed<\/h1>/);
     assert.match(failedHtml, /Checked commit <code>bbbbbbb<\/code>/);
     assert.match(failedHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Prepare a fix/);
     assert.match(failedHtml, /Commit your fix to test it here\.[\s\S]*Add refund webhooks\.[\s\S]*requirements\.txt/);
@@ -2258,11 +2473,18 @@ test("Discover views derive manual actions strictly from server brief.action and
     onOpenOutput: () => {},
     onRefresh: () => {},
   };
-  const runningSavedHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, runningSavedProps));
+  // The running baseline carries the step the server observed of it.
+  const runningSavedHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
+    ...runningSavedProps,
+    adoption: {
+      ...runningSavedProps.adoption,
+      running_check: { op_id: runningSavedProps.adoption.baseline.op_id, progress: { type: "preparing", value: { step: "source" } } },
+    },
+  }));
   assert.equal(runningSavedHtml.includes("No serving entry point found"), false, "already-scoped saved request must omit service notice");
   assert.equal(runningSavedHtml.includes("You can write and save your request"), false, "saved request running card must not tell the user to save it again");
   assert.equal(runningSavedHtml.includes("notify the Architect"), false, "saved request running card must stay factual even for standalone checks");
-  assert.match(runningSavedHtml, /These tests show which failures were already present before your change\./);
+  assert.match(runningSavedHtml, /Copying the committed module\./);
   assert.equal(runningSavedHtml.match(/\baaaaaaa\b/g)?.length, 1, "the repository heading already names the commit");
   assert.doesNotMatch(runningSavedHtml, /with your file and network access/);
 
@@ -2357,6 +2579,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick a package or add a service.", files: noFindingFiles }],
     },
     baseline: { op_id: "0123456789abcdef0123456789abcdef", commit: commitA, module_path: "example.com/orders", state: "running" },
+    running_check: { op_id: "0123456789abcdef0123456789abcdef", progress: { type: "preparing", value: { step: "source" } } },
     next_action: "wait_for_baseline",
   };
   const stageProps = {
@@ -2434,10 +2657,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     onChangeBuildLaunchPermissions: noop,
     onAgreeProposal: noop,
     onUpdateProposal: noop,
-    waking: false,
-    wakeMessage: null,
-    startingSavedBrief: false,
-    startSavedBriefMessage: null,
+    requestActions: new Map(),
     savedServiceChoices: {},
     savedStrategyChoices: {},
     onChangeSavedService: noop,
@@ -2499,7 +2719,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     "WorkspaceStageBody must suppress the no-entrypoint notice when the open saved request already has a service");
   assert.equal(scopedStageHtml.includes("You can write and save your request"), false,
     "A running baseline should not tell the user to save the request again");
-  assert.match(scopedStageHtml, /These tests show which failures were already present before your change\./);
+  assert.match(scopedStageHtml, /Copying the committed module\./);
   assert.ok(scopedStageHtml.includes("cmd/orders"));
 
   const unscopedBlockedHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
@@ -2722,6 +2942,15 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.match(renderRepair({ ...checkingUpdate, diff_available: false }), /Review files/);
   assert.doesNotMatch(updateHtml, /Tests in the update|View update test output/);
   assert.match(updateHtml, /evaluates the committed design before running tests/);
+  const designProgress = renderRepair({
+    ...checkingUpdate,
+    running_check: {
+      op_id: checkingUpdate.candidate.candidate_check.op_id,
+      progress: { type: "preparing", value: { step: "repair_design" } },
+    },
+  });
+  assert.match(designProgress, /Evaluating the committed design\./);
+  assert.doesNotMatch(designProgress, /Tests in the update|View update test output/);
 
   // A published result can identify which tests are running and expose completed output.
   const proofHtml = renderRepair({
@@ -2737,6 +2966,118 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.match(proofHtml, /Tests in the update passed/);
   assert.match(proofHtml, /View update test output/);
   assert.match(proofHtml, /The original tests from commit \w+ are running/);
+  const checkingOriginal = {
+    ...checkingUpdate,
+    candidate: {
+      ...checkingUpdate.candidate,
+      candidate_check: pureProdCandidate.candidate_check,
+      original_test_proof: { ...pureProdCandidate.original_test_proof, state: "running" },
+    },
+    running_check: {
+      op_id: pureProdCandidate.original_test_proof.op_id,
+      progress: { type: "testing", value: { finished: 3, failed: 1 } },
+    },
+  };
+  const originalProgress = renderRepair(checkingOriginal);
+  assert.match(originalProgress, /Original tests.*?3 packages checked.*?1 failed/s);
+  const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx");
+  const repairActivity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    showAgents: true, stageAgents: [], working: new Set(),
+    observed: [{ subject: { type: "project", value: {} }, work: [{ actor: { type: "highbay", value: "repair_check" } }] }],
+    workspace: {
+      designing: [], merged: [], waiting: [], test_repair: checkingOriginal,
+      team: { roles: [], recent_messages: [], channel: "#team" },
+    },
+    address: { kind: "project" }, changes: [], serviceTitles: new Map(),
+    agents: { state: { agentMessageDrafts: new Map() } }, disconnected: true,
+  }));
+  // The one-line row leads with the observed fact; the full sentence follows
+  // the operation in the list and in the announcement.
+  const closedLine = (fact) => new RegExp(`activity-panel-separator">·</span> ${fact}</span>`);
+  assert.match(repairActivity, closedLine("Last heard: 1 failed · 3 packages checked"));
+  assert.match(repairActivity, /Checking the original tests · Running tests: 3 packages checked, 1 failed, when last heard\./);
+  // Every first-use row names its check in the words Discover uses for it and
+  // follows the name with the card's sentence; the one-line row leads with the
+  // short fact while the check runs and reports progress. A stopping check is
+  // named while it stops, a check this server never observed is named without
+  // saying that it runs, and a result Highbay retries to save is one sentence
+  // of its own. The row reads only the server's reading of the check holding
+  // the slot, never the selected checkout's readiness, which can describe
+  // another commit: the default workspace shows baseline tests of another
+  // commit testing, so a row that read it would show their progress.
+  const baselineOp = "5".repeat(32);
+  const dependencyOp = "6".repeat(32);
+  const otherCommit = {
+    next_action: "wait_for_baseline", baseline: { op_id: "7".repeat(32), state: "running" },
+    running_check: { op_id: "7".repeat(32), progress: { type: "testing", value: { finished: 9, failed: 4 } } },
+  };
+  const slotActivity = (state, disconnected = false, adoption = otherCommit) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    showAgents: true, stageAgents: [], working: new Set(),
+    observed: [{ subject: { type: "project", value: {} }, work: [{ actor: { type: "repository_check", value: { state } } }] }],
+    workspace: {
+      designing: [], merged: [], waiting: [], adoption,
+      team: { roles: [], recent_messages: [], channel: "#team" },
+    },
+    address: { kind: "project" }, changes: [], serviceTitles: new Map(),
+    agents: { state: { agentMessageDrafts: new Map() } }, disconnected,
+  }));
+  const observing = (check, opID, progress, disconnected = false) => slotActivity({
+    type: "progress", value: { check, observation: { op_id: opID, progress } },
+  }, disconnected);
+  const testsAt = (progress) => observing("baseline", baselineOp, progress);
+  const dependenciesAt = (progress, disconnected = false) => observing("dependencies", dependencyOp, progress, disconnected);
+  const stoppingCheck = (check) => slotActivity({ type: "stopping", value: { check } });
+  const preparingReason = "Preparing the repository to read this commit’s Go module versions";
+  const comparingReason = "Comparing this commit’s Go module versions with the versions Highbay needs to read its design";
+  const preparing = (step) => ({ type: "preparing", value: { step } });
+  const testing = (finished, failed) => ({ type: "testing", value: { finished, failed } });
+  const unobserved = { type: "unobserved", value: {} };
+  const earlierServer = "After a restart, Highbay can’t track or stop this check. This page updates automatically when it ends.";
+  const otherCommitProgress = /9 packages checked|4 failed/;
+  for (const [name, html, closed, open, absent] of [
+    ["running tests", testsAt(testing(2, 0)),
+      "2 packages checked", "Checking baseline tests · Running tests: 2 packages checked.", /Checking the repository/],
+    ["failing tests", testsAt(testing(14, 1)),
+      "1 failed · 14 packages checked", "Checking baseline tests · Running tests: 14 packages checked, 1 failed.", /test packages/],
+    ["tests before their first package", testsAt(testing(0, 0)),
+      "No package checked yet", "Checking baseline tests · Running tests. No package checked yet.", /0 packages/],
+    ["stopping tests", stoppingCheck("baseline"),
+      "Stopping baseline tests", "Stopping baseline tests", /Checking baseline tests|Running tests/],
+    ["tests from an earlier server", testsAt(unobserved),
+      "Baseline tests", `Baseline tests · ${earlierServer}`, /Checking baseline tests|this Highbay server/],
+    ["a dependency check preparing its repository", dependenciesAt(preparing("dependency_source")),
+      "Preparing the repository", `Checking design dependencies · ${preparingReason}.`, /for the dependency check/],
+    ["a dependency check comparing module versions", dependenciesAt(preparing("dependencies")),
+      "Comparing Go module versions", `Checking design dependencies · ${comparingReason}.`, /Checking Go dependencies/],
+    ["a dependency check when Highbay was last heard", dependenciesAt(preparing("dependencies"), true),
+      "Last heard: Comparing Go module versions", `Checking design dependencies · Last heard: ${comparingReason}.`, /when last heard/],
+    ["a stopping dependency check", stoppingCheck("dependencies"),
+      "Stopping dependency check", "Stopping dependency check", /Checking design dependencies|Comparing/],
+    ["a dependency check from an earlier server", dependenciesAt(unobserved),
+      "Dependency check", `Dependency check · ${earlierServer}`, /Checking design dependencies|this Highbay server/],
+    ["a passed dependency check waiting for the next step", slotActivity({ type: "dependencies_passed", value: {} }),
+      "Design dependencies passed", "Design dependencies passed", /Checking design dependencies|Comparing/],
+    ["a service boundary check", slotActivity({ type: "service_imports", value: {} }),
+      "Checking service boundaries", "Checking service boundaries", /packages checked|Checking baseline tests/],
+  ]) {
+    assert.match(html, closedLine(closed), name);
+    assert.ok(html.includes(open), `${name}: ${open}`);
+    assert.doesNotMatch(html, absent, name);
+    assert.doesNotMatch(html, otherCommitProgress, `${name}: the selected checkout's check`);
+  }
+  for (const check of ["baseline", "dependencies"]) {
+    for (const [reason, fact, sentence] of [
+      ["storage", "Result not saved", /The check result isn’t saved yet\. Trying again\./],
+      ["no_space", "Disk full · result not saved", /the disk with Highbay’s state folder is full\. Free some space so the next try can save it\./],
+    ]) {
+      const saving = observing(check, dependencyOp, { type: "unsaved", value: { reason } });
+      assert.match(saving, closedLine(fact), `${check} ${reason}`);
+      assert.match(saving, sentence, `${check} ${reason}`);
+      assert.doesNotMatch(saving, /Checking baseline tests|Stopping baseline tests|Checking design dependencies|Stopping dependency check|Highbay couldn/,
+        `${check} ${reason}`);
+      assert.doesNotMatch(saving, otherCommitProgress, `${check} ${reason}: the selected checkout's check`);
+    }
+  }
 
   // One execution has one output action, including when its original coverage is incomplete.
   const unchangedCandidate = {
@@ -3135,6 +3476,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     { ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, module_directory: ".", text: "diff page 1\n", next_cursor: "cur-1" } },
     { ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, module_directory: ".", text: "diff page 2\n", next_cursor: "cur-2" } },
   ];
+  const read = async () => { refreshes += 1; return repairConnected; };
   const controller = createAdoptionController({
     closeReference: () => {},
     getCheckedReviews: () => ({ repair: currentRepair, cleanup: undefined }),
@@ -3142,9 +3484,11 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       calls.push({ op, payload });
       return responses.shift();
     },
-    refresh: async () => { refreshes += 1; return repairConnected; },
+    refresh: read,
+    rereadAfterAction: read,
     render: () => {},
     canAct: () => repairConnected,
+    visit: () => 0,
     announceStatus: () => {},
   });
   controller.openRepairDiff(repairID);
@@ -4153,6 +4497,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     pending: null,
     error: null,
     confirmedKey: cleanupConfirmationKey(readyCleanup),
+    inFeatureBrief: true,
+    namedByStage: true,
     onStartCleanup: () => {},
     onSkipCleanup: () => {},
     onApproveCleanup: () => {},
@@ -4165,6 +4511,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onRefresh: () => {},
   }));
   assert.match(confirmedCleanupHtml, /<button(?![^>]*disabled)[^>]*>Approve and apply cleanup<\/button>/);
+  // A cleanup keeps its own name, also where the page heading names the migration's step.
+  assert.match(confirmedCleanupHtml, /<h2 id="[^"]+" tabindex="-1">Legacy cleanup<\/h2>/);
 
   assert.notEqual(cleanupConfirmationKey(readyCleanup), cleanupConfirmationKey({
     ...readyCleanup,
@@ -4423,10 +4771,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       announceStatus: () => {},
     }),
     disabled: false,
-    waking: false,
-    wakeMessage: null,
-    startingSavedBrief: false,
-    startSavedBriefMessage: null,
+    requestActions: new Map(),
     savedServiceChoices: { "chg-feature": { type: "existing", value: { package_dir: "cmd/legacy" } } },
     savedStrategyChoices: { "chg-feature": "migrate_first" },
     activeNote: null,
@@ -4463,6 +4808,25 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const prepare = renderToStaticMarkup(WorkspaceBriefStage(checkedCommit));
   assert.match(prepare, /locally to check service boundaries[\s\S]*>Start designing</);
   assert.doesNotMatch(prepare, /Design my change|send it to the Architect/);
+  assert.match(prepare, new RegExp(`<button[^>]*${labelled("Start designing")}`));
+  assert.doesNotMatch(prepare, new RegExp(`<button[^>]*disabled=""[^>]*${labelled("Start designing")}`));
+  // A request shows only its own Start or notice and its own reply's error.
+  // Another request's Start, still waiting, only disables this Start. This
+  // request's own Start keeps focus while it waits: it is busy, not disabled.
+  const withActions = (entries) => renderToStaticMarkup(WorkspaceBriefStage({ ...checkedCommit, requestActions: new Map(entries) }));
+  const otherStart = withActions([["chg-other", { step: "start", pending: true, error: null }]]);
+  assert.match(otherStart, new RegExp(`<button[^>]*disabled=""[^>]*${labelled("Start designing")}`));
+  assert.match(withActions([["chg-feature", { step: "start", pending: true, error: null }]]),
+    busyButton("Starting…", "Start designing"));
+  const otherFailed = withActions([["chg-other", { step: "start", pending: false, error: "Another request could not start." }]]);
+  assert.doesNotMatch(otherFailed, new RegExp(`Another request could not start|disabled=""[^>]*${labelled("Start designing")}`));
+  assert.deepEqual(alerts(withActions([["chg-feature", { step: "start", pending: false, error: "This request could not start." }]])),
+    ["This request could not start."]);
+  // A notice's error whose reread page offers Start instead shows once,
+  // beside Start.
+  const movedNotice = withActions([["chg-feature", { step: "notify", pending: false, error: "Highbay could not connect to Chorus. Run highbay up, then try again." }]]);
+  assert.deepEqual(alerts(movedNotice), ["Highbay could not connect to Chorus. Run highbay up, then try again."]);
+  assert.match(movedNotice, new RegExp(`${labelled("Start designing")}<p class="workspace-error" role="alert">Highbay could not connect`));
   const checking = {
     ...checkedCommit, brief: { ...checkedCommit.brief, action: "none" },
     workspaceAdoption: { ...checkedCommit.workspaceAdoption, next_action: "checking_service_imports" },
@@ -4492,11 +4856,83 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   retry.props.onStartSaved();
   assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "adopt_with_request"]);
 
+  // Continue names the saved commit whose checks passed, which the server
+  // compares before it sends anything. Its card says what the Architect can
+  // do next and leaves out the saved filler. A feature behind its migration
+  // continues from the migration's card instead.
+  const continued = [];
+  const continueProps = {
+    ...checkedCommit,
+    brief: { ...checkedCommit.brief, action: "continue" },
+    workspaceAdoption: { ...checkedCommit.workspaceAdoption, next_action: "send_request" },
+  };
+  const continueRequest = WorkspaceBriefStage({ ...continueProps, onContinueDesign: (...args) => continued.push(args) });
+  const continueMarkup = renderToStaticMarkup(continueRequest);
+  assert.deepEqual(continueMarkup.match(/>Ask for a design</g), [">Ask for a design<"]);
+  assert.match(continueMarkup, new RegExp(
+    `<p>Checks passed\\. The Architect can now draft a design for your review\\.</p><button[^>]*${labelled("Ask for a design")}`));
+  assert.doesNotMatch(continueMarkup, /Request migration plan|Send to Architect|Waiting for baseline|Your request is saved/);
+  // The page heading names the request, so its section adds no second name.
+  assert.deepEqual(continueMarkup.match(/>Your request</g), [">Your request<"]);
+  assert.doesNotMatch(continueMarkup, /id="highbay-saved-request"/);
+  // Continue shows only this request's Architect notice and that notice's
+  // error; another request's notice leaves it enabled.
+  const continueWith = (entries) => renderToStaticMarkup(WorkspaceBriefStage({ ...continueProps, requestActions: new Map(entries) }));
+  const otherSending = continueWith([["chg-other", { step: "notify", pending: true, error: null }]]);
+  assert.doesNotMatch(otherSending, new RegExp(`>Sending…<|disabled=""[^>]*${labelled("Ask for a design")}`),
+    "another request's notice leaves Continue alone");
+  assert.match(continueWith([["chg-feature", { step: "notify", pending: true, error: null }]]),
+    busyButton("Sending…", "Ask for a design"));
+  assert.doesNotMatch(continueWith([["chg-other", { step: "notify", pending: false, error: "Another request changed." }]]),
+    /Another request changed/);
+  assert.deepEqual(alerts(continueWith([["chg-feature", { step: "notify", pending: false, error: "This request changed." }]])),
+    ["This request changed."]);
+  assert.deepEqual(alerts(continueWith([["chg-feature", { step: "start", pending: false, error: "A Start failed." }]])),
+    ["A Start failed."], "the request's last action result shows beside the action the page offers");
+  // A notice's error whose reread page offers no action still shows once, in
+  // the stage.
+  const sentElsewhere = renderToStaticMarkup(WorkspaceBriefStage({
+    ...continueProps, brief: { ...continueProps.brief, action: "none", delivery: { ...continueProps.brief.delivery, state: "sent" } },
+    requestActions: new Map([["chg-feature", { step: "notify", pending: false, error: "Highbay could not connect to Chorus. Run highbay up, then try again." }]]),
+  }));
+  assert.doesNotMatch(sentElsewhere, />Ask for a design<|>Start designing</);
+  assert.deepEqual(alerts(sentElsewhere), ["Highbay could not connect to Chorus. Run highbay up, then try again."]);
+  assert.equal(deliveryRowLabel({
+    change_id: "chg-feature", state: "reading", action: "continue", delivery: checkedCommit.brief.delivery,
+  }, { ...checkedCommit.workspaceAdoption, next_action: "send_request" }), "Ready to continue");
+  continueRequest.props.onSend();
+  const planProps = {
+    ...briefStageProps, onContinueDesign: (...args) => continued.push(args),
+    brief: { ...briefStageProps.brief, action: "continue" },
+    migration: { ...cleanupMigration, state: "ready_to_plan", cleanup: undefined, migration_commit: undefined,
+      checkout_commit: startCommit, can_stop: false },
+  };
+  const planFeature = WorkspaceBriefStage(planProps);
+  const planMarkup = renderToStaticMarkup(planFeature);
+  assert.deepEqual(planMarkup.match(/>Request migration plan</g), [">Request migration plan<"],
+    "the migration card owns the feature's continue");
+  assert.doesNotMatch(planMarkup, /Ask for a design|Checks passed\. The Architect can now/);
+  // The page heading names the migration's step, so the card goes by its
+  // plain name and keeps its focus target, and the request names itself.
+  assert.match(planMarkup, /<h1 tabindex="-1">Ready to plan the Golden Path migration<\/h1>/);
+  assert.match(planMarkup, /<h2 id="[^"]+" tabindex="-1">Repository migration<\/h2>/);
+  assert.doesNotMatch(planMarkup, /Migrate to Golden Path first/);
+  assert.match(planMarkup, /<h2 id="highbay-saved-request"[^>]*>Your request<\/h2><p>Add refund alerts\./);
+  // The card opens the passing check's boundary review of the migration's
+  // starting commit; a review of another commit is not this migration's.
+  const planWith = (commit) => renderToStaticMarkup(WorkspaceBriefStage({
+    ...planProps, workspaceAdoption: { ...importReviewFixture(commit), next_action: "send_request" },
+  }));
+  assert.deepEqual(planWith(startCommit).match(/>Review 2 service boundary exceptions</g), [">Review 2 service boundary exceptions<"]);
+  assert.doesNotMatch(planWith(migrationCommit), /service boundary exception/, "a review of another commit");
+  assert.doesNotMatch(planMarkup, /service boundary exception/, "no review without a passing check");
+  assert.deepEqual(continued, [["chg-feature", migrationCommit]]);
+
   // ProjectHome leads with the failed service boundary check, preserves the saved feature, and wires explicit retry.
   assert.equal(adoptionLeadsProjectHome(failed.workspaceAdoption, undefined, false), true);
   assert.equal(adoptionLeadsProjectHome(undefined, { state: "discarded", message: "Files were kept." }, false), false);
   assert.equal(adoptionLeadsProjectHome(undefined, { state: "discarded" }, false), false);
-  const homeRetryCards = renderToStaticMarkup(WorkspaceAdoptionCards({
+  const homeRetryProps = {
     workspaceAdoption: failed.workspaceAdoption,
     testRepair: undefined,
     migration: undefined,
@@ -4506,18 +4942,29 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     adoption: briefStageProps.adoption,
     disabled: false,
     primaryBaselineAction: false,
-    startingSavedBrief: false,
-    startSavedBriefMessage: null,
+    requestActions: new Map(),
     onStartSavedBrief: briefStageProps.onStartSavedBrief,
     onOpenTerminal: () => {},
     onNavigate: () => {},
     onRefresh: () => {},
-  }));
+  };
+  const homeRetryCards = renderToStaticMarkup(WorkspaceAdoptionCards(homeRetryProps));
   assert.ok(homeRetryCards.includes(serverDiagnostic));
   assert.match(homeRetryCards, /Service boundary check failed/);
   assert.match(homeRetryCards, /Saved request: <strong>Add refund alerts<\/strong>/);
   assert.match(homeRetryCards, /to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*Open saved request[\s\S]*>Refresh repository status</);
   assert.match(homeRetryCards, />View baseline test output</);
+  // The check card's retry starts the saved request it names: it shows that
+  // request's Start and error, and another request's waiting Start only
+  // disables it.
+  const checkCardWith = (entries) => renderToStaticMarkup(WorkspaceAdoptionCards({ ...homeRetryProps, requestActions: new Map(entries) }));
+  assert.match(checkCardWith([["chg-other", { step: "start", pending: true, error: null }]]),
+    new RegExp(`<button[^>]*disabled=""[^>]*${labelled("Retry boundary check")}`));
+  assert.match(checkCardWith([["chg-feature", { step: "start", pending: true, error: null }]]), />Starting…</);
+  assert.doesNotMatch(checkCardWith([["chg-other", { step: "start", pending: false, error: "Another request could not start." }]]),
+    /Another request could not start/);
+  assert.match(checkCardWith([["chg-feature", { step: "start", pending: false, error: "This request could not start." }]]),
+    /role="alert">This request could not start\.</);
 
   // An older held request offers the check on the newer passing commit.
   // Checking it does not offer to start the migration or send the request.
@@ -4537,8 +4984,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     disabled: false,
     primaryBaselineAction: false,
     options: { requestSaved: true, placement: "above" },
-    startingSavedBrief: false,
-    startSavedBriefMessage: null,
+    requestActions: new Map(),
     onStartSavedBrief: briefStageProps.onStartSavedBrief,
     onOpenTerminal: () => {},
     onNavigate: () => {},
@@ -4549,6 +4995,22 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(homeHeldRetry.includes(serverDiagnostic));
   assert.match(homeHeldRetry, /to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*Open saved request/);
   assert.doesNotMatch(homeHeldRetry, /Waiting for baseline|Start migration|>Refresh repository status</);
+  // The migration panel's retry shows only its feature's Start and error. A
+  // standalone migration's retry resumes the migration itself, so no
+  // request's Start error belongs on it.
+  const migrationCardWith = (migration, entries) => renderToStaticMarkup(WorkspaceAdoptionCards({
+    ...homeHeldProps, migration, requestActions: new Map(entries),
+  }));
+  assert.match(migrationCardWith(queuedMigration, [["chg-other", { step: "start", pending: true, error: null }]]),
+    new RegExp(`<button[^>]*disabled=""[^>]*${labelled("Retry boundary check")}`));
+  assert.doesNotMatch(migrationCardWith(queuedMigration,
+    [["chg-other", { step: "start", pending: false, error: "Another request could not start." }]]), /Another request could not start/);
+  assert.match(migrationCardWith(queuedMigration,
+    [["chg-feature", { step: "start", pending: false, error: "This request could not start." }]]), /role="alert">This request could not start\.</);
+  const standaloneRetry = migrationCardWith({ ...queuedMigration, feature_change_id: undefined },
+    [["chg-feature", { step: "start", pending: false, error: "A request could not start." }]]);
+  assert.match(standaloneRetry, />Retry boundary check</);
+  assert.doesNotMatch(standaloneRetry, /A request could not start/);
   const heldPrepare = WorkspaceBriefStage({
     ...checkedCommit,
     brief: heldCheckBrief,
@@ -4556,6 +5018,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   });
   const heldPrepareMarkup = renderToStaticMarkup(heldPrepare);
   assert.match(heldPrepareMarkup, /Your request is saved\.[\s\S]*to check service boundaries[\s\S]*>Check service boundaries</);
+  // The check names the page, so the request's section names itself.
+  assert.match(heldPrepareMarkup, /<h1 tabindex="-1">Check service boundaries<\/h1>/);
+  assert.match(heldPrepareMarkup, /<h2 id="highbay-saved-request"[^>]*>Your request<\/h2><p>Add refund alerts\./);
   assert.doesNotMatch(heldPrepareMarkup, /Checking baseline tests|Waiting for baseline|Start migration|Send to Architect/);
   heldPrepare.props.onStartSaved();
   assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, briefStageProps.brief.delivery.service, undefined]);
@@ -4689,6 +5154,29 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       assert.doesNotMatch(html, />Test this commit<|>Check commit |Confirm commands stopped|>How to check</, reason.type);
     }
   }
+  // A request saved on another commit that the checkout's own step holds (the
+  // server offers no Start while that step accepts no requests) names the wait
+  // in its heading, and its moved-commit notice says it was saved, so no
+  // status line repeats either. A result Highbay couldn't save names the save.
+  assert.notEqual(checkedCommit.workspaceAdoption.repository.commit, lostCheck.commit);
+  const earlier = { check: "dependencies", commit: lostCheck.commit, module_path: lostCheck.module_path };
+  for (const [reason, heading] of [
+    [{ type: "earlier_check", value: earlier }, "Waiting for a repository check"],
+    [{ type: "unsaved_check", value: { ...earlier, reason: "storage" } }, "Waiting to save a check result"],
+    [{ type: "unsaved_check", value: { ...earlier, reason: "no_space" } }, "Free up disk space"],
+  ]) {
+    const movedRequest = renderToStaticMarkup(WorkspaceBriefStage({
+      ...checkedCommit, migration: undefined,
+      brief: { ...heldBrief, delivery: { ...heldBrief.delivery, commit: lostCheck.commit } },
+      workspaceAdoption: {
+        ...checkedCommit.workspaceAdoption, baseline: undefined, next_action: "wait_for_repository_check",
+        repository_check_wait: { blocked_step: "prepare_dependency_update", accepts_requests: false, reason },
+      },
+    }));
+    assert.ok(movedRequest.includes(`<h1 tabindex="-1">${heading}</h1>`), heading);
+    assert.match(movedRequest, /This request was saved for commit <code>/, heading);
+    assert.doesNotMatch(movedRequest, /Waiting for the repository checks/, heading);
+  }
   const savedRequest = (migration) => renderToStaticMarkup(WorkspaceBriefStage({
     ...checkedCommit, brief: heldBrief, workspaceAdoption: unconfirmed, migration,
   }));
@@ -4701,7 +5189,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   for (const [place, html] of Object.entries(notices)) {
     const onRequest = place.startsWith("saved request");
     assert.equal(html.match(/Check whether the earlier commands stopped/g)?.length, 1, place);
-    assert.match(html, onRequest ? /<h1>Check whether the earlier commands stopped<\/h1>/
+    assert.match(html, onRequest ? /<h1 tabindex="-1">Check whether the earlier commands stopped<\/h1>/
       : /<h2 id="unconfirmed-check-7{32}">Check whether the earlier commands stopped<\/h2>/, place);
     assert.match(html, new RegExp(
       `Dependency check</span><code>${lostCheck.module_path}</code><span>Commit <code>${cleanupCommitB.slice(0, 7)}</code></span>` +
@@ -4823,34 +5311,87 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const stopAdoption = (next, fields) => ({
     ...checkedCommit.workspaceAdoption, baseline: undefined, next_action: next, ...fields,
   });
-  const dependencyCheck = (state) => ({ dependency_check: { op_id: stopOp, commit: migrationCommit, state } });
-  const testsCheck = (fields) => ({
+  // As the server sends them: a running check carries what Highbay observes
+  // of it, and a stopping one only a result Highbay retries to save.
+  const observed = (state, progress) => state === "running" || (state === "stopping" && progress.type === "unsaved");
+  const dependencyCheck = (state, progress = { type: "preparing", value: { step: "dependencies" } }) => ({
+    dependency_check: { op_id: stopOp, commit: migrationCommit, state },
+    running_check: observed(state, progress) ? { op_id: stopOp, progress } : undefined,
+  });
+  const testsCheck = (fields, progress = { type: "preparing", value: { step: "source" } }) => ({
     baseline: { op_id: stopOp, commit: migrationCommit, module_path: checkedCommit.workspaceAdoption.repository.module_path,
       ...fields },
+    running_check: observed(fields.state, progress) ? { op_id: stopOp, progress } : undefined,
   });
   const stopHolds = (subject, pronoun) =>
     `If you stop ${subject}, design for every request saved on this commit waits until you restart ${pronoun}.`;
   const literal = (text) => new RegExp(text.replaceAll(".", "\\."));
+  const testsStep = "Copying the committed module.";
+  const dependencyStep = "Comparing this commit’s Go module versions with the versions Highbay needs to read its design.";
+  const dependencyReason = "Highbay checks that this commit’s Go dependencies support its design.";
+  const earlierServerNotice = "After a restart, Highbay can’t track or stop this check. This page updates automatically when it ends.";
+  const unobservedDependency = stopAdoption("checking_design_dependencies", dependencyCheck("running", {
+    type: "unobserved", value: {},
+  }));
+  // A check whose result Highbay keeps trying to save can't be stopped, and
+  // its notice never says whether its commands ended.
+  const unsavedRetry = "The check result isn’t saved yet. Trying again.";
+  const fullDisk = "The check result isn’t saved: the disk with Highbay’s state folder is full. Free some space so the next try can save it.";
   const testsPurpose = "These tests show which failures were already present before your change.";
-  const dependencyPurpose = "Highbay checks that this commit’s Go dependencies support its design.";
+  const unsaved = (reason) => ({ type: "unsaved", value: { reason } });
   for (const { name, adoption, shown, hidden } of [
     { name: "a running dependency check", adoption: stopAdoption("checking_design_dependencies", dependencyCheck("running")),
-      shown: [literal(`${dependencyPurpose} ${stopHolds("the dependency check", "it")}`),
+      shown: [literal(dependencyStep), literal(stopHolds("the dependency check", "it")),
         /<button[^>]*aria-describedby="[^"]+"[^>]*>Stop dependency check</],
-      hidden: /Restart|Stop tests/ },
+      hidden: /Restart|Stop tests|already present|support its design/ },
+    { name: "a dependency helper from an earlier server", adoption: unobservedDependency,
+      shown: [literal(earlierServerNotice), literal(dependencyReason)],
+      hidden: />Stop dependency check<|>Restart dependency check</ },
+    { name: "a dependency check whose result is unsaved",
+      adoption: stopAdoption("checking_design_dependencies", dependencyCheck("running", unsaved("storage"))),
+      shown: [literal(unsavedRetry), />Result not saved</],
+      hidden: />Stop dependency check<|>Restart dependency check<|If you stop|Started before|state folder is full|commands (have )?ended|Checking design dependencies/ },
+    { name: "tests whose result is unsaved on a full disk", adoption: stopAdoption("wait_for_baseline", {
+      ...testsCheck({ state: "running" }), running_check: { op_id: stopOp, progress: unsaved("no_space") },
+    }),
+      shown: [literal(fullDisk), literal(testsPurpose), />Result not saved</],
+      hidden: />Stop tests<|>Restart tests<|If you stop|Started before|commands (have )?ended|Checking baseline|>Running</ },
     { name: "a stopping dependency check", adoption: stopAdoption("checking_design_dependencies", dependencyCheck("stopping")),
       shown: [/Stopping dependency check/, /Design for requests saved on this commit waits until you restart the dependency check\./],
       hidden: /Stop dependency check<|Restart|Highbay is stopping/ },
+    // A stopping check whose result Highbay retries to save says only that:
+    // no stop label, no hold sentence, and no step or Stop.
+    { name: "a stopping dependency check whose result is unsaved",
+      adoption: stopAdoption("checking_design_dependencies", dependencyCheck("stopping", unsaved("storage"))),
+      shown: [literal(unsavedRetry), />Result not saved</],
+      hidden: /Stopping dependency check|waits until you restart|Checking design dependencies|>Stop dependency check<|>Restart dependency check<|Started before|commands (have )?ended/ },
+    // A passed check that keeps the slot for the next step says it passed,
+    // with no step, purpose or Stop.
+    { name: "a passed dependency check waiting for the next step",
+      adoption: stopAdoption("checking_design_dependencies", dependencyCheck("passed")),
+      shown: [/Design dependencies passed/],
+      hidden: /Checking design dependencies|Go dependencies|Stop dependency check|Restart|Result not saved|If you stop|aria-label="Design dependency check"/ },
     { name: "a stopped dependency check", adoption: stopAdoption("restart_check", dependencyCheck("stopped")),
       shown: [/Dependency check stopped/, /Design for requests saved on this commit waits until you restart the dependency check\./,
         />Restart dependency check</],
       hidden: /Retry dependency check|Test this commit|Stop dependency check<|Restart tests/ },
     { name: "running tests", adoption: stopAdoption("wait_for_baseline", testsCheck({ state: "running" })),
-      shown: [literal(`${testsPurpose} ${stopHolds("the tests", "them")}`), />Stop tests</],
+      shown: [literal(testsStep), literal(testsPurpose), literal(stopHolds("the tests", "them")), />Stop tests</],
       hidden: /Restart|Stop dependency check|View check/ },
+    // Tests still running on an earlier commit keep the card's detail, with
+    // what stopping holds inside it, and report their step beside the time.
+    { name: "running tests on an earlier commit", adoption: stopAdoption("wait_for_baseline", {
+      ...testsCheck({ state: "running" }), baseline: { ...testsCheck({ state: "running" }).baseline, commit: "c".repeat(40) },
+    }),
+      shown: [/>Stop tests</],
+      hidden: /already present|-holds"/ },
     { name: "stopping tests", adoption: stopAdoption("wait_for_baseline", testsCheck({ state: "stopping" })),
       shown: [/Design for requests saved on this commit waits until you restart the tests\./],
       hidden: /Stop tests<|Restart|View check|Highbay is stopping/ },
+    { name: "stopping tests whose result is unsaved",
+      adoption: stopAdoption("wait_for_baseline", testsCheck({ state: "stopping" }, unsaved("no_space"))),
+      shown: [literal(fullDisk), literal(testsPurpose), />Result not saved</],
+      hidden: /Stopping tests|>Stopping<|waits until you restart|Checking baseline|>Stop tests<|>Restart tests<|Started before|commands (have )?ended/ },
     { name: "stopped tests", adoption: stopAdoption("restart_check",
       testsCheck({ state: "interrupted", failure_reason: "stopped", message: "You stopped this baseline check." })),
       shown: [/Tests stopped/, /Design for requests saved on this commit waits until you restart the tests\./, />Restart tests</],
@@ -4859,17 +5400,45 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     const html = renderToStaticMarkup(WorkspaceAdoptionCards({ ...homeHeldProps, migration: undefined, workspaceAdoption: adoption }));
     for (const pattern of shown) assert.match(html, pattern, name);
     assert.doesNotMatch(html, hidden, name);
+    // Every element a control names for its description is on the page.
+    for (const [, ids] of html.matchAll(/aria-describedby="([^"]+)"/g)) {
+      for (const id of ids.split(" ")) assert.match(html, new RegExp(`id="${id}"`), `${name}: ${id}`);
+    }
   }
-  const waitOnEarlierCheck = (blockedStep, fields) => stopAdoption("wait_for_repository_check", {
+  // Stop is described by its notice and by what stopping holds, the
+  // paragraph after it, so a screen reader hears the consequence on Stop.
+  for (const [name, adoption, stop, holds] of [
+    ["running tests", stopAdoption("wait_for_baseline", testsCheck({ state: "running" })), "Stop tests",
+      stopHolds("the tests", "them")],
+    ["a running dependency check", stopAdoption("checking_design_dependencies", dependencyCheck("running")),
+      "Stop dependency check", stopHolds("the dependency check", "it")],
+  ]) {
+    const html = renderToStaticMarkup(WorkspaceAdoptionCards({ ...homeHeldProps, migration: undefined, workspaceAdoption: adoption }));
+    const holdsID = html.match(new RegExp(`<p id="([^"]+)" class="adoption-baseline-copy">${literal(holds).source}</p>`))?.[1];
+    const describedBy = html.match(new RegExp(`<button[^>]*aria-describedby="([^"]+)"[^>]*>${stop}</button>`))?.[1];
+    assert.ok(holdsID !== undefined && describedBy !== undefined, name);
+    const [notice, consequence, ...rest] = describedBy.split(" ");
+    assert.equal(consequence, holdsID, name);
+    assert.deepEqual(rest, [], name);
+    assert.match(html, new RegExp(`<p id="${notice}" class="adoption-baseline-copy"`), name);
+  }
+  const earlierDependencyCheck = {
+    type: "earlier_check",
+    value: { check: "dependencies", commit: lostCheck.commit, module_path: lostCheck.module_path },
+  };
+  const waitOnEarlierCheck = (blockedStep, fields, reason = earlierDependencyCheck) => stopAdoption("wait_for_repository_check", {
     ...fields,
     repository_check_wait: {
-      blocked_step: blockedStep, accepts_requests: blockedStep !== "prepare_dependency_update",
-      reason: {
-        type: "earlier_check",
-        value: { check: "dependencies", commit: lostCheck.commit, module_path: lostCheck.module_path },
-      },
+      blocked_step: blockedStep, accepts_requests: blockedStep !== "prepare_dependency_update", reason,
     },
   });
+  // A result Highbay couldn't save is named as what the blocked step waits
+  // for, and a full disk leads with the person's action.
+  const unsavedResult = (check, reason) => ({
+    type: "unsaved_check",
+    value: { check, commit: lostCheck.commit, module_path: lostCheck.module_path, reason },
+  });
+  const lostShort = lostCheck.commit.slice(0, 7);
   const blockedChecks = [
     {
       adoption: waitOnEarlierCheck("restart_check", testsCheck({ state: "interrupted", failure_reason: "stopped" })),
@@ -4888,13 +5457,35 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       }),
       visible: [/The design needs newer dependencies/, /before you can prepare the dependency update/],
     },
+    {
+      adoption: waitOnEarlierCheck("fix_tests", testsCheck({ state: "tests_failed" }), unsavedResult("dependencies", "storage")),
+      visible: [/Tests failed</, "Before you can rerun the tests here or start a repair, Highbay needs to save the dependency check " +
+        `result for ${lostCheck.module_path} at commit ${lostShort}. Highbay will retry the save automatically.`],
+      hidden: [/couldn’t save|that check|It will retry/],
+    },
+    {
+      adoption: waitOnEarlierCheck("prepare_dependency_update", {
+        repository: {
+          ...checkedCommit.workspaceAdoption.repository,
+          dependency_floor_block: { modules: [{ module: "goa.design/goa/v3", resolved_version: "v3.20.0", floor: "v3.21.0" }] },
+        },
+      }, unsavedResult("baseline", "no_space")),
+      visible: [/The design needs newer dependencies/, `Free up disk space so Highbay can save the baseline test results for ${lostCheck.module_path} ` +
+        `at commit ${lostShort}. You can’t prepare the dependency update until the results are saved. Highbay will retry the save automatically.`],
+      hidden: [/couldn’t save|that check|It will retry|before you can/],
+    },
   ];
-  for (const { adoption, visible } of blockedChecks) {
+  for (const { adoption, visible, hidden = [] } of blockedChecks) {
     const discover = WorkspaceAdoptionCards({ ...homeHeldProps, workspaceAdoption: adoption, migration: undefined });
     const brief = WorkspaceBriefStage({ ...checkedCommit, brief: heldBrief, workspaceAdoption: adoption, migration: undefined });
+    const step = adoption.repository_check_wait.blocked_step;
     for (const page of [discover, brief]) {
       const html = renderToStaticMarkup(page);
-      for (const pattern of visible) assert.match(html, pattern, adoption.repository_check_wait.blocked_step);
+      for (const expected of visible) {
+        if (typeof expected === "string") assert.ok(html.includes(expected), `${step}: ${expected}`);
+        else assert.match(html, expected, step);
+      }
+      for (const pattern of hidden) assert.doesNotMatch(html, pattern, step);
       assert.doesNotMatch(html, />Restart tests<|>Rerun tests<|>Prepare a fix<|>Prepare dependency update<|>Confirm commands stopped</);
     }
   }
@@ -4904,6 +5495,14 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ...homeHeldProps, workspaceAdoption: stopAdoption("checking_design_dependencies", dependencyCheck("running")),
   }));
   assert.equal(migrationStop.match(/>Stop dependency check</g)?.length, 1);
+  for (const page of [
+    WorkspaceAdoptionCards({ ...homeHeldProps, workspaceAdoption: unobservedDependency }),
+    WorkspaceBriefStage({ ...checkedCommit, brief: heldBrief, workspaceAdoption: unobservedDependency }),
+  ]) {
+    const html = renderToStaticMarkup(page);
+    assert.match(html, literal(earlierServerNotice));
+    assert.doesNotMatch(html, />Stop dependency check<|>Restart dependency check</);
+  }
   // Each surface shows only its own check's Stop or Restart in flight or
   // refused: another check's change neither labels, disables nor explains it.
   const otherOp = "3".repeat(32);
@@ -4927,7 +5526,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       const place = `${surface} with another check ${pending ?? "refused"}`;
       const other = render(otherChange);
       assert.match(other, new RegExp(`<button(?![^>]*disabled)[^>]*>${button}<`), place);
-      assert.doesNotMatch(other, /Stopping…|Restarting…|role="alert">This check is no longer running/, place);
+      assert.doesNotMatch(other, />Stopping…<|>Restarting…<|role="alert">This check is no longer running/, place);
       // The same change on the shown check does show.
       const own = render(ownChange);
       const shownPending = pending === "stop" && button.startsWith("Stop") ? "Stopping…"
@@ -4944,20 +5543,23 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const dependencyWait = "Design for your request waits until you restart the dependency check.";
   for (const [name, adoption, state, sentences, action] of [
     ["running tests", stopAdoption("wait_for_baseline", testsCheck({ state: "running" })), "Running",
-      [testsPurpose, stopHolds("the tests", "them")], "Stop tests"],
+      [testsStep, stopHolds("the tests", "them")], "Stop tests"],
     ["stopping tests", stopAdoption("wait_for_baseline", testsCheck({ state: "stopping" })), "Stopping",
       [testsWait], undefined],
+    ["stopping tests whose result is unsaved", stopAdoption("wait_for_baseline", testsCheck({ state: "stopping" }, unsaved("storage"))),
+      "Result not saved", [unsavedRetry], undefined],
     ["stopped tests", stopAdoption("restart_check", testsCheck({ state: "interrupted", failure_reason: "stopped" })),
       "Tests stopped", [testsWait], "Restart tests"],
     ["a running dependency check", stopAdoption("checking_design_dependencies", dependencyCheck("running")),
-      "Checking design dependencies", [dependencyPurpose, stopHolds("the dependency check", "it")], "Stop dependency check"],
+      "Checking design dependencies", [dependencyStep, stopHolds("the dependency check", "it")], "Stop dependency check"],
     ["a stopping dependency check", stopAdoption("checking_design_dependencies", dependencyCheck("stopping")),
       "Stopping dependency check", [dependencyWait], undefined],
     ["a stopped dependency check", stopAdoption("restart_check", dependencyCheck("stopped")),
       "Dependency check stopped", [dependencyWait], "Restart dependency check"],
   ]) {
     const html = renderToStaticMarkup(WorkspaceBriefStage({ ...checkedCommit, brief: heldBrief, workspaceAdoption: adoption }));
-    assert.deepEqual(html.match(/<h1[^>]*>[^<]*<\/h1>/g), ["<h1>Your request is saved</h1>"], name);
+    assert.deepEqual(html.match(/<h1[^>]*>[^<]*<\/h1>/g), ["<h1 tabindex=\"-1\">Your request is saved</h1>"], name);
+    assert.doesNotMatch(html, /id="highbay-saved-request"/, `${name}: the heading already names the request`);
     assert.ok(html.includes(`>${state}<`), `${name}: the card shows its state`);
     for (const sentence of sentences) assert.equal(html.split(sentence).length - 1, 1, `${name}: once: ${sentence}`);
     assert.doesNotMatch(html, /stage-subtitle|Saved\. Waiting|Your request is saved\.|Design for requests saved/, `${name}: no status line`);
@@ -4979,7 +5581,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ]) {
       const html = renderToStaticMarkup(WorkspaceBriefStage({ ...checkedCommit, brief, workspaceAdoption: adoption }));
       const place = `${name}, ${reached}`;
-      assert.match(html, /<h1>Your request is saved<\/h1>/, place);
+      assert.match(html, /<h1 tabindex="-1">Your request is saved<\/h1>/, place);
       assert.equal(html.split(sentence).length - 1, 1, place);
       assert.equal(html.match(/class="stage-subtitle"[^>]*>([^<]*)</g)?.map((tag) => tag.replace(/^[^>]*>|<$/g, "")).join(" | "),
         status, place);
@@ -5001,7 +5603,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       repository: { ...checkedCommit.workspaceAdoption.repository, commit: movedCommit },
     },
   }));
-  assert.match(moved, /<h1>Checking baseline tests<\/h1>/);
+  assert.match(moved, /<h1 tabindex="-1">Checking baseline tests<\/h1>/);
   assert.match(moved, new RegExp(`saved for commit ${savedShort}, and the repository is now at <code>9999999</code>`));
   assert.match(moved, /<span>Commit <code>9999999<\/code><\/span>/);
   // A check of the checkout's other commit never advances a request saved on
@@ -5089,7 +5691,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   // review, so the card doesn't.
   const reviewLead = reviewHtml.slice(0, reviewHtml.indexOf("<aside"));
   assert.match(reviewHtml, /^<main class="workspace-main" data-layout="split"/);
-  assert.match(reviewLead, /<h1>Review existing service boundaries<\/h1>[\s\S]*Read your submitted request[\s\S]*Design is waiting because this commit breaks Highbay’s service boundary rules\.[\s\S]*Review affected files[\s\S]*Keep and start design<\/button><p>Only these exceptions may stay\. Highbay blocks new violations\.<\/p>[\s\S]*Fix imports first<\/button><p>Review a separate migration first\. Your request waits until it merges\.<\/p>[\s\S]*View check output[\s\S]*Examples by policy[\s\S]*services\/orders\/service\.go/);
+  assert.match(reviewLead, /<h1 tabindex="-1">Review existing service boundaries<\/h1>[\s\S]*Read your submitted request[\s\S]*Design is waiting because this commit breaks Highbay’s service boundary rules\.[\s\S]*Review affected files[\s\S]*Keep and start design<\/span><\/button><p>Only these exceptions may stay\. Highbay blocks new violations\.<\/p>[\s\S]*Fix imports first<\/span><\/button><p>Review a separate migration first\. Your request waits until it merges\.<\/p>[\s\S]*View check output[\s\S]*Examples by policy[\s\S]*services\/orders\/service\.go/);
   assert.doesNotMatch(reviewLead, /Add refund alerts|<strong>Service boundary exceptions<\/strong>/);
   // The count names the same items the choices keep: exceptions.
   assert.match(reviewLead, />2 exceptions in commit /);
@@ -5429,7 +6031,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const completedHtml = renderToStaticMarkup(WorkspaceBriefStage({
     ...briefStageProps, brief: completedBrief, migration: completedMigration, workspaceAdoption: undefined,
   }));
-  assert.match(completedHtml, /<h1>Migration complete<\/h1>/);
+  assert.match(completedHtml, /<h1 tabindex="-1">Migration complete<\/h1>/);
   assert.match(completedHtml, /Adopting .*the module root/);
   assert.equal(completedHtml.match(/>Start designing</g)?.length, 1);
   assert.match(completedHtml, /href="\/views\?change=chg-migrate"[^>]*>Open migration/);
@@ -5623,10 +6225,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onChangeBuildLaunchPermissions: () => {},
     onAgreeProposal: () => {},
     onUpdateProposal: () => {},
-    waking: false,
-    wakeMessage: null,
-    startingSavedBrief: false,
-    startSavedBriefMessage: null,
+    requestActions: new Map(),
     savedServiceChoices: {},
     savedStrategyChoices: {},
     onChangeSavedService: () => {},
@@ -5816,10 +6415,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onChangeBuildLaunchPermissions: () => {},
     onAgreeProposal: () => {},
     onUpdateProposal: () => {},
-    waking: false,
-    wakeMessage: null,
-    startingSavedBrief: false,
-    startSavedBriefMessage: null,
+    requestActions: new Map(),
     savedServiceChoices: {},
     savedStrategyChoices: {},
     onChangeSavedService: () => {},
@@ -6076,6 +6672,256 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(cleanupTicketCalls[0].payload.service_key, undefined);
 });
 
+test("a migration ready to plan offers Request migration plan once on Discover and the feature's page, naming the saved work and the commit the page showed", async () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const startCommit = "0123456789abcdef0123456789abcdef01234567";
+  const standalone = {
+    migration_change_id: "change-migration",
+    starting_commit: startCommit,
+    target_branch: "main",
+    checkout_commit: startCommit,
+    state: "ready_to_plan",
+    can_stop: true,
+  };
+  const feature = { ...standalone, feature_change_id: "change-feature", can_stop: false };
+  const continued = [];
+  const opened = [];
+  const props = (migration, inFeatureBrief = false, extra = {}) => ({
+    ...extra, migration, inFeatureBrief, disabled: false, pending: null, error: null, confirmedKey: null,
+    onStopMigration() {}, onOpenAffectedFiles: (selection) => opened.push(selection), onStartCleanup() {}, onSkipCleanup() {}, onApproveCleanup() {}, onDiscardCleanup() {},
+    onConfirmChange() {}, onReviewFiles() {}, onRestoreCleanupDiff() {}, onReadRestoredDiff() {},
+    onOpenOutput() {}, onOpenStoryReport() {}, onRetryArchitect() {},
+    onContinue: (changeID, commit) => continued.push([changeID, commit]),
+    onNavigate() {}, onRefresh() {},
+  });
+  const plans = (html) => (html.match(/>Request migration plan</g) ?? []).length;
+
+  const { RepositoryMigrationPanel: Panel } = bundleChannelModule("src/features/project/migration-panel.tsx");
+  const discover = renderToStaticMarkup(React.createElement(Panel, props(standalone)));
+  assert.equal(plans(discover), 1);
+  assert.match(discover, />Ready to plan</);
+  assert.match(discover, /Starting <code>0123456<\/code>/, "no repository card names the commit");
+  assert.match(discover, /<p class="repair-copy">The Architect drafts a plan for your review before any code changes\. Stopping returns to the opening choices and keeps the check results\.<\/p>/);
+  assert.doesNotMatch(discover, /Send to Architect|Starting migration|Your feature stays queued|Highbay looks for|service boundary/);
+  // The passing check's boundary review of the starting commit opens from the card, beside any layout reason.
+  const review = (total) => ({
+    baseline: { op_id: "b".repeat(32), commit: startCommit, state: "passed", module_path: "example.com/service" },
+    findings: { total, groups: [{ policy: "Service imports", count: total, file: "services/orders/service.go", detail: "imports billing" }],
+      migration: { type: "available", value: {} } },
+  });
+  const reviewed = renderToStaticMarkup(React.createElement(Panel, props(standalone, false, { boundaryReview: review(3) })));
+  assert.match(reviewed, /<p class="repair-copy"><button[^>]*>Review 3 service boundary exceptions<\/button><\/p><p class="repair-copy">The Architect drafts/);
+  assert.match(renderToStaticMarkup(React.createElement(Panel, props(feature, true, { boundaryReview: review(1) }))),
+    />Review 1 service boundary exception</);
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(Panel, props({ ...standalone, state: "waiting_for_architect" }, false,
+    { boundaryReview: review(3) }))), /service boundary/, "only a migration ready to plan offers the review");
+  // The inspection of the starting commit gives the reason, and its card names the commit.
+  const outside = { class: "goa_off_path", findings: [], outside_service_design_packages: { count: 1, example_dir: "design" } };
+  const reasoned = renderToStaticMarkup(React.createElement(Panel, props(standalone, false, { repository: outside, startingCommitShown: true })));
+  assert.match(reasoned, /<p class="repair-copy">Your Goa service design is in <code>design\/<\/code>\. Highbay looks for each service design in <code>services\/&lt;service&gt;\/design\/<\/code>\.<\/p><p class="repair-copy">The Architect drafts/);
+  assert.doesNotMatch(reasoned, /Starting <code>/);
+  const featurePage = renderToStaticMarkup(React.createElement(Panel, props(feature, true)));
+  assert.equal(plans(featurePage), 1, "the migration card owns the feature's continue");
+  assert.doesNotMatch(featurePage, />Ready to plan<|Stop migration|Stopping returns/, "the page heading names the state");
+  assert.match(featurePage, /before any code changes\. Your feature stays queued\./);
+  assert.match(featurePage, /<h2 id="[^"]+" tabindex="-1">Migrate to Golden Path first<\/h2>/);
+  const namedPage = renderToStaticMarkup(React.createElement(Panel, props(feature, true, { namedByStage: true })));
+  assert.match(namedPage, /<h2 id="[^"]+" tabindex="-1">Repository migration<\/h2>/, "the page heading names the step");
+  assert.doesNotMatch(namedPage, /Migrate to Golden Path first/);
+  for (const state of ["waiting_for_architect", "retry_architect"]) {
+    const html = renderToStaticMarkup(React.createElement(Panel, props({ ...standalone, state })));
+    assert.equal(plans(html), 0, state);
+  }
+
+  const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
+  const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
+    queueMicrotask };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const root = createRoot(window.document.getElementById("root"));
+  try {
+    const { RepositoryMigrationPanel } = bundleChannelModule("src/features/project/migration-panel.tsx", new Map(), runtime);
+    for (const [migration, inFeatureBrief] of [[standalone, false], [feature, true]]) {
+      await React.act(() => root.render(React.createElement(RepositoryMigrationPanel, props(migration, inFeatureBrief))));
+      const button = Array.from(window.document.querySelectorAll("button"))
+        .find((item) => item.textContent.trim() === "Request migration plan");
+      assert.ok(button, "Request migration plan");
+      await React.act(() => button.click());
+    }
+    await React.act(() => root.render(React.createElement(RepositoryMigrationPanel, props(feature, true, { boundaryReview: review(3) }))));
+    const filesButton = Array.from(window.document.querySelectorAll("button"))
+      .find((item) => item.textContent.trim() === "Review 3 service boundary exceptions");
+    assert.equal(filesButton === undefined, false, "the review opener");
+    await React.act(() => filesButton.click());
+    assert.equal(opened.length, 1);
+    const [{ opener, ...selection }] = opened;
+    // The selection comes from the page's module context, so compare its fields as values.
+    assert.deepEqual(Object.keys(selection), ["kind", "opID", "commit", "opening"]);
+    assert.deepEqual([selection.kind, selection.opID, selection.commit, selection.opening.kind],
+      ["imports", "b".repeat(32), startCommit, "list"]);
+    assert.equal(opener === filesButton, true, "focus returns to the opener");
+
+    // While its reply is pending, the pressed action keeps focus as a busy
+    // button and a press sends nothing more (Enter and Space press it the
+    // same way); the card's other actions wait.
+    const buttonNamed = (label) => Array.from(window.document.querySelectorAll("button"))
+      .find((item) => item.textContent.trim() === label);
+    // A busy action says what it is doing and keeps the width of the label it
+    // had, so Stop beside it never moves under the pointer.
+    const reserved = (button) => button.querySelector(".ui-button-label").getAttribute("data-reserve");
+    await React.act(() => root.render(React.createElement(RepositoryMigrationPanel,
+      props(standalone, false, { migrationActionPending: "stop" }))));
+    const stopping = buttonNamed("Stopping…");
+    assert.deepEqual([stopping.getAttribute("aria-busy"), reserved(stopping), buttonNamed("Request migration plan").disabled],
+      ["true", "Stop migration", true]);
+    await React.act(() => root.render(React.createElement(RepositoryMigrationPanel,
+      props(standalone, false, { migrationActionPending: "continue" }))));
+    const planning = buttonNamed("Requesting a plan…");
+    assert.deepEqual([reserved(planning), reserved(buttonNamed("Stop migration"))], ["Request migration plan", "Stopping…"]);
+    planning.focus();
+    assert.deepEqual([planning.disabled, planning.getAttribute("aria-busy"), planning.getAttribute("aria-disabled")],
+      [false, "true", "true"]);
+    await React.act(() => planning.click());
+    assert.equal(window.document.activeElement === planning, true, "the busy action keeps focus");
+    assert.equal(buttonNamed("Stop migration").disabled, true);
+
+    // A plan another tab already requested leaves no error: the reread card
+    // no longer offers the plan, focus moves to the card heading without
+    // scrolling, and the card's own status says the migration is starting.
+    // A failed reply is an alert. Focus the owner moved elsewhere stays there.
+    const texts = (selector) => Array.from(window.document.querySelectorAll(selector)).map((node) => node.textContent);
+    await React.act(() => root.render(React.createElement(RepositoryMigrationPanel,
+      props({ ...standalone, state: "waiting_for_architect" }, false))));
+    await React.act(async () => {});
+    assert.equal(buttonNamed("Request migration plan") === undefined && buttonNamed("Requesting a plan…") === undefined, true);
+    assert.equal(window.document.activeElement === window.document.querySelector("h2"), true, "focus moves to the card heading");
+    assert.deepEqual([texts('[role="alert"]'), window.document.body.textContent.match(/Starting migration/g)?.length],
+      [[], 1]);
+    const failed = "Highbay could not connect to Chorus. Run highbay up, then try again.";
+    await React.act(() => root.render(React.createElement(RepositoryMigrationPanel,
+      props(standalone, false, { migrationActionError: failed }))));
+    assert.deepEqual(texts('[role="alert"]'), [failed]);
+    const elsewhere = window.document.body.appendChild(window.document.createElement("button"));
+    await React.act(() => root.render(React.createElement(RepositoryMigrationPanel,
+      props(standalone, false, { migrationActionPending: "continue" }))));
+    buttonNamed("Requesting a plan…").focus();
+    elsewhere.focus();
+    await React.act(() => root.render(React.createElement(RepositoryMigrationPanel,
+      props({ ...standalone, state: "waiting_for_architect" }, false))));
+    await React.act(async () => {});
+    assert.equal(window.document.activeElement === elsewhere, true, "focus the owner moved stays");
+    elsewhere.remove();
+
+    // A busy submit button submits nothing.
+    const { Button } = bundleChannelModule("src/ui/primitives.tsx", new Map(), runtime);
+    const submitted = [];
+    await React.act(() => root.render(React.createElement("form", {
+      onSubmit: (event) => { event.preventDefault(); submitted.push("submit"); },
+    }, React.createElement(Button, { type: "submit", busy: true }, "Send"))));
+    await React.act(() => buttonNamed("Send").click());
+    assert.deepEqual(submitted, []);
+
+    // The boundary choice the owner pressed stays busy while its Start waits;
+    // the other choice waits, and the reply settles both.
+    const { ServiceBoundaryReview } = bundleChannelModule("src/features/project/adoption-panel.tsx", new Map(), runtime);
+    const chosen = [];
+    const boundary = (starting) => React.createElement(ServiceBoundaryReview, {
+      review: review(3), continuingRequest: false, disabled: false, starting, outputOpen: false,
+      onChoose: (choice) => chosen.push(choice), onOpenOutput() {}, onOpenFiles() {},
+    });
+    await React.act(() => root.render(boundary(false)));
+    await React.act(() => buttonNamed("Keep and start design").click());
+    await React.act(() => root.render(boundary(true)));
+    const keep = buttonNamed("Starting design…");
+    assert.deepEqual([keep.disabled, keep.getAttribute("aria-busy"), reserved(keep), buttonNamed("Fix imports first").disabled],
+      [false, "true", "Keep and start design", true]);
+    await React.act(() => keep.click());
+    assert.deepEqual(chosen, ["leave_as_is"]);
+    await React.act(() => root.render(boundary(false)));
+    assert.deepEqual([buttonNamed("Keep and start design").getAttribute("aria-busy"), buttonNamed("Fix imports first").disabled],
+      [null, false]);
+    await React.act(() => buttonNamed("Fix imports first").click());
+    await React.act(() => root.render(boundary(true)));
+    const migrating = buttonNamed("Starting migration…");
+    assert.deepEqual([migrating.getAttribute("aria-busy"), reserved(migrating), buttonNamed("Keep and start design").disabled],
+      ["true", "Fix imports first", true]);
+    assert.deepEqual(chosen, ["leave_as_is", "migrate_first"]);
+  } finally {
+    await React.act(() => root.unmount());
+    Object.assign(globalThis, previous);
+    window.close();
+  }
+  assert.deepEqual(continued, [["change-migration", startCommit], ["change-feature", startCommit]]);
+});
+
+test("a Continue another tab already sent shows only the sent request and moves focus from the removed action to the request heading", async () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const commit = "a".repeat(40);
+  const adoption = {
+    repository: { class: "go", source: "committed_tree", commit, dirty: false, module_path: "example.com/orders",
+      main_packages: ["cmd/orders"], findings: [] },
+    baseline: { op_id: "0123456789abcdef0123456789abcdef", commit, module_path: "example.com/orders", state: "passed" },
+    next_action: "send_request",
+  };
+  const brief = {
+    change_id: "chg-continue", brief: "Add refund webhooks.", attachments: [], submitted_at: "2026-12-08T12:00:00Z",
+    action: "continue", delivery: { commit, state: "queued", service: { type: "existing", value: { package_dir: "cmd/orders" } } },
+  };
+  const team = { team: "orders", channel: "#orders", roles: [], recent_messages: [], saved_choices: {}, max_parallel_builders: 4,
+    chorus_status: "connected", dismissed_notices: [] };
+  const props = (overrides) => ({
+    adoption, team, messages: [], disabled: false, sending: false, actionError: null, start: "ready", activeNote: null,
+    sendingNote: false, onSend() {}, onStartSaved() {}, onOpenStartingOutput() {}, onStartArchitect() {}, onCorrect() {},
+    onDraftNote() {}, onCancelNote() {}, onSendNote() {}, onToggleChannel() {}, brief, ...overrides,
+  });
+  const answered = { ...brief, action: "none", delivery: { ...brief.delivery, state: "sent" } };
+
+  const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
+  const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
+    queueMicrotask };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const root = createRoot(window.document.getElementById("root"));
+  try {
+    const { BriefView } = bundleChannelModule("src/features/brief/brief-view.tsx", new Map(), runtime);
+    const buttonNamed = (label) => Array.from(window.document.querySelectorAll("button"))
+      .find((item) => item.textContent.trim() === label);
+    const texts = (selector) => Array.from(window.document.querySelectorAll(selector)).map((node) => node.textContent);
+    const heading = () => window.document.querySelector("h1");
+    for (const [name, moveOn, focusedAfter] of [
+      ["the pressed action", () => {}, heading],
+      ["a control the owner moved to", (elsewhere) => elsewhere.focus(), (elsewhere) => elsewhere],
+    ]) {
+      const elsewhere = window.document.body.appendChild(window.document.createElement("button"));
+      await React.act(() => root.render(React.createElement(BriefView, props({ sending: true }))));
+      buttonNamed("Sending…").focus();
+      moveOn(elsewhere);
+      await React.act(() => root.render(React.createElement(BriefView, props({ brief: answered }))));
+      await React.act(async () => {});
+      assert.equal(buttonNamed("Ask for a design") === undefined && buttonNamed("Sending…") === undefined, true, name);
+      assert.equal(window.document.activeElement === focusedAfter(elsewhere), true, `${name}: focus after the reread`);
+      assert.deepEqual([texts('[role="alert"]'), window.document.body.textContent.match(/Sent to the Architect/g)?.length],
+        [[], 1], `${name}: the request's own status is the one result`);
+      elsewhere.remove();
+    }
+    const failed = "Highbay could not connect to Chorus. Run highbay up, then try again.";
+    await React.act(() => root.render(React.createElement(BriefView, props({ actionError: failed }))));
+    assert.deepEqual(texts('[role="alert"]'), [failed], "a failure stays an alert beside the action it offers again");
+    assert.equal(buttonNamed("Ask for a design") === undefined, false);
+  } finally {
+    await React.act(() => root.unmount());
+    Object.assign(globalThis, previous);
+    window.close();
+  }
+});
+
 function bundleChannelModule(entry, stored = new Map(), runtime = {}) {
   const window = { localStorage: {
     get length() { return stored.size; },
@@ -6181,19 +7027,22 @@ test("a check Highbay lost track of names its start time and confirms only the c
     const calls = [];
     const statuses = [];
     let shown = opID;
+    const read = async () => {
+      if (noticeAfterPoll !== undefined) return sameCheckRead === true;
+      shown = shownAfter;
+      return true;
+    };
     const controller = createAdoptionController({
       closeReference: () => {},
       getCheckedReviews: () => ({ repair: undefined, cleanup: undefined }),
       getAdoption: () => tester || shown === undefined ? undefined : { unconfirmed_check: { op_id: shown } },
       getTesterCheckRecovery: () => tester && shown !== undefined ? { op_id: shown } : undefined,
       request: async (op, payload) => { calls.push({ op, payload }); return reply; },
-      refresh: async () => {
-        if (noticeAfterPoll !== undefined) return sameCheckRead === true;
-        shown = shownAfter;
-        return true;
-      },
+      refresh: read,
+      rereadAfterAction: read,
       render: () => {},
       canAct: () => true,
+      visit: () => 0,
       announceStatus: (text) => statuses.push(text),
     });
     const confirming = controller.confirmCheckStopped(opID);
@@ -6267,7 +7116,10 @@ test("Stop, Restart and Retry cleanup act only on the check the page still offer
   const { createAdoptionController } = module.exports;
   const opID = "66666666666666666666666666666666";
   const newer = "55555555555555555555555555555555";
-  const running = (op) => ({ next_action: "checking_design_dependencies", dependency_check: { op_id: op, state: "running" } });
+  const running = (op) => ({
+    next_action: "checking_design_dependencies", dependency_check: { op_id: op, state: "running" },
+    running_check: { op_id: op, progress: { type: "preparing", value: { step: "dependencies" } } },
+  });
   const stopped = (op) => ({ next_action: "restart_check", dependency_check: { op_id: op, state: "stopped" } });
   const stoppedTests = (op) => ({ next_action: "restart_check", baseline: { op_id: op, failure_reason: "stopped" } });
   const cleanup = (op, state = "cleanup_pending") => ({
@@ -6468,14 +7320,18 @@ test("the check notice keeps the latest action's answer until the next action", 
   let shown = stoppedTests;
   const replies = new Map();
   const statuses = [];
+  let visit = 0;
+  let reread = true;
   const controller = createAdoptionController({
     closeReference: () => {},
     getCheckedReviews: () => ({ repair: undefined, cleanup: undefined }),
     getAdoption: () => shown,
     request: (operation) => new Promise((resolve) => replies.set(operation, resolve)),
-    refresh: async () => true,
+    refresh: async () => reread,
+    rereadAfterAction: async () => reread,
     render: () => {},
     canAct: () => true,
+    visit: () => visit,
     announceStatus: (text) => statuses.push(text),
   });
 
@@ -6512,6 +7368,45 @@ test("the check notice keeps the latest action's answer until the next action", 
   assert.equal(controller.checkNotice(), confirmFault.message, "an earlier action's late reply keeps the newer answer");
   assert.deepEqual(statuses, ["Baseline check started."], "no answer is announced as a changed check");
 
+  // A migration plan request is announced on the page where the owner
+  // pressed it, and not on a page opened before its reply.
+  for (const [opened, announced] of [[false, ["The Architect was notified."]], [true, []]]) {
+    statuses.length = 0;
+    const planning = controller.continueMigration("chg-migration", "c".repeat(40));
+    if (opened) visit++;
+    replies.get("continue_repository_design")({ ok: true, result: {} });
+    await planning;
+    assert.deepEqual(statuses, announced, opened ? "another page opened" : "same page");
+  }
+  // The error it leaves. Every conflict sent nothing, and the reread card
+  // shows its replacement: the current step, the branch and commit to check
+  // out, the original folder to restore, or no migration once stopped. So a
+  // conflict leaves no error once the server answers the reread, also when its
+  // parts changed between them and the page reads them again. A conflict
+  // whose reread failed and a wake the Architect could not receive keep the
+  // server's message. No refusal is announced.
+  const stale = "This page was out of date. It sent no new message.";
+  const wakeFailure = "Highbay could not connect to Chorus. Run highbay up, then try again.";
+  for (const [name, reply, rereads, error] of [
+    ["another tab already asked", serverReply(409, "conflict", stale), true, null],
+    ["the branch moved", serverReply(409, "conflict",
+      "check out the migration's original branch and its reviewed commit in the selected Go module"), true, null],
+    ["the project folder was replaced", serverReply(409, "conflict",
+      "Restore the original project folder and reopen Highbay to continue this migration."), true, null],
+    ["the owner stopped it", serverReply(409, "conflict", "the owner stopped this migration"), true, null],
+    ["a conflict whose reread failed", serverReply(409, "conflict", stale), false, stale],
+    ["a conflict whose reread was outdated", serverReply(409, "conflict", stale), "outdated", null],
+    ["the Architect could not be reached", serverReply(503, "team_unavailable", wakeFailure), true, wakeFailure],
+  ]) {
+    reread = rereads;
+    statuses.length = 0;
+    const planning = controller.continueMigration("chg-migration", "c".repeat(40));
+    replies.get("continue_repository_design")(reply);
+    await planning;
+    assert.deepEqual([controller.state.migration.error, statuses], [error, []], name);
+  }
+  reread = true;
+
   // A new session, after sign-in or another project, starts without it.
   controller.resetSession();
   assert.equal(controller.checkNotice(), null, "a new session starts without the notice");
@@ -6545,7 +7440,10 @@ test("a Restart pressed from the keyboard leaves the focus on its check's notice
     const { DependencyCheckSection } = bundleChannelModule("src/features/project/repository-check-actions.tsx", new Map(), runtime);
     const opID = "a".repeat(32);
     const stopped = (op) => ({ next_action: "restart_check", dependency_check: { op_id: op, state: "stopped" } });
-    const running = (op) => ({ next_action: "checking_design_dependencies", dependency_check: { op_id: op, state: "running" } });
+    const running = (op) => ({
+      next_action: "checking_design_dependencies", dependency_check: { op_id: op, state: "running" },
+      running_check: { op_id: op, progress: { type: "preparing", value: { step: "dependencies" } } },
+    });
     const restarts = [];
     const controls = {
       changeFor: () => undefined, onStop: () => {}, onRestart: (check) => restarts.push(check.opID),
@@ -6579,6 +7477,81 @@ test("a Restart pressed from the keyboard leaves the focus on its check's notice
       await show({ next_action: "send_request" });
       assert.equal(notice(), null, "a check that ended before the page read it leaves no notice");
       assert.equal(focused(), "body", "a check that ended hands the focus to no other control");
+    } finally {
+      await React.act(async () => root.unmount());
+    }
+  } finally {
+    Object.assign(globalThis, previous);
+    dom.window.close();
+  }
+});
+
+// A read can show the stopped check while the page still counts its Stop as
+// in flight, so Restart first appears disabled. The focus Stop dropped waits
+// for Restart to become usable, then moves there once.
+test("the focus a Stop dropped reaches Restart once Restart can take it", async () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const dom = new JSDOM("<!doctype html><button id='other'>Other work</button><div id='root'></div>", {
+    url: "http://localhost/", pretendToBeVisual: true,
+  });
+  const { window } = dom;
+  const { document } = window;
+  const other = document.getElementById("other");
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const runtime = {
+    window, document, HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node,
+    MutationObserver: window.MutationObserver, getComputedStyle: window.getComputedStyle,
+    requestAnimationFrame: window.requestAnimationFrame, cancelAnimationFrame: window.cancelAnimationFrame,
+    AbortController, TextEncoder, IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  try {
+    const { DependencyCheckSection } = bundleChannelModule("src/features/project/repository-check-actions.tsx", new Map(), runtime);
+    const opID = "d".repeat(32);
+    let stopInFlight = true;
+    let claim = opID;
+    const controls = {
+      changeFor: (op) => stopInFlight && op === opID ? { opID, step: "stop", pending: "stop", error: null } : undefined,
+      onStop: () => {}, onRestart: () => {},
+      takeRestartFocus: (op) => {
+        if (claim !== op) return false;
+        claim = undefined;
+        return true;
+      },
+    };
+    const root = createRoot(document.getElementById("root"));
+    const show = () => React.act(async () => root.render(React.createElement(DependencyCheckSection, {
+      adoption: { next_action: "restart_check", dependency_check: { op_id: opID, state: "stopped" } },
+      inFeatureBrief: true, controls, disabled: false,
+    })));
+    const restart = () => [...document.querySelectorAll("#root button")]
+      .find((item) => item.textContent === "Restart dependency check");
+    try {
+      await show();
+      assert.equal(restart()?.disabled, true, "Restart waits for the Stop in flight");
+      assert.equal(document.activeElement === document.body, true, "a disabled Restart cannot take the focus");
+      stopInFlight = false;
+      await show();
+      assert.equal(document.activeElement === restart(), true, "the usable Restart takes the focus Stop dropped");
+      restart().blur();
+      await show();
+      assert.equal(document.activeElement === document.body, true, "Restart takes the focus only once");
+
+      // The owner moves on while the Stop is in flight: the claim ends there.
+      stopInFlight = true;
+      claim = opID;
+      await show();
+      other.focus();
+      stopInFlight = false;
+      await show();
+      assert.equal(document.activeElement === other, true, "the usable Restart leaves the focus the owner moved");
+      other.blur();
+      await show();
+      assert.equal(document.activeElement === document.body, true, "a later render never pulls the focus back");
     } finally {
       await React.act(async () => root.unmount());
     }
@@ -7140,26 +8113,37 @@ test("repository writes stay pending until the workspace read settles", async ()
     ["approveLegacyCleanup", "cleanup", "candidate"],
     ["discardLegacyCleanup", "cleanup"],
   ];
+  // A reply that arrives after the owner opened another page still applies
+  // its effects, such as a discard; only its announcement waits for the page
+  // that pressed it.
   for (const [action, ...args] of actions) {
-    for (const result of [accepted, stale, lost]) {
+    for (const [result, navigates] of [accepted, stale, lost].flatMap((reply) => [[reply, false], [reply, true]])) {
       let writes = 0;
+      let visit = 0;
       const discards = [];
+      const announced = [];
       const read = Promise.withResolvers();
       const reading = Promise.withResolvers();
       const controller = createAdoptionController({
         closeReference: () => {},
-        request: async () => { writes++; return result; },
-        refresh: () => { reading.resolve("reading"); return read.promise; },
+        request: async () => {
+          writes++;
+          if (navigates) visit++;
+          return result;
+        },
+        rereadAfterAction: () => { reading.resolve("reading"); return read.promise; },
         canAct: () => true,
+        visit: () => visit,
         render() {},
-        announceStatus() {},
+        announceStatus: (text) => announced.push(text),
         acceptDiscard: (attempt) => discards.push(attempt),
       });
       const done = controller[action](...args);
       const first = await Promise.race([reading.promise, done.then(() => "finished")]);
       assert.equal(first, "reading", `${action} must refresh after ${result.kind ?? "acceptance"}`);
       const acceptedDiscard = result.ok && (action === "discardTestRepair" || action === "discardLegacyCleanup");
-      assert.deepEqual(discards, acceptedDiscard ? [result.result] : []);
+      assert.deepEqual(discards, acceptedDiscard ? [result.result] : [], `${action}: effects, navigated ${navigates}`);
+      assert.equal(announced.length, result.ok && !navigates ? 1 : 0, `${action}: announcement, navigated ${navigates}`);
       const duplicate = controller[action](...args);
       assert.equal(writes, 1, `${action} is still disabled while reading after ${result.kind ?? "acceptance"}`);
       read.resolve(result.ok);
@@ -7191,8 +8175,9 @@ test("repository writes stay pending until the workspace read settles", async ()
     const controller = createAdoptionController({
       closeReference: () => {},
       request: () => { assert.ok(outcomes.length, "an old completion must not reenable the new action"); return outcomes.shift(); },
-      refresh: () => { reads++; reading.resolve(); return oldRead.promise; },
+      rereadAfterAction: () => { reads++; reading.resolve(); return oldRead.promise; },
       canAct: () => true,
+      visit: () => 0,
       render() {},
       announceStatus: (message) => announcements.push(message),
     });
@@ -8315,10 +9300,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     onChangeBuildLaunchPermissions: noop,
     onAgreeProposal: noop,
     onUpdateProposal: (op, body, afterAddress) => proposalUpdates.push({ op, body, afterAddress }),
-    waking: false,
-    wakeMessage: null,
-    startingSavedBrief: false,
-    startSavedBriefMessage: null,
+    requestActions: new Map(),
     savedServiceChoices: {},
     savedStrategyChoices: {},
     onChangeSavedService: noop,
@@ -9433,10 +10415,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     onChangeBuildLaunchPermissions: () => {},
     onAgreeProposal: () => {},
     onUpdateProposal: () => {},
-    waking: false,
-    wakeMessage: null,
-    startingSavedBrief: false,
-    startSavedBriefMessage: null,
+    requestActions: new Map(),
     savedServiceChoices: {},
     savedStrategyChoices: {},
     onChangeSavedService: () => {},
@@ -11947,9 +12926,8 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     messages: [],
     disabled: false,
     sending: false,
-    message: null,
-    startingSaved: false,
-    startSavedMessage: null,
+    actionError: null,
+    start: "ready",
     activeNote: null,
     sendingNote: false,
     onSend: () => {},
@@ -11959,7 +12937,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     onSendNote: () => {},
     onToggleChannel: () => {},
   }));
-  assert.match(readingHtml, /<h1>Your request<\/h1>/);
+  assert.match(readingHtml, /<h1 tabindex="-1">Your request<\/h1>/);
   assert.equal(readingHtml.includes("Reading the brief"), false, "the shell announces the first read");
   assert.equal(readingHtml.includes("Mapping outcomes…"), false);
 
@@ -11972,9 +12950,8 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     messages: [],
     disabled: false,
     sending: false,
-    message: null,
-    startingSaved: false,
-    startSavedMessage: null,
+    actionError: null,
+    start: "ready",
     activeNote: null,
     sendingNote: false,
     onSend: () => {},
@@ -12293,10 +13270,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     onChangeBuildLaunchPermissions: noop,
     onAgreeProposal: noop,
     onUpdateProposal: noop,
-    waking: false,
-    wakeMessage: null,
-    startingSavedBrief: false,
-    startSavedBriefMessage: null,
+    requestActions: new Map(),
     savedServiceChoices: {},
     savedStrategyChoices: {},
     onChangeSavedService: noop,

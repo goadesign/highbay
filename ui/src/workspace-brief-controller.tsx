@@ -9,11 +9,13 @@ import { AgentDiscoveryNotice, Checkbox, LaunchChoicesBox } from "./ui";
 import {
   adoptionBlocksStart, baselineAwaitsCleanup, canStartRepositoryBrief, checkoutSetupStep, checkoutStoppedCheck, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
   checkSubject, hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
-  serviceCheckStep, shortCommit, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
+  serviceCheckStep, shortCommit, continueError, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
+  type StartState,
 } from "./domain/adoption";
 import { agentIsRunning, installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { ROLE_TITLES } from "./domain/roles";
 import { baselineRepairUnderway } from "./domain/test-repair";
+import type { Failure, Outcome } from "./transport";
 import type { SubmittedBrief, TeamSnapshot, WorkspaceAdoption, WorkspaceOverview } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
@@ -23,8 +25,18 @@ export interface BriefControllerHost {
   draftScope: string;
   request: WorkspaceRequest;
   refresh: () => Promise<boolean>;
+  // rereadAfterAction reads the workspace again after an action's reply, to
+  // settle that action. It answers true when the page shows that read,
+  // "outdated" when the server answered but its parts changed between them
+  // (the page reads them again), and false when the read failed or the
+  // session ended.
+  rereadAfterAction: () => Promise<boolean | "outdated">;
   render: () => void;
   canAct: () => boolean;
+  // visit names the page the person has open; it changes whenever they open
+  // another page. A reply announces its success only on the visit that
+  // pressed its action.
+  visit: () => number;
   announceStatus: (text: string) => void;
   onBriefAccepted: (brief: SubmittedBrief) => void;
   onBriefUpdated: (brief: SubmittedBrief) => void;
@@ -32,6 +44,39 @@ export interface BriefControllerHost {
   getAdoption: () => WorkspaceAdoption | undefined;
   adoption: AdoptionController;
   agents: AgentsController;
+}
+
+// RequestAction is the owner's Start or Architect notice for one saved
+// request: pending until the server replies and the workspace read after the
+// reply returns, then the error a failed reply leaves. A request has at most
+// one; a successful reply, or a refusal that leaves no error, removes it.
+export interface RequestAction {
+  step: "start" | "notify";
+  pending: boolean;
+  error: string | null;
+}
+
+// RequestActions holds each saved request's action by change ID.
+export type RequestActions = ReadonlyMap<string, RequestAction>;
+
+// startPending reports whether any request's Start waits for its reply.
+// Every Start acts on the checkout's checks, so the page sends one at a time.
+export function startPending(actions: RequestActions): boolean {
+  return [...actions.values()].some((action) => action.step === "start" && action.pending);
+}
+
+// startState is the Start state for changeID's button.
+export function startState(actions: RequestActions, changeID: string | undefined): StartState {
+  const action = changeID === undefined ? undefined : actions.get(changeID);
+  if (action?.step === "start" && action.pending) return "starting";
+  return startPending(actions) ? "held" : "ready";
+}
+
+// startError is the error the server returned for changeID's last Start,
+// or null when that Start has none.
+export function startError(actions: RequestActions, changeID: string | undefined): string | null {
+  const action = changeID === undefined ? undefined : actions.get(changeID);
+  return action?.step === "start" ? action.error : null;
 }
 
 // stoppedCheckName names the check the owner stopped on the checked-out
@@ -47,10 +92,7 @@ export function createBriefController(host: BriefControllerHost) {
     draft: restoreBriefDraft(storageKey),
     files: [] as File[],
     draftMessage: null as string | null,
-    waking: false,
-    wakeMessage: null as string | null,
-    startingSaved: false,
-    startSavedMessage: null as string | null,
+    requestActions: new Map<string, RequestAction>(),
     savedServiceChoices: {} as Record<string, AdoptionService>,
     savedStrategyChoices: {} as Record<string, AdoptionStrategy>,
   };
@@ -59,9 +101,42 @@ export function createBriefController(host: BriefControllerHost) {
     return state.draft.words.length > 0 || state.draft.fileNames.length > 0;
   }
 
-  function clearWakeMessage() {
-    state.wakeMessage = null;
-    state.startSavedMessage = null;
+  // clearRequestErrors drops the failed replies when the person opens another
+  // page; actions still waiting for a reply stay.
+  function clearRequestErrors() {
+    for (const [changeID, action] of state.requestActions) {
+      if (!action.pending) state.requestActions.delete(changeID);
+    }
+  }
+
+  // settleAfterReread rereads the workspace after action's reply, then
+  // settles the action, so the page never offers it again on what it showed
+  // before the reply. settle turns a failed reply into the error it leaves,
+  // knowing whether the server answered the reread.
+  async function settleAfterReread(
+    changeID: string, action: RequestAction, result: Outcome<unknown>,
+    settle: (failure: Failure, reread: boolean) => string | null = (failure) => failure.message,
+  ) {
+    const reread = await host.rereadAfterAction();
+    settleRequestAction(changeID, action, result.ok ? null : settle(result, reread !== false));
+    host.render();
+  }
+
+  // beginRequestAction records step as changeID's pending action, unless
+  // that request already waits for a reply.
+  function beginRequestAction(changeID: string, step: RequestAction["step"]): RequestAction | undefined {
+    if (state.requestActions.get(changeID)?.pending === true) return undefined;
+    const action: RequestAction = { step, pending: true, error: null };
+    state.requestActions.set(changeID, action);
+    return action;
+  }
+
+  // settleRequestAction keeps the error a failed reply leaves on changeID and
+  // removes the action when it leaves none.
+  function settleRequestAction(changeID: string, action: RequestAction, error: string | null) {
+    action.pending = false;
+    if (error === null) state.requestActions.delete(changeID);
+    else action.error = error;
   }
 
   function setSavedServiceChoice(changeID: string, service: AdoptionService) {
@@ -236,15 +311,16 @@ export function createBriefController(host: BriefControllerHost) {
     strategy: AdoptionStrategy | undefined,
     importCheckOpID?: string,
   ) {
-    if (state.startingSaved || !host.canAct()) return;
+    if (startPending(state.requestActions) || !host.canAct()) return;
+    const action = beginRequestAction(changeID, "start");
+    if (action === undefined) return;
     const adoption = host.getAdoption();
     const check = serviceCheckStep(adoption);
     if (adoption?.next_action === "run_baseline" ||
         (check !== undefined && check !== "checking_design_dependencies" && check !== "checking_service_imports")) {
       host.adoption.beginCheckAction();
     }
-    state.startingSaved = true;
-    state.startSavedMessage = null;
+    const visit = host.visit();
     host.render();
     const result = await host.request("start_saved_repository_brief", {
       change_id: changeID,
@@ -253,15 +329,19 @@ export function createBriefController(host: BriefControllerHost) {
       strategy,
       import_check_op_id: importCheckOpID,
     });
-    state.startingSaved = false;
     if (!result.ok) {
-      state.startSavedMessage = result.message;
+      // A conflict means the request or the checkout changed: Start stays
+      // pending until the page shows that change.
+      if (result.status === 409) {
+        await settleAfterReread(changeID, action, result);
+        return;
+      }
+      settleRequestAction(changeID, action, result.message);
       host.render();
-      if (result.status === 409) void host.refresh();
       return;
     }
     const short = shortCommit(commit) ?? commit;
-    host.announceStatus(result.result.delivery?.state === "queued"
+    if (host.visit() === visit) host.announceStatus(result.result.delivery?.state === "queued"
       ? `Request saved for commit ${short}.`
       : strategy === "migrate_first"
       ? `Started migration for commit ${short}. Your request stays queued.`
@@ -269,20 +349,40 @@ export function createBriefController(host: BriefControllerHost) {
       ? "Service boundary exceptions confirmed."
       : `Started design for commit ${short}.`);
     host.onBriefUpdated(result.result);
-    void host.refresh();
+    await settleAfterReread(changeID, action, result);
   }
 
   async function sendBrief(changeID: string) {
-    if (state.waking || !host.canAct()) return;
-    state.waking = true;
-    state.wakeMessage = null;
+    await notifyArchitect(changeID, () => host.request("send_brief_to_architect", { change_id: changeID }));
+  }
+
+  // continueDesign sends the notice a request or migration waits for once its
+  // checks passed on commit, the commit the page shows. A refusal of a page
+  // that no longer matched leaves no error once the page shows the current
+  // step (continueError).
+  async function continueDesign(changeID: string, commit: string) {
+    await notifyArchitect(changeID, () => host.request("continue_repository_design", { change_id: changeID, commit }),
+      continueError);
+  }
+
+  // notifyArchitect runs one Architect notice the owner chose for changeID,
+  // while no other action on that request waits for a reply, and rereads
+  // the workspace after it, which also replaces a stale page. The notice
+  // stays pending until that reread returns, so the page never offers the
+  // action the reply just used. settle turns a failed reply into the error it
+  // leaves.
+  async function notifyArchitect(
+    changeID: string, send: () => Promise<Outcome<unknown>>,
+    settle?: (failure: Failure, reread: boolean) => string | null,
+  ) {
+    if (!host.canAct()) return;
+    const action = beginRequestAction(changeID, "notify");
+    if (action === undefined) return;
+    const visit = host.visit();
     host.render();
-    const result = await host.request("send_brief_to_architect", { change_id: changeID });
-    state.waking = false;
-    if (!result.ok) state.wakeMessage = result.message;
-    else host.announceStatus("The Architect was notified.");
-    host.render();
-    void host.refresh();
+    const result = await send();
+    if (result.ok && host.visit() === visit) host.announceStatus("The Architect was notified.");
+    await settleAfterReread(changeID, action, result, settle);
   }
 
   function renderComposer(disabled: boolean, savingForRepair = false, keepImportsAt?: string): React.ReactElement {
@@ -411,12 +511,13 @@ export function createBriefController(host: BriefControllerHost) {
   return {
     state,
     hasUnsavedDraft,
-    clearWakeMessage,
+    clearRequestErrors,
     setSavedServiceChoice,
     setSavedStrategyChoice,
     recoverDraft,
     startSavedBrief,
     sendBrief,
+    continueDesign,
     renderComposer,
     projectComposer,
   };

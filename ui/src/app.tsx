@@ -47,7 +47,9 @@ import {
 } from "./workspace-route";
 import { createSessionController, type SessionController, type SessionControllerHost } from "./workspace-session-controller";
 import { addressFromReadingEntry, createWorkspaceNavigation, latestFromEarlierProposal, replaceFollowedProposalAddress } from "./workspace-navigation";
+import { listenForPageEvents } from "./workspace-page-events";
 import { WorkspaceStageBody } from "./workspace-stage-body";
+import { confirmServerContact, loseServerContact } from "./server-contact";
 import type { AnswerHandoff } from "./workspace-activity";
 
 const waitRetryMS = 4000;
@@ -125,19 +127,27 @@ function openWorkspace(
   let proposalArrival: ProposalArrival | undefined;
   let answerDraft: { key: string; value: StoredProposalAnswer } | null = null;
   let reconnecting = false;
-  let refreshRequest: { address: WorkspaceAddress; controller: AbortController; result: Promise<boolean> } | null = null;
+  let refreshRequest: { address: WorkspaceAddress; controller: AbortController; result: Promise<boolean | "outdated"> } | null = null;
   let followRequest: AbortController | null = null;
   let buildLaunchDraft: { revision: string; choices: AgentModels } | null = null;
 
   const request = sessionCtrl.request;
   const currentDesign = createCurrentDesignReader(request, () => render(true));
+  // reconnect shows the page as reconnecting with error; the last contact time stays until a read succeeds.
+  const reconnect = (error: typeof readError) => { reconnecting = true; readError = error; loseServerContact(); };
   const canAct = () => sessionCtrl.isActive() && !reconnecting;
-  const adoption = createAdoptionController({
+  // workspaceActions is what repository actions and a request's Start or notice share.
+  const workspaceActions = {
     request,
     refresh: () => refresh(false, "workspace"),
+    rereadAfterAction: () => readPage(false, "workspace"),
     render,
     canAct,
-    announceStatus: (text) => { status.textContent = text; },
+    visit: () => visit,
+    announceStatus: (text: string) => { status.textContent = text; },
+  };
+  const adoption = createAdoptionController({
+    ...workspaceActions,
     acceptDiscard: (attempt) => { workspace = workspaceAfterDiscard(workspace, attempt); },
     closeReference: () => { companion.state.referenceOpen = false; },
     getCheckedReviews: () => ({ repair: workspace?.test_repair, cleanup: workspace?.migration?.cleanup }),
@@ -153,12 +163,8 @@ function openWorkspace(
     isSessionActive: sessionCtrl.isActive,
   });
   const brief = createBriefController({
+    ...workspaceActions,
     draftScope,
-    request,
-    refresh,
-    render,
-    canAct,
-    announceStatus: (text) => { status.textContent = text; },
     onBriefAccepted: (accepted) => navigate({ kind: "change", id: accepted.change_id }, { brief: accepted }),
     onBriefUpdated: (updated) => {
       if (selected?.brief.change_id === updated.change_id) {
@@ -219,13 +225,21 @@ function openWorkspace(
       proposalError = null;
       buildError = undefined;
     },
-    clearWakeMessage: () => brief.clearWakeMessage(),
+    clearRequestErrors: () => brief.clearRequestErrors(),
     resetCompanionSession: (returnToUpdate) => companion.resetSession(returnToUpdate),
     focusStage: () => view.focus(),
     render: () => render(),
     refresh: () => { void refresh(); },
   });
+  // refresh answers whether the page now shows a new read (readPage).
   async function refresh(preserveStage = false, scope: "address" | "workspace" = "address"): Promise<boolean> {
+    return await readPage(preserveStage, scope) === true;
+  }
+
+  // readPage reads the workspace and the open page again. It answers true when the page shows
+  // that read, "outdated" when the server's parts changed between them (follow reads them
+  // anew), and false when the read failed, was stopped, or the session ended.
+  async function readPage(preserveStage: boolean, scope: "address" | "workspace"): Promise<boolean | "outdated"> {
     if (!sessionCtrl.isActive()) return false;
     const session = sessionCtrl.state.session;
     const current = address;
@@ -234,17 +248,19 @@ function openWorkspace(
     let read = { address: current, controller, result: refreshOnce(current, controller, preserveStage) };
     refreshRequest = read;
     let updated = await read.result;
-    // Repository actions affect every address. Their read can be replaced by
-    // a newer read on either the same page or the page just opened.
-    while (!updated && sessionCtrl.state.session === session && sessionCtrl.isActive() &&
+    // Repository actions affect every address: their read follows a newer read on this page or the one just opened.
+    // refreshOnce answers "outdated" when the server changed between its parts: no lost contact, follow reads it anew.
+    while (updated !== true && sessionCtrl.state.session === session && sessionCtrl.isActive() &&
       refreshRequest !== null && refreshRequest !== read &&
       (scope === "workspace" || (read.controller.signal.aborted && address === current && refreshRequest.address === current))) {
       read = refreshRequest;
       updated = await read.result;
     }
     const sameSession = sessionCtrl.state.session === session && sessionCtrl.isActive();
-    if (!updated && scope === "workspace" && sameSession) reconnecting = true;
-    return updated && sameSession && (scope === "workspace" || address === read.address);
+    if (updated === false && scope === "workspace" && sameSession) reconnect(readError);
+    if (!sameSession) return false;
+    if (updated === "outdated") return "outdated";
+    return updated === true && (scope === "workspace" || address === read.address);
   }
 
   function editingProposal(current: WorkspaceAddress): boolean {
@@ -258,14 +274,11 @@ function openWorkspace(
           documentDrafts.hasUnsent(current.id, current.proposal.design.file)));
   }
 
-  async function refreshOnce(current: WorkspaceAddress, controller: AbortController, preserveStage: boolean): Promise<boolean> {
+  async function refreshOnce(current: WorkspaceAddress, controller: AbortController, preserveStage: boolean): Promise<boolean | "outdated"> {
     const overview = await request("get_workspace", {}, controller.signal);
     if (controller.signal.aborted) return false;
     if (!overview.ok) {
-      if (overview.kind !== "session") {
-        reconnecting = true;
-        readError = { message: overview.message, workspaceReplaced: overview.body?.name === "workspace_replaced" };
-      }
+      if (overview.kind !== "session") reconnect({ message: overview.message, workspaceReplaced: overview.body?.name === "workspace_replaced" });
       render();
       return false;
     }
@@ -307,11 +320,11 @@ function openWorkspace(
           returningToDesignReading: isReturningToDesignReading,
           observeUpdates: (changeID, items) => documentDrafts.observe(changeID, items),
         });
-        if (read.kind === "aborted" || read.kind === "outdated") return false;
+        if (read.kind === "aborted") return false;
+        if (read.kind === "outdated") { if (read.selected !== undefined) { selected = read.selected; render(); } return "outdated"; }
         if (read.kind === "retry") {
           // Keep the last workspace version so follow retries the card and design together.
-          reconnecting = true;
-          readError = { message: read.message };
+          reconnect({ message: read.message });
           render();
           return false;
         }
@@ -338,6 +351,7 @@ function openWorkspace(
     adoption.reconcileOpenBuild(latest.open_build);
     agents.reconcileRoles(latest.team.roles, latest.waiting);
     reconnecting = false;
+    confirmServerContact(latest);
     readError = null;
     documentDrafts.resume();
     render(preserveStage || address !== current);
@@ -579,15 +593,14 @@ function openWorkspace(
           const version = workspace.version;
           const result = await request("wait_for_changes", { since: version }, controller.signal);
           if (result.ok) {
-            if (result.result.version === version) continue;
+            if (result.result.version === version) { if (!reconnecting) confirmServerContact(workspace, version); continue; }
             if (await refresh()) continue;
             await browserPause(waitRetryMS, controller.signal);
             continue;
           }
           if (result.kind === "aborted" || result.kind === "session") break;
           refreshRequest?.controller.abort();
-          reconnecting = true;
-          readError = { message: result.message };
+          reconnect({ message: result.message });
           render();
         }
         await browserPause(waitRetryMS, controller.signal);
@@ -887,16 +900,14 @@ function openWorkspace(
           }}
           onAgreeProposal={(payload, addTo, approved, pending) => void agreeProposal(payload, addTo, approved, pending)}
           onUpdateProposal={updateProposal}
-          waking={briefState.waking}
-          wakeMessage={briefState.wakeMessage}
-          startingSavedBrief={briefState.startingSaved}
-          startSavedBriefMessage={briefState.startSavedMessage}
+          requestActions={briefState.requestActions}
           savedServiceChoices={briefState.savedServiceChoices}
           savedStrategyChoices={briefState.savedStrategyChoices}
           onChangeSavedService={(changeID, service) => brief.setSavedServiceChoice(changeID, service)}
           onChangeSavedStrategy={(changeID, strategy) => brief.setSavedStrategyChoice(changeID, strategy)}
           onStartSavedBrief={brief.startSavedBrief}
           onSendBrief={(changeID) => void brief.sendBrief(changeID)}
+          onContinueDesign={(changeID, commit) => void brief.continueDesign(changeID, commit)}
           composer={composer}
           hasUnsavedRequest={brief.hasUnsavedDraft()}
           adoption={adoption}
@@ -941,33 +952,17 @@ function openWorkspace(
     );
   }
 
-  document.getElementById("highbay-skip-link")?.addEventListener("click", (event) => {
-    event.preventDefault();
-    view.focus();
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.defaultPrevented || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-    if (event.key.toLowerCase() !== "j") return;
-    const target = event.target;
-    if (target instanceof HTMLElement && target.closest(".xterm") !== null) return;
-    event.preventDefault();
-    agents.toggleQuickMessage();
-  });
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) followRequest?.abort();
-    else {
+  listenForPageEvents({
+    view,
+    toggleQuickMessage: agents.toggleQuickMessage,
+    hidden: () => { followRequest?.abort(); },
+    shown: () => {
       render();
       void sessionCtrl.probe();
       void follow();
-    }
-  });
-  window.addEventListener("beforeunload", (event) => {
-    if (!sessionCtrl.state.confirmedReload && unsaved()) event.preventDefault();
-  });
-  // Browsers fire popstate before hashchange for a replacement link. The
-  // stage address did not change, so leave its selected content mounted.
-  window.addEventListener("popstate", () => {
-    if (browserLink() === null) onPopState();
+    },
+    asksBeforeLeaving: () => !sessionCtrl.state.confirmedReload && unsaved(),
+    followHistory: onPopState,
   });
 
   return {
@@ -977,7 +972,8 @@ function openWorkspace(
     abortFollow: () => { followRequest?.abort(); },
     pauseDocumentSaves: documentDrafts.pause,
     onSessionChanged: () => {
-      reconnecting = workspace !== null;
+      if (workspace !== null) reconnect(readError);
+      else reconnecting = false;
       if (readError?.workspaceReplaced) readError = null;
       followRequest?.abort();
       refreshRequest?.controller.abort();

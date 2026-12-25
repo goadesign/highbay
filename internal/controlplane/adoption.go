@@ -150,7 +150,7 @@ func validateAdoptionCommit(
 	insp repoclass.Inspection, target adoptionTarget, expected genhighbay.RepositoryCommit,
 ) error {
 	if target.Commit != expected {
-		return genhighbay.MakeConflict(errors.New("the workspace commit changed; reopen Discover first"))
+		return genhighbay.MakeConflict(errors.New("The project commit changed. Review the current commit before continuing."))
 	}
 	if !insp.Class.IsGo() || !insp.ScanComplete || target.Commit == "" {
 		return genhighbay.MakeUnprocessable(errors.New("Discover needs a committed Go module before adoption can continue"))
@@ -257,7 +257,7 @@ func (c *ControlPlane) requireCurrentAdoption(ctx context.Context, target adopti
 		return err
 	}
 	if genhighbay.RepositoryCommit(commit) != target.Commit {
-		return genhighbay.MakeConflict(errors.New("the workspace commit changed; reopen Discover first"))
+		return genhighbay.MakeConflict(errors.New("The project commit changed. Review the current commit before continuing."))
 	}
 	return nil
 }
@@ -389,7 +389,11 @@ func (c *ControlPlane) adoptionForDesign(
 
 // presentRepositoryCheck puts the active check ahead of steps that would start
 // a check or repair and need the same slot. It uses the operation and saved
-// checks from the same card-lock reading.
+// checks from the same card-lock reading, and one load of runningCheck under
+// that lock: a check whose result Highbay could not save is an unsaved_check,
+// which says why the latest save failed. Such a check still holds its running
+// record, so it is a dependency check or a baseline, never the service
+// boundary check, which saves no result of its own. The caller holds mu.
 func (c *ControlPlane) presentRepositoryCheck(
 	state *genhighbay.WorkspaceAdoption, target adoptionTarget, saved savedAdoption, active string,
 ) {
@@ -422,9 +426,15 @@ func (c *ControlPlane) presentRepositoryCheck(
 		if kind == "" || c.sameAdoptionTarget(checked, target) {
 			return
 		}
-		reason = genhighbay.NewRepositoryCheckWaitReasonEarlierCheck(&genhighbay.EarlierRepositoryCheck{
-			Check: kind, Commit: checked.Commit, ModulePath: checked.Module,
-		})
+		if unsaved := c.runningCheck.Load().unsavedResult(active); unsaved != nil {
+			reason = genhighbay.NewRepositoryCheckWaitReasonUnsavedCheck(&genhighbay.UnsavedEarlierRepositoryCheck{
+				Check: kind, Commit: checked.Commit, ModulePath: checked.Module, Reason: unsaved.Reason,
+			})
+		} else {
+			reason = genhighbay.NewRepositoryCheckWaitReasonEarlierCheck(&genhighbay.EarlierRepositoryCheck{
+				Check: kind, Commit: checked.Commit, ModulePath: checked.Module,
+			})
+		}
 	}
 	state.RepositoryCheckWait = &genhighbay.RepositoryCheckWait{
 		Reason: reason, BlockedStep: string(blockedStep), AcceptsRequests: c.adoptionAllowsBriefStart(state),
@@ -488,6 +498,7 @@ func (c *ControlPlane) designReadiness(
 		state.NextAction = "restart_check"
 		if entry.OpID == active {
 			check.State, state.NextAction = "stopping", "checking_design_dependencies"
+			state.RunningCheck = c.stoppingCheckProgress(c.runningCheck.Load(), entry.OpID)
 		}
 		state.DependencyCheck = check
 		return state
@@ -500,6 +511,9 @@ func (c *ControlPlane) designReadiness(
 		switch result.State {
 		case "checking":
 			state.DependencyCheck = &genhighbay.DependencyCheck{OpID: result.OpID, Commit: target.Commit, State: "running"}
+			state.RunningCheck = &genhighbay.RunningRepositoryCheck{
+				OpID: result.OpID, Progress: c.runningCheckProgress(c.runningCheck.Load(), result.OpID),
+			}
 		case "passed":
 			state.DependencyCheck = &genhighbay.DependencyCheck{OpID: result.OpID, Commit: target.Commit, State: "passed"}
 		}
@@ -543,26 +557,42 @@ func (c *ControlPlane) designReadiness(
 }
 
 // adoptionVersion covers first-use facts the browser has to refresh and
-// reports an active baseline check from that same read. It does not classify sources.
-func (c *ControlPlane) adoptionVersion(ctx context.Context) (version string, checking bool, err error) {
+// reports, from that same read, the project's Activity for the check that
+// holds the slot (slotCheckActivity), or nil for none. The version and the
+// Activity use one load of the check's observation, which its helper replaces
+// without mu. It does not classify sources.
+func (c *ControlPlane) adoptionVersion(
+	ctx context.Context,
+) (version string, check *genhighbay.RepositoryCheckActivity, err error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	c.mu.RLock()
 	_, initialized, err := c.readWorkspaceRecord()
 	if err != nil || initialized {
 		c.mu.RUnlock()
-		return "", false, err
+		return "", nil, err
 	}
 	saved, err := c.reviewedAdoption()
 	active := c.activeAdoptionBaseline
+	var (
+		progress *checkHelperProgress
+		unsaved  *genhighbay.UnsavedRepositoryCheck
+	)
+	observed := c.runningCheck.Load()
+	if observed != nil && observed.opID == active {
+		progress, unsaved = &observed.progress, observed.unsaved
+	}
+	if err == nil {
+		check = c.slotCheckActivity(saved, active, observed)
+	}
 	c.mu.RUnlock()
 	if err != nil {
-		return "", false, err
+		return "", nil, err
 	}
 	dir := c.activeWorkspaceDir
 	ref, prefix, commit, err := currentProjectCommit(ctx, dir)
 	if err != nil {
-		return "", false, err
+		return "", nil, err
 	}
 	var status []byte
 	if commit != "" {
@@ -574,24 +604,28 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (version string, che
 		status = []byte(tree)
 	}
 	if err != nil {
-		return "", false, err
+		return "", nil, err
 	}
+	// The Activity also depends on whether this server can follow the check,
+	// which the saved checks and the observation alone do not show.
 	raw, err := json.Marshal(struct {
 		Prefix, Commit string
 		Status         []byte
 		Saved          savedAdoption
 		Decision       genhighbay.RepositoryStrategy
 		Active         string
-		Generation     *serviceImportGeneration `json:",omitempty"`
-	}{prefix, commit, status, saved, saved.ImportDecision, active, saved.ImportGeneration})
+		Generation     *serviceImportGeneration            `json:",omitempty"`
+		Progress       *checkHelperProgress                `json:",omitempty"`
+		Unsaved        *genhighbay.UnsavedRepositoryCheck  `json:",omitempty"`
+		Activity       *genhighbay.RepositoryCheckActivity `json:",omitempty"`
+	}{
+		prefix, commit, status, saved, saved.ImportDecision, active, saved.ImportGeneration, progress, unsaved, check,
+	})
 	if err != nil {
-		return "", false, err
+		return "", nil, err
 	}
 	sum := sha256.Sum256(raw)
-	_, unconfirmedSlot := saved.unconfirmedCheck()
-	checking = active != "" && saved.Baseline != nil && saved.Baseline.OpID == active &&
-		unconfirmedSlot != active
-	return hex.EncodeToString(sum[:]), checking, nil
+	return hex.EncodeToString(sum[:]), check, nil
 }
 
 // workspaceAdoption projects current facts beside the last decisions and
@@ -700,6 +734,16 @@ func (c *ControlPlane) workspaceAdoption(
 	}
 	state := &genhighbay.WorkspaceAdoption{
 		Repository: repo, Baseline: baseline, NextAction: genhighbay.WorkspaceNextAction(readiness),
+	}
+	// A baseline shown as running holds the slot: any other saved running
+	// check was replaced above by its interrupted or stopping form.
+	switch {
+	case baseline != nil && baseline.State == "running" && baseline.OpID == active:
+		state.RunningCheck = &genhighbay.RunningRepositoryCheck{
+			OpID: baseline.OpID, Progress: c.runningCheckProgress(c.runningCheck.Load(), baseline.OpID),
+		}
+	case baseline != nil && baseline.State == "stopping":
+		state.RunningCheck = c.stoppingCheckProgress(c.runningCheck.Load(), baseline.OpID)
 	}
 	if saved.PreviousBaseline != nil && c.sameAdoptionWorkspace(saved.BaselineTarget, target) {
 		state.PreviousBaseline = saved.PreviousBaseline
@@ -828,7 +872,9 @@ func adoptionPackages(insp repoclass.Inspection) []string {
 	return packages
 }
 
-// loadAdoption reads and validates one current state under the card lock.
+// loadAdoption reads and validates one current state under the card lock. A
+// failed read is a storageError; content that fails to decode or validate is
+// not.
 func (s *cardStore) loadAdoption() (savedAdoption, error) {
 	path := filepath.Join(s.dir, adoptionFile)
 	raw, err := readCardRegularFileNoFollow(path)
@@ -836,11 +882,11 @@ func (s *cardStore) loadAdoption() (savedAdoption, error) {
 		return savedAdoption{}, nil
 	}
 	if errors.Is(err, fs.ErrPermission) {
-		return savedAdoption{}, fmt.Errorf(
-			"read workspace adoption: the user running Highbay cannot read %s; restore that user's access to it: %w", path, err)
+		return savedAdoption{}, &storageError{err: fmt.Errorf(
+			"read workspace adoption: the user running Highbay cannot read %s; restore that user's access to it: %w", path, err)}
 	}
 	if err != nil {
-		return savedAdoption{}, fmt.Errorf("read workspace adoption %s: %w", path, err)
+		return savedAdoption{}, &storageError{err: fmt.Errorf("read workspace adoption %s: %w", path, err)}
 	}
 	var saved savedAdoption
 	if err := decodeObject(raw, &saved); err != nil {
@@ -894,37 +940,6 @@ func (saved savedAdoption) validate() error {
 	return nil
 }
 
-// validateSavedDependencyCheck checks the saved inputs, the folder identity
-// and the metadata each outcome needs. A repair can save a passed check
-// without a start time. Only a check that may still hold the slot needs one.
-func validateSavedDependencyCheck(check *adoptionDependencies) error {
-	switch {
-	case !opIDPattern.MatchString(check.OpID):
-		return errors.New("saved dependency check has an invalid operation ID")
-	case strings.TrimSpace(check.Policy) == "":
-		return errors.New("saved dependency check has no policy")
-	}
-	if err := validateSavedTarget(check.Target); err != nil {
-		return fmt.Errorf("saved dependency check has %w", err)
-	}
-	switch check.State {
-	case "checking", "cleanup_failed":
-		if check.StartedAt.IsZero() {
-			return errors.New("saved dependency check has no start time")
-		}
-	case "update", "failed":
-		if check.State == "update" || check.Block != nil {
-			if err := genhighbay.ValidateDependencyFloorBlockValue(check.Block); err != nil {
-				return fmt.Errorf("invalid saved dependency update: %w", err)
-			}
-		}
-	case "passed", "missing_manifest", "stopped":
-	default:
-		return fmt.Errorf("invalid dependency check state %q", check.State)
-	}
-	return nil
-}
-
 // validateSavedTarget checks the checkout identity a saved check selects its
 // folder and commit by. Its error completes "<saved check> has ...".
 func validateSavedTarget(target adoptionTarget) error {
@@ -943,7 +958,7 @@ func validateSavedTarget(target adoptionTarget) error {
 // lock. Once the rename publishes the new state, a failed flush of the
 // directory returns *unflushedSaveError, so callers can finish what the
 // published state says (savePublished); any earlier failure leaves the
-// previous state.
+// previous state, and a failure in storage is a storageError.
 func (s *cardStore) saveAdoption(saved savedAdoption) error {
 	raw, err := json.Marshal(saved)
 	if err != nil {
@@ -952,17 +967,17 @@ func (s *cardStore) saveAdoption(saved savedAdoption) error {
 	staging := filepath.Join(s.dir, adoptionStaging)
 	f, err := openRegularStaging(unix.AT_FDCWD, staging)
 	if err != nil {
-		return err
+		return &storageError{err: err}
 	}
 	_, err = f.Write(raw)
 	if err == nil {
 		err = f.Sync()
 	}
 	if err := errors.Join(err, f.Close()); err != nil {
-		return err
+		return &storageError{err: err}
 	}
 	if err := os.Rename(staging, filepath.Join(s.dir, adoptionFile)); err != nil {
-		return err
+		return &storageError{err: err}
 	}
 	if err := s.syncAdoptionDir(s.dir); err != nil {
 		return &unflushedSaveError{err: err}

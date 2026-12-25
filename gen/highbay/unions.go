@@ -11867,10 +11867,491 @@ func (u *ReportedDesignUpdateObstacle) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// RepositoryCheckActivityState holds exactly one of its branch values.
+type RepositoryCheckActivityState struct {
+	kind               RepositoryCheckActivityStateKind
+	progress           *ObservedRepositoryCheck
+	stopping           *StoppingRepositoryCheck
+	dependenciesPassed *PassedDependencyCheck
+	serviceImports     *ServiceImportCheck
+}
+
+// RepositoryCheckActivityStateKind records which RepositoryCheckActivityState branch is selected.
+type RepositoryCheckActivityStateKind string
+
+const (
+	// RepositoryCheckActivityStateKindProgress identifies the progress branch.
+	RepositoryCheckActivityStateKindProgress RepositoryCheckActivityStateKind = "progress"
+	// RepositoryCheckActivityStateKindStopping identifies the stopping branch.
+	RepositoryCheckActivityStateKindStopping RepositoryCheckActivityStateKind = "stopping"
+	// RepositoryCheckActivityStateKindDependenciesPassed identifies the dependencies_passed branch.
+	RepositoryCheckActivityStateKindDependenciesPassed RepositoryCheckActivityStateKind = "dependencies_passed"
+	// RepositoryCheckActivityStateKindServiceImports identifies the service_imports branch.
+	RepositoryCheckActivityStateKindServiceImports RepositoryCheckActivityStateKind = "service_imports"
+)
+
+// Kind returns the selected branch.
+func (u RepositoryCheckActivityState) Kind() RepositoryCheckActivityStateKind {
+	return u.kind
+}
+
+// NewRepositoryCheckActivityStateProgress constructs RepositoryCheckActivityState with the progress branch set.
+func NewRepositoryCheckActivityStateProgress(v *ObservedRepositoryCheck) RepositoryCheckActivityState {
+	return RepositoryCheckActivityState{
+		kind:     RepositoryCheckActivityStateKindProgress,
+		progress: v,
+	}
+}
+
+// AsProgress returns the value when the progress branch is selected.
+func (u RepositoryCheckActivityState) AsProgress() (_ *ObservedRepositoryCheck, ok bool) {
+	if u.kind != RepositoryCheckActivityStateKindProgress {
+		return
+	}
+	return u.progress, true
+}
+
+// SetProgress selects the progress branch and stores v.
+func (u *RepositoryCheckActivityState) SetProgress(v *ObservedRepositoryCheck) {
+	*u = RepositoryCheckActivityState{
+		kind:     RepositoryCheckActivityStateKindProgress,
+		progress: v,
+	}
+}
+
+// NewRepositoryCheckActivityStateStopping constructs RepositoryCheckActivityState with the stopping branch set.
+func NewRepositoryCheckActivityStateStopping(v *StoppingRepositoryCheck) RepositoryCheckActivityState {
+	return RepositoryCheckActivityState{
+		kind:     RepositoryCheckActivityStateKindStopping,
+		stopping: v,
+	}
+}
+
+// AsStopping returns the value when the stopping branch is selected.
+func (u RepositoryCheckActivityState) AsStopping() (_ *StoppingRepositoryCheck, ok bool) {
+	if u.kind != RepositoryCheckActivityStateKindStopping {
+		return
+	}
+	return u.stopping, true
+}
+
+// SetStopping selects the stopping branch and stores v.
+func (u *RepositoryCheckActivityState) SetStopping(v *StoppingRepositoryCheck) {
+	*u = RepositoryCheckActivityState{
+		kind:     RepositoryCheckActivityStateKindStopping,
+		stopping: v,
+	}
+}
+
+// NewRepositoryCheckActivityStateDependenciesPassed constructs RepositoryCheckActivityState with the dependencies_passed branch set.
+func NewRepositoryCheckActivityStateDependenciesPassed(v *PassedDependencyCheck) RepositoryCheckActivityState {
+	return RepositoryCheckActivityState{
+		kind:               RepositoryCheckActivityStateKindDependenciesPassed,
+		dependenciesPassed: v,
+	}
+}
+
+// AsDependenciesPassed returns the value when the dependencies_passed branch is selected.
+func (u RepositoryCheckActivityState) AsDependenciesPassed() (_ *PassedDependencyCheck, ok bool) {
+	if u.kind != RepositoryCheckActivityStateKindDependenciesPassed {
+		return
+	}
+	return u.dependenciesPassed, true
+}
+
+// SetDependenciesPassed selects the dependencies_passed branch and stores v.
+func (u *RepositoryCheckActivityState) SetDependenciesPassed(v *PassedDependencyCheck) {
+	*u = RepositoryCheckActivityState{
+		kind:               RepositoryCheckActivityStateKindDependenciesPassed,
+		dependenciesPassed: v,
+	}
+}
+
+// NewRepositoryCheckActivityStateServiceImports constructs RepositoryCheckActivityState with the service_imports branch set.
+func NewRepositoryCheckActivityStateServiceImports(v *ServiceImportCheck) RepositoryCheckActivityState {
+	return RepositoryCheckActivityState{
+		kind:           RepositoryCheckActivityStateKindServiceImports,
+		serviceImports: v,
+	}
+}
+
+// AsServiceImports returns the value when the service_imports branch is selected.
+func (u RepositoryCheckActivityState) AsServiceImports() (_ *ServiceImportCheck, ok bool) {
+	if u.kind != RepositoryCheckActivityStateKindServiceImports {
+		return
+	}
+	return u.serviceImports, true
+}
+
+// SetServiceImports selects the service_imports branch and stores v.
+func (u *RepositoryCheckActivityState) SetServiceImports(v *ServiceImportCheck) {
+	*u = RepositoryCheckActivityState{
+		kind:           RepositoryCheckActivityStateKindServiceImports,
+		serviceImports: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepositoryCheckActivityState) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepositoryCheckActivityState) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepositoryCheckActivityStateKindProgress),
+			string(RepositoryCheckActivityStateKindStopping),
+			string(RepositoryCheckActivityStateKindDependenciesPassed),
+			string(RepositoryCheckActivityStateKindServiceImports),
+		})
+	case RepositoryCheckActivityStateKindProgress:
+		if u.progress == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckActivityState")
+		}
+		return u.progress, nil
+	case RepositoryCheckActivityStateKindStopping:
+		if u.stopping == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckActivityState")
+		}
+		return u.stopping, nil
+	case RepositoryCheckActivityStateKindDependenciesPassed:
+		if u.dependenciesPassed == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckActivityState")
+		}
+		return u.dependenciesPassed, nil
+	case RepositoryCheckActivityStateKindServiceImports:
+		if u.serviceImports == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckActivityState")
+		}
+		return u.serviceImports, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepositoryCheckActivityStateKindProgress),
+			string(RepositoryCheckActivityStateKindStopping),
+			string(RepositoryCheckActivityStateKindDependenciesPassed),
+			string(RepositoryCheckActivityStateKindServiceImports),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepositoryCheckActivityState) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepositoryCheckActivityState) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepositoryCheckActivityState")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepositoryCheckActivityStateKindProgress):
+		var v *ObservedRepositoryCheck
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProgress(v)
+	case string(RepositoryCheckActivityStateKindStopping):
+		var v *StoppingRepositoryCheck
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStopping(v)
+	case string(RepositoryCheckActivityStateKindDependenciesPassed):
+		var v *PassedDependencyCheck
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDependenciesPassed(v)
+	case string(RepositoryCheckActivityStateKindServiceImports):
+		var v *ServiceImportCheck
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetServiceImports(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepositoryCheckActivityState")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepositoryCheckActivityStateKindProgress),
+			string(RepositoryCheckActivityStateKindStopping),
+			string(RepositoryCheckActivityStateKindDependenciesPassed),
+			string(RepositoryCheckActivityStateKindServiceImports),
+		})
+	}
+	return nil
+}
+
+// RepositoryCheckProgress holds exactly one of its branch values.
+type RepositoryCheckProgress struct {
+	kind       RepositoryCheckProgressKind
+	preparing  *RepositoryCheckPreparation
+	testing    *GoTestPackages
+	unobserved *UnobservedRepositoryCheck
+	unsaved    *UnsavedRepositoryCheck
+}
+
+// RepositoryCheckProgressKind records which RepositoryCheckProgress branch is selected.
+type RepositoryCheckProgressKind string
+
+const (
+	// RepositoryCheckProgressKindPreparing identifies the preparing branch.
+	RepositoryCheckProgressKindPreparing RepositoryCheckProgressKind = "preparing"
+	// RepositoryCheckProgressKindTesting identifies the testing branch.
+	RepositoryCheckProgressKindTesting RepositoryCheckProgressKind = "testing"
+	// RepositoryCheckProgressKindUnobserved identifies the unobserved branch.
+	RepositoryCheckProgressKindUnobserved RepositoryCheckProgressKind = "unobserved"
+	// RepositoryCheckProgressKindUnsaved identifies the unsaved branch.
+	RepositoryCheckProgressKindUnsaved RepositoryCheckProgressKind = "unsaved"
+)
+
+// Kind returns the selected branch.
+func (u RepositoryCheckProgress) Kind() RepositoryCheckProgressKind {
+	return u.kind
+}
+
+// NewRepositoryCheckProgressPreparing constructs RepositoryCheckProgress with the preparing branch set.
+func NewRepositoryCheckProgressPreparing(v *RepositoryCheckPreparation) RepositoryCheckProgress {
+	return RepositoryCheckProgress{
+		kind:      RepositoryCheckProgressKindPreparing,
+		preparing: v,
+	}
+}
+
+// AsPreparing returns the value when the preparing branch is selected.
+func (u RepositoryCheckProgress) AsPreparing() (_ *RepositoryCheckPreparation, ok bool) {
+	if u.kind != RepositoryCheckProgressKindPreparing {
+		return
+	}
+	return u.preparing, true
+}
+
+// SetPreparing selects the preparing branch and stores v.
+func (u *RepositoryCheckProgress) SetPreparing(v *RepositoryCheckPreparation) {
+	*u = RepositoryCheckProgress{
+		kind:      RepositoryCheckProgressKindPreparing,
+		preparing: v,
+	}
+}
+
+// NewRepositoryCheckProgressTesting constructs RepositoryCheckProgress with the testing branch set.
+func NewRepositoryCheckProgressTesting(v *GoTestPackages) RepositoryCheckProgress {
+	return RepositoryCheckProgress{
+		kind:    RepositoryCheckProgressKindTesting,
+		testing: v,
+	}
+}
+
+// AsTesting returns the value when the testing branch is selected.
+func (u RepositoryCheckProgress) AsTesting() (_ *GoTestPackages, ok bool) {
+	if u.kind != RepositoryCheckProgressKindTesting {
+		return
+	}
+	return u.testing, true
+}
+
+// SetTesting selects the testing branch and stores v.
+func (u *RepositoryCheckProgress) SetTesting(v *GoTestPackages) {
+	*u = RepositoryCheckProgress{
+		kind:    RepositoryCheckProgressKindTesting,
+		testing: v,
+	}
+}
+
+// NewRepositoryCheckProgressUnobserved constructs RepositoryCheckProgress with the unobserved branch set.
+func NewRepositoryCheckProgressUnobserved(v *UnobservedRepositoryCheck) RepositoryCheckProgress {
+	return RepositoryCheckProgress{
+		kind:       RepositoryCheckProgressKindUnobserved,
+		unobserved: v,
+	}
+}
+
+// AsUnobserved returns the value when the unobserved branch is selected.
+func (u RepositoryCheckProgress) AsUnobserved() (_ *UnobservedRepositoryCheck, ok bool) {
+	if u.kind != RepositoryCheckProgressKindUnobserved {
+		return
+	}
+	return u.unobserved, true
+}
+
+// SetUnobserved selects the unobserved branch and stores v.
+func (u *RepositoryCheckProgress) SetUnobserved(v *UnobservedRepositoryCheck) {
+	*u = RepositoryCheckProgress{
+		kind:       RepositoryCheckProgressKindUnobserved,
+		unobserved: v,
+	}
+}
+
+// NewRepositoryCheckProgressUnsaved constructs RepositoryCheckProgress with the unsaved branch set.
+func NewRepositoryCheckProgressUnsaved(v *UnsavedRepositoryCheck) RepositoryCheckProgress {
+	return RepositoryCheckProgress{
+		kind:    RepositoryCheckProgressKindUnsaved,
+		unsaved: v,
+	}
+}
+
+// AsUnsaved returns the value when the unsaved branch is selected.
+func (u RepositoryCheckProgress) AsUnsaved() (_ *UnsavedRepositoryCheck, ok bool) {
+	if u.kind != RepositoryCheckProgressKindUnsaved {
+		return
+	}
+	return u.unsaved, true
+}
+
+// SetUnsaved selects the unsaved branch and stores v.
+func (u *RepositoryCheckProgress) SetUnsaved(v *UnsavedRepositoryCheck) {
+	*u = RepositoryCheckProgress{
+		kind:    RepositoryCheckProgressKindUnsaved,
+		unsaved: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepositoryCheckProgress) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepositoryCheckProgress) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepositoryCheckProgressKindPreparing),
+			string(RepositoryCheckProgressKindTesting),
+			string(RepositoryCheckProgressKindUnobserved),
+			string(RepositoryCheckProgressKindUnsaved),
+		})
+	case RepositoryCheckProgressKindPreparing:
+		if u.preparing == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckProgress")
+		}
+		return u.preparing, nil
+	case RepositoryCheckProgressKindTesting:
+		if u.testing == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckProgress")
+		}
+		return u.testing, nil
+	case RepositoryCheckProgressKindUnobserved:
+		if u.unobserved == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckProgress")
+		}
+		return u.unobserved, nil
+	case RepositoryCheckProgressKindUnsaved:
+		if u.unsaved == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckProgress")
+		}
+		return u.unsaved, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepositoryCheckProgressKindPreparing),
+			string(RepositoryCheckProgressKindTesting),
+			string(RepositoryCheckProgressKindUnobserved),
+			string(RepositoryCheckProgressKindUnsaved),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepositoryCheckProgress) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepositoryCheckProgress) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepositoryCheckProgress")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepositoryCheckProgressKindPreparing):
+		var v *RepositoryCheckPreparation
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPreparing(v)
+	case string(RepositoryCheckProgressKindTesting):
+		var v *GoTestPackages
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetTesting(v)
+	case string(RepositoryCheckProgressKindUnobserved):
+		var v *UnobservedRepositoryCheck
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnobserved(v)
+	case string(RepositoryCheckProgressKindUnsaved):
+		var v *UnsavedRepositoryCheck
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnsaved(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepositoryCheckProgress")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepositoryCheckProgressKindPreparing),
+			string(RepositoryCheckProgressKindTesting),
+			string(RepositoryCheckProgressKindUnobserved),
+			string(RepositoryCheckProgressKindUnsaved),
+		})
+	}
+	return nil
+}
+
 // RepositoryCheckWaitReason holds exactly one of its branch values.
 type RepositoryCheckWaitReason struct {
 	kind              RepositoryCheckWaitReasonKind
 	earlierCheck      *EarlierRepositoryCheck
+	unsavedCheck      *UnsavedEarlierRepositoryCheck
 	readingSavedCheck *ReadingSavedRepositoryCheck
 }
 
@@ -11880,6 +12361,8 @@ type RepositoryCheckWaitReasonKind string
 const (
 	// RepositoryCheckWaitReasonKindEarlierCheck identifies the earlier_check branch.
 	RepositoryCheckWaitReasonKindEarlierCheck RepositoryCheckWaitReasonKind = "earlier_check"
+	// RepositoryCheckWaitReasonKindUnsavedCheck identifies the unsaved_check branch.
+	RepositoryCheckWaitReasonKindUnsavedCheck RepositoryCheckWaitReasonKind = "unsaved_check"
 	// RepositoryCheckWaitReasonKindReadingSavedCheck identifies the reading_saved_check branch.
 	RepositoryCheckWaitReasonKindReadingSavedCheck RepositoryCheckWaitReasonKind = "reading_saved_check"
 )
@@ -11910,6 +12393,30 @@ func (u *RepositoryCheckWaitReason) SetEarlierCheck(v *EarlierRepositoryCheck) {
 	*u = RepositoryCheckWaitReason{
 		kind:         RepositoryCheckWaitReasonKindEarlierCheck,
 		earlierCheck: v,
+	}
+}
+
+// NewRepositoryCheckWaitReasonUnsavedCheck constructs RepositoryCheckWaitReason with the unsaved_check branch set.
+func NewRepositoryCheckWaitReasonUnsavedCheck(v *UnsavedEarlierRepositoryCheck) RepositoryCheckWaitReason {
+	return RepositoryCheckWaitReason{
+		kind:         RepositoryCheckWaitReasonKindUnsavedCheck,
+		unsavedCheck: v,
+	}
+}
+
+// AsUnsavedCheck returns the value when the unsaved_check branch is selected.
+func (u RepositoryCheckWaitReason) AsUnsavedCheck() (_ *UnsavedEarlierRepositoryCheck, ok bool) {
+	if u.kind != RepositoryCheckWaitReasonKindUnsavedCheck {
+		return
+	}
+	return u.unsavedCheck, true
+}
+
+// SetUnsavedCheck selects the unsaved_check branch and stores v.
+func (u *RepositoryCheckWaitReason) SetUnsavedCheck(v *UnsavedEarlierRepositoryCheck) {
+	*u = RepositoryCheckWaitReason{
+		kind:         RepositoryCheckWaitReasonKindUnsavedCheck,
+		unsavedCheck: v,
 	}
 }
 
@@ -11950,6 +12457,7 @@ func (u RepositoryCheckWaitReason) Value() (any, error) {
 	case "":
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(RepositoryCheckWaitReasonKindEarlierCheck),
+			string(RepositoryCheckWaitReasonKindUnsavedCheck),
 			string(RepositoryCheckWaitReasonKindReadingSavedCheck),
 		})
 	case RepositoryCheckWaitReasonKindEarlierCheck:
@@ -11957,6 +12465,11 @@ func (u RepositoryCheckWaitReason) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "RepositoryCheckWaitReason")
 		}
 		return u.earlierCheck, nil
+	case RepositoryCheckWaitReasonKindUnsavedCheck:
+		if u.unsavedCheck == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryCheckWaitReason")
+		}
+		return u.unsavedCheck, nil
 	case RepositoryCheckWaitReasonKindReadingSavedCheck:
 		if u.readingSavedCheck == nil {
 			return nil, goa.MissingFieldError("value", "RepositoryCheckWaitReason")
@@ -11965,6 +12478,7 @@ func (u RepositoryCheckWaitReason) Value() (any, error) {
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(RepositoryCheckWaitReasonKindEarlierCheck),
+			string(RepositoryCheckWaitReasonKindUnsavedCheck),
 			string(RepositoryCheckWaitReasonKindReadingSavedCheck),
 		})
 	}
@@ -12007,6 +12521,12 @@ func (u *RepositoryCheckWaitReason) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetEarlierCheck(v)
+	case string(RepositoryCheckWaitReasonKindUnsavedCheck):
+		var v *UnsavedEarlierRepositoryCheck
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnsavedCheck(v)
 	case string(RepositoryCheckWaitReasonKindReadingSavedCheck):
 		var v *ReadingSavedRepositoryCheck
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -12019,6 +12539,7 @@ func (u *RepositoryCheckWaitReason) UnmarshalJSON(data []byte) error {
 		}
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(RepositoryCheckWaitReasonKindEarlierCheck),
+			string(RepositoryCheckWaitReasonKindUnsavedCheck),
 			string(RepositoryCheckWaitReasonKindReadingSavedCheck),
 		})
 	}
@@ -17160,11 +17681,12 @@ func (u *WorkingCopyIndex) UnmarshalJSON(data []byte) error {
 
 // WorkspaceActivityActor holds exactly one of its branch values.
 type WorkspaceActivityActor struct {
-	kind         WorkspaceActivityActorKind
-	agent        *WorkspaceAgentActivity
-	highbay      WorkspaceOperationActivity
-	designCheck  *DesignCheckProgress
-	designUpdate *WorkspaceDesignUpdateActivity
+	kind            WorkspaceActivityActorKind
+	agent           *WorkspaceAgentActivity
+	highbay         WorkspaceOperationActivity
+	repositoryCheck *RepositoryCheckActivity
+	designCheck     *DesignCheckProgress
+	designUpdate    *WorkspaceDesignUpdateActivity
 }
 
 // WorkspaceActivityActorKind records which WorkspaceActivityActor branch is selected.
@@ -17175,6 +17697,8 @@ const (
 	WorkspaceActivityActorKindAgent WorkspaceActivityActorKind = "agent"
 	// WorkspaceActivityActorKindHighbay identifies the highbay branch.
 	WorkspaceActivityActorKindHighbay WorkspaceActivityActorKind = "highbay"
+	// WorkspaceActivityActorKindRepositoryCheck identifies the repository_check branch.
+	WorkspaceActivityActorKindRepositoryCheck WorkspaceActivityActorKind = "repository_check"
 	// WorkspaceActivityActorKindDesignCheck identifies the design_check branch.
 	WorkspaceActivityActorKindDesignCheck WorkspaceActivityActorKind = "design_check"
 	// WorkspaceActivityActorKindDesignUpdate identifies the design_update branch.
@@ -17231,6 +17755,30 @@ func (u *WorkspaceActivityActor) SetHighbay(v WorkspaceOperationActivity) {
 	*u = WorkspaceActivityActor{
 		kind:    WorkspaceActivityActorKindHighbay,
 		highbay: v,
+	}
+}
+
+// NewWorkspaceActivityActorRepositoryCheck constructs WorkspaceActivityActor with the repository_check branch set.
+func NewWorkspaceActivityActorRepositoryCheck(v *RepositoryCheckActivity) WorkspaceActivityActor {
+	return WorkspaceActivityActor{
+		kind:            WorkspaceActivityActorKindRepositoryCheck,
+		repositoryCheck: v,
+	}
+}
+
+// AsRepositoryCheck returns the value when the repository_check branch is selected.
+func (u WorkspaceActivityActor) AsRepositoryCheck() (_ *RepositoryCheckActivity, ok bool) {
+	if u.kind != WorkspaceActivityActorKindRepositoryCheck {
+		return
+	}
+	return u.repositoryCheck, true
+}
+
+// SetRepositoryCheck selects the repository_check branch and stores v.
+func (u *WorkspaceActivityActor) SetRepositoryCheck(v *RepositoryCheckActivity) {
+	*u = WorkspaceActivityActor{
+		kind:            WorkspaceActivityActorKindRepositoryCheck,
+		repositoryCheck: v,
 	}
 }
 
@@ -17296,6 +17844,7 @@ func (u WorkspaceActivityActor) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(WorkspaceActivityActorKindAgent),
 			string(WorkspaceActivityActorKindHighbay),
+			string(WorkspaceActivityActorKindRepositoryCheck),
 			string(WorkspaceActivityActorKindDesignCheck),
 			string(WorkspaceActivityActorKindDesignUpdate),
 		})
@@ -17306,6 +17855,11 @@ func (u WorkspaceActivityActor) Value() (any, error) {
 		return u.agent, nil
 	case WorkspaceActivityActorKindHighbay:
 		return u.highbay, nil
+	case WorkspaceActivityActorKindRepositoryCheck:
+		if u.repositoryCheck == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceActivityActor")
+		}
+		return u.repositoryCheck, nil
 	case WorkspaceActivityActorKindDesignCheck:
 		if u.designCheck == nil {
 			return nil, goa.MissingFieldError("value", "WorkspaceActivityActor")
@@ -17320,6 +17874,7 @@ func (u WorkspaceActivityActor) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(WorkspaceActivityActorKindAgent),
 			string(WorkspaceActivityActorKindHighbay),
+			string(WorkspaceActivityActorKindRepositoryCheck),
 			string(WorkspaceActivityActorKindDesignCheck),
 			string(WorkspaceActivityActorKindDesignUpdate),
 		})
@@ -17369,6 +17924,12 @@ func (u *WorkspaceActivityActor) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetHighbay(v)
+	case string(WorkspaceActivityActorKindRepositoryCheck):
+		var v *RepositoryCheckActivity
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRepositoryCheck(v)
 	case string(WorkspaceActivityActorKindDesignCheck):
 		var v *DesignCheckProgress
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -17388,6 +17949,7 @@ func (u *WorkspaceActivityActor) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(WorkspaceActivityActorKindAgent),
 			string(WorkspaceActivityActorKindHighbay),
+			string(WorkspaceActivityActorKindRepositoryCheck),
 			string(WorkspaceActivityActorKindDesignCheck),
 			string(WorkspaceActivityActorKindDesignUpdate),
 		})

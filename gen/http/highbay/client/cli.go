@@ -2443,6 +2443,45 @@ func BuildStartSavedRepositoryBriefPayload(highbayStartSavedRepositoryBriefBody 
 	return v, nil
 }
 
+// BuildContinueRepositoryDesignPayload builds the payload for the highbay
+// continue_repository_design endpoint from CLI flags.
+func BuildContinueRepositoryDesignPayload(highbayContinueRepositoryDesignBody *string, highbayContinueRepositoryDesignChangeID *string) (*highbay.ContinueRepositoryDesignPayload, error) {
+	var err error
+	var body ContinueRepositoryDesignRequestBody
+	{
+		if highbayContinueRepositoryDesignBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayContinueRepositoryDesignBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var changeID string
+	{
+		if highbayContinueRepositoryDesignChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayContinueRepositoryDesignChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ContinueRepositoryDesignPayload{
+		Commit: highbay.RepositoryCommit(body.Commit),
+	}
+	v.ChangeID = changeID
+
+	return v, nil
+}
+
 // BuildRecoverBriefSubmissionPayload builds the payload for the highbay
 // recover_brief_submission endpoint from CLI flags.
 func BuildRecoverBriefSubmissionPayload(highbayRecoverBriefSubmissionSubmissionKey *string) (*highbay.RecoverBriefSubmissionPayload, error) {

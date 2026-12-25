@@ -90,6 +90,7 @@ type Server struct {
 	SubmitBrief                   http.Handler
 	StartRepositoryBrief          http.Handler
 	StartSavedRepositoryBrief     http.Handler
+	ContinueRepositoryDesign      http.Handler
 	RecoverBriefSubmission        http.Handler
 	ReadSubmittedBrief            http.Handler
 	SendBriefToArchitect          http.Handler
@@ -275,6 +276,7 @@ func New(
 			{"SubmitBrief", "POST", "/changes/briefs"},
 			{"StartRepositoryBrief", "POST", "/workspace/adoption/briefs"},
 			{"StartSavedRepositoryBrief", "POST", "/workspace/adoption/briefs/{change_id}/start"},
+			{"ContinueRepositoryDesign", "POST", "/workspace/adoption/changes/{change_id}/continue"},
 			{"RecoverBriefSubmission", "GET", "/changes/brief-submissions/{submission_key}"},
 			{"ReadSubmittedBrief", "GET", "/changes/briefs/{change_id}"},
 			{"SendBriefToArchitect", "POST", "/changes/briefs/{change_id}/send"},
@@ -427,6 +429,7 @@ func New(
 		SubmitBrief:                   NewSubmitBriefHandler(e.SubmitBrief, mux, decoder, encoder, errhandler, formatter),
 		StartRepositoryBrief:          NewStartRepositoryBriefHandler(e.StartRepositoryBrief, mux, decoder, encoder, errhandler, formatter),
 		StartSavedRepositoryBrief:     NewStartSavedRepositoryBriefHandler(e.StartSavedRepositoryBrief, mux, decoder, encoder, errhandler, formatter),
+		ContinueRepositoryDesign:      NewContinueRepositoryDesignHandler(e.ContinueRepositoryDesign, mux, decoder, encoder, errhandler, formatter),
 		RecoverBriefSubmission:        NewRecoverBriefSubmissionHandler(e.RecoverBriefSubmission, mux, decoder, encoder, errhandler, formatter),
 		ReadSubmittedBrief:            NewReadSubmittedBriefHandler(e.ReadSubmittedBrief, mux, decoder, encoder, errhandler, formatter),
 		SendBriefToArchitect:          NewSendBriefToArchitectHandler(e.SendBriefToArchitect, mux, decoder, encoder, errhandler, formatter),
@@ -586,6 +589,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.SubmitBrief = m(s.SubmitBrief)
 	s.StartRepositoryBrief = m(s.StartRepositoryBrief)
 	s.StartSavedRepositoryBrief = m(s.StartSavedRepositoryBrief)
+	s.ContinueRepositoryDesign = m(s.ContinueRepositoryDesign)
 	s.RecoverBriefSubmission = m(s.RecoverBriefSubmission)
 	s.ReadSubmittedBrief = m(s.ReadSubmittedBrief)
 	s.SendBriefToArchitect = m(s.SendBriefToArchitect)
@@ -744,6 +748,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountSubmitBriefHandler(mux, h.SubmitBrief)
 	MountStartRepositoryBriefHandler(mux, h.StartRepositoryBrief)
 	MountStartSavedRepositoryBriefHandler(mux, h.StartSavedRepositoryBrief)
+	MountContinueRepositoryDesignHandler(mux, h.ContinueRepositoryDesign)
 	MountRecoverBriefSubmissionHandler(mux, h.RecoverBriefSubmission)
 	MountReadSubmittedBriefHandler(mux, h.ReadSubmittedBrief)
 	MountSendBriefToArchitectHandler(mux, h.SendBriefToArchitect)
@@ -4486,6 +4491,60 @@ func NewStartSavedRepositoryBriefHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "start_saved_repository_brief")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountContinueRepositoryDesignHandler configures the mux to serve the
+// "highbay" service "continue_repository_design" endpoint.
+func MountContinueRepositoryDesignHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/adoption/changes/{change_id}/continue", f)
+}
+
+// NewContinueRepositoryDesignHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service "continue_repository_design"
+// endpoint.
+func NewContinueRepositoryDesignHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeContinueRepositoryDesignRequest(mux, decoder)
+		encodeResponse = EncodeContinueRepositoryDesignResponse(encoder)
+		encodeError    = EncodeContinueRepositoryDesignError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "continue_repository_design")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

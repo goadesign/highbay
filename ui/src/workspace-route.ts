@@ -633,7 +633,7 @@ export async function readSelectedChange(
   },
 ): Promise<
   | { kind: "aborted" }
-  | { kind: "outdated" }
+  | { kind: "outdated"; selected?: SelectedChangeContent }
   | { kind: "retry"; message: string }
   | { kind: "verdict"; changeID: string; runID: string }
   | {
@@ -679,7 +679,10 @@ export async function readSelectedChange(
   // An ordinary revision can land between the two reads. Keep the previous
   // view until the workspace and Change Card describe the same live proposal.
   if (opened?.saved !== true && workspaceProposal?.request_revision !== savedProposal?.request_revision) {
-    return { kind: "outdated" };
+    // A request page with no design open has none to mix with its newer saved
+    // request, so it shows that request now: an action its reply used is gone.
+    const requestOnly = opened === undefined && existing?.brief.change_id === current.id && existing.card === undefined;
+    return requestOnly ? { kind: "outdated", selected: { brief: briefRead.result } } : { kind: "outdated" };
   }
   options.observeUpdates(card.change_id, card.design_updates?.items ?? []);
   if (current.discover === true) {

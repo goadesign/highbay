@@ -251,6 +251,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `Checkbox`, `TextInput` | Choose a labeled boolean or single-line text setting with themed controls. |
 | `Select`, `SelectOption` | Choose one option from a themed Radix combobox list. |
 | `useOpenListOrder` | Keep visible rows in place while a list is open, append new rows, and start from the current order when it opens again. |
+| `useFocusOnRemoval` | Move focus to a view's heading, without scrolling, when a reread removes the control that held it; focus the person moved elsewhere stays. |
 | `DropdownMenu`, `DropdownItem` | Open a set of actions with keyboard navigation and focus return. |
 | `Dock`, `DockTabActive` | Open the Agents panel below the stage (resizable) or at its right on a wide window, with accessible tabs and portaled menus that close when their anchor becomes inactive. |
 | `claimAgentsSlot`, `agentsWaiting`, `useAgentsWaiting`, `waitingDetailReturnFocus` | Give the place at the stage's right back to the Agents panel when the person asks to see it, and tell whether the open panel waits behind a detail pane, so the Agents box shows it instead of closing it. A side or overlay `DetailPane` takes that place when it opens; the other pane waits hidden with its state, and the Agents panel names a waiting detail so the person can bring it back. Closing from Agents returns focus to the same waiting detail when it is still open. |

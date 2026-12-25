@@ -17,6 +17,11 @@ import (
 )
 
 type (
+	// migrationReadinessRefusal identifies a refusal from the checked repository
+	// and saved evidence. Continue reports it as an outdated page. Retry and
+	// BeginMigrationChange give their callers the specific recovery in the cause.
+	migrationReadinessRefusal struct{ error }
+
 	// unownedFilesError refuses a migration while the current review finds
 	// count Go files in service folders that no designed service owns.
 	// Discover reads it as the held migration's state.
@@ -197,7 +202,10 @@ func (c *ControlPlane) migrationStartingPoint(
 		target.Directory != "" && !c.sameAdoptionWorkspace(start.binding.Target, target) {
 		return nil, migrationFolderRequired()
 	}
-	return adoption, err
+	if err != nil {
+		return nil, migrationReadinessRefusal{err}
+	}
+	return adoption, nil
 }
 
 // migrationReady decides whether the held migration can start on the observed
@@ -497,7 +505,60 @@ func (c *ControlPlane) deliverMigrationNotice(ctx context.Context, changeID stri
 	if err != nil || notice.Task.Kind == "" {
 		return err
 	}
-	noticeErr := c.team.Service.WakeArchitect(ctx, notice, nil)
+	return c.sendMigrationNotice(ctx, changeID, notice)
+}
+
+// continueMigration sends the ordinary notice of a migration the owner saw
+// ready to plan on commit: its checks passed, for example while another
+// commit was checked out, and no notice has been sent. The caller holds the
+// workspace lock. A page that is no longer current is refused, so a stale
+// click never retries an unconfirmed notice, starts a check or clears a
+// failure.
+func (c *ControlPlane) continueMigration(
+	ctx context.Context, changeID string, commit genhighbay.RepositoryCommit,
+) error {
+	notice, err := c.claimContinuedMigration(ctx, changeID, commit)
+	if err != nil {
+		return err
+	}
+	return c.sendMigrationNotice(ctx, changeID, notice)
+}
+
+// claimContinuedMigration compares the observed commit, checks readiness and
+// claims the queued notice in one card-lock hold. A migration that restarted
+// on a newer commit keeps its identity, so the commit comparison belongs here.
+func (c *ControlPlane) claimContinuedMigration(
+	ctx context.Context, changeID string, commit genhighbay.RepositoryCommit,
+) (ArchitectNotice, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	start, err := c.loadMigrationAuthorization(changeID)
+	if err != nil {
+		return ArchitectNotice{}, err
+	}
+	if start.binding.Target.Commit != commit {
+		return ArchitectNotice{}, staleContinueNotice()
+	}
+	notice, err := c.claimMigrationNoticeLocked(ctx, start, false)
+	var readiness migrationReadinessRefusal
+	if errors.As(err, &readiness) {
+		return ArchitectNotice{}, staleContinueNotice()
+	}
+	if err != nil {
+		return ArchitectNotice{}, err
+	}
+	if notice.Task.Kind == "" {
+		return ArchitectNotice{}, staleContinueNotice()
+	}
+	return notice, nil
+}
+
+// sendMigrationNotice makes the team call for a claimed notice after the card
+// lock is released, then saves whether the Architect received it.
+func (c *ControlPlane) sendMigrationNotice(
+	ctx context.Context, changeID string, notice ArchitectNotice,
+) error {
+	noticeErr := c.notifyArchitect(ctx, notice, nil)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	start, err := c.loadMigrationAuthorization(changeID)
@@ -525,6 +586,17 @@ func (c *ControlPlane) claimMigrationNotice(
 	if err != nil {
 		return ArchitectNotice{}, err
 	}
+	return c.claimMigrationNoticeLocked(ctx, start, explicit)
+}
+
+// claimMigrationNoticeLocked checks the loaded migration's readiness on the
+// current checkout and saves the sending claim. A readiness caller claims
+// only a queued notice; the owner's explicit retry also claims an unconfirmed
+// one. The caller holds the card lock.
+func (c *ControlPlane) claimMigrationNoticeLocked(
+	ctx context.Context, start migrationAuthorization, explicit bool,
+) (ArchitectNotice, error) {
+	changeID := start.changeID
 	if start.standalone != nil && start.standalone.Stopped {
 		return ArchitectNotice{}, genhighbay.MakeConflict(errors.New("the owner stopped this migration"))
 	}
@@ -673,7 +745,14 @@ func (c *ControlPlane) renderRepositoryMigration(
 		return result, nil
 	}
 	result.State = "waiting_for_architect"
-	if migration.Notice == "retry" && c.requireMigrationCheckout(ctx, *migration, migration.Target.Commit) == nil {
+	switch {
+	case migration.Notice == "queued":
+		// The checks passed and no notice was claimed, for example because
+		// they finished while another commit was checked out. The owner
+		// continues it, and claimContinuedMigration rechecks this readiness
+		// under the card lock before it claims the notice.
+		result.State = "ready_to_plan"
+	case migration.Notice == "retry" && c.requireMigrationCheckout(ctx, *migration, migration.Target.Commit) == nil:
 		result.State = "retry_architect"
 	}
 	return result, nil
@@ -823,6 +902,10 @@ func migrationBlocker(review *genhighbay.ServiceImportReview) error {
 	}
 	return genhighbay.MakeUnprocessable(errors.New("Highbay is checking the service imports of this commit again; try again when it finishes"))
 }
+
+// Unwrap preserves the reason and error response for migration callers that
+// need to explain what recovery is available.
+func (e migrationReadinessRefusal) Unwrap() error { return e.error }
 
 // Error explains why migrate_first is unavailable and how the owner can make
 // it available, without changing which files Highbay checks.

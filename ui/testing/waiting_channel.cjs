@@ -49,7 +49,7 @@ const view = `
   const navigation = createWorkspaceNavigation({
     getAddress: () => address, setAddress: (next) => { address = next; },
     setSelected: (content) => { selected = content; }, clearAnswerHandoff: idle,
-    setProposalArrival: idle, clearMergeNotice: idle, clearNavigationErrors: idle, clearWakeMessage: idle,
+    setProposalArrival: idle, clearMergeNotice: idle, clearNavigationErrors: idle, clearRequestErrors: idle,
     resetCompanionSession: companion.resetSession, focusStage: () => document.querySelector("main").focus(), render,
     refresh: () => { selected = proposal; render(); },
   });

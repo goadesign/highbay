@@ -666,6 +666,92 @@ var _ = Service("shop", func() {})
 		assert.Equal(t, "passed", baseline(t, cp).State)
 	})
 
+	t.Run("passes whose saves fail until storage recovers settle their request once", func(t *testing.T) {
+		goTests := startFakeGoTests(t, passing, 0)
+		repo, commit := goaRepo(t)
+		notices := testTeamBinding().Service.(*teamServiceFixture)
+		cp := newControlPlane(t, Options{
+			CardsDir: t.TempDir(), WorkspaceDir: repo, Team: &TeamBinding{Owner: team.Owner, Service: notices},
+			ObserveWorkspace: ObserveLocalWorkspace, CheckHelper: goTests.checkHelper(t), CheckTimeout: time.Minute,
+			checkRecoveryRetry: 10 * time.Millisecond,
+		})
+		// Once each check saves that it started, a folder where the save
+		// stages its file refuses the next save: the check's result.
+		staging := filepath.Join(cp.cards.dir, adoptionStaging)
+		var dependenciesArmed, baselineArmed atomic.Bool
+		cp.mu.Lock()
+		cp.cards.syncAdoptionDir = func(dir string) error {
+			saved, err := cp.cards.loadAdoption()
+			if err != nil {
+				return err
+			}
+			checking := saved.Dependencies != nil && saved.Dependencies.State == "checking" &&
+				dependenciesArmed.CompareAndSwap(false, true)
+			running := saved.Baseline != nil && saved.Baseline.State == "running" &&
+				baselineArmed.CompareAndSwap(false, true)
+			if checking || running {
+				if err := os.Mkdir(staging, 0o700); err != nil {
+					return err
+				}
+			}
+			return syncDir(dir)
+		}
+		cp.mu.Unlock()
+		saved, err := cp.StartRepositoryBrief(user, goaRequest(commit))
+		require.NoError(t, err)
+		wakes := func() int {
+			notices.mu.Lock()
+			defer notices.mu.Unlock()
+			return slicesCount(notices.calls, "wake:"+saved.ChangeID)
+		}
+		resume := func() string {
+			t.Helper()
+			stored, found, err := cp.cards.loadBrief(saved.ChangeID)
+			require.NoError(t, err)
+			require.True(t, found)
+			return stored.Delivery.Resume
+		}
+		// awaitUnsaved waits for a check other than settled to report its
+		// unsaved result, and returns that check's operation.
+		awaitUnsaved := func(t *testing.T, settled string) string {
+			t.Helper()
+			var op string
+			require.Eventually(t, func() bool {
+				adoption, err := cp.readWorkspaceAdoption(user)
+				if err != nil || adoption.RunningCheck == nil || adoption.RunningCheck.OpID == settled {
+					return false
+				}
+				_, unsaved := adoption.RunningCheck.Progress.AsUnsaved()
+				op = adoption.RunningCheck.OpID
+				return unsaved
+			}, time.Minute, 10*time.Millisecond, "the check's result waits for storage")
+			return op
+		}
+
+		dependencies := awaitUnsaved(t, "")
+		assert.Nil(t, baseline(t, cp), "an unsaved dependency pass starts no baseline")
+		assert.Equal(t, "checking", resume())
+		require.NoError(t, os.Remove(staging))
+
+		tests := awaitUnsaved(t, dependencies)
+		require.NotNil(t, baseline(t, cp), "the saved dependency pass started the baseline")
+		assert.Equal(t, tests, baseline(t, cp).OpID)
+		assert.Equal(t, "checking", resume(), "an unsaved baseline pass settles nothing")
+		require.NoError(t, os.Remove(staging))
+
+		cp.work.wait(checkWork)
+		recorded, err := cp.cards.loadAdoption()
+		require.NoError(t, err)
+		require.NotNil(t, recorded.Dependencies)
+		assert.Equal(t, dependencies, recorded.Dependencies.OpID)
+		assert.Equal(t, "passed", recorded.Dependencies.State)
+		assert.Equal(t, tests, baseline(t, cp).OpID, "the dependency pass started one baseline")
+		assert.Equal(t, "passed", baseline(t, cp).State)
+		assert.EqualValues(t, "sent", delivery(t, cp, saved.ChangeID).State)
+		assert.Empty(t, resume(), "the saved pass settles the request's checks")
+		assert.Equal(t, 1, wakes(), "the Architect hears of the request once")
+	})
+
 	t.Run("a repeated submission is accepted while the checkout cannot be read", func(t *testing.T) {
 		repo, commit := newRepo(t)
 		cp := newControlPlane(t, Options{
@@ -766,14 +852,19 @@ var _ = Service("orders", func() {})
 }
 
 // TestRepositoryBriefRecoversAfterCheckoutChange checks that a dependency
-// check cannot deliver a request for another commit or strand an accepted one.
+// check that finishes after the checkout moved saves its result for the
+// commit it checked and delivers no request for another commit. Back on that
+// commit, a request the Architect received needs nothing more, and one whose
+// Architect was told to wait continues with one follow-up and no new check.
 func TestRepositoryBriefRecoversAfterCheckoutChange(t *testing.T) {
 	for _, tc := range []struct {
 		name             string
 		startOnNewCommit bool
+		toldToWait       bool
 	}{
-		{name: "resume the original request after returning"},
+		{name: "a request the Architect received needs nothing more on return"},
 		{name: "save a request on the new commit while checking", startOnNewCommit: true},
+		{name: "an owed follow-up continues on return", toldToWait: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			goTests := startFakeGoTests(t, `{"Action":"pass","Package":"example.com/shop/design"}`+"\n", 0)
@@ -820,6 +911,14 @@ var _ = Service("shop", func() {})
 			saved, err := cp.StartRepositoryBrief(user, first)
 			require.NoError(t, err)
 			cp.work.wait(checkWork)
+			if tc.toldToWait {
+				guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, CallerID: "guide", Kind: CallerGuide})
+				_, err := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: saved.ChangeID})
+				require.NoError(t, err)
+				recorded, err := cp.RecordBriefOutcomes(guide, healthOutcomes(saved.ChangeID))
+				require.NoError(t, err)
+				require.Equal(t, genhighbay.BriefNextActionKindWaitForChecks, recorded.NextAction.Action.Kind())
+			}
 			adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Advance while checking dependencies")
 			current := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 			expectedCommit, expectedID := original.Commit, saved.ChangeID
@@ -832,19 +931,21 @@ var _ = Service("shop", func() {})
 				expectedCommit, expectedID = current, second.ChangeID
 				cp.work.wait(checkWork)
 			}
-			require.ErrorContains(t, cp.finishAdoptionDependencyCheck(user, insp, pending), "workspace commit changed")
+			require.NoError(t, cp.finishAdoptionDependencyCheck(user, insp, pending))
 			cp.work.wait(checkWork)
 
 			if !tc.startOnNewCommit {
 				adoptionTestGit(t, repo, "switch", "--detach", string(original.Commit))
 				reopened, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: saved.ChangeID})
 				require.NoError(t, err)
-				require.EqualValues(t, "start", reopened.Action)
-				_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
-					ChangeID: saved.ChangeID, Commit: original.Commit, Strategy: first.Strategy,
-				})
-				require.NoError(t, err)
-				cp.work.wait(checkWork)
+				if !tc.toldToWait {
+					require.EqualValues(t, "none", reopened.Action, "the Architect's next read reports the passed checks")
+				} else {
+					require.EqualValues(t, "continue", reopened.Action)
+					require.NoError(t, cp.ContinueRepositoryDesign(user, &genhighbay.ContinueRepositoryDesignPayload{
+						ChangeID: saved.ChangeID, Commit: original.Commit,
+					}))
+				}
 			}
 			reopened, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: expectedID})
 			require.NoError(t, err)
@@ -859,7 +960,11 @@ var _ = Service("shop", func() {})
 			require.NotNil(t, latest.Dependencies)
 			assert.Equal(t, "passed", latest.Dependencies.State)
 			assert.Equal(t, expectedCommit, latest.Dependencies.Target.Commit)
-			assert.NotEqual(t, pending.OpID, latest.Dependencies.OpID)
+			if tc.startOnNewCommit {
+				assert.NotEqual(t, pending.OpID, latest.Dependencies.OpID, "the new commit runs its own check")
+			} else {
+				assert.Equal(t, pending.OpID, latest.Dependencies.OpID, "the saved result serves the return")
+			}
 			require.NotNil(t, latest.Baseline)
 			if tc.startOnNewCommit {
 				assert.Equal(t, current, latest.Baseline.Commit)
@@ -878,9 +983,13 @@ var _ = Service("shop", func() {})
 				assert.Equal(t, baseline, latest.Baseline.OpID)
 			}
 			fixture := team.Service.(*teamServiceFixture)
-			fixture.mu.Lock()
-			defer fixture.mu.Unlock()
-			assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+expectedID))
+			calls := fixture.recorded()
+			assert.Equal(t, 1, slicesCount(calls, "wake:"+expectedID))
+			followups := 0
+			if tc.toldToWait {
+				followups = 1
+			}
+			assert.Equal(t, followups, slicesCount(calls, "wake-brief-ready:"+expectedID))
 		})
 	}
 }
@@ -1246,7 +1355,7 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 		{name: "review before retry", state: "retry", next: "review_service_imports", commit: current, action: "start", refusal: "Discover"},
 		{name: "review before first proposal", state: "sent", read: true, next: "review_service_imports", commit: current, action: "start", refusal: "Discover"},
 		{name: "wait for in-flight notification", state: "sending", next: "review_service_imports", commit: current, action: "none", refusal: "Discover"},
-		{name: "current queued", state: "queued", next: "send_request", commit: current, action: "none"},
+		{name: "current queued", state: "queued", next: "send_request", commit: current, action: "continue"},
 		{name: "current sending", state: "sending", next: "send_request", commit: current, action: "none"},
 		{name: "current sent", state: "sent", next: "send_request", commit: current, action: "none"},
 		{name: "current retry", state: "retry", next: "send_request", commit: current, action: "retry"},
@@ -1255,6 +1364,7 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 		{name: "uncertain delivery while checks run", state: "retry", next: "wait_for_baseline", commit: current, action: "retry", refusal: "Discover"},
 		{name: "uncertain delivery while imports are checked", state: "retry", next: "checking_service_imports", commit: current, action: "retry", refusal: "Discover"},
 		{name: "follow-up owed while checks run", state: "sent", resume: "owed", next: "wait_for_baseline", commit: current, read: true, answered: true, action: "none", refusal: "Discover"},
+		{name: "follow-up owed when ready", state: "sent", resume: "owed", next: "send_request", commit: current, read: true, answered: true, action: "continue"},
 		{name: "follow-up sending", state: "sent", resume: "sending", next: "send_request", commit: current, read: true, answered: true, action: "none"},
 		{name: "uncertain follow-up", state: "sent", resume: "retry", next: "send_request", commit: current, read: true, answered: true, action: "retry"},
 		{name: "uncertain follow-up while checks rerun", state: "sent", resume: "retry", next: "wait_for_baseline", commit: current, read: true, answered: true, action: "none", refusal: "Discover"},

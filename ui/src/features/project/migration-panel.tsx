@@ -1,11 +1,11 @@
 // Migrate-first workflow status, owner-approved isolated legacy cleanup review,
 // and exact accepted-migration Story verification report sheet for Discover.
 import React, { useId, useRef } from "react";
-import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, WorkspaceLink } from "../../ui";
+import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, WorkspaceLink, useFocusOnRemoval } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type { ReviewDiffProblem } from "../../domain/test-repair";
-import type { RepositoryMigration } from "../../types";
-import { shortCommit, type AdoptionBadgeVariant, type CheckDetails, type OpenCheckOutput, type serviceCheckStep } from "../../domain/adoption";
+import type { RepositoryInspection, RepositoryMigration, RunningRepositoryCheck } from "../../types";
+import { shortCommit, stopHoldsDesign, type AdoptionBadgeVariant, type BoundaryReview, type CheckDetails, type OpenCheckOutput, type serviceCheckStep, type StartState } from "../../domain/adoption";
 import {
   canDiscardLegacyCleanup, cleanupConfirmationKey, cleanupConfirmationLabel,
   cleanupStatusSummary, cleanupStoryCheckSummary,
@@ -16,8 +16,10 @@ import {
   formatShortDateTime, formatVerificationEnvironment,
   verificationScenarioBadgeVariant, verificationScenarioOutcomeLabel,
 } from "../../domain/roles";
+import type { AffectedFilesSelection } from "./affected-files-pane";
 import { RepairCheckCard, ReviewDiffNotice, type RepairAttentionTerminal } from "./test-repair-panel";
-import { useFocusOnRemoval } from "./review-focus";
+import { RunningCheckBadge, RunningCheckNotice, runningCheckStopDescription } from "./running-check-status";
+import { hasRepositoryLayoutReason, RepositoryLayoutReason } from "./adoption-panel";
 
 export interface MigrationServiceCheckState {
   label: string;
@@ -26,7 +28,8 @@ export interface MigrationServiceCheckState {
   summary: string;
   failure?: string;
   notice?: string;
-  starting?: boolean;
+  running?: RunningRepositoryCheck;
+  start: StartState;
   retryError?: string | null;
   onRetry?: () => void;
   // onStop stops the running dependency check, stopping reports that stop
@@ -47,12 +50,31 @@ export interface RepositoryMigrationPanelProps {
   failedBaselineCommit?: string;
   incompleteBaseline?: Pick<CheckDetails, "title">;
   serviceCheck?: MigrationServiceCheckState;
+  // repository is Highbay's inspection of the migration's starting commit,
+  // when it holds one. A migration ready to plan states its layout reason.
+  repository?: RepositoryInspection;
+  // startingCommitShown reports that the repository card beside this one
+  // names the starting commit, so a migration ready to plan leaves it out.
+  startingCommitShown?: boolean;
+  // boundaryReview is the passing check's service boundary review of the
+  // starting commit, while the checkout is there. A migration ready to plan
+  // opens its affected files; no other card on its page shows them then.
+  boundaryReview?: BoundaryReview;
   inFeatureBrief?: boolean;
+  // namedByStage: the page heading already names the migration's step, so
+  // the card goes by its plain name.
+  namedByStage?: boolean;
   placement?: "above" | "below";
   attentionTerminal?: RepairAttentionTerminal;
-  migrationActionPending?: boolean;
+  // migrationActionPending is the migration action waiting for its reply:
+  // its button stays focused as busy, and the card's other actions wait.
+  migrationActionPending?: "start" | "stop" | "resume" | "continue" | null;
+  // migrationActionError is the error the card's last migration action left.
+  // A Request migration plan refused because the page no longer matched
+  // leaves none: the reread card shows the current step.
   migrationActionError?: string | null;
   onStopMigration: (changeID: string) => void;
+  onOpenAffectedFiles: (selection: AffectedFilesSelection) => void;
   onStartCleanup: (changeID: string) => void;
   onSkipCleanup: (changeID: string) => void;
   onApproveCleanup: (cleanupID: string, candidateCommit: string, checkOpID: string) => void;
@@ -64,6 +86,10 @@ export interface RepositoryMigrationPanelProps {
   onOpenOutput: OpenCheckOutput;
   onOpenStoryReport: (runID: string) => void;
   onRetryArchitect: (changeID: string) => void;
+  // onContinue asks the Architect to plan a migration whose checks passed,
+  // naming the saved work (the feature, or the standalone migration) and the
+  // commit this page showed.
+  onContinue: (changeID: string, commit: string) => void;
   onNavigate: (address: WorkspaceAddress) => void;
   onRefresh: () => void;
 }
@@ -82,12 +108,17 @@ export function RepositoryMigrationPanel({
   failedBaselineCommit,
   incompleteBaseline,
   serviceCheck,
+  repository,
+  startingCommitShown = false,
+  boundaryReview,
   inFeatureBrief = false,
+  namedByStage = false,
   placement = "above",
   attentionTerminal,
   migrationActionPending,
   migrationActionError,
   onStopMigration,
+  onOpenAffectedFiles,
   onStartCleanup,
   onSkipCleanup,
   onApproveCleanup,
@@ -99,6 +130,7 @@ export function RepositoryMigrationPanel({
   onOpenOutput,
   onOpenStoryReport,
   onRetryArchitect,
+  onContinue,
   onNavigate,
   onRefresh,
 }: RepositoryMigrationPanelProps) {
@@ -159,8 +191,14 @@ export function RepositoryMigrationPanel({
   const showServiceAction = !inFeatureBrief && serviceCheck?.onRetry !== undefined && !checkingDesign;
   const showStop = !inFeatureBrief && checkingDesign && serviceCheck.onStop !== undefined;
   const showRetryButton = !inFeatureBrief && migration.state === "retry_architect";
+  // A migration ready to plan offers its one action here on Discover and on
+  // the held feature's page, whose heading already names the state.
+  const readyToPlan = migration.state === "ready_to_plan";
+  const showStatusBadge = !(approvalReasonVisible && serviceCheck === undefined) && !(readyToPlan && inFeatureBrief);
+  const layoutReason = readyToPlan && repository !== undefined && hasRepositoryLayoutReason(repository) ? repository : undefined;
+  const boundaryFiles = readyToPlan ? boundaryReview : undefined;
   const showTopActions = showCleanupChoice || showTopResume || canReviewFiles ||
-    showTopDiscard || showMigrationLink || showFeatureLink || showServiceAction || showStop || showRetryButton || migration.can_stop;
+    showTopDiscard || showMigrationLink || showFeatureLink || showServiceAction || showStop || showRetryButton || readyToPlan || migration.can_stop;
 
   const storySummary = candidate === undefined ? null : cleanupStoryCheckSummary(candidate);
   const storyRunID = candidate?.story_run_id;
@@ -178,11 +216,11 @@ export function RepositoryMigrationPanel({
           <h2 id={headingID} ref={headingRef} tabIndex={-1}>
             {activeCleanup !== undefined && migration.state === "cleanup"
               ? "Legacy cleanup"
-              : featureChangeID === undefined ? "Repository migration" : "Migrate to Golden Path first"}
+              : featureChangeID === undefined || namedByStage ? "Repository migration" : "Migrate to Golden Path first"}
           </h2>
           <div className="adoption-meta">
             <span>Branch <code>{migration.target_branch}</code></span>
-            {startShort === undefined ? null : <span>Starting <code>{startShort}</code></span>}
+            {startShort === undefined || (readyToPlan && startingCommitShown) ? null : <span>Starting <code>{startShort}</code></span>}
             {migrationShort === undefined ? null : <span>Migration <code>{migrationShort}</code></span>}
             {featureShort === undefined ? null : <span>Ready at <code>{featureShort}</code></span>}
             {candidateShort === undefined ? null : <span>Cleanup commit <code>{candidateShort}</code></span>}
@@ -191,11 +229,22 @@ export function RepositoryMigrationPanel({
             ) : null}
           </div>
         </div>
-        {approvalReasonVisible && serviceCheck === undefined ? null : (
+        {!showStatusBadge ? null : serviceCheck?.running === undefined ? (
           <Badge variant={serviceCheck?.variant ?? status.badgeVariant}>{serviceCheck?.label ?? status.badgeLabel}</Badge>
-        )}
+        ) : <RunningCheckBadge running={serviceCheck.running} label={serviceCheck.label} />}
       </header>
 
+      {layoutReason === undefined ? null : <p className="repair-copy"><RepositoryLayoutReason repository={layoutReason} /></p>}
+      {boundaryFiles === undefined ? null : (
+        <p className="repair-copy">
+          <LinkButton variant="text" onClick={(event) => onOpenAffectedFiles({
+            kind: "imports", opID: boundaryFiles.baseline.op_id, commit: boundaryFiles.baseline.commit,
+            opening: { kind: "list" }, opener: event.currentTarget,
+          })}>
+            Review {boundaryFiles.findings.total} service boundary {boundaryFiles.findings.total === 1 ? "exception" : "exceptions"}
+          </LinkButton>
+        </p>
+      )}
       {approvalReasonVisible && serviceCheck === undefined ? null : (
         <p className="repair-copy">{serviceCheck?.summary ?? status.detail}</p>
       )}
@@ -207,7 +256,10 @@ export function RepositoryMigrationPanel({
         <p className="workspace-error" role="alert">{serviceCheck.failure}</p>
       )}
 
-      {serviceCheck?.notice !== undefined && (showServiceAction || checkingDesign) ? (
+      {serviceCheck?.running !== undefined ? (
+        <RunningCheckNotice running={serviceCheck.running} id={serviceNoticeID}
+          holds={showStop ? stopHoldsDesign("dependencies") : undefined} />
+      ) : serviceCheck?.notice !== undefined && (showServiceAction || checkingDesign) ? (
         <p className="repair-copy" id={serviceNoticeID}>{serviceCheck.notice}</p>
       ) : null}
 
@@ -285,10 +337,10 @@ export function RepositoryMigrationPanel({
             <Button
               variant="primary"
               aria-describedby={serviceCheck.notice === undefined ? undefined : serviceNoticeID}
-              disabled={busy || serviceCheck.starting === true}
+              disabled={busy || serviceCheck.start !== "ready"}
               onClick={serviceCheck.onRetry}
             >
-              {serviceCheck.starting === true
+              {serviceCheck.start === "starting"
                 ? "Starting…"
                 : serviceCheck.action === "retry_design_dependencies" ? "Retry dependency check"
                   : serviceCheck.action === "check_design_dependencies" ? "Check design dependencies"
@@ -298,7 +350,8 @@ export function RepositoryMigrationPanel({
           {showStop && serviceCheck.onStop !== undefined ? (
             <Button
               variant="secondary"
-              aria-describedby={serviceCheck.notice === undefined ? undefined : serviceNoticeID}
+              aria-describedby={serviceCheck.running !== undefined ? runningCheckStopDescription(serviceNoticeID)
+                : serviceCheck.notice === undefined ? undefined : serviceNoticeID}
               disabled={busy || serviceCheck.stopping === true}
               onClick={serviceCheck.onStop}
             >
@@ -318,15 +371,31 @@ export function RepositoryMigrationPanel({
           ) : null}
           {showRetryButton ? (
             <Button
+              ref={recoverFocus}
               variant="primary"
-              disabled={busy || migrationActionPending}
+              disabled={busy || (migrationActionPending != null && migrationActionPending !== "resume")}
+              busy={migrationActionPending === "resume"}
+              busyLabel="Sending…"
               onClick={() => onRetryArchitect(migration.migration_change_id)}
             >
               Send to Architect
             </Button>
           ) : null}
+          {readyToPlan ? (
+            <Button
+              ref={recoverFocus}
+              variant="primary"
+              disabled={busy || (migrationActionPending != null && migrationActionPending !== "continue")}
+              busy={migrationActionPending === "continue"}
+              busyLabel="Requesting a plan…"
+              onClick={() => onContinue(migration.feature_change_id ?? migration.migration_change_id, migration.starting_commit)}
+            >
+              Request migration plan
+            </Button>
+          ) : null}
           {migration.can_stop ? (
-            <Button variant="secondary" disabled={busy || migrationActionPending}
+            <Button ref={recoverFocus} variant="secondary" disabled={busy || (migrationActionPending != null && migrationActionPending !== "stop")}
+              busy={migrationActionPending === "stop"} busyLabel="Stopping…"
               onClick={() => onStopMigration(migration.migration_change_id)}>Stop migration</Button>
           ) : null}
           {showCleanupChoice ? (

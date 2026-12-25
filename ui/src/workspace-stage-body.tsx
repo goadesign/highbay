@@ -135,16 +135,14 @@ export interface WorkspaceStageBodyProps {
     payload: Operations[K]["request"],
     next: WorkspaceAddress, submittedDraft?: SubmittedAnswerDraft,
   ) => Promise<Outcome<Operations[K]["result"]> | undefined>;
-  waking: boolean;
-  wakeMessage: string | null;
-  startingSavedBrief: boolean;
-  startSavedBriefMessage: string | null;
+  requestActions: WorkspaceBriefStageProps["requestActions"];
   savedServiceChoices: Readonly<Record<string, AdoptionService>>;
   savedStrategyChoices: Readonly<Record<string, AdoptionStrategy>>;
   onChangeSavedService: (changeID: string, service: AdoptionService) => void;
   onChangeSavedStrategy: (changeID: string, strategy: AdoptionStrategy) => void;
   onStartSavedBrief: WorkspaceBriefStageProps["onStartSavedBrief"];
   onSendBrief: (changeID: string) => void;
+  onContinueDesign: WorkspaceBriefStageProps["onContinueDesign"];
   composer: (keepImportsAt?: string) => React.ReactNode;
   hasUnsavedRequest: boolean;
   adoption: AdoptionController;
@@ -169,10 +167,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, proposalError, proposalPending,
     questionDraft, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
     draftScope, projectName, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
-    onAgreeProposal, onUpdateProposal, waking, wakeMessage, startingSavedBrief,
-    startSavedBriefMessage, savedServiceChoices, savedStrategyChoices,
+    onAgreeProposal, onUpdateProposal, requestActions, savedServiceChoices, savedStrategyChoices,
     onChangeSavedService, onChangeSavedStrategy, onStartSavedBrief,
-    onSendBrief, composer, hasUnsavedRequest, adoption,
+    onSendBrief, onContinueDesign, composer, hasUnsavedRequest, adoption,
     reviewOpen, onToggleReview,
     serviceTitles, singleServiceKey, agents, companion, onNavigate, onReplaceNavigate, onRefresh, onRender, onUpdateBuild,
   } = props;
@@ -197,8 +194,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       disabled={disabled}
       primaryBaselineAction={false}
       options={options}
-      startingSavedBrief={startingSavedBrief}
-      startSavedBriefMessage={startSavedBriefMessage}
+      requestActions={requestActions}
       onStartSavedBrief={onStartSavedBrief}
       onOpenTerminal={agents.openTerminal}
       onNavigate={onNavigate}
@@ -945,10 +941,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         adoption={adoption}
         disconnected={disconnected}
         disabled={disabled || subjectError !== null}
-        waking={waking}
-        wakeMessage={wakeMessage}
-        startingSavedBrief={startingSavedBrief}
-        startSavedBriefMessage={startSavedBriefMessage}
+        requestActions={requestActions}
         savedServiceChoices={savedServiceChoices}
         savedStrategyChoices={savedStrategyChoices}
         activeNote={companionState.designNote}
@@ -957,6 +950,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onChangeSavedStrategy={onChangeSavedStrategy}
         onStartSavedBrief={onStartSavedBrief}
         onSendBrief={onSendBrief}
+        onContinueDesign={onContinueDesign}
         onCorrect={({ subject, target }, revision, replaces) => companion.openDesignNote(changeID, subject, {
           kind: "correction", version: { kind: "discover", revision }, target, replaces: replaces?.correction_id,
         }, replaces?.text)}

@@ -30,8 +30,10 @@ type (
 		team        *teamServiceFixture
 		user, guide context.Context
 		commit      genhighbay.RepositoryCommit
-		started     <-chan struct{}
-		release     func()
+		// away is the commit passAway made on another branch; empty before.
+		away    genhighbay.RepositoryCommit
+		started <-chan struct{}
+		release func()
 	}
 )
 

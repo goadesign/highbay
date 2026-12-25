@@ -214,9 +214,7 @@ func (c *ControlPlane) releaseForNotices(
 }
 
 // deliverRepositoryBrief persists the exclusive right to post before calling
-// the team. A failed or uncertain post becomes eligible for explicit retry.
-// One message carries every notice the claim took; a follow-up alone uses its
-// own task, so an Architect launched for the first notice cannot absorb it.
+// the team; see postBriefNotice.
 func (c *ControlPlane) deliverRepositoryBrief(
 	ctx context.Context, changeID string, commit genhighbay.RepositoryCommit,
 	adoption *genhighbay.WorkspaceAdoption, explicit bool,
@@ -225,6 +223,19 @@ func (c *ControlPlane) deliverRepositoryBrief(
 	if err != nil || claim == (briefNotice{}) {
 		return err
 	}
+	return c.postBriefNotice(ctx, changeID, commit, claim, adoption, explicit)
+}
+
+// postBriefNotice sends the notices one claim took, after the claim's card
+// lock is released, and settles them; see finishBriefNotice. A failed or
+// uncertain post becomes eligible for explicit retry. One message carries
+// every notice the claim took; a follow-up alone uses its own task, so an
+// Architect launched for the first notice cannot absorb it. The step after a
+// request's checks and the owner's Continue both post through it.
+func (c *ControlPlane) postBriefNotice(
+	ctx context.Context, changeID string, commit genhighbay.RepositoryCommit, claim briefNotice,
+	adoption *genhighbay.WorkspaceAdoption, explicit bool,
+) error {
 	task := ArchitectTask{Kind: ArchitectBrief, ChangeID: changeID}
 	if !claim.first {
 		task.Kind = ArchitectBriefReady

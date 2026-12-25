@@ -629,6 +629,14 @@ type Service interface {
 	// baseline and omit strategy. Highbay keeps the original migrate-first choice
 	// and notifies the Architect only about the migration.
 	StartSavedRepositoryBrief(context.Context, *StartSavedRepositoryBriefPayload) (res *SubmittedBrief, err error)
+	// Send the Architect the notification a saved request or migration waits for
+	// once its checks pass on the observed commit. Highbay sends it itself when
+	// the last check finishes while the checkout is on that commit; when the
+	// checks finished while the checkout was on another commit, the owner
+	// continues here after returning to it. Highbay sends only the notification
+	// that waits, keeps the saved scope and answers, and starts no check. It never
+	// resends a notification it could not confirm: Retry does that.
+	ContinueRepositoryDesign(context.Context, *ContinueRepositoryDesignPayload) (err error)
 	// Find the brief the browser saved with this draft key. After a lost reply the
 	// browser can reopen the accepted change without uploading its files again.
 	RecoverBriefSubmission(context.Context, *RecoverBriefSubmissionPayload) (res *BriefSubmissionRecord, err error)
@@ -1036,7 +1044,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [154]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [155]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -1545,13 +1553,15 @@ type BaselineCheck struct {
 	// Import path of the selected Go module at that commit.
 	ModulePath string
 	// Progress or outcome of the selected module's check. Only a running check can
-	// be stopped, with stop_repository_check. stopping: the owner stopped it and
-	// Highbay is ending its commands. cleanup_pending: the check's commands ended
-	// with verdict, but Highbay has not yet confirmed that the check's temporary
-	// files were removed, so the verdict is not used; retry_check_cleanup confirms
-	// the removal and makes verdict the state. cleanup_unverified: Highbay can no
-	// longer confirm the removal, so the verdict is never used and only a fresh
-	// check (rerun_baseline_check) replaces it.
+	// be stopped, with stop_repository_check, and not one the workspace's
+	// running_check marks unobserved or unsaved. stopping: the owner stopped it
+	// and Highbay is ending its commands. cleanup_pending: the check's commands
+	// ended with verdict, but Highbay has not yet confirmed that the check's
+	// temporary files were removed, so the verdict is not used;
+	// retry_check_cleanup confirms the removal and makes verdict the state.
+	// cleanup_unverified: Highbay can no longer confirm the removal, so the
+	// verdict is never used and only a fresh check (rerun_baseline_check) replaces
+	// it.
 	State string
 	// The outcome a cleanup_pending or cleanup_unverified check reached. Present
 	// exactly in those two states.
@@ -1680,7 +1690,9 @@ type BranchCommit struct {
 }
 
 // The next action the owner can take. Start selects scope for a current
-// commit. Retry sends an unsent or unconfirmed notification.
+// commit. Continue sends the Architect the notification the request waits for
+// after its checks passed while the checkout was on another commit. Retry
+// sends an unsent or unconfirmed notification.
 type BriefAction string
 
 // A file the person attached to a submitted brief.
@@ -2939,6 +2951,15 @@ type ContinueDesign struct {
 	Commit RepositoryCommit
 }
 
+// ContinueRepositoryDesignPayload is the payload type of the highbay service
+// continue_repository_design method.
+type ContinueRepositoryDesignPayload struct {
+	// The saved request, or a migration the owner started without a feature.
+	ChangeID string
+	// The commit Discover showed as ready for this request or migration.
+	Commit RepositoryCommit
+}
+
 // The project's channel and the messages sent directly to the person, as
 // observed together in Chorus. A page compares each position with what the
 // person has seen in that target and stream generation.
@@ -3155,11 +3176,13 @@ type DependencyCheck struct {
 	OpID string
 	// Exact commit whose dependencies Go selects.
 	Commit RepositoryCommit
-	// Running means Go is selecting dependencies and the owner can stop the check.
-	// Stopping means Highbay is ending the commands after the owner's stop. A
-	// stopped check restarts only with retry_repository_check. Failed means the
-	// check could not advance design. Passed means the next check is starting with
-	// the selected dependencies.
+	// Running means the check has no saved result yet: Go is selecting
+	// dependencies and the owner can stop the check, unless the workspace's
+	// running_check marks it unobserved or unsaved. Stopping means Highbay is
+	// ending the commands after the owner's stop. A stopped check restarts only
+	// with retry_repository_check. Failed means the check could not advance
+	// design. Passed means the next check is starting with the selected
+	// dependencies.
 	State string
 	// Why the check could not advance design, any dependency evidence it
 	// collected, and what the owner can do before retrying. Present exactly when
@@ -3854,7 +3877,8 @@ type EarlierProposal struct {
 
 // Highbay must settle this repository check before starting a check or repair
 // on the selected checkout. Its commands may still run, or its outcome or
-// follow-up may still be pending.
+// follow-up may still be pending. A check whose result Highbay could not save
+// is an unsaved_check instead.
 type EarlierRepositoryCheck struct {
 	// Which check holds the slot: dependencies selects Go modules, baseline runs
 	// the module's tests, and service_imports checks the committed design's
@@ -4314,6 +4338,17 @@ type GoSourceSymbol struct {
 	Kind string
 	// Position of the declared name.
 	Definition *GoSourceLocation
+}
+
+// Packages go test has reported so far. go test builds and runs packages at
+// the same time and announces no total, so these counts name no package and
+// imply no remaining work.
+type GoTestPackages struct {
+	// Packages go test reported as passed, failed or skipped, including packages
+	// without tests.
+	Finished int
+	// Finished packages whose tests or build failed.
+	Failed int
 }
 
 // A method name and the Go call that declares it inside a Goa service.
@@ -4998,6 +5033,16 @@ type NoSavedBrief struct {
 type NotComparedCommits struct {
 }
 
+// A baseline or design dependency check holding the slot, with Highbay's
+// latest observation of it.
+type ObservedRepositoryCheck struct {
+	// Which check holds the slot: dependencies selects Go modules, and baseline
+	// runs the module's tests.
+	Check string
+	// Highbay's latest observation of the check, read with the slot.
+	Observation *RunningRepositoryCheck
+}
+
 // A stale drop_build request that returns the build currently shown by the
 // project. Nothing changed.
 type OpenBuildRefusal struct {
@@ -5072,6 +5117,11 @@ type OutsideServiceDesignPackages struct {
 	// First directory in path order, relative to the Go module. A dot denotes the
 	// module root.
 	ExampleDir string
+}
+
+// The design dependency check passed. Its saved result keeps the slot until
+// the next step, such as the baseline tests, takes it or the slot is released.
+type PassedDependencyCheck struct {
 }
 
 // PauseBuildPayload is the payload type of the highbay service pause_build
@@ -5942,6 +5992,36 @@ type ReportedSkepticRecheck struct {
 	Observation string
 }
 
+// The first-use repository check that holds Highbay's check slot, read in the
+// same step as the slot itself. During first-use setup one check at a time
+// holds the slot, and it can belong to an earlier checkout than the one
+// Discover shows, which then waits for it. A check waiting for the owner to
+// confirm that its commands ended has no entry.
+type RepositoryCheckActivity struct {
+	// What the check holding the slot is doing.
+	State RepositoryCheckActivityState
+}
+
+// Highbay is checking the selected commit's dependencies or preparing its
+// module for tests.
+type RepositoryCheckPreparation struct {
+	// The preparation the check reported last.
+	Step RepositoryCheckStep
+}
+
+// no_space: the disk or quota that holds the project's state folder, where
+// Highbay saves the check's result, is full, so freeing space lets a later try
+// succeed. storage: any other failure to read or write the project's saved
+// state.
+type RepositoryCheckSaveFailure string
+
+// source: Highbay copies the committed module. modules: Go prepares
+// dependencies and selects test packages. dependency_source: Highbay prepares
+// the checked repository for dependency resolution. dependencies: Highbay
+// checks the selected commit's Go dependency graph. repair_design: Highbay
+// evaluates a dependency update's committed design.
+type RepositoryCheckStep string
+
 // The selected checkout offers a check or a new repair once Highbay settles
 // the active repository check. Saved outcomes remain readable.
 type RepositoryCheckWait struct {
@@ -6123,13 +6203,17 @@ type RepositoryMigration struct {
 	// The owner can withdraw this standalone migration before framing or
 	// notification begins.
 	CanStop bool
-	// Outstanding migration work before the saved feature can start. restart keeps
-	// the existing migration choice on the current passing commit.
-	// review_service_imports asks the owner to choose against the current passing
-	// rerun before continuing. original_folder_required asks the owner to restore
-	// the migration's original folder and reopen the project. unowned_files
-	// reports files that migration cannot assign to a service. The workspace
-	// review names them and still allows leaving the existing imports as is.
+	// Outstanding migration work before the saved feature can start. ready_to_plan
+	// means the checks passed on the starting commit and the Architect has not
+	// been asked to plan the migration yet, for example because another commit was
+	// checked out when they finished; the owner continues it with
+	// continue_repository_design. restart keeps the existing migration choice on
+	// the current passing commit. review_service_imports asks the owner to choose
+	// against the current passing rerun before continuing.
+	// original_folder_required asks the owner to restore the migration's original
+	// folder and reopen the project. unowned_files reports files that migration
+	// cannot assign to a service. The workspace review names them and still allows
+	// leaving the existing imports as is.
 	State string
 }
 
@@ -6485,6 +6569,18 @@ type RunningLiveTarget struct {
 	ActiveModel *ModelConnection
 }
 
+// What Highbay observes of a running repository check. The server sends it
+// with the workspace and never saves it, so it describes the moment of the
+// read.
+type RunningRepositoryCheck struct {
+	// Operation ID of the running check this observation describes.
+	OpID string
+	// What the check reported last, that Highbay cannot observe it, or that
+	// Highbay is still saving its result. Only a check reporting preparing or
+	// testing can be stopped.
+	Progress RepositoryCheckProgress
+}
+
 // SaveDiagramLayoutPayload is the payload type of the highbay service
 // save_diagram_layout method.
 type SaveDiagramLayoutPayload struct {
@@ -6611,6 +6707,11 @@ type ServiceFilesWithoutOwner struct {
 // from the rule each saved finding records, and the wording the owner reads
 // comes from the same derivation.
 type ServiceImportCategory string
+
+// Highbay checks the committed design's service boundaries. The check reuses
+// the passed baseline's operation and reports no progress.
+type ServiceImportCheck struct {
+}
 
 // Highbay could not check the services in the committed design. The passing
 // test result remains valid.
@@ -7346,6 +7447,14 @@ type StoppedAgentActivity struct {
 	Reason string
 	// The last accepted report, or an explicit result before the first report.
 	LastReport LastAgentReport
+}
+
+// A baseline or design dependency check the owner stopped. It keeps the slot
+// until its commands end.
+type StoppingRepositoryCheck struct {
+	// Which check the owner stopped: dependencies selects Go modules, and baseline
+	// runs the module's tests.
+	Check string
 }
 
 // Domain role declared in a Story in declaration order.
@@ -8737,6 +8846,9 @@ type TestRepair struct {
 	Message *string
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidate
+	// Live progress of the candidate check or a separate original test execution,
+	// identified by its operation ID. Present while this server runs that check.
+	RunningCheck *RunningRepositoryCheck
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable bool
@@ -9240,6 +9352,12 @@ type UndoDesignUpdatePayload struct {
 	IdempotencyKey string
 }
 
+// The check started before this server started, so this server can neither
+// follow nor stop it. Discover updates once the earlier check's files are
+// released.
+type UnobservedRepositoryCheck struct {
+}
+
 // One saved verification run whose record could not be read and is therefore
 // missing from the readable runs beside it. Its acceptance time is present
 // when the damaged record's identity still names it.
@@ -9281,6 +9399,32 @@ type UnrecordedPersonAnswer struct {
 // index version to compare with HEAD or with the working file. The current
 // working file can still have text.
 type UnresolvedWorkingCopyIndex struct {
+}
+
+// Highbay could not save the result of the repository check that holds the
+// slot, and keeps trying until a save succeeds; the check does not run again.
+// Read with the saved checks this wait reports, so a later save changes the
+// workspace version. It says nothing about what the selected checkout can do
+// once the result is saved.
+type UnsavedEarlierRepositoryCheck struct {
+	// Which check's result is unsaved: dependencies selects Go modules, and
+	// baseline runs the module's tests.
+	Check string
+	// Exact commit read by the earlier check.
+	Commit RepositoryCommit
+	// Go module read by the earlier check.
+	ModulePath string
+	// Why the latest save failed.
+	Reason RepositoryCheckSaveFailure
+}
+
+// Highbay could not save this check's result and keeps trying until a save
+// succeeds. The check cannot be stopped meanwhile. This says nothing about
+// whether the check's Go commands ended: the saved result says that once a
+// save succeeds and replaces this.
+type UnsavedRepositoryCheck struct {
+	// Why the latest save failed.
+	Reason RepositoryCheckSaveFailure
 }
 
 // No brief has been accepted for this submission key.
@@ -9852,7 +9996,8 @@ type WorkspaceActivity struct {
 	// The work's project, change, build target, or verification run.
 	Subject WorkspaceActivitySubject
 	// Current agents in team order, followed by saved Design updates in queue
-	// order, Highbay operations and the running design check.
+	// order, the first-use repository check or the project's initialization,
+	// Highbay's other operations and the running design check.
 	Work []*WorkspaceActivityWork
 }
 
@@ -9862,7 +10007,8 @@ type WorkspaceActivitySubjectBranchChange string
 // Work observed by the server, including saved Design updates still in the
 // queue.
 type WorkspaceActivityWork struct {
-	// A role, project operation, running design check, or saved Design update.
+	// A role, project operation, first-use repository check, running design check,
+	// or saved Design update.
 	Actor WorkspaceActivityActor
 }
 
@@ -9873,6 +10019,12 @@ type WorkspaceAdoption struct {
 	Repository *RepositoryInspection
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BaselineCheck
+	// What Highbay observes of the running baseline or design dependency check,
+	// named by its operation ID. Present when that check is shown as running,
+	// including while an earlier helper still holds it or while Highbay retries
+	// saving its result, and when the owner stopped it while Highbay retries
+	// saving its result.
+	RunningCheck *RunningRepositoryCheck
 	// Earlier failed baseline on the same commit when the owner starts a fresh
 	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *BaselineCheck
@@ -10009,7 +10161,8 @@ type WorkspaceOpenBuild struct {
 }
 
 // An observed Highbay operation, including a passing verification result that
-// does not require action.
+// does not require action. The first-use check holding Highbay's check slot is
+// a repository_check entry instead.
 type WorkspaceOperationActivity string
 
 // WorkspaceOverview is the result type of the highbay service get_workspace
@@ -12147,13 +12300,15 @@ type jsonBaselineCheckTransport struct {
 	// Import path of the selected Go module at that commit.
 	ModulePath *string `json:"module_path"`
 	// Progress or outcome of the selected module's check. Only a running check can
-	// be stopped, with stop_repository_check. stopping: the owner stopped it and
-	// Highbay is ending its commands. cleanup_pending: the check's commands ended
-	// with verdict, but Highbay has not yet confirmed that the check's temporary
-	// files were removed, so the verdict is not used; retry_check_cleanup confirms
-	// the removal and makes verdict the state. cleanup_unverified: Highbay can no
-	// longer confirm the removal, so the verdict is never used and only a fresh
-	// check (rerun_baseline_check) replaces it.
+	// be stopped, with stop_repository_check, and not one the workspace's
+	// running_check marks unobserved or unsaved. stopping: the owner stopped it
+	// and Highbay is ending its commands. cleanup_pending: the check's commands
+	// ended with verdict, but Highbay has not yet confirmed that the check's
+	// temporary files were removed, so the verdict is not used;
+	// retry_check_cleanup confirms the removal and makes verdict the state.
+	// cleanup_unverified: Highbay can no longer confirm the removal, so the
+	// verdict is never used and only a fresh check (rerun_baseline_check) replaces
+	// it.
 	State *string `json:"state"`
 	// The outcome a cleanup_pending or cleanup_unverified check reached. Present
 	// exactly in those two states.
@@ -12500,8 +12655,8 @@ type jsonBriefActionTransport string
 
 // validatejsonBriefActionTransport checks decoded JSON before it becomes a service value.
 func validatejsonBriefActionTransport(value jsonBriefActionTransport) (err error) {
-	if !(string(value) == "start" || string(value) == "retry" || string(value) == "none") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"start", "retry", "none"}))
+	if !(string(value) == "start" || string(value) == "continue" || string(value) == "retry" || string(value) == "none") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"start", "continue", "retry", "none"}))
 	}
 	return err
 }
@@ -16808,11 +16963,13 @@ type jsonDependencyCheckTransport struct {
 	OpID *string `json:"op_id"`
 	// Exact commit whose dependencies Go selects.
 	Commit *jsonRepositoryCommitTransport `json:"commit"`
-	// Running means Go is selecting dependencies and the owner can stop the check.
-	// Stopping means Highbay is ending the commands after the owner's stop. A
-	// stopped check restarts only with retry_repository_check. Failed means the
-	// check could not advance design. Passed means the next check is starting with
-	// the selected dependencies.
+	// Running means the check has no saved result yet: Go is selecting
+	// dependencies and the owner can stop the check, unless the workspace's
+	// running_check marks it unobserved or unsaved. Stopping means Highbay is
+	// ending the commands after the owner's stop. A stopped check restarts only
+	// with retry_repository_check. Failed means the check could not advance
+	// design. Passed means the next check is starting with the selected
+	// dependencies.
 	State *string `json:"state"`
 	// Why the check could not advance design, any dependency evidence it
 	// collected, and what the owner can do before retrying. Present exactly when
@@ -19748,6 +19905,39 @@ func validatejsonGoSourceSymbolTransport(value *jsonGoSourceSymbolTransport) (er
 	return err
 }
 
+// jsonGoTestPackagesTransport stores JSON fields until they have been validated.
+type jsonGoTestPackagesTransport struct {
+	// Packages go test reported as passed, failed or skipped, including packages
+	// without tests.
+	Finished *architectBriefIntTransport `json:"finished"`
+	// Finished packages whose tests or build failed.
+	Failed *architectBriefIntTransport `json:"failed"`
+}
+
+// validatejsonGoTestPackagesTransport checks decoded JSON before it becomes a service value.
+func validatejsonGoTestPackagesTransport(value *jsonGoTestPackagesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Finished == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("finished", "body"))
+	}
+	if value.Failed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed", "body"))
+	}
+	if value.Finished != nil {
+		if int(*value.Finished) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.finished", int(*value.Finished), 0, true))
+		}
+	}
+	if value.Failed != nil {
+		if int(*value.Failed) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.failed", int(*value.Failed), 0, true))
+		}
+	}
+	return err
+}
+
 // jsonGoaMethodSourceTransport stores JSON fields until they have been validated.
 type jsonGoaMethodSourceTransport struct {
 	// Method name declared by the Goa design.
@@ -21572,6 +21762,39 @@ func validatejsonNotComparedCommitsTransport(value *jsonNotComparedCommitsTransp
 	return err
 }
 
+// jsonObservedRepositoryCheckTransport stores JSON fields until they have been validated.
+type jsonObservedRepositoryCheckTransport struct {
+	// Which check holds the slot: dependencies selects Go modules, and baseline
+	// runs the module's tests.
+	Check *string `json:"check"`
+	// Highbay's latest observation of the check, read with the slot.
+	Observation *jsonRunningRepositoryCheckTransport `json:"observation"`
+}
+
+// validatejsonObservedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func validatejsonObservedRepositoryCheckTransport(value *jsonObservedRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if value.Observation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observation", "body"))
+	}
+	if value.Check != nil {
+		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		}
+	}
+	if value.Observation != nil {
+		if err2 := validatejsonRunningRepositoryCheckTransport(value.Observation); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
 // jsonOpenBuildRefusalTransport stores JSON fields until they have been validated.
 type jsonOpenBuildRefusalTransport struct {
 	// Error name.
@@ -21772,6 +21995,19 @@ func validatejsonOutsideServiceDesignPackagesTransport(value *jsonOutsideService
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_dir", *value.ExampleDir, utf8.RuneCountInString(*value.ExampleDir), 1, true))
 		}
 	}
+	return err
+}
+
+// jsonPassedDependencyCheckTransport stores JSON fields until they have been validated.
+type jsonPassedDependencyCheckTransport struct {
+}
+
+// validatejsonPassedDependencyCheckTransport checks decoded JSON before it becomes a service value.
+func validatejsonPassedDependencyCheckTransport(value *jsonPassedDependencyCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -24008,6 +24244,91 @@ func validatejsonReportedSkepticRecheckTransport(value *jsonReportedSkepticReche
 	return err
 }
 
+// jsonRepositoryCheckActivityTransport stores JSON fields until they have been validated.
+type jsonRepositoryCheckActivityTransport struct {
+	// What the check holding the slot is doing.
+	State *jsonRepositoryCheckActivityStateTransport `json:"state"`
+}
+
+// validatejsonRepositoryCheckActivityTransport checks decoded JSON before it becomes a service value.
+func validatejsonRepositoryCheckActivityTransport(value *jsonRepositoryCheckActivityTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.State != nil {
+
+		if err2 := value.State.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.State.Kind()) {
+			case "progress":
+				actual, _ := value.State.AsProgress()
+				if actual != nil {
+					if err2 := validatejsonObservedRepositoryCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "stopping":
+				actual, _ := value.State.AsStopping()
+				if actual != nil {
+					if err2 := validatejsonStoppingRepositoryCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// jsonRepositoryCheckPreparationTransport stores JSON fields until they have been validated.
+type jsonRepositoryCheckPreparationTransport struct {
+	// The preparation the check reported last.
+	Step *jsonRepositoryCheckStepTransport `json:"step"`
+}
+
+// validatejsonRepositoryCheckPreparationTransport checks decoded JSON before it becomes a service value.
+func validatejsonRepositoryCheckPreparationTransport(value *jsonRepositoryCheckPreparationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
+	}
+	if value.Step != nil {
+		if !(string(*value.Step) == "source" || string(*value.Step) == "modules" || string(*value.Step) == "dependency_source" || string(*value.Step) == "dependencies" || string(*value.Step) == "repair_design") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
+		}
+	}
+	return err
+}
+
+// jsonRepositoryCheckSaveFailureTransport stores JSON fields until they have been validated.
+type jsonRepositoryCheckSaveFailureTransport string
+
+// validatejsonRepositoryCheckSaveFailureTransport checks decoded JSON before it becomes a service value.
+func validatejsonRepositoryCheckSaveFailureTransport(value jsonRepositoryCheckSaveFailureTransport) (err error) {
+	if !(string(value) == "no_space" || string(value) == "storage") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"no_space", "storage"}))
+	}
+	return err
+}
+
+// jsonRepositoryCheckStepTransport stores JSON fields until they have been validated.
+type jsonRepositoryCheckStepTransport string
+
+// validatejsonRepositoryCheckStepTransport checks decoded JSON before it becomes a service value.
+func validatejsonRepositoryCheckStepTransport(value jsonRepositoryCheckStepTransport) (err error) {
+	if !(string(value) == "source" || string(value) == "modules" || string(value) == "dependency_source" || string(value) == "dependencies" || string(value) == "repair_design") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
+	}
+	return err
+}
+
 // jsonRepositoryCheckWaitTransport stores JSON fields until they have been validated.
 type jsonRepositoryCheckWaitTransport struct {
 	// What Highbay must settle before the current checkout can start another check
@@ -24048,6 +24369,13 @@ func validatejsonRepositoryCheckWaitTransport(value *jsonRepositoryCheckWaitTran
 				actual, _ := value.Reason.AsEarlierCheck()
 				if actual != nil {
 					if err2 := validatejsonEarlierRepositoryCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "unsaved_check":
+				actual, _ := value.Reason.AsUnsavedCheck()
+				if actual != nil {
+					if err2 := validatejsonUnsavedEarlierRepositoryCheckTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -24583,13 +24911,17 @@ type jsonRepositoryMigrationTransport struct {
 	// The owner can withdraw this standalone migration before framing or
 	// notification begins.
 	CanStop *bool `json:"can_stop"`
-	// Outstanding migration work before the saved feature can start. restart keeps
-	// the existing migration choice on the current passing commit.
-	// review_service_imports asks the owner to choose against the current passing
-	// rerun before continuing. original_folder_required asks the owner to restore
-	// the migration's original folder and reopen the project. unowned_files
-	// reports files that migration cannot assign to a service. The workspace
-	// review names them and still allows leaving the existing imports as is.
+	// Outstanding migration work before the saved feature can start. ready_to_plan
+	// means the checks passed on the starting commit and the Architect has not
+	// been asked to plan the migration yet, for example because another commit was
+	// checked out when they finished; the owner continues it with
+	// continue_repository_design. restart keeps the existing migration choice on
+	// the current passing commit. review_service_imports asks the owner to choose
+	// against the current passing rerun before continuing.
+	// original_folder_required asks the owner to restore the migration's original
+	// folder and reopen the project. unowned_files reports files that migration
+	// cannot assign to a service. The workspace review names them and still allows
+	// leaving the existing imports as is.
 	State *string `json:"state"`
 }
 
@@ -24634,8 +24966,8 @@ func validatejsonRepositoryMigrationTransport(value *jsonRepositoryMigrationTran
 		}
 	}
 	if value.State != nil {
-		if !(*value.State == "waiting_for_baseline" || *value.State == "waiting_for_architect" || *value.State == "retry_architect" || *value.State == "restart" || *value.State == "review_service_imports" || *value.State == "unowned_files" || *value.State == "designing" || *value.State == "cleanup" || *value.State == "checkout_changed" || *value.State == "original_folder_required" || *value.State == "ready" || *value.State == "stopped") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
+		if !(*value.State == "waiting_for_baseline" || *value.State == "waiting_for_architect" || *value.State == "retry_architect" || *value.State == "ready_to_plan" || *value.State == "restart" || *value.State == "review_service_imports" || *value.State == "unowned_files" || *value.State == "designing" || *value.State == "cleanup" || *value.State == "checkout_changed" || *value.State == "original_folder_required" || *value.State == "ready" || *value.State == "stopped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
 		}
 	}
 	return err
@@ -25347,6 +25679,61 @@ func validatejsonRunningLiveTargetTransport(value *jsonRunningLiveTargetTranspor
 	return err
 }
 
+// jsonRunningRepositoryCheckTransport stores JSON fields until they have been validated.
+type jsonRunningRepositoryCheckTransport struct {
+	// Operation ID of the running check this observation describes.
+	OpID *string `json:"op_id"`
+	// What the check reported last, that Highbay cannot observe it, or that
+	// Highbay is still saving its result. Only a check reporting preparing or
+	// testing can be stopped.
+	Progress *jsonRepositoryCheckProgressTransport `json:"progress"`
+}
+
+// validatejsonRunningRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func validatejsonRunningRepositoryCheckTransport(value *jsonRunningRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
+	if value.Progress != nil {
+
+		if err2 := value.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Progress.Kind()) {
+			case "preparing":
+				actual, _ := value.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := validatejsonRepositoryCheckPreparationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "testing":
+				actual, _ := value.Progress.AsTesting()
+				if actual != nil {
+					if err2 := validatejsonGoTestPackagesTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "unsaved":
+				actual, _ := value.Progress.AsUnsaved()
+				if actual != nil {
+					if err2 := validatejsonUnsavedRepositoryCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
 // jsonSaveDiagramLayoutPayloadTransport stores JSON fields until they have been validated.
 type jsonSaveDiagramLayoutPayloadTransport struct {
 	// Optional Change Card ID; omit when modifying layout on repository HEAD.
@@ -25770,6 +26157,19 @@ func validatejsonServiceImportCheckFailureTransport(value *jsonServiceImportChec
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *value.Message, utf8.RuneCountInString(*value.Message), 1, true))
 		}
 	}
+	return err
+}
+
+// jsonServiceImportCheckTransport stores JSON fields until they have been validated.
+type jsonServiceImportCheckTransport struct {
+}
+
+// validatejsonServiceImportCheckTransport checks decoded JSON before it becomes a service value.
+func validatejsonServiceImportCheckTransport(value *jsonServiceImportCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -27740,6 +28140,29 @@ func validatejsonStoppedAgentActivityTransport(value *jsonStoppedAgentActivityTr
 			}
 		}
 
+	}
+	return err
+}
+
+// jsonStoppingRepositoryCheckTransport stores JSON fields until they have been validated.
+type jsonStoppingRepositoryCheckTransport struct {
+	// Which check the owner stopped: dependencies selects Go modules, and baseline
+	// runs the module's tests.
+	Check *string `json:"check"`
+}
+
+// validatejsonStoppingRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func validatejsonStoppingRepositoryCheckTransport(value *jsonStoppingRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if value.Check != nil {
+		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		}
 	}
 	return err
 }
@@ -30795,8 +31218,8 @@ func validatejsonSubmittedBriefTransport(value *jsonSubmittedBriefTransport) (er
 		}
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "start" || string(*value.Action) == "retry" || string(*value.Action) == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"start", "retry", "none"}))
+		if !(string(*value.Action) == "start" || string(*value.Action) == "continue" || string(*value.Action) == "retry" || string(*value.Action) == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"start", "continue", "retry", "none"}))
 		}
 	}
 	return err
@@ -32081,6 +32504,9 @@ type jsonTestRepairTransport struct {
 	Message *string `json:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *jsonRepairCandidateTransport `json:"candidate,omitempty"`
+	// Live progress of the candidate check or a separate original test execution,
+	// identified by its operation ID. Present while this server runs that check.
+	RunningCheck *jsonRunningRepositoryCheckTransport `json:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable *bool `json:"diff_available"`
@@ -32137,6 +32563,11 @@ func validatejsonTestRepairTransport(value *jsonTestRepairTransport) (err error)
 	}
 	if value.Candidate != nil {
 		if err2 := validatejsonRepairCandidateTransport(value.Candidate); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RunningCheck != nil {
+		if err2 := validatejsonRunningRepositoryCheckTransport(value.RunningCheck); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -33480,6 +33911,19 @@ func validatejsonUnconfirmedCheckTransport(value *jsonUnconfirmedCheckTransport)
 	return err
 }
 
+// jsonUnobservedRepositoryCheckTransport stores JSON fields until they have been validated.
+type jsonUnobservedRepositoryCheckTransport struct {
+}
+
+// validatejsonUnobservedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func validatejsonUnobservedRepositoryCheckTransport(value *jsonUnobservedRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // jsonUnreadableRunTransport stores JSON fields until they have been validated.
 type jsonUnreadableRunTransport struct {
 	// Run ID of the unreadable saved run.
@@ -33565,6 +34009,74 @@ func validatejsonUnresolvedWorkingCopyIndexTransport(value *jsonUnresolvedWorkin
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// jsonUnsavedEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
+type jsonUnsavedEarlierRepositoryCheckTransport struct {
+	// Which check's result is unsaved: dependencies selects Go modules, and
+	// baseline runs the module's tests.
+	Check *string `json:"check"`
+	// Exact commit read by the earlier check.
+	Commit *jsonRepositoryCommitTransport `json:"commit"`
+	// Go module read by the earlier check.
+	ModulePath *string `json:"module_path"`
+	// Why the latest save failed.
+	Reason *jsonRepositoryCheckSaveFailureTransport `json:"reason"`
+}
+
+// validatejsonUnsavedEarlierRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func validatejsonUnsavedEarlierRepositoryCheckTransport(value *jsonUnsavedEarlierRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Check != nil {
+		if !(*value.Check == "dependencies" || *value.Check == "baseline") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.check", *value.Check, []any{"dependencies", "baseline"}))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Reason != nil {
+		if !(string(*value.Reason) == "no_space" || string(*value.Reason) == "storage") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", string(*value.Reason), []any{"no_space", "storage"}))
+		}
+	}
+	return err
+}
+
+// jsonUnsavedRepositoryCheckTransport stores JSON fields until they have been validated.
+type jsonUnsavedRepositoryCheckTransport struct {
+	// Why the latest save failed.
+	Reason *jsonRepositoryCheckSaveFailureTransport `json:"reason"`
+}
+
+// validatejsonUnsavedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
+func validatejsonUnsavedRepositoryCheckTransport(value *jsonUnsavedRepositoryCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Reason != nil {
+		if !(string(*value.Reason) == "no_space" || string(*value.Reason) == "storage") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", string(*value.Reason), []any{"no_space", "storage"}))
+		}
+	}
 	return err
 }
 
@@ -35434,7 +35946,8 @@ type jsonWorkspaceActivityTransport struct {
 	// The work's project, change, build target, or verification run.
 	Subject *jsonWorkspaceActivitySubjectTransport `json:"subject"`
 	// Current agents in team order, followed by saved Design updates in queue
-	// order, Highbay operations and the running design check.
+	// order, the first-use repository check or the project's initialization,
+	// Highbay's other operations and the running design check.
 	Work []*jsonWorkspaceActivityWorkTransport `json:"work"`
 }
 
@@ -35489,7 +36002,8 @@ func validatejsonWorkspaceActivityTransport(value *jsonWorkspaceActivityTranspor
 
 // jsonWorkspaceActivityWorkTransport stores JSON fields until they have been validated.
 type jsonWorkspaceActivityWorkTransport struct {
-	// A role, project operation, running design check, or saved Design update.
+	// A role, project operation, first-use repository check, running design check,
+	// or saved Design update.
 	Actor *jsonWorkspaceActivityActorTransport `json:"actor"`
 }
 
@@ -35516,8 +36030,15 @@ func validatejsonWorkspaceActivityWorkTransport(value *jsonWorkspaceActivityWork
 				}
 			case "highbay":
 				actual, _ := value.Actor.AsHighbay()
-				if !(string(actual) == "initializing" || string(actual) == "baseline" || string(actual) == "build_setup" || string(actual) == "verification_running" || string(actual) == "verification_passed") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor.value", string(actual), []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
+				if !(string(actual) == "initializing" || string(actual) == "repair_check" || string(actual) == "build_setup" || string(actual) == "verification_running" || string(actual) == "verification_passed") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor.value", string(actual), []any{"initializing", "repair_check", "build_setup", "verification_running", "verification_passed"}))
+				}
+			case "repository_check":
+				actual, _ := value.Actor.AsRepositoryCheck()
+				if actual != nil {
+					if err2 := validatejsonRepositoryCheckActivityTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
 				}
 			case "design_check":
 				actual, _ := value.Actor.AsDesignCheck()
@@ -35546,6 +36067,12 @@ type jsonWorkspaceAdoptionTransport struct {
 	Repository *jsonRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *jsonBaselineCheckTransport `json:"baseline,omitempty"`
+	// What Highbay observes of the running baseline or design dependency check,
+	// named by its operation ID. Present when that check is shown as running,
+	// including while an earlier helper still holds it or while Highbay retries
+	// saving its result, and when the owner stopped it while Highbay retries
+	// saving its result.
+	RunningCheck *jsonRunningRepositoryCheckTransport `json:"running_check,omitempty"`
 	// Earlier failed baseline on the same commit when the owner starts a fresh
 	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *jsonBaselineCheckTransport `json:"previous_baseline,omitempty"`
@@ -35591,6 +36118,11 @@ func validatejsonWorkspaceAdoptionTransport(value *jsonWorkspaceAdoptionTranspor
 	}
 	if value.Baseline != nil {
 		if err2 := validatejsonBaselineCheckTransport(value.Baseline); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RunningCheck != nil {
+		if err2 := validatejsonRunningRepositoryCheckTransport(value.RunningCheck); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -35859,8 +36391,8 @@ func validatejsonWorkspaceChangeTransport(value *jsonWorkspaceChangeTransport) (
 		}
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "start" || string(*value.Action) == "retry" || string(*value.Action) == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"start", "retry", "none"}))
+		if !(string(*value.Action) == "start" || string(*value.Action) == "continue" || string(*value.Action) == "retry" || string(*value.Action) == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"start", "continue", "retry", "none"}))
 		}
 	}
 	return err
@@ -36027,8 +36559,8 @@ type jsonWorkspaceOperationActivityTransport string
 
 // validatejsonWorkspaceOperationActivityTransport checks decoded JSON before it becomes a service value.
 func validatejsonWorkspaceOperationActivityTransport(value jsonWorkspaceOperationActivityTransport) (err error) {
-	if !(string(value) == "initializing" || string(value) == "baseline" || string(value) == "build_setup" || string(value) == "verification_running" || string(value) == "verification_passed") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
+	if !(string(value) == "initializing" || string(value) == "repair_check" || string(value) == "build_setup" || string(value) == "verification_running" || string(value) == "verification_passed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"initializing", "repair_check", "build_setup", "verification_running", "verification_passed"}))
 	}
 	return err
 }
@@ -37568,6 +38100,11 @@ func validateWorkspaceAdoptionOriginal(value *WorkspaceAdoption) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.RunningCheck != nil {
+		if err2 := validateRunningRepositoryCheckOriginal(value.RunningCheck); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if value.PreviousBaseline != nil {
 		if err2 := validateBaselineCheckOriginal(value.PreviousBaseline); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -37768,6 +38305,70 @@ func validateBaselineCheckOriginal(value *BaselineCheck) (err error) {
 	return err
 }
 
+// validateRunningRepositoryCheckOriginal checks the original typed value before JSON conversion.
+func validateRunningRepositoryCheckOriginal(value *RunningRepositoryCheck) (err error) {
+	if value.Progress.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "value"))
+	}
+
+	if err2 := value.Progress.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Progress.Kind()) {
+		case "preparing":
+			actual, _ := value.Progress.AsPreparing()
+			if actual != nil {
+				if err2 := validateRepositoryCheckPreparationOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "testing":
+			actual, _ := value.Progress.AsTesting()
+			if actual != nil {
+				if err2 := validateGoTestPackagesOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "unsaved":
+			actual, _ := value.Progress.AsUnsaved()
+			if actual != nil {
+				if err2 := validateUnsavedRepositoryCheckOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
+	return err
+}
+
+// validateRepositoryCheckPreparationOriginal checks the original typed value before JSON conversion.
+func validateRepositoryCheckPreparationOriginal(value *RepositoryCheckPreparation) (err error) {
+	if !(string(value.Step) == "source" || string(value.Step) == "modules" || string(value.Step) == "dependency_source" || string(value.Step) == "dependencies" || string(value.Step) == "repair_design") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.step", string(value.Step), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
+	}
+	return err
+}
+
+// validateGoTestPackagesOriginal checks the original typed value before JSON conversion.
+func validateGoTestPackagesOriginal(value *GoTestPackages) (err error) {
+	if value.Finished < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.finished", value.Finished, 0, true))
+	}
+	if value.Failed < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.failed", value.Failed, 0, true))
+	}
+	return err
+}
+
+// validateUnsavedRepositoryCheckOriginal checks the original typed value before JSON conversion.
+func validateUnsavedRepositoryCheckOriginal(value *UnsavedRepositoryCheck) (err error) {
+	if !(string(value.Reason) == "no_space" || string(value.Reason) == "storage") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.reason", string(value.Reason), []any{"no_space", "storage"}))
+	}
+	return err
+}
+
 // validateDependencyCheckOriginal checks the original typed value before JSON conversion.
 func validateDependencyCheckOriginal(value *DependencyCheck) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.op_id", value.OpID, "^[0-9a-f]{32}$"))
@@ -37874,6 +38475,13 @@ func validateRepositoryCheckWaitOriginal(value *RepositoryCheckWait) (err error)
 					err = goa.MergeErrors(err, err2)
 				}
 			}
+		case "unsaved_check":
+			actual, _ := value.Reason.AsUnsavedCheck()
+			if actual != nil {
+				if err2 := validateUnsavedEarlierRepositoryCheckOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
 		}
 	}
 
@@ -37889,6 +38497,18 @@ func validateEarlierRepositoryCheckOriginal(value *EarlierRepositoryCheck) (err 
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.check", value.Check, []any{"dependencies", "baseline", "service_imports"}))
 	}
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
+// validateUnsavedEarlierRepositoryCheckOriginal checks the original typed value before JSON conversion.
+func validateUnsavedEarlierRepositoryCheckOriginal(value *UnsavedEarlierRepositoryCheck) (err error) {
+	if !(value.Check == "dependencies" || value.Check == "baseline") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.check", value.Check, []any{"dependencies", "baseline"}))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if !(string(value.Reason) == "no_space" || string(value.Reason) == "storage") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.reason", string(value.Reason), []any{"no_space", "storage"}))
+	}
 	return err
 }
 
@@ -38628,8 +39248,8 @@ func validateBranchCommitOriginal(value *BranchCommit) (err error) {
 
 // validateBriefActionOriginal checks the original typed value before JSON conversion.
 func validateBriefActionOriginal(value BriefAction) (err error) {
-	if !(string(value) == "start" || string(value) == "retry" || string(value) == "none") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"start", "retry", "none"}))
+	if !(string(value) == "start" || string(value) == "continue" || string(value) == "retry" || string(value) == "none") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"start", "continue", "retry", "none"}))
 	}
 	return err
 }
@@ -38756,8 +39376,8 @@ func validateSubmittedBriefOriginal(value *SubmittedBrief) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if !(string(value.Action) == "start" || string(value.Action) == "retry" || string(value.Action) == "none") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.action", string(value.Action), []any{"start", "retry", "none"}))
+	if !(string(value.Action) == "start" || string(value.Action) == "continue" || string(value.Action) == "retry" || string(value.Action) == "none") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.action", string(value.Action), []any{"start", "continue", "retry", "none"}))
 	}
 	return err
 }
@@ -43408,6 +44028,22 @@ func validateModelSettingsOriginal(value *ModelSettings) (err error) {
 	return err
 }
 
+// validateObservedRepositoryCheckOriginal checks the original typed value before JSON conversion.
+func validateObservedRepositoryCheckOriginal(value *ObservedRepositoryCheck) (err error) {
+	if value.Observation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observation", "value"))
+	}
+	if !(value.Check == "dependencies" || value.Check == "baseline") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.check", value.Check, []any{"dependencies", "baseline"}))
+	}
+	if value.Observation != nil {
+		if err2 := validateRunningRepositoryCheckOriginal(value.Observation); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
 // validateOpenBuildRefusalOriginal checks the original typed value before JSON conversion.
 func validateOpenBuildRefusalOriginal(value *OpenBuildRefusal) (err error) {
 	if value.Build == nil {
@@ -43890,6 +44526,60 @@ func validateReportedSkepticRecheckOriginal(value *ReportedSkepticRecheck) (err 
 	return err
 }
 
+// validateRepositoryCheckActivityOriginal checks the original typed value before JSON conversion.
+func validateRepositoryCheckActivityOriginal(value *RepositoryCheckActivity) (err error) {
+	if value.State.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "value"))
+	}
+
+	if err2 := value.State.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.State.Kind()) {
+		case "progress":
+			actual, _ := value.State.AsProgress()
+			if actual != nil {
+				if err2 := validateObservedRepositoryCheckOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "stopping":
+			actual, _ := value.State.AsStopping()
+			if actual != nil {
+				if err2 := validateStoppingRepositoryCheckOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
+	return err
+}
+
+// validateStoppingRepositoryCheckOriginal checks the original typed value before JSON conversion.
+func validateStoppingRepositoryCheckOriginal(value *StoppingRepositoryCheck) (err error) {
+	if !(value.Check == "dependencies" || value.Check == "baseline") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.check", value.Check, []any{"dependencies", "baseline"}))
+	}
+	return err
+}
+
+// validateRepositoryCheckSaveFailureOriginal checks the original typed value before JSON conversion.
+func validateRepositoryCheckSaveFailureOriginal(value RepositoryCheckSaveFailure) (err error) {
+	if !(string(value) == "no_space" || string(value) == "storage") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"no_space", "storage"}))
+	}
+	return err
+}
+
+// validateRepositoryCheckStepOriginal checks the original typed value before JSON conversion.
+func validateRepositoryCheckStepOriginal(value RepositoryCheckStep) (err error) {
+	if !(string(value) == "source" || string(value) == "modules" || string(value) == "dependency_source" || string(value) == "dependencies" || string(value) == "repair_design") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"source", "modules", "dependency_source", "dependencies", "repair_design"}))
+	}
+	return err
+}
+
 // validateRepositoryCommitOriginal checks the original typed value before JSON conversion.
 func validateRepositoryCommitOriginal(value RepositoryCommit) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -43992,8 +44682,8 @@ func validateRepositoryMigrationOriginal(value *RepositoryMigration) (err error)
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if !(value.State == "waiting_for_baseline" || value.State == "waiting_for_architect" || value.State == "retry_architect" || value.State == "restart" || value.State == "review_service_imports" || value.State == "unowned_files" || value.State == "designing" || value.State == "cleanup" || value.State == "checkout_changed" || value.State == "original_folder_required" || value.State == "ready" || value.State == "stopped") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
+	if !(value.State == "waiting_for_baseline" || value.State == "waiting_for_architect" || value.State == "retry_architect" || value.State == "ready_to_plan" || value.State == "restart" || value.State == "review_service_imports" || value.State == "unowned_files" || value.State == "designing" || value.State == "cleanup" || value.State == "checkout_changed" || value.State == "original_folder_required" || value.State == "ready" || value.State == "stopped") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
 	}
 	return err
 }
@@ -46534,6 +47224,11 @@ func validateTestRepairOriginal(value *TestRepair) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.RunningCheck != nil {
+		if err2 := validateRunningRepositoryCheckOriginal(value.RunningCheck); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 
 	if err2 := value.Approval.Validate(); err2 != nil {
 		err = goa.MergeErrors(err, err2)
@@ -47418,8 +48113,15 @@ func validateWorkspaceActivityWorkOriginal(value *WorkspaceActivityWork) (err er
 			}
 		case "highbay":
 			actual, _ := value.Actor.AsHighbay()
-			if !(string(actual) == "initializing" || string(actual) == "baseline" || string(actual) == "build_setup" || string(actual) == "verification_running" || string(actual) == "verification_passed") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.actor.value", string(actual), []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
+			if !(string(actual) == "initializing" || string(actual) == "repair_check" || string(actual) == "build_setup" || string(actual) == "verification_running" || string(actual) == "verification_passed") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.actor.value", string(actual), []any{"initializing", "repair_check", "build_setup", "verification_running", "verification_passed"}))
+			}
+		case "repository_check":
+			actual, _ := value.Actor.AsRepositoryCheck()
+			if actual != nil {
+				if err2 := validateRepositoryCheckActivityOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
 			}
 		case "design_check":
 			actual, _ := value.Actor.AsDesignCheck()
@@ -47588,8 +48290,8 @@ func validateWorkspaceChangeOriginal(value *WorkspaceChange) (err error) {
 		}
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "start" || string(*value.Action) == "retry" || string(*value.Action) == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.action", string(*value.Action), []any{"start", "retry", "none"}))
+		if !(string(*value.Action) == "start" || string(*value.Action) == "continue" || string(*value.Action) == "retry" || string(*value.Action) == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.action", string(*value.Action), []any{"start", "continue", "retry", "none"}))
 		}
 	}
 	return err
@@ -47626,8 +48328,8 @@ func validateWorkspaceOpenBuildOriginal(value *WorkspaceOpenBuild) (err error) {
 
 // validateWorkspaceOperationActivityOriginal checks the original typed value before JSON conversion.
 func validateWorkspaceOperationActivityOriginal(value WorkspaceOperationActivity) (err error) {
-	if !(string(value) == "initializing" || string(value) == "baseline" || string(value) == "build_setup" || string(value) == "verification_running" || string(value) == "verification_passed") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
+	if !(string(value) == "initializing" || string(value) == "repair_check" || string(value) == "build_setup" || string(value) == "verification_running" || string(value) == "verification_passed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"initializing", "repair_check", "build_setup", "verification_running", "verification_passed"}))
 	}
 	return err
 }
@@ -57962,10 +58664,457 @@ func (u *jsonRepairReasonTransport) UnmarshalJSON(data []byte) error {
 	return u.Validate()
 }
 
+// jsonRepositoryCheckActivityStateTransport stores exactly one selected Goa OneOf branch.
+type jsonRepositoryCheckActivityStateTransport struct {
+	kind               jsonRepositoryCheckActivityStateTransportKind
+	Progress           *jsonObservedRepositoryCheckTransport
+	Stopping           *jsonStoppingRepositoryCheckTransport
+	DependenciesPassed *jsonPassedDependencyCheckTransport
+	ServiceImports     *jsonServiceImportCheckTransport
+}
+
+// jsonRepositoryCheckActivityStateTransportKind identifies the selected branch of jsonRepositoryCheckActivityStateTransport.
+type jsonRepositoryCheckActivityStateTransportKind string
+
+const (
+	jsonRepositoryCheckActivityStateTransportKindProgress           jsonRepositoryCheckActivityStateTransportKind = "progress"
+	jsonRepositoryCheckActivityStateTransportKindStopping           jsonRepositoryCheckActivityStateTransportKind = "stopping"
+	jsonRepositoryCheckActivityStateTransportKindDependenciesPassed jsonRepositoryCheckActivityStateTransportKind = "dependencies_passed"
+	jsonRepositoryCheckActivityStateTransportKindServiceImports     jsonRepositoryCheckActivityStateTransportKind = "service_imports"
+)
+
+// Kind returns the selected branch.
+func (u jsonRepositoryCheckActivityStateTransport) Kind() jsonRepositoryCheckActivityStateTransportKind {
+	return u.kind
+}
+
+// newjsonRepositoryCheckActivityStateTransportProgress creates jsonRepositoryCheckActivityStateTransport with its progress branch selected.
+func newjsonRepositoryCheckActivityStateTransportProgress(value *jsonObservedRepositoryCheckTransport) jsonRepositoryCheckActivityStateTransport {
+	return jsonRepositoryCheckActivityStateTransport{kind: jsonRepositoryCheckActivityStateTransportKindProgress, Progress: value}
+}
+
+// AsProgress returns the progress branch when it is selected.
+func (u jsonRepositoryCheckActivityStateTransport) AsProgress() (_ *jsonObservedRepositoryCheckTransport, ok bool) {
+	if u.kind != jsonRepositoryCheckActivityStateTransportKindProgress {
+		return
+	}
+	return u.Progress, true
+}
+
+// SetProgress selects the progress branch.
+func (u *jsonRepositoryCheckActivityStateTransport) SetProgress(value *jsonObservedRepositoryCheckTransport) {
+	u.kind = jsonRepositoryCheckActivityStateTransportKindProgress
+	u.Progress = value
+}
+
+// newjsonRepositoryCheckActivityStateTransportStopping creates jsonRepositoryCheckActivityStateTransport with its stopping branch selected.
+func newjsonRepositoryCheckActivityStateTransportStopping(value *jsonStoppingRepositoryCheckTransport) jsonRepositoryCheckActivityStateTransport {
+	return jsonRepositoryCheckActivityStateTransport{kind: jsonRepositoryCheckActivityStateTransportKindStopping, Stopping: value}
+}
+
+// AsStopping returns the stopping branch when it is selected.
+func (u jsonRepositoryCheckActivityStateTransport) AsStopping() (_ *jsonStoppingRepositoryCheckTransport, ok bool) {
+	if u.kind != jsonRepositoryCheckActivityStateTransportKindStopping {
+		return
+	}
+	return u.Stopping, true
+}
+
+// SetStopping selects the stopping branch.
+func (u *jsonRepositoryCheckActivityStateTransport) SetStopping(value *jsonStoppingRepositoryCheckTransport) {
+	u.kind = jsonRepositoryCheckActivityStateTransportKindStopping
+	u.Stopping = value
+}
+
+// newjsonRepositoryCheckActivityStateTransportDependenciesPassed creates jsonRepositoryCheckActivityStateTransport with its dependencies_passed branch selected.
+func newjsonRepositoryCheckActivityStateTransportDependenciesPassed(value *jsonPassedDependencyCheckTransport) jsonRepositoryCheckActivityStateTransport {
+	return jsonRepositoryCheckActivityStateTransport{kind: jsonRepositoryCheckActivityStateTransportKindDependenciesPassed, DependenciesPassed: value}
+}
+
+// AsDependenciesPassed returns the dependencies_passed branch when it is selected.
+func (u jsonRepositoryCheckActivityStateTransport) AsDependenciesPassed() (_ *jsonPassedDependencyCheckTransport, ok bool) {
+	if u.kind != jsonRepositoryCheckActivityStateTransportKindDependenciesPassed {
+		return
+	}
+	return u.DependenciesPassed, true
+}
+
+// SetDependenciesPassed selects the dependencies_passed branch.
+func (u *jsonRepositoryCheckActivityStateTransport) SetDependenciesPassed(value *jsonPassedDependencyCheckTransport) {
+	u.kind = jsonRepositoryCheckActivityStateTransportKindDependenciesPassed
+	u.DependenciesPassed = value
+}
+
+// newjsonRepositoryCheckActivityStateTransportServiceImports creates jsonRepositoryCheckActivityStateTransport with its service_imports branch selected.
+func newjsonRepositoryCheckActivityStateTransportServiceImports(value *jsonServiceImportCheckTransport) jsonRepositoryCheckActivityStateTransport {
+	return jsonRepositoryCheckActivityStateTransport{kind: jsonRepositoryCheckActivityStateTransportKindServiceImports, ServiceImports: value}
+}
+
+// AsServiceImports returns the service_imports branch when it is selected.
+func (u jsonRepositoryCheckActivityStateTransport) AsServiceImports() (_ *jsonServiceImportCheckTransport, ok bool) {
+	if u.kind != jsonRepositoryCheckActivityStateTransportKindServiceImports {
+		return
+	}
+	return u.ServiceImports, true
+}
+
+// SetServiceImports selects the service_imports branch.
+func (u *jsonRepositoryCheckActivityStateTransport) SetServiceImports(value *jsonServiceImportCheckTransport) {
+	u.kind = jsonRepositoryCheckActivityStateTransportKindServiceImports
+	u.ServiceImports = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonRepositoryCheckActivityStateTransport) Validate() error {
+	switch u.kind {
+	case jsonRepositoryCheckActivityStateTransportKindProgress:
+		if u.Progress == nil {
+			return goa.MissingFieldError("value", "jsonRepositoryCheckActivityStateTransport")
+		}
+		return nil
+	case jsonRepositoryCheckActivityStateTransportKindStopping:
+		if u.Stopping == nil {
+			return goa.MissingFieldError("value", "jsonRepositoryCheckActivityStateTransport")
+		}
+		return nil
+	case jsonRepositoryCheckActivityStateTransportKindDependenciesPassed:
+		if u.DependenciesPassed == nil {
+			return goa.MissingFieldError("value", "jsonRepositoryCheckActivityStateTransport")
+		}
+		return nil
+	case jsonRepositoryCheckActivityStateTransportKindServiceImports:
+		if u.ServiceImports == nil {
+			return goa.MissingFieldError("value", "jsonRepositoryCheckActivityStateTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonRepositoryCheckActivityStateTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonRepositoryCheckActivityStateTransportKindProgress), string(jsonRepositoryCheckActivityStateTransportKindStopping), string(jsonRepositoryCheckActivityStateTransportKindDependenciesPassed), string(jsonRepositoryCheckActivityStateTransportKindServiceImports)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonRepositoryCheckActivityStateTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonRepositoryCheckActivityStateTransportKindProgress:
+		value = u.Progress
+	case jsonRepositoryCheckActivityStateTransportKindStopping:
+		value = u.Stopping
+	case jsonRepositoryCheckActivityStateTransportKindDependenciesPassed:
+		value = u.DependenciesPassed
+	case jsonRepositoryCheckActivityStateTransportKindServiceImports:
+		value = u.ServiceImports
+	default:
+		return nil, fmt.Errorf("unexpected jsonRepositoryCheckActivityStateTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonRepositoryCheckActivityStateTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonRepositoryCheckActivityStateTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonRepositoryCheckActivityStateTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonRepositoryCheckActivityStateTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonRepositoryCheckActivityStateTransportKindProgress):
+		var value *jsonObservedRepositoryCheckTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonRepositoryCheckActivityStateTransportKindProgress
+		u.Progress = value
+	case string(jsonRepositoryCheckActivityStateTransportKindStopping):
+		var value *jsonStoppingRepositoryCheckTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonRepositoryCheckActivityStateTransportKindStopping
+		u.Stopping = value
+	case string(jsonRepositoryCheckActivityStateTransportKindDependenciesPassed):
+		var value *jsonPassedDependencyCheckTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonRepositoryCheckActivityStateTransportKindDependenciesPassed
+		u.DependenciesPassed = value
+	case string(jsonRepositoryCheckActivityStateTransportKindServiceImports):
+		var value *jsonServiceImportCheckTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonRepositoryCheckActivityStateTransportKindServiceImports
+		u.ServiceImports = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonRepositoryCheckActivityStateTransportKindProgress), string(jsonRepositoryCheckActivityStateTransportKindStopping), string(jsonRepositoryCheckActivityStateTransportKindDependenciesPassed), string(jsonRepositoryCheckActivityStateTransportKindServiceImports)})
+	}
+	return u.Validate()
+}
+
+// jsonRepositoryCheckProgressTransport stores exactly one selected Goa OneOf branch.
+type jsonRepositoryCheckProgressTransport struct {
+	kind       jsonRepositoryCheckProgressTransportKind
+	Preparing  *jsonRepositoryCheckPreparationTransport
+	Testing    *jsonGoTestPackagesTransport
+	Unobserved *jsonUnobservedRepositoryCheckTransport
+	Unsaved    *jsonUnsavedRepositoryCheckTransport
+}
+
+// jsonRepositoryCheckProgressTransportKind identifies the selected branch of jsonRepositoryCheckProgressTransport.
+type jsonRepositoryCheckProgressTransportKind string
+
+const (
+	jsonRepositoryCheckProgressTransportKindPreparing  jsonRepositoryCheckProgressTransportKind = "preparing"
+	jsonRepositoryCheckProgressTransportKindTesting    jsonRepositoryCheckProgressTransportKind = "testing"
+	jsonRepositoryCheckProgressTransportKindUnobserved jsonRepositoryCheckProgressTransportKind = "unobserved"
+	jsonRepositoryCheckProgressTransportKindUnsaved    jsonRepositoryCheckProgressTransportKind = "unsaved"
+)
+
+// Kind returns the selected branch.
+func (u jsonRepositoryCheckProgressTransport) Kind() jsonRepositoryCheckProgressTransportKind {
+	return u.kind
+}
+
+// newjsonRepositoryCheckProgressTransportPreparing creates jsonRepositoryCheckProgressTransport with its preparing branch selected.
+func newjsonRepositoryCheckProgressTransportPreparing(value *jsonRepositoryCheckPreparationTransport) jsonRepositoryCheckProgressTransport {
+	return jsonRepositoryCheckProgressTransport{kind: jsonRepositoryCheckProgressTransportKindPreparing, Preparing: value}
+}
+
+// AsPreparing returns the preparing branch when it is selected.
+func (u jsonRepositoryCheckProgressTransport) AsPreparing() (_ *jsonRepositoryCheckPreparationTransport, ok bool) {
+	if u.kind != jsonRepositoryCheckProgressTransportKindPreparing {
+		return
+	}
+	return u.Preparing, true
+}
+
+// SetPreparing selects the preparing branch.
+func (u *jsonRepositoryCheckProgressTransport) SetPreparing(value *jsonRepositoryCheckPreparationTransport) {
+	u.kind = jsonRepositoryCheckProgressTransportKindPreparing
+	u.Preparing = value
+}
+
+// newjsonRepositoryCheckProgressTransportTesting creates jsonRepositoryCheckProgressTransport with its testing branch selected.
+func newjsonRepositoryCheckProgressTransportTesting(value *jsonGoTestPackagesTransport) jsonRepositoryCheckProgressTransport {
+	return jsonRepositoryCheckProgressTransport{kind: jsonRepositoryCheckProgressTransportKindTesting, Testing: value}
+}
+
+// AsTesting returns the testing branch when it is selected.
+func (u jsonRepositoryCheckProgressTransport) AsTesting() (_ *jsonGoTestPackagesTransport, ok bool) {
+	if u.kind != jsonRepositoryCheckProgressTransportKindTesting {
+		return
+	}
+	return u.Testing, true
+}
+
+// SetTesting selects the testing branch.
+func (u *jsonRepositoryCheckProgressTransport) SetTesting(value *jsonGoTestPackagesTransport) {
+	u.kind = jsonRepositoryCheckProgressTransportKindTesting
+	u.Testing = value
+}
+
+// newjsonRepositoryCheckProgressTransportUnobserved creates jsonRepositoryCheckProgressTransport with its unobserved branch selected.
+func newjsonRepositoryCheckProgressTransportUnobserved(value *jsonUnobservedRepositoryCheckTransport) jsonRepositoryCheckProgressTransport {
+	return jsonRepositoryCheckProgressTransport{kind: jsonRepositoryCheckProgressTransportKindUnobserved, Unobserved: value}
+}
+
+// AsUnobserved returns the unobserved branch when it is selected.
+func (u jsonRepositoryCheckProgressTransport) AsUnobserved() (_ *jsonUnobservedRepositoryCheckTransport, ok bool) {
+	if u.kind != jsonRepositoryCheckProgressTransportKindUnobserved {
+		return
+	}
+	return u.Unobserved, true
+}
+
+// SetUnobserved selects the unobserved branch.
+func (u *jsonRepositoryCheckProgressTransport) SetUnobserved(value *jsonUnobservedRepositoryCheckTransport) {
+	u.kind = jsonRepositoryCheckProgressTransportKindUnobserved
+	u.Unobserved = value
+}
+
+// newjsonRepositoryCheckProgressTransportUnsaved creates jsonRepositoryCheckProgressTransport with its unsaved branch selected.
+func newjsonRepositoryCheckProgressTransportUnsaved(value *jsonUnsavedRepositoryCheckTransport) jsonRepositoryCheckProgressTransport {
+	return jsonRepositoryCheckProgressTransport{kind: jsonRepositoryCheckProgressTransportKindUnsaved, Unsaved: value}
+}
+
+// AsUnsaved returns the unsaved branch when it is selected.
+func (u jsonRepositoryCheckProgressTransport) AsUnsaved() (_ *jsonUnsavedRepositoryCheckTransport, ok bool) {
+	if u.kind != jsonRepositoryCheckProgressTransportKindUnsaved {
+		return
+	}
+	return u.Unsaved, true
+}
+
+// SetUnsaved selects the unsaved branch.
+func (u *jsonRepositoryCheckProgressTransport) SetUnsaved(value *jsonUnsavedRepositoryCheckTransport) {
+	u.kind = jsonRepositoryCheckProgressTransportKindUnsaved
+	u.Unsaved = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonRepositoryCheckProgressTransport) Validate() error {
+	switch u.kind {
+	case jsonRepositoryCheckProgressTransportKindPreparing:
+		if u.Preparing == nil {
+			return goa.MissingFieldError("value", "jsonRepositoryCheckProgressTransport")
+		}
+		return nil
+	case jsonRepositoryCheckProgressTransportKindTesting:
+		if u.Testing == nil {
+			return goa.MissingFieldError("value", "jsonRepositoryCheckProgressTransport")
+		}
+		return nil
+	case jsonRepositoryCheckProgressTransportKindUnobserved:
+		if u.Unobserved == nil {
+			return goa.MissingFieldError("value", "jsonRepositoryCheckProgressTransport")
+		}
+		return nil
+	case jsonRepositoryCheckProgressTransportKindUnsaved:
+		if u.Unsaved == nil {
+			return goa.MissingFieldError("value", "jsonRepositoryCheckProgressTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonRepositoryCheckProgressTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonRepositoryCheckProgressTransportKindPreparing), string(jsonRepositoryCheckProgressTransportKindTesting), string(jsonRepositoryCheckProgressTransportKindUnobserved), string(jsonRepositoryCheckProgressTransportKindUnsaved)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonRepositoryCheckProgressTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonRepositoryCheckProgressTransportKindPreparing:
+		value = u.Preparing
+	case jsonRepositoryCheckProgressTransportKindTesting:
+		value = u.Testing
+	case jsonRepositoryCheckProgressTransportKindUnobserved:
+		value = u.Unobserved
+	case jsonRepositoryCheckProgressTransportKindUnsaved:
+		value = u.Unsaved
+	default:
+		return nil, fmt.Errorf("unexpected jsonRepositoryCheckProgressTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonRepositoryCheckProgressTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonRepositoryCheckProgressTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonRepositoryCheckProgressTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonRepositoryCheckProgressTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonRepositoryCheckProgressTransportKindPreparing):
+		var value *jsonRepositoryCheckPreparationTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonRepositoryCheckProgressTransportKindPreparing
+		u.Preparing = value
+	case string(jsonRepositoryCheckProgressTransportKindTesting):
+		var value *jsonGoTestPackagesTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonRepositoryCheckProgressTransportKindTesting
+		u.Testing = value
+	case string(jsonRepositoryCheckProgressTransportKindUnobserved):
+		var value *jsonUnobservedRepositoryCheckTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonRepositoryCheckProgressTransportKindUnobserved
+		u.Unobserved = value
+	case string(jsonRepositoryCheckProgressTransportKindUnsaved):
+		var value *jsonUnsavedRepositoryCheckTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonRepositoryCheckProgressTransportKindUnsaved
+		u.Unsaved = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonRepositoryCheckProgressTransportKindPreparing), string(jsonRepositoryCheckProgressTransportKindTesting), string(jsonRepositoryCheckProgressTransportKindUnobserved), string(jsonRepositoryCheckProgressTransportKindUnsaved)})
+	}
+	return u.Validate()
+}
+
 // jsonRepositoryCheckWaitReasonTransport stores exactly one selected Goa OneOf branch.
 type jsonRepositoryCheckWaitReasonTransport struct {
 	kind              jsonRepositoryCheckWaitReasonTransportKind
 	EarlierCheck      *jsonEarlierRepositoryCheckTransport
+	UnsavedCheck      *jsonUnsavedEarlierRepositoryCheckTransport
 	ReadingSavedCheck *jsonReadingSavedRepositoryCheckTransport
 }
 
@@ -57974,6 +59123,7 @@ type jsonRepositoryCheckWaitReasonTransportKind string
 
 const (
 	jsonRepositoryCheckWaitReasonTransportKindEarlierCheck      jsonRepositoryCheckWaitReasonTransportKind = "earlier_check"
+	jsonRepositoryCheckWaitReasonTransportKindUnsavedCheck      jsonRepositoryCheckWaitReasonTransportKind = "unsaved_check"
 	jsonRepositoryCheckWaitReasonTransportKindReadingSavedCheck jsonRepositoryCheckWaitReasonTransportKind = "reading_saved_check"
 )
 
@@ -57999,6 +59149,25 @@ func (u jsonRepositoryCheckWaitReasonTransport) AsEarlierCheck() (_ *jsonEarlier
 func (u *jsonRepositoryCheckWaitReasonTransport) SetEarlierCheck(value *jsonEarlierRepositoryCheckTransport) {
 	u.kind = jsonRepositoryCheckWaitReasonTransportKindEarlierCheck
 	u.EarlierCheck = value
+}
+
+// newjsonRepositoryCheckWaitReasonTransportUnsavedCheck creates jsonRepositoryCheckWaitReasonTransport with its unsaved_check branch selected.
+func newjsonRepositoryCheckWaitReasonTransportUnsavedCheck(value *jsonUnsavedEarlierRepositoryCheckTransport) jsonRepositoryCheckWaitReasonTransport {
+	return jsonRepositoryCheckWaitReasonTransport{kind: jsonRepositoryCheckWaitReasonTransportKindUnsavedCheck, UnsavedCheck: value}
+}
+
+// AsUnsavedCheck returns the unsaved_check branch when it is selected.
+func (u jsonRepositoryCheckWaitReasonTransport) AsUnsavedCheck() (_ *jsonUnsavedEarlierRepositoryCheckTransport, ok bool) {
+	if u.kind != jsonRepositoryCheckWaitReasonTransportKindUnsavedCheck {
+		return
+	}
+	return u.UnsavedCheck, true
+}
+
+// SetUnsavedCheck selects the unsaved_check branch.
+func (u *jsonRepositoryCheckWaitReasonTransport) SetUnsavedCheck(value *jsonUnsavedEarlierRepositoryCheckTransport) {
+	u.kind = jsonRepositoryCheckWaitReasonTransportKindUnsavedCheck
+	u.UnsavedCheck = value
 }
 
 // newjsonRepositoryCheckWaitReasonTransportReadingSavedCheck creates jsonRepositoryCheckWaitReasonTransport with its reading_saved_check branch selected.
@@ -58028,6 +59197,11 @@ func (u jsonRepositoryCheckWaitReasonTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonRepositoryCheckWaitReasonTransport")
 		}
 		return nil
+	case jsonRepositoryCheckWaitReasonTransportKindUnsavedCheck:
+		if u.UnsavedCheck == nil {
+			return goa.MissingFieldError("value", "jsonRepositoryCheckWaitReasonTransport")
+		}
+		return nil
 	case jsonRepositoryCheckWaitReasonTransportKindReadingSavedCheck:
 		if u.ReadingSavedCheck == nil {
 			return goa.MissingFieldError("value", "jsonRepositoryCheckWaitReasonTransport")
@@ -58036,7 +59210,7 @@ func (u jsonRepositoryCheckWaitReasonTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "jsonRepositoryCheckWaitReasonTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonRepositoryCheckWaitReasonTransportKindEarlierCheck), string(jsonRepositoryCheckWaitReasonTransportKindReadingSavedCheck)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonRepositoryCheckWaitReasonTransportKindEarlierCheck), string(jsonRepositoryCheckWaitReasonTransportKindUnsavedCheck), string(jsonRepositoryCheckWaitReasonTransportKindReadingSavedCheck)})
 	}
 }
 
@@ -58049,6 +59223,8 @@ func (u jsonRepositoryCheckWaitReasonTransport) MarshalJSON() ([]byte, error) {
 	switch u.kind {
 	case jsonRepositoryCheckWaitReasonTransportKindEarlierCheck:
 		value = u.EarlierCheck
+	case jsonRepositoryCheckWaitReasonTransportKindUnsavedCheck:
+		value = u.UnsavedCheck
 	case jsonRepositoryCheckWaitReasonTransportKindReadingSavedCheck:
 		value = u.ReadingSavedCheck
 	default:
@@ -58096,6 +59272,15 @@ func (u *jsonRepositoryCheckWaitReasonTransport) UnmarshalJSON(data []byte) erro
 		}
 		u.kind = jsonRepositoryCheckWaitReasonTransportKindEarlierCheck
 		u.EarlierCheck = value
+	case string(jsonRepositoryCheckWaitReasonTransportKindUnsavedCheck):
+		var value *jsonUnsavedEarlierRepositoryCheckTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonRepositoryCheckWaitReasonTransportKindUnsavedCheck
+		u.UnsavedCheck = value
 	case string(jsonRepositoryCheckWaitReasonTransportKindReadingSavedCheck):
 		var value *jsonReadingSavedRepositoryCheckTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
@@ -58106,7 +59291,7 @@ func (u *jsonRepositoryCheckWaitReasonTransport) UnmarshalJSON(data []byte) erro
 		u.kind = jsonRepositoryCheckWaitReasonTransportKindReadingSavedCheck
 		u.ReadingSavedCheck = value
 	default:
-		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonRepositoryCheckWaitReasonTransportKindEarlierCheck), string(jsonRepositoryCheckWaitReasonTransportKindReadingSavedCheck)})
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonRepositoryCheckWaitReasonTransportKindEarlierCheck), string(jsonRepositoryCheckWaitReasonTransportKindUnsavedCheck), string(jsonRepositoryCheckWaitReasonTransportKindReadingSavedCheck)})
 	}
 	return u.Validate()
 }
@@ -62691,21 +63876,23 @@ func (u *jsonWorkingCopyIndexTransport) UnmarshalJSON(data []byte) error {
 
 // jsonWorkspaceActivityActorTransport stores exactly one selected Goa OneOf branch.
 type jsonWorkspaceActivityActorTransport struct {
-	kind         jsonWorkspaceActivityActorTransportKind
-	Agent        *jsonWorkspaceAgentActivityTransport
-	Highbay      jsonWorkspaceOperationActivityTransport
-	DesignCheck  *jsonDesignCheckProgressTransport
-	DesignUpdate *jsonWorkspaceDesignUpdateActivityTransport
+	kind            jsonWorkspaceActivityActorTransportKind
+	Agent           *jsonWorkspaceAgentActivityTransport
+	Highbay         jsonWorkspaceOperationActivityTransport
+	RepositoryCheck *jsonRepositoryCheckActivityTransport
+	DesignCheck     *jsonDesignCheckProgressTransport
+	DesignUpdate    *jsonWorkspaceDesignUpdateActivityTransport
 }
 
 // jsonWorkspaceActivityActorTransportKind identifies the selected branch of jsonWorkspaceActivityActorTransport.
 type jsonWorkspaceActivityActorTransportKind string
 
 const (
-	jsonWorkspaceActivityActorTransportKindAgent        jsonWorkspaceActivityActorTransportKind = "agent"
-	jsonWorkspaceActivityActorTransportKindHighbay      jsonWorkspaceActivityActorTransportKind = "highbay"
-	jsonWorkspaceActivityActorTransportKindDesignCheck  jsonWorkspaceActivityActorTransportKind = "design_check"
-	jsonWorkspaceActivityActorTransportKindDesignUpdate jsonWorkspaceActivityActorTransportKind = "design_update"
+	jsonWorkspaceActivityActorTransportKindAgent           jsonWorkspaceActivityActorTransportKind = "agent"
+	jsonWorkspaceActivityActorTransportKindHighbay         jsonWorkspaceActivityActorTransportKind = "highbay"
+	jsonWorkspaceActivityActorTransportKindRepositoryCheck jsonWorkspaceActivityActorTransportKind = "repository_check"
+	jsonWorkspaceActivityActorTransportKindDesignCheck     jsonWorkspaceActivityActorTransportKind = "design_check"
+	jsonWorkspaceActivityActorTransportKindDesignUpdate    jsonWorkspaceActivityActorTransportKind = "design_update"
 )
 
 // Kind returns the selected branch.
@@ -62749,6 +63936,25 @@ func (u jsonWorkspaceActivityActorTransport) AsHighbay() (_ jsonWorkspaceOperati
 func (u *jsonWorkspaceActivityActorTransport) SetHighbay(value jsonWorkspaceOperationActivityTransport) {
 	u.kind = jsonWorkspaceActivityActorTransportKindHighbay
 	u.Highbay = value
+}
+
+// newjsonWorkspaceActivityActorTransportRepositoryCheck creates jsonWorkspaceActivityActorTransport with its repository_check branch selected.
+func newjsonWorkspaceActivityActorTransportRepositoryCheck(value *jsonRepositoryCheckActivityTransport) jsonWorkspaceActivityActorTransport {
+	return jsonWorkspaceActivityActorTransport{kind: jsonWorkspaceActivityActorTransportKindRepositoryCheck, RepositoryCheck: value}
+}
+
+// AsRepositoryCheck returns the repository_check branch when it is selected.
+func (u jsonWorkspaceActivityActorTransport) AsRepositoryCheck() (_ *jsonRepositoryCheckActivityTransport, ok bool) {
+	if u.kind != jsonWorkspaceActivityActorTransportKindRepositoryCheck {
+		return
+	}
+	return u.RepositoryCheck, true
+}
+
+// SetRepositoryCheck selects the repository_check branch.
+func (u *jsonWorkspaceActivityActorTransport) SetRepositoryCheck(value *jsonRepositoryCheckActivityTransport) {
+	u.kind = jsonWorkspaceActivityActorTransportKindRepositoryCheck
+	u.RepositoryCheck = value
 }
 
 // newjsonWorkspaceActivityActorTransportDesignCheck creates jsonWorkspaceActivityActorTransport with its design_check branch selected.
@@ -62799,6 +64005,11 @@ func (u jsonWorkspaceActivityActorTransport) Validate() error {
 		return nil
 	case jsonWorkspaceActivityActorTransportKindHighbay:
 		return nil
+	case jsonWorkspaceActivityActorTransportKindRepositoryCheck:
+		if u.RepositoryCheck == nil {
+			return goa.MissingFieldError("value", "jsonWorkspaceActivityActorTransport")
+		}
+		return nil
 	case jsonWorkspaceActivityActorTransportKindDesignCheck:
 		if u.DesignCheck == nil {
 			return goa.MissingFieldError("value", "jsonWorkspaceActivityActorTransport")
@@ -62812,7 +64023,7 @@ func (u jsonWorkspaceActivityActorTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "jsonWorkspaceActivityActorTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonWorkspaceActivityActorTransportKindAgent), string(jsonWorkspaceActivityActorTransportKindHighbay), string(jsonWorkspaceActivityActorTransportKindDesignCheck), string(jsonWorkspaceActivityActorTransportKindDesignUpdate)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonWorkspaceActivityActorTransportKindAgent), string(jsonWorkspaceActivityActorTransportKindHighbay), string(jsonWorkspaceActivityActorTransportKindRepositoryCheck), string(jsonWorkspaceActivityActorTransportKindDesignCheck), string(jsonWorkspaceActivityActorTransportKindDesignUpdate)})
 	}
 }
 
@@ -62827,6 +64038,8 @@ func (u jsonWorkspaceActivityActorTransport) MarshalJSON() ([]byte, error) {
 		value = u.Agent
 	case jsonWorkspaceActivityActorTransportKindHighbay:
 		value = u.Highbay
+	case jsonWorkspaceActivityActorTransportKindRepositoryCheck:
+		value = u.RepositoryCheck
 	case jsonWorkspaceActivityActorTransportKindDesignCheck:
 		value = u.DesignCheck
 	case jsonWorkspaceActivityActorTransportKindDesignUpdate:
@@ -62885,6 +64098,15 @@ func (u *jsonWorkspaceActivityActorTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonWorkspaceActivityActorTransportKindHighbay
 		u.Highbay = value
+	case string(jsonWorkspaceActivityActorTransportKindRepositoryCheck):
+		var value *jsonRepositoryCheckActivityTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonWorkspaceActivityActorTransportKindRepositoryCheck
+		u.RepositoryCheck = value
 	case string(jsonWorkspaceActivityActorTransportKindDesignCheck):
 		var value *jsonDesignCheckProgressTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
@@ -62904,7 +64126,7 @@ func (u *jsonWorkspaceActivityActorTransport) UnmarshalJSON(data []byte) error {
 		u.kind = jsonWorkspaceActivityActorTransportKindDesignUpdate
 		u.DesignUpdate = value
 	default:
-		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonWorkspaceActivityActorTransportKindAgent), string(jsonWorkspaceActivityActorTransportKindHighbay), string(jsonWorkspaceActivityActorTransportKindDesignCheck), string(jsonWorkspaceActivityActorTransportKindDesignUpdate)})
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonWorkspaceActivityActorTransportKindAgent), string(jsonWorkspaceActivityActorTransportKindHighbay), string(jsonWorkspaceActivityActorTransportKindRepositoryCheck), string(jsonWorkspaceActivityActorTransportKindDesignCheck), string(jsonWorkspaceActivityActorTransportKindDesignUpdate)})
 	}
 	return u.Validate()
 }
@@ -65834,7 +67056,7 @@ func DecodeArchitectBriefFile(data []byte) (out *ArchitectBriefFile, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode ArchitectBriefFile JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue25("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue32("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ArchitectBriefFile JSON: %w", err)
 	}
 	var body *jsonArchitectBriefFileTransport
@@ -67827,7 +69049,7 @@ func DecodeBriefChecksInProgress(data []byte) (out *BriefChecksInProgress, err e
 	if err != nil {
 		return out, fmt.Errorf("decode BriefChecksInProgress JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue34("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue42("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BriefChecksInProgress JSON: %w", err)
 	}
 	var body *jsonBriefChecksInProgressTransport
@@ -68054,7 +69276,7 @@ func DecodeBriefCorrection(data []byte) (out *BriefCorrection, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode BriefCorrection JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue36("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue43("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BriefCorrection JSON: %w", err)
 	}
 	var body *jsonBriefCorrectionTransport
@@ -68206,7 +69428,7 @@ func DecodeBriefCorrectionClarification(data []byte) (out *BriefCorrectionClarif
 	if err != nil {
 		return out, fmt.Errorf("decode BriefCorrectionClarification JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue43("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue51("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BriefCorrectionClarification JSON: %w", err)
 	}
 	var body *jsonBriefCorrectionClarificationTransport
@@ -68291,7 +69513,7 @@ func DecodeBriefCorrectionCoverage(data []byte) (out *BriefCorrectionCoverage, e
 	if err != nil {
 		return out, fmt.Errorf("decode BriefCorrectionCoverage JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue44("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue52("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BriefCorrectionCoverage JSON: %w", err)
 	}
 	var body *jsonBriefCorrectionCoverageTransport
@@ -68415,7 +69637,7 @@ func DecodeBriefCorrectionSubject(data []byte) (out *BriefCorrectionSubject, err
 	if err != nil {
 		return out, fmt.Errorf("decode BriefCorrectionSubject JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue39("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue47("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BriefCorrectionSubject JSON: %w", err)
 	}
 	var body *jsonBriefCorrectionSubjectTransport
@@ -68726,7 +69948,7 @@ func DecodeBriefDesignDirection(data []byte) (out *BriefDesignDirection, err err
 	if err != nil {
 		return out, fmt.Errorf("decode BriefDesignDirection JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue51("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue59("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BriefDesignDirection JSON: %w", err)
 	}
 	var body *jsonBriefDesignDirectionTransport
@@ -69201,7 +70423,7 @@ func DecodeBriefNextActionOutcome(data []byte) (out *BriefNextActionOutcome, err
 	if err != nil {
 		return out, fmt.Errorf("decode BriefNextActionOutcome JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue26("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue33("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BriefNextActionOutcome JSON: %w", err)
 	}
 	var body *jsonBriefNextActionOutcomeTransport
@@ -69376,7 +70598,7 @@ func DecodeBriefOutcomeNumber(data []byte) (out *BriefOutcomeNumber, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode BriefOutcomeNumber JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue42("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue50("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BriefOutcomeNumber JSON: %w", err)
 	}
 	var body *jsonBriefOutcomeNumberTransport
@@ -69532,7 +70754,7 @@ func DecodeBriefOutcomes(data []byte) (out *BriefOutcomes, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode BriefOutcomes JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue50("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue58("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BriefOutcomes JSON: %w", err)
 	}
 	var body *jsonBriefOutcomesTransport
@@ -69606,7 +70828,7 @@ func DecodeBriefScope(data []byte) (out *BriefScope, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode BriefScope JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue41("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue49("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BriefScope JSON: %w", err)
 	}
 	var body *jsonBriefScopeTransport
@@ -69693,7 +70915,7 @@ func DecodeBriefSourceRead(data []byte) (out *BriefSourceRead, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode BriefSourceRead JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue54("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue62("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BriefSourceRead JSON: %w", err)
 	}
 	var body *jsonBriefSourceReadTransport
@@ -70003,7 +71225,7 @@ func DecodeBriefWorkspaceAction(data []byte) (out *BriefWorkspaceAction, err err
 	if err != nil {
 		return out, fmt.Errorf("decode BriefWorkspaceAction JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue33("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue41("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BriefWorkspaceAction JSON: %w", err)
 	}
 	var body *jsonBriefWorkspaceActionTransport
@@ -76409,7 +77631,7 @@ func DecodeChooseService(data []byte) (out *ChooseService, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode ChooseService JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue29("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue37("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ChooseService JSON: %w", err)
 	}
 	var body *jsonChooseServiceTransport
@@ -76589,7 +77811,7 @@ func DecodeClosedBriefCorrection(data []byte) (out *ClosedBriefCorrection, err e
 	if err != nil {
 		return out, fmt.Errorf("decode ClosedBriefCorrection JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue48("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue55("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ClosedBriefCorrection JSON: %w", err)
 	}
 	var body *jsonClosedBriefCorrectionTransport
@@ -77424,7 +78646,7 @@ func DecodeContinueDesign(data []byte) (out *ContinueDesign, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode ContinueDesign JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue30("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue38("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ContinueDesign JSON: %w", err)
 	}
 	var body *jsonContinueDesignTransport
@@ -85091,7 +86313,7 @@ func DecodeExistingService(data []byte) (out *ExistingService, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode ExistingService JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue63("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue71("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ExistingService JSON: %w", err)
 	}
 	var body *jsonExistingServiceTransport
@@ -86350,6 +87572,94 @@ func DecodeGoSourceSymbol(data []byte) (out *GoSourceSymbol, err error) {
 	return out, nil
 }
 
+// EncodeGoTestPackages turns a service value into JSON using the field names in the Goa design.
+func EncodeGoTestPackages(in *GoTestPackages) ([]byte, error) {
+	if err := checkGoTestPackagesValue(in); err != nil {
+		return nil, fmt.Errorf("encode GoTestPackages JSON: %w", err)
+	}
+	if err := validateGoTestPackagesOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate GoTestPackages value: %w", err)
+	}
+	var body *jsonGoTestPackagesTransport
+	{
+		body = &jsonGoTestPackagesTransport{}
+		finished := architectBriefIntTransport(in.Finished)
+		body.Finished = &finished
+		failed := architectBriefIntTransport(in.Failed)
+		body.Failed = &failed
+	}
+	if err := validatejsonGoTestPackagesTransport(body); err != nil {
+		return nil, fmt.Errorf("validate GoTestPackages JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode GoTestPackages JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateGoTestPackagesValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateGoTestPackagesValue(in *GoTestPackages) error {
+	if err := checkGoTestPackagesValue(in); err != nil {
+		return fmt.Errorf("validate GoTestPackages value: %w", err)
+	}
+	if err := validateGoTestPackagesOriginal(in); err != nil {
+		return fmt.Errorf("validate GoTestPackages value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "GoTestPackages")
+	}
+
+	var body *jsonGoTestPackagesTransport
+	{
+		body = &jsonGoTestPackagesTransport{}
+		finished := architectBriefIntTransport(in.Finished)
+		body.Finished = &finished
+		failed := architectBriefIntTransport(in.Failed)
+		body.Failed = &failed
+	}
+	if err := validatejsonGoTestPackagesTransport(body); err != nil {
+		return fmt.Errorf("validate GoTestPackages value: %w", err)
+	}
+	return nil
+}
+
+// DecodeGoTestPackages checks JSON field names from the Goa design and returns a service value.
+func DecodeGoTestPackages(data []byte) (out *GoTestPackages, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode GoTestPackages JSON: %w", err)
+	}
+	if err := validateArchitectBriefJSONValue20("", root, ""); err != nil {
+		return out, fmt.Errorf("decode GoTestPackages JSON: %w", err)
+	}
+	var body *jsonGoTestPackagesTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode GoTestPackages JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode GoTestPackages JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode GoTestPackages JSON after first value: %w", err)
+	}
+	if err := validatejsonGoTestPackagesTransport(body); err != nil {
+		return out, fmt.Errorf("validate GoTestPackages JSON: %w", err)
+	}
+	{
+		out = &GoTestPackages{
+			Finished: int(*body.Finished),
+			Failed:   int(*body.Failed),
+		}
+	}
+	return out, nil
+}
+
 // EncodeGoaMethodSource turns a service value into JSON using the field names in the Goa design.
 func EncodeGoaMethodSource(in *GoaMethodSource) ([]byte, error) {
 	if err := checkGoaMethodSourceValue(in); err != nil {
@@ -87064,7 +88374,7 @@ func DecodeInitializeProject(data []byte) (out *InitializeProject, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode InitializeProject JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue32("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue40("", root, ""); err != nil {
 		return out, fmt.Errorf("decode InitializeProject JSON: %w", err)
 	}
 	var body *jsonInitializeProjectTransport
@@ -90248,7 +91558,7 @@ func DecodeMigrationAvailable(data []byte) (out *MigrationAvailable, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode MigrationAvailable JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue20("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue28("", root, ""); err != nil {
 		return out, fmt.Errorf("decode MigrationAvailable JSON: %w", err)
 	}
 	var body *jsonMigrationAvailableTransport
@@ -91108,7 +92418,7 @@ func DecodeModuleFloorBlock(data []byte) (out *ModuleFloorBlock, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode ModuleFloorBlock JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue66("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue73("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ModuleFloorBlock JSON: %w", err)
 	}
 	var body *jsonModuleFloorBlockTransport
@@ -91183,7 +92493,7 @@ func DecodeNewService(data []byte) (out *NewService, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode NewService JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue64("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue72("", root, ""); err != nil {
 		return out, fmt.Errorf("decode NewService JSON: %w", err)
 	}
 	var body *jsonNewServiceTransport
@@ -91493,6 +92803,92 @@ func DecodeNotComparedCommits(data []byte) (out *NotComparedCommits, err error) 
 	}
 	{
 		out = &NotComparedCommits{}
+	}
+	return out, nil
+}
+
+// EncodeObservedRepositoryCheck turns a service value into JSON using the field names in the Goa design.
+func EncodeObservedRepositoryCheck(in *ObservedRepositoryCheck) ([]byte, error) {
+	if err := checkObservedRepositoryCheckValue(in); err != nil {
+		return nil, fmt.Errorf("encode ObservedRepositoryCheck JSON: %w", err)
+	}
+	if err := validateObservedRepositoryCheckOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ObservedRepositoryCheck value: %w", err)
+	}
+	var body *jsonObservedRepositoryCheckTransport
+	{
+		body = &jsonObservedRepositoryCheckTransport{
+			Check: &in.Check,
+		}
+		body.Observation = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport2(in.Observation)
+	}
+	if err := validatejsonObservedRepositoryCheckTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ObservedRepositoryCheck JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ObservedRepositoryCheck JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateObservedRepositoryCheckValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateObservedRepositoryCheckValue(in *ObservedRepositoryCheck) error {
+	if err := checkObservedRepositoryCheckValue(in); err != nil {
+		return fmt.Errorf("validate ObservedRepositoryCheck value: %w", err)
+	}
+	if err := validateObservedRepositoryCheckOriginal(in); err != nil {
+		return fmt.Errorf("validate ObservedRepositoryCheck value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ObservedRepositoryCheck")
+	}
+
+	var body *jsonObservedRepositoryCheckTransport
+	{
+		body = &jsonObservedRepositoryCheckTransport{
+			Check: &in.Check,
+		}
+		body.Observation = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport2(in.Observation)
+	}
+	if err := validatejsonObservedRepositoryCheckTransport(body); err != nil {
+		return fmt.Errorf("validate ObservedRepositoryCheck value: %w", err)
+	}
+	return nil
+}
+
+// DecodeObservedRepositoryCheck checks JSON field names from the Goa design and returns a service value.
+func DecodeObservedRepositoryCheck(data []byte) (out *ObservedRepositoryCheck, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ObservedRepositoryCheck JSON: %w", err)
+	}
+	if err := validateObservedRepositoryCheckJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ObservedRepositoryCheck JSON: %w", err)
+	}
+	var body *jsonObservedRepositoryCheckTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ObservedRepositoryCheck JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ObservedRepositoryCheck JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ObservedRepositoryCheck JSON after first value: %w", err)
+	}
+	if err := validatejsonObservedRepositoryCheckTransport(body); err != nil {
+		return out, fmt.Errorf("validate ObservedRepositoryCheck JSON: %w", err)
+	}
+	{
+		out = &ObservedRepositoryCheck{
+			Check: *body.Check,
+		}
+		out.Observation = decodeRunningRepositoryCheckTransportToRunningRepositoryCheck(body.Observation)
 	}
 	return out, nil
 }
@@ -92144,6 +93540,77 @@ func DecodeOutsideServiceDesignPackages(data []byte) (out *OutsideServiceDesignP
 	return out, nil
 }
 
+// EncodePassedDependencyCheck turns a service value into JSON using the field names in the Goa design.
+func EncodePassedDependencyCheck(in *PassedDependencyCheck) ([]byte, error) {
+	if err := checkPassedDependencyCheckValue(in); err != nil {
+		return nil, fmt.Errorf("encode PassedDependencyCheck JSON: %w", err)
+	}
+	var body *jsonPassedDependencyCheckTransport
+	{
+		body = &jsonPassedDependencyCheckTransport{}
+	}
+	if err := validatejsonPassedDependencyCheckTransport(body); err != nil {
+		return nil, fmt.Errorf("validate PassedDependencyCheck JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode PassedDependencyCheck JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidatePassedDependencyCheckValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidatePassedDependencyCheckValue(in *PassedDependencyCheck) error {
+	if err := checkPassedDependencyCheckValue(in); err != nil {
+		return fmt.Errorf("validate PassedDependencyCheck value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "PassedDependencyCheck")
+	}
+
+	var body *jsonPassedDependencyCheckTransport
+	{
+		body = &jsonPassedDependencyCheckTransport{}
+	}
+	if err := validatejsonPassedDependencyCheckTransport(body); err != nil {
+		return fmt.Errorf("validate PassedDependencyCheck value: %w", err)
+	}
+	return nil
+}
+
+// DecodePassedDependencyCheck checks JSON field names from the Goa design and returns a service value.
+func DecodePassedDependencyCheck(data []byte) (out *PassedDependencyCheck, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode PassedDependencyCheck JSON: %w", err)
+	}
+	if err := validatePassedDependencyCheckJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode PassedDependencyCheck JSON: %w", err)
+	}
+	var body *jsonPassedDependencyCheckTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode PassedDependencyCheck JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode PassedDependencyCheck JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode PassedDependencyCheck JSON after first value: %w", err)
+	}
+	if err := validatejsonPassedDependencyCheckTransport(body); err != nil {
+		return out, fmt.Errorf("validate PassedDependencyCheck JSON: %w", err)
+	}
+	{
+		out = &PassedDependencyCheck{}
+	}
+	return out, nil
+}
+
 // EncodePendingBriefCorrection turns a service value into JSON using the field names in the Goa design.
 func EncodePendingBriefCorrection(in *PendingBriefCorrection) ([]byte, error) {
 	if err := checkPendingBriefCorrectionValue(in); err != nil {
@@ -92199,7 +93666,7 @@ func DecodePendingBriefCorrection(data []byte) (out *PendingBriefCorrection, err
 	if err != nil {
 		return out, fmt.Errorf("decode PendingBriefCorrection JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue38("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue45("", root, ""); err != nil {
 		return out, fmt.Errorf("decode PendingBriefCorrection JSON: %w", err)
 	}
 	var body *jsonPendingBriefCorrectionTransport
@@ -94626,7 +96093,7 @@ func DecodeReadingSavedRepositoryCheck(data []byte) (out *ReadingSavedRepository
 	if err != nil {
 		return out, fmt.Errorf("decode ReadingSavedRepositoryCheck JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue15("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue16("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ReadingSavedRepositoryCheck JSON: %w", err)
 	}
 	var body *jsonReadingSavedRepositoryCheckTransport
@@ -94697,7 +96164,7 @@ func DecodeReadyToDraft(data []byte) (out *ReadyToDraft, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode ReadyToDraft JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue31("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue39("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ReadyToDraft JSON: %w", err)
 	}
 	var body *jsonReadyToDraftTransport
@@ -95875,7 +97342,7 @@ func DecodeRemovedBriefOutcome(data []byte) (out *RemovedBriefOutcome, err error
 	if err != nil {
 		return out, fmt.Errorf("decode RemovedBriefOutcome JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue47("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue54("", root, ""); err != nil {
 		return out, fmt.Errorf("decode RemovedBriefOutcome JSON: %w", err)
 	}
 	var body *jsonRemovedBriefOutcomeTransport
@@ -97431,6 +98898,430 @@ func DecodeReportedSkepticRecheck(data []byte) (out *ReportedSkepticRecheck, err
 	return out, nil
 }
 
+// EncodeRepositoryCheckActivity turns a service value into JSON using the field names in the Goa design.
+func EncodeRepositoryCheckActivity(in *RepositoryCheckActivity) ([]byte, error) {
+	if err := checkRepositoryCheckActivityValue(in); err != nil {
+		return nil, fmt.Errorf("encode RepositoryCheckActivity JSON: %w", err)
+	}
+	if err := validateRepositoryCheckActivityOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate RepositoryCheckActivity value: %w", err)
+	}
+	var body *jsonRepositoryCheckActivityTransport
+	{
+		body = &jsonRepositoryCheckActivityTransport{}
+		var stateValue jsonRepositoryCheckActivityStateTransport
+		switch string(in.State.Kind()) {
+		case "progress":
+			actual, _ := in.State.AsProgress()
+			var obj *jsonObservedRepositoryCheckTransport
+			if actual != nil {
+				obj = encodeObservedRepositoryCheckToObservedRepositoryCheckTransport(actual)
+			}
+			u := stateValue
+			u.SetProgress((*jsonObservedRepositoryCheckTransport)(obj))
+			stateValue = u
+		case "stopping":
+			actual, _ := in.State.AsStopping()
+			var obj *jsonStoppingRepositoryCheckTransport
+			if actual != nil {
+				obj = encodeStoppingRepositoryCheckToStoppingRepositoryCheckTransport(actual)
+			}
+			u := stateValue
+			u.SetStopping((*jsonStoppingRepositoryCheckTransport)(obj))
+			stateValue = u
+		case "dependencies_passed":
+			actual, _ := in.State.AsDependenciesPassed()
+			var obj *jsonPassedDependencyCheckTransport
+			if actual != nil {
+				obj = encodePassedDependencyCheckToPassedDependencyCheckTransport(actual)
+			}
+			u := stateValue
+			u.SetDependenciesPassed((*jsonPassedDependencyCheckTransport)(obj))
+			stateValue = u
+		case "service_imports":
+			actual, _ := in.State.AsServiceImports()
+			var obj *jsonServiceImportCheckTransport
+			if actual != nil {
+				obj = encodeServiceImportCheckToServiceImportCheckTransport(actual)
+			}
+			u := stateValue
+			u.SetServiceImports((*jsonServiceImportCheckTransport)(obj))
+			stateValue = u
+		}
+		body.State = &stateValue
+	}
+	if err := validatejsonRepositoryCheckActivityTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RepositoryCheckActivity JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RepositoryCheckActivity JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateRepositoryCheckActivityValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateRepositoryCheckActivityValue(in *RepositoryCheckActivity) error {
+	if err := checkRepositoryCheckActivityValue(in); err != nil {
+		return fmt.Errorf("validate RepositoryCheckActivity value: %w", err)
+	}
+	if err := validateRepositoryCheckActivityOriginal(in); err != nil {
+		return fmt.Errorf("validate RepositoryCheckActivity value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "RepositoryCheckActivity")
+	}
+
+	var body *jsonRepositoryCheckActivityTransport
+	{
+		body = &jsonRepositoryCheckActivityTransport{}
+		var stateValue jsonRepositoryCheckActivityStateTransport
+		switch string(in.State.Kind()) {
+		case "progress":
+			actual, _ := in.State.AsProgress()
+			var obj *jsonObservedRepositoryCheckTransport
+			if actual != nil {
+				obj = encodeObservedRepositoryCheckToObservedRepositoryCheckTransport(actual)
+			}
+			u := stateValue
+			u.SetProgress((*jsonObservedRepositoryCheckTransport)(obj))
+			stateValue = u
+		case "stopping":
+			actual, _ := in.State.AsStopping()
+			var obj *jsonStoppingRepositoryCheckTransport
+			if actual != nil {
+				obj = encodeStoppingRepositoryCheckToStoppingRepositoryCheckTransport(actual)
+			}
+			u := stateValue
+			u.SetStopping((*jsonStoppingRepositoryCheckTransport)(obj))
+			stateValue = u
+		case "dependencies_passed":
+			actual, _ := in.State.AsDependenciesPassed()
+			var obj *jsonPassedDependencyCheckTransport
+			if actual != nil {
+				obj = encodePassedDependencyCheckToPassedDependencyCheckTransport(actual)
+			}
+			u := stateValue
+			u.SetDependenciesPassed((*jsonPassedDependencyCheckTransport)(obj))
+			stateValue = u
+		case "service_imports":
+			actual, _ := in.State.AsServiceImports()
+			var obj *jsonServiceImportCheckTransport
+			if actual != nil {
+				obj = encodeServiceImportCheckToServiceImportCheckTransport(actual)
+			}
+			u := stateValue
+			u.SetServiceImports((*jsonServiceImportCheckTransport)(obj))
+			stateValue = u
+		}
+		body.State = &stateValue
+	}
+	if err := validatejsonRepositoryCheckActivityTransport(body); err != nil {
+		return fmt.Errorf("validate RepositoryCheckActivity value: %w", err)
+	}
+	return nil
+}
+
+// DecodeRepositoryCheckActivity checks JSON field names from the Goa design and returns a service value.
+func DecodeRepositoryCheckActivity(data []byte) (out *RepositoryCheckActivity, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode RepositoryCheckActivity JSON: %w", err)
+	}
+	if err := validateRepositoryCheckActivityJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode RepositoryCheckActivity JSON: %w", err)
+	}
+	var body *jsonRepositoryCheckActivityTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RepositoryCheckActivity JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RepositoryCheckActivity JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RepositoryCheckActivity JSON after first value: %w", err)
+	}
+	if err := validatejsonRepositoryCheckActivityTransport(body); err != nil {
+		return out, fmt.Errorf("validate RepositoryCheckActivity JSON: %w", err)
+	}
+	{
+		out = &RepositoryCheckActivity{}
+		switch string(body.State.Kind()) {
+		case "progress":
+			actual, _ := body.State.AsProgress()
+			var obj *ObservedRepositoryCheck
+			if actual != nil {
+				obj = decodeObservedRepositoryCheckTransportToObservedRepositoryCheck(actual)
+			}
+			u := out.State
+			u.SetProgress((*ObservedRepositoryCheck)(obj))
+			out.State = u
+		case "stopping":
+			actual, _ := body.State.AsStopping()
+			var obj *StoppingRepositoryCheck
+			if actual != nil {
+				obj = decodeStoppingRepositoryCheckTransportToStoppingRepositoryCheck(actual)
+			}
+			u := out.State
+			u.SetStopping((*StoppingRepositoryCheck)(obj))
+			out.State = u
+		case "dependencies_passed":
+			actual, _ := body.State.AsDependenciesPassed()
+			var obj *PassedDependencyCheck
+			if actual != nil {
+				obj = decodePassedDependencyCheckTransportToPassedDependencyCheck(actual)
+			}
+			u := out.State
+			u.SetDependenciesPassed((*PassedDependencyCheck)(obj))
+			out.State = u
+		case "service_imports":
+			actual, _ := body.State.AsServiceImports()
+			var obj *ServiceImportCheck
+			if actual != nil {
+				obj = decodeServiceImportCheckTransportToServiceImportCheck(actual)
+			}
+			u := out.State
+			u.SetServiceImports((*ServiceImportCheck)(obj))
+			out.State = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeRepositoryCheckPreparation turns a service value into JSON using the field names in the Goa design.
+func EncodeRepositoryCheckPreparation(in *RepositoryCheckPreparation) ([]byte, error) {
+	if err := checkRepositoryCheckPreparationValue(in); err != nil {
+		return nil, fmt.Errorf("encode RepositoryCheckPreparation JSON: %w", err)
+	}
+	if err := validateRepositoryCheckPreparationOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate RepositoryCheckPreparation value: %w", err)
+	}
+	var body *jsonRepositoryCheckPreparationTransport
+	{
+		body = &jsonRepositoryCheckPreparationTransport{}
+		step := jsonRepositoryCheckStepTransport(in.Step)
+		body.Step = &step
+	}
+	if err := validatejsonRepositoryCheckPreparationTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RepositoryCheckPreparation JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RepositoryCheckPreparation JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateRepositoryCheckPreparationValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateRepositoryCheckPreparationValue(in *RepositoryCheckPreparation) error {
+	if err := checkRepositoryCheckPreparationValue(in); err != nil {
+		return fmt.Errorf("validate RepositoryCheckPreparation value: %w", err)
+	}
+	if err := validateRepositoryCheckPreparationOriginal(in); err != nil {
+		return fmt.Errorf("validate RepositoryCheckPreparation value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "RepositoryCheckPreparation")
+	}
+
+	var body *jsonRepositoryCheckPreparationTransport
+	{
+		body = &jsonRepositoryCheckPreparationTransport{}
+		step := jsonRepositoryCheckStepTransport(in.Step)
+		body.Step = &step
+	}
+	if err := validatejsonRepositoryCheckPreparationTransport(body); err != nil {
+		return fmt.Errorf("validate RepositoryCheckPreparation value: %w", err)
+	}
+	return nil
+}
+
+// DecodeRepositoryCheckPreparation checks JSON field names from the Goa design and returns a service value.
+func DecodeRepositoryCheckPreparation(data []byte) (out *RepositoryCheckPreparation, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode RepositoryCheckPreparation JSON: %w", err)
+	}
+	if err := validateArchitectBriefJSONValue19("", root, ""); err != nil {
+		return out, fmt.Errorf("decode RepositoryCheckPreparation JSON: %w", err)
+	}
+	var body *jsonRepositoryCheckPreparationTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RepositoryCheckPreparation JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RepositoryCheckPreparation JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RepositoryCheckPreparation JSON after first value: %w", err)
+	}
+	if err := validatejsonRepositoryCheckPreparationTransport(body); err != nil {
+		return out, fmt.Errorf("validate RepositoryCheckPreparation JSON: %w", err)
+	}
+	{
+		out = &RepositoryCheckPreparation{
+			Step: RepositoryCheckStep(*body.Step),
+		}
+	}
+	return out, nil
+}
+
+// EncodeRepositoryCheckSaveFailure turns a service value into JSON using the field names in the Goa design.
+func EncodeRepositoryCheckSaveFailure(in RepositoryCheckSaveFailure) ([]byte, error) {
+	if err := checkRepositoryCheckSaveFailureValue(in); err != nil {
+		return nil, fmt.Errorf("encode RepositoryCheckSaveFailure JSON: %w", err)
+	}
+	if err := validateRepositoryCheckSaveFailureOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate RepositoryCheckSaveFailure value: %w", err)
+	}
+	var body jsonRepositoryCheckSaveFailureTransport
+	{
+		body = jsonRepositoryCheckSaveFailureTransport(in)
+	}
+	if err := validatejsonRepositoryCheckSaveFailureTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RepositoryCheckSaveFailure JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RepositoryCheckSaveFailure JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateRepositoryCheckSaveFailureValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateRepositoryCheckSaveFailureValue(in RepositoryCheckSaveFailure) error {
+	if err := checkRepositoryCheckSaveFailureValue(in); err != nil {
+		return fmt.Errorf("validate RepositoryCheckSaveFailure value: %w", err)
+	}
+	if err := validateRepositoryCheckSaveFailureOriginal(in); err != nil {
+		return fmt.Errorf("validate RepositoryCheckSaveFailure value: %w", err)
+	}
+
+	var body jsonRepositoryCheckSaveFailureTransport
+	{
+		body = jsonRepositoryCheckSaveFailureTransport(in)
+	}
+	if err := validatejsonRepositoryCheckSaveFailureTransport(body); err != nil {
+		return fmt.Errorf("validate RepositoryCheckSaveFailure value: %w", err)
+	}
+	return nil
+}
+
+// DecodeRepositoryCheckSaveFailure checks JSON field names from the Goa design and returns a service value.
+func DecodeRepositoryCheckSaveFailure(data []byte) (out RepositoryCheckSaveFailure, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode RepositoryCheckSaveFailure JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode RepositoryCheckSaveFailure JSON: %w", err)
+	}
+	var body jsonRepositoryCheckSaveFailureTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RepositoryCheckSaveFailure JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RepositoryCheckSaveFailure JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RepositoryCheckSaveFailure JSON after first value: %w", err)
+	}
+	if err := validatejsonRepositoryCheckSaveFailureTransport(body); err != nil {
+		return out, fmt.Errorf("validate RepositoryCheckSaveFailure JSON: %w", err)
+	}
+	{
+		out = RepositoryCheckSaveFailure(body)
+	}
+	return out, nil
+}
+
+// EncodeRepositoryCheckStep turns a service value into JSON using the field names in the Goa design.
+func EncodeRepositoryCheckStep(in RepositoryCheckStep) ([]byte, error) {
+	if err := checkRepositoryCheckStepValue(in); err != nil {
+		return nil, fmt.Errorf("encode RepositoryCheckStep JSON: %w", err)
+	}
+	if err := validateRepositoryCheckStepOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate RepositoryCheckStep value: %w", err)
+	}
+	var body jsonRepositoryCheckStepTransport
+	{
+		body = jsonRepositoryCheckStepTransport(in)
+	}
+	if err := validatejsonRepositoryCheckStepTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RepositoryCheckStep JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RepositoryCheckStep JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateRepositoryCheckStepValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateRepositoryCheckStepValue(in RepositoryCheckStep) error {
+	if err := checkRepositoryCheckStepValue(in); err != nil {
+		return fmt.Errorf("validate RepositoryCheckStep value: %w", err)
+	}
+	if err := validateRepositoryCheckStepOriginal(in); err != nil {
+		return fmt.Errorf("validate RepositoryCheckStep value: %w", err)
+	}
+
+	var body jsonRepositoryCheckStepTransport
+	{
+		body = jsonRepositoryCheckStepTransport(in)
+	}
+	if err := validatejsonRepositoryCheckStepTransport(body); err != nil {
+		return fmt.Errorf("validate RepositoryCheckStep value: %w", err)
+	}
+	return nil
+}
+
+// DecodeRepositoryCheckStep checks JSON field names from the Goa design and returns a service value.
+func DecodeRepositoryCheckStep(data []byte) (out RepositoryCheckStep, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode RepositoryCheckStep JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode RepositoryCheckStep JSON: %w", err)
+	}
+	var body jsonRepositoryCheckStepTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RepositoryCheckStep JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RepositoryCheckStep JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RepositoryCheckStep JSON after first value: %w", err)
+	}
+	if err := validatejsonRepositoryCheckStepTransport(body); err != nil {
+		return out, fmt.Errorf("validate RepositoryCheckStep JSON: %w", err)
+	}
+	{
+		out = RepositoryCheckStep(body)
+	}
+	return out, nil
+}
+
 // EncodeRepositoryCheckWait turns a service value into JSON using the field names in the Goa design.
 func EncodeRepositoryCheckWait(in *RepositoryCheckWait) ([]byte, error) {
 	if err := checkRepositoryCheckWaitValue(in); err != nil {
@@ -97455,6 +99346,15 @@ func EncodeRepositoryCheckWait(in *RepositoryCheckWait) ([]byte, error) {
 			}
 			u := reasonValue
 			u.SetEarlierCheck((*jsonEarlierRepositoryCheckTransport)(obj))
+			reasonValue = u
+		case "unsaved_check":
+			actual, _ := in.Reason.AsUnsavedCheck()
+			var obj *jsonUnsavedEarlierRepositoryCheckTransport
+			if actual != nil {
+				obj = encodeUnsavedEarlierRepositoryCheckToUnsavedEarlierRepositoryCheckTransport(actual)
+			}
+			u := reasonValue
+			u.SetUnsavedCheck((*jsonUnsavedEarlierRepositoryCheckTransport)(obj))
 			reasonValue = u
 		case "reading_saved_check":
 			actual, _ := in.Reason.AsReadingSavedCheck()
@@ -97509,6 +99409,15 @@ func ValidateRepositoryCheckWaitValue(in *RepositoryCheckWait) error {
 			}
 			u := reasonValue
 			u.SetEarlierCheck((*jsonEarlierRepositoryCheckTransport)(obj))
+			reasonValue = u
+		case "unsaved_check":
+			actual, _ := in.Reason.AsUnsavedCheck()
+			var obj *jsonUnsavedEarlierRepositoryCheckTransport
+			if actual != nil {
+				obj = encodeUnsavedEarlierRepositoryCheckToUnsavedEarlierRepositoryCheckTransport(actual)
+			}
+			u := reasonValue
+			u.SetUnsavedCheck((*jsonUnsavedEarlierRepositoryCheckTransport)(obj))
 			reasonValue = u
 		case "reading_saved_check":
 			actual, _ := in.Reason.AsReadingSavedCheck()
@@ -97566,6 +99475,15 @@ func DecodeRepositoryCheckWait(data []byte) (out *RepositoryCheckWait, err error
 			}
 			u := out.Reason
 			u.SetEarlierCheck((*EarlierRepositoryCheck)(obj))
+			out.Reason = u
+		case "unsaved_check":
+			actual, _ := body.Reason.AsUnsavedCheck()
+			var obj *UnsavedEarlierRepositoryCheck
+			if actual != nil {
+				obj = decodeUnsavedEarlierRepositoryCheckTransportToUnsavedEarlierRepositoryCheck(actual)
+			}
+			u := out.Reason
+			u.SetUnsavedCheck((*UnsavedEarlierRepositoryCheck)(obj))
 			out.Reason = u
 		case "reading_saved_check":
 			actual, _ := body.Reason.AsReadingSavedCheck()
@@ -97727,7 +99645,7 @@ func DecodeRepositoryDocumentCatalog(data []byte) (out *RepositoryDocumentCatalo
 	if err != nil {
 		return out, fmt.Errorf("decode RepositoryDocumentCatalog JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue56("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue64("", root, ""); err != nil {
 		return out, fmt.Errorf("decode RepositoryDocumentCatalog JSON: %w", err)
 	}
 	var body *jsonRepositoryDocumentCatalogTransport
@@ -97822,7 +99740,7 @@ func DecodeRepositoryDocumentFolder(data []byte) (out *RepositoryDocumentFolder,
 	if err != nil {
 		return out, fmt.Errorf("decode RepositoryDocumentFolder JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue60("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue67("", root, ""); err != nil {
 		return out, fmt.Errorf("decode RepositoryDocumentFolder JSON: %w", err)
 	}
 	var body *jsonRepositoryDocumentFolderTransport
@@ -97928,7 +99846,7 @@ func DecodeRepositoryDocumentWindow(data []byte) (out *RepositoryDocumentWindow,
 	if err != nil {
 		return out, fmt.Errorf("decode RepositoryDocumentWindow JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue55("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue63("", root, ""); err != nil {
 		return out, fmt.Errorf("decode RepositoryDocumentWindow JSON: %w", err)
 	}
 	var body *jsonRepositoryDocumentWindowTransport
@@ -99191,7 +101109,7 @@ func DecodeRepositoryScope(data []byte) (out *RepositoryScope, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode RepositoryScope JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue61("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue69("", root, ""); err != nil {
 		return out, fmt.Errorf("decode RepositoryScope JSON: %w", err)
 	}
 	var body *jsonRepositoryScopeTransport
@@ -99620,7 +101538,7 @@ func DecodeRestartForCurrentCommit(data []byte) (out *RestartForCurrentCommit, e
 	if err != nil {
 		return out, fmt.Errorf("decode RestartForCurrentCommit JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue28("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue36("", root, ""); err != nil {
 		return out, fmt.Errorf("decode RestartForCurrentCommit JSON: %w", err)
 	}
 	var body *jsonRestartForCurrentCommitTransport
@@ -100085,7 +102003,7 @@ func DecodeRevisedBriefWording(data []byte) (out *RevisedBriefWording, err error
 	if err != nil {
 		return out, fmt.Errorf("decode RevisedBriefWording JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue45("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue53("", root, ""); err != nil {
 		return out, fmt.Errorf("decode RevisedBriefWording JSON: %w", err)
 	}
 	var body *jsonRevisedBriefWordingTransport
@@ -101247,6 +103165,207 @@ func DecodeRunningLiveTarget(data []byte) (out *RunningLiveTarget, err error) {
 	return out, nil
 }
 
+// EncodeRunningRepositoryCheck turns a service value into JSON using the field names in the Goa design.
+func EncodeRunningRepositoryCheck(in *RunningRepositoryCheck) ([]byte, error) {
+	if err := checkRunningRepositoryCheckValue(in); err != nil {
+		return nil, fmt.Errorf("encode RunningRepositoryCheck JSON: %w", err)
+	}
+	if err := validateRunningRepositoryCheckOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate RunningRepositoryCheck value: %w", err)
+	}
+	var body *jsonRunningRepositoryCheckTransport
+	{
+		body = &jsonRunningRepositoryCheckTransport{
+			OpID: &in.OpID,
+		}
+		var progressValue jsonRepositoryCheckProgressTransport
+		switch string(in.Progress.Kind()) {
+		case "preparing":
+			actual, _ := in.Progress.AsPreparing()
+			var obj *jsonRepositoryCheckPreparationTransport
+			if actual != nil {
+				obj = encodeRepositoryCheckPreparationToRepositoryCheckPreparationTransport(actual)
+			}
+			u := progressValue
+			u.SetPreparing((*jsonRepositoryCheckPreparationTransport)(obj))
+			progressValue = u
+		case "testing":
+			actual, _ := in.Progress.AsTesting()
+			var obj *jsonGoTestPackagesTransport
+			if actual != nil {
+				obj = encodeGoTestPackagesToGoTestPackagesTransport(actual)
+			}
+			u := progressValue
+			u.SetTesting((*jsonGoTestPackagesTransport)(obj))
+			progressValue = u
+		case "unobserved":
+			actual, _ := in.Progress.AsUnobserved()
+			var obj *jsonUnobservedRepositoryCheckTransport
+			if actual != nil {
+				obj = encodeUnobservedRepositoryCheckToUnobservedRepositoryCheckTransport(actual)
+			}
+			u := progressValue
+			u.SetUnobserved((*jsonUnobservedRepositoryCheckTransport)(obj))
+			progressValue = u
+		case "unsaved":
+			actual, _ := in.Progress.AsUnsaved()
+			var obj *jsonUnsavedRepositoryCheckTransport
+			if actual != nil {
+				obj = encodeUnsavedRepositoryCheckToUnsavedRepositoryCheckTransport(actual)
+			}
+			u := progressValue
+			u.SetUnsaved((*jsonUnsavedRepositoryCheckTransport)(obj))
+			progressValue = u
+		}
+		body.Progress = &progressValue
+	}
+	if err := validatejsonRunningRepositoryCheckTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RunningRepositoryCheck JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RunningRepositoryCheck JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateRunningRepositoryCheckValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateRunningRepositoryCheckValue(in *RunningRepositoryCheck) error {
+	if err := checkRunningRepositoryCheckValue(in); err != nil {
+		return fmt.Errorf("validate RunningRepositoryCheck value: %w", err)
+	}
+	if err := validateRunningRepositoryCheckOriginal(in); err != nil {
+		return fmt.Errorf("validate RunningRepositoryCheck value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "RunningRepositoryCheck")
+	}
+
+	var body *jsonRunningRepositoryCheckTransport
+	{
+		body = &jsonRunningRepositoryCheckTransport{
+			OpID: &in.OpID,
+		}
+		var progressValue jsonRepositoryCheckProgressTransport
+		switch string(in.Progress.Kind()) {
+		case "preparing":
+			actual, _ := in.Progress.AsPreparing()
+			var obj *jsonRepositoryCheckPreparationTransport
+			if actual != nil {
+				obj = encodeRepositoryCheckPreparationToRepositoryCheckPreparationTransport(actual)
+			}
+			u := progressValue
+			u.SetPreparing((*jsonRepositoryCheckPreparationTransport)(obj))
+			progressValue = u
+		case "testing":
+			actual, _ := in.Progress.AsTesting()
+			var obj *jsonGoTestPackagesTransport
+			if actual != nil {
+				obj = encodeGoTestPackagesToGoTestPackagesTransport(actual)
+			}
+			u := progressValue
+			u.SetTesting((*jsonGoTestPackagesTransport)(obj))
+			progressValue = u
+		case "unobserved":
+			actual, _ := in.Progress.AsUnobserved()
+			var obj *jsonUnobservedRepositoryCheckTransport
+			if actual != nil {
+				obj = encodeUnobservedRepositoryCheckToUnobservedRepositoryCheckTransport(actual)
+			}
+			u := progressValue
+			u.SetUnobserved((*jsonUnobservedRepositoryCheckTransport)(obj))
+			progressValue = u
+		case "unsaved":
+			actual, _ := in.Progress.AsUnsaved()
+			var obj *jsonUnsavedRepositoryCheckTransport
+			if actual != nil {
+				obj = encodeUnsavedRepositoryCheckToUnsavedRepositoryCheckTransport(actual)
+			}
+			u := progressValue
+			u.SetUnsaved((*jsonUnsavedRepositoryCheckTransport)(obj))
+			progressValue = u
+		}
+		body.Progress = &progressValue
+	}
+	if err := validatejsonRunningRepositoryCheckTransport(body); err != nil {
+		return fmt.Errorf("validate RunningRepositoryCheck value: %w", err)
+	}
+	return nil
+}
+
+// DecodeRunningRepositoryCheck checks JSON field names from the Goa design and returns a service value.
+func DecodeRunningRepositoryCheck(data []byte) (out *RunningRepositoryCheck, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode RunningRepositoryCheck JSON: %w", err)
+	}
+	if err := validateArchitectBriefJSONValue17("", root, ""); err != nil {
+		return out, fmt.Errorf("decode RunningRepositoryCheck JSON: %w", err)
+	}
+	var body *jsonRunningRepositoryCheckTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RunningRepositoryCheck JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RunningRepositoryCheck JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RunningRepositoryCheck JSON after first value: %w", err)
+	}
+	if err := validatejsonRunningRepositoryCheckTransport(body); err != nil {
+		return out, fmt.Errorf("validate RunningRepositoryCheck JSON: %w", err)
+	}
+	{
+		out = &RunningRepositoryCheck{
+			OpID: *body.OpID,
+		}
+		switch string(body.Progress.Kind()) {
+		case "preparing":
+			actual, _ := body.Progress.AsPreparing()
+			var obj *RepositoryCheckPreparation
+			if actual != nil {
+				obj = decodeRepositoryCheckPreparationTransportToRepositoryCheckPreparation(actual)
+			}
+			u := out.Progress
+			u.SetPreparing((*RepositoryCheckPreparation)(obj))
+			out.Progress = u
+		case "testing":
+			actual, _ := body.Progress.AsTesting()
+			var obj *GoTestPackages
+			if actual != nil {
+				obj = decodeGoTestPackagesTransportToGoTestPackages(actual)
+			}
+			u := out.Progress
+			u.SetTesting((*GoTestPackages)(obj))
+			out.Progress = u
+		case "unobserved":
+			actual, _ := body.Progress.AsUnobserved()
+			var obj *UnobservedRepositoryCheck
+			if actual != nil {
+				obj = decodeUnobservedRepositoryCheckTransportToUnobservedRepositoryCheck(actual)
+			}
+			u := out.Progress
+			u.SetUnobserved((*UnobservedRepositoryCheck)(obj))
+			out.Progress = u
+		case "unsaved":
+			actual, _ := body.Progress.AsUnsaved()
+			var obj *UnsavedRepositoryCheck
+			if actual != nil {
+				obj = decodeUnsavedRepositoryCheckTransportToUnsavedRepositoryCheck(actual)
+			}
+			u := out.Progress
+			u.SetUnsaved((*UnsavedRepositoryCheck)(obj))
+			out.Progress = u
+		}
+	}
+	return out, nil
+}
+
 // EncodeSaveDiagramLayoutPayload turns a service value into JSON using the field names in the Goa design.
 func EncodeSaveDiagramLayoutPayload(in *SaveDiagramLayoutPayload) ([]byte, error) {
 	if err := checkSaveDiagramLayoutPayloadValue(in); err != nil {
@@ -102295,7 +104414,7 @@ func DecodeServiceFilesWithoutOwner(data []byte) (out *ServiceFilesWithoutOwner,
 	if err != nil {
 		return out, fmt.Errorf("decode ServiceFilesWithoutOwner JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue21("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue29("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ServiceFilesWithoutOwner JSON: %w", err)
 	}
 	var body *jsonServiceFilesWithoutOwnerTransport
@@ -102391,6 +104510,77 @@ func DecodeServiceImportCategory(data []byte) (out ServiceImportCategory, err er
 	}
 	{
 		out = ServiceImportCategory(body)
+	}
+	return out, nil
+}
+
+// EncodeServiceImportCheck turns a service value into JSON using the field names in the Goa design.
+func EncodeServiceImportCheck(in *ServiceImportCheck) ([]byte, error) {
+	if err := checkServiceImportCheckValue(in); err != nil {
+		return nil, fmt.Errorf("encode ServiceImportCheck JSON: %w", err)
+	}
+	var body *jsonServiceImportCheckTransport
+	{
+		body = &jsonServiceImportCheckTransport{}
+	}
+	if err := validatejsonServiceImportCheckTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ServiceImportCheck JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ServiceImportCheck JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateServiceImportCheckValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateServiceImportCheckValue(in *ServiceImportCheck) error {
+	if err := checkServiceImportCheckValue(in); err != nil {
+		return fmt.Errorf("validate ServiceImportCheck value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ServiceImportCheck")
+	}
+
+	var body *jsonServiceImportCheckTransport
+	{
+		body = &jsonServiceImportCheckTransport{}
+	}
+	if err := validatejsonServiceImportCheckTransport(body); err != nil {
+		return fmt.Errorf("validate ServiceImportCheck value: %w", err)
+	}
+	return nil
+}
+
+// DecodeServiceImportCheck checks JSON field names from the Goa design and returns a service value.
+func DecodeServiceImportCheck(data []byte) (out *ServiceImportCheck, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ServiceImportCheck JSON: %w", err)
+	}
+	if err := validateRepositoryCheckActivityJSONValue4("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ServiceImportCheck JSON: %w", err)
+	}
+	var body *jsonServiceImportCheckTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ServiceImportCheck JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ServiceImportCheck JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ServiceImportCheck JSON after first value: %w", err)
+	}
+	if err := validatejsonServiceImportCheckTransport(body); err != nil {
+		return out, fmt.Errorf("validate ServiceImportCheck JSON: %w", err)
+	}
+	{
+		out = &ServiceImportCheck{}
 	}
 	return out, nil
 }
@@ -103023,7 +105213,7 @@ func DecodeServiceImportGroup(data []byte) (out *ServiceImportGroup, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode ServiceImportGroup JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue18("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue26("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ServiceImportGroup JSON: %w", err)
 	}
 	var body *jsonServiceImportGroupTransport
@@ -103264,7 +105454,7 @@ func DecodeServiceImportReview(data []byte) (out *ServiceImportReview, err error
 	if err != nil {
 		return out, fmt.Errorf("decode ServiceImportReview JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue16("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue23("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ServiceImportReview JSON: %w", err)
 	}
 	var body *jsonServiceImportReviewTransport
@@ -107734,6 +109924,89 @@ func DecodeStoppedAgentActivity(data []byte) (out *StoppedAgentActivity, err err
 			u := out.LastReport
 			u.SetNone((*EmptyAgentReport)(obj))
 			out.LastReport = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeStoppingRepositoryCheck turns a service value into JSON using the field names in the Goa design.
+func EncodeStoppingRepositoryCheck(in *StoppingRepositoryCheck) ([]byte, error) {
+	if err := checkStoppingRepositoryCheckValue(in); err != nil {
+		return nil, fmt.Errorf("encode StoppingRepositoryCheck JSON: %w", err)
+	}
+	if err := validateStoppingRepositoryCheckOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StoppingRepositoryCheck value: %w", err)
+	}
+	var body *jsonStoppingRepositoryCheckTransport
+	{
+		body = &jsonStoppingRepositoryCheckTransport{
+			Check: &in.Check,
+		}
+	}
+	if err := validatejsonStoppingRepositoryCheckTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StoppingRepositoryCheck JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StoppingRepositoryCheck JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStoppingRepositoryCheckValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStoppingRepositoryCheckValue(in *StoppingRepositoryCheck) error {
+	if err := checkStoppingRepositoryCheckValue(in); err != nil {
+		return fmt.Errorf("validate StoppingRepositoryCheck value: %w", err)
+	}
+	if err := validateStoppingRepositoryCheckOriginal(in); err != nil {
+		return fmt.Errorf("validate StoppingRepositoryCheck value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StoppingRepositoryCheck")
+	}
+
+	var body *jsonStoppingRepositoryCheckTransport
+	{
+		body = &jsonStoppingRepositoryCheckTransport{
+			Check: &in.Check,
+		}
+	}
+	if err := validatejsonStoppingRepositoryCheckTransport(body); err != nil {
+		return fmt.Errorf("validate StoppingRepositoryCheck value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStoppingRepositoryCheck checks JSON field names from the Goa design and returns a service value.
+func DecodeStoppingRepositoryCheck(data []byte) (out *StoppingRepositoryCheck, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StoppingRepositoryCheck JSON: %w", err)
+	}
+	if err := validateRepositoryCheckActivityJSONValue3("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StoppingRepositoryCheck JSON: %w", err)
+	}
+	var body *jsonStoppingRepositoryCheckTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StoppingRepositoryCheck JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StoppingRepositoryCheck JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StoppingRepositoryCheck JSON after first value: %w", err)
+	}
+	if err := validatejsonStoppingRepositoryCheckTransport(body); err != nil {
+		return out, fmt.Errorf("validate StoppingRepositoryCheck JSON: %w", err)
+	}
+	{
+		out = &StoppingRepositoryCheck{
+			Check: *body.Check,
 		}
 	}
 	return out, nil
@@ -117258,6 +119531,9 @@ func EncodeTestRepair(in *TestRepair) ([]byte, error) {
 		if in.Candidate != nil {
 			body.Candidate = encodeRepairCandidateToRepairCandidateTransport(in.Candidate)
 		}
+		if in.RunningCheck != nil {
+			body.RunningCheck = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport3(in.RunningCheck)
+		}
 		var approvalValue jsonRepairApprovalTransport
 		switch string(in.Approval.Kind()) {
 		case "available":
@@ -117346,6 +119622,9 @@ func ValidateTestRepairValue(in *TestRepair) error {
 		if in.Candidate != nil {
 			body.Candidate = encodeRepairCandidateToRepairCandidateTransport(in.Candidate)
 		}
+		if in.RunningCheck != nil {
+			body.RunningCheck = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport3(in.RunningCheck)
+		}
 		var approvalValue jsonRepairApprovalTransport
 		switch string(in.Approval.Kind()) {
 		case "available":
@@ -117433,6 +119712,9 @@ func DecodeTestRepair(data []byte) (out *TestRepair, err error) {
 		}
 		if body.Candidate != nil {
 			out.Candidate = decodeRepairCandidateTransportToRepairCandidate(body.Candidate)
+		}
+		if body.RunningCheck != nil {
+			out.RunningCheck = decodeRunningRepositoryCheckTransportToRunningRepositoryCheck(body.RunningCheck)
 		}
 		switch string(body.Approval.Kind()) {
 		case "available":
@@ -121298,7 +123580,7 @@ func DecodeUnconfirmedCheck(data []byte) (out *UnconfirmedCheck, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode UnconfirmedCheck JSON: %w", err)
 	}
-	if err := validateArchitectBriefJSONValue22("", root, ""); err != nil {
+	if err := validateArchitectBriefJSONValue30("", root, ""); err != nil {
 		return out, fmt.Errorf("decode UnconfirmedCheck JSON: %w", err)
 	}
 	var body *jsonUnconfirmedCheckTransport
@@ -121325,6 +123607,77 @@ func DecodeUnconfirmedCheck(data []byte) (out *UnconfirmedCheck, err error) {
 			StartedAt:       *body.StartedAt,
 			AcceptsRequests: *body.AcceptsRequests,
 		}
+	}
+	return out, nil
+}
+
+// EncodeUnobservedRepositoryCheck turns a service value into JSON using the field names in the Goa design.
+func EncodeUnobservedRepositoryCheck(in *UnobservedRepositoryCheck) ([]byte, error) {
+	if err := checkUnobservedRepositoryCheckValue(in); err != nil {
+		return nil, fmt.Errorf("encode UnobservedRepositoryCheck JSON: %w", err)
+	}
+	var body *jsonUnobservedRepositoryCheckTransport
+	{
+		body = &jsonUnobservedRepositoryCheckTransport{}
+	}
+	if err := validatejsonUnobservedRepositoryCheckTransport(body); err != nil {
+		return nil, fmt.Errorf("validate UnobservedRepositoryCheck JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode UnobservedRepositoryCheck JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateUnobservedRepositoryCheckValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateUnobservedRepositoryCheckValue(in *UnobservedRepositoryCheck) error {
+	if err := checkUnobservedRepositoryCheckValue(in); err != nil {
+		return fmt.Errorf("validate UnobservedRepositoryCheck value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "UnobservedRepositoryCheck")
+	}
+
+	var body *jsonUnobservedRepositoryCheckTransport
+	{
+		body = &jsonUnobservedRepositoryCheckTransport{}
+	}
+	if err := validatejsonUnobservedRepositoryCheckTransport(body); err != nil {
+		return fmt.Errorf("validate UnobservedRepositoryCheck value: %w", err)
+	}
+	return nil
+}
+
+// DecodeUnobservedRepositoryCheck checks JSON field names from the Goa design and returns a service value.
+func DecodeUnobservedRepositoryCheck(data []byte) (out *UnobservedRepositoryCheck, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode UnobservedRepositoryCheck JSON: %w", err)
+	}
+	if err := validateArchitectBriefJSONValue21("", root, ""); err != nil {
+		return out, fmt.Errorf("decode UnobservedRepositoryCheck JSON: %w", err)
+	}
+	var body *jsonUnobservedRepositoryCheckTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode UnobservedRepositoryCheck JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode UnobservedRepositoryCheck JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode UnobservedRepositoryCheck JSON after first value: %w", err)
+	}
+	if err := validatejsonUnobservedRepositoryCheckTransport(body); err != nil {
+		return out, fmt.Errorf("validate UnobservedRepositoryCheck JSON: %w", err)
+	}
+	{
+		out = &UnobservedRepositoryCheck{}
 	}
 	return out, nil
 }
@@ -121651,6 +124004,185 @@ func DecodeUnresolvedWorkingCopyIndex(data []byte) (out *UnresolvedWorkingCopyIn
 	}
 	{
 		out = &UnresolvedWorkingCopyIndex{}
+	}
+	return out, nil
+}
+
+// EncodeUnsavedEarlierRepositoryCheck turns a service value into JSON using the field names in the Goa design.
+func EncodeUnsavedEarlierRepositoryCheck(in *UnsavedEarlierRepositoryCheck) ([]byte, error) {
+	if err := checkUnsavedEarlierRepositoryCheckValue(in); err != nil {
+		return nil, fmt.Errorf("encode UnsavedEarlierRepositoryCheck JSON: %w", err)
+	}
+	if err := validateUnsavedEarlierRepositoryCheckOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate UnsavedEarlierRepositoryCheck value: %w", err)
+	}
+	var body *jsonUnsavedEarlierRepositoryCheckTransport
+	{
+		body = &jsonUnsavedEarlierRepositoryCheckTransport{
+			Check:      &in.Check,
+			ModulePath: &in.ModulePath,
+		}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+		reason := jsonRepositoryCheckSaveFailureTransport(in.Reason)
+		body.Reason = &reason
+	}
+	if err := validatejsonUnsavedEarlierRepositoryCheckTransport(body); err != nil {
+		return nil, fmt.Errorf("validate UnsavedEarlierRepositoryCheck JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode UnsavedEarlierRepositoryCheck JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateUnsavedEarlierRepositoryCheckValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateUnsavedEarlierRepositoryCheckValue(in *UnsavedEarlierRepositoryCheck) error {
+	if err := checkUnsavedEarlierRepositoryCheckValue(in); err != nil {
+		return fmt.Errorf("validate UnsavedEarlierRepositoryCheck value: %w", err)
+	}
+	if err := validateUnsavedEarlierRepositoryCheckOriginal(in); err != nil {
+		return fmt.Errorf("validate UnsavedEarlierRepositoryCheck value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "UnsavedEarlierRepositoryCheck")
+	}
+
+	var body *jsonUnsavedEarlierRepositoryCheckTransport
+	{
+		body = &jsonUnsavedEarlierRepositoryCheckTransport{
+			Check:      &in.Check,
+			ModulePath: &in.ModulePath,
+		}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+		reason := jsonRepositoryCheckSaveFailureTransport(in.Reason)
+		body.Reason = &reason
+	}
+	if err := validatejsonUnsavedEarlierRepositoryCheckTransport(body); err != nil {
+		return fmt.Errorf("validate UnsavedEarlierRepositoryCheck value: %w", err)
+	}
+	return nil
+}
+
+// DecodeUnsavedEarlierRepositoryCheck checks JSON field names from the Goa design and returns a service value.
+func DecodeUnsavedEarlierRepositoryCheck(data []byte) (out *UnsavedEarlierRepositoryCheck, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode UnsavedEarlierRepositoryCheck JSON: %w", err)
+	}
+	if err := validateArchitectBriefJSONValue15("", root, ""); err != nil {
+		return out, fmt.Errorf("decode UnsavedEarlierRepositoryCheck JSON: %w", err)
+	}
+	var body *jsonUnsavedEarlierRepositoryCheckTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode UnsavedEarlierRepositoryCheck JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode UnsavedEarlierRepositoryCheck JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode UnsavedEarlierRepositoryCheck JSON after first value: %w", err)
+	}
+	if err := validatejsonUnsavedEarlierRepositoryCheckTransport(body); err != nil {
+		return out, fmt.Errorf("validate UnsavedEarlierRepositoryCheck JSON: %w", err)
+	}
+	{
+		out = &UnsavedEarlierRepositoryCheck{
+			Check:      *body.Check,
+			Commit:     RepositoryCommit(*body.Commit),
+			ModulePath: *body.ModulePath,
+			Reason:     RepositoryCheckSaveFailure(*body.Reason),
+		}
+	}
+	return out, nil
+}
+
+// EncodeUnsavedRepositoryCheck turns a service value into JSON using the field names in the Goa design.
+func EncodeUnsavedRepositoryCheck(in *UnsavedRepositoryCheck) ([]byte, error) {
+	if err := checkUnsavedRepositoryCheckValue(in); err != nil {
+		return nil, fmt.Errorf("encode UnsavedRepositoryCheck JSON: %w", err)
+	}
+	if err := validateUnsavedRepositoryCheckOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate UnsavedRepositoryCheck value: %w", err)
+	}
+	var body *jsonUnsavedRepositoryCheckTransport
+	{
+		body = &jsonUnsavedRepositoryCheckTransport{}
+		reason := jsonRepositoryCheckSaveFailureTransport(in.Reason)
+		body.Reason = &reason
+	}
+	if err := validatejsonUnsavedRepositoryCheckTransport(body); err != nil {
+		return nil, fmt.Errorf("validate UnsavedRepositoryCheck JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode UnsavedRepositoryCheck JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateUnsavedRepositoryCheckValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateUnsavedRepositoryCheckValue(in *UnsavedRepositoryCheck) error {
+	if err := checkUnsavedRepositoryCheckValue(in); err != nil {
+		return fmt.Errorf("validate UnsavedRepositoryCheck value: %w", err)
+	}
+	if err := validateUnsavedRepositoryCheckOriginal(in); err != nil {
+		return fmt.Errorf("validate UnsavedRepositoryCheck value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "UnsavedRepositoryCheck")
+	}
+
+	var body *jsonUnsavedRepositoryCheckTransport
+	{
+		body = &jsonUnsavedRepositoryCheckTransport{}
+		reason := jsonRepositoryCheckSaveFailureTransport(in.Reason)
+		body.Reason = &reason
+	}
+	if err := validatejsonUnsavedRepositoryCheckTransport(body); err != nil {
+		return fmt.Errorf("validate UnsavedRepositoryCheck value: %w", err)
+	}
+	return nil
+}
+
+// DecodeUnsavedRepositoryCheck checks JSON field names from the Goa design and returns a service value.
+func DecodeUnsavedRepositoryCheck(data []byte) (out *UnsavedRepositoryCheck, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode UnsavedRepositoryCheck JSON: %w", err)
+	}
+	if err := validateArchitectBriefJSONValue22("", root, ""); err != nil {
+		return out, fmt.Errorf("decode UnsavedRepositoryCheck JSON: %w", err)
+	}
+	var body *jsonUnsavedRepositoryCheckTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode UnsavedRepositoryCheck JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode UnsavedRepositoryCheck JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode UnsavedRepositoryCheck JSON after first value: %w", err)
+	}
+	if err := validatejsonUnsavedRepositoryCheckTransport(body); err != nil {
+		return out, fmt.Errorf("validate UnsavedRepositoryCheck JSON: %w", err)
+	}
+	{
+		out = &UnsavedRepositoryCheck{
+			Reason: RepositoryCheckSaveFailure(*body.Reason),
+		}
 	}
 	return out, nil
 }
@@ -126346,6 +128878,15 @@ func EncodeWorkspaceActivityWork(in *WorkspaceActivityWork) ([]byte, error) {
 			u := actorValue
 			u.SetHighbay((jsonWorkspaceOperationActivityTransport)(obj))
 			actorValue = u
+		case "repository_check":
+			actual, _ := in.Actor.AsRepositoryCheck()
+			var obj *jsonRepositoryCheckActivityTransport
+			if actual != nil {
+				obj = encodeRepositoryCheckActivityToRepositoryCheckActivityTransport(actual)
+			}
+			u := actorValue
+			u.SetRepositoryCheck((*jsonRepositoryCheckActivityTransport)(obj))
+			actorValue = u
 		case "design_check":
 			actual, _ := in.Actor.AsDesignCheck()
 			var obj *jsonDesignCheckProgressTransport
@@ -126412,6 +128953,15 @@ func ValidateWorkspaceActivityWorkValue(in *WorkspaceActivityWork) error {
 
 			u := actorValue
 			u.SetHighbay((jsonWorkspaceOperationActivityTransport)(obj))
+			actorValue = u
+		case "repository_check":
+			actual, _ := in.Actor.AsRepositoryCheck()
+			var obj *jsonRepositoryCheckActivityTransport
+			if actual != nil {
+				obj = encodeRepositoryCheckActivityToRepositoryCheckActivityTransport(actual)
+			}
+			u := actorValue
+			u.SetRepositoryCheck((*jsonRepositoryCheckActivityTransport)(obj))
 			actorValue = u
 		case "design_check":
 			actual, _ := in.Actor.AsDesignCheck()
@@ -126483,6 +129033,15 @@ func DecodeWorkspaceActivityWork(data []byte) (out *WorkspaceActivityWork, err e
 			u := out.Actor
 			u.SetHighbay((WorkspaceOperationActivity)(obj))
 			out.Actor = u
+		case "repository_check":
+			actual, _ := body.Actor.AsRepositoryCheck()
+			var obj *RepositoryCheckActivity
+			if actual != nil {
+				obj = decodeRepositoryCheckActivityTransportToRepositoryCheckActivity(actual)
+			}
+			u := out.Actor
+			u.SetRepositoryCheck((*RepositoryCheckActivity)(obj))
+			out.Actor = u
 		case "design_check":
 			actual, _ := body.Actor.AsDesignCheck()
 			var obj *DesignCheckProgress
@@ -126522,6 +129081,9 @@ func EncodeWorkspaceAdoption(in *WorkspaceAdoption) ([]byte, error) {
 		body.Repository = encodeRepositoryInspectionToRepositoryInspectionTransport(in.Repository)
 		if in.Baseline != nil {
 			body.Baseline = encodeBaselineCheckToBaselineCheckTransport(in.Baseline)
+		}
+		if in.RunningCheck != nil {
+			body.RunningCheck = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport(in.RunningCheck)
 		}
 		if in.PreviousBaseline != nil {
 			body.PreviousBaseline = encodeBaselineCheckToBaselineCheckTransport2(in.PreviousBaseline)
@@ -126575,6 +129137,9 @@ func ValidateWorkspaceAdoptionValue(in *WorkspaceAdoption) error {
 		body.Repository = encodeRepositoryInspectionToRepositoryInspectionTransport(in.Repository)
 		if in.Baseline != nil {
 			body.Baseline = encodeBaselineCheckToBaselineCheckTransport(in.Baseline)
+		}
+		if in.RunningCheck != nil {
+			body.RunningCheck = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport(in.RunningCheck)
 		}
 		if in.PreviousBaseline != nil {
 			body.PreviousBaseline = encodeBaselineCheckToBaselineCheckTransport2(in.PreviousBaseline)
@@ -126632,6 +129197,9 @@ func DecodeWorkspaceAdoption(data []byte) (out *WorkspaceAdoption, err error) {
 		out.Repository = decodeRepositoryInspectionTransportToRepositoryInspection(body.Repository)
 		if body.Baseline != nil {
 			out.Baseline = decodeBaselineCheckTransportToBaselineCheck(body.Baseline)
+		}
+		if body.RunningCheck != nil {
+			out.RunningCheck = decodeRunningRepositoryCheckTransportToRunningRepositoryCheck(body.RunningCheck)
 		}
 		if body.PreviousBaseline != nil {
 			out.PreviousBaseline = decodeBaselineCheckTransportToBaselineCheck(body.PreviousBaseline)
@@ -131445,6 +134013,15 @@ func decodeGoSourceSymbolTransportToGoSourceSymbol(v *jsonGoSourceSymbolTranspor
 	return res
 }
 
+func decodeGoTestPackagesTransportToGoTestPackages(v *jsonGoTestPackagesTransport) *GoTestPackages {
+	res := &GoTestPackages{
+		Finished: int(*v.Finished),
+		Failed:   int(*v.Failed),
+	}
+
+	return res
+}
+
 func decodeGoaMethodSourceTransportToGoaMethodSource(v *jsonGoaMethodSourceTransport) *GoaMethodSource {
 	res := &GoaMethodSource{
 		Name: *v.Name,
@@ -131843,6 +134420,15 @@ func decodeNotComparedCommitsTransportToNotComparedCommits(v *jsonNotComparedCom
 	return res
 }
 
+func decodeObservedRepositoryCheckTransportToObservedRepositoryCheck(v *jsonObservedRepositoryCheckTransport) *ObservedRepositoryCheck {
+	res := &ObservedRepositoryCheck{
+		Check: *v.Check,
+	}
+	res.Observation = decodeRunningRepositoryCheckTransportToRunningRepositoryCheck(v.Observation)
+
+	return res
+}
+
 func decodeOpenBuildSummaryTransportToOpenBuildSummary(v *jsonOpenBuildSummaryTransport) *OpenBuildSummary {
 	res := &OpenBuildSummary{
 		ChangeID:        *v.ChangeID,
@@ -131898,6 +134484,12 @@ func decodeOutsideServiceDesignPackagesTransportToOutsideServiceDesignPackages(v
 		Count:      int(*v.Count),
 		ExampleDir: *v.ExampleDir,
 	}
+
+	return res
+}
+
+func decodePassedDependencyCheckTransportToPassedDependencyCheck(v *jsonPassedDependencyCheckTransport) *PassedDependencyCheck {
+	res := &PassedDependencyCheck{}
 
 	return res
 }
@@ -132584,6 +135176,58 @@ func decodeReportedSkepticRecheckTransportToReportedSkepticRecheck(v *jsonReport
 	return res
 }
 
+func decodeRepositoryCheckActivityTransportToRepositoryCheckActivity(v *jsonRepositoryCheckActivityTransport) *RepositoryCheckActivity {
+	res := &RepositoryCheckActivity{}
+	switch string(v.State.Kind()) {
+	case "progress":
+		actual, _ := v.State.AsProgress()
+		var obj *ObservedRepositoryCheck
+		if actual != nil {
+			obj = decodeObservedRepositoryCheckTransportToObservedRepositoryCheck(actual)
+		}
+		u := res.State
+		u.SetProgress((*ObservedRepositoryCheck)(obj))
+		res.State = u
+	case "stopping":
+		actual, _ := v.State.AsStopping()
+		var obj *StoppingRepositoryCheck
+		if actual != nil {
+			obj = decodeStoppingRepositoryCheckTransportToStoppingRepositoryCheck(actual)
+		}
+		u := res.State
+		u.SetStopping((*StoppingRepositoryCheck)(obj))
+		res.State = u
+	case "dependencies_passed":
+		actual, _ := v.State.AsDependenciesPassed()
+		var obj *PassedDependencyCheck
+		if actual != nil {
+			obj = decodePassedDependencyCheckTransportToPassedDependencyCheck(actual)
+		}
+		u := res.State
+		u.SetDependenciesPassed((*PassedDependencyCheck)(obj))
+		res.State = u
+	case "service_imports":
+		actual, _ := v.State.AsServiceImports()
+		var obj *ServiceImportCheck
+		if actual != nil {
+			obj = decodeServiceImportCheckTransportToServiceImportCheck(actual)
+		}
+		u := res.State
+		u.SetServiceImports((*ServiceImportCheck)(obj))
+		res.State = u
+	}
+
+	return res
+}
+
+func decodeRepositoryCheckPreparationTransportToRepositoryCheckPreparation(v *jsonRepositoryCheckPreparationTransport) *RepositoryCheckPreparation {
+	res := &RepositoryCheckPreparation{
+		Step: RepositoryCheckStep(*v.Step),
+	}
+
+	return res
+}
+
 func decodeRepositoryCheckWaitTransportToRepositoryCheckWait(v *jsonRepositoryCheckWaitTransport) *RepositoryCheckWait {
 	res := &RepositoryCheckWait{
 		BlockedStep:     *v.BlockedStep,
@@ -132598,6 +135242,15 @@ func decodeRepositoryCheckWaitTransportToRepositoryCheckWait(v *jsonRepositoryCh
 		}
 		u := res.Reason
 		u.SetEarlierCheck((*EarlierRepositoryCheck)(obj))
+		res.Reason = u
+	case "unsaved_check":
+		actual, _ := v.Reason.AsUnsavedCheck()
+		var obj *UnsavedEarlierRepositoryCheck
+		if actual != nil {
+			obj = decodeUnsavedEarlierRepositoryCheckTransportToUnsavedEarlierRepositoryCheck(actual)
+		}
+		u := res.Reason
+		u.SetUnsavedCheck((*UnsavedEarlierRepositoryCheck)(obj))
 		res.Reason = u
 	case "reading_saved_check":
 		actual, _ := v.Reason.AsReadingSavedCheck()
@@ -133015,6 +135668,52 @@ func decodeRunningLiveTargetTransportToRunningLiveTarget(v *jsonRunningLiveTarge
 	return res
 }
 
+func decodeRunningRepositoryCheckTransportToRunningRepositoryCheck(v *jsonRunningRepositoryCheckTransport) *RunningRepositoryCheck {
+	res := &RunningRepositoryCheck{
+		OpID: *v.OpID,
+	}
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *RepositoryCheckPreparation
+		if actual != nil {
+			obj = decodeRepositoryCheckPreparationTransportToRepositoryCheckPreparation(actual)
+		}
+		u := res.Progress
+		u.SetPreparing((*RepositoryCheckPreparation)(obj))
+		res.Progress = u
+	case "testing":
+		actual, _ := v.Progress.AsTesting()
+		var obj *GoTestPackages
+		if actual != nil {
+			obj = decodeGoTestPackagesTransportToGoTestPackages(actual)
+		}
+		u := res.Progress
+		u.SetTesting((*GoTestPackages)(obj))
+		res.Progress = u
+	case "unobserved":
+		actual, _ := v.Progress.AsUnobserved()
+		var obj *UnobservedRepositoryCheck
+		if actual != nil {
+			obj = decodeUnobservedRepositoryCheckTransportToUnobservedRepositoryCheck(actual)
+		}
+		u := res.Progress
+		u.SetUnobserved((*UnobservedRepositoryCheck)(obj))
+		res.Progress = u
+	case "unsaved":
+		actual, _ := v.Progress.AsUnsaved()
+		var obj *UnsavedRepositoryCheck
+		if actual != nil {
+			obj = decodeUnsavedRepositoryCheckTransportToUnsavedRepositoryCheck(actual)
+		}
+		u := res.Progress
+		u.SetUnsaved((*UnsavedRepositoryCheck)(obj))
+		res.Progress = u
+	}
+
+	return res
+}
+
 func decodeSavedAgentChoiceTransportToSavedAgentChoice(v *jsonSavedAgentChoiceTransport) *SavedAgentChoice {
 	res := &SavedAgentChoice{
 		Client:   *v.Client,
@@ -133086,6 +135785,12 @@ func decodeServiceImportCheckFailureTransportToServiceImportCheckFailure(v *json
 	res := &ServiceImportCheckFailure{
 		Message: *v.Message,
 	}
+
+	return res
+}
+
+func decodeServiceImportCheckTransportToServiceImportCheck(v *jsonServiceImportCheckTransport) *ServiceImportCheck {
+	res := &ServiceImportCheck{}
 
 	return res
 }
@@ -133751,6 +136456,14 @@ func decodeStoppedAgentActivityTransportToStoppedAgentActivity(v *jsonStoppedAge
 		u := res.LastReport
 		u.SetNone((*EmptyAgentReport)(obj))
 		res.LastReport = u
+	}
+
+	return res
+}
+
+func decodeStoppingRepositoryCheckTransportToStoppingRepositoryCheck(v *jsonStoppingRepositoryCheckTransport) *StoppingRepositoryCheck {
+	res := &StoppingRepositoryCheck{
+		Check: *v.Check,
 	}
 
 	return res
@@ -135057,6 +137770,9 @@ func decodeTestRepairTransportToTestRepair(v *jsonTestRepairTransport) *TestRepa
 	if v.Candidate != nil {
 		res.Candidate = decodeRepairCandidateTransportToRepairCandidate(v.Candidate)
 	}
+	if v.RunningCheck != nil {
+		res.RunningCheck = decodeRunningRepositoryCheckTransportToRunningRepositoryCheck(v.RunningCheck)
+	}
 	switch string(v.Approval.Kind()) {
 	case "available":
 		actual, _ := v.Approval.AsAvailable()
@@ -135507,6 +138223,12 @@ func decodeUnconfirmedCheckTransportToUnconfirmedCheck(v *jsonUnconfirmedCheckTr
 	return res
 }
 
+func decodeUnobservedRepositoryCheckTransportToUnobservedRepositoryCheck(v *jsonUnobservedRepositoryCheckTransport) *UnobservedRepositoryCheck {
+	res := &UnobservedRepositoryCheck{}
+
+	return res
+}
+
 func decodeUnreadableRunTransportToUnreadableRun(v *jsonUnreadableRunTransport) *UnreadableRun {
 	res := &UnreadableRun{
 		RunID:      *v.RunID,
@@ -135527,6 +138249,25 @@ func decodeUnreadableWorkspaceChangeTransportToUnreadableWorkspaceChange(v *json
 
 func decodeUnresolvedWorkingCopyIndexTransportToUnresolvedWorkingCopyIndex(v *jsonUnresolvedWorkingCopyIndexTransport) *UnresolvedWorkingCopyIndex {
 	res := &UnresolvedWorkingCopyIndex{}
+
+	return res
+}
+
+func decodeUnsavedEarlierRepositoryCheckTransportToUnsavedEarlierRepositoryCheck(v *jsonUnsavedEarlierRepositoryCheckTransport) *UnsavedEarlierRepositoryCheck {
+	res := &UnsavedEarlierRepositoryCheck{
+		Check:      *v.Check,
+		Commit:     RepositoryCommit(*v.Commit),
+		ModulePath: *v.ModulePath,
+		Reason:     RepositoryCheckSaveFailure(*v.Reason),
+	}
+
+	return res
+}
+
+func decodeUnsavedRepositoryCheckTransportToUnsavedRepositoryCheck(v *jsonUnsavedRepositoryCheckTransport) *UnsavedRepositoryCheck {
+	res := &UnsavedRepositoryCheck{
+		Reason: RepositoryCheckSaveFailure(*v.Reason),
+	}
 
 	return res
 }
@@ -136113,6 +138854,15 @@ func decodeWorkspaceActivityWorkTransportToWorkspaceActivityWork(v *jsonWorkspac
 		u := res.Actor
 		u.SetHighbay((WorkspaceOperationActivity)(obj))
 		res.Actor = u
+	case "repository_check":
+		actual, _ := v.Actor.AsRepositoryCheck()
+		var obj *RepositoryCheckActivity
+		if actual != nil {
+			obj = decodeRepositoryCheckActivityTransportToRepositoryCheckActivity(actual)
+		}
+		u := res.Actor
+		u.SetRepositoryCheck((*RepositoryCheckActivity)(obj))
+		res.Actor = u
 	case "design_check":
 		actual, _ := v.Actor.AsDesignCheck()
 		var obj *DesignCheckProgress
@@ -136143,6 +138893,9 @@ func decodeWorkspaceAdoptionTransportToWorkspaceAdoption(v *jsonWorkspaceAdoptio
 	res.Repository = decodeRepositoryInspectionTransportToRepositoryInspection(v.Repository)
 	if v.Baseline != nil {
 		res.Baseline = decodeBaselineCheckTransportToBaselineCheck(v.Baseline)
+	}
+	if v.RunningCheck != nil {
+		res.RunningCheck = decodeRunningRepositoryCheckTransportToRunningRepositoryCheck(v.RunningCheck)
 	}
 	if v.PreviousBaseline != nil {
 		res.PreviousBaseline = decodeBaselineCheckTransportToBaselineCheck(v.PreviousBaseline)
@@ -140673,6 +143426,16 @@ func encodeGoSourceSymbolToGoSourceSymbolTransport(v *GoSourceSymbol) *jsonGoSou
 	return res
 }
 
+func encodeGoTestPackagesToGoTestPackagesTransport(v *GoTestPackages) *jsonGoTestPackagesTransport {
+	res := &jsonGoTestPackagesTransport{}
+	finished := architectBriefIntTransport(v.Finished)
+	res.Finished = &finished
+	failed := architectBriefIntTransport(v.Failed)
+	res.Failed = &failed
+
+	return res
+}
+
 func encodeGoaMethodSourceToGoaMethodSourceTransport(v *GoaMethodSource) *jsonGoaMethodSourceTransport {
 	res := &jsonGoaMethodSourceTransport{
 		Name: &v.Name,
@@ -141133,6 +143896,15 @@ func encodeNotComparedCommitsToNotComparedCommitsTransport(v *NotComparedCommits
 	return res
 }
 
+func encodeObservedRepositoryCheckToObservedRepositoryCheckTransport(v *ObservedRepositoryCheck) *jsonObservedRepositoryCheckTransport {
+	res := &jsonObservedRepositoryCheckTransport{
+		Check: &v.Check,
+	}
+	res.Observation = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport2(v.Observation)
+
+	return res
+}
+
 func encodeOpenBuildSummaryToOpenBuildSummaryTransport(v *OpenBuildSummary) *jsonOpenBuildSummaryTransport {
 	res := &jsonOpenBuildSummaryTransport{
 		ChangeID:        &v.ChangeID,
@@ -141191,6 +143963,12 @@ func encodeOutsideServiceDesignPackagesToOutsideServiceDesignPackagesTransport(v
 	}
 	count := architectBriefIntTransport(v.Count)
 	res.Count = &count
+
+	return res
+}
+
+func encodePassedDependencyCheckToPassedDependencyCheckTransport(v *PassedDependencyCheck) *jsonPassedDependencyCheckTransport {
+	res := &jsonPassedDependencyCheckTransport{}
 
 	return res
 }
@@ -142258,6 +145036,60 @@ func encodeReportedSkepticRecheckToReportedSkepticRecheckTransport(v *ReportedSk
 	return res
 }
 
+func encodeRepositoryCheckActivityToRepositoryCheckActivityTransport(v *RepositoryCheckActivity) *jsonRepositoryCheckActivityTransport {
+	res := &jsonRepositoryCheckActivityTransport{}
+	var stateValue jsonRepositoryCheckActivityStateTransport
+	switch string(v.State.Kind()) {
+	case "progress":
+		actual, _ := v.State.AsProgress()
+		var obj *jsonObservedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeObservedRepositoryCheckToObservedRepositoryCheckTransport(actual)
+		}
+		u := stateValue
+		u.SetProgress((*jsonObservedRepositoryCheckTransport)(obj))
+		stateValue = u
+	case "stopping":
+		actual, _ := v.State.AsStopping()
+		var obj *jsonStoppingRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeStoppingRepositoryCheckToStoppingRepositoryCheckTransport(actual)
+		}
+		u := stateValue
+		u.SetStopping((*jsonStoppingRepositoryCheckTransport)(obj))
+		stateValue = u
+	case "dependencies_passed":
+		actual, _ := v.State.AsDependenciesPassed()
+		var obj *jsonPassedDependencyCheckTransport
+		if actual != nil {
+			obj = encodePassedDependencyCheckToPassedDependencyCheckTransport(actual)
+		}
+		u := stateValue
+		u.SetDependenciesPassed((*jsonPassedDependencyCheckTransport)(obj))
+		stateValue = u
+	case "service_imports":
+		actual, _ := v.State.AsServiceImports()
+		var obj *jsonServiceImportCheckTransport
+		if actual != nil {
+			obj = encodeServiceImportCheckToServiceImportCheckTransport(actual)
+		}
+		u := stateValue
+		u.SetServiceImports((*jsonServiceImportCheckTransport)(obj))
+		stateValue = u
+	}
+	res.State = &stateValue
+
+	return res
+}
+
+func encodeRepositoryCheckPreparationToRepositoryCheckPreparationTransport(v *RepositoryCheckPreparation) *jsonRepositoryCheckPreparationTransport {
+	res := &jsonRepositoryCheckPreparationTransport{}
+	step := jsonRepositoryCheckStepTransport(v.Step)
+	res.Step = &step
+
+	return res
+}
+
 func encodeRepositoryCheckWaitToRepositoryCheckWaitTransport(v *RepositoryCheckWait) *jsonRepositoryCheckWaitTransport {
 	res := &jsonRepositoryCheckWaitTransport{
 		BlockedStep:     &v.BlockedStep,
@@ -142273,6 +145105,15 @@ func encodeRepositoryCheckWaitToRepositoryCheckWaitTransport(v *RepositoryCheckW
 		}
 		u := reasonValue
 		u.SetEarlierCheck((*jsonEarlierRepositoryCheckTransport)(obj))
+		reasonValue = u
+	case "unsaved_check":
+		actual, _ := v.Reason.AsUnsavedCheck()
+		var obj *jsonUnsavedEarlierRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnsavedEarlierRepositoryCheckToUnsavedEarlierRepositoryCheckTransport(actual)
+		}
+		u := reasonValue
+		u.SetUnsavedCheck((*jsonUnsavedEarlierRepositoryCheckTransport)(obj))
 		reasonValue = u
 	case "reading_saved_check":
 		actual, _ := v.Reason.AsReadingSavedCheck()
@@ -142722,6 +145563,150 @@ func encodeRunningLiveTargetToRunningLiveTargetTransport(v *RunningLiveTarget) *
 	return res
 }
 
+func encodeRunningRepositoryCheckToRunningRepositoryCheckTransport(v *RunningRepositoryCheck) *jsonRunningRepositoryCheckTransport {
+	res := &jsonRunningRepositoryCheckTransport{
+		OpID: &v.OpID,
+	}
+	var progressValue jsonRepositoryCheckProgressTransport
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *jsonRepositoryCheckPreparationTransport
+		if actual != nil {
+			obj = encodeRepositoryCheckPreparationToRepositoryCheckPreparationTransport(actual)
+		}
+		u := progressValue
+		u.SetPreparing((*jsonRepositoryCheckPreparationTransport)(obj))
+		progressValue = u
+	case "testing":
+		actual, _ := v.Progress.AsTesting()
+		var obj *jsonGoTestPackagesTransport
+		if actual != nil {
+			obj = encodeGoTestPackagesToGoTestPackagesTransport(actual)
+		}
+		u := progressValue
+		u.SetTesting((*jsonGoTestPackagesTransport)(obj))
+		progressValue = u
+	case "unobserved":
+		actual, _ := v.Progress.AsUnobserved()
+		var obj *jsonUnobservedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnobservedRepositoryCheckToUnobservedRepositoryCheckTransport(actual)
+		}
+		u := progressValue
+		u.SetUnobserved((*jsonUnobservedRepositoryCheckTransport)(obj))
+		progressValue = u
+	case "unsaved":
+		actual, _ := v.Progress.AsUnsaved()
+		var obj *jsonUnsavedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnsavedRepositoryCheckToUnsavedRepositoryCheckTransport(actual)
+		}
+		u := progressValue
+		u.SetUnsaved((*jsonUnsavedRepositoryCheckTransport)(obj))
+		progressValue = u
+	}
+	res.Progress = &progressValue
+
+	return res
+}
+
+func encodeRunningRepositoryCheckToRunningRepositoryCheckTransport2(v *RunningRepositoryCheck) *jsonRunningRepositoryCheckTransport {
+	res := &jsonRunningRepositoryCheckTransport{
+		OpID: &v.OpID,
+	}
+	var progressValue jsonRepositoryCheckProgressTransport
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *jsonRepositoryCheckPreparationTransport
+		if actual != nil {
+			obj = encodeRepositoryCheckPreparationToRepositoryCheckPreparationTransport(actual)
+		}
+		u := progressValue
+		u.SetPreparing((*jsonRepositoryCheckPreparationTransport)(obj))
+		progressValue = u
+	case "testing":
+		actual, _ := v.Progress.AsTesting()
+		var obj *jsonGoTestPackagesTransport
+		if actual != nil {
+			obj = encodeGoTestPackagesToGoTestPackagesTransport(actual)
+		}
+		u := progressValue
+		u.SetTesting((*jsonGoTestPackagesTransport)(obj))
+		progressValue = u
+	case "unobserved":
+		actual, _ := v.Progress.AsUnobserved()
+		var obj *jsonUnobservedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnobservedRepositoryCheckToUnobservedRepositoryCheckTransport(actual)
+		}
+		u := progressValue
+		u.SetUnobserved((*jsonUnobservedRepositoryCheckTransport)(obj))
+		progressValue = u
+	case "unsaved":
+		actual, _ := v.Progress.AsUnsaved()
+		var obj *jsonUnsavedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnsavedRepositoryCheckToUnsavedRepositoryCheckTransport(actual)
+		}
+		u := progressValue
+		u.SetUnsaved((*jsonUnsavedRepositoryCheckTransport)(obj))
+		progressValue = u
+	}
+	res.Progress = &progressValue
+
+	return res
+}
+
+func encodeRunningRepositoryCheckToRunningRepositoryCheckTransport3(v *RunningRepositoryCheck) *jsonRunningRepositoryCheckTransport {
+	res := &jsonRunningRepositoryCheckTransport{
+		OpID: &v.OpID,
+	}
+	var progressValue jsonRepositoryCheckProgressTransport
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *jsonRepositoryCheckPreparationTransport
+		if actual != nil {
+			obj = encodeRepositoryCheckPreparationToRepositoryCheckPreparationTransport(actual)
+		}
+		u := progressValue
+		u.SetPreparing((*jsonRepositoryCheckPreparationTransport)(obj))
+		progressValue = u
+	case "testing":
+		actual, _ := v.Progress.AsTesting()
+		var obj *jsonGoTestPackagesTransport
+		if actual != nil {
+			obj = encodeGoTestPackagesToGoTestPackagesTransport(actual)
+		}
+		u := progressValue
+		u.SetTesting((*jsonGoTestPackagesTransport)(obj))
+		progressValue = u
+	case "unobserved":
+		actual, _ := v.Progress.AsUnobserved()
+		var obj *jsonUnobservedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnobservedRepositoryCheckToUnobservedRepositoryCheckTransport(actual)
+		}
+		u := progressValue
+		u.SetUnobserved((*jsonUnobservedRepositoryCheckTransport)(obj))
+		progressValue = u
+	case "unsaved":
+		actual, _ := v.Progress.AsUnsaved()
+		var obj *jsonUnsavedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnsavedRepositoryCheckToUnsavedRepositoryCheckTransport(actual)
+		}
+		u := progressValue
+		u.SetUnsaved((*jsonUnsavedRepositoryCheckTransport)(obj))
+		progressValue = u
+	}
+	res.Progress = &progressValue
+
+	return res
+}
+
 func encodeSavedAgentChoiceToSavedAgentChoiceTransport(v *SavedAgentChoice) *jsonSavedAgentChoiceTransport {
 	res := &jsonSavedAgentChoiceTransport{
 		Client:   &v.Client,
@@ -142839,6 +145824,12 @@ func encodeServiceImportCheckFailureToServiceImportCheckFailureTransport(v *Serv
 	res := &jsonServiceImportCheckFailureTransport{
 		Message: &v.Message,
 	}
+
+	return res
+}
+
+func encodeServiceImportCheckToServiceImportCheckTransport(v *ServiceImportCheck) *jsonServiceImportCheckTransport {
+	res := &jsonServiceImportCheckTransport{}
 
 	return res
 }
@@ -143740,6 +146731,14 @@ func encodeStoppedAgentActivityToStoppedAgentActivityTransport(v *StoppedAgentAc
 		lastReportValue = u
 	}
 	res.LastReport = &lastReportValue
+
+	return res
+}
+
+func encodeStoppingRepositoryCheckToStoppingRepositoryCheckTransport(v *StoppingRepositoryCheck) *jsonStoppingRepositoryCheckTransport {
+	res := &jsonStoppingRepositoryCheckTransport{
+		Check: &v.Check,
+	}
 
 	return res
 }
@@ -145990,6 +148989,9 @@ func encodeTestRepairToTestRepairTransport(v *TestRepair) *jsonTestRepairTranspo
 	if v.Candidate != nil {
 		res.Candidate = encodeRepairCandidateToRepairCandidateTransport(v.Candidate)
 	}
+	if v.RunningCheck != nil {
+		res.RunningCheck = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport3(v.RunningCheck)
+	}
 	var approvalValue jsonRepairApprovalTransport
 	switch string(v.Approval.Kind()) {
 	case "available":
@@ -146587,6 +149589,12 @@ func encodeUnconfirmedCheckToUnconfirmedCheckTransport(v *UnconfirmedCheck) *jso
 	return res
 }
 
+func encodeUnobservedRepositoryCheckToUnobservedRepositoryCheckTransport(v *UnobservedRepositoryCheck) *jsonUnobservedRepositoryCheckTransport {
+	res := &jsonUnobservedRepositoryCheckTransport{}
+
+	return res
+}
+
 func encodeUnreadableRunToUnreadableRunTransport(v *UnreadableRun) *jsonUnreadableRunTransport {
 	res := &jsonUnreadableRunTransport{
 		RunID:      &v.RunID,
@@ -146607,6 +149615,27 @@ func encodeUnreadableWorkspaceChangeToUnreadableWorkspaceChangeTransport(v *Unre
 
 func encodeUnresolvedWorkingCopyIndexToUnresolvedWorkingCopyIndexTransport(v *UnresolvedWorkingCopyIndex) *jsonUnresolvedWorkingCopyIndexTransport {
 	res := &jsonUnresolvedWorkingCopyIndexTransport{}
+
+	return res
+}
+
+func encodeUnsavedEarlierRepositoryCheckToUnsavedEarlierRepositoryCheckTransport(v *UnsavedEarlierRepositoryCheck) *jsonUnsavedEarlierRepositoryCheckTransport {
+	res := &jsonUnsavedEarlierRepositoryCheckTransport{
+		Check:      &v.Check,
+		ModulePath: &v.ModulePath,
+	}
+	commit := jsonRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+	reason := jsonRepositoryCheckSaveFailureTransport(v.Reason)
+	res.Reason = &reason
+
+	return res
+}
+
+func encodeUnsavedRepositoryCheckToUnsavedRepositoryCheckTransport(v *UnsavedRepositoryCheck) *jsonUnsavedRepositoryCheckTransport {
+	res := &jsonUnsavedRepositoryCheckTransport{}
+	reason := jsonRepositoryCheckSaveFailureTransport(v.Reason)
+	res.Reason = &reason
 
 	return res
 }
@@ -147341,6 +150370,15 @@ func encodeWorkspaceActivityWorkToWorkspaceActivityWorkTransport(v *WorkspaceAct
 		u := actorValue
 		u.SetHighbay((jsonWorkspaceOperationActivityTransport)(obj))
 		actorValue = u
+	case "repository_check":
+		actual, _ := v.Actor.AsRepositoryCheck()
+		var obj *jsonRepositoryCheckActivityTransport
+		if actual != nil {
+			obj = encodeRepositoryCheckActivityToRepositoryCheckActivityTransport(actual)
+		}
+		u := actorValue
+		u.SetRepositoryCheck((*jsonRepositoryCheckActivityTransport)(obj))
+		actorValue = u
 	case "design_check":
 		actual, _ := v.Actor.AsDesignCheck()
 		var obj *jsonDesignCheckProgressTransport
@@ -147373,6 +150411,9 @@ func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(v *WorkspaceAdoption) *
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBaselineCheckTransport(v.Baseline)
 	}
+	if v.RunningCheck != nil {
+		res.RunningCheck = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport(v.RunningCheck)
+	}
 	if v.PreviousBaseline != nil {
 		res.PreviousBaseline = encodeBaselineCheckToBaselineCheckTransport2(v.PreviousBaseline)
 	}
@@ -147403,6 +150444,9 @@ func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport2(v *WorkspaceAdoption) 
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBaselineCheckTransport(v.Baseline)
 	}
+	if v.RunningCheck != nil {
+		res.RunningCheck = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport(v.RunningCheck)
+	}
 	if v.PreviousBaseline != nil {
 		res.PreviousBaseline = encodeBaselineCheckToBaselineCheckTransport2(v.PreviousBaseline)
 	}
@@ -147432,6 +150476,9 @@ func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport3(v *WorkspaceAdoption) 
 	res.Repository = encodeRepositoryInspectionToRepositoryInspectionTransport(v.Repository)
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBaselineCheckTransport(v.Baseline)
+	}
+	if v.RunningCheck != nil {
+		res.RunningCheck = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport(v.RunningCheck)
 	}
 	if v.PreviousBaseline != nil {
 		res.PreviousBaseline = encodeBaselineCheckToBaselineCheckTransport2(v.PreviousBaseline)
@@ -149522,7 +152569,7 @@ func validateArchitectBriefJSONValue(path string, value any, description string)
 				return err
 			}
 		case "attachments":
-			if err := validateArchitectBriefJSONValue23(
+			if err := validateArchitectBriefJSONValue31(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The local files submitted with the brief, in attachment order.",
 			); err != nil {
@@ -149543,28 +152590,28 @@ func validateArchitectBriefJSONValue(path string, value any, description string)
 				return err
 			}
 		case "next_action":
-			if err := validateArchitectBriefJSONValue26(
+			if err := validateArchitectBriefJSONValue33(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Who acts next on this brief and the exact step, derived from its pending corrections and repository setup. Available to the Architect when the brief has a next step. The Skeptic's read does not return it.",
 			); err != nil {
 				return err
 			}
 		case "outcomes":
-			if err := validateArchitectBriefJSONValue50(
+			if err := validateArchitectBriefJSONValue58(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The saved design direction, returned to the Architect after they report it.",
 			); err != nil {
 				return err
 			}
 		case "repository_documents":
-			if err := validateArchitectBriefJSONValue55(
+			if err := validateArchitectBriefJSONValue63(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Committed Markdown references for the Architect, using the authorized repository scope when present.",
 			); err != nil {
 				return err
 			}
 		case "repository_scope":
-			if err := validateArchitectBriefJSONValue61(
+			if err := validateArchitectBriefJSONValue69(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The repository commit and any service the owner selected for this request. For a selected plain Go program, name its package_dir as commandPackage in the service's Model container and name a free implementationPackage for the new service.",
 			); err != nil {
@@ -149655,15 +152702,22 @@ func validateArchitectBriefJSONValue2(path string, value any, description string
 			); err != nil {
 				return err
 			}
+		case "running_check":
+			if err := validateArchitectBriefJSONValue17(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What Highbay observes of the running baseline or design dependency check, named by its operation ID. Present when that check is shown as running, including while an earlier helper still holds it or while Highbay retries saving its result, and when the owner stopped it while Highbay retries saving its result.",
+			); err != nil {
+				return err
+			}
 		case "service_imports":
-			if err := validateArchitectBriefJSONValue16(
+			if err := validateArchitectBriefJSONValue23(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Existing service source findings on this commit. When the next action is review_service_imports, choose whether to migrate or leave them in place before design.",
 			); err != nil {
 				return err
 			}
 		case "unconfirmed_check":
-			if err := validateArchitectBriefJSONValue22(
+			if err := validateArchitectBriefJSONValue30(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The check whose commands Highbay could not confirm ended, which can name an earlier commit. Present exactly when the next action is confirm_check_stopped, whatever commit is checked out.",
 			); err != nil {
@@ -149678,6 +152732,7 @@ func validateArchitectBriefJSONValue2(path string, value any, description string
 				"previous_baseline",
 				"repository",
 				"repository_check_wait",
+				"running_check",
 				"service_imports",
 				"unconfirmed_check",
 			})
@@ -149744,7 +152799,7 @@ func validateArchitectBriefJSONValue13(path string, value any, description strin
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.",
+				typed[key], "Progress or outcome of the selected module's check. Only a running check can be stopped, with stop_repository_check, and not one the workspace's running_check marks unobserved or unsaved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check's commands ended with verdict, but Highbay has not yet confirmed that the check's temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.",
 			); err != nil {
 				return err
 			}
@@ -149814,7 +152869,7 @@ func validateArchitectBriefJSONValue24(path string, value any, description strin
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Running means Go is selecting dependencies and the owner can stop the check. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.",
+				typed[key], "Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace's running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.",
 			); err != nil {
 				return err
 			}
@@ -149922,7 +152977,7 @@ func validateArchitectBriefJSONValue46(path string, value any, description strin
 				return err
 			}
 		case "findings":
-			if err := validateArchitectBriefJSONValue67(
+			if err := validateArchitectBriefJSONValue74(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Observed findings that affect the next step, in inspection order.",
 			); err != nil {
@@ -149995,7 +153050,7 @@ func validateArchitectBriefJSONValue57(path string, value any, description strin
 	for _, key := range keys {
 		switch key {
 		case "modules":
-			if err := validateArchitectBriefJSONValue65(
+			if err := validateArchitectBriefJSONValue68(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Incompatible dependencies and their update targets, in the compiler's check order.",
 			); err != nil {
@@ -150010,8 +153065,8 @@ func validateArchitectBriefJSONValue57(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue65 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue65(path string, value any, description string) error {
+// validateArchitectBriefJSONValue68 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue68(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -150027,7 +153082,7 @@ func validateArchitectBriefJSONValue65(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateArchitectBriefJSONValue66(
+		if err := validateArchitectBriefJSONValue73(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -150037,8 +153092,8 @@ func validateArchitectBriefJSONValue65(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue66 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue66(path string, value any, description string) error {
+// validateArchitectBriefJSONValue73 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue73(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -150089,8 +153144,8 @@ func validateArchitectBriefJSONValue66(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue67 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue67(path string, value any, description string) error {
+// validateArchitectBriefJSONValue74 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue74(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -150519,8 +153574,10 @@ func validateArchitectBriefJSONValue12(path string, value any, description strin
 	switch discriminator {
 	case "earlier_check":
 		return validateArchitectBriefJSONValue14(generatedJSONChildPath(path, "value", false), branch, "")
-	case "reading_saved_check":
+	case "unsaved_check":
 		return validateArchitectBriefJSONValue15(generatedJSONChildPath(path, "value", false), branch, "")
+	case "reading_saved_check":
+		return validateArchitectBriefJSONValue16(generatedJSONChildPath(path, "value", false), branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -150598,8 +153655,41 @@ func validateArchitectBriefJSONValue15(path string, value any, description strin
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "check":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Which check's result is unsaved: dependencies selects Go modules, and baseline runs the module's tests.",
+			); err != nil {
+				return err
+			}
+		case "commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact commit read by the earlier check.",
+			); err != nil {
+				return err
+			}
+		case "module_path":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Go module read by the earlier check.",
+			); err != nil {
+				return err
+			}
+		case "reason":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Why the latest save failed.",
+			); err != nil {
+				return err
+			}
 		default:
-			return unknownJSONFieldError(path, key, []string{})
+			return unknownJSONFieldError(path, key, []string{
+				"check",
+				"commit",
+				"module_path",
+				"reason",
+			})
 		}
 	}
 	return nil
@@ -150625,15 +153715,269 @@ func validateArchitectBriefJSONValue16(path string, value any, description strin
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateArchitectBriefJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue17(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "op_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Operation ID of the running check this observation describes.",
+			); err != nil {
+				return err
+			}
+		case "progress":
+			if err := validateArchitectBriefJSONValue18(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the check reported last, that Highbay cannot observe it, or that Highbay is still saving its result. Only a check reporting preparing or testing can be stopped.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"op_id",
+				"progress",
+			})
+		}
+	}
+	return nil
+}
+
+// validateArchitectBriefJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue18(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "preparing":
+		return validateArchitectBriefJSONValue19(generatedJSONChildPath(path, "value", false), branch, "The current server is checking design dependencies or preparing the module for tests.")
+	case "testing":
+		return validateArchitectBriefJSONValue20(generatedJSONChildPath(path, "value", false), branch, "go test is running.")
+	case "unobserved":
+		return validateArchitectBriefJSONValue21(generatedJSONChildPath(path, "value", false), branch, "The current server cannot follow the earlier first-use check.")
+	case "unsaved":
+		return validateArchitectBriefJSONValue22(generatedJSONChildPath(path, "value", false), branch, "Highbay could not save the check's result and is trying again.")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateArchitectBriefJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue19(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "step":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The preparation the check reported last.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"step",
+			})
+		}
+	}
+	return nil
+}
+
+// validateArchitectBriefJSONValue20 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue20(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "failed":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Finished packages whose tests or build failed.",
+			); err != nil {
+				return err
+			}
+		case "finished":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Packages go test reported as passed, failed or skipped, including packages without tests.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"failed",
+				"finished",
+			})
+		}
+	}
+	return nil
+}
+
+// validateArchitectBriefJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue21(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateArchitectBriefJSONValue22 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue22(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Why the latest save failed.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
+			})
+		}
+	}
+	return nil
+}
+
+// validateArchitectBriefJSONValue23 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue23(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
 		case "groups":
-			if err := validateArchitectBriefJSONValue17(
+			if err := validateArchitectBriefJSONValue25(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Findings grouped by the rule they break.",
 			); err != nil {
 				return err
 			}
 		case "migration":
-			if err := validateArchitectBriefJSONValue19(
+			if err := validateArchitectBriefJSONValue27(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Whether choosing migrate_first can assign every finding to a service. The server derives it from the exact findings.",
 			); err != nil {
@@ -150657,8 +154001,8 @@ func validateArchitectBriefJSONValue16(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue17(path string, value any, description string) error {
+// validateArchitectBriefJSONValue25 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue25(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -150674,7 +154018,7 @@ func validateArchitectBriefJSONValue17(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateArchitectBriefJSONValue18(
+		if err := validateArchitectBriefJSONValue26(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -150684,8 +154028,8 @@ func validateArchitectBriefJSONValue17(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue18(path string, value any, description string) error {
+// validateArchitectBriefJSONValue26 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue26(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -150744,8 +154088,8 @@ func validateArchitectBriefJSONValue18(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue19(path string, value any, description string) error {
+// validateArchitectBriefJSONValue27 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue27(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -150772,16 +154116,16 @@ func validateArchitectBriefJSONValue19(path string, value any, description strin
 	}
 	switch discriminator {
 	case "available":
-		return validateArchitectBriefJSONValue20(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateArchitectBriefJSONValue28(generatedJSONChildPath(path, "value", false), branch, "")
 	case "unowned_files":
-		return validateArchitectBriefJSONValue21(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateArchitectBriefJSONValue29(generatedJSONChildPath(path, "value", false), branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateArchitectBriefJSONValue20 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue20(path string, value any, description string) error {
+// validateArchitectBriefJSONValue28 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue28(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -150807,8 +154151,8 @@ func validateArchitectBriefJSONValue20(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue21(path string, value any, description string) error {
+// validateArchitectBriefJSONValue29 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue29(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -150851,8 +154195,8 @@ func validateArchitectBriefJSONValue21(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue22 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue22(path string, value any, description string) error {
+// validateArchitectBriefJSONValue30 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue30(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -150927,8 +154271,8 @@ func validateArchitectBriefJSONValue22(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue23 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue23(path string, value any, description string) error {
+// validateArchitectBriefJSONValue31 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue31(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -150944,7 +154288,7 @@ func validateArchitectBriefJSONValue23(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateArchitectBriefJSONValue25(
+		if err := validateArchitectBriefJSONValue32(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -150954,8 +154298,8 @@ func validateArchitectBriefJSONValue23(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue25 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue25(path string, value any, description string) error {
+// validateArchitectBriefJSONValue32 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue32(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -150998,8 +154342,8 @@ func validateArchitectBriefJSONValue25(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue26 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue26(path string, value any, description string) error {
+// validateArchitectBriefJSONValue33 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue33(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151019,7 +154363,7 @@ func validateArchitectBriefJSONValue26(path string, value any, description strin
 	for _, key := range keys {
 		switch key {
 		case "action":
-			if err := validateArchitectBriefJSONValue27(
+			if err := validateArchitectBriefJSONValue34(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The one available step, derived from the brief's saved inputs, scope and current repository checks.",
 			); err != nil {
@@ -151042,8 +154386,8 @@ func validateArchitectBriefJSONValue26(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue27 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue27(path string, value any, description string) error {
+// validateArchitectBriefJSONValue34 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue34(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151070,32 +154414,32 @@ func validateArchitectBriefJSONValue27(path string, value any, description strin
 	}
 	switch discriminator {
 	case "restart_for_current_commit":
-		return validateArchitectBriefJSONValue28(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateArchitectBriefJSONValue36(generatedJSONChildPath(path, "value", false), branch, "")
 	case "choose_service":
-		return validateArchitectBriefJSONValue29(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateArchitectBriefJSONValue37(generatedJSONChildPath(path, "value", false), branch, "")
 	case "continue_design":
-		return validateArchitectBriefJSONValue30(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateArchitectBriefJSONValue38(generatedJSONChildPath(path, "value", false), branch, "")
 	case "ready_to_draft":
-		return validateArchitectBriefJSONValue31(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateArchitectBriefJSONValue39(generatedJSONChildPath(path, "value", false), branch, "")
 	case "initialize_project":
-		return validateArchitectBriefJSONValue32(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateArchitectBriefJSONValue40(generatedJSONChildPath(path, "value", false), branch, "")
 	case "workspace":
-		return validateArchitectBriefJSONValue33(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateArchitectBriefJSONValue41(generatedJSONChildPath(path, "value", false), branch, "")
 	case "record_outcomes":
-		return validateArchitectBriefJSONValue34(generatedJSONChildPath(path, "value", false), branch, "Read the submitted words and files and record the initial scope and outcomes while Highbay checks this commit.")
+		return validateArchitectBriefJSONValue42(generatedJSONChildPath(path, "value", false), branch, "Read the submitted words and files and record the initial scope and outcomes while Highbay checks this commit.")
 	case "wait_for_checks":
-		return validateArchitectBriefJSONValue34(generatedJSONChildPath(path, "value", false), branch, "The scope and outcomes are saved. Highbay notifies the Architect when drafting can start.")
+		return validateArchitectBriefJSONValue42(generatedJSONChildPath(path, "value", false), branch, "The scope and outcomes are saved. Highbay notifies the Architect when drafting can start.")
 	case "address_correction":
-		return validateArchitectBriefJSONValue36(generatedJSONChildPath(path, "value", false), branch, "Address the saved correction before continuing with the proposal.")
+		return validateArchitectBriefJSONValue43(generatedJSONChildPath(path, "value", false), branch, "Address the saved correction before continuing with the proposal.")
 	case "clarify_correction":
-		return validateArchitectBriefJSONValue36(generatedJSONChildPath(path, "value", false), branch, "The person needs to clarify or withdraw the saved correction before the first proposal.")
+		return validateArchitectBriefJSONValue43(generatedJSONChildPath(path, "value", false), branch, "The person needs to clarify or withdraw the saved correction before the first proposal.")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateArchitectBriefJSONValue28 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue28(path string, value any, description string) error {
+// validateArchitectBriefJSONValue36 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue36(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151138,8 +154482,8 @@ func validateArchitectBriefJSONValue28(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue29 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue29(path string, value any, description string) error {
+// validateArchitectBriefJSONValue37 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue37(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151174,8 +154518,8 @@ func validateArchitectBriefJSONValue29(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue30 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue30(path string, value any, description string) error {
+// validateArchitectBriefJSONValue38 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue38(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151210,8 +154554,8 @@ func validateArchitectBriefJSONValue30(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue31 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue31(path string, value any, description string) error {
+// validateArchitectBriefJSONValue39 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue39(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151237,8 +154581,8 @@ func validateArchitectBriefJSONValue31(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue32 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue32(path string, value any, description string) error {
+// validateArchitectBriefJSONValue40 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue40(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151264,8 +154608,8 @@ func validateArchitectBriefJSONValue32(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue33 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue33(path string, value any, description string) error {
+// validateArchitectBriefJSONValue41 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue41(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151300,8 +154644,8 @@ func validateArchitectBriefJSONValue33(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue34 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue34(path string, value any, description string) error {
+// validateArchitectBriefJSONValue42 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue42(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151336,8 +154680,8 @@ func validateArchitectBriefJSONValue34(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue36 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue36(path string, value any, description string) error {
+// validateArchitectBriefJSONValue43 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue43(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151364,7 +154708,7 @@ func validateArchitectBriefJSONValue36(path string, value any, description strin
 				return err
 			}
 		case "disposition":
-			if err := validateArchitectBriefJSONValue37(
+			if err := validateArchitectBriefJSONValue44(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "What has happened to this correction and who needs to act next.",
 			); err != nil {
@@ -151378,14 +154722,14 @@ func validateArchitectBriefJSONValue36(path string, value any, description strin
 				return err
 			}
 		case "outcomes_revision":
-			if err := validateArchitectBriefJSONValue49(
+			if err := validateArchitectBriefJSONValue56(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Revision that saved the correction or its latest disposition.",
 			); err != nil {
 				return err
 			}
 		case "subject":
-			if err := validateArchitectBriefJSONValue39(
+			if err := validateArchitectBriefJSONValue47(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The subject selected in the direction the person reviewed.",
 			); err != nil {
@@ -151412,8 +154756,8 @@ func validateArchitectBriefJSONValue36(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue37 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue37(path string, value any, description string) error {
+// validateArchitectBriefJSONValue44 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue44(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151440,26 +154784,26 @@ func validateArchitectBriefJSONValue37(path string, value any, description strin
 	}
 	switch discriminator {
 	case "pending":
-		return validateArchitectBriefJSONValue38(generatedJSONChildPath(path, "value", false), branch, "")
-	case "clarification_requested":
-		return validateArchitectBriefJSONValue43(generatedJSONChildPath(path, "value", false), branch, "")
-	case "already_covered":
-		return validateArchitectBriefJSONValue44(generatedJSONChildPath(path, "value", false), branch, "")
-	case "reworded":
 		return validateArchitectBriefJSONValue45(generatedJSONChildPath(path, "value", false), branch, "")
+	case "clarification_requested":
+		return validateArchitectBriefJSONValue51(generatedJSONChildPath(path, "value", false), branch, "")
+	case "already_covered":
+		return validateArchitectBriefJSONValue52(generatedJSONChildPath(path, "value", false), branch, "")
+	case "reworded":
+		return validateArchitectBriefJSONValue53(generatedJSONChildPath(path, "value", false), branch, "")
 	case "outcome_removed":
-		return validateArchitectBriefJSONValue47(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateArchitectBriefJSONValue54(generatedJSONChildPath(path, "value", false), branch, "")
 	case "withdrawn":
-		return validateArchitectBriefJSONValue48(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateArchitectBriefJSONValue55(generatedJSONChildPath(path, "value", false), branch, "")
 	case "replaced":
-		return validateArchitectBriefJSONValue48(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateArchitectBriefJSONValue55(generatedJSONChildPath(path, "value", false), branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateArchitectBriefJSONValue38 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue38(path string, value any, description string) error {
+// validateArchitectBriefJSONValue45 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue45(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151479,7 +154823,7 @@ func validateArchitectBriefJSONValue38(path string, value any, description strin
 	for _, key := range keys {
 		switch key {
 		case "subject":
-			if err := validateArchitectBriefJSONValue39(
+			if err := validateArchitectBriefJSONValue47(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The subject in the current direction, even if another correction moved it.",
 			); err != nil {
@@ -151494,8 +154838,8 @@ func validateArchitectBriefJSONValue38(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue39 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue39(path string, value any, description string) error {
+// validateArchitectBriefJSONValue47 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue47(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151515,7 +154859,7 @@ func validateArchitectBriefJSONValue39(path string, value any, description strin
 	for _, key := range keys {
 		switch key {
 		case "target":
-			if err := validateArchitectBriefJSONValue40(
+			if err := validateArchitectBriefJSONValue48(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The scope sentence or the exact outcome the person selected.",
 			); err != nil {
@@ -151530,8 +154874,8 @@ func validateArchitectBriefJSONValue39(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue40 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue40(path string, value any, description string) error {
+// validateArchitectBriefJSONValue48 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue48(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151558,16 +154902,16 @@ func validateArchitectBriefJSONValue40(path string, value any, description strin
 	}
 	switch discriminator {
 	case "scope":
-		return validateArchitectBriefJSONValue41(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateArchitectBriefJSONValue49(generatedJSONChildPath(path, "value", false), branch, "")
 	case "outcome":
-		return validateArchitectBriefJSONValue42(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateArchitectBriefJSONValue50(generatedJSONChildPath(path, "value", false), branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateArchitectBriefJSONValue41 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue41(path string, value any, description string) error {
+// validateArchitectBriefJSONValue49 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue49(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151593,8 +154937,8 @@ func validateArchitectBriefJSONValue41(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue42 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue42(path string, value any, description string) error {
+// validateArchitectBriefJSONValue50 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue50(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151629,8 +154973,8 @@ func validateArchitectBriefJSONValue42(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue43 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue43(path string, value any, description string) error {
+// validateArchitectBriefJSONValue51 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue51(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151665,8 +155009,8 @@ func validateArchitectBriefJSONValue43(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue44 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue44(path string, value any, description string) error {
+// validateArchitectBriefJSONValue52 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue52(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151709,8 +155053,8 @@ func validateArchitectBriefJSONValue44(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue45 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue45(path string, value any, description string) error {
+// validateArchitectBriefJSONValue53 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue53(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151745,8 +155089,8 @@ func validateArchitectBriefJSONValue45(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue47 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue47(path string, value any, description string) error {
+// validateArchitectBriefJSONValue54 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue54(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151772,8 +155116,8 @@ func validateArchitectBriefJSONValue47(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue48 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue48(path string, value any, description string) error {
+// validateArchitectBriefJSONValue55 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue55(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151799,8 +155143,8 @@ func validateArchitectBriefJSONValue48(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue49 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue49(path string, value any, description string) error {
+// validateArchitectBriefJSONValue56 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue56(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151815,8 +155159,8 @@ func validateArchitectBriefJSONValue49(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue50 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue50(path string, value any, description string) error {
+// validateArchitectBriefJSONValue58 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue58(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151836,14 +155180,14 @@ func validateArchitectBriefJSONValue50(path string, value any, description strin
 	for _, key := range keys {
 		switch key {
 		case "direction":
-			if err := validateArchitectBriefJSONValue51(
+			if err := validateArchitectBriefJSONValue59(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The system's scope and the outcomes the Architect plans to cover.",
 			); err != nil {
 				return err
 			}
 		case "revision":
-			if err := validateArchitectBriefJSONValue49(
+			if err := validateArchitectBriefJSONValue56(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Version to use when replacing this direction.",
 			); err != nil {
@@ -151859,8 +155203,8 @@ func validateArchitectBriefJSONValue50(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue51 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue51(path string, value any, description string) error {
+// validateArchitectBriefJSONValue59 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue59(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151880,14 +155224,14 @@ func validateArchitectBriefJSONValue51(path string, value any, description strin
 	for _, key := range keys {
 		switch key {
 		case "outcomes":
-			if err := validateArchitectBriefJSONValue52(
+			if err := validateArchitectBriefJSONValue60(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "What the proposed design should let people or other systems do.",
 			); err != nil {
 				return err
 			}
 		case "source_reads":
-			if err := validateArchitectBriefJSONValue53(
+			if err := validateArchitectBriefJSONValue61(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Private evidence of sources the Architect consulted. A report may add newly consulted sources. A saved direction includes the earlier reads too.",
 			); err != nil {
@@ -151911,8 +155255,8 @@ func validateArchitectBriefJSONValue51(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue52 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue52(path string, value any, description string) error {
+// validateArchitectBriefJSONValue60 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue60(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151935,8 +155279,8 @@ func validateArchitectBriefJSONValue52(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue53 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue53(path string, value any, description string) error {
+// validateArchitectBriefJSONValue61 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue61(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -151952,7 +155296,7 @@ func validateArchitectBriefJSONValue53(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateArchitectBriefJSONValue54(
+		if err := validateArchitectBriefJSONValue62(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -151962,8 +155306,8 @@ func validateArchitectBriefJSONValue53(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue54 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue54(path string, value any, description string) error {
+// validateArchitectBriefJSONValue62 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue62(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -152022,8 +155366,8 @@ func validateArchitectBriefJSONValue54(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue55 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue55(path string, value any, description string) error {
+// validateArchitectBriefJSONValue63 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue63(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -152043,14 +155387,14 @@ func validateArchitectBriefJSONValue55(path string, value any, description strin
 	for _, key := range keys {
 		switch key {
 		case "catalog":
-			if err := validateArchitectBriefJSONValue56(
+			if err := validateArchitectBriefJSONValue64(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The first paths, up to 40 paths and 4 KiB in the serialized path array.",
 			); err != nil {
 				return err
 			}
 		case "folders":
-			if err := validateArchitectBriefJSONValue59(
+			if err := validateArchitectBriefJSONValue66(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Folders containing additional paths, up to 20 folders and 2 KiB in the serialized array.",
 			); err != nil {
@@ -152082,8 +155426,8 @@ func validateArchitectBriefJSONValue55(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue56 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue56(path string, value any, description string) error {
+// validateArchitectBriefJSONValue64 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue64(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -152110,7 +155454,7 @@ func validateArchitectBriefJSONValue56(path string, value any, description strin
 				return err
 			}
 		case "paths":
-			if err := validateArchitectBriefJSONValue58(
+			if err := validateArchitectBriefJSONValue65(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Paths relative to the project folder, ordered by directory depth, then path. Empty if there are none or the listing is unavailable.",
 			); err != nil {
@@ -152134,8 +155478,8 @@ func validateArchitectBriefJSONValue56(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue58 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue58(path string, value any, description string) error {
+// validateArchitectBriefJSONValue65 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue65(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -152158,8 +155502,8 @@ func validateArchitectBriefJSONValue58(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue59 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue59(path string, value any, description string) error {
+// validateArchitectBriefJSONValue66 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue66(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -152175,7 +155519,7 @@ func validateArchitectBriefJSONValue59(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateArchitectBriefJSONValue60(
+		if err := validateArchitectBriefJSONValue67(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -152185,8 +155529,8 @@ func validateArchitectBriefJSONValue59(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue60 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue60(path string, value any, description string) error {
+// validateArchitectBriefJSONValue67 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue67(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -152229,8 +155573,8 @@ func validateArchitectBriefJSONValue60(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue61 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue61(path string, value any, description string) error {
+// validateArchitectBriefJSONValue69 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue69(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -152257,7 +155601,7 @@ func validateArchitectBriefJSONValue61(path string, value any, description strin
 				return err
 			}
 		case "service":
-			if err := validateArchitectBriefJSONValue62(
+			if err := validateArchitectBriefJSONValue70(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Adopt an existing process or add a new service.",
 			); err != nil {
@@ -152281,8 +155625,8 @@ func validateArchitectBriefJSONValue61(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue62 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue62(path string, value any, description string) error {
+// validateArchitectBriefJSONValue70 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue70(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -152309,16 +155653,16 @@ func validateArchitectBriefJSONValue62(path string, value any, description strin
 	}
 	switch discriminator {
 	case "existing":
-		return validateArchitectBriefJSONValue63(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateArchitectBriefJSONValue71(generatedJSONChildPath(path, "value", false), branch, "")
 	case "new_service":
-		return validateArchitectBriefJSONValue64(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateArchitectBriefJSONValue72(generatedJSONChildPath(path, "value", false), branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateArchitectBriefJSONValue63 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue63(path string, value any, description string) error {
+// validateArchitectBriefJSONValue71 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue71(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -152353,8 +155697,8 @@ func validateArchitectBriefJSONValue63(path string, value any, description strin
 	return nil
 }
 
-// validateArchitectBriefJSONValue64 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitectBriefJSONValue64(path string, value any, description string) error {
+// validateArchitectBriefJSONValue72 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectBriefJSONValue72(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -153568,7 +156912,7 @@ func validateAskPersonResultJSONValue4(path string, value any, description strin
 				return err
 			}
 		case "sent_at_ms":
-			if err := validateArchitectBriefJSONValue49(
+			if err := validateArchitectBriefJSONValue56(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Unix timestamp in milliseconds recorded by Chorus when the message was posted.",
 			); err != nil {
@@ -154047,7 +157391,7 @@ func validateBegunChangeJSONValue(path string, value any, description string) er
 				return err
 			}
 		case "next_action":
-			if err := validateArchitectBriefJSONValue26(
+			if err := validateArchitectBriefJSONValue33(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Who acts next for this new change's repository setup and the exact step, derived from the adoption before any scope is saved.",
 			); err != nil {
@@ -154143,7 +157487,7 @@ func validateBriefAttachmentInfoJSONValue(path string, value any, description st
 				return err
 			}
 		case "size_bytes":
-			if err := validateArchitectBriefJSONValue49(
+			if err := validateArchitectBriefJSONValue56(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Number of bytes saved for the file.",
 			); err != nil {
@@ -154195,7 +157539,7 @@ func validateBriefDeliveryJSONValue(path string, value any, description string) 
 				return err
 			}
 		case "service":
-			if err := validateArchitectBriefJSONValue62(
+			if err := validateArchitectBriefJSONValue70(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Adopt an existing process or add a new service.",
 			); err != nil {
@@ -154249,21 +157593,21 @@ func validateBriefDirectionStatusJSONValue(path string, value any, description s
 	for _, key := range keys {
 		switch key {
 		case "direction":
-			if err := validateArchitectBriefJSONValue51(
+			if err := validateArchitectBriefJSONValue59(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The system's scope and the outcomes the Architect plans to cover.",
 			); err != nil {
 				return err
 			}
 		case "next_action":
-			if err := validateArchitectBriefJSONValue26(
+			if err := validateArchitectBriefJSONValue33(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Who acts next after this report and the one available step.",
 			); err != nil {
 				return err
 			}
 		case "revision":
-			if err := validateArchitectBriefJSONValue49(
+			if err := validateArchitectBriefJSONValue56(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Version to use when replacing this direction.",
 			); err != nil {
@@ -154333,7 +157677,7 @@ func validateBriefFeedbackJSONValue2(path string, value any, description string)
 		if item == nil {
 			continue
 		}
-		if err := validateArchitectBriefJSONValue36(
+		if err := validateArchitectBriefJSONValue43(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -154512,7 +157856,7 @@ func validateBriefSubmissionRecordJSONValue3(path string, value any, description
 				return err
 			}
 		case "outcomes":
-			if err := validateArchitectBriefJSONValue50(
+			if err := validateArchitectBriefJSONValue58(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The Architect's saved direction, once it has reported what the proposed design should deliver.",
 			); err != nil {
@@ -166160,14 +169504,14 @@ func validateCheckOutputPageJSONValue(path string, value any, description string
 	for _, key := range keys {
 		switch key {
 		case "captured_bytes":
-			if err := validateArchitectBriefJSONValue49(
+			if err := validateArchitectBriefJSONValue56(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Total bytes captured for the operation.",
 			); err != nil {
 				return err
 			}
 		case "dropped_bytes":
-			if err := validateArchitectBriefJSONValue49(
+			if err := validateArchitectBriefJSONValue56(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Bytes the operation produced beyond its capture limit and did not keep; nonzero means the output has a stated gap.",
 			); err != nil {
@@ -170224,7 +173568,7 @@ func validateEmbeddedDesignChangeJSONValue(path string, value any, description s
 				return err
 			}
 		case "size_bytes":
-			if err := validateArchitectBriefJSONValue49(
+			if err := validateArchitectBriefJSONValue56(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Size of the current file, or of the baseline file if it was removed.",
 			); err != nil {
@@ -170369,7 +173713,7 @@ func validateExistingBriefWordingJSONValue(path string, value any, description s
 				return err
 			}
 		case "subject":
-			if err := validateArchitectBriefJSONValue39(
+			if err := validateArchitectBriefJSONValue47(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The current scope or outcome whose wording covers the correction.",
 			); err != nil {
@@ -173551,6 +176895,50 @@ func validateNoSavedBriefJSONValue(path string, value any, description string) e
 	return nil
 }
 
+// validateObservedRepositoryCheckJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateObservedRepositoryCheckJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "check":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Which check holds the slot: dependencies selects Go modules, and baseline runs the module's tests.",
+			); err != nil {
+				return err
+			}
+		case "observation":
+			if err := validateArchitectBriefJSONValue17(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Highbay's latest observation of the check, read with the slot.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"check",
+				"observation",
+			})
+		}
+	}
+	return nil
+}
+
 // validateOpenBuildRefusalJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateOpenBuildRefusalJSONValue(path string, value any, description string) error {
 	field := path
@@ -173782,6 +177170,33 @@ func validateOriginalBriefJSONValue3(path string, value any, description string)
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
 			})
+		}
+	}
+	return nil
+}
+
+// validatePassedDependencyCheckJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validatePassedDependencyCheckJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
 		}
 	}
 	return nil
@@ -174363,7 +177778,7 @@ func validateProposeChangePayloadJSONValue(path string, value any, description s
 				return err
 			}
 		case "outcomes_revision":
-			if err := validateArchitectBriefJSONValue49(
+			if err := validateArchitectBriefJSONValue56(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Revision of the scope, outcomes and corrections the Architect used in the analysis. Use the saved direction revision from the brief or the result that saved it. Send zero for a brief without saved direction.",
 			); err != nil {
@@ -175719,6 +179134,145 @@ func validateReportedSkepticRecheckJSONValue(path string, value any, description
 	return nil
 }
 
+// validateRepositoryCheckActivityJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRepositoryCheckActivityJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "state":
+			if err := validateRepositoryCheckActivityJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the check holding the slot is doing.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"state",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRepositoryCheckActivityJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRepositoryCheckActivityJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "progress":
+		return validateObservedRepositoryCheckJSONValue(generatedJSONChildPath(path, "value", false), branch, "Highbay's latest observation of the check: what it reported last, that this server cannot follow it, or that Highbay keeps trying to save its result, also after the owner stopped it.")
+	case "stopping":
+		return validateRepositoryCheckActivityJSONValue3(generatedJSONChildPath(path, "value", false), branch, "The owner stopped the check, and it keeps the slot until its commands end.")
+	case "dependencies_passed":
+		return validatePassedDependencyCheckJSONValue(generatedJSONChildPath(path, "value", false), branch, "The design dependency check passed, and its saved result keeps the slot until the next step takes it.")
+	case "service_imports":
+		return validateRepositoryCheckActivityJSONValue4(generatedJSONChildPath(path, "value", false), branch, "Highbay checks the committed design's service boundaries after the baseline tests passed. This check reports no progress.")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateRepositoryCheckActivityJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRepositoryCheckActivityJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "check":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Which check the owner stopped: dependencies selects Go modules, and baseline runs the module's tests.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"check",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRepositoryCheckActivityJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRepositoryCheckActivityJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
 // validateRepositoryFindingFileJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateRepositoryFindingFileJSONValue(path string, value any, description string) error {
 	field := path
@@ -176017,7 +179571,7 @@ func validateRepositoryMigrationJSONValue(path string, value any, description st
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Outstanding migration work before the saved feature can start. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.",
+				typed[key], "Outstanding migration work before the saved feature can start. ready_to_plan means the checks passed on the starting commit and the Architect has not been asked to plan the migration yet, for example because another commit was checked out when they finished; the owner continues it with continue_repository_design. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.",
 			); err != nil {
 				return err
 			}
@@ -183309,7 +186863,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "repository_documents":
-			if err := validateArchitectBriefJSONValue56(
+			if err := validateArchitectBriefJSONValue64(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Read-only repository Markdown paths at head_commit for the user in Current design.",
 			); err != nil {
@@ -184635,7 +188189,7 @@ func validateTeamConversationJSONValue3(path string, value any, description stri
 				return err
 			}
 		case "sent_at_ms":
-			if err := validateArchitectBriefJSONValue49(
+			if err := validateArchitectBriefJSONValue56(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Unix timestamp in milliseconds when Chorus recorded the message.",
 			); err != nil {
@@ -185967,6 +189521,13 @@ func validateTestRepairJSONValue(path string, value any, description string) err
 			); err != nil {
 				return err
 			}
+		case "running_check":
+			if err := validateArchitectBriefJSONValue17(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Live progress of the candidate check or a separate original test execution, identified by its operation ID. Present while this server runs that check.",
+			); err != nil {
+				return err
+			}
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -185997,6 +189558,7 @@ func validateTestRepairJSONValue(path string, value any, description string) err
 				"message",
 				"reason",
 				"repair_id",
+				"running_check",
 				"state",
 				"target_branch",
 				"worker_action",
@@ -187294,7 +190856,7 @@ func validateTraceListJSONValue3(path string, value any, description string) err
 				return err
 			}
 		case "duration_ms":
-			if err := validateArchitectBriefJSONValue49(
+			if err := validateArchitectBriefJSONValue56(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Elapsed milliseconds.",
 			); err != nil {
@@ -188685,7 +192247,7 @@ func validateWorkspaceActivityJSONValue(path string, value any, description stri
 		case "work":
 			if err := validateWorkspaceActivityJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Current agents in team order, followed by saved Design updates in queue order, Highbay operations and the running design check.",
+				typed[key], "Current agents in team order, followed by saved Design updates in queue order, the first-use repository check or the project's initialization, Highbay's other operations and the running design check.",
 			); err != nil {
 				return err
 			}
@@ -188789,7 +192351,7 @@ func validateWorkspaceActivityJSONValue4(path string, value any, description str
 		case "actor":
 			if err := validateWorkspaceActivityJSONValue5(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "A role, project operation, running design check, or saved Design update.",
+				typed[key], "A role, project operation, first-use repository check, running design check, or saved Design update.",
 			); err != nil {
 				return err
 			}
@@ -188833,6 +192395,8 @@ func validateWorkspaceActivityJSONValue5(path string, value any, description str
 		return validateWorkspaceActivityJSONValue6(generatedJSONChildPath(path, "value", false), branch, "")
 	case "highbay":
 		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "")
+	case "repository_check":
+		return validateRepositoryCheckActivityJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "design_check":
 		return validateDesignCheckProgressJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "design_update":
@@ -191532,6 +195096,9 @@ func checkArchitectBriefWorkspaceAdoptionValue(in *WorkspaceAdoption, active map
 		if suffix, err := checkArchitectBriefBaselineCheckValue(in.Baseline, active); err != nil {
 			return generatedJSONChildPath("", "baseline", false) + suffix, err
 		}
+		if suffix, err := checkArchitectBriefRunningRepositoryCheckValue(in.RunningCheck, active); err != nil {
+			return generatedJSONChildPath("", "running_check", false) + suffix, err
+		}
 		if suffix, err := checkArchitectBriefBaselineCheckValue(in.PreviousBaseline, active); err != nil {
 			return generatedJSONChildPath("", "previous_baseline", false) + suffix, err
 		}
@@ -191856,6 +195423,130 @@ func checkArchitectBriefBaselineFailureReasonValue(in BaselineFailureReason, act
 	return "", nil
 }
 
+// checkArchitectBriefRunningRepositoryCheckValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefRunningRepositoryCheckValue(in *RunningRepositoryCheck, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.OpID)) {
+			return generatedJSONChildPath("", "op_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		if branch1, ok := in.Progress.AsPreparing(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefRepositoryCheckPreparationValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "progress", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Progress.AsTesting(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefGoTestPackagesValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "progress", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Progress.AsUnobserved(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefUnobservedRepositoryCheckValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "progress", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Progress.AsUnsaved(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefUnsavedRepositoryCheckValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "progress", false), "value", false) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkArchitectBriefRepositoryCheckPreparationValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefRepositoryCheckPreparationValue(in *RepositoryCheckPreparation, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkArchitectBriefRepositoryCheckStepValue(in.Step, active); err != nil {
+			return generatedJSONChildPath("", "step", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
+// checkArchitectBriefRepositoryCheckStepValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefRepositoryCheckStepValue(in RepositoryCheckStep, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkArchitectBriefGoTestPackagesValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefGoTestPackagesValue(in *GoTestPackages, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkArchitectBriefUnobservedRepositoryCheckValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefUnobservedRepositoryCheckValue(in *UnobservedRepositoryCheck, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkArchitectBriefUnsavedRepositoryCheckValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefUnsavedRepositoryCheckValue(in *UnsavedRepositoryCheck, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkArchitectBriefRepositoryCheckSaveFailureValue(in.Reason, active); err != nil {
+			return generatedJSONChildPath("", "reason", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
+// checkArchitectBriefRepositoryCheckSaveFailureValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefRepositoryCheckSaveFailureValue(in RepositoryCheckSaveFailure, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
 // checkArchitectBriefDependencyCheckValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
 func checkArchitectBriefDependencyCheckValue(in *DependencyCheck, active map[any]bool) (string, error) {
 	if in == nil {
@@ -192041,6 +195732,12 @@ func checkArchitectBriefRepositoryCheckWaitValue(in *RepositoryCheckWait, active
 				return generatedJSONChildPath(generatedJSONChildPath("", "reason", false), "value", false) + suffix, err
 			}
 		}
+		if branch1, ok := in.Reason.AsUnsavedCheck(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefUnsavedEarlierRepositoryCheckValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "reason", false), "value", false) + suffix, err
+			}
+		}
 		if branch1, ok := in.Reason.AsReadingSavedCheck(); ok {
 			_ = branch1
 			if suffix, err := checkArchitectBriefReadingSavedRepositoryCheckValue(branch1, active); err != nil {
@@ -192073,6 +195770,33 @@ func checkArchitectBriefEarlierRepositoryCheckValue(in *EarlierRepositoryCheck, 
 		}
 		if !utf8.ValidString(string(in.ModulePath)) {
 			return generatedJSONChildPath("", "module_path", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkArchitectBriefUnsavedEarlierRepositoryCheckValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefUnsavedEarlierRepositoryCheckValue(in *UnsavedEarlierRepositoryCheck, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Check)) {
+			return generatedJSONChildPath("", "check", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Commit, active); err != nil {
+			return generatedJSONChildPath("", "commit", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.ModulePath)) {
+			return generatedJSONChildPath("", "module_path", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkArchitectBriefRepositoryCheckSaveFailureValue(in.Reason, active); err != nil {
+			return generatedJSONChildPath("", "reason", false) + suffix, err
 		}
 	}
 	return "", nil
@@ -202823,6 +206547,18 @@ func checkGoSourceSymbolGoSourceSymbolValue(in *GoSourceSymbol, active map[any]b
 	return "", nil
 }
 
+// checkGoTestPackagesValue checks text and cycles before conversion.
+func checkGoTestPackagesValue(in *GoTestPackages) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefGoTestPackagesValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkGoaMethodSourceValue checks text and cycles before conversion.
 func checkGoaMethodSourceValue(in *GoaMethodSource) error {
 	if in == nil {
@@ -204640,6 +208376,39 @@ func checkNotComparedCommitsValue(in *NotComparedCommits) error {
 	return nil
 }
 
+// checkObservedRepositoryCheckValue checks text and cycles before conversion.
+func checkObservedRepositoryCheckValue(in *ObservedRepositoryCheck) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkObservedRepositoryCheckObservedRepositoryCheckValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkObservedRepositoryCheckObservedRepositoryCheckValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkObservedRepositoryCheckObservedRepositoryCheckValue(in *ObservedRepositoryCheck, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Check)) {
+			return generatedJSONChildPath("", "check", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkArchitectBriefRunningRepositoryCheckValue(in.Observation, active); err != nil {
+			return generatedJSONChildPath("", "observation", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
 // checkOpenBuildRefusalValue checks text and cycles before conversion.
 func checkOpenBuildRefusalValue(in *OpenBuildRefusal) error {
 	if in == nil {
@@ -204821,6 +208590,33 @@ func checkOutsideServiceDesignPackagesValue(in *OutsideServiceDesignPackages) er
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
+}
+
+// checkPassedDependencyCheckValue checks text and cycles before conversion.
+func checkPassedDependencyCheckValue(in *PassedDependencyCheck) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkPassedDependencyCheckPassedDependencyCheckValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkPassedDependencyCheckPassedDependencyCheckValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkPassedDependencyCheckPassedDependencyCheckValue(in *PassedDependencyCheck, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
 }
 
 // checkPendingBriefCorrectionValue checks text and cycles before conversion.
@@ -206243,6 +210039,120 @@ func checkReportedSkepticRecheckReportedSkepticRecheckValue(in *ReportedSkepticR
 	return "", nil
 }
 
+// checkRepositoryCheckActivityValue checks text and cycles before conversion.
+func checkRepositoryCheckActivityValue(in *RepositoryCheckActivity) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkRepositoryCheckActivityRepositoryCheckActivityValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkRepositoryCheckActivityRepositoryCheckActivityValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkRepositoryCheckActivityRepositoryCheckActivityValue(in *RepositoryCheckActivity, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if branch1, ok := in.State.AsProgress(); ok {
+			_ = branch1
+			if suffix, err := checkObservedRepositoryCheckObservedRepositoryCheckValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "state", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.State.AsStopping(); ok {
+			_ = branch1
+			if suffix, err := checkRepositoryCheckActivityStoppingRepositoryCheckValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "state", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.State.AsDependenciesPassed(); ok {
+			_ = branch1
+			if suffix, err := checkPassedDependencyCheckPassedDependencyCheckValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "state", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.State.AsServiceImports(); ok {
+			_ = branch1
+			if suffix, err := checkRepositoryCheckActivityServiceImportCheckValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "state", false), "value", false) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkRepositoryCheckActivityStoppingRepositoryCheckValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkRepositoryCheckActivityStoppingRepositoryCheckValue(in *StoppingRepositoryCheck, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Check)) {
+			return generatedJSONChildPath("", "check", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkRepositoryCheckActivityServiceImportCheckValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkRepositoryCheckActivityServiceImportCheckValue(in *ServiceImportCheck, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkRepositoryCheckPreparationValue checks text and cycles before conversion.
+func checkRepositoryCheckPreparationValue(in *RepositoryCheckPreparation) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefRepositoryCheckPreparationValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkRepositoryCheckSaveFailureValue checks text and cycles before conversion.
+func checkRepositoryCheckSaveFailureValue(in RepositoryCheckSaveFailure) error {
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefRepositoryCheckSaveFailureValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkRepositoryCheckStepValue checks text and cycles before conversion.
+func checkRepositoryCheckStepValue(in RepositoryCheckStep) error {
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefRepositoryCheckStepValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkRepositoryCheckWaitValue checks text and cycles before conversion.
 func checkRepositoryCheckWaitValue(in *RepositoryCheckWait) error {
 	if in == nil {
@@ -207108,6 +211018,18 @@ func checkRunningLiveTargetValue(in *RunningLiveTarget) error {
 	return nil
 }
 
+// checkRunningRepositoryCheckValue checks text and cycles before conversion.
+func checkRunningRepositoryCheckValue(in *RunningRepositoryCheck) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefRunningRepositoryCheckValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkSaveDiagramLayoutPayloadValue checks text and cycles before conversion.
 func checkSaveDiagramLayoutPayloadValue(in *SaveDiagramLayoutPayload) error {
 	if in == nil {
@@ -207520,6 +211442,18 @@ func checkServiceImportCategoryServiceImportCategoryValue(in ServiceImportCatego
 		return "", fmt.Errorf("invalid UTF-8")
 	}
 	return "", nil
+}
+
+// checkServiceImportCheckValue checks text and cycles before conversion.
+func checkServiceImportCheckValue(in *ServiceImportCheck) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkRepositoryCheckActivityServiceImportCheckValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
 }
 
 // checkServiceImportCheckFailureValue checks text and cycles before conversion.
@@ -208566,6 +212500,18 @@ func checkStoppedAgentActivityStoppedAgentActivityValue(in *StoppedAgentActivity
 		}
 	}
 	return "", nil
+}
+
+// checkStoppingRepositoryCheckValue checks text and cycles before conversion.
+func checkStoppingRepositoryCheckValue(in *StoppingRepositoryCheck) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkRepositoryCheckActivityStoppingRepositoryCheckValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
 }
 
 // checkStoryActorValue checks text and cycles before conversion.
@@ -211996,6 +215942,9 @@ func checkTestRepairTestRepairValue(in *TestRepair, active map[any]bool) (string
 		if suffix, err := checkRepairCandidateRepairCandidateValue(in.Candidate, active); err != nil {
 			return generatedJSONChildPath("", "candidate", false) + suffix, err
 		}
+		if suffix, err := checkArchitectBriefRunningRepositoryCheckValue(in.RunningCheck, active); err != nil {
+			return generatedJSONChildPath("", "running_check", false) + suffix, err
+		}
 		if branch1, ok := in.Approval.AsAvailable(); ok {
 			_ = branch1
 			if suffix, err := checkLegacyCleanupRepairApprovalAvailableValue(branch1, active); err != nil {
@@ -213003,6 +216952,18 @@ func checkUnconfirmedCheckValue(in *UnconfirmedCheck) error {
 	return nil
 }
 
+// checkUnobservedRepositoryCheckValue checks text and cycles before conversion.
+func checkUnobservedRepositoryCheckValue(in *UnobservedRepositoryCheck) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefUnobservedRepositoryCheckValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkUnreadableRunValue checks text and cycles before conversion.
 func checkUnreadableRunValue(in *UnreadableRun) error {
 	if in == nil {
@@ -213088,6 +217049,30 @@ func checkUnresolvedWorkingCopyIndexUnresolvedWorkingCopyIndexValue(in *Unresolv
 	if in != nil {
 	}
 	return "", nil
+}
+
+// checkUnsavedEarlierRepositoryCheckValue checks text and cycles before conversion.
+func checkUnsavedEarlierRepositoryCheckValue(in *UnsavedEarlierRepositoryCheck) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefUnsavedEarlierRepositoryCheckValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkUnsavedRepositoryCheckValue checks text and cycles before conversion.
+func checkUnsavedRepositoryCheckValue(in *UnsavedRepositoryCheck) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefUnsavedRepositoryCheckValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
 }
 
 // checkUnsubmittedBriefValue checks text and cycles before conversion.
@@ -214104,6 +218089,12 @@ func checkWorkspaceActivityWorkspaceActivityWorkValue(in *WorkspaceActivityWork,
 		if branch1, ok := in.Actor.AsHighbay(); ok {
 			_ = branch1
 			if suffix, err := checkWorkspaceActivityWorkspaceOperationActivityValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "actor", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Actor.AsRepositoryCheck(); ok {
+			_ = branch1
+			if suffix, err := checkRepositoryCheckActivityRepositoryCheckActivityValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "actor", false), "value", false) + suffix, err
 			}
 		}

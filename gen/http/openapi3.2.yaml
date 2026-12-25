@@ -491,13 +491,11 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                     - subject:
                                         type: verification
                                         value:
@@ -505,13 +503,11 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                     - subject:
                                         type: verification
                                         value:
@@ -519,13 +515,11 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                     - subject:
                                         type: verification
                                         value:
@@ -533,13 +527,11 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -636,11 +628,14 @@ paths:
                                         accepts_requests: true
                                         blocked_step: prepare_dependency_update
                                         reason:
-                                            type: earlier_check
+                                            type: reading_saved_check
+                                            value: {}
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: unsaved
                                             value:
-                                                check: baseline
-                                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                                module_path: Omnis ut et.
+                                                reason: storage
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -882,7 +877,7 @@ paths:
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: original_folder_required
+                                    state: waiting_for_baseline
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -1443,6 +1438,12 @@ paths:
                                                   module: "35"
                                                   resolved_version: o
                                     repair_id: 7704542efcce2b9fb23190347d0a500a
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: unsaved
+                                            value:
+                                                reason: storage
                                     state: ready_for_approval
                                     target_branch: Occaecati distinctio nihil quod.
                                     worker_action: resume
@@ -1595,13 +1596,11 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                     - subject:
                                         type: verification
                                         value:
@@ -1609,13 +1608,11 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -1712,11 +1709,14 @@ paths:
                                         accepts_requests: true
                                         blocked_step: prepare_dependency_update
                                         reason:
-                                            type: earlier_check
+                                            type: reading_saved_check
+                                            value: {}
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: unsaved
                                             value:
-                                                check: baseline
-                                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                                module_path: Omnis ut et.
+                                                reason: storage
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -1921,7 +1921,7 @@ paths:
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: original_folder_required
+                                    state: waiting_for_baseline
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -2469,6 +2469,12 @@ paths:
                                                   module: "35"
                                                   resolved_version: o
                                     repair_id: 7704542efcce2b9fb23190347d0a500a
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: unsaved
+                                            value:
+                                                reason: storage
                                     state: ready_for_approval
                                     target_branch: Occaecati distinctio nihil quod.
                                     worker_action: resume
@@ -9518,13 +9524,11 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                     - subject:
                                         type: verification
                                         value:
@@ -9532,13 +9536,11 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                     - subject:
                                         type: verification
                                         value:
@@ -9546,13 +9548,11 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -9649,11 +9649,14 @@ paths:
                                         accepts_requests: true
                                         blocked_step: prepare_dependency_update
                                         reason:
-                                            type: earlier_check
+                                            type: reading_saved_check
+                                            value: {}
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: unsaved
                                             value:
-                                                check: baseline
-                                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                                module_path: Omnis ut et.
+                                                reason: storage
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -9842,7 +9845,7 @@ paths:
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: original_folder_required
+                                    state: waiting_for_baseline
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -10391,6 +10394,12 @@ paths:
                                                   module: "35"
                                                   resolved_version: o
                                     repair_id: 7704542efcce2b9fb23190347d0a500a
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: unsaved
+                                            value:
+                                                reason: storage
                                     state: ready_for_approval
                                     target_branch: Occaecati distinctio nihil quod.
                                     worker_action: resume
@@ -15005,11 +15014,14 @@ paths:
                                         accepts_requests: true
                                         blocked_step: prepare_dependency_update
                                         reason:
-                                            type: earlier_check
+                                            type: reading_saved_check
+                                            value: {}
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: unsaved
                                             value:
-                                                check: baseline
-                                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                                module_path: Omnis ut et.
+                                                reason: storage
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -15904,11 +15916,14 @@ paths:
                                         accepts_requests: true
                                         blocked_step: prepare_dependency_update
                                         reason:
-                                            type: earlier_check
+                                            type: reading_saved_check
+                                            value: {}
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: unsaved
                                             value:
-                                                check: baseline
-                                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                                module_path: Omnis ut et.
+                                                reason: storage
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -19241,11 +19256,14 @@ paths:
                                         accepts_requests: true
                                         blocked_step: prepare_dependency_update
                                         reason:
-                                            type: earlier_check
+                                            type: reading_saved_check
+                                            value: {}
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: unsaved
                                             value:
-                                                check: baseline
-                                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                                module_path: Omnis ut et.
+                                                reason: storage
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -31940,6 +31958,101 @@ paths:
                                 name: unavailable
                                 temporary: false
                                 timeout: false
+    /workspace/adoption/changes/{change_id}/continue:
+        post:
+            tags:
+                - highbay
+            summary: continue_repository_design highbay
+            description: 'Send the Architect the notification a saved request or migration waits for once its checks pass on the observed commit. Highbay sends it itself when the last check finishes while the checkout is on that commit; when the checks finished while the checkout was on another commit, the owner continues here after returning to it. Highbay sends only the notification that waits, keeps the saved scope and answers, and starts no check. It never resends a notification it could not confirm: Retry does that.'
+            operationId: highbay#continue_repository_design
+            parameters:
+                - name: change_id
+                  in: path
+                  description: The saved request, or a migration the owner started without a feature.
+                  required: true
+                  schema:
+                    type: string
+                    description: The saved request, or a migration the owner started without a feature.
+                    example: vj8
+                    minLength: 1
+                  example: vj8
+            requestBody:
+                description: Request body for continue_repository_design.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RunBaselineCheckRequestBody'
+                        example:
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The owner has no saved request or migration with this identifier.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The request, the migration, the checkout or its check readiness changed after the page loaded, or the inspected folder differs from the migration''s saved folder. Highbay sent nothing. Discover shows the next step.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: Highbay could not inspect the project folder it opened at startup after that folder was removed or replaced, or the Architect''s selected client or permissions prevent starting it. The message explains how to recover.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'team_unavailable: Highbay could not check the Architect client''s launch options, reach the project channel, or wake the Architect.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: team_unavailable
+                                temporary: false
+                                timeout: false
     /workspace/adoption/checks/{op_id}/confirm-stopped:
         post:
             tags:
@@ -32219,7 +32332,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: No running check has this operation ID: it finished, is already stopping, or a different check runs now.'
+                    description: 'conflict: No running check has this operation ID: it finished, is already stopping, or a different check runs now. Also returned for a running check this server cannot stop: one that started before this server started, or one whose result Highbay is retrying to save.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -32925,7 +33038,7 @@ paths:
                                 migration_change_id: Ex quia.
                                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                state: restart
+                                state: original_folder_required
                                 target_branch: Et mollitia iure rerum at.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -33046,7 +33159,7 @@ paths:
                                 migration_change_id: Aliquam dolores sapiente perspiciatis.
                                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                state: checkout_changed
+                                state: waiting_for_baseline
                                 target_branch: Illum at similique eos et sed.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -33352,7 +33465,7 @@ paths:
                                 migration_change_id: Veniam qui unde.
                                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                state: stopped
+                                state: ready
                                 target_branch: Aut occaecati.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -33648,6 +33761,12 @@ paths:
                                               module: "35"
                                               resolved_version: o
                                 repair_id: 7704542efcce2b9fb23190347d0a500a
+                                running_check:
+                                    op_id: Deserunt tenetur nesciunt est minus architecto.
+                                    progress:
+                                        type: unsaved
+                                        value:
+                                            reason: storage
                                 state: ready_for_approval
                                 target_branch: Odit qui quis sequi consectetur.
                                 worker_action: resume
@@ -33839,6 +33958,12 @@ paths:
                                               module: "35"
                                               resolved_version: o
                                 repair_id: 7704542efcce2b9fb23190347d0a500a
+                                running_check:
+                                    op_id: Deserunt tenetur nesciunt est minus architecto.
+                                    progress:
+                                        type: unsaved
+                                        value:
+                                            reason: storage
                                 state: ready_for_approval
                                 target_branch: Nostrum voluptatem in dolore est commodi accusantium.
                                 worker_action: resume
@@ -34110,6 +34235,12 @@ paths:
                                         state: running
                                         verdict: tests_failed
                                 repair_id: 7704542efcce2b9fb23190347d0a500a
+                                running_check:
+                                    op_id: Deserunt tenetur nesciunt est minus architecto.
+                                    progress:
+                                        type: unsaved
+                                        value:
+                                            reason: storage
                                 state: ready_for_approval
                                 target_branch: Ipsa itaque culpa voluptatem nemo voluptatem autem.
                                 worker_action: resume
@@ -35709,13 +35840,11 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                     - subject:
                                         type: verification
                                         value:
@@ -35723,13 +35852,11 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                         - actor:
-                                            type: design_check
-                                            value:
-                                                step: generating
+                                            type: highbay
+                                            value: build_setup
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -35826,11 +35953,14 @@ paths:
                                         accepts_requests: true
                                         blocked_step: prepare_dependency_update
                                         reason:
-                                            type: earlier_check
+                                            type: reading_saved_check
+                                            value: {}
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: unsaved
                                             value:
-                                                check: baseline
-                                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                                module_path: Omnis ut et.
+                                                reason: storage
                                     service_imports:
                                         groups:
                                             - count: 1240408091808089644
@@ -36004,7 +36134,7 @@ paths:
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: original_folder_required
+                                    state: waiting_for_baseline
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -36551,6 +36681,12 @@ paths:
                                                   module: "35"
                                                   resolved_version: o
                                     repair_id: 7704542efcce2b9fb23190347d0a500a
+                                    running_check:
+                                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                                        progress:
+                                            type: unsaved
+                                            value:
+                                                reason: storage
                                     state: ready_for_approval
                                     target_branch: Occaecati distinctio nihil quod.
                                     worker_action: resume
@@ -38845,11 +38981,14 @@ components:
                         accepts_requests: true
                         blocked_step: prepare_dependency_update
                         reason:
-                            type: earlier_check
+                            type: reading_saved_check
+                            value: {}
+                    running_check:
+                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                        progress:
+                            type: unsaved
                             value:
-                                check: baseline
-                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                module_path: Omnis ut et.
+                                reason: storage
                     service_imports:
                         groups:
                             - count: 1240408091808089644
@@ -39496,7 +39635,7 @@ components:
                     example: Est incidunt esse ut delectus ad reprehenderit.
                 state:
                     type: string
-                    description: 'Progress or outcome of the selected module''s check. Only a running check can be stopped, with stop_repository_check. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check''s commands ended with verdict, but Highbay has not yet confirmed that the check''s temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.'
+                    description: 'Progress or outcome of the selected module''s check. Only a running check can be stopped, with stop_repository_check, and not one the workspace''s running_check marks unobserved or unsaved. stopping: the owner stopped it and Highbay is ending its commands. cleanup_pending: the check''s commands ended with verdict, but Highbay has not yet confirmed that the check''s temporary files were removed, so the verdict is not used; retry_check_cleanup confirms the removal and makes verdict the state. cleanup_unverified: Highbay can no longer confirm the removal, so the verdict is never used and only a fresh check (rerun_baseline_check) replaces it.'
                     example: running
                     enum:
                         - running
@@ -39870,11 +40009,14 @@ components:
                         accepts_requests: true
                         blocked_step: prepare_dependency_update
                         reason:
-                            type: earlier_check
+                            type: reading_saved_check
+                            value: {}
+                    running_check:
+                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                        progress:
+                            type: unsaved
                             value:
-                                check: baseline
-                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                module_path: Omnis ut et.
+                                reason: storage
                     service_imports:
                         groups:
                             - count: 1240408091808089644
@@ -39925,10 +40067,11 @@ components:
                 - head_commit
         BriefAction:
             type: string
-            description: The next action the owner can take. Start selects scope for a current commit. Retry sends an unsent or unconfirmed notification.
+            description: The next action the owner can take. Start selects scope for a current commit. Continue sends the Architect the notification the request waits for after its checks passed while the checkout was on another commit. Retry sends an unsent or unconfirmed notification.
             example: none
             enum:
                 - start
+                - continue
                 - retry
                 - none
         BriefAttachmentInfo:
@@ -48779,7 +48922,7 @@ components:
                     pattern: ^[0-9a-f]{32}$
                 state:
                     type: string
-                    description: Running means Go is selecting dependencies and the owner can stop the check. Stopping means Highbay is ending the commands after the owner's stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.
+                    description: 'Running means the check has no saved result yet: Go is selecting dependencies and the owner can stop the check, unless the workspace''s running_check marks it unobserved or unsaved. Stopping means Highbay is ending the commands after the owner''s stop. A stopped check restarts only with retry_repository_check. Failed means the check could not advance design. Passed means the next check is starting with the selected dependencies.'
                     example: running
                     enum:
                         - running
@@ -50397,7 +50540,7 @@ components:
                     type: string
                     description: Go module read by the earlier check.
                     example: Omnis ut et.
-            description: Highbay must settle this repository check before starting a check or repair on the selected checkout. Its commands may still run, or its outcome or follow-up may still be pending.
+            description: Highbay must settle this repository check before starting a check or repair on the selected checkout. Its commands may still run, or its outcome or follow-up may still be pending. A check whose result Highbay could not save is an unsaved_check instead.
             example:
                 check: baseline
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -51174,6 +51317,28 @@ components:
                 - name
                 - kind
                 - definition
+        GoTestPackages:
+            type: object
+            properties:
+                failed:
+                    type: integer
+                    description: Finished packages whose tests or build failed.
+                    example: 4344161580480527843
+                    format: int64
+                    minimum: 0
+                finished:
+                    type: integer
+                    description: Packages go test reported as passed, failed or skipped, including packages without tests.
+                    example: 866440153137309796
+                    format: int64
+                    minimum: 0
+            description: Packages go test has reported so far. go test builds and runs packages at the same time and announces no total, so these counts name no package and imply no remaining work.
+            example:
+                failed: 4344161580480527843
+                finished: 866440153137309796
+            required:
+                - finished
+                - failed
         GoaMethodSource:
             type: object
             properties:
@@ -53145,6 +53310,30 @@ components:
             type: object
             description: The listing this file was selected from does not compare the Builder's commits with the assignment's base. Its committed state says why.
             example: {}
+        ObservedRepositoryCheck:
+            type: object
+            properties:
+                check:
+                    type: string
+                    description: 'Which check holds the slot: dependencies selects Go modules, and baseline runs the module''s tests.'
+                    example: baseline
+                    enum:
+                        - dependencies
+                        - baseline
+                observation:
+                    $ref: '#/components/schemas/RunningRepositoryCheck'
+            description: A baseline or design dependency check holding the slot, with Highbay's latest observation of it.
+            example:
+                check: baseline
+                observation:
+                    op_id: Deserunt tenetur nesciunt est minus architecto.
+                    progress:
+                        type: unsaved
+                        value:
+                            reason: storage
+            required:
+                - check
+                - observation
         OpenBuildRefusal:
             type: object
             properties:
@@ -53728,6 +53917,10 @@ components:
             required:
                 - count
                 - example_dir
+        PassedDependencyCheck:
+            type: object
+            description: The design dependency check passed. Its saved result keeps the slot until the next step, such as the baseline tests, takes it or the slot is released.
+            example: {}
         PendingBriefCorrection:
             type: object
             properties:
@@ -57451,6 +57644,94 @@ components:
                 - finding_id
                 - outcome
                 - observation
+        RepositoryCheckActivity:
+            type: object
+            properties:
+                state:
+                    type: object
+                    description: What the check holding the slot is doing.
+                    example:
+                        type: dependencies_passed
+                        value: {}
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - progress
+                            value:
+                                $ref: '#/components/schemas/ObservedRepositoryCheck'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - stopping
+                            value:
+                                $ref: '#/components/schemas/StoppingRepositoryCheck'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - dependencies_passed
+                            value:
+                                $ref: '#/components/schemas/PassedDependencyCheck'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - service_imports
+                            value:
+                                $ref: '#/components/schemas/ServiceImportCheck'
+                          required:
+                            - type
+                            - value
+            description: The first-use repository check that holds Highbay's check slot, read in the same step as the slot itself. During first-use setup one check at a time holds the slot, and it can belong to an earlier checkout than the one Discover shows, which then waits for it. A check waiting for the owner to confirm that its commands ended has no entry.
+            example:
+                state:
+                    type: dependencies_passed
+                    value: {}
+            required:
+                - state
+        RepositoryCheckPreparation:
+            type: object
+            properties:
+                step:
+                    $ref: '#/components/schemas/RepositoryCheckStep'
+            description: Highbay is checking the selected commit's dependencies or preparing its module for tests.
+            example:
+                step: dependency_source
+            required:
+                - step
+        RepositoryCheckSaveFailure:
+            type: string
+            description: 'no_space: the disk or quota that holds the project''s state folder, where Highbay saves the check''s result, is full, so freeing space lets a later try succeed. storage: any other failure to read or write the project''s saved state.'
+            example: storage
+            enum:
+                - no_space
+                - storage
+        RepositoryCheckStep:
+            type: string
+            description: 'source: Highbay copies the committed module. modules: Go prepares dependencies and selects test packages. dependency_source: Highbay prepares the checked repository for dependency resolution. dependencies: Highbay checks the selected commit''s Go dependency graph. repair_design: Highbay evaluates a dependency update''s committed design.'
+            example: dependency_source
+            enum:
+                - source
+                - modules
+                - dependency_source
+                - dependencies
+                - repair_design
         RepositoryCheckWait:
             type: object
             properties:
@@ -57472,11 +57753,8 @@ components:
                     type: object
                     description: What Highbay must settle before the current checkout can start another check or a new repair.
                     example:
-                        type: earlier_check
-                        value:
-                            check: baseline
-                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                            module_path: Omnis ut et.
+                        type: reading_saved_check
+                        value: {}
                     anyOf:
                         - type: object
                           properties:
@@ -57486,6 +57764,17 @@ components:
                                     - earlier_check
                             value:
                                 $ref: '#/components/schemas/EarlierRepositoryCheck'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - unsaved_check
+                            value:
+                                $ref: '#/components/schemas/UnsavedEarlierRepositoryCheck'
                           required:
                             - type
                             - value
@@ -57505,11 +57794,8 @@ components:
                 accepts_requests: true
                 blocked_step: prepare_dependency_update
                 reason:
-                    type: earlier_check
-                    value:
-                        check: baseline
-                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                        module_path: Omnis ut et.
+                    type: reading_saved_check
+                    value: {}
             required:
                 - reason
                 - blocked_step
@@ -58107,12 +58393,13 @@ components:
                     $ref: '#/components/schemas/RepositoryCommit'
                 state:
                     type: string
-                    description: Outstanding migration work before the saved feature can start. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.
-                    example: original_folder_required
+                    description: Outstanding migration work before the saved feature can start. ready_to_plan means the checks passed on the starting commit and the Architect has not been asked to plan the migration yet, for example because another commit was checked out when they finished; the owner continues it with continue_repository_design. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.
+                    example: waiting_for_baseline
                     enum:
                         - waiting_for_baseline
                         - waiting_for_architect
                         - retry_architect
+                        - ready_to_plan
                         - restart
                         - review_service_imports
                         - unowned_files
@@ -58169,7 +58456,7 @@ components:
                 migration_change_id: Consectetur consectetur sit vel voluptas.
                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                state: original_folder_required
+                state: waiting_for_baseline
                 target_branch: Id id a.
             required:
                 - migration_change_id
@@ -59174,6 +59461,75 @@ components:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             required:
                 - commit
+        RunningRepositoryCheck:
+            type: object
+            properties:
+                op_id:
+                    type: string
+                    description: Operation ID of the running check this observation describes.
+                    example: Deserunt tenetur nesciunt est minus architecto.
+                progress:
+                    type: object
+                    description: What the check reported last, that Highbay cannot observe it, or that Highbay is still saving its result. Only a check reporting preparing or testing can be stopped.
+                    example:
+                        type: unsaved
+                        value:
+                            reason: storage
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - preparing
+                            value:
+                                $ref: '#/components/schemas/RepositoryCheckPreparation'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - testing
+                            value:
+                                $ref: '#/components/schemas/GoTestPackages'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - unobserved
+                            value:
+                                $ref: '#/components/schemas/UnobservedRepositoryCheck'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - unsaved
+                            value:
+                                $ref: '#/components/schemas/UnsavedRepositoryCheck'
+                          required:
+                            - type
+                            - value
+            description: What Highbay observes of a running repository check. The server sends it with the workspace and never saves it, so it describes the moment of the read.
+            example:
+                op_id: Deserunt tenetur nesciunt est minus architecto.
+                progress:
+                    type: unsaved
+                    value:
+                        reason: storage
+            required:
+                - op_id
+                - progress
         SaveDiagramLayoutPayload:
             type: object
             properties:
@@ -59580,6 +59936,10 @@ components:
                 - outside_service
                 - ignored_source
                 - client_files
+        ServiceImportCheck:
+            type: object
+            description: Highbay checks the committed design's service boundaries. The check reuses the passed baseline's operation and reports no progress.
+            example: {}
         ServiceImportCheckFailure:
             type: object
             properties:
@@ -62921,6 +63281,21 @@ components:
             required:
                 - reason
                 - last_report
+        StoppingRepositoryCheck:
+            type: object
+            properties:
+                check:
+                    type: string
+                    description: 'Which check the owner stopped: dependencies selects Go modules, and baseline runs the module''s tests.'
+                    example: dependencies
+                    enum:
+                        - dependencies
+                        - baseline
+            description: A baseline or design dependency check the owner stopped. It keeps the slot until its commands end.
+            example:
+                check: dependencies
+            required:
+                - check
         StoryActor:
             type: object
             properties:
@@ -78237,6 +78612,8 @@ components:
                             - value
                 repair_id:
                     $ref: '#/components/schemas/TestRepairID'
+                running_check:
+                    $ref: '#/components/schemas/RunningRepositoryCheck'
                 state:
                     $ref: '#/components/schemas/TestRepairState'
                 target_branch:
@@ -78334,6 +78711,12 @@ components:
                               module: "35"
                               resolved_version: o
                 repair_id: 7704542efcce2b9fb23190347d0a500a
+                running_check:
+                    op_id: Deserunt tenetur nesciunt est minus architecto.
+                    progress:
+                        type: unsaved
+                        value:
+                            reason: storage
                 state: ready_for_approval
                 target_branch: Occaecati distinctio nihil quod.
                 worker_action: resume
@@ -81553,6 +81936,10 @@ components:
                 idempotency_key: vai
             required:
                 - idempotency_key
+        UnobservedRepositoryCheck:
+            type: object
+            description: The check started before this server started, so this server can neither follow nor stop it. Discover updates once the earlier check's files are released.
+            example: {}
         UnreadableRun:
             type: object
             properties:
@@ -81638,6 +82025,45 @@ components:
             type: object
             description: The index holds unresolved merge stages for the path, so there is no single index version to compare with HEAD or with the working file. The current working file can still have text.
             example: {}
+        UnsavedEarlierRepositoryCheck:
+            type: object
+            properties:
+                check:
+                    type: string
+                    description: 'Which check''s result is unsaved: dependencies selects Go modules, and baseline runs the module''s tests.'
+                    example: baseline
+                    enum:
+                        - dependencies
+                        - baseline
+                commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                module_path:
+                    type: string
+                    description: Go module read by the earlier check.
+                    example: Aut hic et.
+                reason:
+                    $ref: '#/components/schemas/RepositoryCheckSaveFailure'
+            description: Highbay could not save the result of the repository check that holds the slot, and keeps trying until a save succeeds; the check does not run again. Read with the saved checks this wait reports, so a later save changes the workspace version. It says nothing about what the selected checkout can do once the result is saved.
+            example:
+                check: baseline
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                module_path: Aut hic et.
+                reason: storage
+            required:
+                - check
+                - commit
+                - module_path
+                - reason
+        UnsavedRepositoryCheck:
+            type: object
+            properties:
+                reason:
+                    $ref: '#/components/schemas/RepositoryCheckSaveFailure'
+            description: 'Highbay could not save this check''s result and keeps trying until a save succeeds. The check cannot be stopped meanwhile. This says nothing about whether the check''s Go commands ended: the saved result says that once a save succeeds and replaces this.'
+            example:
+                reason: storage
+            required:
+                - reason
         UnsubmittedBrief:
             type: object
             description: No brief has been accepted for this submission key.
@@ -86536,16 +86962,14 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/WorkspaceActivityWork'
-                    description: Current agents in team order, followed by saved Design updates in queue order, Highbay operations and the running design check.
+                    description: Current agents in team order, followed by saved Design updates in queue order, the first-use repository check or the project's initialization, Highbay's other operations and the running design check.
                     example:
                         - actor:
-                            type: design_check
-                            value:
-                                step: generating
+                            type: highbay
+                            value: build_setup
                         - actor:
-                            type: design_check
-                            value:
-                                step: generating
+                            type: highbay
+                            value: build_setup
                     minItems: 1
             description: Current observed activity for one subject, in an order that is independent of progress updates.
             example:
@@ -86556,13 +86980,11 @@ components:
                         run_id: "5"
                 work:
                     - actor:
-                        type: design_check
-                        value:
-                            step: generating
+                        type: highbay
+                        value: build_setup
                     - actor:
-                        type: design_check
-                        value:
-                            step: generating
+                        type: highbay
+                        value: build_setup
             required:
                 - subject
                 - work
@@ -86571,11 +86993,10 @@ components:
             properties:
                 actor:
                     type: object
-                    description: A role, project operation, running design check, or saved Design update.
+                    description: A role, project operation, first-use repository check, running design check, or saved Design update.
                     example:
-                        type: design_check
-                        value:
-                            step: generating
+                        type: highbay
+                        value: build_setup
                     anyOf:
                         - type: object
                           properties:
@@ -86604,6 +87025,17 @@ components:
                             type:
                                 type: string
                                 enum:
+                                    - repository_check
+                            value:
+                                $ref: '#/components/schemas/RepositoryCheckActivity'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
                                     - design_check
                             value:
                                 $ref: '#/components/schemas/DesignCheckProgress'
@@ -86624,9 +87056,8 @@ components:
             description: Work observed by the server, including saved Design updates still in the queue.
             example:
                 actor:
-                    type: design_check
-                    value:
-                        step: generating
+                    type: highbay
+                    value: build_setup
             required:
                 - actor
         WorkspaceAdoption:
@@ -86646,6 +87077,8 @@ components:
                     $ref: '#/components/schemas/RepositoryInspection'
                 repository_check_wait:
                     $ref: '#/components/schemas/RepositoryCheckWait'
+                running_check:
+                    $ref: '#/components/schemas/RunningRepositoryCheck'
                 service_imports:
                     $ref: '#/components/schemas/ServiceImportReview'
                 unconfirmed_check:
@@ -86747,11 +87180,14 @@ components:
                     accepts_requests: true
                     blocked_step: prepare_dependency_update
                     reason:
-                        type: earlier_check
+                        type: reading_saved_check
+                        value: {}
+                running_check:
+                    op_id: Deserunt tenetur nesciunt est minus architecto.
+                    progress:
+                        type: unsaved
                         value:
-                            check: baseline
-                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                            module_path: Omnis ut et.
+                            reason: storage
                 service_imports:
                     groups:
                         - count: 1240408091808089644
@@ -87399,11 +87835,11 @@ components:
                 - started_at
         WorkspaceOperationActivity:
             type: string
-            description: An observed Highbay operation, including a passing verification result that does not require action.
+            description: An observed Highbay operation, including a passing verification result that does not require action. The first-use check holding Highbay's check slot is a repository_check entry instead.
             example: build_setup
             enum:
                 - initializing
-                - baseline
+                - repair_check
                 - build_setup
                 - verification_running
                 - verification_passed
@@ -87423,13 +87859,11 @@ components:
                                 run_id: "5"
                           work:
                             - actor:
-                                type: design_check
-                                value:
-                                    step: generating
+                                type: highbay
+                                value: build_setup
                             - actor:
-                                type: design_check
-                                value:
-                                    step: generating
+                                type: highbay
+                                value: build_setup
                         - subject:
                             type: verification
                             value:
@@ -87437,13 +87871,11 @@ components:
                                 run_id: "5"
                           work:
                             - actor:
-                                type: design_check
-                                value:
-                                    step: generating
+                                type: highbay
+                                value: build_setup
                             - actor:
-                                type: design_check
-                                value:
-                                    step: generating
+                                type: highbay
+                                value: build_setup
                 adoption:
                     $ref: '#/components/schemas/WorkspaceAdoption'
                 agreement_summaries:
@@ -87714,13 +88146,11 @@ components:
                             run_id: "5"
                       work:
                         - actor:
-                            type: design_check
-                            value:
-                                step: generating
+                            type: highbay
+                            value: build_setup
                         - actor:
-                            type: design_check
-                            value:
-                                step: generating
+                            type: highbay
+                            value: build_setup
                     - subject:
                         type: verification
                         value:
@@ -87728,13 +88158,11 @@ components:
                             run_id: "5"
                       work:
                         - actor:
-                            type: design_check
-                            value:
-                                step: generating
+                            type: highbay
+                            value: build_setup
                         - actor:
-                            type: design_check
-                            value:
-                                step: generating
+                            type: highbay
+                            value: build_setup
                 adoption:
                     baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -87831,11 +88259,14 @@ components:
                         accepts_requests: true
                         blocked_step: prepare_dependency_update
                         reason:
-                            type: earlier_check
+                            type: reading_saved_check
+                            value: {}
+                    running_check:
+                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                        progress:
+                            type: unsaved
                             value:
-                                check: baseline
-                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                module_path: Omnis ut et.
+                                reason: storage
                     service_imports:
                         groups:
                             - count: 1240408091808089644
@@ -88009,7 +88440,7 @@ components:
                     migration_change_id: Consectetur consectetur sit vel voluptas.
                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    state: original_folder_required
+                    state: waiting_for_baseline
                     target_branch: Id id a.
                 open_build:
                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -88556,6 +88987,12 @@ components:
                                   module: "35"
                                   resolved_version: o
                     repair_id: 7704542efcce2b9fb23190347d0a500a
+                    running_check:
+                        op_id: Deserunt tenetur nesciunt est minus architecto.
+                        progress:
+                            type: unsaved
+                            value:
+                                reason: storage
                     state: ready_for_approval
                     target_branch: Occaecati distinctio nihil quod.
                     worker_action: resume

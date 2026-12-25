@@ -700,6 +700,11 @@ export interface GoSourceSymbol {
   name: string;
 }
 
+export interface GoTestPackages {
+  failed: number;
+  finished: number;
+}
+
 export interface GoaMethodSource {
   definition: GoSourceLocation;
   name: string;
@@ -888,6 +893,11 @@ export type NoRepositoryFindingFiles = Record<string, never>;
 
 export type NotComparedCommits = Record<string, never>;
 
+export interface ObservedRepositoryCheck {
+  check: "dependencies" | "baseline";
+  observation: RunningRepositoryCheck;
+}
+
 export interface OpenDesignDocumentRequestBody {
   path: string;
   request_revision: string;
@@ -897,6 +907,8 @@ export interface OutsideServiceDesignPackages {
   count: number;
   example_dir: string;
 }
+
+export type PassedDependencyCheck = Record<string, never>;
 
 export interface PendingBriefCorrection {
   subject: BriefCorrectionSubject;
@@ -1108,10 +1120,18 @@ export interface ReportedAgentActivity {
   last_report: AgentReport;
 }
 
+export interface RepositoryCheckActivity {
+  state: ({ "type": "progress"; "value": ObservedRepositoryCheck } | { "type": "stopping"; "value": StoppingRepositoryCheck } | { "type": "dependencies_passed"; "value": PassedDependencyCheck } | { "type": "service_imports"; "value": ServiceImportCheck });
+}
+
+export interface RepositoryCheckPreparation {
+  step: "source" | "modules" | "dependency_source" | "dependencies" | "repair_design";
+}
+
 export interface RepositoryCheckWait {
   accepts_requests: boolean;
   blocked_step: "run_baseline" | "restart_check" | "fix_tests" | "prepare_dependency_update" | "rerun_baseline";
-  reason: ({ "type": "earlier_check"; "value": EarlierRepositoryCheck } | { "type": "reading_saved_check"; "value": ReadingSavedRepositoryCheck });
+  reason: ({ "type": "earlier_check"; "value": EarlierRepositoryCheck } | { "type": "unsaved_check"; "value": UnsavedEarlierRepositoryCheck } | { "type": "reading_saved_check"; "value": ReadingSavedRepositoryCheck });
 }
 
 export interface RepositoryDocumentCatalog {
@@ -1175,7 +1195,7 @@ export interface RepositoryMigration {
   migration_change_id: string;
   migration_commit?: string;
   starting_commit: string;
-  state: "waiting_for_baseline" | "waiting_for_architect" | "retry_architect" | "restart" | "review_service_imports" | "unowned_files" | "designing" | "cleanup" | "checkout_changed" | "original_folder_required" | "ready" | "stopped";
+  state: "waiting_for_baseline" | "waiting_for_architect" | "retry_architect" | "ready_to_plan" | "restart" | "review_service_imports" | "unowned_files" | "designing" | "cleanup" | "checkout_changed" | "original_folder_required" | "ready" | "stopped";
   target_branch: string;
 }
 
@@ -1252,6 +1272,11 @@ export interface RunBaselineCheckRequestBody {
   commit: string;
 }
 
+export interface RunningRepositoryCheck {
+  op_id: string;
+  progress: ({ "type": "preparing"; "value": RepositoryCheckPreparation } | { "type": "testing"; "value": GoTestPackages } | { "type": "unobserved"; "value": UnobservedRepositoryCheck } | { "type": "unsaved"; "value": UnsavedRepositoryCheck });
+}
+
 export interface SaveDiagramLayoutPayload {
   change_id?: string;
   view_key: string;
@@ -1308,6 +1333,8 @@ export interface ServiceFilesWithoutOwner {
   count: number;
   file: string;
 }
+
+export type ServiceImportCheck = Record<string, never>;
 
 export interface ServiceImportCheckFailure {
   message: string;
@@ -1507,6 +1534,10 @@ export interface StopLiveTargetResult {
 export interface StoppedAgentActivity {
   last_report: ({ "type": "reported"; "value": AgentReport } | { "type": "none"; "value": EmptyAgentReport });
   reason: "stopped" | "before_open";
+}
+
+export interface StoppingRepositoryCheck {
+  check: "dependencies" | "baseline";
 }
 
 export interface StoryActor {
@@ -1981,7 +2012,7 @@ export interface SubmitDesignUpdateRequestBody {
 }
 
 export interface SubmittedBrief {
-  action: "start" | "retry" | "none";
+  action: "start" | "continue" | "retry" | "none";
   architect_read_at?: string;
   attachments: BriefAttachmentInfo[];
   brief: string;
@@ -2121,6 +2152,7 @@ export interface TestRepair {
   message?: string;
   reason: ({ "type": "failed_baseline"; "value": BaselineCheck } | { "type": "dependency_floor"; "value": DependencyFloorBlock });
   repair_id: string;
+  running_check?: RunningRepositoryCheck;
   state: "preparing" | "working" | "checking" | "ready_for_approval" | "interrupted" | "merging" | "merged" | "discarding" | "discarded" | "setup_failed";
   target_branch: string;
   worker_action: "none" | "resume" | "retry";
@@ -2215,6 +2247,8 @@ export interface UndoDesignUpdateRequestBody {
   idempotency_key: string;
 }
 
+export type UnobservedRepositoryCheck = Record<string, never>;
+
 export interface UnreadableRun {
   accepted_at?: string;
   run_id: string;
@@ -2232,6 +2266,17 @@ export interface UnrecordedPersonAnswer {
 }
 
 export type UnresolvedWorkingCopyIndex = Record<string, never>;
+
+export interface UnsavedEarlierRepositoryCheck {
+  check: "dependencies" | "baseline";
+  commit: string;
+  module_path: string;
+  reason: "no_space" | "storage";
+}
+
+export interface UnsavedRepositoryCheck {
+  reason: "no_space" | "storage";
+}
 
 export type UnsubmittedBrief = Record<string, never>;
 
@@ -2441,7 +2486,7 @@ export interface WorkspaceActivity {
 }
 
 export interface WorkspaceActivityWork {
-  actor: ({ "type": "agent"; "value": WorkspaceAgentActivity } | { "type": "highbay"; "value": "initializing" | "baseline" | "build_setup" | "verification_running" | "verification_passed" } | { "type": "design_check"; "value": DesignCheckProgress } | { "type": "design_update"; "value": WorkspaceDesignUpdateActivity });
+  actor: ({ "type": "agent"; "value": WorkspaceAgentActivity } | { "type": "highbay"; "value": "initializing" | "repair_check" | "build_setup" | "verification_running" | "verification_passed" } | { "type": "repository_check"; "value": RepositoryCheckActivity } | { "type": "design_check"; "value": DesignCheckProgress } | { "type": "design_update"; "value": WorkspaceDesignUpdateActivity });
 }
 
 export interface WorkspaceAdoption {
@@ -2452,6 +2497,7 @@ export interface WorkspaceAdoption {
   previous_baseline?: BaselineCheck;
   repository: RepositoryInspection;
   repository_check_wait?: RepositoryCheckWait;
+  running_check?: RunningRepositoryCheck;
   service_imports?: ServiceImportReview;
   unconfirmed_check?: UnconfirmedCheck;
 }
@@ -2474,7 +2520,7 @@ export interface WorkspaceAttention {
 }
 
 export interface WorkspaceChange {
-  action?: "start" | "retry" | "none";
+  action?: "start" | "continue" | "retry" | "none";
   change_id: string;
   deferral?: ProposalDeferral;
   delivery?: BriefDelivery;
@@ -2642,6 +2688,8 @@ export interface GetServiceImportFileRequest {
 export type StartRepositoryBriefRequest = StartRepositoryBriefRequestBody;
 
 export type StartSavedRepositoryBriefRequest = StartSavedRepositoryBriefRequestBody & { "change_id": string };
+
+export type ContinueRepositoryDesignRequest = RunBaselineCheckRequestBody & { "change_id": string };
 
 export type StartRepositoryMigrationRequest = StartRepositoryMigrationRequestBody;
 
@@ -2987,6 +3035,7 @@ export interface Operations {
   get_service_import_file: { request: GetServiceImportFileRequest; result: ServiceImportFile; failure: ServerError };
   start_repository_brief: { request: StartRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
   start_saved_repository_brief: { request: StartSavedRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
+  continue_repository_design: { request: ContinueRepositoryDesignRequest; result: undefined; failure: ServerError };
   start_repository_migration: { request: StartRepositoryMigrationRequest; result: RepositoryMigration; failure: ServerError };
   stop_repository_migration: { request: StopRepositoryMigrationRequest; result: RepositoryMigration; failure: ServerError };
   resume_repository_migration: { request: ResumeRepositoryMigrationRequest; result: undefined; failure: ServerError };
@@ -3243,6 +3292,11 @@ function encodeStartRepositoryBrief(request: StartRepositoryBriefRequest): Encod
 function encodeStartSavedRepositoryBrief(request: StartSavedRepositoryBriefRequest): EncodedRequest {
   const { change_id: _change_id, ...payload } = request;
   return { path: "/workspace/adoption/briefs/" + encodeURIComponent(String(request.change_id)) + "/start", body: JSON.stringify(payload) };
+}
+
+function encodeContinueRepositoryDesign(request: ContinueRepositoryDesignRequest): EncodedRequest {
+  const { change_id: _change_id, ...payload } = request;
+  return { path: "/workspace/adoption/changes/" + encodeURIComponent(String(request.change_id)) + "/continue", body: JSON.stringify(payload) };
 }
 
 function encodeStartRepositoryMigration(request: StartRepositoryMigrationRequest): EncodedRequest {
@@ -3829,6 +3883,10 @@ function decodeStartSavedRepositoryBriefFailure(_status: number, value: unknown)
   return isServerError(value);
 }
 
+function decodeContinueRepositoryDesignFailure(_status: number, value: unknown): value is Operations["continue_repository_design"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeStartRepositoryMigrationFailure(_status: number, value: unknown): value is Operations["start_repository_migration"]["failure"] {
   return isServerError(value);
 }
@@ -4226,6 +4284,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_service_import_file: { method: "GET", success: 200, encode: encodeGetServiceImportFile, decode: isServiceImportFile, decodeFailure: decodeGetServiceImportFileFailure },
   start_repository_brief: { method: "POST", success: 202, encode: encodeStartRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartRepositoryBriefFailure },
   start_saved_repository_brief: { method: "POST", success: 202, encode: encodeStartSavedRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartSavedRepositoryBriefFailure },
+  continue_repository_design: { method: "POST", success: 204, encode: encodeContinueRepositoryDesign, decode: isNoContent, decodeFailure: decodeContinueRepositoryDesignFailure },
   start_repository_migration: { method: "POST", success: 202, encode: encodeStartRepositoryMigration, decode: isRepositoryMigration, decodeFailure: decodeStartRepositoryMigrationFailure },
   stop_repository_migration: { method: "DELETE", success: 200, encode: encodeStopRepositoryMigration, decode: isRepositoryMigration, decodeFailure: decodeStopRepositoryMigrationFailure },
   resume_repository_migration: { method: "POST", success: 204, encode: encodeResumeRepositoryMigration, decode: isNoContent, decodeFailure: decodeResumeRepositoryMigrationFailure },
@@ -9243,6 +9302,24 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "GoTestPackages": {
+    "type": "object",
+    "required": [
+      "finished",
+      "failed"
+    ],
+    "properties": {
+      "failed": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "finished": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "additionalProperties": false
+  },
   "GoaMethodSource": {
     "type": "object",
     "required": [
@@ -10235,6 +10312,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "additionalProperties": false
   },
+  "ObservedRepositoryCheck": {
+    "type": "object",
+    "required": [
+      "check",
+      "observation"
+    ],
+    "properties": {
+      "check": {
+        "type": "string",
+        "enum": [
+          "dependencies",
+          "baseline"
+        ]
+      },
+      "observation": {
+        "$ref": "#/$defs/RunningRepositoryCheck"
+      }
+    },
+    "additionalProperties": false
+  },
   "OpenDesignDocumentRequestBody": {
     "type": "object",
     "required": [
@@ -10266,6 +10363,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       }
     },
+    "additionalProperties": false
+  },
+  "PassedDependencyCheck": {
+    "type": "object",
     "additionalProperties": false
   },
   "PendingBriefCorrection": {
@@ -11268,6 +11369,115 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "RepositoryCheckActivity": {
+    "type": "object",
+    "required": [
+      "state"
+    ],
+    "properties": {
+      "state": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "progress"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ObservedRepositoryCheck"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "stopping"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/StoppingRepositoryCheck"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "dependencies_passed"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/PassedDependencyCheck"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "service_imports"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ServiceImportCheck"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "RepositoryCheckPreparation": {
+    "type": "object",
+    "required": [
+      "step"
+    ],
+    "properties": {
+      "step": {
+        "type": "string",
+        "enum": [
+          "source",
+          "modules",
+          "dependency_source",
+          "dependencies",
+          "repair_design"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "RepositoryCheckWait": {
     "type": "object",
     "required": [
@@ -11307,6 +11517,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               },
               "value": {
                 "$ref": "#/$defs/EarlierRepositoryCheck"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unsaved_check"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/UnsavedEarlierRepositoryCheck"
               }
             },
             "additionalProperties": false
@@ -11732,6 +11961,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "waiting_for_baseline",
           "waiting_for_architect",
           "retry_architect",
+          "ready_to_plan",
           "restart",
           "review_service_imports",
           "unowned_files",
@@ -12015,6 +12245,100 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "properties": {
       "commit": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RunningRepositoryCheck": {
+    "type": "object",
+    "required": [
+      "op_id",
+      "progress"
+    ],
+    "properties": {
+      "op_id": {
+        "type": "string"
+      },
+      "progress": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "preparing"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/RepositoryCheckPreparation"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "testing"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/GoTestPackages"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unobserved"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/UnobservedRepositoryCheck"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unsaved"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/UnsavedRepositoryCheck"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       }
     },
     "additionalProperties": false
@@ -12427,6 +12751,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       }
     },
+    "additionalProperties": false
+  },
+  "ServiceImportCheck": {
+    "type": "object",
     "additionalProperties": false
   },
   "ServiceImportCheckFailure": {
@@ -13753,6 +14081,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "enum": [
           "stopped",
           "before_open"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "StoppingRepositoryCheck": {
+    "type": "object",
+    "required": [
+      "check"
+    ],
+    "properties": {
+      "check": {
+        "type": "string",
+        "enum": [
+          "dependencies",
+          "baseline"
         ]
       }
     },
@@ -15806,6 +16150,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "start",
+          "continue",
           "retry",
           "none"
         ]
@@ -16725,6 +17070,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "repair_id": {
         "type": "string"
       },
+      "running_check": {
+        "$ref": "#/$defs/RunningRepositoryCheck"
+      },
       "state": {
         "type": "string",
         "enum": [
@@ -17221,6 +17569,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "UnobservedRepositoryCheck": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "UnreadableRun": {
     "type": "object",
     "required": [
@@ -17271,6 +17623,54 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   },
   "UnresolvedWorkingCopyIndex": {
     "type": "object",
+    "additionalProperties": false
+  },
+  "UnsavedEarlierRepositoryCheck": {
+    "type": "object",
+    "required": [
+      "check",
+      "commit",
+      "module_path",
+      "reason"
+    ],
+    "properties": {
+      "check": {
+        "type": "string",
+        "enum": [
+          "dependencies",
+          "baseline"
+        ]
+      },
+      "commit": {
+        "type": "string"
+      },
+      "module_path": {
+        "type": "string"
+      },
+      "reason": {
+        "type": "string",
+        "enum": [
+          "no_space",
+          "storage"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "UnsavedRepositoryCheck": {
+    "type": "object",
+    "required": [
+      "reason"
+    ],
+    "properties": {
+      "reason": {
+        "type": "string",
+        "enum": [
+          "no_space",
+          "storage"
+        ]
+      }
+    },
     "additionalProperties": false
   },
   "UnsubmittedBrief": {
@@ -18859,11 +19259,30 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "type": "string",
                 "enum": [
                   "initializing",
-                  "baseline",
+                  "repair_check",
                   "build_setup",
                   "verification_running",
                   "verification_passed"
                 ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "repository_check"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/RepositoryCheckActivity"
               }
             },
             "additionalProperties": false
@@ -18959,6 +19378,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "repository_check_wait": {
         "$ref": "#/$defs/RepositoryCheckWait"
+      },
+      "running_check": {
+        "$ref": "#/$defs/RunningRepositoryCheck"
       },
       "service_imports": {
         "$ref": "#/$defs/ServiceImportReview"
@@ -19265,6 +19687,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "start",
+          "continue",
           "retry",
           "none"
         ]

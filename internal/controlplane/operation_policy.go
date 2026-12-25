@@ -133,6 +133,7 @@ var operationRoles = map[string][]CallerKind{
 	"get_service_import_file":        {CallerUser},
 	"start_repository_brief":         {CallerUser},
 	"start_saved_repository_brief":   {CallerUser},
+	"continue_repository_design":     {CallerUser},
 	"start_repository_migration":     {CallerUser},
 	"stop_repository_migration":      {CallerUser},
 	"resume_repository_migration":    {CallerUser},
@@ -338,6 +339,7 @@ func applyOperationPolicy(
 	e.GetServiceImportFile = wrap("get_service_import_file", e.GetServiceImportFile)
 	e.StartRepositoryBrief = wrap("start_repository_brief", e.StartRepositoryBrief)
 	e.StartSavedRepositoryBrief = wrap("start_saved_repository_brief", e.StartSavedRepositoryBrief)
+	e.ContinueRepositoryDesign = wrap("continue_repository_design", e.ContinueRepositoryDesign)
 	e.StartRepositoryMigration = wrap("start_repository_migration", e.StartRepositoryMigration)
 	e.StopRepositoryMigration = wrap("stop_repository_migration", e.StopRepositoryMigration)
 	e.ResumeRepositoryMigration = wrap("resume_repository_migration", e.ResumeRepositoryMigration)

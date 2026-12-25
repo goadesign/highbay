@@ -18,6 +18,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/mod/modfile"
@@ -41,7 +42,7 @@ var goaValidationLocation = regexp.MustCompile(`^\[(.+\.go):([0-9]+)\] (.+?): (.
 
 // verifyTestRepair checks the saved candidate and records how the original
 // tests fared. Only a distinct test execution receives a second output ID.
-func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRecord) {
+func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRecord, running *runningRepairCheck) {
 	candidate := *repair.Candidate
 	var designOutput *string
 	checkID := candidate.CandidateCheck.OpID
@@ -51,7 +52,7 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 	var shared bool
 	var unparsable error
 	checked, candidateNeedsFreshCheck := c.runRepairVerdict(ctx, checkID, func(work context.Context) (checkHelperResult, error) {
-		return c.runExportedModuleCheck(work, checkID, checkToolRepair, func(root string, evidence *os.Root) (string, error) {
+		return c.runExportedModuleCheck(work, checkID, checkToolRepair, running.observe, func(root string, evidence *os.Root) (string, error) {
 			if err := captureRepositoryDiff(work, repair.Repo, string(repair.Target.Commit),
 				string(repair.Candidate.Commit), evidence); err != nil {
 				return "", err
@@ -78,6 +79,7 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 				return "", err
 			}
 			if repair.DependencyFloor != nil {
+				running.observe(checkHelperProgress{Step: checkStepRepairDesign})
 				var stopped error
 				candidate.DesignCheck, designOutput, stopped = c.checkRepairDesign(work, repair, module)
 				if stopped != nil {
@@ -103,7 +105,7 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 	}
 	candidate.CandidateCheck = check
 	if candidateNeedsFreshCheck || check.State != "passed" {
-		c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) {
+		c.publishRepairCheck(ctx, repair.ID, running, nil, func(current *testRepairRecord) {
 			current.State = "working"
 			if candidateNeedsFreshCheck {
 				candidate.OriginalTestProof = checked.OriginalTestProof
@@ -120,11 +122,20 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 	var originalNeedsFreshCheck bool
 	if !shared {
 		originalID := newOperationID()
+		originalRunning := newRunningRepairCheck(originalID)
 		candidate.OriginalTestProof = repairSetupFailure(originalID, "Checking the starting commit's original tests and fixtures.")
 		candidate.OriginalTestProof.State = "running"
-		c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) { current.Candidate = &candidate })
+		if !c.publishRepairCheck(ctx, repair.ID, running, originalRunning, func(current *testRepairRecord) {
+			current.Candidate = &candidate
+		}) {
+			return
+		}
+		running = originalRunning
 		original, needsFreshCheck := c.runRepairVerdict(ctx, originalID, func(work context.Context) (checkHelperResult, error) {
-			return c.runExportedModuleCheck(work, originalID, checkToolOriginalTests, func(root string, _ *os.Root) (string, error) {
+			if err := work.Err(); err != nil {
+				return checkHelperResult{}, err
+			}
+			return c.runExportedModuleCheck(work, originalID, checkToolOriginalTests, originalRunning.observe, func(root string, _ *os.Root) (string, error) {
 				if err := stageDeclaredTestModules(work, repair.Repo, root, originalFiles); err != nil {
 					return "", err
 				}
@@ -148,7 +159,7 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 		originalNeedsFreshCheck = needsFreshCheck
 	}
 	candidate.OriginalTestProof = proof
-	c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) {
+	c.publishRepairCheck(ctx, repair.ID, running, nil, func(current *testRepairRecord) {
 		current.State = "working"
 		if originalNeedsFreshCheck {
 			current.Message = repairOwnerCleanupWarning
@@ -161,13 +172,73 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 	})
 }
 
+// publishRepairCheck keeps the completed execution in its running task until
+// its result is visible on disk. Only the save is retried. A pending save for
+// the candidate prevents the original tests from starting.
+func (c *ControlPlane) publishRepairCheck(
+	ctx context.Context, id genhighbay.TestRepairID, running, next *runningRepairCheck,
+	apply func(*testRepairRecord),
+) bool {
+	for {
+		published, err := c.tryPublishRepairCheck(id, running, next, apply)
+		if err != nil {
+			otel.Handle(err)
+		}
+		if published || !storageFailed(err) {
+			return published
+		}
+		if !c.waitCheckRecovery(ctx) || ctx.Err() != nil {
+			return false
+		}
+	}
+}
+
+// tryPublishRepairCheck updates only the saved execution this task owns. A
+// distinct original check takes over live progress only after its ID is saved.
+func (c *ControlPlane) tryPublishRepairCheck(
+	id genhighbay.TestRepairID, running, next *runningRepairCheck, apply func(*testRepairRecord),
+) (bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	task := c.repositoryTask(string(id))
+	if task == nil || task.repairCheck != running {
+		return false, nil
+	}
+	repair, found, err := c.cards.loadTestRepair()
+	if err != nil {
+		if storageFailed(err) {
+			running.reportUnsaved(err)
+		}
+		return false, err
+	}
+	if !found || repair.ID != id {
+		return false, nil
+	}
+	recorded := repair.recordedRunningCheck()
+	if recorded == nil || recorded.OpID != running.opID {
+		return false, nil
+	}
+	apply(&repair)
+	err = c.cards.saveTestRepair(repair)
+	if savePublished(err) {
+		if next != nil {
+			task.repairCheck = next
+		}
+		return true, err
+	}
+	if storageFailed(err) {
+		running.reportUnsaved(err)
+	}
+	return false, err
+}
+
 // runRepairModuleCheck runs the committed Go module for Legacy cleanup.
 func (c *ControlPlane) runRepairModuleCheck(
 	ctx context.Context, opID, tool string,
 	export func(ctx context.Context, source string, evidence *os.Root) (string, error),
 ) (*genhighbay.RepairCheck, bool) {
 	checked, needsFreshCheck := c.runRepairVerdict(ctx, opID, func(work context.Context) (checkHelperResult, error) {
-		return c.runExportedModuleCheck(work, opID, tool, func(source string, evidence *os.Root) (string, error) {
+		return c.runExportedModuleCheck(work, opID, tool, nil, func(source string, evidence *os.Root) (string, error) {
 			return export(work, source, evidence)
 		})
 	})
@@ -401,6 +472,7 @@ func (op *checkOperation) checkRepair(
 	} else if err := op.reportServiceImports(); err != nil {
 		return checkHelperResult{}, op.finish(err)
 	}
+	op.report.step(checkStepModules)
 	if _, ok, err := op.prepareDeclaredTestModules(ctx); err != nil || !ok {
 		if err != nil {
 			return checkHelperResult{}, op.finish(err)
@@ -453,7 +525,8 @@ func (op *checkOperation) checkRepair(
 		}
 	}
 
-	events := &repairTestEvents{}
+	op.report.step(checkStepTests)
+	events := &repairTestEvents{report: op.report.packages}
 	op.commandOutput = io.MultiWriter(op.out, events)
 	_, passed, err := op.runGo(ctx, module, "test",
 		"test", "-count=1", "-json", "./...")
