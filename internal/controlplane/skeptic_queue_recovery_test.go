@@ -25,12 +25,18 @@ type skepticPollTeam struct {
 	*teamServiceFixture
 	peek         func(context.Context)
 	acknowledged atomic.Int32
+	landed       []AssignmentGeneration
 }
 
-// BeginSkepticQueueRead counts acknowledgments only when the test's work
-// result reaches the caller.
-func (team *skepticPollTeam) BeginSkepticQueueRead() func() {
-	return func() { team.acknowledged.Add(1) }
+// BeginSkepticQueueRead records the test's work result when it reaches the caller.
+func (team *skepticPollTeam) BeginSkepticQueueRead() SkepticQueueRead {
+	return SkepticQueueRead{
+		Assignment: func(AssignmentGeneration) { team.acknowledged.Add(1) },
+		NoWork: func(ended []AssignmentGeneration) bool {
+			team.landed = ended
+			return false
+		},
+	}
 }
 
 // PendingPersonAnswers waits at the test barrier before reading saved replies.
@@ -67,9 +73,9 @@ func TestDamagedSkepticRunPreservesIndependentWork(t *testing.T) {
 		Subject: &genhighbay.DesignChangeSubject{Target: genhighbay.NewDesignChangeTargetScope(&genhighbay.DesignChangeScope{})},
 	})
 	require.NoError(t, err)
-	oldNotice, err := appendSkepticAssignment(nil, f.payload.ChangeID, string(waivedID))
+	oldNotice, err := skepticAssignmentGeneration(f.payload.ChangeID, string(waivedID))
 	require.NoError(t, err)
-	newNotice, err := appendSkepticAssignment(nil, current.ChangeID, string(currentID))
+	newNotice, err := skepticAssignmentGeneration(current.ChangeID, string(currentID))
 	require.NoError(t, err)
 	resultPath := filepath.Join(cp.runsDir, f.payload.RunID, "result.json")
 	readable, err := os.ReadFile(resultPath)
@@ -80,9 +86,9 @@ func TestDamagedSkepticRunPreservesIndependentWork(t *testing.T) {
 		notices, err := cp.assignmentGenerations(t.Context())
 		require.NoError(t, err)
 		assert.True(t, notices.SkepticHasWork)
-		assert.Equal(t, oldNotice, notices.UnresolvedSkeptic)
-		assert.Contains(t, notices.Unread, newNotice[0])
-		assert.NotContains(t, notices.Unread, oldNotice[0])
+		assert.Equal(t, []AssignmentGeneration{oldNotice}, notices.UnresolvedSkeptic)
+		assert.Contains(t, notices.Unread, newNotice)
+		assert.NotContains(t, notices.Unread, oldNotice)
 		assert.True(t, slices.ContainsFunc(notices.Unread, func(work AssignmentGeneration) bool {
 			return work.Role == "guide" && work.ArchitectTask != nil &&
 				work.ArchitectTask.ChangeID == current.ChangeID && work.ArchitectTask.UpdateID == edit.UpdateID
@@ -212,6 +218,100 @@ func checkSkepticWaitLandingChange(
 		assert.EqualValues(t, 1, team.acknowledged.Load())
 	case <-ctx.Done():
 		t.Fatal("the wait did not notice the changed build evidence")
+	}
+}
+
+// TestSkepticServesCompletedLandingEvidence records only the landing evidence
+// behind a no-work result that reached the caller, even if a later poll began.
+func TestSkepticServesCompletedLandingEvidence(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name           string
+		startLaterPoll bool
+		cancelCaller   bool
+	}{
+		{name: "fully completed last sample"},
+		{name: "last poll canceled by wait limit", startLaterPoll: true},
+		{name: "caller cancels", startLaterPoll: true, cancelCaller: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			f, _, waivedID := buildWithSupersededWaiverFixture(t)
+			f.writeReport(t, passingReport)
+			beforeLanding := productionBuildGit(t, f.repo, "rev-parse", "HEAD")
+			productionBuildGit(t, f.repo, "merge", "--ff-only", f.payload.CandidateCommit)
+			cp := f.cp
+			entered, abandoned := make(chan struct{}), make(chan struct{})
+			var peeks atomic.Int32
+			team := &skepticPollTeam{teamServiceFixture: &teamServiceFixture{}, peek: func(ctx context.Context) {
+				if peeks.Add(1) == 2 {
+					close(entered)
+					<-ctx.Done()
+					close(abandoned)
+				}
+			}}
+			opts := Options{
+				CardsDir: cp.cards.dir, WorkspaceDir: f.repo, Verification: cp.verifier.(storedVerification).cfg,
+				Team: &TeamBinding{Owner: cp.team.Owner, Service: team},
+			}
+			require.NoError(t, cp.Close())
+			reopened := pageControlPlane(t, opts)
+			reopened.assignmentWait, reopened.assignmentPoll = 4*time.Second, 10*time.Second
+			if test.startLaterPoll {
+				reopened.assignmentPoll = 10 * time.Millisecond
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+			defer cancel()
+			skeptic := WithPrincipal(ctx, Principal{ID: cp.team.Owner, Kind: CallerSkeptic, CallerID: "skeptic"})
+			type readResult struct {
+				outcome *genhighbay.SkepticAssignmentOutcome
+				err     error
+			}
+			result := make(chan readResult, 1)
+			go func() {
+				outcome, err := reopened.GetSkepticAssignment(skeptic)
+				result <- readResult{outcome: outcome, err: err}
+			}()
+			if test.startLaterPoll {
+				select {
+				case <-entered:
+				case <-ctx.Done():
+					t.Fatal("the later poll did not start")
+				}
+				productionBuildGit(t, f.repo, "switch", "--detach", beforeLanding)
+				if test.cancelCaller {
+					cancel()
+				}
+			}
+			got := <-result
+			if test.startLaterPoll {
+				select {
+				case <-abandoned:
+				case <-time.After(time.Second):
+					t.Fatal("the unused poll was not canceled")
+				}
+			} else {
+				assert.EqualValues(t, 1, peeks.Load())
+			}
+			if test.cancelCaller {
+				require.ErrorIs(t, got.err, context.Canceled)
+				require.Empty(t, team.landed)
+				return
+			}
+			require.NoError(t, got.err)
+			require.Equal(t, genhighbay.SkepticWorkKindNoWork, got.outcome.Work.Kind())
+			expected, err := skepticAssignmentGeneration(f.payload.ChangeID, string(waivedID))
+			require.NoError(t, err)
+			assert.Equal(t, []AssignmentGeneration{expected}, team.landed)
+			assert.Zero(t, team.acknowledged.Load())
+			if test.startLaterPoll {
+				fresh, err := reopened.GetSkepticAssignment(skeptic)
+				require.NoError(t, err)
+				owed, ok := fresh.Work.AsEarlyAgreementOwed()
+				require.True(t, ok)
+				assert.Equal(t, waivedID, owed.ReviewID)
+			}
+		})
 	}
 }
 

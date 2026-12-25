@@ -405,7 +405,9 @@ func (f *workflowTeamFixture) BindAssignments(controlplane.AssignmentReader) {}
 func (f *workflowTeamFixture) SkepticQueueReadBlocked() {}
 
 // BeginSkepticQueueRead has no review queue in the promotion fixture.
-func (f *workflowTeamFixture) BeginSkepticQueueRead() func() { return func() {} }
+func (f *workflowTeamFixture) BeginSkepticQueueRead() controlplane.SkepticQueueRead {
+	return controlplane.SkepticQueueRead{}
+}
 
 // RecordRoleActivity ignores activity in the promotion fixture.
 func (f *workflowTeamFixture) RecordRoleActivity(

@@ -326,19 +326,19 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		result.addGeneration(notice)
 	}
 	for _, item := range reviewQueue.work {
-		switch item.eligibility(landed, landingErr) {
-		case skepticReviewEnded:
+		eligibility := item.eligibility(landed, landingErr)
+		if eligibility == skepticReviewEnded {
 			continue
-		case skepticReviewUnresolved:
-			result.UnresolvedSkeptic, err = appendSkepticAssignment(
-				result.UnresolvedSkeptic, item.changeID, item.reviewID,
-			)
-		case skepticReviewOwed:
-			studioWork, err = appendSkepticAssignment(studioWork, item.changeID, item.reviewID)
-			result.SkepticHasWork = true
 		}
+		generation, err := skepticAssignmentGeneration(item.changeID, item.reviewID)
 		if err != nil {
 			return TeamAssignments{}, err
+		}
+		if eligibility == skepticReviewUnresolved {
+			result.UnresolvedSkeptic = append(result.UnresolvedSkeptic, generation)
+		} else {
+			studioWork = append(studioWork, generation)
+			result.SkepticHasWork = true
 		}
 	}
 	for _, generation := range studioWork {

@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -344,14 +345,15 @@ func TestChangedStudioExampleReachesBuildThroughReview(t *testing.T) {
 	require.Equal(t, expected, started.Examples[0].ExpectedOutcome)
 }
 
-// TestWaivedReviewReceiptSurvivesASecondWaiver verifies exact inspection,
-// completion with no findings, and idempotent submission after reopening.
+// TestWaivedReviewReceiptSurvivesASecondWaiver verifies that a new review needs
+// its archived evidence and a replay needs its saved receipt and current work.
 func TestWaivedReviewReceiptSurvivesASecondWaiver(t *testing.T) {
 	cp, first, agreed := agreementBeforeReviewFixture(t, studioOwner)
 	guide, skeptic, user := asCaller(studioOwner, CallerGuide), asCaller(studioOwner, CallerSkeptic), asCaller(studioOwner, CallerUser)
 	firstReviewID := fixtureReviewID(t, cp, first.ChangeID, first.RequestRevision)
 	changed := baseStudioSystemEval()
 	changed.Decisions = nil
+	changed.Areas[0].Title = "Rollback Alert Intake"
 	step := changed.Flows[0].Steps[0]
 	step.RequiresConfirmation = !step.RequiresConfirmation
 	op := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("d", 32), "second", changed)
@@ -381,11 +383,29 @@ func TestWaivedReviewReceiptSurvivesASecondWaiver(t *testing.T) {
 		ChangeID: first.ChangeID, ReviewedRevision: first.RequestRevision, ReviewID: firstReviewID,
 		Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}
+	record := loadMetadataRecord(t, cp, first.ChangeID)
+	archived := record.waivedReviewHistory[string(firstReviewID)]
+	require.NotNil(t, archived.Evidence)
+	require.NotNil(t, record.earlyAgreementReview.Evidence)
+	detail := archived.Evidence.Evaluation.Detail.Digest
+	require.NotEqual(t, record.earlyAgreementReview.Evidence.Evaluation.Detail.Digest, detail)
+	detailPath := filepath.Join(cp.cards.dir, cardEvidenceDirectory, detail+".json")
+	require.NoError(t, os.Rename(detailPath, detailPath+".saved"))
+	require.NoError(t, cp.cards.checkCurrentEvidence(record))
+	_, err = cp.SubmitDesignReview(skeptic, report)
+	require.ErrorIs(t, err, os.ErrNotExist)
+	stillPending := loadMetadataRecord(t, cp, first.ChangeID).waivedReviewHistory[string(firstReviewID)]
+	require.Empty(t, stillPending.ReportDigest)
+	require.NoError(t, os.Rename(detailPath+".saved", detailPath))
+
 	result, err := cp.SubmitDesignReview(skeptic, report)
 	require.NoError(t, err)
 	stillOwed, ok := result.Work.AsEarlyAgreementOwed()
 	require.True(t, ok)
 	require.Equal(t, secondReviewID, stillOwed.ReviewID)
+	accepted := loadMetadataRecord(t, cp, first.ChangeID)
+	require.NotEmpty(t, accepted.waivedReviewHistory[string(firstReviewID)].ReportDigest)
+	require.NoError(t, os.Rename(detailPath, detailPath+".saved"))
 
 	opts := Options{CardsDir: cp.cards.dir, WorkspaceDir: cp.currentWorkspaceDir(), Team: &TeamBinding{
 		Owner: studioOwner, Service: &teamServiceFixture{},
@@ -395,6 +415,9 @@ func TestWaivedReviewReceiptSurvivesASecondWaiver(t *testing.T) {
 	replayed, err := reopened.SubmitDesignReview(skeptic, report)
 	require.NoError(t, err)
 	require.Equal(t, result.Work, replayed.Work)
+	current, err := reopened.GetSkepticAssignment(skeptic)
+	require.NoError(t, err)
+	require.Equal(t, result.Work, current.Work)
 	stored, err := reopened.GetChange(user, &genhighbay.GetChangePayload{ChangeID: newAgreement.ChangeID})
 	require.NoError(t, err)
 	require.False(t, stored.EarlyAgreementReview.Reported)
@@ -403,7 +426,9 @@ func TestWaivedReviewReceiptSurvivesASecondWaiver(t *testing.T) {
 		TargetKey: "commander", Kind: "reviewed", Title: "Approval is required", SkepticView: "Checked the approval rule.",
 	}}
 	_, err = reopened.SubmitDesignReview(skeptic, &conflict)
+	assertRefused(t, err, "conflict")
 	require.ErrorContains(t, err, "a different report was already accepted for the waived review")
+	require.Equal(t, accepted.savedAt, loadMetadataRecord(t, reopened, first.ChangeID).savedAt)
 }
 
 // TestWaivedReviewReadsItsOwnBaseline covers two waived occurrences that

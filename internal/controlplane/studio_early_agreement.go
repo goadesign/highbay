@@ -184,7 +184,7 @@ func (record storedChangeCard) agreementEarlyReview(agreed string) *genhighbay.E
 	return nil
 }
 
-// stageEarlyAgreementReview places the report on the Agreement that waived it.
+// stageEarlyAgreementReview places a first report on the Agreement that waived it.
 // When a successor proposal already waits, its copy can be repaired and
 // rechecked independently. The caller holds the card lock and publishes the
 // result only once it can serve the next work outcome.
@@ -196,26 +196,19 @@ func stageEarlyAgreementReview(
 	reviewedTargets map[string]string,
 	submitted string,
 ) (*stagedSkepticReport, error) {
-	switch waived.ReportDigest {
-	case submitted:
-		return &stagedSkepticReport{record: record, replay: true}, nil
-	case "":
-		findings, err := appendSkepticFindings(nil, report, reviewedTargets, nil, true)
-		if err != nil {
-			return nil, genhighbay.MakeUnprocessable(err)
-		}
-		waived.ReportDigest = submitted
-		waived.Findings = findings
-		if active {
-			record.earlyAgreementReview = waived
-		} else {
-			record.waivedReviewHistory[waived.ReviewID] = waived
-		}
-		carryEarlyReviewToSuccessor(&record, findings, reviewedTargets, active)
-		return &stagedSkepticReport{record: record}, nil
-	default:
-		return nil, genhighbay.MakeConflict(errors.New("a different report was already accepted for the waived review"))
+	findings, err := appendSkepticFindings(nil, report, reviewedTargets, nil, true)
+	if err != nil {
+		return nil, genhighbay.MakeUnprocessable(err)
 	}
+	waived.ReportDigest = submitted
+	waived.Findings = findings
+	if active {
+		record.earlyAgreementReview = waived
+	} else {
+		record.waivedReviewHistory[waived.ReviewID] = waived
+	}
+	carryEarlyReviewToSuccessor(&record, findings, reviewedTargets, active)
+	return &stagedSkepticReport{record: record}, nil
 }
 
 // carryEarlyReviewToSuccessor brings observations into the next proposal without

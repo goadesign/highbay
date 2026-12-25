@@ -12,6 +12,14 @@ import (
 )
 
 type (
+	// SkepticQueueRead records delivery for the sampled result actually served.
+	// Assignment serves the first owed review. NoWork names the exact archived
+	// reviews excluded by landing and reports whether the team should recheck work.
+	SkepticQueueRead struct {
+		Assignment func(AssignmentGeneration)
+		NoWork     func([]AssignmentGeneration) bool
+	}
+
 	// Team owns the project's in-memory team. Generated endpoint policy owns authorization.
 	// BindAssignments installs the owner's read-only assignment reader before the
 	// server listens. Supervise returns nil when either of its owning lifetimes
@@ -124,9 +132,9 @@ type (
 		// SkepticQueueReadBlocked records a served failure on the historical
 		// queue so a later successful assignment observation can wake the agent.
 		SkepticQueueReadBlocked()
-		// BeginSkepticQueueRead returns an acknowledgment for the queue failure
-		// observed before this read. Call it only when the exact answer is served.
-		BeginSkepticQueueRead() func()
+		// BeginSkepticQueueRead captures delivery state before sampling work.
+		// Record only the selected result when it reaches a live caller.
+		BeginSkepticQueueRead() SkepticQueueRead
 		// EnsureSkeptic starts the project's read-only Skeptic role when missing
 		// so a pending 4-layer Studio revision can be reviewed independently.
 		EnsureSkeptic(context.Context) error

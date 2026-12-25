@@ -2,8 +2,8 @@
 // Skeptic starts from and returns to after submitting a review. Highbay
 // derives the outcome from the authenticated session, saved Change Cards,
 // and the build membership that can still use an earlier waived review.
-// The result says what is owed and which call is valid next. Reading it
-// records nothing.
+// The result says what is owed and which call is valid next. The team
+// records delivery only for the result served to the Skeptic.
 package controlplane
 
 import (
@@ -79,11 +79,11 @@ type skepticWorkSnapshot struct {
 }
 
 // skepticWorkRead holds one completed queue derivation and the evidence the
-// caller can acknowledge when it serves the result.
+// caller can record with the team when it serves the result.
 type skepticWorkRead struct {
 	outcome        *genhighbay.SkepticAssignmentOutcome
 	answersPending bool
-	acknowledge    func()
+	served         func()
 }
 
 // skepticPendingAnswersError identifies a failure reading person replies,
@@ -94,7 +94,7 @@ type skepticPendingAnswersError struct {
 
 // GetSkepticAssignment returns the Skeptic's current work outcome and the
 // calls valid from it. It waits briefly only while no work is owed; an
-// owed outcome returns at once. Reading it marks nothing read.
+// owed outcome returns at once.
 func (c *ControlPlane) GetSkepticAssignment(
 	ctx context.Context,
 ) (*genhighbay.SkepticAssignmentOutcome, error) {
@@ -120,8 +120,8 @@ func (c *ControlPlane) GetSkepticAssignment(
 	}
 	span.SetAttributes(attribute.String("highbay.work_state", string(read.outcome.Work.Kind())))
 	read.outcome.Answers = c.drainPersonAnswers(ctx, span, principal)
-	if read.acknowledge != nil && ctx.Err() == nil {
-		read.acknowledge()
+	if read.served != nil && ctx.Err() == nil {
+		read.served()
 	}
 	return read.outcome, nil
 }
@@ -137,15 +137,15 @@ func (err skepticPendingAnswersError) Error() string {
 func (c *ControlPlane) waitForSkepticWork(
 	ctx context.Context, principal Principal,
 ) (skepticWorkRead, error) {
-	result, ready, err := waitForOutcome(ctx, c,
+	result, _, err := waitForOutcome(ctx, c,
 		func(readCtx context.Context) (skepticWorkRead, error) {
 			pending, err := c.pendingPersonAnswers(readCtx, principal)
 			if err != nil {
 				return skepticWorkRead{}, skepticPendingAnswersError{cause: err}
 			}
-			var acknowledge func()
+			var delivery SkepticQueueRead
 			if principal.ID == c.team.Owner {
-				acknowledge = c.team.Service.BeginSkepticQueueRead()
+				delivery = c.team.Service.BeginSkepticQueueRead()
 			}
 			c.mu.RLock()
 			queue, err := c.skepticQueueLocked(principal.ID)
@@ -159,18 +159,54 @@ func (c *ControlPlane) waitForSkepticWork(
 				c.noteSkepticQueueFailure(readCtx, queue)
 				return skepticWorkRead{}, err
 			}
+			snapshot := queue.snapshot(observed)
 			c.mu.RLock()
-			outcome, err := c.buildSkepticOutcome(queue.snapshot(observed))
+			outcome, err := c.buildSkepticOutcome(snapshot)
 			c.mu.RUnlock()
-			return skepticWorkRead{outcome: outcome, answersPending: pending, acknowledge: acknowledge}, err
+			if err != nil {
+				return skepticWorkRead{}, err
+			}
+			served, err := c.skepticReadDelivery(delivery, snapshot, queue, observed)
+			return skepticWorkRead{outcome: outcome, answersPending: pending, served: served}, err
 		},
 		func(read skepticWorkRead) bool {
 			return read.outcome.Work.Kind() != genhighbay.SkepticWorkKindNoWork || read.answersPending
 		})
-	if !ready {
-		result.acknowledge = nil
-	}
 	return result, err
+}
+
+// skepticReadDelivery binds the exact result to its delivery callback. Even
+// if a later poll is still running, a served no-work result uses its own proof.
+func (c *ControlPlane) skepticReadDelivery(
+	delivery SkepticQueueRead, snapshot skepticWorkSnapshot, queue skepticReviewQueue,
+	observed skepticBuildObservation,
+) (func(), error) {
+	if delivery.Assignment == nil {
+		return nil, nil
+	}
+	if work := snapshot.owed; work != nil {
+		generation, err := skepticAssignmentGeneration(work.changeID, work.reviewID)
+		return func() { delivery.Assignment(generation) }, err
+	}
+	if !observed.landed || queue.build == nil {
+		return nil, nil
+	}
+	var ended []AssignmentGeneration
+	for _, work := range queue.work {
+		if !work.requiresOpenBuild {
+			continue
+		}
+		generation, err := skepticAssignmentGeneration(work.changeID, work.reviewID)
+		if err != nil {
+			return nil, err
+		}
+		ended = append(ended, generation)
+	}
+	return func() {
+		if delivery.NoWork(ended) {
+			notifyAssignmentsChanged(c.cards.assignmentsChanged)
+		}
+	}, nil
 }
 
 // observeSkepticQueue checks the checkout outside the card lock and reselects

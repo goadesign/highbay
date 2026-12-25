@@ -712,7 +712,9 @@ func (f *teamServiceFixture) BindAssignments(read AssignmentReader) {
 func (f *teamServiceFixture) SkepticQueueReadBlocked() {}
 
 // BeginSkepticQueueRead has no delivery state in this fixture.
-func (f *teamServiceFixture) BeginSkepticQueueRead() func() { return func() {} }
+func (f *teamServiceFixture) BeginSkepticQueueRead() SkepticQueueRead {
+	return SkepticQueueRead{}
+}
 
 // RecordRoleActivity updates the fixture's role snapshot after a work step.
 // Like the project's owner, its callback ends only the step it published.

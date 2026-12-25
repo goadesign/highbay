@@ -28,7 +28,7 @@ type (
 		text   string
 		kind   assignmentPost
 		work   []controlplane.AssignmentGeneration
-		// skepticReadBefore excludes observations that started before a failed read.
+		// skepticReadBefore excludes observations that preceded a served read or failure.
 		skepticReadBefore uint64
 	}
 )
@@ -339,7 +339,7 @@ func (s *Server) refreshAssignments(
 }
 
 // notifyAssignments delivers first notices and at most one reminder per exact
-// generation. A blocked Skeptic read gets one wake when its queue recovers.
+// generation. A Skeptic told to wait gets a fresh wake when the work can resume.
 // A batch shares one Chorus message for the same role and text.
 func (s *Server) notifyAssignments(
 	ctx context.Context, assignments controlplane.TeamAssignments, skepticReadBefore uint64,
@@ -370,7 +370,7 @@ func (s *Server) notifyAssignments(
 					teamOutage(ctx, "highbay.team.design_update_notice", "team", err)
 				}
 			} else {
-				s.team.observed.assignmentPosted(work, initialAssignmentPost, started, seq)
+				s.team.observed.assignmentPosted(work, initialAssignmentPost, started, seq, skepticReadBefore)
 			}
 			continue
 		}
@@ -383,9 +383,10 @@ func (s *Server) notifyAssignments(
 		kind := initialAssignmentPost
 		text := assignmentNotice(work)
 		switch {
-		case work.Role == "skeptic" && skepticQueueRecovered:
+		case work.Role == "skeptic" && (skepticQueueRecovered ||
+			(delivery.wakeAgain && len(assignments.UnresolvedSkeptic) == 0)):
 			kind = skepticQueueAvailablePost
-			text = "Highbay: the design review queue is available again. Call get_skeptic_assignment and follow its next_actions."
+			text = "Highbay: design review work is available. Call get_skeptic_assignment and follow its next_actions."
 		case work.Role == "skeptic" && len(assignments.UnresolvedSkeptic) > 0:
 			if delivery.announced {
 				continue
@@ -445,7 +446,7 @@ func (s *Server) notifyAssignments(
 		}
 		span.End()
 		for _, work := range batch.work {
-			s.team.observed.assignmentPosted(work, batch.kind, now, seq)
+			s.team.observed.assignmentPosted(work, batch.kind, now, seq, batch.skepticReadBefore)
 		}
 		if batch.kind == skepticQueueAvailablePost {
 			s.team.observed.acknowledgeSkepticQueue(batch.skepticReadBefore)

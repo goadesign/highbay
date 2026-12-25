@@ -174,9 +174,15 @@ func (c *ControlPlane) prepareSkepticReportLocked(
 		return nil, err
 	}
 	var accepted string
-	if current {
+	switch {
+	case waived && waiver.ReportDigest != "":
+		if waiver.ReportDigest != submitted {
+			return nil, genhighbay.MakeConflict(errors.New("a different report was already accepted for the waived review"))
+		}
+		return &stagedSkepticReport{record: record, replay: true}, nil
+	case current:
 		accepted = latest.skepticPass.ReportDigest
-	} else if !waived {
+	case !waived:
 		accepted = record.earlierSkepticReceipt(reviewID)
 	}
 	if accepted != "" {
