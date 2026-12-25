@@ -365,36 +365,13 @@ func fixtureTestWriterFolder(t *testing.T, cp *ControlPlane) string {
 
 // ensureBuildFixtureRepository creates only a missing test repository and its
 // first commit. Existing repositories and their histories remain untouched.
-// Identical plain initial file trees share an in-memory .git snapshot so unit
-// tests do not spawn nine git subprocesses per subtest.
+// Plain initial file trees get their repository from commitPlainFixtureTree.
 func ensureBuildFixtureRepository(t *testing.T, workspace string) {
 	t.Helper()
 	if hasEnclosingGitMarker(workspace) {
 		return
 	}
-	if digest, files, ok := plainWorkspaceDigest(workspace); ok {
-		raw, _ := buildFixtureGitTrees.LoadOrStore(digest, &cachedFixtureTree{})
-		entry := raw.(*cachedFixtureTree)
-		entry.once.Do(func() {
-			entry.owner = t.Name()
-			var tmp string
-			tmp, entry.err = os.MkdirTemp("", "highbay-build-git-*")
-			if entry.err != nil {
-				return
-			}
-			defer os.RemoveAll(tmp)
-			if entry.err = materializeFixtureTree(tmp, files); entry.err != nil {
-				return
-			}
-			if entry.err = initCommittedFixtureGit(tmp); entry.err != nil {
-				return
-			}
-			entry.entries, entry.err = snapshotFixtureTree(filepath.Join(tmp, ".git"))
-			entry.ready = entry.err == nil
-		})
-		require.NoError(t, entry.err)
-		require.Truef(t, entry.ready, "fixture repository setup failed in %s", entry.owner)
-		require.NoError(t, materializeFixtureTree(filepath.Join(workspace, ".git"), entry.entries))
+	if commitPlainFixtureTree(t, workspace) {
 		return
 	}
 	initGitWorktreeForBoundaryTest(t, workspace)
@@ -404,6 +381,43 @@ func ensureBuildFixtureRepository(t *testing.T, workspace string) {
 	}
 	runGitForTest(t, workspace, "add", "--all")
 	runGitForTest(t, workspace, "commit", "--quiet", "--allow-empty", "-m", "Create the build fixture")
+}
+
+// commitPlainFixtureTree makes dir a new repository whose one commit, made
+// by initCommittedFixtureGit, holds dir's files, even when dir is inside
+// another repository. Identical trees share one in-memory .git snapshot, and
+// each dir gets its own copy of it, so tests do not spawn ten Git processes
+// per repository. It reports false, changing nothing, when dir holds
+// anything other than directories and regular files.
+func commitPlainFixtureTree(t *testing.T, dir string) bool {
+	t.Helper()
+	digest, files, ok := plainWorkspaceDigest(dir)
+	if !ok {
+		return false
+	}
+	raw, _ := buildFixtureGitTrees.LoadOrStore(digest, &cachedFixtureTree{})
+	entry := raw.(*cachedFixtureTree)
+	entry.once.Do(func() {
+		entry.owner = t.Name()
+		var tmp string
+		tmp, entry.err = os.MkdirTemp("", "highbay-build-git-*")
+		if entry.err != nil {
+			return
+		}
+		defer os.RemoveAll(tmp)
+		if entry.err = materializeFixtureTree(tmp, files); entry.err != nil {
+			return
+		}
+		if entry.err = initCommittedFixtureGit(tmp); entry.err != nil {
+			return
+		}
+		entry.entries, entry.err = snapshotFixtureTree(filepath.Join(tmp, ".git"))
+		entry.ready = entry.err == nil
+	})
+	require.NoError(t, entry.err)
+	require.Truef(t, entry.ready, "fixture repository setup failed in %s", entry.owner)
+	require.NoError(t, materializeFixtureTree(filepath.Join(dir, ".git"), entry.entries))
+	return true
 }
 
 // buildStorySource writes the fixture's actors and linear flows with an
