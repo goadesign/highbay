@@ -16,6 +16,11 @@ export type AdoptionStrategy = NonNullable<BriefDelivery["strategy"]>;
 
 export type BoundaryChoice = Extract<AdoptionStrategy, "leave_as_is" | "migrate_first">;
 
+// StartState is a saved request's Start button: starting while its own Start
+// waits for the server, held (disabled, with its usual label) while another
+// request's Start does, since every Start acts on the checkout's checks.
+export type StartState = "ready" | "starting" | "held";
+
 export interface BoundaryReview {
   baseline: BaselineCheck;
   findings: ServiceImportReview;

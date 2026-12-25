@@ -877,7 +877,7 @@ paths:
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: original_folder_required
+                                    state: waiting_for_baseline
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -1921,7 +1921,7 @@ paths:
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: original_folder_required
+                                    state: waiting_for_baseline
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -9845,7 +9845,7 @@ paths:
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: original_folder_required
+                                    state: waiting_for_baseline
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -31958,6 +31958,101 @@ paths:
                                 name: unavailable
                                 temporary: false
                                 timeout: false
+    /workspace/adoption/changes/{change_id}/continue:
+        post:
+            tags:
+                - highbay
+            summary: continue_repository_design highbay
+            description: 'Send the Architect the notification a saved request or migration waits for once its checks pass on the observed commit. Highbay sends it itself when the last check finishes while the checkout is on that commit; when the checks finished while the checkout was on another commit, the owner continues here after returning to it. Highbay sends only the notification that waits, keeps the saved scope and answers, and starts no check. It never resends a notification it could not confirm: Retry does that.'
+            operationId: highbay#continue_repository_design
+            parameters:
+                - name: change_id
+                  in: path
+                  description: The saved request, or a migration the owner started without a feature.
+                  required: true
+                  schema:
+                    type: string
+                    description: The saved request, or a migration the owner started without a feature.
+                    example: vj8
+                    minLength: 1
+                  example: vj8
+            requestBody:
+                description: Request body for continue_repository_design.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RunBaselineCheckRequestBody'
+                        example:
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The owner has no saved request or migration with this identifier.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The request, the migration or the checkout changed after the page loaded. Discover shows the next step.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The Architect''s selected client or permissions prevent starting it. The message explains how to recover.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'team_unavailable: Highbay could not check the Architect client''s launch options, reach the project channel, or wake the Architect.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: team_unavailable
+                                temporary: false
+                                timeout: false
     /workspace/adoption/checks/{op_id}/confirm-stopped:
         post:
             tags:
@@ -32943,7 +33038,7 @@ paths:
                                 migration_change_id: Ex quia.
                                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                state: restart
+                                state: original_folder_required
                                 target_branch: Et mollitia iure rerum at.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -33064,7 +33159,7 @@ paths:
                                 migration_change_id: Aliquam dolores sapiente perspiciatis.
                                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                state: checkout_changed
+                                state: waiting_for_baseline
                                 target_branch: Illum at similique eos et sed.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -33370,7 +33465,7 @@ paths:
                                 migration_change_id: Veniam qui unde.
                                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                state: stopped
+                                state: ready
                                 target_branch: Aut occaecati.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -36039,7 +36134,7 @@ paths:
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: original_folder_required
+                                    state: waiting_for_baseline
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -39972,10 +40067,11 @@ components:
                 - head_commit
         BriefAction:
             type: string
-            description: The next action the owner can take. Start selects scope for a current commit. Retry sends an unsent or unconfirmed notification.
+            description: The next action the owner can take. Start selects scope for a current commit. Continue sends the Architect the notification the request waits for after its checks passed while the checkout was on another commit. Retry sends an unsent or unconfirmed notification.
             example: none
             enum:
                 - start
+                - continue
                 - retry
                 - none
         BriefAttachmentInfo:
@@ -58297,12 +58393,13 @@ components:
                     $ref: '#/components/schemas/RepositoryCommit'
                 state:
                     type: string
-                    description: Outstanding migration work before the saved feature can start. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.
-                    example: original_folder_required
+                    description: Outstanding migration work before the saved feature can start. ready_to_plan means the checks passed on the starting commit and the Architect has not been asked to plan the migration yet, for example because another commit was checked out when they finished; the owner continues it with continue_repository_design. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.
+                    example: waiting_for_baseline
                     enum:
                         - waiting_for_baseline
                         - waiting_for_architect
                         - retry_architect
+                        - ready_to_plan
                         - restart
                         - review_service_imports
                         - unowned_files
@@ -58359,7 +58456,7 @@ components:
                 migration_change_id: Consectetur consectetur sit vel voluptas.
                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                state: original_folder_required
+                state: waiting_for_baseline
                 target_branch: Id id a.
             required:
                 - migration_change_id
@@ -88343,7 +88440,7 @@ components:
                     migration_change_id: Consectetur consectetur sit vel voluptas.
                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    state: original_folder_required
+                    state: waiting_for_baseline
                     target_branch: Id id a.
                 open_build:
                     change_id: Velit autem assumenda minima odit omnis sint.

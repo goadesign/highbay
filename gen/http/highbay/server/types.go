@@ -467,6 +467,13 @@ type StartSavedRepositoryBriefRequestBody struct {
 	Service *AdoptionServiceRequestBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
 }
 
+// ContinueRepositoryDesignRequestBody is the type of the "highbay" service
+// "continue_repository_design" endpoint HTTP request body.
+type ContinueRepositoryDesignRequestBody struct {
+	// The commit Discover showed as ready for this request or migration.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+}
+
 // BeginChangeRequestBody is the type of the "highbay" service "begin_change"
 // endpoint HTTP request body.
 type BeginChangeRequestBody struct {
@@ -2771,13 +2778,17 @@ type StartRepositoryMigrationResponseBody struct {
 	// The owner can withdraw this standalone migration before framing or
 	// notification begins.
 	CanStop bool `form:"can_stop" json:"can_stop" xml:"can_stop"`
-	// Outstanding migration work before the saved feature can start. restart keeps
-	// the existing migration choice on the current passing commit.
-	// review_service_imports asks the owner to choose against the current passing
-	// rerun before continuing. original_folder_required asks the owner to restore
-	// the migration's original folder and reopen the project. unowned_files
-	// reports files that migration cannot assign to a service. The workspace
-	// review names them and still allows leaving the existing imports as is.
+	// Outstanding migration work before the saved feature can start. ready_to_plan
+	// means the checks passed on the starting commit and the Architect has not
+	// been asked to plan the migration yet, for example because another commit was
+	// checked out when they finished; the owner continues it with
+	// continue_repository_design. restart keeps the existing migration choice on
+	// the current passing commit. review_service_imports asks the owner to choose
+	// against the current passing rerun before continuing.
+	// original_folder_required asks the owner to restore the migration's original
+	// folder and reopen the project. unowned_files reports files that migration
+	// cannot assign to a service. The workspace review names them and still allows
+	// leaving the existing imports as is.
 	State string `form:"state" json:"state" xml:"state"`
 }
 
@@ -2808,13 +2819,17 @@ type StopRepositoryMigrationResponseBody struct {
 	// The owner can withdraw this standalone migration before framing or
 	// notification begins.
 	CanStop bool `form:"can_stop" json:"can_stop" xml:"can_stop"`
-	// Outstanding migration work before the saved feature can start. restart keeps
-	// the existing migration choice on the current passing commit.
-	// review_service_imports asks the owner to choose against the current passing
-	// rerun before continuing. original_folder_required asks the owner to restore
-	// the migration's original folder and reopen the project. unowned_files
-	// reports files that migration cannot assign to a service. The workspace
-	// review names them and still allows leaving the existing imports as is.
+	// Outstanding migration work before the saved feature can start. ready_to_plan
+	// means the checks passed on the starting commit and the Architect has not
+	// been asked to plan the migration yet, for example because another commit was
+	// checked out when they finished; the owner continues it with
+	// continue_repository_design. restart keeps the existing migration choice on
+	// the current passing commit. review_service_imports asks the owner to choose
+	// against the current passing rerun before continuing.
+	// original_folder_required asks the owner to restore the migration's original
+	// folder and reopen the project. unowned_files reports files that migration
+	// cannot assign to a service. The workspace review names them and still allows
+	// leaving the existing imports as is.
 	State string `form:"state" json:"state" xml:"state"`
 }
 
@@ -2857,13 +2872,17 @@ type SkipLegacyCleanupResponseBody struct {
 	// The owner can withdraw this standalone migration before framing or
 	// notification begins.
 	CanStop bool `form:"can_stop" json:"can_stop" xml:"can_stop"`
-	// Outstanding migration work before the saved feature can start. restart keeps
-	// the existing migration choice on the current passing commit.
-	// review_service_imports asks the owner to choose against the current passing
-	// rerun before continuing. original_folder_required asks the owner to restore
-	// the migration's original folder and reopen the project. unowned_files
-	// reports files that migration cannot assign to a service. The workspace
-	// review names them and still allows leaving the existing imports as is.
+	// Outstanding migration work before the saved feature can start. ready_to_plan
+	// means the checks passed on the starting commit and the Architect has not
+	// been asked to plan the migration yet, for example because another commit was
+	// checked out when they finished; the owner continues it with
+	// continue_repository_design. restart keeps the existing migration choice on
+	// the current passing commit. review_service_imports asks the owner to choose
+	// against the current passing rerun before continuing.
+	// original_folder_required asks the owner to restore the migration's original
+	// folder and reopen the project. unowned_files reports files that migration
+	// cannot assign to a service. The workspace review names them and still allows
+	// leaving the existing imports as is.
 	State string `form:"state" json:"state" xml:"state"`
 }
 
@@ -9975,6 +9994,101 @@ type StartSavedRepositoryBriefUnavailableResponseBody struct {
 // service "start_saved_repository_brief" endpoint HTTP response body for the
 // "forbidden" error.
 type StartSavedRepositoryBriefForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ContinueRepositoryDesignNotFoundResponseBody is the type of the "highbay"
+// service "continue_repository_design" endpoint HTTP response body for the
+// "not_found" error.
+type ContinueRepositoryDesignNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ContinueRepositoryDesignConflictResponseBody is the type of the "highbay"
+// service "continue_repository_design" endpoint HTTP response body for the
+// "conflict" error.
+type ContinueRepositoryDesignConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ContinueRepositoryDesignUnprocessableResponseBody is the type of the
+// "highbay" service "continue_repository_design" endpoint HTTP response body
+// for the "unprocessable" error.
+type ContinueRepositoryDesignUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ContinueRepositoryDesignTeamUnavailableResponseBody is the type of the
+// "highbay" service "continue_repository_design" endpoint HTTP response body
+// for the "team_unavailable" error.
+type ContinueRepositoryDesignTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ContinueRepositoryDesignForbiddenResponseBody is the type of the "highbay"
+// service "continue_repository_design" endpoint HTTP response body for the
+// "forbidden" error.
+type ContinueRepositoryDesignForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -19427,13 +19541,17 @@ type RepositoryMigrationResponseBody struct {
 	// The owner can withdraw this standalone migration before framing or
 	// notification begins.
 	CanStop bool `form:"can_stop" json:"can_stop" xml:"can_stop"`
-	// Outstanding migration work before the saved feature can start. restart keeps
-	// the existing migration choice on the current passing commit.
-	// review_service_imports asks the owner to choose against the current passing
-	// rerun before continuing. original_folder_required asks the owner to restore
-	// the migration's original folder and reopen the project. unowned_files
-	// reports files that migration cannot assign to a service. The workspace
-	// review names them and still allows leaving the existing imports as is.
+	// Outstanding migration work before the saved feature can start. ready_to_plan
+	// means the checks passed on the starting commit and the Architect has not
+	// been asked to plan the migration yet, for example because another commit was
+	// checked out when they finished; the owner continues it with
+	// continue_repository_design. restart keeps the existing migration choice on
+	// the current passing commit. review_service_imports asks the owner to choose
+	// against the current passing rerun before continuing.
+	// original_folder_required asks the owner to restore the migration's original
+	// folder and reopen the project. unowned_files reports files that migration
+	// cannot assign to a service. The workspace review names them and still allows
+	// leaving the existing imports as is.
 	State string `form:"state" json:"state" xml:"state"`
 }
 
@@ -54612,6 +54730,81 @@ func NewStartSavedRepositoryBriefForbiddenResponseBody(res *goa.ServiceError) *S
 	return body
 }
 
+// NewContinueRepositoryDesignNotFoundResponseBody builds the HTTP response
+// body from the result of the "continue_repository_design" endpoint of the
+// "highbay" service.
+func NewContinueRepositoryDesignNotFoundResponseBody(res *goa.ServiceError) *ContinueRepositoryDesignNotFoundResponseBody {
+	body := &ContinueRepositoryDesignNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewContinueRepositoryDesignConflictResponseBody builds the HTTP response
+// body from the result of the "continue_repository_design" endpoint of the
+// "highbay" service.
+func NewContinueRepositoryDesignConflictResponseBody(res *goa.ServiceError) *ContinueRepositoryDesignConflictResponseBody {
+	body := &ContinueRepositoryDesignConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewContinueRepositoryDesignUnprocessableResponseBody builds the HTTP
+// response body from the result of the "continue_repository_design" endpoint
+// of the "highbay" service.
+func NewContinueRepositoryDesignUnprocessableResponseBody(res *goa.ServiceError) *ContinueRepositoryDesignUnprocessableResponseBody {
+	body := &ContinueRepositoryDesignUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewContinueRepositoryDesignTeamUnavailableResponseBody builds the HTTP
+// response body from the result of the "continue_repository_design" endpoint
+// of the "highbay" service.
+func NewContinueRepositoryDesignTeamUnavailableResponseBody(res *goa.ServiceError) *ContinueRepositoryDesignTeamUnavailableResponseBody {
+	body := &ContinueRepositoryDesignTeamUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewContinueRepositoryDesignForbiddenResponseBody builds the HTTP response
+// body from the result of the "continue_repository_design" endpoint of the
+// "highbay" service.
+func NewContinueRepositoryDesignForbiddenResponseBody(res *goa.ServiceError) *ContinueRepositoryDesignForbiddenResponseBody {
+	body := &ContinueRepositoryDesignForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewRecoverBriefSubmissionForbiddenResponseBody builds the HTTP response body
 // from the result of the "recover_brief_submission" endpoint of the "highbay"
 // service.
@@ -60518,6 +60711,17 @@ func NewStartSavedRepositoryBriefPayload(body *StartSavedRepositoryBriefRequestB
 	return v
 }
 
+// NewContinueRepositoryDesignPayload builds a highbay service
+// continue_repository_design endpoint payload.
+func NewContinueRepositoryDesignPayload(body *ContinueRepositoryDesignRequestBody, changeID string) *highbay.ContinueRepositoryDesignPayload {
+	v := &highbay.ContinueRepositoryDesignPayload{
+		Commit: highbay.RepositoryCommit(*body.Commit),
+	}
+	v.ChangeID = changeID
+
+	return v
+}
+
 // NewRecoverBriefSubmissionPayload builds a highbay service
 // recover_brief_submission endpoint payload.
 func NewRecoverBriefSubmissionPayload(submissionKey string) *highbay.RecoverBriefSubmissionPayload {
@@ -62341,6 +62545,18 @@ func ValidateStartSavedRepositoryBriefRequestBody(body *StartSavedRepositoryBrie
 			}
 		}
 
+	}
+	return
+}
+
+// ValidateContinueRepositoryDesignRequestBody runs the validations defined on
+// ContinueRepositoryDesignRequestBody
+func ValidateContinueRepositoryDesignRequestBody(body *ContinueRepositoryDesignRequestBody) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }

@@ -20,7 +20,7 @@ export interface WorkspaceNavigationHost {
   setProposalArrival(arrival: ProposalArrival | undefined): void;
   clearMergeNotice(): void;
   clearNavigationErrors(): void;
-  clearWakeMessage(): void;
+  clearRequestErrors(): void;
   resetCompanionSession(returnToUpdate?: DesignUpdateReadingReturn): void;
   focusStage(): void;
   render(): void;
@@ -120,7 +120,7 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
     // A saved-version link must wait for its own snapshot before displaying a design.
     host.setSelected(next.kind === "change" && next.proposal?.saved === true && !sameRevision ? null : content);
     host.clearNavigationErrors();
-    host.clearWakeMessage();
+    host.clearRequestErrors();
     host.render();
     if (!sameWalkFlow) host.focusStage();
     if (!sameDesignRead && !sameMergedRead) host.refresh();
@@ -166,7 +166,7 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
       "changeID" in update && update.changeID === next.id && "updateID" in update && typeof update.updateID === "string"
       ? { changeID: next.id, updateID: update.updateID } : undefined;
     host.resetCompanionSession(returnToUpdate);
-    host.clearWakeMessage();
+    host.clearRequestErrors();
     host.render();
     host.refresh();
   }

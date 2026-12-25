@@ -12,7 +12,7 @@ import {
   heldDesign, repositoryBlockers, repositoryCheckWaitDetail, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, restartableCheck,
   retryableBaselineCleanup, runningCheckFor, shortCommit, stopHoldsDesign, stoppableCheck,
   type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineOutputState,
-  type BoundaryChoice, type BoundaryReview, type OpenCheckOutput, type OpenRequestCheck,
+  type BoundaryChoice, type BoundaryReview, type OpenCheckOutput, type OpenRequestCheck, type StartState,
 } from "../../domain/adoption";
 import { displayFilePath } from "../../domain/file-paths";
 import { BaselineTestFailures, CodeIdentifier, revealFailureRow } from "./baseline-test-failures";
@@ -27,7 +27,7 @@ import { RunningCheckBadge, RunningCheckNotice, runningCheckStopDescription } fr
 
 export interface ServiceCheckActionState {
   brief?: Pick<WorkspaceChange, "change_id" | "summary" | "action">;
-  starting?: boolean;
+  start: StartState;
   error?: string | null;
   onRetry?: () => void;
   onNavigate?: (address: WorkspaceAddress) => void;
@@ -263,7 +263,7 @@ export function AdoptionPanel({
   const dependencyRestart = restartable?.check === "dependencies";
   const homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : undefined;
   const retryBrief = serviceCheckAction?.brief;
-  const retryStarting = serviceCheckAction?.starting === true;
+  const retryStart = serviceCheckAction?.start ?? "ready";
   const retryError = serviceCheckAction?.error ?? null;
   const repositoryFindings = findings.length === 0 ? null : (
     <ul className="adoption-findings" aria-label={quietNotes ? "Repository notes" : "Repository findings"}
@@ -346,10 +346,10 @@ export function AdoptionPanel({
               <Button
                 variant="primary"
                 aria-describedby={homeServiceNotice === undefined ? undefined : serviceNoticeID}
-                disabled={disabled || retryStarting}
+                disabled={disabled || retryStart !== "ready"}
                 onClick={serviceCheckAction.onRetry}
               >
-                {retryStarting ? "Starting…" : retryDependencies ? "Retry dependency check" : "Retry boundary check"}
+                {retryStart === "starting" ? "Starting…" : retryDependencies ? "Retry dependency check" : "Retry boundary check"}
               </Button>
             )}
             {retryBrief !== undefined && serviceCheckAction?.onNavigate !== undefined ? (
@@ -362,7 +362,7 @@ export function AdoptionPanel({
               </WorkspaceLink>
             ) : null}
             {retryDependencies ? null : (
-              <Button variant="ghost" disabled={disabled || retryStarting} onClick={onRefresh}>
+              <Button variant="ghost" disabled={disabled || retryStart === "starting"} onClick={onRefresh}>
                 Refresh repository status
               </Button>
             )}

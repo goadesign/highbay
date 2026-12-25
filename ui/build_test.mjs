@@ -485,8 +485,66 @@ test("the Work brief shows saved Models choices and submits only draft overrides
       ...(beginsCheck ? ["check"] : []),
       ...(canAct ? ["start_saved_repository_brief"] : []),
     ], `saved request for ${step}, allowed=${canAct}`);
-    assert.equal(saved.state.startSavedMessage, canAct ? "The workspace cannot start this check." : null);
+    assert.equal(saved.state.requestActions.get("change")?.error ?? null,
+      canAct ? "The workspace cannot start this check." : null);
   }
+
+  // Each saved request owns its Start or Architect notice until the server
+  // replies: a second Continue, an earlier Retry or a Start on that request
+  // sends nothing, and a Start waits while another request's Start does. A
+  // reply changes only its own request and never opens another page. Each
+  // refused call is checked before it is awaited: a call that wrongly reached
+  // the server would wait on its held reply, so the count fails first.
+  const replies = new Map();
+  const sent = [];
+  const notified = [];
+  const opened = [];
+  const scoped = module.exports.createBriefController({
+    ...host,
+    getAdoption: () => ({ next_action: "check_design_dependencies" }),
+    adoption: { ...host.adoption, beginCheckAction: () => {} },
+    announceStatus: (text) => notified.push(text),
+    onBriefAccepted: (brief) => opened.push(brief.change_id),
+    onBriefUpdated: () => {},
+    refresh: async () => true,
+    request: (operation, payload) => {
+      sent.push(`${operation} ${payload.change_id}`);
+      return new Promise((resolve) => replies.set(payload.change_id, resolve));
+    },
+  });
+  const { requestActionError, startState } = module.exports;
+  const actions = scoped.state.requestActions;
+  const commitA = "a".repeat(40);
+  const continuedA = scoped.continueDesign("chg-a", commitA);
+  const repeated = [scoped.continueDesign("chg-a", commitA), scoped.sendBrief("chg-a"),
+    scoped.startSavedBrief("chg-a", commitA, undefined, undefined)];
+  await nextTurn();
+  assert.deepEqual(sent, ["continue_repository_design chg-a"], "one action per request until its reply");
+  await Promise.all(repeated);
+  assert.equal(startState(actions, "chg-b"), "ready", "a notice on A leaves B's Start alone");
+  const startedB = scoped.startSavedBrief("chg-b", commitA, undefined, undefined);
+  const heldC = scoped.startSavedBrief("chg-c", commitA, undefined, undefined);
+  await nextTurn();
+  assert.deepEqual(sent.slice(1), ["start_saved_repository_brief chg-b"], "one Start at a time across requests");
+  await heldC;
+  assert.equal(startState(actions, "chg-b"), "starting");
+  assert.equal(startState(actions, "chg-c"), "held");
+  assert.equal(startState(actions, "chg-a"), "held");
+  replies.get("chg-a")(serverReply(409, "conflict", "this request changed after the page loaded; Discover shows its next step"));
+  await continuedA;
+  assert.equal(requestActionError(actions, "chg-a", "notify"),
+    "this request changed after the page loaded; Discover shows its next step");
+  assert.equal(requestActionError(actions, "chg-a", "start"), null);
+  assert.equal(requestActionError(actions, "chg-b", "notify"), null, "A's refusal stays on A");
+  assert.deepEqual(notified, []);
+  scoped.clearRequestErrors();
+  assert.equal(actions.has("chg-a"), false, "opening another page drops a settled error");
+  assert.equal(startState(actions, "chg-b"), "starting", "and keeps a Start still waiting for its reply");
+  replies.get("chg-b")({ ok: true, result: { change_id: "chg-b", delivery: { state: "queued", commit: commitA } } });
+  await startedB;
+  assert.equal(actions.size, 0, "a successful reply leaves nothing behind");
+  assert.deepEqual(notified, [`Request saved for commit ${commitA.slice(0, 7)}.`]);
+  assert.deepEqual(opened, [], "no reply opens another request's page");
 });
 
 // importReviewFixture describes a tested service with two uses of the same
@@ -1684,7 +1742,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     disabled: false,
     sending: false,
     message: null,
-    startingSaved: false,
+    start: "ready",
     startSavedMessage: null,
     activeNote: null,
     sendingNote: false,
@@ -2442,10 +2500,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     onChangeBuildLaunchPermissions: noop,
     onAgreeProposal: noop,
     onUpdateProposal: noop,
-    waking: false,
-    wakeMessage: null,
-    startingSavedBrief: false,
-    startSavedBriefMessage: null,
+    requestActions: new Map(),
     savedServiceChoices: {},
     savedStrategyChoices: {},
     onChangeSavedService: noop,
@@ -4552,10 +4607,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       announceStatus: () => {},
     }),
     disabled: false,
-    waking: false,
-    wakeMessage: null,
-    startingSavedBrief: false,
-    startSavedBriefMessage: null,
+    requestActions: new Map(),
     savedServiceChoices: { "chg-feature": { type: "existing", value: { package_dir: "cmd/legacy" } } },
     savedStrategyChoices: { "chg-feature": "migrate_first" },
     activeNote: null,
@@ -4592,6 +4644,21 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const prepare = renderToStaticMarkup(WorkspaceBriefStage(checkedCommit));
   assert.match(prepare, /locally to check service boundaries[\s\S]*>Start designing</);
   assert.doesNotMatch(prepare, /Design my change|send it to the Architect/);
+  assert.match(prepare, /<button[^>]*>Start designing<\/button>/);
+  assert.doesNotMatch(prepare, /<button[^>]*disabled=""[^>]*>Start designing<\/button>/);
+  // A request shows only its own Start or notice and its own reply's error.
+  // Another request's Start, still waiting, only disables this Start.
+  const withActions = (entries) => renderToStaticMarkup(WorkspaceBriefStage({ ...checkedCommit, requestActions: new Map(entries) }));
+  const otherStart = withActions([["chg-other", { step: "start", pending: true, error: null }]]);
+  assert.match(otherStart, /<button[^>]*disabled=""[^>]*>Start designing<\/button>/);
+  assert.match(withActions([["chg-feature", { step: "start", pending: true, error: null }]]),
+    /<button[^>]*disabled=""[^>]*>Starting…<\/button>/);
+  const otherFailed = withActions([["chg-other", { step: "start", pending: false, error: "Another request could not start." }]]);
+  assert.doesNotMatch(otherFailed, /Another request could not start|disabled=""[^>]*>Start designing/);
+  assert.match(withActions([["chg-feature", { step: "start", pending: false, error: "This request could not start." }]]),
+    /role="alert">This request could not start\.</);
+  assert.doesNotMatch(withActions([["chg-feature", { step: "notify", pending: false, error: "Not this step." }]]),
+    /Not this step/);
   const checking = {
     ...checkedCommit, brief: { ...checkedCommit.brief, action: "none" },
     workspaceAdoption: { ...checkedCommit.workspaceAdoption, next_action: "checking_service_imports" },
@@ -4625,14 +4692,28 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   // or the starting commit of the migration a feature waits behind, which
   // the server compares before it sends anything.
   const continued = [];
-  const continueRequest = WorkspaceBriefStage({
-    ...checkedCommit, onContinueDesign: (...args) => continued.push(args),
+  const continueProps = {
+    ...checkedCommit,
     brief: { ...checkedCommit.brief, action: "continue" },
     workspaceAdoption: { ...checkedCommit.workspaceAdoption, next_action: "send_request" },
-  });
+  };
+  const continueRequest = WorkspaceBriefStage({ ...continueProps, onContinueDesign: (...args) => continued.push(args) });
   const continueMarkup = renderToStaticMarkup(continueRequest);
   assert.deepEqual(continueMarkup.match(/>Continue designing</g), [">Continue designing<"]);
   assert.doesNotMatch(continueMarkup, /Plan migration|Send to Architect|Waiting for baseline/);
+  // Continue shows only this request's Architect notice and that notice's
+  // error; another request's notice leaves it enabled.
+  const continueWith = (entries) => renderToStaticMarkup(WorkspaceBriefStage({ ...continueProps, requestActions: new Map(entries) }));
+  const otherSending = continueWith([["chg-other", { step: "notify", pending: true, error: null }]]);
+  assert.doesNotMatch(otherSending, /Sending…|disabled=""[^>]*>Continue designing/, "another request's notice leaves Continue alone");
+  assert.match(continueWith([["chg-feature", { step: "notify", pending: true, error: null }]]),
+    /<button[^>]*disabled=""[^>]*>Sending…<\/button>/);
+  assert.doesNotMatch(continueWith([["chg-other", { step: "notify", pending: false, error: "Another request changed." }]]),
+    /Another request changed/);
+  assert.match(continueWith([["chg-feature", { step: "notify", pending: false, error: "This request changed." }]]),
+    /role="alert">This request changed\.</);
+  assert.doesNotMatch(continueWith([["chg-feature", { step: "start", pending: false, error: "A Start failed." }]]),
+    /A Start failed/);
   assert.equal(deliveryRowLabel({
     change_id: "chg-feature", state: "reading", action: "continue", delivery: checkedCommit.brief.delivery,
   }, { ...checkedCommit.workspaceAdoption, next_action: "send_request" }), "Ready to continue");
@@ -4653,7 +4734,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(adoptionLeadsProjectHome(failed.workspaceAdoption, undefined, false), true);
   assert.equal(adoptionLeadsProjectHome(undefined, { state: "discarded", message: "Files were kept." }, false), false);
   assert.equal(adoptionLeadsProjectHome(undefined, { state: "discarded" }, false), false);
-  const homeRetryCards = renderToStaticMarkup(WorkspaceAdoptionCards({
+  const homeRetryProps = {
     workspaceAdoption: failed.workspaceAdoption,
     testRepair: undefined,
     migration: undefined,
@@ -4663,18 +4744,29 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     adoption: briefStageProps.adoption,
     disabled: false,
     primaryBaselineAction: false,
-    startingSavedBrief: false,
-    startSavedBriefMessage: null,
+    requestActions: new Map(),
     onStartSavedBrief: briefStageProps.onStartSavedBrief,
     onOpenTerminal: () => {},
     onNavigate: () => {},
     onRefresh: () => {},
-  }));
+  };
+  const homeRetryCards = renderToStaticMarkup(WorkspaceAdoptionCards(homeRetryProps));
   assert.ok(homeRetryCards.includes(serverDiagnostic));
   assert.match(homeRetryCards, /Service boundary check failed/);
   assert.match(homeRetryCards, /Saved request: <strong>Add refund alerts<\/strong>/);
   assert.match(homeRetryCards, /to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*Open saved request[\s\S]*>Refresh repository status</);
   assert.match(homeRetryCards, />View baseline test output</);
+  // The check card's retry starts the saved request it names: it shows that
+  // request's Start and error, and another request's waiting Start only
+  // disables it.
+  const checkCardWith = (entries) => renderToStaticMarkup(WorkspaceAdoptionCards({ ...homeRetryProps, requestActions: new Map(entries) }));
+  assert.match(checkCardWith([["chg-other", { step: "start", pending: true, error: null }]]),
+    /<button[^>]*disabled=""[^>]*>Retry boundary check<\/button>/);
+  assert.match(checkCardWith([["chg-feature", { step: "start", pending: true, error: null }]]), />Starting…</);
+  assert.doesNotMatch(checkCardWith([["chg-other", { step: "start", pending: false, error: "Another request could not start." }]]),
+    /Another request could not start/);
+  assert.match(checkCardWith([["chg-feature", { step: "start", pending: false, error: "This request could not start." }]]),
+    /role="alert">This request could not start\.</);
 
   // An older held request offers the check on the newer passing commit.
   // Checking it does not offer to start the migration or send the request.
@@ -4694,8 +4786,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     disabled: false,
     primaryBaselineAction: false,
     options: { requestSaved: true, placement: "above" },
-    startingSavedBrief: false,
-    startSavedBriefMessage: null,
+    requestActions: new Map(),
     onStartSavedBrief: briefStageProps.onStartSavedBrief,
     onOpenTerminal: () => {},
     onNavigate: () => {},
@@ -4706,6 +4797,22 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(homeHeldRetry.includes(serverDiagnostic));
   assert.match(homeHeldRetry, /to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*Open saved request/);
   assert.doesNotMatch(homeHeldRetry, /Waiting for baseline|Start migration|>Refresh repository status</);
+  // The migration panel's retry shows only its feature's Start and error. A
+  // standalone migration's retry resumes the migration itself, so no
+  // request's Start error belongs on it.
+  const migrationCardWith = (migration, entries) => renderToStaticMarkup(WorkspaceAdoptionCards({
+    ...homeHeldProps, migration, requestActions: new Map(entries),
+  }));
+  assert.match(migrationCardWith(queuedMigration, [["chg-other", { step: "start", pending: true, error: null }]]),
+    /<button[^>]*disabled=""[^>]*>Retry boundary check<\/button>/);
+  assert.doesNotMatch(migrationCardWith(queuedMigration,
+    [["chg-other", { step: "start", pending: false, error: "Another request could not start." }]]), /Another request could not start/);
+  assert.match(migrationCardWith(queuedMigration,
+    [["chg-feature", { step: "start", pending: false, error: "This request could not start." }]]), /role="alert">This request could not start\.</);
+  const standaloneRetry = migrationCardWith({ ...queuedMigration, feature_change_id: undefined },
+    [["chg-feature", { step: "start", pending: false, error: "A request could not start." }]]);
+  assert.match(standaloneRetry, />Retry boundary check</);
+  assert.doesNotMatch(standaloneRetry, /A request could not start/);
   const heldPrepare = WorkspaceBriefStage({
     ...checkedCommit,
     brief: heldCheckBrief,
@@ -5916,10 +6023,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onChangeBuildLaunchPermissions: () => {},
     onAgreeProposal: () => {},
     onUpdateProposal: () => {},
-    waking: false,
-    wakeMessage: null,
-    startingSavedBrief: false,
-    startSavedBriefMessage: null,
+    requestActions: new Map(),
     savedServiceChoices: {},
     savedStrategyChoices: {},
     onChangeSavedService: () => {},
@@ -6109,10 +6213,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onChangeBuildLaunchPermissions: () => {},
     onAgreeProposal: () => {},
     onUpdateProposal: () => {},
-    waking: false,
-    wakeMessage: null,
-    startingSavedBrief: false,
-    startSavedBriefMessage: null,
+    requestActions: new Map(),
     savedServiceChoices: {},
     savedStrategyChoices: {},
     onChangeSavedService: () => {},
@@ -8752,10 +8853,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     onChangeBuildLaunchPermissions: noop,
     onAgreeProposal: noop,
     onUpdateProposal: (op, body, afterAddress) => proposalUpdates.push({ op, body, afterAddress }),
-    waking: false,
-    wakeMessage: null,
-    startingSavedBrief: false,
-    startSavedBriefMessage: null,
+    requestActions: new Map(),
     savedServiceChoices: {},
     savedStrategyChoices: {},
     onChangeSavedService: noop,
@@ -9870,10 +9968,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     onChangeBuildLaunchPermissions: () => {},
     onAgreeProposal: () => {},
     onUpdateProposal: () => {},
-    waking: false,
-    wakeMessage: null,
-    startingSavedBrief: false,
-    startSavedBriefMessage: null,
+    requestActions: new Map(),
     savedServiceChoices: {},
     savedStrategyChoices: {},
     onChangeSavedService: () => {},
@@ -12385,7 +12480,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     disabled: false,
     sending: false,
     message: null,
-    startingSaved: false,
+    start: "ready",
     startSavedMessage: null,
     activeNote: null,
     sendingNote: false,
@@ -12410,7 +12505,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     disabled: false,
     sending: false,
     message: null,
-    startingSaved: false,
+    start: "ready",
     startSavedMessage: null,
     activeNote: null,
     sendingNote: false,
@@ -12730,10 +12825,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     onChangeBuildLaunchPermissions: noop,
     onAgreeProposal: noop,
     onUpdateProposal: noop,
-    waking: false,
-    wakeMessage: null,
-    startingSavedBrief: false,
-    startSavedBriefMessage: null,
+    requestActions: new Map(),
     savedServiceChoices: {},
     savedStrategyChoices: {},
     onChangeSavedService: noop,

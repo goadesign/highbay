@@ -1195,7 +1195,7 @@ export interface RepositoryMigration {
   migration_change_id: string;
   migration_commit?: string;
   starting_commit: string;
-  state: "waiting_for_baseline" | "waiting_for_architect" | "retry_architect" | "restart" | "review_service_imports" | "unowned_files" | "designing" | "cleanup" | "checkout_changed" | "original_folder_required" | "ready" | "stopped";
+  state: "waiting_for_baseline" | "waiting_for_architect" | "retry_architect" | "ready_to_plan" | "restart" | "review_service_imports" | "unowned_files" | "designing" | "cleanup" | "checkout_changed" | "original_folder_required" | "ready" | "stopped";
   target_branch: string;
 }
 
@@ -2012,7 +2012,7 @@ export interface SubmitDesignUpdateRequestBody {
 }
 
 export interface SubmittedBrief {
-  action: "start" | "retry" | "none";
+  action: "start" | "continue" | "retry" | "none";
   architect_read_at?: string;
   attachments: BriefAttachmentInfo[];
   brief: string;
@@ -2520,7 +2520,7 @@ export interface WorkspaceAttention {
 }
 
 export interface WorkspaceChange {
-  action?: "start" | "retry" | "none";
+  action?: "start" | "continue" | "retry" | "none";
   change_id: string;
   deferral?: ProposalDeferral;
   delivery?: BriefDelivery;
@@ -2688,6 +2688,8 @@ export interface GetServiceImportFileRequest {
 export type StartRepositoryBriefRequest = StartRepositoryBriefRequestBody;
 
 export type StartSavedRepositoryBriefRequest = StartSavedRepositoryBriefRequestBody & { "change_id": string };
+
+export type ContinueRepositoryDesignRequest = RunBaselineCheckRequestBody & { "change_id": string };
 
 export type StartRepositoryMigrationRequest = StartRepositoryMigrationRequestBody;
 
@@ -3033,6 +3035,7 @@ export interface Operations {
   get_service_import_file: { request: GetServiceImportFileRequest; result: ServiceImportFile; failure: ServerError };
   start_repository_brief: { request: StartRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
   start_saved_repository_brief: { request: StartSavedRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
+  continue_repository_design: { request: ContinueRepositoryDesignRequest; result: undefined; failure: ServerError };
   start_repository_migration: { request: StartRepositoryMigrationRequest; result: RepositoryMigration; failure: ServerError };
   stop_repository_migration: { request: StopRepositoryMigrationRequest; result: RepositoryMigration; failure: ServerError };
   resume_repository_migration: { request: ResumeRepositoryMigrationRequest; result: undefined; failure: ServerError };
@@ -3289,6 +3292,11 @@ function encodeStartRepositoryBrief(request: StartRepositoryBriefRequest): Encod
 function encodeStartSavedRepositoryBrief(request: StartSavedRepositoryBriefRequest): EncodedRequest {
   const { change_id: _change_id, ...payload } = request;
   return { path: "/workspace/adoption/briefs/" + encodeURIComponent(String(request.change_id)) + "/start", body: JSON.stringify(payload) };
+}
+
+function encodeContinueRepositoryDesign(request: ContinueRepositoryDesignRequest): EncodedRequest {
+  const { change_id: _change_id, ...payload } = request;
+  return { path: "/workspace/adoption/changes/" + encodeURIComponent(String(request.change_id)) + "/continue", body: JSON.stringify(payload) };
 }
 
 function encodeStartRepositoryMigration(request: StartRepositoryMigrationRequest): EncodedRequest {
@@ -3875,6 +3883,10 @@ function decodeStartSavedRepositoryBriefFailure(_status: number, value: unknown)
   return isServerError(value);
 }
 
+function decodeContinueRepositoryDesignFailure(_status: number, value: unknown): value is Operations["continue_repository_design"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeStartRepositoryMigrationFailure(_status: number, value: unknown): value is Operations["start_repository_migration"]["failure"] {
   return isServerError(value);
 }
@@ -4272,6 +4284,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_service_import_file: { method: "GET", success: 200, encode: encodeGetServiceImportFile, decode: isServiceImportFile, decodeFailure: decodeGetServiceImportFileFailure },
   start_repository_brief: { method: "POST", success: 202, encode: encodeStartRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartRepositoryBriefFailure },
   start_saved_repository_brief: { method: "POST", success: 202, encode: encodeStartSavedRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartSavedRepositoryBriefFailure },
+  continue_repository_design: { method: "POST", success: 204, encode: encodeContinueRepositoryDesign, decode: isNoContent, decodeFailure: decodeContinueRepositoryDesignFailure },
   start_repository_migration: { method: "POST", success: 202, encode: encodeStartRepositoryMigration, decode: isRepositoryMigration, decodeFailure: decodeStartRepositoryMigrationFailure },
   stop_repository_migration: { method: "DELETE", success: 200, encode: encodeStopRepositoryMigration, decode: isRepositoryMigration, decodeFailure: decodeStopRepositoryMigrationFailure },
   resume_repository_migration: { method: "POST", success: 204, encode: encodeResumeRepositoryMigration, decode: isNoContent, decodeFailure: decodeResumeRepositoryMigrationFailure },
@@ -11948,6 +11961,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "waiting_for_baseline",
           "waiting_for_architect",
           "retry_architect",
+          "ready_to_plan",
           "restart",
           "review_service_imports",
           "unowned_files",
@@ -16136,6 +16150,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "start",
+          "continue",
           "retry",
           "none"
         ]
@@ -19672,6 +19687,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "start",
+          "continue",
           "retry",
           "none"
         ]

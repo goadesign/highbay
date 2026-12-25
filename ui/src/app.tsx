@@ -222,7 +222,7 @@ function openWorkspace(
       proposalError = null;
       buildError = undefined;
     },
-    clearWakeMessage: () => brief.clearWakeMessage(),
+    clearRequestErrors: () => brief.clearRequestErrors(),
     resetCompanionSession: (returnToUpdate) => companion.resetSession(returnToUpdate),
     focusStage: () => view.focus(),
     render: () => render(),
@@ -886,10 +886,7 @@ function openWorkspace(
           }}
           onAgreeProposal={(payload, addTo, approved, pending) => void agreeProposal(payload, addTo, approved, pending)}
           onUpdateProposal={updateProposal}
-          waking={briefState.waking}
-          wakeMessage={briefState.wakeMessage}
-          startingSavedBrief={briefState.startingSaved}
-          startSavedBriefMessage={briefState.startSavedMessage}
+          requestActions={briefState.requestActions}
           savedServiceChoices={briefState.savedServiceChoices}
           savedStrategyChoices={briefState.savedStrategyChoices}
           onChangeSavedService={(changeID, service) => brief.setSavedServiceChoice(changeID, service)}

@@ -5,7 +5,7 @@ import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, WorkspaceLink 
 import type { WorkspaceAddress } from "../../domain/journey";
 import type { ReviewDiffProblem } from "../../domain/test-repair";
 import type { RepositoryMigration, RunningRepositoryCheck } from "../../types";
-import { shortCommit, stopHoldsDesign, type AdoptionBadgeVariant, type CheckDetails, type OpenCheckOutput, type serviceCheckStep } from "../../domain/adoption";
+import { shortCommit, stopHoldsDesign, type AdoptionBadgeVariant, type CheckDetails, type OpenCheckOutput, type serviceCheckStep, type StartState } from "../../domain/adoption";
 import {
   canDiscardLegacyCleanup, cleanupConfirmationKey, cleanupConfirmationLabel,
   cleanupStatusSummary, cleanupStoryCheckSummary,
@@ -28,7 +28,7 @@ export interface MigrationServiceCheckState {
   failure?: string;
   notice?: string;
   running?: RunningRepositoryCheck;
-  starting?: boolean;
+  start: StartState;
   retryError?: string | null;
   onRetry?: () => void;
   // onStop stops the running dependency check, stopping reports that stop
@@ -297,10 +297,10 @@ export function RepositoryMigrationPanel({
             <Button
               variant="primary"
               aria-describedby={serviceCheck.notice === undefined ? undefined : serviceNoticeID}
-              disabled={busy || serviceCheck.starting === true}
+              disabled={busy || serviceCheck.start !== "ready"}
               onClick={serviceCheck.onRetry}
             >
-              {serviceCheck.starting === true
+              {serviceCheck.start === "starting"
                 ? "Starting…"
                 : serviceCheck.action === "retry_design_dependencies" ? "Retry dependency check"
                   : serviceCheck.action === "check_design_dependencies" ? "Check design dependencies"

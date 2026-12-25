@@ -629,6 +629,14 @@ type Service interface {
 	// baseline and omit strategy. Highbay keeps the original migrate-first choice
 	// and notifies the Architect only about the migration.
 	StartSavedRepositoryBrief(context.Context, *StartSavedRepositoryBriefPayload) (res *SubmittedBrief, err error)
+	// Send the Architect the notification a saved request or migration waits for
+	// once its checks pass on the observed commit. Highbay sends it itself when
+	// the last check finishes while the checkout is on that commit; when the
+	// checks finished while the checkout was on another commit, the owner
+	// continues here after returning to it. Highbay sends only the notification
+	// that waits, keeps the saved scope and answers, and starts no check. It never
+	// resends a notification it could not confirm: Retry does that.
+	ContinueRepositoryDesign(context.Context, *ContinueRepositoryDesignPayload) (err error)
 	// Find the brief the browser saved with this draft key. After a lost reply the
 	// browser can reopen the accepted change without uploading its files again.
 	RecoverBriefSubmission(context.Context, *RecoverBriefSubmissionPayload) (res *BriefSubmissionRecord, err error)
@@ -1036,7 +1044,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [154]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [155]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -1682,7 +1690,9 @@ type BranchCommit struct {
 }
 
 // The next action the owner can take. Start selects scope for a current
-// commit. Retry sends an unsent or unconfirmed notification.
+// commit. Continue sends the Architect the notification the request waits for
+// after its checks passed while the checkout was on another commit. Retry
+// sends an unsent or unconfirmed notification.
 type BriefAction string
 
 // A file the person attached to a submitted brief.
@@ -2938,6 +2948,15 @@ type ConfirmedAnswer struct {
 // ordinary design work on this commit.
 type ContinueDesign struct {
 	// Commit the saved request and the inspected workspace agree on.
+	Commit RepositoryCommit
+}
+
+// ContinueRepositoryDesignPayload is the payload type of the highbay service
+// continue_repository_design method.
+type ContinueRepositoryDesignPayload struct {
+	// The saved request, or a migration the owner started without a feature.
+	ChangeID string
+	// The commit Discover showed as ready for this request or migration.
 	Commit RepositoryCommit
 }
 
@@ -6184,13 +6203,17 @@ type RepositoryMigration struct {
 	// The owner can withdraw this standalone migration before framing or
 	// notification begins.
 	CanStop bool
-	// Outstanding migration work before the saved feature can start. restart keeps
-	// the existing migration choice on the current passing commit.
-	// review_service_imports asks the owner to choose against the current passing
-	// rerun before continuing. original_folder_required asks the owner to restore
-	// the migration's original folder and reopen the project. unowned_files
-	// reports files that migration cannot assign to a service. The workspace
-	// review names them and still allows leaving the existing imports as is.
+	// Outstanding migration work before the saved feature can start. ready_to_plan
+	// means the checks passed on the starting commit and the Architect has not
+	// been asked to plan the migration yet, for example because another commit was
+	// checked out when they finished; the owner continues it with
+	// continue_repository_design. restart keeps the existing migration choice on
+	// the current passing commit. review_service_imports asks the owner to choose
+	// against the current passing rerun before continuing.
+	// original_folder_required asks the owner to restore the migration's original
+	// folder and reopen the project. unowned_files reports files that migration
+	// cannot assign to a service. The workspace review names them and still allows
+	// leaving the existing imports as is.
 	State string
 }
 
@@ -12632,8 +12655,8 @@ type jsonBriefActionTransport string
 
 // validatejsonBriefActionTransport checks decoded JSON before it becomes a service value.
 func validatejsonBriefActionTransport(value jsonBriefActionTransport) (err error) {
-	if !(string(value) == "start" || string(value) == "retry" || string(value) == "none") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"start", "retry", "none"}))
+	if !(string(value) == "start" || string(value) == "continue" || string(value) == "retry" || string(value) == "none") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"start", "continue", "retry", "none"}))
 	}
 	return err
 }
@@ -24888,13 +24911,17 @@ type jsonRepositoryMigrationTransport struct {
 	// The owner can withdraw this standalone migration before framing or
 	// notification begins.
 	CanStop *bool `json:"can_stop"`
-	// Outstanding migration work before the saved feature can start. restart keeps
-	// the existing migration choice on the current passing commit.
-	// review_service_imports asks the owner to choose against the current passing
-	// rerun before continuing. original_folder_required asks the owner to restore
-	// the migration's original folder and reopen the project. unowned_files
-	// reports files that migration cannot assign to a service. The workspace
-	// review names them and still allows leaving the existing imports as is.
+	// Outstanding migration work before the saved feature can start. ready_to_plan
+	// means the checks passed on the starting commit and the Architect has not
+	// been asked to plan the migration yet, for example because another commit was
+	// checked out when they finished; the owner continues it with
+	// continue_repository_design. restart keeps the existing migration choice on
+	// the current passing commit. review_service_imports asks the owner to choose
+	// against the current passing rerun before continuing.
+	// original_folder_required asks the owner to restore the migration's original
+	// folder and reopen the project. unowned_files reports files that migration
+	// cannot assign to a service. The workspace review names them and still allows
+	// leaving the existing imports as is.
 	State *string `json:"state"`
 }
 
@@ -24939,8 +24966,8 @@ func validatejsonRepositoryMigrationTransport(value *jsonRepositoryMigrationTran
 		}
 	}
 	if value.State != nil {
-		if !(*value.State == "waiting_for_baseline" || *value.State == "waiting_for_architect" || *value.State == "retry_architect" || *value.State == "restart" || *value.State == "review_service_imports" || *value.State == "unowned_files" || *value.State == "designing" || *value.State == "cleanup" || *value.State == "checkout_changed" || *value.State == "original_folder_required" || *value.State == "ready" || *value.State == "stopped") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
+		if !(*value.State == "waiting_for_baseline" || *value.State == "waiting_for_architect" || *value.State == "retry_architect" || *value.State == "ready_to_plan" || *value.State == "restart" || *value.State == "review_service_imports" || *value.State == "unowned_files" || *value.State == "designing" || *value.State == "cleanup" || *value.State == "checkout_changed" || *value.State == "original_folder_required" || *value.State == "ready" || *value.State == "stopped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
 		}
 	}
 	return err
@@ -31191,8 +31218,8 @@ func validatejsonSubmittedBriefTransport(value *jsonSubmittedBriefTransport) (er
 		}
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "start" || string(*value.Action) == "retry" || string(*value.Action) == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"start", "retry", "none"}))
+		if !(string(*value.Action) == "start" || string(*value.Action) == "continue" || string(*value.Action) == "retry" || string(*value.Action) == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"start", "continue", "retry", "none"}))
 		}
 	}
 	return err
@@ -36364,8 +36391,8 @@ func validatejsonWorkspaceChangeTransport(value *jsonWorkspaceChangeTransport) (
 		}
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "start" || string(*value.Action) == "retry" || string(*value.Action) == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"start", "retry", "none"}))
+		if !(string(*value.Action) == "start" || string(*value.Action) == "continue" || string(*value.Action) == "retry" || string(*value.Action) == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"start", "continue", "retry", "none"}))
 		}
 	}
 	return err
@@ -39221,8 +39248,8 @@ func validateBranchCommitOriginal(value *BranchCommit) (err error) {
 
 // validateBriefActionOriginal checks the original typed value before JSON conversion.
 func validateBriefActionOriginal(value BriefAction) (err error) {
-	if !(string(value) == "start" || string(value) == "retry" || string(value) == "none") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"start", "retry", "none"}))
+	if !(string(value) == "start" || string(value) == "continue" || string(value) == "retry" || string(value) == "none") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"start", "continue", "retry", "none"}))
 	}
 	return err
 }
@@ -39349,8 +39376,8 @@ func validateSubmittedBriefOriginal(value *SubmittedBrief) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if !(string(value.Action) == "start" || string(value.Action) == "retry" || string(value.Action) == "none") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.action", string(value.Action), []any{"start", "retry", "none"}))
+	if !(string(value.Action) == "start" || string(value.Action) == "continue" || string(value.Action) == "retry" || string(value.Action) == "none") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.action", string(value.Action), []any{"start", "continue", "retry", "none"}))
 	}
 	return err
 }
@@ -44655,8 +44682,8 @@ func validateRepositoryMigrationOriginal(value *RepositoryMigration) (err error)
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if !(value.State == "waiting_for_baseline" || value.State == "waiting_for_architect" || value.State == "retry_architect" || value.State == "restart" || value.State == "review_service_imports" || value.State == "unowned_files" || value.State == "designing" || value.State == "cleanup" || value.State == "checkout_changed" || value.State == "original_folder_required" || value.State == "ready" || value.State == "stopped") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
+	if !(value.State == "waiting_for_baseline" || value.State == "waiting_for_architect" || value.State == "retry_architect" || value.State == "ready_to_plan" || value.State == "restart" || value.State == "review_service_imports" || value.State == "unowned_files" || value.State == "designing" || value.State == "cleanup" || value.State == "checkout_changed" || value.State == "original_folder_required" || value.State == "ready" || value.State == "stopped") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
 	}
 	return err
 }
@@ -48263,8 +48290,8 @@ func validateWorkspaceChangeOriginal(value *WorkspaceChange) (err error) {
 		}
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "start" || string(*value.Action) == "retry" || string(*value.Action) == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.action", string(*value.Action), []any{"start", "retry", "none"}))
+		if !(string(*value.Action) == "start" || string(*value.Action) == "continue" || string(*value.Action) == "retry" || string(*value.Action) == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.action", string(*value.Action), []any{"start", "continue", "retry", "none"}))
 		}
 	}
 	return err
@@ -179544,7 +179571,7 @@ func validateRepositoryMigrationJSONValue(path string, value any, description st
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Outstanding migration work before the saved feature can start. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.",
+				typed[key], "Outstanding migration work before the saved feature can start. ready_to_plan means the checks passed on the starting commit and the Architect has not been asked to plan the migration yet, for example because another commit was checked out when they finished; the owner continues it with continue_repository_design. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.",
 			); err != nil {
 				return err
 			}

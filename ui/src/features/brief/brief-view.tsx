@@ -8,7 +8,7 @@ import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
 import {
   adoptionReadinessBadge, checkoutSetupStep, currentBaselineRecovery, dependencyCheckFailure, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
-  needsServiceChoice, repositorySetupHeading, shortCommit, type OpenCheckOutput,
+  needsServiceChoice, repositorySetupHeading, shortCommit, type OpenCheckOutput, type StartState,
 } from "../../domain/adoption";
 import { migrationHeadingForBrief } from "../../domain/migration";
 import {
@@ -58,7 +58,7 @@ interface BriefViewProps {
   disabled: boolean;
   sending: boolean;
   message: string | null;
-  startingSaved: boolean;
+  start: StartState;
   startSavedLabel?: string;
   startsSeparateMigration?: boolean;
   startSavedMessage: string | null;
@@ -100,7 +100,7 @@ export function BriefView({
   disabled,
   sending,
   message,
-  startingSaved,
+  start,
   startSavedLabel = "Start designing",
   startsSeparateMigration = false,
   startSavedMessage,
@@ -560,18 +560,18 @@ export function BriefView({
             {importReview ?? (
               check?.next_action === "retry_service_imports" && !heldByMigration && onRefresh !== undefined ? (
                 <div className="adoption-actions">
-                  <Button variant="primary" disabled={disabled || startingSaved || startChoiceRequired} onClick={onStartSaved}
+                  <Button variant="primary" disabled={disabled || start !== "ready" || startChoiceRequired} onClick={onStartSaved}
                     aria-describedby={notice === undefined ? undefined : noticeID}>
-                    {startingSaved ? (migrationRestart ? "Restarting…" : "Starting…") : startSavedLabel}
+                    {start === "starting" ? (migrationRestart ? "Restarting…" : "Starting…") : startSavedLabel}
                   </Button>
-                  <Button variant="ghost" disabled={disabled || startingSaved} onClick={onRefresh}>
+                  <Button variant="ghost" disabled={disabled || start === "starting"} onClick={onRefresh}>
                     Refresh repository status
                   </Button>
                 </div>
               ) : (
-                <Button variant="primary" disabled={disabled || startingSaved || startChoiceRequired} onClick={onStartSaved}
+                <Button variant="primary" disabled={disabled || start !== "ready" || startChoiceRequired} onClick={onStartSaved}
                   aria-describedby={notice === undefined ? undefined : noticeID}>
-                  {startingSaved ? (migrationRestart ? "Restarting…" : "Starting…") : startSavedLabel}
+                  {start === "starting" ? (migrationRestart ? "Restarting…" : "Starting…") : startSavedLabel}
                 </Button>
               )
             )}

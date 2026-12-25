@@ -364,6 +364,11 @@ func StartSavedRepositoryBriefHighbayPath(changeID string) string {
 	return fmt.Sprintf("/workspace/adoption/briefs/%v/start", changeID)
 }
 
+// ContinueRepositoryDesignHighbayPath returns the URL path to the highbay service continue_repository_design HTTP endpoint.
+func ContinueRepositoryDesignHighbayPath(changeID string) string {
+	return fmt.Sprintf("/workspace/adoption/changes/%v/continue", changeID)
+}
+
 // RecoverBriefSubmissionHighbayPath returns the URL path to the highbay service recover_brief_submission HTTP endpoint.
 func RecoverBriefSubmissionHighbayPath(submissionKey string) string {
 	return fmt.Sprintf("/changes/brief-submissions/%v", submissionKey)

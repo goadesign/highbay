@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|retry-check-cleanup|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|retry-check-cleanup|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|continue-repository-design|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -332,6 +332,10 @@ func ParseEndpoint(
 		highbayStartSavedRepositoryBriefFlags        = flag.NewFlagSet("start-saved-repository-brief", flag.ExitOnError)
 		highbayStartSavedRepositoryBriefBodyFlag     = new(cliStringFlag)
 		highbayStartSavedRepositoryBriefChangeIDFlag = new(cliStringFlag)
+
+		highbayContinueRepositoryDesignFlags        = flag.NewFlagSet("continue-repository-design", flag.ExitOnError)
+		highbayContinueRepositoryDesignBodyFlag     = new(cliStringFlag)
+		highbayContinueRepositoryDesignChangeIDFlag = new(cliStringFlag)
 
 		highbayRecoverBriefSubmissionFlags             = flag.NewFlagSet("recover-brief-submission", flag.ExitOnError)
 		highbayRecoverBriefSubmissionSubmissionKeyFlag = new(cliStringFlag)
@@ -721,6 +725,8 @@ func ParseEndpoint(
 	highbayStartRepositoryBriefFlags.Var(highbayStartRepositoryBriefBodyFlag, "body", "")
 	highbayStartSavedRepositoryBriefFlags.Var(highbayStartSavedRepositoryBriefBodyFlag, "body", "")
 	highbayStartSavedRepositoryBriefFlags.Var(highbayStartSavedRepositoryBriefChangeIDFlag, "change-id", "The saved brief to start.")
+	highbayContinueRepositoryDesignFlags.Var(highbayContinueRepositoryDesignBodyFlag, "body", "")
+	highbayContinueRepositoryDesignFlags.Var(highbayContinueRepositoryDesignChangeIDFlag, "change-id", "The saved request, or a migration the owner started without a feature.")
 	highbayRecoverBriefSubmissionFlags.Var(highbayRecoverBriefSubmissionSubmissionKeyFlag, "submission-key", "The UUID kept with the submitted browser draft.")
 	highbayReadSubmittedBriefFlags.Var(highbayReadSubmittedBriefChangeIDFlag, "change-id", "Server-issued change identifier.")
 	highbayReadSubmittedBriefFlags.Var(highbayReadSubmittedBriefCorrectionDetailsFlag, "correction-details", "")
@@ -942,6 +948,7 @@ func ParseEndpoint(
 	highbaySubmitBriefFlags.Usage = highbaySubmitBriefUsage
 	highbayStartRepositoryBriefFlags.Usage = highbayStartRepositoryBriefUsage
 	highbayStartSavedRepositoryBriefFlags.Usage = highbayStartSavedRepositoryBriefUsage
+	highbayContinueRepositoryDesignFlags.Usage = highbayContinueRepositoryDesignUsage
 	highbayRecoverBriefSubmissionFlags.Usage = highbayRecoverBriefSubmissionUsage
 	highbayReadSubmittedBriefFlags.Usage = highbayReadSubmittedBriefUsage
 	highbaySendBriefToArchitectFlags.Usage = highbaySendBriefToArchitectUsage
@@ -1308,6 +1315,9 @@ func ParseEndpoint(
 
 			case "start-saved-repository-brief":
 				epf = highbayStartSavedRepositoryBriefFlags
+
+			case "continue-repository-design":
+				epf = highbayContinueRepositoryDesignFlags
 
 			case "recover-brief-submission":
 				epf = highbayRecoverBriefSubmissionFlags
@@ -1801,6 +1811,9 @@ func ParseEndpoint(
 			case "start-saved-repository-brief":
 				endpoint = c.StartSavedRepositoryBrief()
 				data, err = highbayc.BuildStartSavedRepositoryBriefPayload(highbayStartSavedRepositoryBriefBodyFlag.value, highbayStartSavedRepositoryBriefChangeIDFlag.value)
+			case "continue-repository-design":
+				endpoint = c.ContinueRepositoryDesign()
+				data, err = highbayc.BuildContinueRepositoryDesignPayload(highbayContinueRepositoryDesignBodyFlag.value, highbayContinueRepositoryDesignChangeIDFlag.value)
 			case "recover-brief-submission":
 				endpoint = c.RecoverBriefSubmission()
 				data, err = highbayc.BuildRecoverBriefSubmissionPayload(highbayRecoverBriefSubmissionSubmissionKeyFlag.value)
@@ -2323,6 +2336,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    submit-brief: Accept a new change from the browser. Highbay saves any supplied role preferences, then the brief and files. It attempts to wake the Architect when repository setup allows design work. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again.`)
 	fmt.Fprintln(os.Stderr, `    start-repository-brief: Save the owner's request for the observed commit and schedule its repository checks. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. The Architect waits for the tests, checks and any required review. Repeating the submission key with the same words, files, commit, and choices returns the saved brief.`)
 	fmt.Fprintln(os.Stderr, `    start-saved-repository-brief: Start design for a saved request, retry a failed dependency or service check, or choose a different commit before the first proposal. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.`)
+	fmt.Fprintln(os.Stderr, `    continue-repository-design: Send the Architect the notification a saved request or migration waits for once its checks pass on the observed commit. Highbay sends it itself when the last check finishes while the checkout is on that commit; when the checks finished while the checkout was on another commit, the owner continues here after returning to it. Highbay sends only the notification that waits, keeps the saved scope and answers, and starts no check. It never resends a notification it could not confirm: Retry does that.`)
 	fmt.Fprintln(os.Stderr, `    recover-brief-submission: Find the brief the browser saved with this draft key. After a lost reply the browser can reopen the accepted change without uploading its files again.`)
 	fmt.Fprintln(os.Stderr, `    read-submitted-brief: Reopen the original brief for a change in the user's workspace. Reading this way does not mark it as opened by the Architect.`)
 	fmt.Fprintln(os.Stderr, `    send-brief-to-architect: Wake the Architect for a change the user already saved, or retry an unconfirmed wake. A request authorized during repository setup must match the current passing commit. The owner can start the saved request again in Discover if the commit changed. A confirmed or active notification for the same scope is reused.`)
@@ -3729,6 +3743,26 @@ func highbayStartSavedRepositoryBriefUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-saved-repository-brief --body '{\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"import_check_op_id\": \"89c14c1b9f09e03c4f09a131955facba\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"strategy\": \"leave_as_is\"\n   }' --change-id \"csk\"")
+}
+
+func highbayContinueRepositoryDesignUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay continue-repository-design", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Send the Architect the notification a saved request or migration waits for once its checks pass on the observed commit. Highbay sends it itself when the last check finishes while the checkout is on that commit; when the checks finished while the checkout was on another commit, the owner continues here after returning to it. Highbay sends only the notification that waits, keeps the saved scope and answers, and starts no check. It never resends a notification it could not confirm: Retry does that.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: The saved request, or a migration the owner started without a feature.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay continue-repository-design --body '{\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\"\n   }' --change-id \"vj8\"")
 }
 
 func highbayRecoverBriefSubmissionUsage() {

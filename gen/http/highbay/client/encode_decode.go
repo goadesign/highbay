@@ -10547,6 +10547,167 @@ func DecodeStartSavedRepositoryBriefResponse(decoder func(*http.Response) goahtt
 	}
 }
 
+// BuildContinueRepositoryDesignRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service
+// "continue_repository_design" endpoint
+func (c *Client) BuildContinueRepositoryDesignRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID string
+	)
+	{
+		p, ok := v.(*highbay.ContinueRepositoryDesignPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "continue_repository_design", "*highbay.ContinueRepositoryDesignPayload", v)
+		}
+		changeID = p.ChangeID
+	}
+
+	rawPath := fmt.Sprintf("/workspace/adoption/changes/%v/continue", url.PathEscape(fmt.Sprint(changeID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ContinueRepositoryDesignHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "continue_repository_design", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeContinueRepositoryDesignRequest returns an encoder for requests sent
+// to the highbay continue_repository_design server.
+func EncodeContinueRepositoryDesignRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.ContinueRepositoryDesignPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "continue_repository_design", "*highbay.ContinueRepositoryDesignPayload", v)
+		}
+		body := NewContinueRepositoryDesignRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "continue_repository_design", err)
+		}
+		return nil
+	}
+}
+
+// DecodeContinueRepositoryDesignResponse returns a decoder for responses
+// returned by the highbay continue_repository_design endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeContinueRepositoryDesignResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeContinueRepositoryDesignResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_repository_design", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "continue_repository_design", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusNoContent:
+			return nil, nil
+		case http.StatusNotFound:
+			var (
+				body ContinueRepositoryDesignNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_repository_design", err)
+			}
+			err = ValidateContinueRepositoryDesignNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "continue_repository_design", err)
+			}
+			return nil, NewContinueRepositoryDesignNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body ContinueRepositoryDesignConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_repository_design", err)
+			}
+			err = ValidateContinueRepositoryDesignConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "continue_repository_design", err)
+			}
+			return nil, NewContinueRepositoryDesignConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body ContinueRepositoryDesignUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_repository_design", err)
+			}
+			err = ValidateContinueRepositoryDesignUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "continue_repository_design", err)
+			}
+			return nil, NewContinueRepositoryDesignUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ContinueRepositoryDesignTeamUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_repository_design", err)
+			}
+			err = ValidateContinueRepositoryDesignTeamUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "continue_repository_design", err)
+			}
+			return nil, NewContinueRepositoryDesignTeamUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body ContinueRepositoryDesignForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_repository_design", err)
+			}
+			err = ValidateContinueRepositoryDesignForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "continue_repository_design", err)
+			}
+			return nil, NewContinueRepositoryDesignForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_repository_design", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "continue_repository_design", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildRecoverBriefSubmissionRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service "recover_brief_submission"
 // endpoint

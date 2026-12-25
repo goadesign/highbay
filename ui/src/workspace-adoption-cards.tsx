@@ -31,6 +31,7 @@ import type {
   TeamSnapshot, TestRepair, WorkspaceAdoption, WorkspaceChange, WorkspaceOverview,
 } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
+import { requestActionError, startState, type RequestActions } from "./workspace-brief-controller";
 import type { DesignNoteDraft } from "./workspace-route";
 import type { GuideStageWork } from "./workspace-stage-activity";
 import type { CorrectionRow, DiscoverCorrectionTarget } from "./domain/corrections";
@@ -106,8 +107,7 @@ export interface WorkspaceAdoptionCardsProps {
   disabled: boolean;
   primaryBaselineAction: boolean;
   options?: AdoptionCardsOptions;
-  startingSavedBrief?: boolean;
-  startSavedBriefMessage?: string | null;
+  requestActions: RequestActions;
   onStartSavedBrief?: (
     changeID: string,
     commit: string,
@@ -176,8 +176,7 @@ export function WorkspaceAdoptionCards({
   disabled,
   primaryBaselineAction,
   options,
-  startingSavedBrief,
-  startSavedBriefMessage,
+  requestActions,
   onStartSavedBrief,
   onOpenTerminal,
   onNavigate,
@@ -256,8 +255,8 @@ export function WorkspaceAdoptionCards({
     (workspaceAdoption?.next_action === "retry_service_imports" || workspaceAdoption?.next_action === "retry_design_dependencies")
     ? {
       brief: serviceCheckBrief,
-      starting: startingSavedBrief,
-      error: startSavedBriefMessage,
+      start: startState(requestActions, serviceCheckBrief?.change_id),
+      error: requestActionError(requestActions, serviceCheckBrief?.change_id, "start"),
       onRetry: onRetryServiceCheck,
       onNavigate,
     }
@@ -317,8 +316,9 @@ export function WorkspaceAdoptionCards({
               failure: dependencyCheckFailure(migrationCheck) ?? migrationCheck.import_check_failure?.message,
               notice: designStartNotice(migrationCheck, { commit: checkedCommit }),
               running: migrationPresentsCheck ? runningCheckFor(migrationCheck, migrationCheck.dependency_check?.op_id) : undefined,
-              starting: migration.feature_change_id === undefined ? adoption.state.migration.pending === "resume" : startingSavedBrief,
-              retryError: startSavedBriefMessage,
+              start: migration.feature_change_id !== undefined ? startState(requestActions, migration.feature_change_id)
+                : adoption.state.migration.pending === "resume" ? "starting" : "ready",
+              retryError: requestActionError(requestActions, migration.feature_change_id, "start"),
               onRetry: onRetryServiceCheck,
               onStop: migrationStop === undefined ? undefined : () => void adoption.stopCheck(migrationStop),
               stopping: migrationStopChange?.pending === "stop",
@@ -433,10 +433,7 @@ export interface WorkspaceBriefStageProps {
   adoption: AdoptionController;
   disconnected?: boolean;
   disabled: boolean;
-  waking: boolean;
-  wakeMessage: string | null;
-  startingSavedBrief: boolean;
-  startSavedBriefMessage: string | null;
+  requestActions: RequestActions;
   savedServiceChoices: Readonly<Record<string, AdoptionService>>;
   savedStrategyChoices: Readonly<Record<string, AdoptionStrategy>>;
   activeNote: DesignNoteDraft | null;
@@ -467,7 +464,7 @@ export interface WorkspaceBriefStageProps {
 // baseline repair, migrate-first cleanup, and saved start-parameter controls.
 export function WorkspaceBriefStage({
   brief, draftScope, guideWork, designAddress, workspaceAdoption, testRepair, migration, team, roleAttention, adoption,
-  disconnected = false, disabled, waking, wakeMessage, startingSavedBrief, startSavedBriefMessage,
+  disconnected = false, disabled, requestActions,
   savedServiceChoices, savedStrategyChoices, activeNote, sendingNote,
   onChangeSavedService, onChangeSavedStrategy,
   onStartSavedBrief, onSendBrief, onContinueDesign,
@@ -475,6 +472,8 @@ export function WorkspaceBriefStage({
   onSendNote, onOpenModels, onOpenTerminal, onNavigate, onRefresh, request,
 }: WorkspaceBriefStageProps): React.ReactElement {
   const changeID = brief.change_id;
+  const action = requestActions.get(changeID);
+  const start = startState(requestActions, changeID);
   const migrationForBrief = migration?.feature_change_id === changeID ? migration : undefined;
   const postMigrationReady = migrationForBrief?.state === "ready" && migrationForBrief.feature_commit !== undefined;
   const migrationRestart = migrationForBrief?.state === "restart";
@@ -547,6 +546,7 @@ export function WorkspaceBriefStage({
         request={request}
         disabled={disabled}
         primaryBaselineAction={!canStartSaved}
+        requestActions={requestActions}
         options={{
           hideServiceNotice: showSavedService || (brief.delivery?.service !== undefined &&
             (workspaceAdoption?.repository.commit === undefined ||
@@ -587,7 +587,7 @@ export function WorkspaceBriefStage({
           disabled={disabled || disconnected} onOpenOutput={adoption.openOutput} />
       ) : undefined}
       importReview={review === undefined ? undefined : (
-        <ServiceBoundaryReview review={review} disabled={disabled || disconnected || startingSavedBrief || needNewService}
+        <ServiceBoundaryReview review={review} disabled={disabled || disconnected || start !== "ready" || needNewService}
           continuingRequest={continuingReview} omitHeading
           outputOpen={adoption.isOutputOpen(review.baseline.op_id)} onOpenFiles={adoption.openAffectedFiles}
           onOpenOutput={adoption.openOutput}
@@ -601,7 +601,7 @@ export function WorkspaceBriefStage({
         <StrategyChoiceSection
           repository={strategyRepository}
           value={chosenSavedStrategy}
-          disabled={disabled || startingSavedBrief}
+          disabled={disabled || start === "starting"}
           showRepositoryReason={!canSummarizeOptions}
           embedded
           onChange={(strategy) => onChangeSavedStrategy(changeID, strategy)}
@@ -611,7 +611,7 @@ export function WorkspaceBriefStage({
         <ServiceChoiceSection
           mainPackages={workspaceAdoption.repository.main_packages}
           value={chosenSavedService}
-          disabled={disabled || startingSavedBrief}
+          disabled={disabled || start === "starting"}
           omitHeading={!staleSavedBrief}
           requireSelection={needNewService}
           embedded
@@ -620,9 +620,9 @@ export function WorkspaceBriefStage({
       ) : undefined}
       team={team}
       disabled={disabled || disconnected}
-      sending={waking}
-      message={wakeMessage}
-      startingSaved={startingSavedBrief}
+      sending={action?.step === "notify" && action.pending}
+      message={action?.step === "notify" ? action.error : null}
+      start={start}
       startsSeparateMigration={startsSeparateMigration}
       startSavedLabel={serviceStep === "retry_design_dependencies" ? "Retry dependency check"
         : savedScope !== undefined && serviceStep === "retry_service_imports"
@@ -634,7 +634,7 @@ export function WorkspaceBriefStage({
             : (!postMigrationReady && migrationForBrief !== undefined) || startsSeparateMigration
               ? plainGo ? "Plan Goa design, then design" : "Start migration"
               : "Start designing"}
-      startSavedMessage={startSavedBriefMessage}
+      startSavedMessage={action?.step === "start" ? action.error : null}
       activeNote={activeNote}
       sendingNote={sendingNote}
       onSend={continueCommit !== undefined

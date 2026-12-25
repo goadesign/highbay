@@ -86,6 +86,7 @@ type Endpoints struct {
 	SubmitBrief                   goa.Endpoint
 	StartRepositoryBrief          goa.Endpoint
 	StartSavedRepositoryBrief     goa.Endpoint
+	ContinueRepositoryDesign      goa.Endpoint
 	RecoverBriefSubmission        goa.Endpoint
 	ReadSubmittedBrief            goa.Endpoint
 	SendBriefToArchitect          goa.Endpoint
@@ -255,6 +256,7 @@ func NewEndpoints(s Service) *Endpoints {
 		SubmitBrief:                   NewSubmitBriefEndpoint(s),
 		StartRepositoryBrief:          NewStartRepositoryBriefEndpoint(s),
 		StartSavedRepositoryBrief:     NewStartSavedRepositoryBriefEndpoint(s),
+		ContinueRepositoryDesign:      NewContinueRepositoryDesignEndpoint(s),
 		RecoverBriefSubmission:        NewRecoverBriefSubmissionEndpoint(s),
 		ReadSubmittedBrief:            NewReadSubmittedBriefEndpoint(s),
 		SendBriefToArchitect:          NewSendBriefToArchitectEndpoint(s),
@@ -414,6 +416,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.SubmitBrief = m(e.SubmitBrief)
 	e.StartRepositoryBrief = m(e.StartRepositoryBrief)
 	e.StartSavedRepositoryBrief = m(e.StartSavedRepositoryBrief)
+	e.ContinueRepositoryDesign = m(e.ContinueRepositoryDesign)
 	e.RecoverBriefSubmission = m(e.RecoverBriefSubmission)
 	e.ReadSubmittedBrief = m(e.ReadSubmittedBrief)
 	e.SendBriefToArchitect = m(e.SendBriefToArchitect)
@@ -1119,6 +1122,15 @@ func NewStartSavedRepositoryBriefEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*StartSavedRepositoryBriefPayload)
 		return s.StartSavedRepositoryBrief(ctx, p)
+	}
+}
+
+// NewContinueRepositoryDesignEndpoint returns an endpoint function that calls
+// the method "continue_repository_design" of service "highbay".
+func NewContinueRepositoryDesignEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ContinueRepositoryDesignPayload)
+		return nil, s.ContinueRepositoryDesign(ctx, p)
 	}
 }
 

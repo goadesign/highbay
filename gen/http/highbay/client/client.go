@@ -300,6 +300,10 @@ type Client struct {
 	// the start_saved_repository_brief endpoint.
 	StartSavedRepositoryBriefDoer goahttp.Doer
 
+	// ContinueRepositoryDesign Doer is the HTTP client used to make requests to
+	// the continue_repository_design endpoint.
+	ContinueRepositoryDesignDoer goahttp.Doer
+
 	// RecoverBriefSubmission Doer is the HTTP client used to make requests to the
 	// recover_brief_submission endpoint.
 	RecoverBriefSubmissionDoer goahttp.Doer
@@ -725,6 +729,7 @@ func NewClient(
 		SubmitBriefDoer:                   doer,
 		StartRepositoryBriefDoer:          doer,
 		StartSavedRepositoryBriefDoer:     doer,
+		ContinueRepositoryDesignDoer:      doer,
 		RecoverBriefSubmissionDoer:        doer,
 		ReadSubmittedBriefDoer:            doer,
 		SendBriefToArchitectDoer:          doer,
@@ -2396,6 +2401,30 @@ func (c *Client) StartSavedRepositoryBrief() goa.Endpoint {
 		resp, err := c.StartSavedRepositoryBriefDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "start_saved_repository_brief", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ContinueRepositoryDesign returns an endpoint that makes HTTP requests to the
+// highbay service continue_repository_design server.
+func (c *Client) ContinueRepositoryDesign() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeContinueRepositoryDesignRequest(c.encoder)
+		decodeResponse = DecodeContinueRepositoryDesignResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildContinueRepositoryDesignRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ContinueRepositoryDesignDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "continue_repository_design", err)
 		}
 		return decodeResponse(resp)
 	}

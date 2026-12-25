@@ -9,7 +9,7 @@ import { AgentDiscoveryNotice, Checkbox, LaunchChoicesBox } from "./ui";
 import {
   adoptionBlocksStart, baselineAwaitsCleanup, canStartRepositoryBrief, checkoutSetupStep, checkoutStoppedCheck, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
   checkSubject, hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
-  serviceCheckStep, shortCommit, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
+  serviceCheckStep, shortCommit, type AdoptionService, type AdoptionStrategy, type BoundaryChoice, type StartState,
 } from "./domain/adoption";
 import { agentIsRunning, installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { ROLE_TITLES } from "./domain/roles";
@@ -35,6 +35,40 @@ export interface BriefControllerHost {
   agents: AgentsController;
 }
 
+// RequestAction is the owner's Start or Architect notice for one saved
+// request: pending until the server replies, then the error of a failed
+// reply. A request has at most one; a successful reply removes it.
+export interface RequestAction {
+  step: "start" | "notify";
+  pending: boolean;
+  error: string | null;
+}
+
+// RequestActions holds each saved request's action by change ID.
+export type RequestActions = ReadonlyMap<string, RequestAction>;
+
+// startPending reports whether any request's Start waits for its reply.
+// Every Start acts on the checkout's checks, so the page sends one at a time.
+export function startPending(actions: RequestActions): boolean {
+  return [...actions.values()].some((action) => action.step === "start" && action.pending);
+}
+
+// startState is the Start state for changeID's button.
+export function startState(actions: RequestActions, changeID: string | undefined): StartState {
+  const action = changeID === undefined ? undefined : actions.get(changeID);
+  if (action?.step === "start" && action.pending) return "starting";
+  return startPending(actions) ? "held" : "ready";
+}
+
+// requestActionError is the error the server returned for changeID's last
+// step, or null when that step has none.
+export function requestActionError(
+  actions: RequestActions, changeID: string | undefined, step: RequestAction["step"],
+): string | null {
+  const action = changeID === undefined ? undefined : actions.get(changeID);
+  return action?.step === step ? action.error : null;
+}
+
 // stoppedCheckName names the check the owner stopped on the checked-out
 // commit, whose restart a request saved there waits for.
 function stoppedCheckName(adoption: WorkspaceAdoption | undefined): string | undefined {
@@ -48,10 +82,7 @@ export function createBriefController(host: BriefControllerHost) {
     draft: restoreBriefDraft(storageKey),
     files: [] as File[],
     draftMessage: null as string | null,
-    waking: false,
-    wakeMessage: null as string | null,
-    startingSaved: false,
-    startSavedMessage: null as string | null,
+    requestActions: new Map<string, RequestAction>(),
     savedServiceChoices: {} as Record<string, AdoptionService>,
     savedStrategyChoices: {} as Record<string, AdoptionStrategy>,
   };
@@ -60,9 +91,29 @@ export function createBriefController(host: BriefControllerHost) {
     return state.draft.words.length > 0 || state.draft.fileNames.length > 0;
   }
 
-  function clearWakeMessage() {
-    state.wakeMessage = null;
-    state.startSavedMessage = null;
+  // clearRequestErrors drops the failed replies when the person opens another
+  // page; actions still waiting for a reply stay.
+  function clearRequestErrors() {
+    for (const [changeID, action] of state.requestActions) {
+      if (!action.pending) state.requestActions.delete(changeID);
+    }
+  }
+
+  // beginRequestAction records step as changeID's pending action, unless
+  // that request already waits for a reply.
+  function beginRequestAction(changeID: string, step: RequestAction["step"]): RequestAction | undefined {
+    if (state.requestActions.get(changeID)?.pending === true) return undefined;
+    const action: RequestAction = { step, pending: true, error: null };
+    state.requestActions.set(changeID, action);
+    return action;
+  }
+
+  // settleRequestAction keeps a failed reply's error on changeID and removes
+  // the action after a successful one.
+  function settleRequestAction(changeID: string, action: RequestAction, result: Outcome<unknown>) {
+    action.pending = false;
+    if (result.ok) state.requestActions.delete(changeID);
+    else action.error = result.message;
   }
 
   function setSavedServiceChoice(changeID: string, service: AdoptionService) {
@@ -237,15 +288,15 @@ export function createBriefController(host: BriefControllerHost) {
     strategy: AdoptionStrategy | undefined,
     importCheckOpID?: string,
   ) {
-    if (state.startingSaved || !host.canAct()) return;
+    if (startPending(state.requestActions) || !host.canAct()) return;
+    const action = beginRequestAction(changeID, "start");
+    if (action === undefined) return;
     const adoption = host.getAdoption();
     const check = serviceCheckStep(adoption);
     if (adoption?.next_action === "run_baseline" ||
         (check !== undefined && check !== "checking_design_dependencies" && check !== "checking_service_imports")) {
       host.adoption.beginCheckAction();
     }
-    state.startingSaved = true;
-    state.startSavedMessage = null;
     host.render();
     const result = await host.request("start_saved_repository_brief", {
       change_id: changeID,
@@ -254,9 +305,8 @@ export function createBriefController(host: BriefControllerHost) {
       strategy,
       import_check_op_id: importCheckOpID,
     });
-    state.startingSaved = false;
+    settleRequestAction(changeID, action, result);
     if (!result.ok) {
-      state.startSavedMessage = result.message;
       host.render();
       if (result.status === 409) void host.refresh();
       return;
@@ -274,26 +324,26 @@ export function createBriefController(host: BriefControllerHost) {
   }
 
   async function sendBrief(changeID: string) {
-    await notifyArchitect(() => host.request("send_brief_to_architect", { change_id: changeID }));
+    await notifyArchitect(changeID, () => host.request("send_brief_to_architect", { change_id: changeID }));
   }
 
   // continueDesign sends the notice a request or migration waits for once its
   // checks passed on commit, the commit the page shows.
   async function continueDesign(changeID: string, commit: string) {
-    await notifyArchitect(() => host.request("continue_repository_design", { change_id: changeID, commit }));
+    await notifyArchitect(changeID, () => host.request("continue_repository_design", { change_id: changeID, commit }));
   }
 
-  // notifyArchitect runs one Architect notice the owner chose, one at a time,
-  // and rereads the workspace after it, which also replaces a stale page.
-  async function notifyArchitect(send: () => Promise<Outcome<unknown>>) {
-    if (state.waking || !host.canAct()) return;
-    state.waking = true;
-    state.wakeMessage = null;
+  // notifyArchitect runs one Architect notice the owner chose for changeID,
+  // while no other action on that request waits for a reply, and rereads
+  // the workspace after it, which also replaces a stale page.
+  async function notifyArchitect(changeID: string, send: () => Promise<Outcome<unknown>>) {
+    if (!host.canAct()) return;
+    const action = beginRequestAction(changeID, "notify");
+    if (action === undefined) return;
     host.render();
     const result = await send();
-    state.waking = false;
-    if (!result.ok) state.wakeMessage = result.message;
-    else host.announceStatus("The Architect was notified.");
+    settleRequestAction(changeID, action, result);
+    if (result.ok) host.announceStatus("The Architect was notified.");
     host.render();
     void host.refresh();
   }
@@ -424,7 +474,7 @@ export function createBriefController(host: BriefControllerHost) {
   return {
     state,
     hasUnsavedDraft,
-    clearWakeMessage,
+    clearRequestErrors,
     setSavedServiceChoice,
     setSavedStrategyChoice,
     recoverDraft,

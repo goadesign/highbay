@@ -467,6 +467,13 @@ type StartSavedRepositoryBriefRequestBody struct {
 	Service *AdoptionServiceRequestBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
 }
 
+// ContinueRepositoryDesignRequestBody is the type of the "highbay" service
+// "continue_repository_design" endpoint HTTP request body.
+type ContinueRepositoryDesignRequestBody struct {
+	// The commit Discover showed as ready for this request or migration.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+}
+
 // BeginChangeRequestBody is the type of the "highbay" service "begin_change"
 // endpoint HTTP request body.
 type BeginChangeRequestBody struct {
@@ -2771,13 +2778,17 @@ type StartRepositoryMigrationResponseBody struct {
 	// The owner can withdraw this standalone migration before framing or
 	// notification begins.
 	CanStop *bool `form:"can_stop,omitempty" json:"can_stop,omitempty" xml:"can_stop,omitempty"`
-	// Outstanding migration work before the saved feature can start. restart keeps
-	// the existing migration choice on the current passing commit.
-	// review_service_imports asks the owner to choose against the current passing
-	// rerun before continuing. original_folder_required asks the owner to restore
-	// the migration's original folder and reopen the project. unowned_files
-	// reports files that migration cannot assign to a service. The workspace
-	// review names them and still allows leaving the existing imports as is.
+	// Outstanding migration work before the saved feature can start. ready_to_plan
+	// means the checks passed on the starting commit and the Architect has not
+	// been asked to plan the migration yet, for example because another commit was
+	// checked out when they finished; the owner continues it with
+	// continue_repository_design. restart keeps the existing migration choice on
+	// the current passing commit. review_service_imports asks the owner to choose
+	// against the current passing rerun before continuing.
+	// original_folder_required asks the owner to restore the migration's original
+	// folder and reopen the project. unowned_files reports files that migration
+	// cannot assign to a service. The workspace review names them and still allows
+	// leaving the existing imports as is.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 }
 
@@ -2808,13 +2819,17 @@ type StopRepositoryMigrationResponseBody struct {
 	// The owner can withdraw this standalone migration before framing or
 	// notification begins.
 	CanStop *bool `form:"can_stop,omitempty" json:"can_stop,omitempty" xml:"can_stop,omitempty"`
-	// Outstanding migration work before the saved feature can start. restart keeps
-	// the existing migration choice on the current passing commit.
-	// review_service_imports asks the owner to choose against the current passing
-	// rerun before continuing. original_folder_required asks the owner to restore
-	// the migration's original folder and reopen the project. unowned_files
-	// reports files that migration cannot assign to a service. The workspace
-	// review names them and still allows leaving the existing imports as is.
+	// Outstanding migration work before the saved feature can start. ready_to_plan
+	// means the checks passed on the starting commit and the Architect has not
+	// been asked to plan the migration yet, for example because another commit was
+	// checked out when they finished; the owner continues it with
+	// continue_repository_design. restart keeps the existing migration choice on
+	// the current passing commit. review_service_imports asks the owner to choose
+	// against the current passing rerun before continuing.
+	// original_folder_required asks the owner to restore the migration's original
+	// folder and reopen the project. unowned_files reports files that migration
+	// cannot assign to a service. The workspace review names them and still allows
+	// leaving the existing imports as is.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 }
 
@@ -2857,13 +2872,17 @@ type SkipLegacyCleanupResponseBody struct {
 	// The owner can withdraw this standalone migration before framing or
 	// notification begins.
 	CanStop *bool `form:"can_stop,omitempty" json:"can_stop,omitempty" xml:"can_stop,omitempty"`
-	// Outstanding migration work before the saved feature can start. restart keeps
-	// the existing migration choice on the current passing commit.
-	// review_service_imports asks the owner to choose against the current passing
-	// rerun before continuing. original_folder_required asks the owner to restore
-	// the migration's original folder and reopen the project. unowned_files
-	// reports files that migration cannot assign to a service. The workspace
-	// review names them and still allows leaving the existing imports as is.
+	// Outstanding migration work before the saved feature can start. ready_to_plan
+	// means the checks passed on the starting commit and the Architect has not
+	// been asked to plan the migration yet, for example because another commit was
+	// checked out when they finished; the owner continues it with
+	// continue_repository_design. restart keeps the existing migration choice on
+	// the current passing commit. review_service_imports asks the owner to choose
+	// against the current passing rerun before continuing.
+	// original_folder_required asks the owner to restore the migration's original
+	// folder and reopen the project. unowned_files reports files that migration
+	// cannot assign to a service. The workspace review names them and still allows
+	// leaving the existing imports as is.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 }
 
@@ -9975,6 +9994,101 @@ type StartSavedRepositoryBriefUnavailableResponseBody struct {
 // service "start_saved_repository_brief" endpoint HTTP response body for the
 // "forbidden" error.
 type StartSavedRepositoryBriefForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ContinueRepositoryDesignNotFoundResponseBody is the type of the "highbay"
+// service "continue_repository_design" endpoint HTTP response body for the
+// "not_found" error.
+type ContinueRepositoryDesignNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ContinueRepositoryDesignConflictResponseBody is the type of the "highbay"
+// service "continue_repository_design" endpoint HTTP response body for the
+// "conflict" error.
+type ContinueRepositoryDesignConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ContinueRepositoryDesignUnprocessableResponseBody is the type of the
+// "highbay" service "continue_repository_design" endpoint HTTP response body
+// for the "unprocessable" error.
+type ContinueRepositoryDesignUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ContinueRepositoryDesignTeamUnavailableResponseBody is the type of the
+// "highbay" service "continue_repository_design" endpoint HTTP response body
+// for the "team_unavailable" error.
+type ContinueRepositoryDesignTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ContinueRepositoryDesignForbiddenResponseBody is the type of the "highbay"
+// service "continue_repository_design" endpoint HTTP response body for the
+// "forbidden" error.
+type ContinueRepositoryDesignForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -19427,13 +19541,17 @@ type RepositoryMigrationResponseBody struct {
 	// The owner can withdraw this standalone migration before framing or
 	// notification begins.
 	CanStop *bool `form:"can_stop,omitempty" json:"can_stop,omitempty" xml:"can_stop,omitempty"`
-	// Outstanding migration work before the saved feature can start. restart keeps
-	// the existing migration choice on the current passing commit.
-	// review_service_imports asks the owner to choose against the current passing
-	// rerun before continuing. original_folder_required asks the owner to restore
-	// the migration's original folder and reopen the project. unowned_files
-	// reports files that migration cannot assign to a service. The workspace
-	// review names them and still allows leaving the existing imports as is.
+	// Outstanding migration work before the saved feature can start. ready_to_plan
+	// means the checks passed on the starting commit and the Architect has not
+	// been asked to plan the migration yet, for example because another commit was
+	// checked out when they finished; the owner continues it with
+	// continue_repository_design. restart keeps the existing migration choice on
+	// the current passing commit. review_service_imports asks the owner to choose
+	// against the current passing rerun before continuing.
+	// original_folder_required asks the owner to restore the migration's original
+	// folder and reopen the project. unowned_files reports files that migration
+	// cannot assign to a service. The workspace review names them and still allows
+	// leaving the existing imports as is.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 }
 
@@ -43388,6 +43506,16 @@ func NewStartSavedRepositoryBriefRequestBody(p *highbay.StartSavedRepositoryBrie
 	return body
 }
 
+// NewContinueRepositoryDesignRequestBody builds the HTTP request body from the
+// payload of the "continue_repository_design" endpoint of the "highbay"
+// service.
+func NewContinueRepositoryDesignRequestBody(p *highbay.ContinueRepositoryDesignPayload) *ContinueRepositoryDesignRequestBody {
+	body := &ContinueRepositoryDesignRequestBody{
+		Commit: string(p.Commit),
+	}
+	return body
+}
+
 // NewBeginChangeRequestBody builds the HTTP request body from the payload of
 // the "begin_change" endpoint of the "highbay" service.
 func NewBeginChangeRequestBody(p *highbay.BeginChangePayload) *BeginChangeRequestBody {
@@ -51001,6 +51129,81 @@ func NewStartSavedRepositoryBriefUnavailable(body *StartSavedRepositoryBriefUnav
 // NewStartSavedRepositoryBriefForbidden builds a highbay service
 // start_saved_repository_brief endpoint forbidden error.
 func NewStartSavedRepositoryBriefForbidden(body *StartSavedRepositoryBriefForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewContinueRepositoryDesignNotFound builds a highbay service
+// continue_repository_design endpoint not_found error.
+func NewContinueRepositoryDesignNotFound(body *ContinueRepositoryDesignNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewContinueRepositoryDesignConflict builds a highbay service
+// continue_repository_design endpoint conflict error.
+func NewContinueRepositoryDesignConflict(body *ContinueRepositoryDesignConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewContinueRepositoryDesignUnprocessable builds a highbay service
+// continue_repository_design endpoint unprocessable error.
+func NewContinueRepositoryDesignUnprocessable(body *ContinueRepositoryDesignUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewContinueRepositoryDesignTeamUnavailable builds a highbay service
+// continue_repository_design endpoint team_unavailable error.
+func NewContinueRepositoryDesignTeamUnavailable(body *ContinueRepositoryDesignTeamUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewContinueRepositoryDesignForbidden builds a highbay service
+// continue_repository_design endpoint forbidden error.
+func NewContinueRepositoryDesignForbidden(body *ContinueRepositoryDesignForbiddenResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -63280,8 +63483,8 @@ func ValidateSubmitBriefResponseBody(body *SubmitBriefResponseBody) (err error) 
 		}
 	}
 	if body.Action != nil {
-		if !(*body.Action == "start" || *body.Action == "retry" || *body.Action == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "retry", "none"}))
+		if !(*body.Action == "start" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "continue", "retry", "none"}))
 		}
 	}
 	return
@@ -63334,8 +63537,8 @@ func ValidateStartRepositoryBriefResponseBody(body *StartRepositoryBriefResponse
 		}
 	}
 	if body.Action != nil {
-		if !(*body.Action == "start" || *body.Action == "retry" || *body.Action == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "retry", "none"}))
+		if !(*body.Action == "start" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "continue", "retry", "none"}))
 		}
 	}
 	return
@@ -63388,8 +63591,8 @@ func ValidateStartSavedRepositoryBriefResponseBody(body *StartSavedRepositoryBri
 		}
 	}
 	if body.Action != nil {
-		if !(*body.Action == "start" || *body.Action == "retry" || *body.Action == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "retry", "none"}))
+		if !(*body.Action == "start" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "continue", "retry", "none"}))
 		}
 	}
 	return
@@ -63468,8 +63671,8 @@ func ValidateReadSubmittedBriefResponseBody(body *ReadSubmittedBriefResponseBody
 		}
 	}
 	if body.Action != nil {
-		if !(*body.Action == "start" || *body.Action == "retry" || *body.Action == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "retry", "none"}))
+		if !(*body.Action == "start" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "continue", "retry", "none"}))
 		}
 	}
 	return
@@ -63808,8 +64011,8 @@ func ValidateStartRepositoryMigrationResponseBody(body *StartRepositoryMigration
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready" || *body.State == "stopped") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "ready_to_plan" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready" || *body.State == "stopped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
 		}
 	}
 	return
@@ -63854,8 +64057,8 @@ func ValidateStopRepositoryMigrationResponseBody(body *StopRepositoryMigrationRe
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready" || *body.State == "stopped") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "ready_to_plan" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready" || *body.State == "stopped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
 		}
 	}
 	return
@@ -63919,8 +64122,8 @@ func ValidateSkipLegacyCleanupResponseBody(body *SkipLegacyCleanupResponseBody) 
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready" || *body.State == "stopped") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "ready_to_plan" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready" || *body.State == "stopped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
 		}
 	}
 	return
@@ -75798,6 +76001,126 @@ func ValidateStartSavedRepositoryBriefUnavailableResponseBody(body *StartSavedRe
 // ValidateStartSavedRepositoryBriefForbiddenResponseBody runs the validations
 // defined on StartSavedRepositoryBriefForbiddenResponseBody
 func ValidateStartSavedRepositoryBriefForbiddenResponseBody(body *StartSavedRepositoryBriefForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateContinueRepositoryDesignNotFoundResponseBody runs the validations
+// defined on ContinueRepositoryDesignNotFoundResponseBody
+func ValidateContinueRepositoryDesignNotFoundResponseBody(body *ContinueRepositoryDesignNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateContinueRepositoryDesignConflictResponseBody runs the validations
+// defined on ContinueRepositoryDesignConflictResponseBody
+func ValidateContinueRepositoryDesignConflictResponseBody(body *ContinueRepositoryDesignConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateContinueRepositoryDesignUnprocessableResponseBody runs the
+// validations defined on ContinueRepositoryDesignUnprocessableResponseBody
+func ValidateContinueRepositoryDesignUnprocessableResponseBody(body *ContinueRepositoryDesignUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateContinueRepositoryDesignTeamUnavailableResponseBody runs the
+// validations defined on ContinueRepositoryDesignTeamUnavailableResponseBody
+func ValidateContinueRepositoryDesignTeamUnavailableResponseBody(body *ContinueRepositoryDesignTeamUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateContinueRepositoryDesignForbiddenResponseBody runs the validations
+// defined on ContinueRepositoryDesignForbiddenResponseBody
+func ValidateContinueRepositoryDesignForbiddenResponseBody(body *ContinueRepositoryDesignForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -92665,8 +92988,8 @@ func ValidateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody) (err
 		}
 	}
 	if body.Action != nil {
-		if !(*body.Action == "start" || *body.Action == "retry" || *body.Action == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "retry", "none"}))
+		if !(*body.Action == "start" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "continue", "retry", "none"}))
 		}
 	}
 	return
@@ -92700,8 +93023,8 @@ func validateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody, path
 		}
 	}
 	if body.Action != nil {
-		if !(*body.Action == "start" || *body.Action == "retry" || *body.Action == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"start", "retry", "none"}))
+		if !(*body.Action == "start" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"start", "continue", "retry", "none"}))
 		}
 	}
 	return
@@ -97478,8 +97801,8 @@ func ValidateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready" || *body.State == "stopped") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "ready_to_plan" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready" || *body.State == "stopped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
 		}
 	}
 	return
@@ -97524,8 +97847,8 @@ func validateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready" || *body.State == "stopped") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "ready_to_plan" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready" || *body.State == "stopped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "ready_to_plan", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready", "stopped"}))
 		}
 	}
 	return
@@ -98675,8 +98998,8 @@ func ValidateSubmittedBriefResponseBody(body *SubmittedBriefResponseBody) (err e
 		}
 	}
 	if body.Action != nil {
-		if !(*body.Action == "start" || *body.Action == "retry" || *body.Action == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "retry", "none"}))
+		if !(*body.Action == "start" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"start", "continue", "retry", "none"}))
 		}
 	}
 	return
@@ -98729,8 +99052,8 @@ func validateSubmittedBriefResponseBody(body *SubmittedBriefResponseBody, path s
 		}
 	}
 	if body.Action != nil {
-		if !(*body.Action == "start" || *body.Action == "retry" || *body.Action == "none") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"start", "retry", "none"}))
+		if !(*body.Action == "start" || *body.Action == "continue" || *body.Action == "retry" || *body.Action == "none") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"start", "continue", "retry", "none"}))
 		}
 	}
 	return
