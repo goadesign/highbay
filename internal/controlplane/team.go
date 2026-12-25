@@ -145,6 +145,17 @@ type (
 		ListInstalledAgentClients(context.Context) ([]string, error)
 		DismissNotice(context.Context, string) error
 		StopWorkers(context.Context, BuildIdentity) error
+		// WhileWorkersClosed reads the project's Builder and Tester terminals
+		// now, never the last observation, and calls remove only while none
+		// of them runs a session, one Highbay started or one the person
+		// attached. It holds the lock every Highbay start and restart of a
+		// role takes until remove returns, so no such start begins in a
+		// working copy remove is deleting. A running session returns
+		// ErrWorkersRunning, and a terminal list it cannot read returns
+		// another error; remove is not called in either case. remove may take
+		// the card lock, so the caller must not hold it: the team lock comes
+		// first, as when the team reads assignments.
+		WhileWorkersClosed(ctx context.Context, remove func() error) error
 		Close() error
 		RegisterBuildRoles(context.Context, BuildFolders) error
 		Supervise(context.Context, AssignmentReader, chan struct{}) error
@@ -330,6 +341,12 @@ const (
 	NoticeBuilderCopyReady = "builder_copy_ready"
 	// NoticeBuilderBuildEnded wakes the exact Builder who owes a closure read.
 	NoticeBuilderBuildEnded = "builder_build_ended"
+)
+
+var (
+	// ErrWorkersRunning is Team.WhileWorkersClosed's refusal while a Builder
+	// or Tester session of the project still runs.
+	ErrWorkersRunning = errors.New("a Builder or Tester session of the project is still running")
 )
 
 // Unread reports whether the generation can be announced for the first time.

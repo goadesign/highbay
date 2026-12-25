@@ -194,6 +194,47 @@ func (s *Server) StopWorkers(ctx context.Context, build controlplane.BuildIdenti
 	return nil
 }
 
+// WhileWorkersClosed lists this project's Builder and Tester terminals from
+// herdr-core now and calls remove only while none of them runs a session,
+// whether Highbay started it or the person attached it. It never reads the
+// supervisor's observation, so a first snapshot still on its way, a lost
+// subscription or a stale stopped state cannot clear a session. It holds the
+// team lock from that read until remove returns: every start, restart and
+// stop of a role takes the same lock, so none begins in a working copy remove
+// is deleting, and one requested meanwhile runs afterwards on the state
+// remove saved. A rebuild calls it after StopWorkers ended the paused build's
+// managed terminals. remove must not call this Server; it may take the
+// control plane's card lock, which is the order the team's assignment reads
+// already use. It returns controlplane.ErrWorkersRunning for a running
+// session and team_unavailable when herdr-core cannot be reached or listed,
+// without calling remove, and otherwise remove's own error.
+func (s *Server) WhileWorkersClosed(ctx context.Context, remove func() error) error {
+	ctx, cancel := s.acceptedTeamContext(ctx)
+	defer cancel()
+	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.while_workers_closed")
+	defer span.End()
+	s.team.Lock()
+	defer s.team.Unlock()
+	if s.team.closed || ctx.Err() != nil {
+		return teamUnavailable(ctx, "lifetime", "stopping")
+	}
+	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
+	if err != nil {
+		return teamUnavailable(ctx, "dial_terminals", "hc")
+	}
+	for _, role := range []string{"builder", "test_writer"} {
+		terminals, err := s.listRoleTerminals(ctx, client, role)
+		if err != nil {
+			return teamUnavailable(ctx, "list_terminals", "hc")
+		}
+		if s.team.observed.liveAvailability(s.now(), teamRole{Role: role}, s.team.dependencies.Shell, terminals) != "stopped" {
+			span.SetAttributes(attribute.String("team.running_role", role))
+			return controlplane.ErrWorkersRunning
+		}
+	}
+	return remove()
+}
+
 // StartRole starts only the selected role. It reads terminal state and any
 // worker assignment under the same operation lock used by other starts and
 // refuses an already running or externally attached session.

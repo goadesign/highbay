@@ -500,12 +500,13 @@ func TestBuilderRoleFolderAndBranchRefusals(t *testing.T) {
 // assigned the services shop and pay. DiscardCopy removes a copy only when its
 // HEAD is attached to one of build 3's branches for its role, even with a
 // damaged index, and Git keeps that branch. A copy on its role's branch of an
-// earlier build stays for its next first join. A copy on any other branch is
-// refused with ErrCopyKept, which CheckRebuiltCopy finds first: a later
-// build's branch, as an agent can make for build 4 before the rebuild takes
-// number 5, a service build 3 did not have, an unrelated branch, or none
-// (detached). Every copy that stays keeps its files, and removing a removed
-// copy again, as a retry after an interruption does, changes nothing.
+// earlier build stays for its next first join, unless Git cannot read the
+// status that join reads. A copy on any other branch is refused with
+// ErrCopyKept, which CheckRebuiltCopy finds first: a later build's branch, as
+// an agent can make for build 4 before the rebuild takes number 5, a service
+// build 3 did not have, an unrelated branch, or none (detached). Every copy
+// that stays keeps its files, and removing a removed copy again, as choosing
+// the rebuild again after an interruption does, removes nothing.
 func TestDiscardCopyRemovesOnlyTheReplacedBuildsCopy(t *testing.T) {
 	t.Parallel()
 	rebuild := Rebuild{Replaced: 3, ServiceKeys: []string{"shop", "pay"}}
@@ -517,7 +518,7 @@ func TestDiscardCopyRemovesOnlyTheReplacedBuildsCopy(t *testing.T) {
 	const builderSteps = " Rebuild from scratch discards a copy on a highbay/build-3-* branch, so first save " +
 		"anything you want to keep outside .highbay-build-1. Then finish or abort any Git operation in it and " +
 		"switch it to the build branch its work belongs to, or move it out of the project with git worktree " +
-		"move, and retry build setup."
+		"move, and choose Rebuild from scratch again."
 	for _, tc := range []struct {
 		name    string
 		role    Role
@@ -525,6 +526,8 @@ func TestDiscardCopyRemovesOnlyTheReplacedBuildsCopy(t *testing.T) {
 		prepare func(*testing.T, string)
 		removed bool
 		refusal string
+		// gitSays marks a refusal followed by Git's own error text.
+		gitSays bool
 	}{
 		{name: "replaced Tester copy", role: TestsRole, branch: TestsRole.Branch(3), removed: true},
 		{
@@ -533,6 +536,15 @@ func TestDiscardCopyRemovesOnlyTheReplacedBuildsCopy(t *testing.T) {
 		},
 		{name: "earlier Tester copy", role: TestsRole, branch: TestsRole.Branch(2)},
 		{name: "earlier Builder copy", role: builder, branch: SliceBranch(2, "shop")},
+		{
+			name: "earlier Builder copy with a damaged index", role: builder, branch: SliceBranch(2, "shop"),
+			prepare: damageIndex, gitSays: true,
+			refusal: ".highbay-build-1 is on highbay/build-2-shop, an earlier build's branch, but Git cannot read " +
+				"its status, so Highbay kept it. First save anything you want to keep outside .highbay-build-1. " +
+				"If Git reports a damaged index, git -C .highbay-build-1 read-tree HEAD rebuilds the index from " +
+				"the branch and keeps your files, leaving staged changes unstaged. Then choose Rebuild from " +
+				"scratch again.",
+		},
 		{
 			name: "Builder copy on a later build's branch", role: builder, branch: SliceBranch(4, "shop"),
 			refusal: ".highbay-build-1 is on highbay/build-4-shop, which is neither one of build 3's branches " +
@@ -554,8 +566,8 @@ func TestDiscardCopyRemovesOnlyTheReplacedBuildsCopy(t *testing.T) {
 			refusal: ".highbay-tests has no branch checked out, as during a rebase or bisect, so Highbay kept it. " +
 				"Rebuild from scratch discards a copy on highbay/tests-3, so first save anything you want to keep " +
 				"outside .highbay-tests. Then finish or abort any Git operation in it and switch it to the build " +
-				"branch its work belongs to, or move it out of the project with git worktree move, and retry build " +
-				"setup.",
+				"branch its work belongs to, or move it out of the project with git worktree move, and choose " +
+				"Rebuild from scratch again.",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -569,11 +581,19 @@ func TestDiscardCopyRemovesOnlyTheReplacedBuildsCopy(t *testing.T) {
 			}
 
 			checkErr := CheckRebuiltCopy(t.Context(), repo, tc.role, rebuild)
-			err = DiscardCopy(t.Context(), repo, tc.role, rebuild)
-			if tc.refusal == "" {
+			removed, err := DiscardCopy(t.Context(), repo, tc.role, rebuild)
+			assert.Equal(t, tc.removed, removed)
+			switch {
+			case tc.refusal == "":
 				assert.NoError(t, checkErr)
 				assert.NoError(t, err)
-			} else {
+			case tc.gitSays:
+				assert.ErrorIs(t, checkErr, ErrCopyKept)
+				require.ErrorIs(t, err, ErrCopyKept)
+				said, found := strings.CutPrefix(err.Error(), tc.refusal+" Git said: ")
+				assert.True(t, found, err.Error())
+				assert.NotEmpty(t, said)
+			default:
 				assert.ErrorIs(t, checkErr, ErrCopyKept)
 				assert.ErrorIs(t, err, ErrCopyKept)
 				assert.EqualError(t, err, tc.refusal)
@@ -581,7 +601,9 @@ func TestDiscardCopyRemovesOnlyTheReplacedBuildsCopy(t *testing.T) {
 			if tc.removed {
 				assert.NoDirExists(t, wc.Dir())
 				runGit(t, repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+tc.branch)
-				assert.NoError(t, DiscardCopy(t.Context(), repo, tc.role, rebuild))
+				again, err := DiscardCopy(t.Context(), repo, tc.role, rebuild)
+				assert.NoError(t, err)
+				assert.False(t, again)
 			} else {
 				content, readErr := os.ReadFile(filepath.Join(wc.Dir(), "unsaved.txt"))
 				assert.NoError(t, readErr)

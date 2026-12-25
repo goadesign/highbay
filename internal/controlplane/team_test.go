@@ -686,6 +686,12 @@ func (f *teamServiceFixture) DismissPersonQuestion(ctx context.Context, question
 // StopWorkers has no process effect in tests that exercise other owners.
 func (f *teamServiceFixture) StopWorkers(context.Context, BuildIdentity) error { return nil }
 
+// WhileWorkersClosed finds no running worker, since this fixture starts no
+// terminal, and calls remove.
+func (f *teamServiceFixture) WhileWorkersClosed(_ context.Context, remove func() error) error {
+	return remove()
+}
+
 // Close joins no processes in this fixture.
 func (f *teamServiceFixture) Close() error { return nil }
 

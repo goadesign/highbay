@@ -639,6 +639,82 @@ func TestStopWorkers(t *testing.T) {
 	})
 }
 
+// TestWhileWorkersClosed checks that a rebuild's removal runs only while a
+// fresh herdr-core list shows no Builder or Tester session of this project.
+// No terminal observation has arrived in these servers, so a decision taken
+// from the last observation could not tell a running session from none. The
+// removal runs holding the team lock that every start and restart of a role
+// takes, and its own error comes back unchanged.
+func TestWhileWorkersClosed(t *testing.T) {
+	session := func(state, role string, managed bool) func(string) hc.Terminal {
+		return func(project string) hc.Terminal {
+			labels := map[string]string{labelProject: project, labelRole: role}
+			if managed {
+				labels[labelManaged] = "true"
+			}
+			return hc.Terminal{Address: role + "-session", State: state, Labels: labels}
+		}
+	}
+	for _, test := range []struct {
+		name     string
+		terminal func(project string) hc.Terminal
+		listErr  error
+		dialErr  error
+		running  bool
+		cause    string
+	}{
+		{name: "no Builder or Tester terminal"},
+		{name: "an attached Builder session", terminal: session(hc.StateLive, "builder", false), running: true},
+		{
+			name: "a managed Tester session that did not stop", terminal: session(hc.StateLive, "test_writer", true),
+			running: true,
+		},
+		{name: "an ended Builder terminal", terminal: session(hc.StateFinished, "builder", false)},
+		{
+			name: "another project's Builder session",
+			terminal: func(string) hc.Terminal {
+				return session(hc.StateLive, "builder", false)("other-project")
+			},
+		},
+		{name: "herdr-core cannot list terminals", listErr: hc.ErrClosed, cause: "hc"},
+		{name: "herdr-core cannot be reached", dialErr: errors.New("hc is not installed"), cause: "hc"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server, fakes := teamServer(t)
+			if test.terminal != nil {
+				fakes.core.add(test.terminal(server.state.Record.ID))
+			}
+			fakes.core.callErr, fakes.core.dialErr = test.listErr, test.dialErr
+			removed := false
+			err := server.WhileWorkersClosed(t.Context(), func() error {
+				removed = true
+				if server.team.TryLock() {
+					server.team.Unlock()
+					t.Error("a start or restart of a role could run while the copies are removed")
+				}
+				return nil
+			})
+			var unavailable *genproject.TeamUnavailable
+			switch {
+			case test.running:
+				assert.ErrorIs(t, err, controlplane.ErrWorkersRunning)
+			case test.cause != "":
+				require.ErrorAs(t, err, &unavailable)
+				assert.Equal(t, test.cause, unavailable.Cause)
+			default:
+				assert.NoError(t, err)
+			}
+			assert.Equal(t, !test.running && test.cause == "", removed)
+		})
+	}
+
+	t.Run("the removal's own error", func(t *testing.T) {
+		server, _ := teamServer(t)
+		failed := errors.New("fixture removal failed")
+		assert.ErrorIs(t, server.WhileWorkersClosed(t.Context(), func() error { return failed }), failed)
+	})
+}
+
 // TestAttachGuide covers which herdr-core terminal, if any, the calling
 // session is found in.
 func TestAttachGuide(t *testing.T) {

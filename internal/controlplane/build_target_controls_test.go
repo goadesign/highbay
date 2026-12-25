@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,10 +17,14 @@ import (
 	"github.com/goadesign/highbay/internal/verifyrun"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	goa "goa.design/goa/v3/pkg"
 )
 
 // TestRebuildFromScratch checks each refusal before allowing the owner to
-// replace the selected copies. Earlier branch commits remain available.
+// replace the selected copies. A refusal after the build paused keeps it
+// paused with every copy, and the terminal owner reads the terminals only
+// after the request stopped Highbay's own workers. Earlier branch commits
+// remain available.
 func TestRebuildFromScratch(t *testing.T) {
 	t.Parallel()
 	cp, team, card := newRebuildProject(t)
@@ -69,16 +74,6 @@ func TestRebuildFromScratch(t *testing.T) {
 			saveProjectTargetFixture(t, cp, projectBuilds{Current: &preparing})
 			t.Cleanup(func() { saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved}) })
 		}, message: "Finish setup for this target"},
-		{name: "attached worker", prepare: func(t *testing.T, _ *genhighbay.RebuildFromScratchPayload) {
-			team.mu.Lock()
-			team.snapshot.Roles = []*genhighbay.TeamRoleState{{Role: "builder", HasTerminal: true, State: "working", Availability: "connected"}}
-			team.mu.Unlock()
-			t.Cleanup(func() {
-				team.mu.Lock()
-				team.snapshot.Roles = nil
-				team.mu.Unlock()
-			})
-		}, message: "Close the attached workers"},
 		{name: "moved checkout", prepare: func(t *testing.T, _ *genhighbay.RebuildFromScratchPayload) {
 			productionBuildGit(t, repo, "switch", "-c", "other")
 			t.Cleanup(func() { productionBuildGit(parent, repo, "switch", target.ProjectBranch) })
@@ -106,14 +101,32 @@ func TestRebuildFromScratch(t *testing.T) {
 	team.onStop = func(context.Context) error { return errors.New("fixture could not stop managed workers") }
 	_, err = cp.RebuildFromScratch(user, ownerRequest)
 	assertRefusalSays(t, err, "unavailable", "could not stop managed workers")
-	assert.True(t, mustOpenBuildFile(t, cp).Paused)
-	assert.FileExists(t, filepath.Join(builder.Project(), "unfinished.txt"))
 	team.onStop = nil
+	team.workersOpen = ErrWorkersRunning
+	_, err = cp.RebuildFromScratch(user, ownerRequest)
+	assertRefusalSays(t, err, "conflict", "A Builder or Tester session is still running in this build's working copies, "+
+		"so Highbay kept every copy and the build stays paused.")
+	team.workersOpen = errors.New("fixture could not list terminals")
+	_, err = cp.RebuildFromScratch(user, ownerRequest)
+	assertRefusalSays(t, err, "unavailable", "Highbay could not check whether a Builder or Tester session is still "+
+		"running, so it kept every working copy and the build stays paused. Try again: fixture could not list terminals")
+	refused := mustOpenBuildFile(t, cp)
+	assert.Equal(t, 1, refused.Number)
+	assert.True(t, refused.Paused)
+	assert.FileExists(t, filepath.Join(builder.Project(), "unfinished.txt"))
+	assert.FileExists(t, filepath.Join(tester.Project(), "unfinished.txt"))
 
+	// A managed worker still runs until the request stops it.
+	team.workersOpen = ErrWorkersRunning
+	team.onStop = func(context.Context) error {
+		team.workersOpen = nil
+		return nil
+	}
 	progress, err := cp.RebuildFromScratch(user, ownerRequest)
 	require.NoError(t, err)
+	team.onStop = nil
 	identity := BuildIdentity{ChangeID: saved.ChangeID, StartedAt: saved.StartedAt}
-	assert.Equal(t, []BuildIdentity{identity, identity}, team.stopped)
+	assert.Equal(t, []BuildIdentity{identity, identity, identity, identity}, team.stopped)
 	assert.NotEqual(t, ownerRequest.TargetID, progress.Target.ID)
 	assert.Equal(t, genhighbay.BuildSetupStateKindReady, progress.Setup.Progress.Kind())
 	assert.Equal(t, target.Agreements, buildAgreements(progress.Target.Agreements))
@@ -140,13 +153,22 @@ func TestRebuildFromScratch(t *testing.T) {
 // The rebuild removes only build 2's copy, and an agent's branch numbered 3
 // makes the new build number 4. The Tester's first read reviews service
 // startup and leaves its copy in place. When the owner then rebuilds build 4
-// with the Tester's copy detached, setup stops before removing any copy, and
-// Retry build setup refuses while a Builder session is attached. Once the copy
-// is back on its branch and the session is closed, a server restart that finds
-// a retry interrupted at the copy step removes only build 4's copy.
+// with the Tester's copy detached, the request refuses before removing any
+// copy. Once the copy is back on its branch, a save that fails after the
+// Builder's copy was removed keeps build 4 current and paused and says how
+// many copies it removed. Choosing the rebuild again removes nothing more of
+// the earlier build's work, and a save whose folder flush fails after its
+// rename has still replaced build 4: build 5 is prepared.
 func TestRebuildFromScratchKeepsEarlierBuildsWork(t *testing.T) {
 	t.Parallel()
 	cp, team, card := newRebuildProject(t)
+	var failFlush atomic.Bool
+	cp.cards.syncBuildDir = func(dir *os.File) error {
+		if failFlush.CompareAndSwap(true, false) {
+			return errors.New("fixture flush failure")
+		}
+		return dir.Sync()
+	}
 	user := asCaller("alice@example.com", CallerUser)
 	repo := cp.currentWorkspaceDir()
 	saved := numberedTargetFixture(t, cp, card, 2)
@@ -185,132 +207,43 @@ func TestRebuildFromScratchKeepsEarlierBuildsWork(t *testing.T) {
 
 	require.NoError(t, os.WriteFile(unfinished, []byte("build 4's unfinished work\n"), 0o600))
 	productionBuildGit(t, tester.Project(), "switch", "--quiet", "--detach")
-	stopped, err := cp.RebuildFromScratch(user, &genhighbay.RebuildFromScratchPayload{TargetID: progress.Target.ID})
-	require.NoError(t, err)
-	refusal, ok := stopped.Setup.Progress.AsStopped()
-	require.True(t, ok)
-	assert.Equal(t, "prepare_workers", refusal.Step)
-	assert.Contains(t, refusal.Reason, ".highbay-tests has no branch checked out")
-	assert.FileExists(t, unfinished, "a kept copy stops setup before any copy is removed")
-	team.mu.Lock()
-	team.snapshot.Roles = []*genhighbay.TeamRoleState{{Role: "builder", HasTerminal: true, State: "working", Availability: "connected"}}
-	team.mu.Unlock()
-	productionBuildGit(t, tester.Project(), "switch", "--quiet", testwriter.TestsRole.Branch(1))
-	retry := &genhighbay.FinishBuildSetupPayload{TargetID: stopped.Target.ID}
-	attached, err := cp.FinishBuildSetup(user, retry)
-	require.NoError(t, err)
-	refusal, ok = attached.Setup.Progress.AsStopped()
-	require.True(t, ok)
-	assert.Contains(t, refusal.Reason, "Close the attached workers before rebuilding their working copies.")
-	assert.FileExists(t, unfinished)
-	team.mu.Lock()
-	team.snapshot.Roles = nil
-	team.mu.Unlock()
+	again := &genhighbay.RebuildFromScratchPayload{TargetID: progress.Target.ID}
+	_, err = cp.RebuildFromScratch(user, again)
+	var kept *goa.ServiceError
+	require.ErrorAs(t, err, &kept)
+	assert.Equal(t, "conflict", kept.Name)
+	assert.True(t, strings.HasPrefix(kept.Message, ".highbay-tests has no branch checked out"), kept.Message)
+	assert.FileExists(t, unfinished, "a kept copy stops the rebuild before any copy is removed")
+	refused := mustOpenBuildFile(t, cp)
+	assert.Equal(t, 4, refused.Number)
+	assert.True(t, refused.Paused)
 
-	interrupted := mustOpenBuildFile(t, cp)
-	interrupted.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_workers"}
-	cp.mu.Lock()
-	require.NoError(t, cp.cards.saveOpenBuild(interrupted))
-	cp.mu.Unlock()
-	require.NoError(t, cp.resumeSavedBuildSetup())
-	require.Eventually(t, func() bool {
-		build, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
-		if err != nil {
-			return false
-		}
-		started, ok := build.Build.AsStarted()
-		return ok && started.TargetProgress != nil &&
-			started.TargetProgress.Setup.Progress.Kind() == genhighbay.BuildSetupStateKindReady
-	}, time.Minute, 25*time.Millisecond)
-	assert.Equal(t, 5, mustOpenBuildFile(t, cp).Number)
-	assert.Equal(t, testwriter.SliceBranch(5, "shop"), productionBuildGit(t, builder.Project(), "branch", "--show-current"))
+	productionBuildGit(t, tester.Project(), "switch", "--quiet", testwriter.TestsRole.Branch(1))
+	staging := filepath.Join(cp.cards.dir, openBuildStagingFile)
+	team.onStop = func(context.Context) error { return os.Mkdir(staging, 0o700) }
+	_, err = cp.RebuildFromScratch(user, again)
+	team.onStop = nil
+	require.NoError(t, os.Remove(staging))
+	assertRefusalSays(t, err, "unavailable", "Highbay removed 1 working copy of build 4, then stopped. Build 4 "+
+		"stays paused; choose Rebuild from scratch again to finish. Why it stopped: save project builds:")
 	assert.NoFileExists(t, unfinished)
 	assertEarlierWorkKept(t)
-}
+	stopped := mustOpenBuildFile(t, cp)
+	assert.Equal(t, 4, stopped.Number)
+	assert.True(t, stopped.Paused)
 
-// TestRebuildRemovesCopiesOnlyForItsOwnTarget retries a stopped copy step
-// with the Tester's copy on build 1's branch in four saved states, and only
-// build 2's own rebuild removes it. A rebuild whose history lacks the build it
-// replaced is refused. A build that an earlier Highbay left ready with
-// replace_copies still set removes nothing when its copy step is retried after
-// a base change in the same build, or after it has taken another target.
-// Retrying the rebuild's own target, with build 1 recorded as the build it
-// replaced, removes the copy and prepares build 2's.
-func TestRebuildRemovesCopiesOnlyForItsOwnTarget(t *testing.T) {
-	t.Parallel()
-	cp, _, card := newRebuildProject(t)
-	user := asCaller("alice@example.com", CallerUser)
-	repo := cp.currentWorkspaceDir()
-	replaced := numberedTargetFixture(t, cp, card, 1)
-	rebuilt := numberedTargetFixture(t, cp, card, 2)
-	rebuilt.Targets[0].Cause = buildTargetRebuild
-	rebuilt.ReplaceCopies = true
-	rebuilt.TargetSetup = buildTargetSetup{State: "stopped", Step: "prepare_workers", Reason: "fixture stop"}
-	tester, err := testwriter.MakeCopy(user, repo, testwriter.TestsRole, testwriter.TestsRole.Branch(1), rebuilt.Base)
-	require.NoError(t, err)
-	work := filepath.Join(tester.Project(), "work.txt")
-	require.NoError(t, os.WriteFile(work, []byte("build 1's uncommitted tests\n"), 0o600))
-	assertWorkKept := func(t *testing.T) {
-		t.Helper()
-		content, err := os.ReadFile(work)
-		assert.NoError(t, err)
-		assert.Equal(t, "build 1's uncommitted tests\n", string(content))
+	team.onStop = func(context.Context) error {
+		failFlush.Store(true)
+		return nil
 	}
-
-	saveProjectTargetFixture(t, cp, projectBuilds{Current: &rebuilt})
-	orphaned, err := cp.FinishBuildSetup(user, &genhighbay.FinishBuildSetupPayload{
-		TargetID: genhighbay.BuildTargetID(rebuilt.newestAcceptedTarget().ID),
-	})
+	progress, err = cp.RebuildFromScratch(user, again)
+	team.onStop = nil
 	require.NoError(t, err)
-	refusal, ok := orphaned.Setup.Progress.AsStopped()
-	require.True(t, ok)
-	assert.Contains(t, refusal.Reason, "build 2 records no finished build that it replaced")
-	assertWorkKept(t)
-
-	regenerated := rebuilt
-	regenerated.BaseGeneration = 1
-	regenerated.BaseCommits = map[int]string{0: rebuilt.Base, 1: rebuilt.Base}
-	history := projectBuilds{Current: &replaced}
-	history.finishCurrentBuild(nil)
-	history.Current = &regenerated
-	saveProjectTargetFixture(t, cp, history)
-	afterBaseChange, err := cp.FinishBuildSetup(user, &genhighbay.FinishBuildSetupPayload{
-		TargetID: genhighbay.BuildTargetID(rebuilt.newestAcceptedTarget().ID),
-	})
-	require.NoError(t, err)
-	assert.Equal(t, genhighbay.BuildSetupStateKindReady, afterBaseChange.Setup.Progress.Kind())
-	assertWorkKept(t)
-
-	later := rebuilt.Targets[0]
-	later.ID, err = newStudioAttemptID()
-	require.NoError(t, err)
-	later.Cause = buildTargetAgreement
-	updated := rebuilt
-	updated.Targets = append(slices.Clone(rebuilt.Targets), later)
-	history = projectBuilds{Current: &replaced}
-	history.finishCurrentBuild(nil)
-	history.Current = &updated
-	saveProjectTargetFixture(t, cp, history)
-	resumed, err := cp.FinishBuildSetup(user, &genhighbay.FinishBuildSetupPayload{TargetID: genhighbay.BuildTargetID(later.ID)})
-	require.NoError(t, err)
-	assert.Equal(t, genhighbay.BuildSetupStateKindReady, resumed.Setup.Progress.Kind())
-	assertWorkKept(t)
-
-	// The later target's setup made the Builder's build 2 copy, which a stop
-	// before build 2's own removal would not have; remove it as that stop
-	// leaves the folder.
-	productionBuildGit(t, repo, "worktree", "remove", "--force", filepath.Join(repo, testwriter.BuilderRole.Folder))
-	history = projectBuilds{Current: &replaced}
-	history.finishCurrentBuild(nil)
-	history.Current = &rebuilt
-	saveProjectTargetFixture(t, cp, history)
-	retried, err := cp.FinishBuildSetup(user, &genhighbay.FinishBuildSetupPayload{
-		TargetID: genhighbay.BuildTargetID(rebuilt.newestAcceptedTarget().ID),
-	})
-	require.NoError(t, err)
-	assert.Equal(t, genhighbay.BuildSetupStateKindReady, retried.Setup.Progress.Kind())
-	assert.Equal(t, testwriter.TestsRole.Branch(2), productionBuildGit(t, tester.Project(), "branch", "--show-current"))
-	assert.NoFileExists(t, work)
+	assert.False(t, failFlush.Load(), "the new build's save met the failed flush")
+	assert.Equal(t, genhighbay.BuildSetupStateKindReady, progress.Setup.Progress.Kind())
+	assert.Equal(t, 5, mustOpenBuildFile(t, cp).Number)
+	assert.Equal(t, testwriter.SliceBranch(5, "shop"), productionBuildGit(t, builder.Project(), "branch", "--show-current"))
+	assertEarlierWorkKept(t)
 }
 
 // TestVerifyBuildTargetRecordsCurrentInputs verifies that the owner can

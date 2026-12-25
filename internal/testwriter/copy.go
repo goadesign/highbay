@@ -86,7 +86,8 @@ type (
 	// working copies DiscardCopy removes. A working copy attached to one of
 	// the replaced build's branches holds only that build's work. A copy on
 	// its role's build branch numbered below Replaced holds an earlier
-	// build's work, which the copy's next first join commits on that branch.
+	// build's work, which the copy's next first join commits on that branch
+	// or, when it cannot (staged edits, for example), refuses with the reason.
 	// Any other branch, even one numbered like the replaced build's or between
 	// it and the new build, may hold someone else's work.
 	Rebuild struct {
@@ -116,7 +117,8 @@ const (
 	// branches for its role, so it holds only that build's work.
 	copyReplaced
 	// copyCarried: the copy is attached to an earlier build's branch of its
-	// role. It stays, and its next first join commits its files there.
+	// role and Git can read its status. It stays, and its next first join
+	// commits its files there or says why it cannot.
 	copyCarried
 )
 
@@ -141,12 +143,14 @@ var (
 	// step to take, which touches only that registration; branchInUse states
 	// the step for each case.
 	ErrBranchInUse = errors.New("the build branch is held by another working copy")
-	// ErrCopyKept refuses to remove a working copy in an explicit rebuild when
-	// the copy may hold work other than the replaced build's: its HEAD is
-	// detached, as during a rebase or bisect, or it is on a branch that is
+	// ErrCopyKept refuses an explicit rebuild before it removes any working
+	// copy when a copy may hold work other than the replaced build's: its HEAD
+	// is detached, as during a rebase or bisect, or it is on a branch that is
 	// neither one of the replaced build's branches nor its role's branch of a
-	// build before the replaced one. The error wrapping it names the folder, what it
-	// holds and the step to take. The copy is left as it is.
+	// build before the replaced one. It also refuses a copy on such an earlier
+	// branch whose status Git cannot read, which its worker's next join could
+	// not carry. The error wrapping it names the folder, what it holds and the
+	// step to take. The copy is left as it is.
 	ErrCopyKept = errors.New("the working copy may hold work other than the replaced build's")
 )
 
@@ -244,37 +248,40 @@ func InspectCopy(ctx context.Context, projectDir string, role Role,
 // would refuse the role's working copy. An explicit rebuild checks every copy
 // before removing any, so a refusal it can find in advance leaves all of them
 // in place. A missing copy, a copy on one of the replaced build's branches and
-// a copy on its role's branch of a build before the replaced one pass. It reads only the
-// branch HEAD names, never the index, so a copy whose index is damaged still
-// passes when its branch shows whose work it holds.
+// a copy on its role's branch of a build before the replaced one pass. For a
+// copy on the replaced build's branches it reads only the branch name, so a
+// damaged index does not stop its removal. A copy on an earlier build's branch
+// stays for its worker's next join, which reads its status, so it passes only
+// when Git can read that status.
 func CheckRebuiltCopy(ctx context.Context, projectDir string, role Role, rebuild Rebuild) error {
 	_, _, err := rebuiltCopyFate(ctx, projectDir, role, rebuild)
 	return err
 }
 
 // DiscardCopy removes the role's working copy in an explicit rebuild when the
-// copy is attached to one of the replaced build's branches for that role. Git
-// keeps the branch and its commits; the copy's uncommitted and ignored files
-// go with it. It reads the copy's branch again right before removing it, so
-// the decision describes the copy at that moment. Nothing makes that read and
-// the removal one step: a Git command or editor that changes the copy in
-// between can still lose its change. A copy on its role's branch of a build
-// before the replaced one stays for its next first join, which commits its
-// files there. A
-// missing copy is already removed. A folder that is not a registered copy is
-// refused with ErrFolderInUse, and any other copy with ErrCopyKept; a refused
-// copy is left as it is.
-func DiscardCopy(ctx context.Context, projectDir string, role Role, rebuild Rebuild) error {
+// copy is attached to one of the replaced build's branches for that role, and
+// reports whether it removed one. Git keeps the branch and its commits; the
+// copy's uncommitted and ignored files go with it. It reads the copy's branch
+// again right before removing it, so the decision describes the copy at that
+// moment. Nothing makes that read and the removal one step: a Git command or
+// editor that changes the copy in between can still lose its change. A copy
+// on its role's branch of a build before the replaced one stays for its
+// worker's next join. A missing copy is already removed. A folder that is not
+// a registered copy is refused with ErrFolderInUse, and any other copy with
+// ErrCopyKept; a refused copy is left as it is.
+func DiscardCopy(ctx context.Context, projectDir string, role Role, rebuild Rebuild) (bool, error) {
 	copy, fate, err := rebuiltCopyFate(ctx, projectDir, role, rebuild)
 	if err != nil || fate != copyReplaced {
-		return err
+		return false, err
 	}
 	project, _, err := resolveProject(ctx, projectDir)
 	if err != nil {
-		return err
+		return false, err
 	}
-	_, err = git(ctx, project, nil, "worktree", "remove", "--force", "--", copy.dir)
-	return err
+	if _, err := git(ctx, project, nil, "worktree", "remove", "--force", "--", copy.dir); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // MakeCopy returns the role's linked working copy of the project in
@@ -417,7 +424,9 @@ func folderInUse(role Role, detail string) error {
 // explicit rebuild from the branch its HEAD is attached to, read with git
 // symbolic-ref alone. A detached HEAD never permits a removal: during a rebase
 // or bisect the branch the work belongs to is named only in Git's own
-// operation files, which this does not read.
+// operation files, which this does not read. A copy on an earlier build's
+// branch is kept only when the status read its worker's join uses succeeds,
+// so a copy that join could not open stops the rebuild before any removal.
 func rebuiltCopyFate(
 	ctx context.Context, projectDir string, role Role, rebuild Rebuild,
 ) (WorkingCopy, copyFate, error) {
@@ -438,6 +447,9 @@ func rebuiltCopyFate(
 		return copy, copyReplaced, nil
 	case IsBuilderFolder(role.Folder) && isEarlierBuilderBranch(branch, false, rebuild.Replaced),
 		!IsBuilderFolder(role.Folder) && isEarlierRoleBranch(branch, role, rebuild.Replaced):
+		if _, err := copy.ChangedPaths(ctx); err != nil {
+			return WorkingCopy{}, copyMissing, unreadableCopy(role, branch, err)
+		}
 		return copy, copyCarried, nil
 	}
 	held := fmt.Sprintf("is on %s, which is neither one of build %d's branches nor an earlier build's",
@@ -460,13 +472,14 @@ func replacedBranches(role Role, rebuild Rebuild) []string {
 }
 
 // keptCopy states why an explicit rebuild left the role's working copy in
-// place, where held says what its HEAD holds, and the steps that let setup
-// continue. A copy returned to one of the replaced build's branches is removed
-// on retry, so the warning to save its files elsewhere comes before any step.
-// A Builder's replaced branches are named by their pattern, so the message
-// stays short however many services the build has. git worktree move keeps a
-// moved copy a working checkout, even during a rebase; a plain move leaves
-// its files but not its checkout once setup creates the new copy.
+// place, where held says what its HEAD holds, and the steps that let the
+// rebuild continue. A copy returned to one of the replaced build's branches is
+// removed when the rebuild is chosen again, so the warning to save its files
+// elsewhere comes before any step. A Builder's replaced branches are named by
+// their pattern, so the message stays short however many services the build
+// has. git worktree move keeps a moved copy a working checkout, even during a
+// rebase; a plain move leaves its files but not its checkout once setup
+// creates the new copy.
 func keptCopy(role Role, held string, rebuild Rebuild) error {
 	replaced := role.Branch(rebuild.Replaced)
 	if IsBuilderFolder(role.Folder) {
@@ -476,9 +489,26 @@ func keptCopy(role Role, held string, rebuild Rebuild) error {
 		sentinel: ErrCopyKept,
 		msg: fmt.Sprintf("%s %s, so Highbay kept it. Rebuild from scratch discards a copy on %s, so first save "+
 			"anything you want to keep outside %s. Then finish or abort any Git operation in it and switch it to the "+
-			"build branch its work belongs to, or move it out of the project with git worktree move, and retry "+
-			"build setup.",
+			"build branch its work belongs to, or move it out of the project with git worktree move, and choose "+
+			"Rebuild from scratch again.",
 			role.Folder, held, replaced, role.Folder),
+	}
+}
+
+// unreadableCopy states why an explicit rebuild kept a copy on an earlier
+// build's branch whose status Git cannot read: its worker's next join reads
+// that status before carrying the copy's files, so the rebuild stops before
+// any removal instead of handing the next build a copy its worker cannot use.
+// git worktree move refuses a copy whose index is damaged, while git read-tree
+// HEAD rebuilds the index from the branch and leaves every file in place.
+func unreadableCopy(role Role, branch string, err error) error {
+	return roleError{
+		sentinel: ErrCopyKept,
+		msg: fmt.Sprintf("%s is on %s, an earlier build's branch, but Git cannot read its status, so Highbay "+
+			"kept it. First save anything you want to keep outside %s. If Git reports a damaged index, "+
+			"git -C %s read-tree HEAD rebuilds the index from the branch and keeps your files, leaving staged "+
+			"changes unstaged. Then choose Rebuild from scratch again. Git said: %v",
+			role.Folder, CleanName(branch), role.Folder, role.Folder, err),
 	}
 }
 

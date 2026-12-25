@@ -5140,21 +5140,40 @@ copies. Workers move to the new target when they next take work.
 <a id="rebuild-from-scratch"></a>
 **Rebuild from scratch** starts a new numbered build and replaces the damaged
 build copies after the owner confirms the observed project branch and commit.
-It removes only the working copies on the replaced build's own branches, such
-as `highbay/tests-4` and `highbay/build-4-<service>` for the services build 4
-assigned; Git keeps those branches and their commits. A copy still on its
-role's branch of an earlier build keeps its uncommitted files, and its
-worker's first join of the new build commits them on that branch. Highbay
-checks every copy before removing any, so a copy with no branch checked out
-(during a rebase or bisect) or on any other branch stops setup with every copy
-in place. Save what you want to keep outside that folder, then switch it to
-its build branch or move it out of the project with `git worktree move`, and
-choose **Retry build setup**. Setup also refuses while an attached Builder or
-Tester session is connected. If a removal fails, or a copy moves after that
-check to a branch that stops setup, setup stops with some copies already
-removed; Retry build setup and a server restart finish the removal. A Git
-command or editor that changes a copy between Highbay's last check and its
-removal can still lose that change.
+It pauses the build and stops the Builder and Tester terminals Highbay
+started, then lists the project's Builder and Tester terminals from Herdr Core
+again. While any of them still runs a session, including one you attached,
+the rebuild is refused with every copy in place and the build stays paused:
+close the session and choose **Rebuild from scratch** again. Highbay sees only
+sessions in Herdr terminals labelled for this project's Builder or Tester; an
+editor or agent you run in a copy anywhere else is not detected. From that
+list until the new build is saved, Highbay starts and restarts no agent; a
+start or restart you request meanwhile runs once the rebuild has saved.
+
+The rebuild removes only the working copies on the replaced build's own
+branches, such as `highbay/tests-4` and `highbay/build-4-<service>` for the
+services build 4 assigned; Git keeps those branches and their commits. A copy
+still on its role's branch of an earlier build keeps its uncommitted files,
+and its worker's next join of the new build commits them on that branch or
+says why it cannot, for example when files are staged. Highbay checks every
+copy before removing any. A copy with no branch checked out (during a rebase
+or bisect) or on any other branch refuses the rebuild with every copy in
+place: save what you want to keep outside that folder, switch it to its build
+branch or move it out of the project with `git worktree move`, and choose
+**Rebuild from scratch** again. An earlier build's copy whose status Git
+cannot read refuses it too; for a damaged index, `git -C <folder> read-tree
+HEAD` rebuilds the index from the branch and keeps the folder's files.
+
+Only this request removes working copies. Highbay saves the new build after
+the removals, so if a removal or that save fails, the replaced build stays
+current and paused with its remaining copies, the error says how many copies
+were removed, and choosing **Rebuild from scratch** again finishes. Resume
+cannot start a worker whose copy was removed. Once the new build is saved,
+its setup creates the new copies without removing any: if setup stops,
+**Retry build setup** continues with the copies it finds, and a server restart
+resumes setup only while it is still preparing. A Git command or editor that
+changes a copy between Highbay's last check and its removal can still lose
+that change.
 
 **Run checks again** starts from the current project commit after an eligible
 Tester-only merge.
@@ -5231,7 +5250,7 @@ compares it with the latest accepted target, including one still in setup.
 | `start_build_workers` | `POST /build/target/{target_id}/start-workers` | Target progress after starting missing workers for the ready build. |
 | `set_aside_change` | `POST /build/set-aside` with the exact agreement and its observed placement. | Workspace with the agreement set aside and any dependent designs awaiting reconciliation. |
 | `restore_set_aside_change` | `POST /build/set-aside/restore` with the exact agreement. | Workspace with the agreement waiting again. |
-| `rebuild_from_scratch` | `POST /build/target/{target_id}/rebuild` | A fresh build using the target's agreement list. Highbay checks the project branch and commit again, removes only the working copies on the replaced build's branches, and keeps committed work on the old branches. See [Rebuild from scratch](#rebuild-from-scratch) for the copies it keeps and when setup stops. |
+| `rebuild_from_scratch` | `POST /build/target/{target_id}/rebuild` | A fresh build using the target's agreement list. Highbay checks the project branch and commit again, removes only the working copies on the replaced build's branches, and keeps committed work on the old branches. See [Rebuild from scratch](#rebuild-from-scratch) for the copies it keeps and when it refuses. |
 | `run_checks_again` | `POST /build/target/{target_id}/check-again` with an ID from `checkable_merges`. | A new checks-only build at the current project commit. The earlier merge stays visible. |
 
 If an earlier target or dependency update stopped during setup, adding or

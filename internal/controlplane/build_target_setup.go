@@ -280,9 +280,7 @@ func (c *ControlPlane) resumeSavedPublishedWorkers(ctx context.Context, finish f
 
 // resumePublishedTargetWorkers finishes copy creation, role registration, and
 // worker handle sync for an already-published target (initial or successor)
-// using its current base commit instead of replaying g0 publication. A
-// rebuild that stopped or was interrupted before removing its replaced copies
-// removes them first, so a retry or restart never reuses them.
+// using its current base commit instead of replaying g0 publication.
 func (c *ControlPlane) resumePublishedTargetWorkers(ctx context.Context, team Team, saved buildFile) (resultErr error) {
 	target := saved.newestAcceptedTarget()
 	if target == nil {
@@ -298,15 +296,6 @@ func (c *ControlPlane) resumePublishedTargetWorkers(ctx context.Context, team Te
 			resultErr = errors.Join(resultErr, c.saveBuildTargetSetup(target.ID, setup))
 		}
 	}()
-	if saved.owesRebuiltCopies() {
-		repo, _, err := resolveStarterRepo(ctx, workspace)
-		if err != nil {
-			return err
-		}
-		if err := c.discardRebuiltCopies(ctx, team, saved, workspace, repo); err != nil {
-			return err
-		}
-	}
 	folders, err := c.preparePublishedTargetFolders(ctx, saved, nil, workspace, "", saved.CurrentBaseCommit())
 	if err != nil {
 		return err
@@ -383,11 +372,6 @@ func (c *ControlPlane) prepareInitialBuildTarget(
 	}
 
 	step = "prepare_workers"
-	if saved.owesRebuiltCopies() {
-		if err := c.discardRebuiltCopies(ctx, team, saved, workspace, repo); err != nil {
-			return err
-		}
-	}
 	builders := make([]BuilderWorkerSlot, 0, len(saved.WorkerSlots))
 	for _, slice := range saved.Slices {
 		if slice.WorkerSlot < 0 {

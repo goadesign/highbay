@@ -27,6 +27,10 @@ type (
 		*teamServiceFixture
 		stopped []BuildIdentity
 		onStop  func(context.Context) error
+		// workersOpen is what the live worker check returns instead of
+		// calling remove, as the project's terminal owner would for a
+		// session still running or a terminal list it cannot read.
+		workersOpen error
 	}
 
 	// mergeFixture binds real Git history to an explicitly saved approval and
@@ -62,6 +66,15 @@ var (
 	// mergeFixtureCache caches initial merge repositories by (source, failureShape).
 	mergeFixtureCache sync.Map
 )
+
+// WhileWorkersClosed returns the configured live terminal answer, or calls
+// remove when there is none.
+func (t *mergeLifecycleTeam) WhileWorkersClosed(_ context.Context, remove func() error) error {
+	if t.workersOpen != nil {
+		return t.workersOpen
+	}
+	return remove()
+}
 
 // StopWorkers records every cleanup request and observes the completed action.
 func (t *mergeLifecycleTeam) StopWorkers(ctx context.Context, build BuildIdentity) error {
