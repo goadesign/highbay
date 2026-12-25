@@ -1497,8 +1497,8 @@ func (c *Client) StartSavedRepositoryBrief(ctx context.Context, p *StartSavedRep
 // the "highbay" service.
 // ContinueRepositoryDesign may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The owner has no saved request or migration with this identifier.
-//   - "conflict" (type *goa.ServiceError): The request, the migration or the checkout changed after the page loaded. Discover shows the next step.
-//   - "unprocessable" (type *goa.ServiceError): The Architect's selected client or permissions prevent starting it. The message explains how to recover.
+//   - "conflict" (type *goa.ServiceError): The request, the migration, the checkout or its check readiness changed after the page loaded, or the inspected folder differs from the migration's saved folder. Highbay sent nothing. Discover shows the next step.
+//   - "unprocessable" (type *goa.ServiceError): Highbay could not inspect the project folder it opened at startup after that folder was removed or replaced, or the Architect's selected client or permissions prevent starting it. The message explains how to recover.
 //   - "team_unavailable" (type *goa.ServiceError): Highbay could not check the Architect client's launch options, reach the project channel, or wake the Architect.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error

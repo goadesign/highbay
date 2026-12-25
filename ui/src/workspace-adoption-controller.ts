@@ -21,6 +21,12 @@ import { changedCheckStatus, createCheckActions, type CheckActionsHost, type Che
 import { createReviewDiffController } from "./workspace-review-diff-controller";
 
 export interface AdoptionControllerHost extends CheckActionsHost {
+  // rereadAfterAction reads the workspace again after an action's reply, to
+  // settle that action. It answers true when the page shows that read,
+  // "outdated" when the server answered but its parts changed between them
+  // (the page reads them again), and false when the read failed or the
+  // session ended.
+  rereadAfterAction: () => Promise<boolean | "outdated">;
   acceptDiscard: (attempt: TestRepair | LegacyCleanup) => void;
   // closeReference closes the Reference pane, which shares the side place
   // with check output and review files; only one of them is open at a time.
@@ -191,7 +197,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   // workspace before allowing another action, without repeating the write.
   // Replacing action state on sign-in makes old requests stop at either await.
   // settle turns a failed reply into the error it leaves, knowing whether the
-  // reread returned.
+  // server answered the reread.
   async function runAction<Result, Group extends "baseline" | "repair" | "cleanup" | "migration">(
     group: Group,
     step: NonNullable<(typeof state)[Group]["pending"]>,
@@ -214,10 +220,10 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       const status = accept(result.result);
       if (host.visit() === visit) host.announceStatus(status);
     }
-    const reread = await host.refresh();
+    const reread = await host.rereadAfterAction();
     if (state[group] !== action) return;
     action.pending = null;
-    if (!result.ok) action.error = settle(result, reread);
+    if (!result.ok) action.error = settle(result, reread !== false);
     host.render();
     return result;
   }

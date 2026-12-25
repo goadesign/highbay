@@ -9090,7 +9090,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: The request, the migration or the checkout changed after the page loaded. Discover shows the next step.'
+                    description: 'conflict: The request, the migration, the checkout or its check readiness changed after the page loaded, or the inspected folder differs from the migration''s saved folder. Highbay sent nothing. Discover shows the next step.'
                     schema:
                         $ref: '#/definitions/HighbayContinueRepositoryDesignConflictResponseBody'
                     examples:
@@ -9102,7 +9102,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The Architect''s selected client or permissions prevent starting it. The message explains how to recover.'
+                    description: 'unprocessable: Highbay could not inspect the project folder it opened at startup after that folder was removed or replaced, or the Architect''s selected client or permissions prevent starting it. The message explains how to recover.'
                     schema:
                         $ref: '#/definitions/HighbayContinueRepositoryDesignUnprocessableResponseBody'
                     examples:

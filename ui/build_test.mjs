@@ -530,7 +530,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     announceStatus: (text) => notified.push(text),
     onBriefAccepted: (brief) => opened.push(brief.change_id),
     onBriefUpdated: () => {},
-    refresh: async () => true,
+    rereadAfterAction: async () => true,
     request: (operation, payload) => {
       sent.push(`${operation} ${payload.change_id}`);
       return new Promise((resolve) => replies.set(payload.change_id, resolve));
@@ -572,10 +572,11 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   // A Start or notice stays pending until the page has reread what its reply
   // changed, so the stale page never offers that action again and a second
   // press sends nothing. Only an accepted reply is announced; a refused one
-  // leaves its error. Continue's conflict leaves none once the reread returns,
-  // since the reread page shows the current step; its failed reread, a failed
-  // wake and every Start refusal keep their errors. A Start refusal other than
-  // a conflict changes nothing to reread.
+  // leaves its error. Continue's conflict leaves none once the server answers
+  // the reread, since the page shows the current step, also when the reread's
+  // parts changed between them and the page reads them again; its failed
+  // reread, a failed wake and every Start refusal keep their errors. A Start
+  // refusal other than a conflict changes nothing to reread.
   const rereads = [];
   const replyFor = new Map();
   const posts = [];
@@ -587,7 +588,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     announceStatus: (text) => announcements.push(text),
     onBriefAccepted: () => {},
     onBriefUpdated: () => {},
-    refresh: () => new Promise((resolve) => rereads.push(resolve)),
+    rereadAfterAction: () => new Promise((resolve) => rereads.push(resolve)),
     request: async (operation, payload) => {
       posts.push(`${operation} ${payload.change_id}`);
       return replyFor.get(payload.change_id);
@@ -602,6 +603,8 @@ test("the Work brief shows saved Models choices and submits only draft overrides
       serverReply(409, "conflict", "This page was out of date. It sent no new message."), true, undefined, []],
     ["refused notice whose reread failed", "n-reread-failed", notice,
       serverReply(409, "conflict", "This page was out of date. It sent no new message."), false, "This page was out of date. It sent no new message.", []],
+    ["refused notice whose reread was outdated", "n-reread-outdated", notice,
+      serverReply(409, "conflict", "This page was out of date. It sent no new message."), "outdated", undefined, []],
     ["notice the Architect could not receive", "n-wake-failed", notice,
       serverReply(503, "team_unavailable", wakeFailure), true, wakeFailure, []],
     ["accepted Start", "s-accepted", start,
@@ -646,7 +649,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     announceStatus: (text) => announcements.push(text),
     onBriefAccepted: () => {},
     onBriefUpdated: () => {},
-    refresh: async () => true,
+    rereadAfterAction: async () => true,
     request: () => new Promise((resolve) => { releaseReply = resolve; }),
   });
   for (const [name, changeID, press, reply] of [
@@ -3473,6 +3476,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     { ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, module_directory: ".", text: "diff page 1\n", next_cursor: "cur-1" } },
     { ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, module_directory: ".", text: "diff page 2\n", next_cursor: "cur-2" } },
   ];
+  const read = async () => { refreshes += 1; return repairConnected; };
   const controller = createAdoptionController({
     closeReference: () => {},
     getCheckedReviews: () => ({ repair: currentRepair, cleanup: undefined }),
@@ -3480,7 +3484,8 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       calls.push({ op, payload });
       return responses.shift();
     },
-    refresh: async () => { refreshes += 1; return repairConnected; },
+    refresh: read,
+    rereadAfterAction: read,
     render: () => {},
     canAct: () => repairConnected,
     visit: () => 0,
@@ -7022,17 +7027,19 @@ test("a check Highbay lost track of names its start time and confirms only the c
     const calls = [];
     const statuses = [];
     let shown = opID;
+    const read = async () => {
+      if (noticeAfterPoll !== undefined) return sameCheckRead === true;
+      shown = shownAfter;
+      return true;
+    };
     const controller = createAdoptionController({
       closeReference: () => {},
       getCheckedReviews: () => ({ repair: undefined, cleanup: undefined }),
       getAdoption: () => tester || shown === undefined ? undefined : { unconfirmed_check: { op_id: shown } },
       getTesterCheckRecovery: () => tester && shown !== undefined ? { op_id: shown } : undefined,
       request: async (op, payload) => { calls.push({ op, payload }); return reply; },
-      refresh: async () => {
-        if (noticeAfterPoll !== undefined) return sameCheckRead === true;
-        shown = shownAfter;
-        return true;
-      },
+      refresh: read,
+      rereadAfterAction: read,
       render: () => {},
       canAct: () => true,
       visit: () => 0,
@@ -7321,6 +7328,7 @@ test("the check notice keeps the latest action's answer until the next action", 
     getAdoption: () => shown,
     request: (operation) => new Promise((resolve) => replies.set(operation, resolve)),
     refresh: async () => reread,
+    rereadAfterAction: async () => reread,
     render: () => {},
     canAct: () => true,
     visit: () => visit,
@@ -7373,9 +7381,10 @@ test("the check notice keeps the latest action's answer until the next action", 
   // The error it leaves. Every conflict sent nothing, and the reread card
   // shows its replacement: the current step, the branch and commit to check
   // out, the original folder to restore, or no migration once stopped. So a
-  // conflict leaves no error once the reread returns. A conflict whose reread
-  // failed and a wake the Architect could not receive keep the server's
-  // message. No refusal is announced.
+  // conflict leaves no error once the server answers the reread, also when its
+  // parts changed between them and the page reads them again. A conflict
+  // whose reread failed and a wake the Architect could not receive keep the
+  // server's message. No refusal is announced.
   const stale = "This page was out of date. It sent no new message.";
   const wakeFailure = "Highbay could not connect to Chorus. Run highbay up, then try again.";
   for (const [name, reply, rereads, error] of [
@@ -7386,6 +7395,7 @@ test("the check notice keeps the latest action's answer until the next action", 
       "Restore the original project folder and reopen Highbay to continue this migration."), true, null],
     ["the owner stopped it", serverReply(409, "conflict", "the owner stopped this migration"), true, null],
     ["a conflict whose reread failed", serverReply(409, "conflict", stale), false, stale],
+    ["a conflict whose reread was outdated", serverReply(409, "conflict", stale), "outdated", null],
     ["the Architect could not be reached", serverReply(503, "team_unavailable", wakeFailure), true, wakeFailure],
   ]) {
     reread = rereads;
@@ -8121,7 +8131,7 @@ test("repository writes stay pending until the workspace read settles", async ()
           if (navigates) visit++;
           return result;
         },
-        refresh: () => { reading.resolve("reading"); return read.promise; },
+        rereadAfterAction: () => { reading.resolve("reading"); return read.promise; },
         canAct: () => true,
         visit: () => visit,
         render() {},
@@ -8165,7 +8175,7 @@ test("repository writes stay pending until the workspace read settles", async ()
     const controller = createAdoptionController({
       closeReference: () => {},
       request: () => { assert.ok(outcomes.length, "an old completion must not reenable the new action"); return outcomes.shift(); },
-      refresh: () => { reads++; reading.resolve(); return oldRead.promise; },
+      rereadAfterAction: () => { reads++; reading.resolve(); return oldRead.promise; },
       canAct: () => true,
       visit: () => 0,
       render() {},

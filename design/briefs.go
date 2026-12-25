@@ -216,8 +216,8 @@ func briefMethods() {
 			Required("change_id", "commit")
 		})
 		Error("not_found", ErrorResult, "The owner has no saved request or migration with this identifier.")
-		Error("conflict", ErrorResult, "The request, the migration or the checkout changed after the page loaded. Discover shows the next step.")
-		Error("unprocessable", ErrorResult, "The Architect's selected client or permissions prevent starting it. The message explains how to recover.")
+		Error("conflict", ErrorResult, "The request, the migration, the checkout or its check readiness changed after the page loaded, or the inspected folder differs from the migration's saved folder. Highbay sent nothing. Discover shows the next step.")
+		Error("unprocessable", ErrorResult, "Highbay could not inspect the project folder it opened at startup after that folder was removed or replaced, or the Architect's selected client or permissions prevent starting it. The message explains how to recover.")
 		Error("team_unavailable", ErrorResult, "Highbay could not check the Architect client's launch options, reach the project channel, or wake the Architect.")
 		HTTP(func() {
 			POST("/workspace/adoption/changes/{change_id}/continue")

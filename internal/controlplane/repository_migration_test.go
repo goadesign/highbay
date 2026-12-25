@@ -275,6 +275,44 @@ func TestMigrationContinuesAfterChecksPassAway(t *testing.T) {
 			assert.Equal(t, []string{"wake-migration"}, migrationWakes(f))
 		})
 	}
+	t.Run("another baseline replaced the ready result", func(t *testing.T) {
+		t.Parallel()
+		f := newHeldBaselineProject(t)
+		saved := startAwayMigration(t, f, false)
+		f.passAway(t)
+		f.returnToChecked(t)
+		ready := readAwayMigration(t, f)
+		require.Equal(t, "ready_to_plan", ready.State)
+		require.Equal(t, f.commit, ready.StartingCommit)
+
+		// A second session checks another commit, then returns to the
+		// migration's starting commit before the stale page sends Continue.
+		adoptionTestGit(t, f.opts.WorkspaceDir, "switch", "away")
+		alternate, err := f.cp.RunBaselineCheck(f.user, &genhighbay.RunBaselineCheckPayload{Commit: f.away})
+		require.NoError(t, err)
+		f.cp.work.wait(checkWork)
+		f.returnToChecked(t)
+
+		workspace, err := f.cp.GetWorkspace(f.user)
+		require.NoError(t, err)
+		require.NotNil(t, workspace.Adoption)
+		require.NotNil(t, workspace.Adoption.Baseline)
+		require.Equal(t, alternate.OpID, workspace.Adoption.Baseline.OpID)
+		require.Equal(t, "passed", workspace.Adoption.Baseline.State)
+		require.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), workspace.Adoption.NextAction)
+		require.NotNil(t, workspace.Migration)
+		require.Equal(t, "checkout_changed", workspace.Migration.State)
+
+		srv := roleServer(t, f.cp)
+		path := "/workspace/adoption/changes/" + saved + "/continue"
+		body := `{"commit":"` + string(f.commit) + `"}`
+		status, response := httpCall(t, srv.URL, "user", http.MethodPost, path, body)
+		assert.Equal(t, http.StatusConflict, status, response)
+		assert.Contains(t, response, `"name":"conflict"`)
+		assert.Contains(t, response, "This page was out of date. It sent no new message.")
+		assert.Empty(t, migrationWakes(f))
+		assert.Equal(t, workspace.Migration, readAwayMigration(t, f))
+	})
 	t.Run("Continue refusals keep recovery", func(t *testing.T) {
 		t.Parallel()
 		f := newHeldBaselineProject(t)

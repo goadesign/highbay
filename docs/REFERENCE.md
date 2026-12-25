@@ -2217,14 +2217,15 @@ and never resends a notice it could not confirm; use
 [`resume_repository_migration`](#resume_repository_migration) for that.
 Returns `204 No Content` after the Architect is notified, or `not_found`
 (`404`) when the owner has no such request or migration, `conflict` (`409`)
-when the request, the migration, the checkout or the project folder changed
-after the page loaded, so Highbay sent nothing (the message says what changed,
-and Discover then shows the next step), `unprocessable` (`422`) when the
-project folder was replaced or removed after Highbay started, when the
-repository is no longer ready for that step, or when the Architect's selected
-client or permissions prevent starting it (the message says how to recover),
-or `team_unavailable` (`503`) when Highbay could not reach the project channel
-or wake the Architect. A notice that fails to post waits for that retry.
+when the request, the migration, the checkout or its check readiness changed
+after the page loaded, or when the inspected folder differs from the migration's
+saved folder. Highbay sent nothing, and Discover shows the next step once it
+refreshes. Highbay returns `unprocessable` (`422`) when it cannot inspect the
+project folder it opened at startup because that folder was replaced or removed,
+or when the Architect's selected client or permissions prevent starting it.
+The message explains how to recover. Highbay returns `team_unavailable` (`503`)
+when it could not check the Architect client's launch options, reach the project
+channel, or wake the Architect. A notice that fails to post waits for that retry.
 
 #### `start_repository_migration`
 

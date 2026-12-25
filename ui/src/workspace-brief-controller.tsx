@@ -25,6 +25,12 @@ export interface BriefControllerHost {
   draftScope: string;
   request: WorkspaceRequest;
   refresh: () => Promise<boolean>;
+  // rereadAfterAction reads the workspace again after an action's reply, to
+  // settle that action. It answers true when the page shows that read,
+  // "outdated" when the server answered but its parts changed between them
+  // (the page reads them again), and false when the read failed or the
+  // session ended.
+  rereadAfterAction: () => Promise<boolean | "outdated">;
   render: () => void;
   canAct: () => boolean;
   // visit names the page the person has open; it changes whenever they open
@@ -106,13 +112,13 @@ export function createBriefController(host: BriefControllerHost) {
   // settleAfterReread rereads the workspace after action's reply, then
   // settles the action, so the page never offers it again on what it showed
   // before the reply. settle turns a failed reply into the error it leaves,
-  // knowing whether the reread returned.
+  // knowing whether the server answered the reread.
   async function settleAfterReread(
     changeID: string, action: RequestAction, result: Outcome<unknown>,
     settle: (failure: Failure, reread: boolean) => string | null = (failure) => failure.message,
   ) {
-    const reread = await host.refresh();
-    settleRequestAction(changeID, action, result.ok ? null : settle(result, reread));
+    const reread = await host.rereadAfterAction();
+    settleRequestAction(changeID, action, result.ok ? null : settle(result, reread !== false));
     host.render();
   }
 

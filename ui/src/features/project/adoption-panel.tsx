@@ -7,7 +7,7 @@ import type {
   BaselineTestFailure, DependencyFloorBlock, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
 } from "../../types";
 import {
-  adoptionReadinessBadge, baselineAwaitsCleanup, baselineRecovery, baselineSummary, baselineTestsPurpose, canRunFirstBaseline, dependencyCheckFailure, designStartNotice,
+  baselineAwaitsCleanup, baselineRecovery, baselineSummary, baselineTestsPurpose, canRunFirstBaseline, dependencyCheckFailure, designStartNotice,
   findingBadge, hasServiceCheck, isGoRepositoryClass,
   heldDesign, repositoryBlockers, repositoryCheckWaitDetail, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, restartableCheck,
   retryableBaselineCleanup, runningCheckFor, shortCommit, stopHoldsDesign, stoppableCheck,
@@ -23,7 +23,7 @@ import {
   DependencyCheckSection, RepositoryCheckButtons, type RepositoryCheckControls,
 } from "./repository-check-actions";
 import { RepositoryBlockers, type FindingFilesRenderer } from "./repository-blockers";
-import { RunningCheckBadge, RunningCheckNotice, runningCheckStopDescription } from "./running-check-status";
+import { RepositoryReadinessBadge, RunningCheckBadge, RunningCheckNotice, runningCheckStopDescription } from "./running-check-status";
 
 export interface ServiceCheckActionState {
   brief?: Pick<WorkspaceChange, "change_id" | "summary" | "action">;
@@ -167,7 +167,6 @@ export function AdoptionPanel({
         renderFindingFiles={renderFindingFiles} />
     );
   }
-  const headBadge = adoptionReadinessBadge(adoption);
   const currentCommit = repository.commit;
   const commitShort = shortCommit(currentCommit);
   const showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== undefined;
@@ -322,8 +321,9 @@ export function AdoptionPanel({
         </div>
         {firstCommitTest ? <div className="adoption-actions">{baselineAction}</div> : null}
         {(showBaseline && !showReview && !servicePending && !dependencyRestart) ||
-          (requestSaved && headBadge.label === "Ready") || (inFeatureBrief && servicePending && openRequest !== "waits")
-          ? null : <Badge variant={headBadge.variant}>{headBadge.label}</Badge>}
+          (inFeatureBrief && servicePending && openRequest !== "waits") ? null : (
+            <RepositoryReadinessBadge adoption={adoption} requestSaved={requestSaved} showsDependencyCheck={checkControls?.onStop !== undefined} />
+          )}
       </header>}
       {compactRecovery ? null : repositoryFindings}
 

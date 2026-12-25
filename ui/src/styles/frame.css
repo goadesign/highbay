@@ -558,23 +558,27 @@ button.workspace-link:disabled {
   margin-block-end: var(--s5);
 }
 
-/* The Discover opening's heading and the request page's heading take focus
-   when the page moves it there, for example after the pressed button
+/* The Discover opening's heading, the request page's heading and the
+   repository cards' headings (migration, test repair, dependency update) take
+   focus when the page moves it there, for example after the pressed button
    disappears. The ring follows the words, shows only for keyboard focus and
    uses the accent color, not the browser's full-width default box. */
 .discover-opening h1[tabindex="-1"],
-.workspace-main[data-view="brief"] .stage-lead > h1[tabindex="-1"] {
+.workspace-main[data-view="brief"] .stage-lead > h1[tabindex="-1"],
+.repair-card h2[tabindex="-1"] {
   inline-size: fit-content;
   max-inline-size: 100%;
 }
 
 .discover-opening h1[tabindex="-1"]:focus:not(:focus-visible),
-.workspace-main[data-view="brief"] .stage-lead > h1[tabindex="-1"]:focus:not(:focus-visible) {
+.workspace-main[data-view="brief"] .stage-lead > h1[tabindex="-1"]:focus:not(:focus-visible),
+.repair-card h2[tabindex="-1"]:focus:not(:focus-visible) {
   outline: none;
 }
 
 .discover-opening h1[tabindex="-1"]:focus-visible,
-.workspace-main[data-view="brief"] .stage-lead > h1[tabindex="-1"]:focus-visible {
+.workspace-main[data-view="brief"] .stage-lead > h1[tabindex="-1"]:focus-visible,
+.repair-card h2[tabindex="-1"]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: var(--s1);
   border-radius: var(--s1);

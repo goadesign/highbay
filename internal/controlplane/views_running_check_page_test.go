@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"golang.org/x/sys/unix"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
@@ -30,10 +32,10 @@ import (
 // the last contact frozen, while the tests report the second package. The
 // retry shows that count. A wait that answers while the page reconnects
 // after a failed read is not contact: Reconnecting stays until a read
-// succeeds. A reload shows the count again, and the failed verdict then
-// replaces the notice. The page's ten-second and four-second timers are held
-// by the harness and fired by the script, so no step waits for wall-clock
-// time.
+// succeeds. A reload shows the count again. A later checkout names the
+// earlier check and keeps its late-update message. Returning to the checked
+// commit restores live contact, and the failed verdict replaces the notice.
+// The harness runs the page's timers on demand.
 func TestViewsPageShowsContactWithARunningCheck(t *testing.T) {
 	t.Parallel()
 	repo := realTempDir(t)
@@ -43,6 +45,7 @@ func TestViewsPageShowsContactWithARunningCheck(t *testing.T) {
 	})
 	require.NoError(t, initCommittedFixtureGit(repo))
 	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	branch := adoptionTestGit(t, repo, "branch", "--show-current")
 	dir := t.TempDir()
 	pipes := map[string]string{"first": filepath.Join(dir, "first"), "second": filepath.Join(dir, "second")}
 	for _, pipe := range pipes {
@@ -73,6 +76,13 @@ exit 1
 	accepted, err := cp.RunBaselineCheck(owner, &genhighbay.RunBaselineCheckPayload{Commit: commit})
 	require.NoError(t, err)
 	ps := startPageServer(t, cp)
+	ps.act("check out a later commit", func() {
+		adoptionTestGit(t, repo, "switch", "-c", "later")
+		adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Advance the checkout")
+	})
+	ps.act("return to the checked commit", func() {
+		adoptionTestGit(t, repo, "switch", branch)
+	})
 	for name, pipe := range pipes {
 		// Opening the pipe for writing waits for the script's read, which
 		// follows the package it reported last.
@@ -87,7 +97,7 @@ exit 1
 			}
 		})
 	}
-	runPageScript(t, ps, map[string]any{"opID": accepted.OpID}, `
+	runPageScript(t, ps, map[string]any{"opID": accepted.OpID, "commit": commit}, `
 const wait = "GET /change-updates";
 const shown = (page) => {
   const section = page.$(".adoption-baseline");
@@ -198,8 +208,26 @@ await showing(page, "the read after the late wait did not restore contact", (vie
 // Reload: a new page shows the same count with its own contact.
 const reloaded = await openPage(origin, { storage: page.win.localStorage });
 page.close();
+const staleAfterReload = reloaded.holdTimeout(10000);
 await showing(reloaded, "the reloaded page lost the count", (view) =>
   view.head.includes("Running") && view.copy[0] === two && contactAt.test(view.copy[2] ?? ""));
+
+// Moving to another commit keeps the earlier check's count and identifies
+// the commit holding up the new one even after the server's answer is late.
+const earlierCommit = input.commit.slice(0, 7);
+const showsEarlier = (view) => view.head.includes("Waiting") &&
+  view.copy[0]?.includes("at commit " + earlierCommit) && view.copy[1]?.includes(two);
+await control(origin, "act", { key: "check out a later commit" });
+await showing(reloaded, "the later checkout did not show the earlier check", showsEarlier);
+await control(origin, "hold", { key: wait });
+await control(origin, "wait-held", { key: wait });
+await staleAfterReload();
+await showing(reloaded, "the earlier check lost its late-update message", (view) =>
+  showsEarlier(view) && view.copy[1].includes("Waiting for an update from Highbay."));
+await control(origin, "act", { key: "return to the checked commit" });
+await control(origin, "release", { key: wait });
+await showing(reloaded, "returning to the checked commit did not restore live contact", (view) =>
+  view.head.includes("Running") && view.copy[0] === two);
 
 // Failed result: the saved verdict replaces the running notice.
 await control(origin, "act", { key: "release second" });
@@ -208,4 +236,107 @@ view = await showing(reloaded, "the failed verdict did not replace the running n
 expect(!view.copy.some((line) => line.includes("Highbay last answered")), "the result kept the contact line");
 reloaded.close();
 `)
+}
+
+// TestViewsPageShowsDependencyCheckContact follows how a saved request and
+// a migration show the same dependency check. Both report late or failed
+// contact beside the check. A reopened page whose server no longer follows
+// the operation offers no Stop and shows the check started earlier.
+func TestViewsPageShowsDependencyCheckContact(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name     string
+		strategy genhighbay.RepositoryStrategy
+	}{
+		{name: "saved request", strategy: "adopt_with_request"},
+		{name: "migration", strategy: "migrate_first"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newSavedDependencyCheck(t, func() *exec.Cmd {
+				t.Error("the check started a second helper while the first held its folder")
+				return exec.Command("false")
+			})
+			fd := holdOperationFolder(t, s.dir)
+			t.Cleanup(func() { require.NoError(t, unix.Close(fd)) })
+			s.restart(t)
+			require.Equal(t, s.pending.OpID, s.slot())
+			brief, err := s.cp.StartRepositoryBrief(s.user, &genhighbay.StartRepositoryBriefPayload{
+				SubmissionKey: "270aa14a-9cb2-47ed-9f70-e0e5e9cf5456",
+				Commit:        s.target.Commit, Strategy: &tc.strategy, Brief: "Add an order lookup.",
+				Attachments: []*genhighbay.TeamMessageAttachment{},
+			})
+			require.NoError(t, err)
+			require.NotNil(t, brief.Delivery)
+			require.EqualValues(t, "queued", brief.Delivery.State)
+
+			// The existing helper owns the folder throughout. Install the
+			// observation the page reads when this server can follow it.
+			s.cp.mu.Lock()
+			s.cp.stopActiveCheck = func(error) {}
+			s.cp.beginRunningCheck(s.pending.OpID, checkStepDependencies)
+			s.cp.mu.Unlock()
+			ps := startPageServer(t, s.cp)
+			ps.act("new server lost the observation", func() {
+				s.cp.mu.Lock()
+				defer s.cp.mu.Unlock()
+				s.cp.stopActiveCheck = nil
+				s.cp.runningCheck.Store(nil)
+			})
+			runPageScript(t, ps, map[string]any{
+				"change": brief.ChangeID, "migration": tc.strategy == "migrate_first",
+			}, `
+const route = input.migration ? "" : "?change=" + input.change;
+const selector = input.migration ? ".repair-card" : 'section[aria-label="Repository readiness"]';
+const wait = "GET /change-updates";
+const shown = (page, label) => until(() => {
+  const card = page.$(selector);
+  const badge = card?.querySelector("header .ui-badge");
+  return badge?.textContent.trim() === label ? { card, badge } : undefined;
+}, "the check card did not show " + label);
+const stop = (card) => Array.from(card.querySelectorAll("button")).find((button) =>
+  button.textContent.trim() === "Stop dependency check");
+
+const page = await openPage(origin, { link: input.link, search: route });
+const stale = page.holdTimeout(10000);
+let view = await shown(page, "Checking design dependencies");
+expect(view.badge.dataset.variant === "accent" && stop(view.card)?.disabled === false,
+  "the observed check did not show a live badge and Stop");
+if (input.migration) {
+  expect(!page.text('section[aria-label="Repository readiness"] header').includes("Checking design dependencies"),
+    "Discover repeated the migration card's check badge");
+}
+await control(origin, "hold", { key: wait });
+await control(origin, "wait-held", { key: wait });
+await stale();
+view = await shown(page, "No recent update");
+expect(view.badge.dataset.variant === "outline" && stop(view.card)?.disabled === false &&
+  view.card.textContent.includes("Waiting for an update from Highbay."),
+  "late contact should keep Stop and explain the last observation");
+await control(origin, "release", { key: wait });
+await shown(page, "Checking design dependencies");
+
+const retry = page.holdTimeout(4000);
+await control(origin, "reply", {
+  key: wait, status: 500,
+  body: { name: "fault", id: "x", message: "Disconnected.", temporary: false, timeout: false, fault: true },
+});
+view = await shown(page, "Reconnecting");
+expect(view.badge.dataset.variant === "warning" && stop(view.card)?.disabled === true &&
+  view.card.textContent.includes("Stop is available after reconnecting."),
+  "a failed answer should disable Stop and show Reconnecting");
+await retry();
+await shown(page, "Checking design dependencies");
+
+const storage = page.win.localStorage;
+page.close();
+await control(origin, "act", { key: "new server lost the observation" });
+const reopened = await openPage(origin, { storage, search: route });
+view = await shown(reopened, "Started earlier");
+expect(view.badge.dataset.variant === "outline" && stop(view.card) === undefined &&
+  view.card.textContent.includes("Highbay can’t track or stop this check"),
+  "a reopened check without observations should have a neutral badge and no Stop");
+reopened.close();
+`)
+		})
+	}
 }

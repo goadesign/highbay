@@ -4,25 +4,48 @@
 // Only these parts subscribe to the contact, so its updates render nothing
 // else.
 import React from "react";
-import { unsavedResultLabel } from "../../domain/adoption";
+import { adoptionReadinessBadge, runningCheckFor, unsavedResultLabel } from "../../domain/adoption";
 import { runningCheckReport } from "../../domain/check-progress";
-import type { RunningRepositoryCheck } from "../../types";
+import type { RunningRepositoryCheck, WorkspaceAdoption } from "../../types";
 import { Badge } from "../../ui";
 import { contactTime, useServerContact, type ServerContact } from "../../server-contact";
 
-// RunningCheckBadge labels the running check by the page's contact with
-// Highbay: Highbay can still be running it after contact is lost. A check
-// whose result Highbay retries to save is labeled for that, not as running.
-export function RunningCheckBadge({ running }: { running: RunningRepositoryCheck }) {
+// RepositoryReadinessBadge shows the readiness of the current checkout.
+// During a dependency check the card with the notice and Stop owns the
+// badge. A saved request already shows when the checkout is ready.
+export function RepositoryReadinessBadge({ adoption, requestSaved, showsDependencyCheck }: {
+  adoption: WorkspaceAdoption;
+  requestSaved: boolean;
+  showsDependencyCheck: boolean;
+}) {
+  const badge = adoptionReadinessBadge(adoption);
+  const running = runningCheckFor(adoption, adoption.dependency_check?.op_id);
+  if (running !== undefined) {
+    return showsDependencyCheck ? <RunningCheckBadge running={running} label={badge.label} /> : null;
+  }
+  return requestSaved && badge.label === "Ready" ? null : <Badge variant={badge.variant}>{badge.label}</Badge>;
+}
+
+// RunningCheckBadge labels the check by the page's contact with Highbay.
+// When the page hears from the server, the badge reflects what that server
+// observed, including an earlier check or a result it still needs to save.
+export function RunningCheckBadge({ running, label = "Running" }: {
+  running: RunningRepositoryCheck;
+  label?: string;
+}) {
   switch (checkContact(useServerContact(), running)?.state) {
     case "reconnecting":
       return <Badge variant="warning">Reconnecting</Badge>;
     case "stale":
       return <Badge variant="outline">No recent update</Badge>;
+  }
+  switch (running.progress.type) {
+    case "unsaved":
+      return <Badge variant="warning">{unsavedResultLabel}</Badge>;
+    case "unobserved":
+      return <Badge variant="outline">Started earlier</Badge>;
     default:
-      return running.progress.type === "unsaved"
-        ? <Badge variant="warning">{unsavedResultLabel}</Badge>
-        : <Badge variant="accent">Running</Badge>;
+      return <Badge variant="accent">{label}</Badge>;
   }
 }
 
@@ -54,7 +77,7 @@ export function RunningCheckNotice({ running, id, outdated, purpose, holds, labe
   // The time is the page's last answer from Highbay that confirmed what it
   // shows, not the check's last report: a quiet check keeps its count.
   const contactLine = contact === undefined ? undefined : `Highbay last answered at ${contactTime(contact.at)}.`;
-  const observation = [outdated === undefined ? undefined : progress, contactLine].filter(Boolean).join(" ");
+  const observation = [...(outdated === undefined ? [] : [progress, wait]), contactLine].filter(Boolean).join(" ");
   return (
     <>
       <p id={id} className="adoption-baseline-copy" role={live ? "status" : undefined} tabIndex={-1}>{status}</p>

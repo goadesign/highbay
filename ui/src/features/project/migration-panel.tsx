@@ -18,7 +18,7 @@ import {
 } from "../../domain/roles";
 import type { AffectedFilesSelection } from "./affected-files-pane";
 import { RepairCheckCard, ReviewDiffNotice, type RepairAttentionTerminal } from "./test-repair-panel";
-import { RunningCheckNotice, runningCheckStopDescription } from "./running-check-status";
+import { RunningCheckBadge, RunningCheckNotice, runningCheckStopDescription } from "./running-check-status";
 import { hasRepositoryLayoutReason, RepositoryLayoutReason } from "./adoption-panel";
 
 export interface MigrationServiceCheckState {
@@ -229,9 +229,9 @@ export function RepositoryMigrationPanel({
             ) : null}
           </div>
         </div>
-        {showStatusBadge ? (
+        {!showStatusBadge ? null : serviceCheck?.running === undefined ? (
           <Badge variant={serviceCheck?.variant ?? status.badgeVariant}>{serviceCheck?.label ?? status.badgeLabel}</Badge>
-        ) : null}
+        ) : <RunningCheckBadge running={serviceCheck.running} label={serviceCheck.label} />}
       </header>
 
       {layoutReason === undefined ? null : <p className="repair-copy"><RepositoryLayoutReason repository={layoutReason} /></p>}

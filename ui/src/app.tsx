@@ -47,6 +47,7 @@ import {
 } from "./workspace-route";
 import { createSessionController, type SessionController, type SessionControllerHost } from "./workspace-session-controller";
 import { addressFromReadingEntry, createWorkspaceNavigation, latestFromEarlierProposal, replaceFollowedProposalAddress } from "./workspace-navigation";
+import { listenForPageEvents } from "./workspace-page-events";
 import { WorkspaceStageBody } from "./workspace-stage-body";
 import { confirmServerContact, loseServerContact } from "./server-contact";
 import type { AnswerHandoff } from "./workspace-activity";
@@ -139,6 +140,7 @@ function openWorkspace(
   const workspaceActions = {
     request,
     refresh: () => refresh(false, "workspace"),
+    rereadAfterAction: () => readPage(false, "workspace"),
     render,
     canAct,
     visit: () => visit,
@@ -229,7 +231,15 @@ function openWorkspace(
     render: () => render(),
     refresh: () => { void refresh(); },
   });
+  // refresh answers whether the page now shows a new read (readPage).
   async function refresh(preserveStage = false, scope: "address" | "workspace" = "address"): Promise<boolean> {
+    return await readPage(preserveStage, scope) === true;
+  }
+
+  // readPage reads the workspace and the open page again. It answers true when the page shows
+  // that read, "outdated" when the server's parts changed between them (follow reads them
+  // anew), and false when the read failed, was stopped, or the session ended.
+  async function readPage(preserveStage: boolean, scope: "address" | "workspace"): Promise<boolean | "outdated"> {
     if (!sessionCtrl.isActive()) return false;
     const session = sessionCtrl.state.session;
     const current = address;
@@ -248,7 +258,9 @@ function openWorkspace(
     }
     const sameSession = sessionCtrl.state.session === session && sessionCtrl.isActive();
     if (updated === false && scope === "workspace" && sameSession) reconnect(readError);
-    return updated === true && sameSession && (scope === "workspace" || address === read.address);
+    if (!sameSession) return false;
+    if (updated === "outdated") return "outdated";
+    return updated === true && (scope === "workspace" || address === read.address);
   }
 
   function editingProposal(current: WorkspaceAddress): boolean {
@@ -940,33 +952,17 @@ function openWorkspace(
     );
   }
 
-  document.getElementById("highbay-skip-link")?.addEventListener("click", (event) => {
-    event.preventDefault();
-    view.focus();
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.defaultPrevented || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-    if (event.key.toLowerCase() !== "j") return;
-    const target = event.target;
-    if (target instanceof HTMLElement && target.closest(".xterm") !== null) return;
-    event.preventDefault();
-    agents.toggleQuickMessage();
-  });
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) followRequest?.abort();
-    else {
+  listenForPageEvents({
+    view,
+    toggleQuickMessage: agents.toggleQuickMessage,
+    hidden: () => { followRequest?.abort(); },
+    shown: () => {
       render();
       void sessionCtrl.probe();
       void follow();
-    }
-  });
-  window.addEventListener("beforeunload", (event) => {
-    if (!sessionCtrl.state.confirmedReload && unsaved()) event.preventDefault();
-  });
-  // Browsers fire popstate before hashchange for a replacement link. The
-  // stage address did not change, so leave its selected content mounted.
-  window.addEventListener("popstate", () => {
-    if (browserLink() === null) onPopState();
+    },
+    asksBeforeLeaving: () => !sessionCtrl.state.confirmedReload && unsaved(),
+    followHistory: onPopState,
   });
 
   return {

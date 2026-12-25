@@ -17,6 +17,11 @@ import (
 )
 
 type (
+	// migrationReadinessRefusal identifies a refusal from the checked repository
+	// and saved evidence. Continue reports it as an outdated page. Retry and
+	// BeginMigrationChange give their callers the specific recovery in the cause.
+	migrationReadinessRefusal struct{ error }
+
 	// unownedFilesError refuses a migration while the current review finds
 	// count Go files in service folders that no designed service owns.
 	// Discover reads it as the held migration's state.
@@ -197,7 +202,10 @@ func (c *ControlPlane) migrationStartingPoint(
 		target.Directory != "" && !c.sameAdoptionWorkspace(start.binding.Target, target) {
 		return nil, migrationFolderRequired()
 	}
-	return adoption, err
+	if err != nil {
+		return nil, migrationReadinessRefusal{err}
+	}
+	return adoption, nil
 }
 
 // migrationReady decides whether the held migration can start on the observed
@@ -532,6 +540,10 @@ func (c *ControlPlane) claimContinuedMigration(
 		return ArchitectNotice{}, staleContinueNotice()
 	}
 	notice, err := c.claimMigrationNoticeLocked(ctx, start, false)
+	var readiness migrationReadinessRefusal
+	if errors.As(err, &readiness) {
+		return ArchitectNotice{}, staleContinueNotice()
+	}
 	if err != nil {
 		return ArchitectNotice{}, err
 	}
@@ -890,6 +902,10 @@ func migrationBlocker(review *genhighbay.ServiceImportReview) error {
 	}
 	return genhighbay.MakeUnprocessable(errors.New("Highbay is checking the service imports of this commit again; try again when it finishes"))
 }
+
+// Unwrap preserves the reason and error response for migration callers that
+// need to explain what recovery is available.
+func (e migrationReadinessRefusal) Unwrap() error { return e.error }
 
 // Error explains why migrate_first is unavailable and how the owner can make
 // it available, without changing which files Highbay checks.

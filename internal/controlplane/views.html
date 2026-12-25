@@ -3138,16 +3138,19 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin-block-end: var(--s5);
   }
   .discover-opening h1[tabindex="-1"],
-  .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"] {
+  .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"],
+  .repair-card h2[tabindex="-1"] {
     inline-size: fit-content;
     max-inline-size: 100%;
   }
   .discover-opening h1[tabindex="-1"]:focus:not(:focus-visible),
-  .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"]:focus:not(:focus-visible) {
+  .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"]:focus:not(:focus-visible),
+  .repair-card h2[tabindex="-1"]:focus:not(:focus-visible) {
     outline: none;
   }
   .discover-opening h1[tabindex="-1"]:focus-visible,
-  .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"]:focus-visible {
+  .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"]:focus-visible,
+  .repair-card h2[tabindex="-1"]:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: var(--s1);
     border-radius: var(--s1);
@@ -123993,9 +123996,9 @@ if (result.ok) {
 let status = accept(result.result);
 host.visit() === visit2 && host.announceStatus(status);
 }
-let reread = await host.refresh();
+let reread = await host.rereadAfterAction();
 if (state[group] === action)
-return action.pending = null, result.ok || (action.error = settle2(result, reread)), host.render(), result;
+return action.pending = null, result.ok || (action.error = settle2(result, reread !== !1)), host.render(), result;
 }
 function runBaseline(commit) {
 return runAction(
@@ -126486,18 +126489,28 @@ for (let listener of listeners2) listener();
 }
 
 var import_jsx_runtime62 = __toESM(require_jsx_runtime());
-function RunningCheckBadge({ running }) {
+function RepositoryReadinessBadge({ adoption, requestSaved, showsDependencyCheck }) {
+let badge = adoptionReadinessBadge(adoption), running = runningCheckFor(adoption, adoption.dependency_check?.op_id);
+return running !== void 0 ? showsDependencyCheck ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(RunningCheckBadge, { running, label: badge.label }) : null : requestSaved && badge.label === "Ready" ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: badge.variant, children: badge.label });
+}
+function RunningCheckBadge({ running, label = "Running" }) {
 switch (checkContact(useServerContact(), running)?.state) {
 case "reconnecting":
 return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "warning", children: "Reconnecting" });
 case "stale":
 return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "outline", children: "No recent update" });
+}
+switch (running.progress.type) {
+case "unsaved":
+return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "warning", children: unsavedResultLabel });
+case "unobserved":
+return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "outline", children: "Started earlier" });
 default:
-return running.progress.type === "unsaved" ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "warning", children: unsavedResultLabel }) : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "accent", children: "Running" });
+return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "accent", children: label });
 }
 }
 function RunningCheckNotice({ running, id, outdated, purpose, holds, label, live = !1 }) {
-let contact2 = checkContact(useServerContact(), running), reconnecting = contact2?.state === "reconnecting", progress = running === void 0 ? void 0 : runningCheckReport(running, reconnecting).sentence, wait = reconnecting ? holds === void 0 ? "Reconnecting to Highbay." : "Stop is available after reconnecting." : contact2?.state === "stale" ? "Waiting for an update from Highbay." : void 0, status = outdated ?? [label, progress, wait].filter(Boolean).join(" "), contactLine = contact2 === void 0 ? void 0 : "Highbay last answered at ".concat(contactTime(contact2.at), "."), observation = [outdated === void 0 ? void 0 : progress, contactLine].filter(Boolean).join(" ");
+let contact2 = checkContact(useServerContact(), running), reconnecting = contact2?.state === "reconnecting", progress = running === void 0 ? void 0 : runningCheckReport(running, reconnecting).sentence, wait = reconnecting ? holds === void 0 ? "Reconnecting to Highbay." : "Stop is available after reconnecting." : contact2?.state === "stale" ? "Waiting for an update from Highbay." : void 0, status = outdated ?? [label, progress, wait].filter(Boolean).join(" "), contactLine = contact2 === void 0 ? void 0 : "Highbay last answered at ".concat(contactTime(contact2.at), "."), observation = [...outdated === void 0 ? [] : [progress, wait], contactLine].filter(Boolean).join(" ");
 return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)(import_jsx_runtime62.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { id, className: "adoption-baseline-copy", role: live ? "status" : void 0, tabIndex: -1, children: status }),
 purpose === void 0 || outdated !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "adoption-baseline-copy", children: purpose }),
@@ -126727,7 +126740,7 @@ onRefresh,
 renderFindingFiles
 }
 );
-let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, committedGo = showBaseline && repository.source === "committed_tree", failedCheck = next === "fix_tests", cleanupHeld = baselineAwaitsCleanup(adoption), servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(committedGo && code === "uncommitted_changes") && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, checkDetails = baselineRecovery(baseline), incompleteCheck = !cleanupHeld && next !== "wait_for_repository_check" && checkDetails !== void 0 && !summary?.stale, diagnosticExcerpt2 = incompleteCheck && checkDetails.summary.kind === "diagnostic" ? checkDetails.summary.text : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", stoppable = checkControls?.onStop === void 0 ? void 0 : stoppableCheck(adoption), restartable = checkControls?.onRestart === void 0 ? void 0 : restartableCheck(adoption), stopBaseline = stoppable?.check === "baseline" ? stoppable : void 0, restartBaseline = restartable?.check === "baseline" ? restartable : void 0, checkOpID = (cleanupHeld ? baseline?.op_id : void 0) ?? (stopBaseline ?? restartBaseline)?.opID, checkChange = checkOpID === void 0 ? void 0 : checkControls?.changeFor(checkOpID), retryingCleanup = checkChange?.pending === "retry_cleanup", baselineChangeError = startingBaseline || baselineError !== null ? null : checkChange?.error ?? null, optionalOpeningTest = discoverOpening && canRunFirstBaseline(adoption), firstCommitTest = !discoverOpening && canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction, continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineHeld = restartBaseline !== void 0 || !summary?.stale && baseline?.state === "stopping", runningCheck = summary === void 0 ? void 0 : runningCheckFor(adoption, baseline?.op_id), currentRun = runningCheck !== void 0 && adoption.repository_check_wait === void 0 && !summary?.stale, baselineDetail = firstCommitTest ? void 0 : canRunBaseline ? [summary?.detail, incompleteCheck ? void 0 : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ") : baselineHeld ? heldDesign("baseline", openRequest) : stopBaseline === void 0 ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" "), baselineButtonLabel = startingBaseline ? "Starting check\u2026" : incompleteCheck ? "Retry check" : summary?.stale ? "Check commit ".concat(commitShort) : optionalOpeningTest ? "Run tests now" : "Test this commit", baselineAction = canRunBaseline ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
+let currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, committedGo = showBaseline && repository.source === "committed_tree", failedCheck = next === "fix_tests", cleanupHeld = baselineAwaitsCleanup(adoption), servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(committedGo && code === "uncommitted_changes") && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, checkDetails = baselineRecovery(baseline), incompleteCheck = !cleanupHeld && next !== "wait_for_repository_check" && checkDetails !== void 0 && !summary?.stale, diagnosticExcerpt2 = incompleteCheck && checkDetails.summary.kind === "diagnostic" ? checkDetails.summary.text : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", stoppable = checkControls?.onStop === void 0 ? void 0 : stoppableCheck(adoption), restartable = checkControls?.onRestart === void 0 ? void 0 : restartableCheck(adoption), stopBaseline = stoppable?.check === "baseline" ? stoppable : void 0, restartBaseline = restartable?.check === "baseline" ? restartable : void 0, checkOpID = (cleanupHeld ? baseline?.op_id : void 0) ?? (stopBaseline ?? restartBaseline)?.opID, checkChange = checkOpID === void 0 ? void 0 : checkControls?.changeFor(checkOpID), retryingCleanup = checkChange?.pending === "retry_cleanup", baselineChangeError = startingBaseline || baselineError !== null ? null : checkChange?.error ?? null, optionalOpeningTest = discoverOpening && canRunFirstBaseline(adoption), firstCommitTest = !discoverOpening && canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction, continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineHeld = restartBaseline !== void 0 || !summary?.stale && baseline?.state === "stopping", runningCheck = summary === void 0 ? void 0 : runningCheckFor(adoption, baseline?.op_id), currentRun = runningCheck !== void 0 && adoption.repository_check_wait === void 0 && !summary?.stale, baselineDetail = firstCommitTest ? void 0 : canRunBaseline ? [summary?.detail, incompleteCheck ? void 0 : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ") : baselineHeld ? heldDesign("baseline", openRequest) : stopBaseline === void 0 ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" "), baselineButtonLabel = startingBaseline ? "Starting check\u2026" : incompleteCheck ? "Retry check" : summary?.stale ? "Check commit ".concat(commitShort) : optionalOpeningTest ? "Run tests now" : "Test this commit", baselineAction = canRunBaseline ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
 Button,
 {
 variant: primaryBaselineAction ? "primary" : "secondary",
@@ -126788,7 +126801,7 @@ repository.dirty && !(committedGo && failedCheck) ? /* @__PURE__ */ (0, import_j
 ] })
 ] }),
 firstCommitTest ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("div", { className: "adoption-actions", children: baselineAction }) : null,
-showBaseline && !showReview && !servicePending && !dependencyRestart || requestSaved && headBadge.label === "Ready" || inFeatureBrief && servicePending && openRequest !== "waits" ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(Badge, { variant: headBadge.variant, children: headBadge.label })
+showBaseline && !showReview && !servicePending && !dependencyRestart || inFeatureBrief && servicePending && openRequest !== "waits" ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(RepositoryReadinessBadge, { adoption, requestSaved, showsDependencyCheck: checkControls?.onStop !== void 0 })
 ] }),
 compactRecovery ? null : repositoryFindings,
 showHomeServiceFailure ? /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("div", { className: "adoption-baseline", "aria-label": retryDependencies ? "Design dependency check" : "Service boundary check", children: [
@@ -127402,8 +127415,8 @@ for (let [changeID, action2] of state.requestActions)
 action2.pending || state.requestActions.delete(changeID);
 }
 async function settleAfterReread(changeID, action2, result, settle2 = (failure2) => failure2.message) {
-let reread = await host.refresh();
-settleRequestAction(changeID, action2, result.ok ? null : settle2(result, reread)), host.render();
+let reread = await host.rereadAfterAction();
+settleRequestAction(changeID, action2, result.ok ? null : settle2(result, reread !== !1)), host.render();
 }
 function beginRequestAction(changeID, step) {
 if (state.requestActions.get(changeID)?.pending === !0) return;
@@ -130549,7 +130562,7 @@ candidateShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsxs
 retiredCount > 0 ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("span", { children: retiredCount === 1 ? "1 retired file" : "".concat(retiredCount, " retired files") }) : null
 ] })
 ] }),
-showStatusBadge ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Badge, { variant: serviceCheck?.variant ?? status.badgeVariant, children: serviceCheck?.label ?? status.badgeLabel }) : null
+showStatusBadge ? serviceCheck?.running === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Badge, { variant: serviceCheck?.variant ?? status.badgeVariant, children: serviceCheck?.label ?? status.badgeLabel }) : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(RunningCheckBadge, { running: serviceCheck.running, label: serviceCheck.label }) : null
 ] }),
 layoutReason === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "repair-copy", children: /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(RepositoryLayoutReason, { repository: layoutReason }) }),
 boundaryFiles === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "repair-copy", children: /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(LinkButton, { variant: "text", onClick: (event) => onOpenAffectedFiles({
@@ -134820,6 +134833,22 @@ let update = typeof state == "object" && state !== null && "designUpdateReturn" 
 host.resetCompanionSession(returnToUpdate), host.clearRequestErrors(), host.render(), host.refresh();
 }
 return { navigate, replaceAddress, onPopState };
+}
+
+function listenForPageEvents(host) {
+document.getElementById("highbay-skip-link")?.addEventListener("click", (event) => {
+event.preventDefault(), host.view.focus();
+}), document.addEventListener("keydown", (event) => {
+if (event.defaultPrevented || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "j") return;
+let target = event.target;
+target instanceof HTMLElement && target.closest(".xterm") !== null || (event.preventDefault(), host.toggleQuickMessage());
+}), document.addEventListener("visibilitychange", () => {
+document.hidden ? host.hidden() : host.shown();
+}), window.addEventListener("beforeunload", (event) => {
+host.asksBeforeLeaving() && event.preventDefault();
+}), window.addEventListener("popstate", () => {
+browserLink() === null && host.followHistory();
+});
 }
 
 var import_react67 = __toESM(require_react());
@@ -144748,6 +144777,7 @@ reconnecting = !0, readError = error62, loseServerContact();
 }, canAct = () => sessionCtrl.isActive() && !reconnecting, workspaceActions = {
 request,
 refresh: () => refresh(!1, "workspace"),
+rereadAfterAction: () => readPage2(!1, "workspace"),
 render,
 canAct,
 visit: () => visit2,
@@ -144840,6 +144870,9 @@ refresh();
 }
 });
 async function refresh(preserveStage = !1, scope = "address") {
+return await readPage2(preserveStage, scope) === !0;
+}
+async function readPage2(preserveStage, scope) {
 if (!sessionCtrl.isActive()) return !1;
 let session = sessionCtrl.state.session, current = address;
 refreshRequest?.controller.abort();
@@ -144849,7 +144882,7 @@ let updated = await read.result;
 for (; updated !== !0 && sessionCtrl.state.session === session && sessionCtrl.isActive() && refreshRequest !== null && refreshRequest !== read && (scope === "workspace" || read.controller.signal.aborted && address === current && refreshRequest.address === current); )
 read = refreshRequest, updated = await read.result;
 let sameSession = sessionCtrl.state.session === session && sessionCtrl.isActive();
-return updated === !1 && scope === "workspace" && sameSession && reconnect(readError), updated === !0 && sameSession && (scope === "workspace" || address === read.address);
+return updated === !1 && scope === "workspace" && sameSession && reconnect(readError), sameSession ? updated === "outdated" ? "outdated" : updated === !0 && (scope === "workspace" || address === read.address) : !1;
 }
 function editingProposal(current) {
 return current.kind !== "change" || current.proposal === void 0 ? !1 : proposalPending || selected?.brief.change_id === current.id && selected.newerProposal !== void 0 || hasUnsentProposalDraft(draftScope, current, answerDraft) || companion.state.designNote?.changeID === current.id || !!document.activeElement?.closest(".ui-question-card") || current.proposal.design?.kind === "document" && (document.activeElement?.matches("textarea[data-document-offset]") || documentDrafts.hasUnsent(current.id, current.proposal.design.file));
@@ -145346,18 +145379,17 @@ onRender: render
 ] })
 );
 }
-return document.getElementById("highbay-skip-link")?.addEventListener("click", (event) => {
-event.preventDefault(), view.focus();
-}), document.addEventListener("keydown", (event) => {
-if (event.defaultPrevented || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "j") return;
-let target = event.target;
-target instanceof HTMLElement && target.closest(".xterm") !== null || (event.preventDefault(), agents.toggleQuickMessage());
-}), document.addEventListener("visibilitychange", () => {
-document.hidden ? followRequest?.abort() : (render(), sessionCtrl.probe(), follow());
-}), window.addEventListener("beforeunload", (event) => {
-!sessionCtrl.state.confirmedReload && unsaved() && event.preventDefault();
-}), window.addEventListener("popstate", () => {
-browserLink() === null && onPopState();
+return listenForPageEvents({
+view,
+toggleQuickMessage: agents.toggleQuickMessage,
+hidden: () => {
+followRequest?.abort();
+},
+shown: () => {
+render(), sessionCtrl.probe(), follow();
+},
+asksBeforeLeaving: () => !sessionCtrl.state.confirmedReload && unsaved(),
+followHistory: onPopState
 }), {
 render,
 refresh,
