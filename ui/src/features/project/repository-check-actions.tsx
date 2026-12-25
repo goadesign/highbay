@@ -4,8 +4,8 @@ import React, { useId } from "react";
 import { Button } from "../../ui";
 import type { WorkspaceAdoption } from "../../types";
 import {
-  designStartNotice, heldDesign, restartableCheck, runningCheckFor, stopHoldsDesign, stoppableCheck, type CheckAction,
-  type OpenRequestCheck, type RepositoryCheck, type RepositoryCheckChange,
+  dependencyCheckPurpose, designStartNotice, heldDesign, restartableCheck, runningCheckFor, stopHoldsDesign, stoppableCheck,
+  type CheckAction, type OpenRequestCheck, type RepositoryCheck, type RepositoryCheckChange,
 } from "../../domain/adoption";
 import { RunningCheckNotice, runningCheckStopDescription } from "./running-check-status";
 
@@ -120,8 +120,11 @@ export function DependencyCheckSection({ adoption, openRequest, controls, disabl
   const notice = held ? heldDesign("dependencies", openRequest) : designStartNotice(adoption);
   return (
     <div className="adoption-baseline" aria-label="Design dependency check">
+      {/* A live step sentence says why the check runs; a check an earlier
+          server started has none, so its card keeps the reason line. */}
       <RunningCheckNotice running={observation} id={noticeID} live={observation === undefined}
         outdated={observation === undefined ? notice : undefined}
+        purpose={observation?.progress.type === "unobserved" ? dependencyCheckPurpose : undefined}
         holds={stop === undefined ? undefined : stopHoldsDesign("dependencies")} />
       {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
       {stop === undefined && restart === undefined ? null : (

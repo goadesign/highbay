@@ -321,7 +321,7 @@ export function designStartNotice(
           // The badge says the check passed, once; nothing runs for it now.
           return undefined;
         default:
-          return "Highbay checks that this commit’s Go dependencies support its design.";
+          return dependencyCheckPurpose;
       }
     case "restart_check":
       return heldDesign(restartableCheck(adoption)?.check === "dependencies" ? "dependencies" : "baseline");
@@ -403,8 +403,9 @@ export type RunningCheckReport = { fact?: string; sentence: string };
 // sentence claims neither that it runs nor a result; when its helper releases
 // the check's folder, the server settles it (settleSavedDependencyCheck) and
 // the workspace changes. go test reports no total, so the count never
-// implies remaining work; the short count says that it counts test packages,
-// so it reads on its own. A failed save says nothing about the check's
+// implies remaining work; the short count leads with failures, which a narrow
+// row must not cut off. A step's sentence says why the step runs when no
+// other line of its card does. A failed save says nothing about the check's
 // commands, which only its saved result reports. lastHeard dates a step or
 // count to the page's last answer from Highbay.
 export function runningCheckReport({ progress }: RunningRepositoryCheck, lastHeard = false): RunningCheckReport {
@@ -412,30 +413,37 @@ export function runningCheckReport({ progress }: RunningRepositoryCheck, lastHea
   const observed = (fact: string) => lastHeard ? `Last heard: ${fact}` : fact;
   switch (progress.type) {
     case "preparing": {
+      // The dependency check's card has no other line that says why it
+      // runs, so its sentences give the reason; the fact stays short.
       const steps = {
-        source: "Copying the committed module",
-        modules: "Downloading Go modules",
-        dependency_source: "Preparing the repository",
-        dependencies: "Comparing Go module versions",
-        repair_design: "Evaluating the committed design",
-      } satisfies Record<typeof progress.value.step, string>;
+        source: { fact: "Copying the committed module", sentence: "Copying the committed module" },
+        modules: { fact: "Downloading Go modules", sentence: "Downloading Go modules" },
+        dependency_source: {
+          fact: "Preparing the repository",
+          sentence: "Preparing the repository to read this commit’s Go module versions",
+        },
+        dependencies: {
+          fact: "Comparing Go module versions",
+          sentence: "Comparing this commit’s Go module versions with the versions Highbay needs to read its design",
+        },
+        repair_design: { fact: "Evaluating the committed design", sentence: "Evaluating the committed design" },
+      } satisfies Record<typeof progress.value.step, { fact: string; sentence: string }>;
       const step = steps[progress.value.step];
-      return { fact: observed(step), sentence: `${step}${heard}.` };
+      return { fact: observed(step.fact), sentence: lastHeard ? `Last heard: ${step.sentence}.` : `${step.sentence}.` };
     }
     case "testing": {
       const { finished, failed } = progress.value;
       if (finished === 0) {
         return {
-          fact: observed("No test package checked yet"),
+          fact: observed("No package checked yet"),
           sentence: lastHeard ? "Running tests. No package had been checked when last heard." : "Running tests. No package checked yet.",
         };
       }
-      const packages = finished === 1 ? "package" : "packages";
-      const checked = `${finished} ${packages} checked`;
-      const testsChecked = `${finished} test ${packages} checked`;
+      const checked = `${finished} ${finished === 1 ? "package" : "packages"} checked`;
+      // A narrow row cuts its end, so the short form leads with failures.
       return failed === 0
-        ? { fact: observed(testsChecked), sentence: `Running tests: ${checked}${heard}.` }
-        : { fact: observed(`${testsChecked} · ${failed} failed`), sentence: `Running tests: ${checked}, ${failed} failed${heard && `,${heard}`}.` };
+        ? { fact: observed(checked), sentence: `Running tests: ${checked}${heard}.` }
+        : { fact: observed(`${failed} failed · ${checked}`), sentence: `Running tests: ${checked}, ${failed} failed${heard && `,${heard}`}.` };
     }
     case "unobserved":
       return {
@@ -453,6 +461,11 @@ export function runningCheckReport({ progress }: RunningRepositoryCheck, lastHea
 // are for, beside its progress, to someone who finds the check already
 // running.
 export const baselineTestsPurpose = "These tests show which failures were already present before your change.";
+
+// dependencyCheckPurpose says why the design dependency check runs, where no
+// step sentence of the running check already says it: before this server
+// observes the check, and for a check an earlier server started.
+export const dependencyCheckPurpose = "Highbay checks that this commit’s Go dependencies support its design.";
 
 // unsavedResultLabel names a check whose result Highbay retries to save, on
 // the setup badge and on the check's own badge alike.

@@ -122459,7 +122459,7 @@ return heldDesign("dependencies");
 case "passed":
 return;
 default:
-return "Highbay checks that this commit\u2019s Go dependencies support its design.";
+return dependencyCheckPurpose;
 }
 case "restart_check":
 return heldDesign(restartableCheck(adoption)?.check === "dependencies" ? "dependencies" : "baseline");
@@ -122490,23 +122490,29 @@ let heard = lastHeard ? " when last heard" : "", observed = (fact) => lastHeard 
 switch (progress.type) {
 case "preparing": {
 let step = {
-source: "Copying the committed module",
-modules: "Downloading Go modules",
-dependency_source: "Preparing the repository",
-dependencies: "Comparing Go module versions",
-repair_design: "Evaluating the committed design"
+source: { fact: "Copying the committed module", sentence: "Copying the committed module" },
+modules: { fact: "Downloading Go modules", sentence: "Downloading Go modules" },
+dependency_source: {
+fact: "Preparing the repository",
+sentence: "Preparing the repository to read this commit\u2019s Go module versions"
+},
+dependencies: {
+fact: "Comparing Go module versions",
+sentence: "Comparing this commit\u2019s Go module versions with the versions Highbay needs to read its design"
+},
+repair_design: { fact: "Evaluating the committed design", sentence: "Evaluating the committed design" }
 }[progress.value.step];
-return { fact: observed(step), sentence: "".concat(step).concat(heard, ".") };
+return { fact: observed(step.fact), sentence: lastHeard ? "Last heard: ".concat(step.sentence, ".") : "".concat(step.sentence, ".") };
 }
 case "testing": {
 let { finished, failed } = progress.value;
 if (finished === 0)
 return {
-fact: observed("No test package checked yet"),
+fact: observed("No package checked yet"),
 sentence: lastHeard ? "Running tests. No package had been checked when last heard." : "Running tests. No package checked yet."
 };
-let packages = finished === 1 ? "package" : "packages", checked = "".concat(finished, " ").concat(packages, " checked"), testsChecked = "".concat(finished, " test ").concat(packages, " checked");
-return failed === 0 ? { fact: observed(testsChecked), sentence: "Running tests: ".concat(checked).concat(heard, ".") } : { fact: observed("".concat(testsChecked, " \xB7 ").concat(failed, " failed")), sentence: "Running tests: ".concat(checked, ", ").concat(failed, " failed").concat(heard && ",".concat(heard), ".") };
+let checked = "".concat(finished, " ").concat(finished === 1 ? "package" : "packages", " checked");
+return failed === 0 ? { fact: observed(checked), sentence: "Running tests: ".concat(checked).concat(heard, ".") } : { fact: observed("".concat(failed, " failed \xB7 ").concat(checked)), sentence: "Running tests: ".concat(checked, ", ").concat(failed, " failed").concat(heard && ",".concat(heard), ".") };
 }
 case "unobserved":
 return {
@@ -122519,7 +122525,7 @@ sentence: "The check result isn\u2019t saved: the disk with Highbay\u2019s state
 } : { fact: unsavedResultLabel, sentence: "The check result isn\u2019t saved yet. Trying again." };
 }
 }
-var baselineTestsPurpose = "These tests show which failures were already present before your change.", unsavedResultLabel = "Result not saved";
+var baselineTestsPurpose = "These tests show which failures were already present before your change.", dependencyCheckPurpose = "Highbay checks that this commit\u2019s Go dependencies support its design.", unsavedResultLabel = "Result not saved";
 function restartableCheck(adoption) {
 return adoption?.next_action === "restart_check" ? checkoutStoppedCheck(adoption) : void 0;
 }
@@ -126249,6 +126255,7 @@ running: observation,
 id: noticeID,
 live: observation === void 0,
 outdated: observation === void 0 ? notice : void 0,
+purpose: observation?.progress.type === "unobserved" ? dependencyCheckPurpose : void 0,
 holds: stop === void 0 ? void 0 : stopHoldsDesign("dependencies")
 }
 ),

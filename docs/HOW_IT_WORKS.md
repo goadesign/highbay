@@ -119,8 +119,9 @@ observed repository class, module path, commit, and any readiness findings:
   Discover names that check while Highbay settles it. During a dependency
   check, Discover shows its current step and when the page last heard from
   Highbay. **Stop dependency check** or **Stop tests** is available while the
-  page is connected and the current server runs that check. If an earlier
-  server still holds the check, Discover waits for its files to be released.
+  page is connected and the current server runs that check. If the check
+  started before Highbay restarted, Discover says Highbay can't track or stop
+  it, and updates once the check ends.
   A stopped check holds the requests saved on that commit, through server
   restarts and checkouts of other commits, until you select **Restart
   dependency check** or **Restart tests**. If Highbay cannot

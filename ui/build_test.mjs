@@ -2782,7 +2782,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   // The one-line row leads with the observed fact; the full sentence follows
   // the operation in the list and in the announcement.
   const closedLine = (fact) => new RegExp(`activity-panel-separator">·</span> ${fact}</span>`);
-  assert.match(repairActivity, closedLine("Last heard: 3 test packages checked · 1 failed"));
+  assert.match(repairActivity, closedLine("Last heard: 1 failed · 3 packages checked"));
   assert.match(repairActivity, /Checking the original tests · Running tests: 3 packages checked, 1 failed, when last heard\./);
   // Every first-use row names its check in the words Discover uses for it and
   // follows the name with the card's sentence; the one-line row leads with the
@@ -2794,7 +2794,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   // baseline's operation, never shows the baseline's.
   const baselineOp = "5".repeat(32);
   const dependencyOp = "6".repeat(32);
-  const slotActivity = (kind, adoption) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+  const slotActivity = (kind, adoption, disconnected = false) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     showAgents: true, stageAgents: [], working: new Set(),
     observed: [{ subject: { type: "project", value: {} }, work: [{ actor: { type: "highbay", value: kind } }] }],
     workspace: {
@@ -2802,33 +2802,39 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       team: { roles: [], recent_messages: [], channel: "#team" },
     },
     address: { kind: "project" }, changes: [], serviceTitles: new Map(),
-    agents: { state: { agentMessageDrafts: new Map() } }, disconnected: false,
+    agents: { state: { agentMessageDrafts: new Map() } }, disconnected,
   }));
   const observedAt = (opID, progress) => progress === undefined ? undefined : { op_id: opID, progress };
   const testsAt = (state, progress, runningOp = baselineOp) => slotActivity("baseline", {
     next_action: "wait_for_baseline", baseline: { op_id: baselineOp, state }, running_check: observedAt(runningOp, progress),
   });
-  const dependenciesAt = (state, progress, runningOp = dependencyOp) => slotActivity("dependency_check", {
+  const dependenciesAt = (state, progress, runningOp = dependencyOp, disconnected = false) => slotActivity("dependency_check", {
     next_action: "checking_design_dependencies", dependency_check: { op_id: dependencyOp, commit: "a".repeat(40), state },
     running_check: observedAt(runningOp, progress),
-  });
+  }, disconnected);
+  const preparingReason = "Preparing the repository to read this commit’s Go module versions";
+  const comparingReason = "Comparing this commit’s Go module versions with the versions Highbay needs to read its design";
   const preparing = (step) => ({ type: "preparing", value: { step } });
   const testing = (finished, failed) => ({ type: "testing", value: { finished, failed } });
   const unobserved = { type: "unobserved", value: {} };
   const earlierServer = "After a restart, Highbay can’t track or stop this check. This page updates automatically when it ends.";
   for (const [name, html, closed, open, absent] of [
     ["running tests", testsAt("running", testing(2, 0)),
-      "2 test packages checked", "Checking baseline tests · Running tests: 2 packages checked.", /Checking the repository/],
+      "2 packages checked", "Checking baseline tests · Running tests: 2 packages checked.", /Checking the repository/],
+    ["failing tests", testsAt("running", testing(14, 1)),
+      "1 failed · 14 packages checked", "Checking baseline tests · Running tests: 14 packages checked, 1 failed.", /test packages/],
     ["stopping tests", testsAt("stopping", testing(2, 1)),
       "Stopping baseline tests", "Stopping baseline tests · Running tests: 2 packages checked, 1 failed.", /Checking baseline tests/],
     ["tests from an earlier server", testsAt("running", unobserved),
       "Baseline tests", `Baseline tests · ${earlierServer}`, /Checking baseline tests|this Highbay server/],
     ["a dependency check preparing its repository", dependenciesAt("running", preparing("dependency_source")),
-      "Preparing the repository", "Checking design dependencies · Preparing the repository.", /for the dependency check/],
+      "Preparing the repository", `Checking design dependencies · ${preparingReason}.`, /for the dependency check/],
     ["a dependency check comparing module versions", dependenciesAt("running", preparing("dependencies")),
-      "Comparing Go module versions", "Checking design dependencies · Comparing Go module versions.", /Checking Go dependencies/],
+      "Comparing Go module versions", `Checking design dependencies · ${comparingReason}.`, /Checking Go dependencies/],
+    ["a dependency check when Highbay was last heard", dependenciesAt("running", preparing("dependencies"), dependencyOp, true),
+      "Last heard: Comparing Go module versions", `Checking design dependencies · Last heard: ${comparingReason}.`, /when last heard/],
     ["a stopping dependency check", dependenciesAt("stopping", preparing("dependencies")),
-      "Stopping dependency check", "Stopping dependency check · Comparing Go module versions.", /Checking design dependencies/],
+      "Stopping dependency check", `Stopping dependency check · ${comparingReason}.`, /Checking design dependencies/],
     ["a dependency check from an earlier server", dependenciesAt("running", unobserved),
       "Dependency check", `Dependency check · ${earlierServer}`, /Checking design dependencies|this Highbay server/],
     ["a passed dependency check waiting for the next step", dependenciesAt("passed", undefined),
@@ -4960,7 +4966,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     `If you stop ${subject}, design for every request saved on this commit waits until you restart ${pronoun}.`;
   const literal = (text) => new RegExp(text.replaceAll(".", "\\."));
   const testsStep = "Copying the committed module.";
-  const dependencyStep = "Comparing Go module versions.";
+  const dependencyStep = "Comparing this commit’s Go module versions with the versions Highbay needs to read its design.";
+  const dependencyReason = "Highbay checks that this commit’s Go dependencies support its design.";
   const earlierServerNotice = "After a restart, Highbay can’t track or stop this check. This page updates automatically when it ends.";
   const unobservedDependency = stopAdoption("checking_design_dependencies", dependencyCheck("running", {
     type: "unobserved", value: {},
@@ -4975,9 +4982,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     { name: "a running dependency check", adoption: stopAdoption("checking_design_dependencies", dependencyCheck("running")),
       shown: [literal(dependencyStep), literal(stopHolds("the dependency check", "it")),
         /<button[^>]*aria-describedby="[^"]+"[^>]*>Stop dependency check</],
-      hidden: /Restart|Stop tests|already present/ },
+      hidden: /Restart|Stop tests|already present|support its design/ },
     { name: "a dependency helper from an earlier server", adoption: unobservedDependency,
-      shown: [literal(earlierServerNotice)],
+      shown: [literal(earlierServerNotice), literal(dependencyReason)],
       hidden: />Stop dependency check<|>Restart dependency check</ },
     { name: "a dependency check whose result is unsaved",
       adoption: stopAdoption("checking_design_dependencies", dependencyCheck("running", unsaved("storage"))),
