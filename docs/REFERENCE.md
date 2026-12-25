@@ -4668,7 +4668,9 @@ build's target progress and pass it as `candidate_commit`. A build that
 changes only Flows or Examples uses the base commit `g0`. The candidate
 must pass these contract
 checks, which [`start_live_target`](#start_live_target) runs too (where a
-design changed outside Highbay is refused as `conflict`):
+design changed outside Highbay is refused as `conflict`). Both run them only
+once Highbay has tests that can run, so a refusal of the tests or of the
+candidate's test layout comes first, without waiting for the design compile:
 
 <a id="studio-candidate-checks"></a>
 

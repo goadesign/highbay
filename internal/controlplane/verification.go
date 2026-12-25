@@ -150,6 +150,16 @@ func (c *ControlPlane) acceptVerificationRunWithDedupe(
 	if err != nil {
 		return nil, false, err
 	}
+	// The Studio contract checks compile the design, so they run only once
+	// the plan has tests that can run: a caller whose tests cannot run is
+	// refused without waiting for a compile, in the order start_live_target
+	// uses. When the accepted project commit is itself the candidate, the
+	// plan checks its build layout and binds the newly accepted test commit.
+	if !held.checksCurrentProject(candidate) {
+		if err := c.checkStudioCandidateContracts(ctx, workspace, held, candidate); err != nil {
+			return nil, false, verificationStartInputError(span, held.ChangeID, err)
+		}
+	}
 	locations, err := verifiedServiceLocations(ctx, workspace, held)
 	if err != nil {
 		return nil, false, verificationStartInputError(span, held.ChangeID, err)
@@ -283,8 +293,9 @@ func (c *ControlPlane) hasCurrentVerificationRunLocked(principal Principal, curr
 	return false, nil
 }
 
-// checkVerificationCandidate applies the same Git and agreement checks to both
-// ways of starting verification.
+// checkVerificationCandidate applies the same Git checks that the candidate is
+// the build's own commit to every way of starting verification, before the
+// plan reads the candidate's layout.
 func (c *ControlPlane) checkVerificationCandidate(
 	ctx context.Context, workspace string, build buildFile, candidate string,
 ) error {
@@ -292,15 +303,7 @@ func (c *ControlPlane) checkVerificationCandidate(
 	if err != nil {
 		return err
 	}
-	if err := candidateBuildRefusal(candidate, build, check); err != nil {
-		return err
-	}
-	if build.checksCurrentProject(candidate) {
-		// The accepted project commit is itself the candidate. The plan
-		// checks its build layout and binds the newly accepted test commit.
-		return nil
-	}
-	return c.checkStudioCandidateContracts(ctx, workspace, build, candidate)
+	return candidateBuildRefusal(candidate, build, check)
 }
 
 // buildForVerificationStart is the owning operation's final admission read.
