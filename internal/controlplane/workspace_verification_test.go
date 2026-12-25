@@ -45,6 +45,9 @@ type (
 		tests string
 		// candidate is a later builder commit with the whole layout.
 		candidate string
+		// goWork is a candidate commit with the whole layout that also
+		// commits a Go workspace file in services/shop.
+		goWork string
 		// modifiedTestFile is a candidate commit that modified a hand-written
 		// file in services/shop/eval.
 		modifiedTestFile string
@@ -70,7 +73,7 @@ type (
 )
 
 var (
-	// layoutStoryRepoTrees caches authored 7-commit layout repositories by Story source.
+	// layoutStoryRepoTrees caches authored layout repositories by Story source.
 	layoutStoryRepoTrees sync.Map
 )
 
@@ -232,12 +235,16 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 // message that ends with its step) and through the MCP tool as the builder,
 // whose result carries the same refusal. Live starts share the test and
 // repository checks, but may inspect a commit before verification accepts
-// it as the assembled candidate.
+// it as the assembled candidate. A candidate that also fails a Studio
+// contract check is refused for its tests while they cannot run, as live
+// starts refuse it, and for the contract once they are accepted.
 func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 	t.Parallel()
 	root := realTempDir(t)
 	repo := newLayoutStoryRepo(t, filepath.Join(root, "repo"), refundStory("Refund over the limit waits"))
 	unknown := strings.Repeat("e", 40)
+	// assignedStep ends the refusal of a build whose tests are assigned.
+	const assignedStep = "the test writer writes the required tests and reports them finished; your step: continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready"
 	const (
 		// noBuild starts no build.
 		noBuild = iota
@@ -278,7 +285,18 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 		{
 			name: "tests not accepted", build: assigned, candidate: repo.candidate,
 			refusal: "tests_not_accepted", reason: "the tests of this build are not accepted; their state is assigned",
-			step: "the test writer writes the required tests and reports them finished; your step: continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready",
+			step: assignedStep,
+		},
+		{
+			name: "tests not accepted for a candidate with a Go workspace file", build: assigned, candidate: repo.goWork,
+			refusal: "tests_not_accepted", reason: "the tests of this build are not accepted; their state is assigned",
+			step: assignedStep,
+		},
+		{
+			name: "accepted tests for a candidate with a Go workspace file", build: accepted, tests: repo.tests, candidate: repo.goWork,
+			refusal: "conflict",
+			reason:  "candidate commit " + repo.goWork + " contains Go workspace files ('go.work'); Studio builds forbid committed go.work/go.work.sum files",
+			step:    "remove them, commit, and try again",
 		},
 		{
 			name: "unknown candidate commit", build: accepted, tests: repo.tests, candidate: unknown,
@@ -333,7 +351,15 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 				acceptTests(t, cp, "chg", tc.tests)
 			}
 			if tc.build == assigned || tc.build == accepted {
-				readBuilderCandidateFixture(t, cp, card, repo.candidate)
+				// The build is assembled at the case's candidate, so the refusal
+				// comes from that commit; an unknown commit cannot be assembled
+				// and is refused against the layout candidate.
+				assembled := tc.candidate
+				if assembled == unknown {
+					assembled = repo.candidate
+				}
+				readBuilderCandidateFixture(t, cp, card, assembled)
+				require.Equal(t, assembled, mustOpenBuildFile(t, cp).AssembledCommit, "the saved build's assembled commit")
 			}
 			if tc.otherRev {
 				card = saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit waits for a manager"))
@@ -964,8 +990,8 @@ func layoutDesignDependencies(module []byte, sum string) (map[string]string, err
 	return digests, nil
 }
 
-// buildLayoutStoryRepoInDir constructs the 7-commit layout fixture repository
-// once inside dir so tests can materialize isolated copies without spawning git.
+// buildLayoutStoryRepoInDir constructs the layout fixture repository once
+// inside dir so tests can materialize isolated copies without spawning git.
 func buildLayoutStoryRepoInDir(ctx context.Context, dir string, authored map[string]string) (layoutRepo, error) {
 	workspace := filepath.Join(dir, "services", "shop")
 	if err := os.MkdirAll(workspace, 0o755); err != nil {
@@ -1059,6 +1085,14 @@ func buildLayoutStoryRepoInDir(ctx context.Context, dir string, authored map[str
 	}
 	if repo.addedTestFile, err = commit(func() error {
 		return writeMap(map[string]string{"eval/acceptance/helper.go": "package acceptance\n"})
+	}); err != nil {
+		return layoutRepo{}, err
+	}
+	if _, err := runGit("checkout", "-q", repo.candidate); err != nil {
+		return layoutRepo{}, err
+	}
+	if repo.goWork, err = commit(func() error {
+		return writeMap(map[string]string{"go.work": "go 1.24\n\nuse .\n"})
 	}); err != nil {
 		return layoutRepo{}, err
 	}
