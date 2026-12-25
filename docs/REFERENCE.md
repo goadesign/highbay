@@ -4415,14 +4415,15 @@ packages need, never running `go mod tidy` on the root). It checks the
 proposed changes against the agreed design and commits them to a new shared
 base commit for all slices, `highbay/base-<n>-g<k+1>`, which changes only the
 root `go.mod` and `go.sum`. The requesting Builder's clean working copy moves
-to the new base and reports its changed manifests in `files_written`. A working copy with
-uncommitted edits keeps its files. Commit the intended service changes, set
-other edits aside, and call `check_project` or `get_builder_assignment` to
-move it to the new base. Other Builders' active slices move on their next
-call. For checked slices Highbay replays the saved commits onto the new base
-and checks them in private operation files. Build reviews and assembles the
-resulting commits while the other Builders' branches and folders stay in
-place. A slice that no longer passes returns to the queue with a finding.
+to the new base and reports its changed manifests in `files_written`. A
+working copy with uncommitted edits keeps its files. Commit the intended
+service changes, set other edits aside, and call `check_project` or
+`get_builder_assignment` to move it to the new base. Other Builders' active
+slices move on their next call. For checked slices Highbay replays the saved
+commits onto the new base and checks them in private operation files. Build
+reviews and assembles the resulting commits while the other Builders'
+branches and folders stay in place. A slice that no longer passes returns to
+the queue with a finding.
 A later assignment carries the Builder's branch and preserves any newer
 work or reports a conflict to resolve.
 
@@ -5219,15 +5220,17 @@ committed `eval/` module files as they are and adds no generated test code:
 the Tester's preparation generates `eval/` (see **Required tests** below).
 Highbay commits it under its own identity and never changes it. When a Builder
 adds runtime requirements with [`update_dependencies`](#update_dependencies),
-Highbay commits the next generation, `highbay/base-<n>-g1`, and so on; every
-slice moves onto the latest one.
+Highbay commits the next generation, `highbay/base-<n>-g1`, and so on. In
+Build, **Review files** on a checked service shows the changes that passed
+on the latest base, even while the Builder's folder stays on the earlier base.
 
 **Slices.** Each affected service has one slice, worked on its own branch
 `highbay/build-<n>-<service_key>`, which starts at the current base commit.
 Highbay hands slices out in service-key order. A slice is `active` while a
 Builder owns it, `queued` while it waits for one, `needs_changes` after its
 last check failed, and `checked` once a
-[`check_project`](#check_project-on-a-slice) of its committed branch passed.
+[`check_project`](#check_project-on-a-slice) passes on its committed branch
+or Highbay successfully rechecks its saved commit on a new base.
 When a Builder's slice is checked, its next queued slice becomes active on
 the same Builder, which calls `get_builder_assignment` to switch to it. When
 every slice is checked, Highbay merges them onto the base commit into the
