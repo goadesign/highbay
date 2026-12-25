@@ -405,7 +405,7 @@ func (c *ControlPlane) readProjectChanges(
 	initializing := c.initPhase.Load()
 	approvalAvailable := false
 	var adoption string
-	var baselineChecking bool
+	var slotCheck genhighbay.WorkspaceOperationActivity
 	var (
 		story      storyEvaluationVersion
 		draftState *string
@@ -419,7 +419,7 @@ func (c *ControlPlane) readProjectChanges(
 			}
 		}
 		if !hasSavedWorkspaceDesign(records) {
-			adoption, baselineChecking, err = c.adoptionVersion(ctx)
+			adoption, slotCheck, err = c.adoptionVersion(ctx)
 			if err != nil {
 				return nil, err
 			}
@@ -636,7 +636,7 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	if team != nil {
 		state.terminalRequests = workspaceTerminalRequests(state)
-		state.activity = selectWorkspaceActivity(state, baselineChecking)
+		state.activity = selectWorkspaceActivity(state, slotCheck)
 	}
 	// Use the wire encoders so an absent progress union is omitted from
 	// settled runs and a new stage changes the version a browser waits on.

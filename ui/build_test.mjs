@@ -2813,6 +2813,54 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       assert.doesNotMatch(saving, /Checking the repository|Highbay couldn/, `${state} ${reason}`);
     }
   }
+  // The dependency check's row says what Discover's badge says, from the same
+  // saved check, and takes progress only from its own operation. Its passed
+  // result waiting for the next step shows no progress. The service boundary
+  // check, which reuses the baseline's operation, never shows the baseline's.
+  const dependencyOp = "6".repeat(32);
+  const slotActivity = (kind, adoption) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    showAgents: true, stageAgents: [], working: new Set(),
+    observed: [{ subject: { type: "project", value: {} }, work: [{ actor: { type: "highbay", value: kind } }] }],
+    workspace: {
+      designing: [], merged: [], waiting: [], adoption,
+      team: { roles: [], recent_messages: [], channel: "#team" },
+    },
+    address: { kind: "project" }, changes: [], serviceTitles: new Map(),
+    agents: { state: { agentMessageDrafts: new Map() } }, disconnected: false,
+  }));
+  const dependencyActivity = (state, progress, runningOp = dependencyOp) => slotActivity("dependency_check", {
+    next_action: "checking_design_dependencies", dependency_check: { op_id: dependencyOp, commit: "a".repeat(40), state },
+    running_check: progress === undefined ? undefined : { op_id: runningOp, progress },
+  });
+  const checkingDependencies = dependencyActivity("running", { type: "testing", value: { finished: 2, failed: 0 } });
+  assert.match(checkingDependencies, closedLine("2 packages checked"));
+  assert.match(checkingDependencies, /Checking design dependencies · Running tests: 2 packages checked\./);
+  assert.doesNotMatch(checkingDependencies, /Checking the repository/);
+  for (const state of ["running", "stopping"]) {
+    for (const [reason, fact, sentence] of [
+      ["storage", "Result not saved", /The check result isn’t saved yet\. Trying again\./],
+      ["no_space", "Disk full · result not saved", /the disk with Highbay’s state folder is full\. Free some space so the next try can save it\./],
+    ]) {
+      const saving = dependencyActivity(state, { type: "unsaved", value: { reason } });
+      assert.match(saving, closedLine(fact), `dependencies ${state} ${reason}`);
+      assert.match(saving, sentence, `dependencies ${state} ${reason}`);
+      assert.doesNotMatch(saving, /Checking design dependencies|Stopping dependency check|Checking the repository/,
+        `dependencies ${state} ${reason}`);
+    }
+  }
+  const passedDependencies = dependencyActivity("passed", undefined);
+  assert.match(passedDependencies, closedLine("Design dependencies passed"));
+  assert.doesNotMatch(passedDependencies, /Checking design dependencies|packages checked|Checking the repository/);
+  // Progress of another operation is not this check's.
+  const otherOperation = dependencyActivity("running", { type: "testing", value: { finished: 2, failed: 0 } }, "7".repeat(32));
+  assert.match(otherOperation, closedLine("Checking design dependencies"));
+  assert.doesNotMatch(otherOperation, /packages checked/);
+  const serviceBoundaries = slotActivity("service_import_check", {
+    next_action: "checking_service_imports", baseline: { op_id: baselineOp, state: "passed" },
+    running_check: { op_id: baselineOp, progress: { type: "testing", value: { finished: 2, failed: 0 } } },
+  });
+  assert.match(serviceBoundaries, closedLine("Checking service boundaries"));
+  assert.doesNotMatch(serviceBoundaries, /packages checked|Checking the repository/);
 
   // One execution has one output action, including when its original coverage is incomplete.
   const unchangedCandidate = {
@@ -4951,6 +4999,12 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       adoption: stopAdoption("checking_design_dependencies", dependencyCheck("stopping", unsaved("storage"))),
       shown: [literal(unsavedRetry), />Result not saved</],
       hidden: /Stopping dependency check|waits until you restart|Checking design dependencies|>Stop dependency check<|>Restart dependency check<|Started before|commands (have )?ended/ },
+    // A passed check that keeps the slot for the next step says it passed,
+    // with no step, purpose or Stop.
+    { name: "a passed dependency check waiting for the next step",
+      adoption: stopAdoption("checking_design_dependencies", dependencyCheck("passed")),
+      shown: [/Design dependencies passed/],
+      hidden: /Checking design dependencies|Go dependencies|Stop dependency check|Restart|Result not saved|If you stop|aria-label="Design dependency check"/ },
     { name: "a stopped dependency check", adoption: stopAdoption("restart_check", dependencyCheck("stopped")),
       shown: [/Dependency check stopped/, /Design for requests saved on this commit waits until you restart the dependency check\./,
         />Restart dependency check</],

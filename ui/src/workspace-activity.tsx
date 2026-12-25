@@ -4,7 +4,7 @@ import {
   agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine, agentReportStep,
   describeActivitySubject, questionActivitySubject, selectActivityRows,
 } from "./domain/activity";
-import { runningCheckFor, runningCheckReport } from "./domain/adoption";
+import { dependencyCheckLabel, runningCheckFor, runningCheckReport, serviceBoundaryCheckLabel } from "./domain/adoption";
 import { teamMessageRefID, teamMessageRefMatches, type MessageDeliveryTracker } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import { matchesStart } from "./domain/launch-choices";
@@ -944,28 +944,38 @@ function describeOperation(
   workspace: WorkspaceOverview,
   disconnected: boolean | undefined,
 ): ActivityPresentation {
+  const adoption = workspace.adoption;
   const operation = {
     initializing: "Preparing the project",
     baseline: "Checking the repository",
+    dependency_check: dependencyCheckLabel(adoption?.dependency_check),
+    service_import_check: serviceBoundaryCheckLabel,
     repair_check: isRunningOriginalTestProof(workspace.test_repair) ? "Checking the original tests"
       : workspace.test_repair?.reason.type === "dependency_floor" ? "Checking the dependency update" : "Checking the fix",
     build_setup: "Preparing the build",
     verification_running: "Checking the build",
     verification_passed: "Verification passed",
   }[kind];
+  // Progress belongs only to the check that holds it, by its operation ID.
+  // The service boundary check reuses the baseline's operation and never shows
+  // the baseline's progress.
   const running = kind === "repair_check" ? workspace.test_repair?.running_check
-    : kind === "baseline" ? runningCheckFor(workspace.adoption, workspace.adoption?.baseline?.op_id) : undefined;
+    : kind === "baseline" ? runningCheckFor(adoption, adoption?.baseline?.op_id)
+    : kind === "dependency_check" ? runningCheckFor(adoption, adoption?.dependency_check?.op_id) : undefined;
   const report = running === undefined ? undefined : runningCheckReport(running, disconnected);
   // A result Highbay retries to save belongs to a check whose helper returned,
   // so the list says only that, never that the check still runs.
   const summary = report === undefined ? operation
     : running?.progress.type === "unsaved" ? report.sentence : `${operation} · ${report.sentence}`;
   const tone = kind === "verification_passed" ? "done" : "working";
+  // The first-use checks take Highbay's one check slot in turn, so they share
+  // one row, which an open list keeps in its place as the slot passes on.
+  const slotCheck = kind === "baseline" || kind === "dependency_check" || kind === "service_import_check";
   return {
     runID,
     row: { title: "Highbay", detail: report?.fact ?? operation, tone, announcement: summary, action: open },
     role: {
-      handle: kind, title: "Highbay", summary,
+      handle: slotCheck ? "repository_check" : kind, title: "Highbay", summary,
       actions: open === undefined ? [] : [{ id: "result", ...open }],
     },
   };

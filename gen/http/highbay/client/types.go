@@ -91230,8 +91230,8 @@ func ValidateWorkspaceActivityWorkResponseBody(body *WorkspaceActivityWorkRespon
 				}
 			case "highbay":
 				actual, _ := body.Actor.AsHighbay()
-				if !(actual == "initializing" || actual == "baseline" || actual == "repair_check" || actual == "build_setup" || actual == "verification_running" || actual == "verification_passed") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor.value", actual, []any{"initializing", "baseline", "repair_check", "build_setup", "verification_running", "verification_passed"}))
+				if !(actual == "initializing" || actual == "baseline" || actual == "dependency_check" || actual == "service_import_check" || actual == "repair_check" || actual == "build_setup" || actual == "verification_running" || actual == "verification_passed") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor.value", actual, []any{"initializing", "baseline", "dependency_check", "service_import_check", "repair_check", "build_setup", "verification_running", "verification_passed"}))
 				}
 			case "design_check":
 				actual, _ := body.Actor.AsDesignCheck()
@@ -91275,8 +91275,8 @@ func validateWorkspaceActivityWorkResponseBody(body *WorkspaceActivityWorkRespon
 				}
 			case "highbay":
 				actual, _ := body.Actor.AsHighbay()
-				if !(actual == "initializing" || actual == "baseline" || actual == "repair_check" || actual == "build_setup" || actual == "verification_running" || actual == "verification_passed") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".actor.value", actual, []any{"initializing", "baseline", "repair_check", "build_setup", "verification_running", "verification_passed"}))
+				if !(actual == "initializing" || actual == "baseline" || actual == "dependency_check" || actual == "service_import_check" || actual == "repair_check" || actual == "build_setup" || actual == "verification_running" || actual == "verification_passed") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".actor.value", actual, []any{"initializing", "baseline", "dependency_check", "service_import_check", "repair_check", "build_setup", "verification_running", "verification_passed"}))
 				}
 			case "design_check":
 				actual, _ := body.Actor.AsDesignCheck()

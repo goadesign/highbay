@@ -26,7 +26,12 @@ var activitySubjectOrder = map[genhighbay.WorkspaceActivitySubjectKind]int{
 
 // selectWorkspaceActivity relates live role work to its exact saved subject.
 // New reports do not move their subject or change team order within it.
-func selectWorkspaceActivity(state *projectChanges, baselineChecking bool) []*genhighbay.WorkspaceActivity {
+// slotCheck is the first-use check holding the slot, from adoptionVersion's
+// read (slotActivity), or "" for none; the project's initialization comes
+// first.
+func selectWorkspaceActivity(
+	state *projectChanges, slotCheck genhighbay.WorkspaceOperationActivity,
+) []*genhighbay.WorkspaceActivity {
 	project := genhighbay.NewWorkspaceActivitySubjectProject(&genhighbay.ProjectActivitySubject{})
 	briefs := make(map[string]briefRecord, len(state.pendingBriefs))
 	for _, brief := range state.pendingBriefs {
@@ -143,8 +148,8 @@ func selectWorkspaceActivity(state *projectChanges, baselineChecking bool) []*ge
 	}
 	if state.list.InitializingPhase != nil {
 		operation(project, "project", "initializing")
-	} else if baselineChecking {
-		operation(project, "project", "baseline")
+	} else if slotCheck != "" {
+		operation(project, "project", slotCheck)
 	}
 	if state.testRepair != nil && state.testRepair.RunningCheck != nil {
 		operation(project, "project", "repair_check")

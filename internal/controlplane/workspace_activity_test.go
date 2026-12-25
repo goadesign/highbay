@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 // TestWorkspaceActivityKeepsBothAgreementsOnTheirBuild verifies that two
@@ -24,7 +25,7 @@ func TestWorkspaceActivityKeepsBothAgreementsOnTheirBuild(t *testing.T) {
 	} {
 		second := state.workspaceTeam.Snapshot.Roles[1].Progress
 		second.UpdatedAt, second.Steps[0].Title = report.updatedAt, report.step
-		activity := selectWorkspaceActivity(state, false)
+		activity := selectWorkspaceActivity(state, "")
 		require.Len(t, activity, 1)
 		target, ok := activity[0].Subject.AsBuild()
 		require.True(t, ok)
@@ -66,7 +67,7 @@ func TestWorkspaceActivityKeepsSubjectOrder(t *testing.T) {
 	}
 	for _, updatedAt := range []string{"2026-12-10T08:01:00Z", "2026-12-10T08:03:00Z"} {
 		architect.Progress.UpdatedAt = updatedAt
-		activity := selectWorkspaceActivity(state, false)
+		activity := selectWorkspaceActivity(state, "")
 		require.Len(t, activity, 2)
 		for index, id := range []string{first, second} {
 			subject, ok := activity[index].Subject.AsChange()
@@ -85,7 +86,7 @@ func TestWorkspaceActivityKeepsChecklistsBetweenSteps(t *testing.T) {
 		builder.State = "waiting"
 	}
 
-	activity := selectWorkspaceActivity(state, false)
+	activity := selectWorkspaceActivity(state, "")
 	require.Len(t, activity, 1)
 	target, ok := activity[0].Subject.AsBuild()
 	require.True(t, ok)
@@ -104,7 +105,7 @@ func TestWorkspaceActivityKeepsChecklistsBetweenSteps(t *testing.T) {
 	// A newly executing assignment may not have reported a checklist yet.
 	builder := state.workspaceTeam.Snapshot.Roles[0]
 	builder.State, builder.Progress = "working", nil
-	activity = selectWorkspaceActivity(state, false)
+	activity = selectWorkspaceActivity(state, "")
 	require.Len(t, activity, 1)
 	require.Len(t, activity[0].Work, 2)
 	agent, ok := activity[0].Work[0].Actor.AsAgent()
@@ -154,7 +155,7 @@ func TestWorkspaceActivityShowsWorkingBeforeAssignmentRead(t *testing.T) {
 	state.workspaceTeam.Snapshot.Roles = []*genhighbay.TeamRoleState{worker}
 	delete(state.workspaceTeam.ObservedWork, worker.Handle)
 
-	activity := selectWorkspaceActivity(state, false)
+	activity := selectWorkspaceActivity(state, "")
 	require.Len(t, activity, 1)
 	_, ok := activity[0].Subject.AsProject()
 	require.True(t, ok)
@@ -199,7 +200,7 @@ func TestWorkspaceActivityDatesAReportOnTheOpenBuildBeforeAssignmentRead(t *test
 			}
 			state.workspaceTeam.ObservedWork[worker.Handle] = ObservedWorkspaceWork{LastReport: report}
 
-			activity := selectWorkspaceActivity(state, false)
+			activity := selectWorkspaceActivity(state, "")
 			require.Len(t, activity, 1)
 			build, ok := activity[0].Subject.AsBuild()
 			require.True(t, ok)
@@ -224,7 +225,7 @@ func TestWorkspaceActivityDatesAReportOnTheOpenBuildBeforeAssignmentRead(t *test
 				TargetID: genhighbay.BuildTargetID(strings.Repeat("b", 32)), Assignment: "unknown",
 			})
 			state.workspaceTeam.ObservedWork[worker.Handle] = ObservedWorkspaceWork{LastReport: &other}
-			assert.Empty(t, selectWorkspaceActivity(state, false), "a report on another build")
+			assert.Empty(t, selectWorkspaceActivity(state, ""), "a report on another build")
 		})
 	}
 }
@@ -240,7 +241,7 @@ func TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment(t *testin
 	facts := state.workspaceTeam.ObservedWork[role.Handle]
 	role.State, role.Availability = "ended", "stopped"
 
-	activity := selectWorkspaceActivity(state, false)
+	activity := selectWorkspaceActivity(state, "")
 	require.Len(t, activity, 1)
 	agent, ok := activity[0].Work[0].Actor.AsAgent()
 	require.True(t, ok)
@@ -257,7 +258,7 @@ func TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment(t *testin
 		}),
 	}
 	state.workspaceTeam.ObservedWork[role.Handle] = facts
-	activity = selectWorkspaceActivity(state, false)
+	activity = selectWorkspaceActivity(state, "")
 	require.Len(t, activity, 1)
 	build, ok := activity[0].Subject.AsBuild()
 	require.True(t, ok)
@@ -277,7 +278,7 @@ func TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment(t *testin
 
 	role.State, role.Availability = "working", "running"
 	role.Progress = nil
-	activity = selectWorkspaceActivity(state, false)
+	activity = selectWorkspaceActivity(state, "")
 	require.Len(t, activity, 1)
 	agent, ok = activity[0].Work[0].Actor.AsAgent()
 	require.True(t, ok)
@@ -304,7 +305,7 @@ func TestWorkspaceActivityExcludesPreviousTargetProgress(t *testing.T) {
 		assert.Equal(t, previousID, observed.AssignedTarget)
 	}
 
-	activity := selectWorkspaceActivity(state, false)
+	activity := selectWorkspaceActivity(state, "")
 	require.Len(t, activity, 1)
 	target, ok := activity[0].Subject.AsBuild()
 	require.True(t, ok)
@@ -428,10 +429,10 @@ func TestWorkspaceActivityShowsTheDesignCheckInProgressOnTheProject(t *testing.T
 			{owner: "alice", card: &genhighbay.ChangeCard{ChangeID: "first-intent", Status: StatusNeedsConfirmation}},
 		},
 	}
-	assert.Empty(t, selectWorkspaceActivity(state, false))
+	assert.Empty(t, selectWorkspaceActivity(state, ""))
 
 	state.storyEvaluation = storyEvaluationVersion{State: storyRefreshStateRunning, Step: designCheckGenerating}
-	activity := selectWorkspaceActivity(state, false)
+	activity := selectWorkspaceActivity(state, "")
 	require.Len(t, activity, 1)
 	_, onProject := activity[0].Subject.AsProject()
 	assert.True(t, onProject)
@@ -442,7 +443,7 @@ func TestWorkspaceActivityShowsTheDesignCheckInProgressOnTheProject(t *testing.T
 
 	// A call reading the draft shows the check before its operation starts.
 	state.storyEvaluation = storyEvaluationVersion{State: storyRefreshStateSucceeded, Step: designCheckReadingDraft}
-	activity = selectWorkspaceActivity(state, false)
+	activity = selectWorkspaceActivity(state, "")
 	require.Len(t, activity, 1)
 	require.Len(t, activity[0].Work, 1)
 	check, ok = activity[0].Work[0].Actor.AsDesignCheck()
@@ -451,7 +452,7 @@ func TestWorkspaceActivityShowsTheDesignCheckInProgressOnTheProject(t *testing.T
 
 	for _, ended := range []string{storyRefreshStateFailed, storyRefreshStateSucceeded} {
 		state.storyEvaluation = storyEvaluationVersion{State: ended}
-		assert.Empty(t, selectWorkspaceActivity(state, false), ended)
+		assert.Empty(t, selectWorkspaceActivity(state, ""), ended)
 	}
 }
 
@@ -514,7 +515,7 @@ func TestWorkspaceActivityShowsSavedDesignUpdates(t *testing.T) {
 		}},
 	}
 
-	state.activity = selectWorkspaceActivity(state, false)
+	state.activity = selectWorkspaceActivity(state, "")
 	overview := (&ControlPlane{}).workspaceOverview(t.Context(), state)
 	require.Len(t, overview.Activity, 1)
 	subject, ok := overview.Activity[0].Subject.AsChange()
@@ -538,7 +539,7 @@ func TestWorkspaceActivityShowsSavedDesignUpdates(t *testing.T) {
 	assert.Equal(t, "needs-decision", waiting.UpdateID)
 
 	state.records[0].designUpdates[0].Item.Status = applying
-	next := selectWorkspaceActivity(state, false)
+	next := selectWorkspaceActivity(state, "")
 	require.Len(t, next, 1)
 	require.Len(t, next[0].Work, 4)
 	update, ok := next[0].Work[0].Actor.AsDesignUpdate()
@@ -648,4 +649,118 @@ func TestMilestoneOnlyEntryCarriesNoStatus(t *testing.T) {
 			assert.Nil(t, current.Headline)
 		})
 	}
+}
+
+// TestSlotActivityNamesTheCheckHoldingTheSlot proves that the project's
+// Activity names the first-use check that holds the slot by its own saved
+// record: the same check while its result waits to be saved, while the owner's
+// stop ends it and, for the dependency check, while its passed result waits for
+// the next step. The service boundary check that reuses the baseline's
+// operation is never the baseline, and a check waiting for the owner's
+// confirmation, another operation or a free slot shows nothing.
+func TestSlotActivityNamesTheCheckHoldingTheSlot(t *testing.T) {
+	t.Parallel()
+	const dependencyOp, baselineOp, otherOp = "dependency-op", "baseline-op", "other-op"
+	goa := adoptionTarget{Class: repoclass.ClassGoaGoldenPath, Commit: "c1", Module: "example.com/shop"}
+	dependencies := func(state string) *adoptionDependencies {
+		return &adoptionDependencies{Target: goa, OpID: dependencyOp, State: state}
+	}
+	baseline := func(state string) *genhighbay.BaselineCheck {
+		return &genhighbay.BaselineCheck{OpID: baselineOp, Commit: goa.Commit, ModulePath: goa.Module, State: state}
+	}
+	cleanupFailed := "cleanup_failed"
+	unconfirmedBaseline := baseline("interrupted")
+	unconfirmedBaseline.FailureReason = &cleanupFailed
+	for _, tc := range []struct {
+		name   string
+		saved  savedAdoption
+		active string
+		want   genhighbay.WorkspaceOperationActivity
+	}{
+		{"a free slot", savedAdoption{Baseline: baseline("running"), BaselineTarget: goa}, "", ""},
+		{
+			"running baseline tests, or their result waiting to be saved",
+			savedAdoption{Baseline: baseline("running"), BaselineTarget: goa}, baselineOp, "baseline",
+		},
+		{"baseline tests of another operation", savedAdoption{Baseline: baseline("running"), BaselineTarget: goa}, otherOp, ""},
+		{
+			"baseline tests waiting for the owner's confirmation",
+			savedAdoption{Baseline: unconfirmedBaseline, BaselineTarget: goa}, baselineOp, "",
+		},
+		{
+			"a running dependency check, or its result waiting to be saved",
+			savedAdoption{Dependencies: dependencies("checking")}, dependencyOp, "dependency_check",
+		},
+		{
+			"a dependency check the owner stopped while its commands end",
+			savedAdoption{
+				Dependencies: dependencies("checking"),
+				Stopped:      []stoppedCheck{{Target: goa, Check: stoppedDependencies, OpID: dependencyOp}},
+			}, dependencyOp, "dependency_check",
+		},
+		{
+			"a passed dependency check waiting for the next step",
+			savedAdoption{Dependencies: dependencies("passed")}, dependencyOp, "dependency_check",
+		},
+		{
+			"a dependency check beside an older passed baseline",
+			savedAdoption{Dependencies: dependencies("checking"), Baseline: baseline("passed"), BaselineTarget: goa},
+			dependencyOp, "dependency_check",
+		},
+		{
+			"a dependency check of another operation",
+			savedAdoption{Dependencies: dependencies("checking")}, otherOp, "",
+		},
+		{
+			"a dependency check waiting for the owner's confirmation",
+			savedAdoption{Dependencies: dependencies(cleanupFailed)}, dependencyOp, "",
+		},
+		{
+			"the service boundary check on the passed baseline's operation",
+			savedAdoption{Baseline: baseline("passed"), BaselineTarget: goa, ImportScan: needsDesignInventory},
+			baselineOp, "service_import_check",
+		},
+		{
+			"a service boundary check waiting for the owner's confirmation",
+			savedAdoption{
+				Baseline: baseline("passed"), BaselineTarget: goa, ImportScan: needsDesignInventory,
+				ImportGeneration: &serviceImportGeneration{ID: "generation-op"},
+			}, baselineOp, "",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, slotActivity(tc.saved, tc.active))
+		})
+	}
+}
+
+// TestWorkspaceActivityShowsTheSlotCheckOnTheProject proves that the check
+// holding the slot is Highbay's own work on the project, and that a running
+// initialization takes its place.
+func TestWorkspaceActivityShowsTheSlotCheckOnTheProject(t *testing.T) {
+	t.Parallel()
+	state := &projectChanges{
+		list:          &genhighbay.ChangeList{},
+		workspaceTeam: WorkspaceTeam{Snapshot: &genhighbay.TeamSnapshot{}},
+	}
+	assert.Empty(t, selectWorkspaceActivity(state, ""))
+	for _, check := range []genhighbay.WorkspaceOperationActivity{"baseline", "dependency_check", "service_import_check"} {
+		activity := selectWorkspaceActivity(state, check)
+		require.Len(t, activity, 1)
+		_, onProject := activity[0].Subject.AsProject()
+		assert.True(t, onProject, check)
+		require.Len(t, activity[0].Work, 1)
+		operation, ok := activity[0].Work[0].Actor.AsHighbay()
+		require.True(t, ok)
+		assert.Equal(t, check, operation)
+	}
+
+	phase := "Checking the folder"
+	state.list.InitializingPhase = &phase
+	activity := selectWorkspaceActivity(state, "dependency_check")
+	require.Len(t, activity, 1)
+	require.Len(t, activity[0].Work, 1)
+	operation, ok := activity[0].Work[0].Actor.AsHighbay()
+	require.True(t, ok)
+	assert.Equal(t, genhighbay.WorkspaceOperationActivity("initializing"), operation)
 }

@@ -108,7 +108,10 @@ export function DependencyCheckSection({ adoption, openRequest, controls, disabl
   const restartable = controls.onRestart === undefined ? undefined : restartableCheck(adoption);
   const stop = stoppable?.check === "dependencies" ? stoppable : undefined;
   const restart = restartable?.check === "dependencies" ? restartable : undefined;
-  const running = adoption.next_action === "checking_design_dependencies" && controls.onStop !== undefined;
+  // A passed check that keeps the slot for the next step has nothing running
+  // to report or stop: the card's badge says it passed.
+  const running = adoption.next_action === "checking_design_dependencies" &&
+    adoption.dependency_check?.state !== "passed" && controls.onStop !== undefined;
   if (!running && restart === undefined) return null;
   const observation = runningCheckFor(adoption, adoption.dependency_check?.op_id);
   const held = restart !== undefined || adoption.dependency_check?.state === "stopping";

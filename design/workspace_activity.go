@@ -101,8 +101,14 @@ var EmptyAgentReport = Type("EmptyAgentReport", func() {
 
 // WorkspaceOperationActivity identifies a project operation the server owns.
 var WorkspaceOperationActivity = Type("WorkspaceOperationActivity", String, func() {
-	Description("An observed Highbay operation, including a passing verification result that does not require action.")
-	Enum("initializing", "baseline", "repair_check", "build_setup", "verification_running", "verification_passed")
+	Description("An observed Highbay operation, including a passing verification result that does not require action. " +
+		"During first-use repository setup, one check at a time holds Highbay's check slot, and the entry names what that " +
+		"check is doing: baseline while the repository's tests run or their result waits to be saved, " +
+		"dependency_check while the design dependency check runs, its result waits to be saved or its passed result " +
+		"waits for the next step to take the slot, and service_import_check while the service boundary check runs. " +
+		"A check waiting for the owner to confirm that its commands ended has no entry.")
+	Enum("initializing", "baseline", "dependency_check", "service_import_check", "repair_check",
+		"build_setup", "verification_running", "verification_passed")
 })
 
 // DesignCheckProgress reports the step Highbay's running check of the

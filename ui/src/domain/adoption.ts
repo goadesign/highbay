@@ -314,9 +314,15 @@ export function designStartNotice(
     case "retry_design_dependencies":
       return "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally.";
     case "checking_design_dependencies":
-      return adoption.dependency_check?.state === "stopping"
-        ? heldDesign("dependencies")
-        : "Highbay checks that this commit’s Go dependencies support its design.";
+      switch (adoption.dependency_check?.state) {
+        case "stopping":
+          return heldDesign("dependencies");
+        case "passed":
+          // The badge says the check passed, once; nothing runs for it now.
+          return undefined;
+        default:
+          return "Highbay checks that this commit’s Go dependencies support its design.";
+      }
     case "restart_check":
       return heldDesign(restartableCheck(adoption)?.check === "dependencies" ? "dependencies" : "baseline");
   }
@@ -538,6 +544,26 @@ export function repositoryClassLabel(cls: RepositoryInspection["class"]): string
   }
 }
 
+// dependencyCheckLabel names what the design dependency check holding
+// Highbay's check slot is doing, for Discover's badge and the project's
+// Activity alike: stopping after the owner's Stop, passed while its saved
+// result waits for the next step to take the slot, or checking. A passed
+// check has no running progress and offers no Stop.
+export function dependencyCheckLabel(check: WorkspaceAdoption["dependency_check"]): string {
+  switch (check?.state) {
+    case "stopping":
+      return "Stopping dependency check";
+    case "passed":
+      return "Design dependencies passed";
+    default:
+      return "Checking design dependencies";
+  }
+}
+
+// serviceBoundaryCheckLabel is what Discover's badge and the project's
+// Activity say while the service boundary check runs.
+export const serviceBoundaryCheckLabel = "Checking service boundaries";
+
 // adoptionReadinessBadge summarizes the overall setup state for the card header.
 export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: AdoptionBadgeVariant; label: string } {
   if (unsavedCheckResult(adoption) !== undefined) return { variant: "warning", label: unsavedResultLabel };
@@ -567,9 +593,7 @@ export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: 
     case "check_design_dependencies":
       return { variant: "warning", label: "Check design dependencies" };
     case "checking_design_dependencies":
-      return adoption.dependency_check?.state === "stopping"
-        ? { variant: "accent", label: "Stopping dependency check" }
-        : { variant: "accent", label: "Checking design dependencies" };
+      return { variant: "accent", label: dependencyCheckLabel(adoption.dependency_check) };
     case "retry_design_dependencies":
       return { variant: "warning", label: "Dependency check failed" };
     case "confirm_check_stopped":
@@ -577,7 +601,7 @@ export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: 
     case "prepare_service_imports":
       return { variant: "warning", label: "Check service boundaries" };
     case "checking_service_imports":
-      return { variant: "accent", label: "Checking service boundaries" };
+      return { variant: "accent", label: serviceBoundaryCheckLabel };
     case "retry_service_imports":
       return { variant: "warning", label: "Service boundary check failed" };
     case "review_service_imports":

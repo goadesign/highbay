@@ -547,15 +547,18 @@ func (c *ControlPlane) designReadiness(
 }
 
 // adoptionVersion covers first-use facts the browser has to refresh and
-// reports an active baseline check from that same read. It does not classify sources.
-func (c *ControlPlane) adoptionVersion(ctx context.Context) (version string, checking bool, err error) {
+// reports, from that same read, the project's Activity for the check that
+// holds the slot (slotActivity), or "" for none. It does not classify sources.
+func (c *ControlPlane) adoptionVersion(
+	ctx context.Context,
+) (version string, check genhighbay.WorkspaceOperationActivity, err error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	c.mu.RLock()
 	_, initialized, err := c.readWorkspaceRecord()
 	if err != nil || initialized {
 		c.mu.RUnlock()
-		return "", false, err
+		return "", "", err
 	}
 	saved, err := c.reviewedAdoption()
 	active := c.activeAdoptionBaseline
@@ -568,12 +571,12 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (version string, che
 	}
 	c.mu.RUnlock()
 	if err != nil {
-		return "", false, err
+		return "", "", err
 	}
 	dir := c.activeWorkspaceDir
 	ref, prefix, commit, err := currentProjectCommit(ctx, dir)
 	if err != nil {
-		return "", false, err
+		return "", "", err
 	}
 	var status []byte
 	if commit != "" {
@@ -585,7 +588,7 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (version string, che
 		status = []byte(tree)
 	}
 	if err != nil {
-		return "", false, err
+		return "", "", err
 	}
 	raw, err := json.Marshal(struct {
 		Prefix, Commit string
@@ -600,13 +603,32 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (version string, che
 		prefix, commit, status, saved, saved.ImportDecision, active, saved.ImportGeneration, progress, unsaved,
 	})
 	if err != nil {
-		return "", false, err
+		return "", "", err
 	}
 	sum := sha256.Sum256(raw)
-	_, unconfirmedSlot := saved.unconfirmedCheck()
-	checking = active != "" && saved.Baseline != nil && saved.Baseline.OpID == active &&
-		unconfirmedSlot != active
-	return hex.EncodeToString(sum[:]), checking, nil
+	return hex.EncodeToString(sum[:]), slotActivity(saved, active), nil
+}
+
+// slotActivity names, for the project's Activity, the first-use check whose
+// operation active holds the slot: the check savedCheckAtSlot finds for it.
+// The check keeps its name while it holds the slot, so a dependency check
+// whose passed result waits for the next step to take the slot is still the
+// dependency check, and the service boundary check that reuses the
+// baseline's operation is never the baseline. A check waiting for the owner
+// to confirm that its commands ended, and a free slot, have no Activity.
+func slotActivity(saved savedAdoption, active string) genhighbay.WorkspaceOperationActivity {
+	if _, unconfirmed := saved.unconfirmedCheck(); active == "" || unconfirmed == active {
+		return ""
+	}
+	switch _, check := savedCheckAtSlot(saved, active); check {
+	case stoppedDependencies:
+		return "dependency_check"
+	case "service_imports":
+		return "service_import_check"
+	case stoppedBaseline:
+		return "baseline"
+	}
+	return ""
 }
 
 // workspaceAdoption projects current facts beside the last decisions and

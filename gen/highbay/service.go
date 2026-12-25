@@ -10081,7 +10081,13 @@ type WorkspaceOpenBuild struct {
 }
 
 // An observed Highbay operation, including a passing verification result that
-// does not require action.
+// does not require action. During first-use repository setup, one check at a
+// time holds Highbay's check slot, and the entry names what that check is
+// doing: baseline while the repository's tests run or their result waits to be
+// saved, dependency_check while the design dependency check runs, its result
+// waits to be saved or its passed result waits for the next step to take the
+// slot, and service_import_check while the service boundary check runs. A
+// check waiting for the owner to confirm that its commands ended has no entry.
 type WorkspaceOperationActivity string
 
 // WorkspaceOverview is the result type of the highbay service get_workspace
@@ -35767,8 +35773,8 @@ func validatejsonWorkspaceActivityWorkTransport(value *jsonWorkspaceActivityWork
 				}
 			case "highbay":
 				actual, _ := value.Actor.AsHighbay()
-				if !(string(actual) == "initializing" || string(actual) == "baseline" || string(actual) == "repair_check" || string(actual) == "build_setup" || string(actual) == "verification_running" || string(actual) == "verification_passed") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor.value", string(actual), []any{"initializing", "baseline", "repair_check", "build_setup", "verification_running", "verification_passed"}))
+				if !(string(actual) == "initializing" || string(actual) == "baseline" || string(actual) == "dependency_check" || string(actual) == "service_import_check" || string(actual) == "repair_check" || string(actual) == "build_setup" || string(actual) == "verification_running" || string(actual) == "verification_passed") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor.value", string(actual), []any{"initializing", "baseline", "dependency_check", "service_import_check", "repair_check", "build_setup", "verification_running", "verification_passed"}))
 				}
 			case "design_check":
 				actual, _ := value.Actor.AsDesignCheck()
@@ -36289,8 +36295,8 @@ type jsonWorkspaceOperationActivityTransport string
 
 // validatejsonWorkspaceOperationActivityTransport checks decoded JSON before it becomes a service value.
 func validatejsonWorkspaceOperationActivityTransport(value jsonWorkspaceOperationActivityTransport) (err error) {
-	if !(string(value) == "initializing" || string(value) == "baseline" || string(value) == "repair_check" || string(value) == "build_setup" || string(value) == "verification_running" || string(value) == "verification_passed") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"initializing", "baseline", "repair_check", "build_setup", "verification_running", "verification_passed"}))
+	if !(string(value) == "initializing" || string(value) == "baseline" || string(value) == "dependency_check" || string(value) == "service_import_check" || string(value) == "repair_check" || string(value) == "build_setup" || string(value) == "verification_running" || string(value) == "verification_passed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"initializing", "baseline", "dependency_check", "service_import_check", "repair_check", "build_setup", "verification_running", "verification_passed"}))
 	}
 	return err
 }
@@ -47770,8 +47776,8 @@ func validateWorkspaceActivityWorkOriginal(value *WorkspaceActivityWork) (err er
 			}
 		case "highbay":
 			actual, _ := value.Actor.AsHighbay()
-			if !(string(actual) == "initializing" || string(actual) == "baseline" || string(actual) == "repair_check" || string(actual) == "build_setup" || string(actual) == "verification_running" || string(actual) == "verification_passed") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.actor.value", string(actual), []any{"initializing", "baseline", "repair_check", "build_setup", "verification_running", "verification_passed"}))
+			if !(string(actual) == "initializing" || string(actual) == "baseline" || string(actual) == "dependency_check" || string(actual) == "service_import_check" || string(actual) == "repair_check" || string(actual) == "build_setup" || string(actual) == "verification_running" || string(actual) == "verification_passed") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.actor.value", string(actual), []any{"initializing", "baseline", "dependency_check", "service_import_check", "repair_check", "build_setup", "verification_running", "verification_passed"}))
 			}
 		case "design_check":
 			actual, _ := value.Actor.AsDesignCheck()
@@ -47978,8 +47984,8 @@ func validateWorkspaceOpenBuildOriginal(value *WorkspaceOpenBuild) (err error) {
 
 // validateWorkspaceOperationActivityOriginal checks the original typed value before JSON conversion.
 func validateWorkspaceOperationActivityOriginal(value WorkspaceOperationActivity) (err error) {
-	if !(string(value) == "initializing" || string(value) == "baseline" || string(value) == "repair_check" || string(value) == "build_setup" || string(value) == "verification_running" || string(value) == "verification_passed") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"initializing", "baseline", "repair_check", "build_setup", "verification_running", "verification_passed"}))
+	if !(string(value) == "initializing" || string(value) == "baseline" || string(value) == "dependency_check" || string(value) == "service_import_check" || string(value) == "repair_check" || string(value) == "build_setup" || string(value) == "verification_running" || string(value) == "verification_passed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"initializing", "baseline", "dependency_check", "service_import_check", "repair_check", "build_setup", "verification_running", "verification_passed"}))
 	}
 	return err
 }

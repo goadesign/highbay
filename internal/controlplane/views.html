@@ -119523,6 +119523,8 @@ type: "string",
 enum: [
 "initializing",
 "baseline",
+"dependency_check",
+"service_import_check",
 "repair_check",
 "build_setup",
 "verification_running",
@@ -122451,7 +122453,14 @@ case "check_design_dependencies":
 case "retry_design_dependencies":
 return "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally.";
 case "checking_design_dependencies":
-return adoption.dependency_check?.state === "stopping" ? heldDesign("dependencies") : "Highbay checks that this commit\u2019s Go dependencies support its design.";
+switch (adoption.dependency_check?.state) {
+case "stopping":
+return heldDesign("dependencies");
+case "passed":
+return;
+default:
+return "Highbay checks that this commit\u2019s Go dependencies support its design.";
+}
 case "restart_check":
 return heldDesign(restartableCheck(adoption)?.check === "dependencies" ? "dependencies" : "baseline");
 }
@@ -122568,6 +122577,17 @@ case "scan_incomplete":
 return "Incomplete repository scan";
 }
 }
+function dependencyCheckLabel(check2) {
+switch (check2?.state) {
+case "stopping":
+return "Stopping dependency check";
+case "passed":
+return "Design dependencies passed";
+default:
+return "Checking design dependencies";
+}
+}
+var serviceBoundaryCheckLabel = "Checking service boundaries";
 function adoptionReadinessBadge(adoption) {
 if (unsavedCheckResult(adoption) !== void 0) return { variant: "warning", label: unsavedResultLabel };
 switch (adoption.next_action) {
@@ -122592,7 +122612,7 @@ return { variant: "warning", label: "Baseline needed" };
 case "check_design_dependencies":
 return { variant: "warning", label: "Check design dependencies" };
 case "checking_design_dependencies":
-return adoption.dependency_check?.state === "stopping" ? { variant: "accent", label: "Stopping dependency check" } : { variant: "accent", label: "Checking design dependencies" };
+return { variant: "accent", label: dependencyCheckLabel(adoption.dependency_check) };
 case "retry_design_dependencies":
 return { variant: "warning", label: "Dependency check failed" };
 case "confirm_check_stopped":
@@ -122600,7 +122620,7 @@ return { variant: "warning", label: "Check paused" };
 case "prepare_service_imports":
 return { variant: "warning", label: "Check service boundaries" };
 case "checking_service_imports":
-return { variant: "accent", label: "Checking service boundaries" };
+return { variant: "accent", label: serviceBoundaryCheckLabel };
 case "retry_service_imports":
 return { variant: "warning", label: "Service boundary check failed" };
 case "review_service_imports":
@@ -126214,7 +126234,7 @@ children: restarting === "restart" ? "Restarting\u2026" : checkActionLabels[rest
 }
 function DependencyCheckSection({ adoption, openRequest, controls, disabled }) {
 let noticeID = (0, import_react40.useId)(), stoppable = controls.onStop === void 0 ? void 0 : stoppableCheck(adoption), restartable = controls.onRestart === void 0 ? void 0 : restartableCheck(adoption), stop = stoppable?.check === "dependencies" ? stoppable : void 0, restart = restartable?.check === "dependencies" ? restartable : void 0;
-if (!(adoption.next_action === "checking_design_dependencies" && controls.onStop !== void 0) && restart === void 0) return null;
+if (!(adoption.next_action === "checking_design_dependencies" && adoption.dependency_check?.state !== "passed" && controls.onStop !== void 0) && restart === void 0) return null;
 let observation = runningCheckFor(adoption, adoption.dependency_check?.op_id), held = restart !== void 0 || adoption.dependency_check?.state === "stopping", shown2 = stop ?? restart, error62 = shown2 === void 0 ? null : controls.changeFor(shown2.opID)?.error ?? null, notice = held ? heldDesign("dependencies", openRequest) : designStartNotice(adoption);
 return /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "adoption-baseline", "aria-label": "Design dependency check", children: [
 /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
@@ -133380,19 +133400,21 @@ actions: []
 };
 }
 function describeOperation(kind, open2, runID, workspace, disconnected) {
-let operation = {
+let adoption = workspace.adoption, operation = {
 initializing: "Preparing the project",
 baseline: "Checking the repository",
+dependency_check: dependencyCheckLabel(adoption?.dependency_check),
+service_import_check: serviceBoundaryCheckLabel,
 repair_check: isRunningOriginalTestProof(workspace.test_repair) ? "Checking the original tests" : workspace.test_repair?.reason.type === "dependency_floor" ? "Checking the dependency update" : "Checking the fix",
 build_setup: "Preparing the build",
 verification_running: "Checking the build",
 verification_passed: "Verification passed"
-}[kind], running = kind === "repair_check" ? workspace.test_repair?.running_check : kind === "baseline" ? runningCheckFor(workspace.adoption, workspace.adoption?.baseline?.op_id) : void 0, report = running === void 0 ? void 0 : runningCheckReport(running, disconnected), summary = report === void 0 ? operation : running?.progress.type === "unsaved" ? report.sentence : "".concat(operation, " \xB7 ").concat(report.sentence), tone = kind === "verification_passed" ? "done" : "working";
+}[kind], running = kind === "repair_check" ? workspace.test_repair?.running_check : kind === "baseline" ? runningCheckFor(adoption, adoption?.baseline?.op_id) : kind === "dependency_check" ? runningCheckFor(adoption, adoption?.dependency_check?.op_id) : void 0, report = running === void 0 ? void 0 : runningCheckReport(running, disconnected), summary = report === void 0 ? operation : running?.progress.type === "unsaved" ? report.sentence : "".concat(operation, " \xB7 ").concat(report.sentence), tone = kind === "verification_passed" ? "done" : "working", slotCheck = kind === "baseline" || kind === "dependency_check" || kind === "service_import_check";
 return {
 runID,
 row: { title: "Highbay", detail: report?.fact ?? operation, tone, announcement: summary, action: open2 },
 role: {
-handle: kind,
+handle: slotCheck ? "repository_check" : kind,
 title: "Highbay",
 summary,
 actions: open2 === void 0 ? [] : [{ id: "result", ...open2 }]

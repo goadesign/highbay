@@ -87205,11 +87205,13 @@ components:
                                     - highbay
                             value:
                                 type: string
-                                description: An observed Highbay operation, including a passing verification result that does not require action.
-                                example: baseline
+                                description: 'An observed Highbay operation, including a passing verification result that does not require action. During first-use repository setup, one check at a time holds Highbay''s check slot, and the entry names what that check is doing: baseline while the repository''s tests run or their result waits to be saved, dependency_check while the design dependency check runs, its result waits to be saved or its passed result waits for the next step to take the slot, and service_import_check while the service boundary check runs. A check waiting for the owner to confirm that its commands ended has no entry.'
+                                example: build_setup
                                 enum:
                                     - initializing
                                     - baseline
+                                    - dependency_check
+                                    - service_import_check
                                     - repair_check
                                     - build_setup
                                     - verification_running

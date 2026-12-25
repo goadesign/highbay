@@ -86196,6 +86196,8 @@ definitions:
                             enum:
                                 - initializing
                                 - baseline
+                                - dependency_check
+                                - service_import_check
                                 - repair_check
                                 - build_setup
                                 - verification_running
