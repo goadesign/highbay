@@ -618,6 +618,11 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 				}
 				_, err := call(ctx, nil)
 				cancel()
+				if gate != nil {
+					// The call ended only after the server stopped: the
+					// helper waited at the gate until then.
+					assert.ErrorIs(t, cp.serverCtx.Err(), context.Canceled, name)
+				}
 				if tc.state == "busy" {
 					<-cp.builderCopyTurn
 				}

@@ -3,6 +3,7 @@
 package controlplane
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -90,6 +91,9 @@ func TestLegacyCleanupKeepsAFinishedCheckWhenTheServerStops(t *testing.T) {
 		}
 	}()
 	cp.checkLegacyCandidate(cp.serverCtx, jointMigrationAuthorization(feature), verifyrun.Request{})
+	// The check ended only after the server stopped: the helper waited at
+	// the gate until then. Close below would stop the server either way.
+	assert.ErrorIs(t, cp.serverCtx.Err(), context.Canceled)
 
 	require.NoError(t, cp.Close())
 	cp = newControlPlane(t, opts)
