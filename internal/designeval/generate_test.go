@@ -200,10 +200,11 @@ var _ = Service("helpdesk", func() {
 }
 
 // TestGenerateWithAStoryTableStarterEvaluatorLifecycle generates the
-// starter's test module with Story tables through three rounds of a Story:
-// each finished flow adds its scenario and hook, a draft adds none, and a
-// removed or renamed flow's hook leaves while its hand-written method still
-// compiles. Each compilation uses the adjacent system's contract.
+// starter's test module with Story tables through two rounds of a Story:
+// each finished flow adds its scenario and hook in declaration order, a draft
+// adds none, and a removed or renamed flow's hook leaves while its
+// hand-written method still compiles. Each compilation uses the adjacent
+// system's contract.
 func TestGenerateWithAStoryTableStarterEvaluatorLifecycle(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
@@ -212,7 +213,9 @@ func TestGenerateWithAStoryTableStarterEvaluatorLifecycle(t *testing.T) {
 	starter := starterEvalModule(t)
 	fullTree := starter.fullTree
 
-	// Round 1: two finished flows and one incomplete draft.
+	// Round 1: three finished flows and one incomplete draft between them.
+	// The first title needs escaping, the second flow has no title, and the
+	// last flow declares no steps.
 	specialTitle := "Line 1: \"quoted\" `backtick` \\backslash\\\nLine 2"
 	round1Stories := []StorySummary{
 		{
@@ -241,6 +244,11 @@ func TestGenerateWithAStoryTableStarterEvaluatorLifecycle(t *testing.T) {
 					Title:    "A customer opens a bank chargeback.",
 					Complete: false,
 				},
+				{
+					Key:      "vip-exchange",
+					Title:    "A VIP exchange ships immediately.",
+					Complete: true,
+				},
 			},
 		},
 	}
@@ -260,6 +268,12 @@ func TestGenerateWithAStoryTableStarterEvaluatorLifecycle(t *testing.T) {
 			Scenario: "store_credit_within_limit",
 			Hook:     "StoreCreditWithinLimit",
 		},
+		{
+			Story:    "Refunds",
+			Key:      "vip-exchange",
+			Scenario: "vip_exchange",
+			Hook:     "VipExchange",
+		},
 	}, gen1.Included)
 	assert.Equal(t, []StoryDraft{
 		{Story: "Refunds", Key: "disputed-chargeback"},
@@ -269,9 +283,11 @@ func TestGenerateWithAStoryTableStarterEvaluatorLifecycle(t *testing.T) {
 	require.NotEmpty(t, suiteGo1)
 	assert.Contains(t, suiteGo1, "RefundOverLimit(context.Context) (eval.Result, error)")
 	assert.Contains(t, suiteGo1, "StoreCreditWithinLimit(context.Context) (eval.Result, error)")
+	assert.Contains(t, suiteGo1, "VipExchange(context.Context) (eval.Result, error)")
 	assert.NotContains(t, suiteGo1, "DisputedChargeback")
 	assert.Contains(t, suiteGo1, `Description: "Line 1: \"quoted\" `+"`"+`backtick`+"`"+` \\backslash\\\nLine 2"`)
 	assert.Contains(t, suiteGo1, `Description: "store-credit-within-limit"`)
+	assert.Contains(t, suiteGo1, `Description: "A VIP exchange ships immediately."`)
 
 	// With the starter's unchanged hooks, building the suite command fails
 	// naming the missing methods on *acceptance.Hooks.
@@ -280,7 +296,7 @@ func TestGenerateWithAStoryTableStarterEvaluatorLifecycle(t *testing.T) {
 	require.Error(t, buildErr, "unchanged starter hooks must fail to compile until flow methods are implemented")
 	assert.Contains(t, buildOut, "RefundOverLimit")
 
-	// Implementing the two methods allows the suite command to build and
+	// Implementing the three methods allows the suite command to build, and
 	// --describe lists the Story scenarios after the starter's own scenarios.
 	hooksWithRound1 := fullTree["acceptance/acceptance.go"] + `
 func (h *Hooks) RefundOverLimit(ctx context.Context) (eval.Result, error) {
@@ -288,6 +304,10 @@ func (h *Hooks) RefundOverLimit(ctx context.Context) (eval.Result, error) {
 }
 
 func (h *Hooks) StoreCreditWithinLimit(ctx context.Context) (eval.Result, error) {
+	return eval.Result{}, nil
+}
+
+func (h *Hooks) VipExchange(ctx context.Context) (eval.Result, error) {
 	return eval.Result{}, nil
 }
 `
@@ -301,63 +321,12 @@ func (h *Hooks) StoreCreditWithinLimit(ctx context.Context) (eval.Result, error)
 		"unknown_item",
 		"refund_over_limit",
 		"store_credit_within_limit",
+		"vip_exchange",
 	}, scenarioIDs(decl1))
 
-	// Round 2: remove one flow (store-credit-within-limit), rename a flow key
-	// (disputed-chargeback -> chargeback-review, now complete, plus test
-	// renaming store-credit-within-limit -> instant-store-credit while removing
-	// a prior flow), and only relabel a step on refund-over-limit.
-	// First establish a 3-flow state so Round 2 removes one finished flow,
-	// renames another finished flow's key, and relabels a step on the third.
-	baseline3Stories := []StorySummary{
-		{
-			Name: "Refunds",
-			Flows: []StoryFlow{
-				{
-					Key:      "refund-over-limit",
-					Title:    specialTitle,
-					Complete: true,
-					Steps: []StoryStep{
-						{Key: "ask-refund", ActorKey: "customer", Summary: "Customer asks for a refund", Kind: "start"},
-						{Key: "refund-paid", ActorKey: "manager", Summary: "Manager approves and pays", Kind: "outcome"},
-					},
-				},
-				{
-					Key:      "store-credit-within-limit",
-					Title:    "",
-					Complete: true,
-				},
-				{
-					Key:      "vip-exchange",
-					Title:    "A VIP exchange ships immediately.",
-					Complete: true,
-				},
-			},
-		},
-	}
-	gen3, err := starter.generateWithTable(t, baseline3Stories)
-	require.NoError(t, err)
-	hooksWith3 := hooksWithRound1 + `
-func (h *Hooks) VipExchange(ctx context.Context) (eval.Result, error) {
-	return eval.Result{}, nil
-}
-`
-	fullTree["acceptance/acceptance.go"] = hooksWith3
-	modDir3 := starter.stage(t, fullTree, gen3.Files)
-	bin3, buildOut, buildErr := buildEvalCommand(t, modDir3)
-	require.NoError(t, buildErr, "compile with 3-flow hooks:\n%s", buildOut)
-	assert.Equal(t, []string{
-		"prices_tea",
-		"unknown_item",
-		"refund_over_limit",
-		"store_credit_within_limit",
-		"vip_exchange",
-	}, scenarioIDs(describeEvalSuite(t, bin3)))
-
-	// Now run the second round with:
-	// - vip-exchange removed,
-	// - store-credit-within-limit key renamed to instant-store-credit,
-	// - refund-over-limit's step summary relabeled without changing its key.
+	// Round 2: vip-exchange is removed, store-credit-within-limit is renamed to
+	// instant-store-credit, and refund-over-limit only relabels its steps, so it
+	// keeps its scenario and hook.
 	round2Stories := []StorySummary{
 		{
 			Name: "Refunds",
@@ -413,8 +382,9 @@ func (h *Hooks) VipExchange(ctx context.Context) (eval.Result, error) {
 	assert.NotContains(t, suiteGo2, "StoreCreditWithinLimit")
 	assert.NotContains(t, suiteGo2, "VipExchange")
 
-	// Before adding InstantStoreCredit, compilation fails naming only the
-	// renamed method (RefundOverLimit is unchanged).
+	// With round 1's hooks, compilation fails naming the renamed method
+	// (RefundOverLimit is unchanged).
+	fullTree["acceptance/acceptance.go"] = hooksWithRound1
 	modDir2 := starter.stage(t, fullTree, gen2.Files)
 	_, buildOut, buildErr = buildEvalCommand(t, modDir2)
 	require.Error(t, buildErr)
@@ -423,7 +393,7 @@ func (h *Hooks) VipExchange(ctx context.Context) (eval.Result, error) {
 	// Adding InstantStoreCredit while keeping the old StoreCreditWithinLimit and
 	// VipExchange methods on *Hooks compiles cleanly and updates --describe for
 	// only the removed and renamed scenarios.
-	hooksWithRound2 := hooksWith3 + `
+	hooksWithRound2 := hooksWithRound1 + `
 func (h *Hooks) InstantStoreCredit(ctx context.Context) (eval.Result, error) {
 	return eval.Result{}, nil
 }
