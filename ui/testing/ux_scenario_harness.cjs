@@ -3970,9 +3970,17 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
   await expectDock(`${dockWidth} === ${initialWidth + 48} && ${rightStageFits}`,
     "the right separator lost an arrow key immediately after resetting the width");
 
-  const screenWidth = `document.querySelector("#highbay-agents .xterm-screen")?.clientWidth`;
+  const terminalLayout = `(() => {
+    const dock = document.querySelector("#highbay-agents");
+    const host = dock?.querySelector(".highbay-terminal-host");
+    return {
+      viewport: innerWidth, paneWidth: dock?.offsetWidth, hostWidth: host?.clientWidth,
+      gridWidth: host?.querySelector(".xterm-screen")?.clientWidth,
+    };
+  })()`;
   const terminalInput = `document.querySelector("#highbay-agents .xterm-helper-textarea")`;
   const sockets = new Set();
+  const resizeFrames = [];
   let connected = false;
   const stopObserving = tab.dt.on((message) => {
     if (message.sessionId !== tab.sessionId) return;
@@ -3982,14 +3990,27 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
     }
     if (message.method === "Network.webSocketHandshakeResponseReceived" && sockets.has(id)) connected = true;
     if (message.method === "Network.webSocketClosed" && sockets.has(id)) connected = false;
+    if (message.method === "Network.webSocketFrameSent" && sockets.has(id)) {
+      const payload = message.params.response.payloadData;
+      if (!payload.startsWith("{")) return;
+      const frame = JSON.parse(payload).client_frame;
+      if (frame?.kind === "resize") resizeFrames.push({ cols: frame.cols, rows: frame.rows });
+    }
   });
+  const expectTerminalFit = async (condition, message, before) => {
+    const fitted = await until(tab, `(() => {
+      const size = ${terminalLayout};
+      return size.gridWidth > 0 && size.gridWidth <= size.hostWidth && (${condition}) ? size : null;
+    })()`);
+    if (!fitted.timed_out) return fitted.value;
+    const after = await evaluate(tab, terminalLayout);
+    throw new Error(`${message}: ${JSON.stringify({ before, after, resizeFrames })}`);
+  };
   let chosenWidth;
   try {
     await openActivityTerminal(tab);
-    if ((await until(tab, `(${screenWidth}) > 0 &&
-      document.querySelector("#highbay-agents .xterm-rows")?.textContent.includes("Highbay scripted agent")`)).timed_out) {
-      throw new Error("the connected terminal did not fit the right pane");
-    }
+    await expectTerminalFit('document.querySelector("#highbay-agents .xterm-rows")?.textContent.includes("Highbay scripted agent")',
+      "the connected terminal did not fit the right pane");
     await evaluate(tab, `document.querySelector(${grip}).focus({ preventScroll: true })`);
     await key("Home", 36);
     await verifyTightTerminal(tab, 360, "Architect", desktop, theme, captureDir);
@@ -4002,31 +4023,35 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
       throw new Error("Control Shift Escape did not move focus to All agents");
     }
     await setViewportAndTheme(tab, phone, theme);
-    await expectDock(`${dockWidth} === innerWidth && (${screenWidth}) > 0`, "the same terminal did not fit the compact phone");
+    const phoneLayout = await expectTerminalFit("size.paneWidth === size.viewport", "the same terminal did not fit the compact phone");
     await setViewportAndTheme(tab, desktop, theme);
     await evaluate(tab, `document.querySelector(${grip}).focus({ preventScroll: true })`);
     await key("Enter", 13);
     await verifyTightTerminal(tab, 440, "Architect", desktop, theme, captureDir);
+    // The toolbar can reach desktop width before xterm has resized its grid.
+    // A fitted grid wider than the phone's entire host proves it has refit.
+    const beforeDrag = await expectTerminalFit(`size.gridWidth > ${phoneLayout.hostWidth}`,
+      "the terminal grid did not grow to fit the right pane again", phoneLayout);
     await evaluate(tab, `document.getElementById("highbay-terminal-back").focus({ preventScroll: true })`);
-    const beforeDrag = await evaluate(tab, screenWidth);
     const draggedWidth = await dragAgentsDock(tab, "right terminal separator");
     chosenWidth = draggedWidth - 24;
     await key("ArrowRight", 39);
     await expectDock(`${dockWidth} === ${chosenWidth} && ${rightStageFits}`,
       "the right separator did not resize from the width set by dragging");
-    if ((await until(tab, `(${screenWidth}) > 0 && (${screenWidth}) < ${beforeDrag}`)).timed_out) {
-      throw new Error("the terminal did not refit its columns as the right pane narrowed");
+    await expectTerminalFit(`size.paneWidth === ${chosenWidth} && size.gridWidth < ${beforeDrag.gridWidth}`,
+      "the terminal did not refit its columns as the right pane narrowed", beforeDrag);
+    await evaluate(tab, `document.querySelector('#highbay-agents [aria-label="Expand terminal"]').click()`);
+    await expectDock(`document.querySelector('#highbay-agents[data-expanded="true"]')?.offsetWidth === innerWidth`,
+      "expanding the resized terminal did not fill the window");
+    await evaluate(tab, `document.querySelector('#highbay-agents [aria-label="Restore terminal"]').click()`);
+    await expectDock(`${rightGrip} && ${dockWidth} === ${chosenWidth}`, "restoring the terminal lost the chosen right width");
+    await expectDock(rightStageFits, "restoring the terminal did not leave 920 pixels for the workspace");
+    if (sockets.size !== 1 || !connected) {
+      throw new Error(`resizing and restoring the right terminal changed its connection: ${JSON.stringify({ sockets: sockets.size, connected })}`);
     }
-    if (sockets.size !== 1 || !connected) throw new Error("resizing the right terminal changed its connection");
   } finally {
     stopObserving();
   }
-  await evaluate(tab, `document.querySelector('#highbay-agents [aria-label="Expand terminal"]').click()`);
-  await expectDock(`document.querySelector('#highbay-agents[data-expanded="true"]')?.offsetWidth === innerWidth`,
-    "expanding the resized terminal did not fill the window");
-  await evaluate(tab, `document.querySelector('#highbay-agents [aria-label="Restore terminal"]').click()`);
-  await expectDock(`${rightGrip} && ${dockWidth} === ${chosenWidth}`, "restoring the terminal lost the chosen right width");
-  await expectDock(rightStageFits, "restoring the terminal did not leave 920 pixels for the workspace");
   await reloadWorkspace(tab);
   await openProjectChannel(tab);
   if ((await until(tab, `${rightGrip} && ${dockWidth} === ${chosenWidth}`)).timed_out) {
