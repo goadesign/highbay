@@ -29,7 +29,7 @@ an operation, who may call it, what it returns and how it refuses.
 | **Decision** | An open choice declared on a flow or step. Each finalized option states what the person authorizes in `Commitment(...)` and declares its structural changes or `NoStructuralChange()`. [`answer_decisions`](#answer_decisions) binds answers to the revision the person read. |
 | **Review note** | The Skeptic's original observation on a specified proposal. A defect requires a passed recheck. A required domain choice needs a linked Decision. Dissent and passed checks are part of the record. |
 | **Change Card** | The saved record of one change: the request, the Architect's summary, examples, preserved behaviors, the design and Story it was made from, the user's Decision answers, review notes and any approval. |
-| **`request_revision`** | The SHA-256 hex digest of a Change Card's content, including its design source and Story. Previews, builds, verification runs and approvals name the revision they are for, so editing the agreed answers or examples, or adopting another revision, leaves them attached to the earlier revision. |
+| **`request_revision`** | The SHA-256 hex digest identifying a saved Change Card revision. For agreed designs it can distinguish the owner's finalized Story choices even when the design files are identical. Previews, builds, verification runs and approvals name the revision they are for. |
 | **Agreed revision** | The confirmed revision of a change, the one *in force* (`in_force: true` on builds and assignments). It stays in force while the Architect's proposed revision waits beside it. |
 | **Proposed revision** | A revision the Architect saved beside an agreed change. The user may adopt or decline it. |
 | **Design evaluation** | Highbay's evaluation of the design's four parts together: the Goa, Goa-AI and Pulse contracts, the C4 model in `diagram/`, the Story flows, and the design doc in `docs/design/`. Its outcome is `succeeded`, `succeeded_with_diagnostics` or `failed`; see [Design evaluation](#design-evaluation). |
@@ -243,6 +243,13 @@ body`*. Reconnect the agent's `highbay` MCP server, or restart the agent,
 once. Agents that Highbay started are not affected.
 
 Compatibility across Highbay releases before 1.0 is not guaranteed.
+
+Keep project state with the Highbay build that wrote it if that build saved
+finalized Studio choices before agreement IDs included them. This version
+requires the choices and the saved ID to match when it opens an agreement.
+Use separate project state for this version with that repository. For rollback,
+keep the earlier executable and its project state together. An earlier build
+cannot open agreements saved by this version with choice-bound IDs.
 
 If an earlier build wrote generated files to the wrong folder because the
 project folder name contains a literal backslash, end that build before
@@ -2986,7 +2993,11 @@ revision's `earlier_answer_reviews`, `earlier_example_reviews`, or
 `earlier_preserved_reviews` — with a message naming how many still need a decision in
 Needs you; answering each review (keep the agreed text, or accept the proposal's) clears it.
 
-Confirmation saves the agreement at its exact revision. The owner can add
+Confirmation saves the agreement at its exact revision and keeps the
+finalized Story choices readable at that revision. If the person chooses
+a different finalized option during Drop recovery, the new agreement gets
+its own revision even when the evaluated design is unchanged. Agreeing
+again to the same content and choices keeps its revision. The owner can add
 an eligible prefix of agreements to a build. Agreements left outside the
 current target stay visible in the project workspace.
 
