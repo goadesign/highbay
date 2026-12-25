@@ -86,6 +86,12 @@ type skepticWorkRead struct {
 	acknowledge    func()
 }
 
+// skepticPendingAnswersError identifies a failure reading person replies,
+// independent of the queue and the server's bounded assignment wait.
+type skepticPendingAnswersError struct {
+	cause error
+}
+
 // GetSkepticAssignment returns the Skeptic's current work outcome and the
 // calls valid from it. It waits briefly only while no work is owed; an
 // owed outcome returns at once. Reading it marks nothing read.
@@ -100,6 +106,13 @@ func (c *ControlPlane) GetSkepticAssignment(
 	defer span.End()
 	read, err := c.waitForSkepticWork(ctx, principal)
 	if err != nil {
+		if callerErr := ctx.Err(); callerErr != nil {
+			return nil, callerErr
+		}
+		var pending skepticPendingAnswersError
+		if errors.As(err, &pending) {
+			return nil, recordBuildError(span, pending.cause, "derive skeptic work")
+		}
 		return nil, skepticWorkUnavailable(ctx, err, "Highbay could not read the current Skeptic assignment. Try reading it again.")
 	}
 	if err := ctx.Err(); err != nil {
@@ -113,6 +126,11 @@ func (c *ControlPlane) GetSkepticAssignment(
 	return read.outcome, nil
 }
 
+// Error returns the underlying provider's failure for the assignment waiter.
+func (err skepticPendingAnswersError) Error() string {
+	return err.cause.Error()
+}
+
 // waitForSkepticWork waits until work or a person answer appears, the wait
 // expires, or the server begins to stop. Each poll independently checks any
 // needed build evidence and prepares the outcome it can return.
@@ -123,7 +141,7 @@ func (c *ControlPlane) waitForSkepticWork(
 		func(readCtx context.Context) (skepticWorkRead, error) {
 			pending, err := c.pendingPersonAnswers(readCtx, principal)
 			if err != nil {
-				return skepticWorkRead{}, err
+				return skepticWorkRead{}, skepticPendingAnswersError{cause: err}
 			}
 			var acknowledge func()
 			if principal.ID == c.team.Owner {
