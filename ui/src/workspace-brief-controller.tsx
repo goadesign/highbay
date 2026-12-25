@@ -86,6 +86,18 @@ function stoppedCheckName(adoption: WorkspaceAdoption | undefined): string | und
   return check === undefined ? undefined : checkSubject(check);
 }
 
+// failedCheckName names the failed check whose Retry a request saved on the
+// checked-out commit waits for. Saving a request runs nothing: only Retry on
+// the check's card, which names the same check, runs it again.
+function failedCheckName(adoption: WorkspaceAdoption | undefined): string | undefined {
+  switch (adoption?.next_action) {
+    case "retry_design_dependencies":
+      return "the dependency check";
+    case "retry_service_imports":
+      return "the boundary check";
+  }
+}
+
 export function createBriefController(host: BriefControllerHost) {
   const storageKey = draftKey(host.draftScope, "request");
   const state = {
@@ -178,6 +190,8 @@ export function createBriefController(host: BriefControllerHost) {
         : adoption?.next_action === "confirm_check_stopped" ? "Request saved. It will wait for confirmation."
         : stoppedCheckName(adoption) !== undefined
           ? `Request saved. It will wait until you restart ${stoppedCheckName(adoption)}.`
+        : failedCheckName(adoption) !== undefined
+          ? `Request saved. It will wait until you retry ${failedCheckName(adoption)}.`
         : adoption?.next_action === "wait_for_repository_check"
           ? "Request saved. It will wait for the earlier repository check."
         : brief.delivery?.strategy === "migrate_first"
@@ -401,11 +415,14 @@ export function createBriefController(host: BriefControllerHost) {
     // While an earlier check waits for the owner's confirmation, a request
     // is saved with this commit and waits, where the server accepts one. A
     // request saved on a commit whose check the owner stopped waits for that
-    // check's restart. The hint beside Save is then the form's only note.
+    // check's restart, and one saved after a check failed waits for its
+    // Retry. The hint beside Save is then the form's only note.
     const stopped = stoppedCheckName(adoption);
+    const failed = failedCheckName(adoption);
     const waitsFor = adoption?.next_action === "confirm_check_stopped" ? "Your request will wait for confirmation."
       : baselineAwaitsCleanup(adoption) ? "Your request will wait for the baseline check."
       : stopped !== undefined ? `Your request will wait until you restart ${stopped}.`
+      : failed !== undefined ? `Your request will wait until you retry ${failed}.`
       : adoption?.next_action === "wait_for_repository_check" && checkoutSetupStep(adoption) === "run_baseline"
         ? "Your request will wait while Highbay finishes the earlier repository check." : undefined;
     const saveOnly = checkoutSetupStep(adoption) === "fix_tests" || waitsFor !== undefined;

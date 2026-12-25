@@ -1808,6 +1808,7 @@ const CHECK_STOP_LABELS = {
   restart: "Restart tests",
   restarting: "Restarting…",
   stopped: "Tests stopped",
+  stoppedHeading: "Baseline tests stopped",
   request: "Let staff look up an order by its number.",
   save: "Save request",
   wait: "Your request will wait until you restart the tests.",
@@ -1988,12 +1989,16 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   await capture("check-stop-saved");
 
   // With the second commit checked out, the request's page shows that
-  // commit's stopped tests under its own commit. Restarting them cannot
-  // advance or move this request.
+  // commit's stopped tests under its own commit. The page heading names the
+  // stop, so the tests' row repeats no badge. Restarting them cannot advance
+  // or move this request.
   await act("revisit");
   const otherCommit = `(${shownCommit} === ${JSON.stringify(second)})`;
+  const stoppedUnderHeading = `document.querySelector('main h1')?.textContent.trim() ===
+    ${JSON.stringify(CHECK_STOP_LABELS.stoppedHeading)} && !head.includes(${JSON.stringify(CHECK_STOP_LABELS.stopped)}) &&
+    actions.includes(${JSON.stringify(CHECK_STOP_LABELS.restart)}) && !actions.includes(${JSON.stringify(CHECK_STOP_LABELS.stop)})`;
   facts.check_stop.saved_elsewhere = await waitFor("The saved request did not show the second commit's stop",
-    `${stopped} && ${otherCommit}`);
+    `${stoppedUnderHeading} && ${otherCommit}`);
   const requestWait = `document.querySelector('main').innerText.includes(${JSON.stringify(CHECK_STOP_LABELS.holdsRequest)})`;
   if (facts.check_stop.saved_elsewhere.copy !== CHECK_STOP_LABELS.otherCommit || await evaluate(tab, requestWait)) {
     throw new Error("The second commit's stop misnamed what it means for the request: " +
@@ -6399,6 +6404,10 @@ async function runHeldBaselineCleanupScenario(dt, input, facts) {
   const check = "document.querySelector('.adoption-baseline-head')?.textContent";
   const pending = `Boolean(${check}?.includes('Waiting for cleanup') && (${retry}) && (${fresh}) && ${noRunning})`;
   const unavailable = `Boolean(${check}?.includes('Needs fresh check') && !(${retry}) && (${fresh}) && ${noRunning})`;
+  // A request saved on another commit names the checkout's cleanup wait in
+  // its page heading, so the tests' row repeats no badge.
+  const pendingUnderHeading = `Boolean(document.querySelector('main h1')?.textContent === 'Waiting for cleanup' &&
+    (${check}) !== undefined && !${check}.includes('Waiting for cleanup') && (${retry}) && (${fresh}) && ${noRunning})`;
   const viewportSizes = BRIEF_VIEWPORTS.filter(([width]) => [1280, 390, 320].includes(width));
   async function expect(expression, message) {
     if ((await until(tab, expression)).timed_out) throw new Error(message);
@@ -6503,7 +6512,7 @@ async function runHeldBaselineCleanupScenario(dt, input, facts) {
   const passing = (await readBrowserWorkspace(tab, input)).adoption.baseline;
   if (passing.verdict !== "passed") throw new Error("Cleanup did not retain the passing verdict");
   await navigate(tab, savedURL);
-  await capture("request-passed", pending);
+  await capture("request-passed", pendingUnderHeading);
   await navigate(tab, work);
   await expect(pending, "Work lost the passing hold on reopen");
   await putFixture("finish-check-cleanup?restore=true");

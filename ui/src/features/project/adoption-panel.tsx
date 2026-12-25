@@ -10,7 +10,7 @@ import {
   baselineAwaitsCleanup, baselineRecovery, baselineSummary, baselineTestsPurpose, canRunFirstBaseline, dependencyCheckFailure, designStartNotice,
   findingBadge, hasServiceCheck, isGoRepositoryClass,
   heldDesign, repositoryBlockers, repositoryCheckWaitDetail, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, restartableCheck,
-  retryableBaselineCleanup, runningCheckFor, shortCommit, stopHoldsDesign, stoppableCheck,
+  retryableBaselineCleanup, runningCheckFor, setupHeadingNamesBaseline, shortCommit, stopHoldsDesign, stoppableCheck,
   type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineOutputState,
   type BoundaryChoice, type BoundaryReview, type OpenCheckOutput, type OpenRequestCheck, type StartState,
 } from "../../domain/adoption";
@@ -60,6 +60,8 @@ interface AdoptionPanelProps {
   // inFeatureBrief places the panel under a saved request's own page heading. Unless the request
   // only waits, that heading names a service-side check holding it, so the panel omits its badge.
   inFeatureBrief?: boolean;
+  // checkoutNamedByStage: the page heading names the checkout's stopped check or cleanup wait; omit its repeated badge.
+  checkoutNamedByStage?: boolean;
   // openRequest says how the checkout's check bears on the saved request open
   // on the page. When the request waits on it, the request names the same
   // commit, so the panel leaves it out. Otherwise the panel names its commit,
@@ -133,6 +135,7 @@ export function AdoptionPanel({
   outputOpen = false,
   placement = "above",
   inFeatureBrief = false,
+  checkoutNamedByStage = false,
   openRequest,
   onRunBaseline,
   onRerunBaseline,
@@ -210,7 +213,7 @@ export function AdoptionPanel({
   const currentRun = runningCheck !== undefined && adoption.repository_check_wait === undefined && !summary?.stale;
   const baselineDetail = firstCommitTest ? undefined : canRunBaseline
     ? [summary?.detail, incompleteCheck ? undefined : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ")
-    : baselineHeld ? heldDesign("baseline", openRequest)
+    : baselineHeld ? heldDesign("baseline", restartBaseline !== undefined ? "stopped" : "stopping", openRequest)
     : stopBaseline === undefined ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" ");
   const baselineButtonLabel = startingBaseline
     ? "Starting check…"
@@ -259,6 +262,7 @@ export function AdoptionPanel({
   const showHomeServiceFailure = serviceCheckAction !== undefined && (retryDependencies || next === "retry_service_imports");
   const checkFailure = dependencyCheckFailure(adoption) ?? adoption.import_check_failure?.message;
   const dependencyRestart = restartable?.check === "dependencies";
+  const headingNamesBaseline = checkoutNamedByStage && setupHeadingNamesBaseline(adoption);
   const homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : undefined;
   const retryBrief = serviceCheckAction?.brief;
   const retryStart = serviceCheckAction?.start ?? "ready";
@@ -319,7 +323,7 @@ export function AdoptionPanel({
           </div>
         </div>
         {firstCommitTest ? <div className="adoption-actions">{baselineAction}</div> : null}
-        {(showBaseline && !showReview && !servicePending && !dependencyRestart) ||
+        {(showBaseline && !showReview && !servicePending && !dependencyRestart) || (checkoutNamedByStage && dependencyRestart) ||
           (inFeatureBrief && servicePending && openRequest !== "waits") ? null : (
             <RepositoryReadinessBadge adoption={adoption} requestSaved={requestSaved} showsDependencyCheck={checkControls?.onStop !== undefined} />
           )}
@@ -330,7 +334,7 @@ export function AdoptionPanel({
         <div className="adoption-baseline" aria-label={retryDependencies ? "Design dependency check" : "Service boundary check"}>
           {checkFailure === undefined ? null : <p className="workspace-error" role="alert"
             tabIndex={discoverOpening ? -1 : undefined} data-check-destination={discoverOpening ? "" : undefined}>{checkFailure}</p>}
-          {retryBrief === undefined ? null : <p className="adoption-baseline-copy">Saved request: <strong>{retryBrief.summary}</strong>.</p>}
+          {retryBrief === undefined ? null : <p className="adoption-baseline-copy">Saved request: <strong>{retryBrief.summary}</strong></p>}
           {homeServiceNotice !== undefined && (serviceCheckAction?.onRetry !== undefined || retryBrief !== undefined) ? (
             <p className="adoption-baseline-copy" id={serviceNoticeID} tabIndex={discoverOpening && checkFailure === undefined ? -1 : undefined}
               data-check-destination={discoverOpening && checkFailure === undefined ? "" : undefined}>{homeServiceNotice}</p>
@@ -391,7 +395,7 @@ export function AdoptionPanel({
                   {discoverOpening && !servicePending
                     ? <h2 ref={setHeading} tabIndex={-1} data-check-destination="">{summary.heading}</h2>
                     : <strong>{summary.heading}</strong>}
-                  {currentRun ? <RunningCheckBadge running={runningCheck} /> : <Badge variant={summary.badgeVariant}>{summary.badgeLabel}</Badge>}
+                  {currentRun ? <RunningCheckBadge running={runningCheck} /> : headingNamesBaseline ? null : <Badge variant={summary.badgeVariant}>{summary.badgeLabel}</Badge>}
                 </div>
               )}
               {runningCheck === undefined && baselineDetail === undefined ? null : (

@@ -45,6 +45,9 @@ export interface AdoptionCardsOptions {
   baselineContinuesRequest?: boolean;
   hasUnsavedRequest?: boolean;
   inFeatureBrief?: boolean;
+  // checkoutNamedByStage: the saved request's page heading names the
+  // checked-out commit's setup state, which the cards then don't repeat.
+  checkoutNamedByStage?: boolean;
   // openRequest says how the checkout's check bears on the open saved request.
   openRequest?: OpenRequestCheck;
   migrationDetailsShown?: boolean;
@@ -412,6 +415,7 @@ export function WorkspaceAdoptionCards({
           outputOpen={workspaceAdoption.baseline !== undefined && adoption.isOutputOpen(workspaceAdoption.baseline.op_id)}
           placement={options?.placement}
           inFeatureBrief={options?.inFeatureBrief}
+          checkoutNamedByStage={options?.checkoutNamedByStage}
           openRequest={options?.openRequest}
           onRunBaseline={(commit) => void adoption.runBaseline(commit)}
           onRerunBaseline={(opID) => void adoption.rerunBaseline(opID)}
@@ -555,7 +559,7 @@ export function WorkspaceBriefStage({
   const checkNotice = adoption.checkNotice();
   const adoptionPanel = !showAdoptionPanel && activeRepair === undefined && migrationForBrief === undefined
     ? undefined
-    : (
+    : (checkoutNamedByStage: boolean) => (
       <WorkspaceAdoptionCards
         workspaceAdoption={workspaceAdoption}
         testRepair={testRepair}
@@ -576,6 +580,7 @@ export function WorkspaceBriefStage({
           baselineContinuesRequest: migrationForBrief === undefined && brief.action === "none" &&
             brief.delivery?.state === "queued" && brief.delivery.commit === currentCommit,
           inFeatureBrief: true,
+          checkoutNamedByStage,
           openRequest,
           migrationDetailsShown: canStartSaved && postMigrationReady && migrationForBrief.migration_commit !== undefined,
           placement: canStartSaved ? "below" : "above",

@@ -45,9 +45,10 @@ interface BriefViewProps {
   adoption?: WorkspaceAdoption;
   testRepair?: TestRepair;
   migration?: RepositoryMigration;
-  // adoptionPanel is the repository's cards for this request: its checks,
-  // repair and migration.
-  adoptionPanel?: React.ReactNode;
+  // adoptionPanel renders the repository's cards for this request: its
+  // checks, repair and migration. checkoutNamed says the page heading names
+  // the checked-out commit's setup state, so the cards needn't repeat it.
+  adoptionPanel?: (checkoutNamed: boolean) => React.ReactNode;
   // checkNotice is the server's answer to the owner's last Confirm, Stop or
   // Restart of a repository check, if any. It comes before the first control
   // of the step the page offers next: first in the saved request's start,
@@ -298,6 +299,7 @@ export function BriefView({
       : activeRepair !== undefined ? { text: repairHeadingForBrief(activeRepair), namesRequest: false }
         : canStartSaved || repositoryHeading === undefined ? undefined : { text: repositoryHeading, namesRequest: false };
   const setupHeading = setupStage?.text;
+  const headingNamesCheckout = setupHeading !== undefined && setupHeading === repositoryHeading;
   const repairResult = settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor"
     ? "Dependency update merged" : "Fix merged"
     : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor"
@@ -350,8 +352,7 @@ export function BriefView({
     (canStartSaved && (startingBaseline || notice !== undefined));
   // A heading that names the repository check wait already says why the
   // request waits, and the commit notice says it was saved.
-  const waitHeadingLeads = setupHeading !== undefined && setupHeading === repositoryHeading &&
-    adoption?.next_action === "wait_for_repository_check";
+  const waitHeadingLeads = headingNamesCheckout && adoption?.next_action === "wait_for_repository_check";
   const commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === undefined &&
     (showSavedStatus || (canStartSaved && !hasArchitectProgress) || waitHeadingLeads);
   const showDeliveryStatus = requestLeads && setupHeading === undefined && !adoptionLeads &&
@@ -572,7 +573,7 @@ export function BriefView({
         {check !== undefined && !canStartSaved && !waitsOnCheck && notice !== undefined
           ? <p className="stage-subtitle" role="status">{notice}</p> : null}
         {canStartSaved ? null : checkNotice}
-        {adoptionLeads && !canStartSaved ? adoptionPanel : null}
+        {adoptionLeads && !canStartSaved ? adoptionPanel?.(headingNamesCheckout) : null}
         {requestInLead && setupHeading !== undefined && !moveRequestAfterStart ? <>{original}{requestStatus}</> : null}
         {(blockedByTests && direction !== undefined) || savedDecision ? (
           <div className="brief-request-jump">
@@ -634,7 +635,7 @@ export function BriefView({
           </div>
         ) : null}
         {requestInLead && setupHeading !== undefined && moveRequestAfterStart ? <>{original}{requestStatus}</> : null}
-        {adoptionLeads && canStartSaved ? adoptionPanel : null}
+        {adoptionLeads && canStartSaved ? adoptionPanel?.(headingNamesCheckout) : null}
         {showEarlierBaseline ? (
           <LinkButton variant="text" disabled={disabled}
             onClick={(event) => onOpenStartingOutput(previousBaseline.op_id, "Earlier baseline tests failed", event.currentTarget)}>

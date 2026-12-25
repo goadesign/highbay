@@ -4,7 +4,7 @@ import React, { useId, useRef } from "react";
 import { Button, useFocusOnRemoval } from "../../ui";
 import type { WorkspaceAdoption } from "../../types";
 import {
-  dependencyCheckPurpose, designStartNotice, heldDesign, restartableCheck, runningCheckFor, stopHoldsDesign, stoppableCheck,
+  dependencyCheckPurpose, heldDesign, restartableCheck, runningCheckFor, stopHoldsDesign, stoppableCheck,
   type CheckAction, type OpenRequestCheck, type RepositoryCheck, type RepositoryCheckChange,
 } from "../../domain/adoption";
 import { RunningCheckNotice, runningCheckStopDescription } from "./running-check-status";
@@ -122,7 +122,8 @@ export function DependencyCheckSection({ adoption, openRequest, controls, disabl
   const held = restart !== undefined || adoption.dependency_check?.state === "stopping";
   const shown = stop ?? restart;
   const error = shown === undefined ? null : controls.changeFor(shown.opID)?.error ?? null;
-  const notice = held ? heldDesign("dependencies", openRequest) : designStartNotice(adoption);
+  const notice = held ? heldDesign("dependencies", restart !== undefined ? "stopped" : "stopping", openRequest)
+    : dependencyCheckPurpose;
   return (
     <div className="adoption-baseline" aria-label="Design dependency check">
       {/* A live step sentence says why the check runs; a check an earlier

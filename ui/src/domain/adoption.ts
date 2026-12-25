@@ -341,17 +341,11 @@ export function designStartNotice(
     case "retry_design_dependencies":
       return "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally.";
     case "checking_design_dependencies":
-      switch (adoption.dependency_check?.state) {
-        case "stopping":
-          return heldDesign("dependencies");
-        case "passed":
-          // The badge says the check passed, once; nothing runs for it now.
-          return undefined;
-        default:
-          return dependencyCheckPurpose;
-      }
+      // The running check's card says why it runs, and a passed check keeps
+      // the slot with nothing running. Only a stop holds design meanwhile.
+      return adoption.dependency_check?.state === "stopping" ? stopHoldsDesign("dependencies") : undefined;
     case "restart_check":
-      return heldDesign(restartableCheck(adoption)?.check === "dependencies" ? "dependencies" : "baseline");
+      return heldDesign(restartableCheck(adoption)?.check === "dependencies" ? "dependencies" : "baseline", "stopped");
   }
 }
 
@@ -439,14 +433,15 @@ export function checkSubject(check: RepositoryCheck["check"]): string {
   return check === "dependencies" ? "the dependency check" : "the tests";
 }
 
-// stopHoldsDesign tells the owner, before Stop, that design waits for the
-// restart for every request saved on the commit, the open one included. Design
-// is what a stop holds for each of them: a request started while the check ran
-// may already have reached the Architect, and one saved earlier waits whole.
+// stopHoldsDesign tells the owner, before Stop and while the stop finishes,
+// that design waits for the restart for every request saved on the commit, the
+// open one included. Design is what a stop holds for each of them: a request
+// started while the check ran may already have reached the Architect, and one
+// saved earlier waits whole.
 export function stopHoldsDesign(check: RepositoryCheck["check"]): string {
   return check === "dependencies"
-    ? "If you stop the dependency check, design for every request saved on this commit waits until you restart it."
-    : "If you stop the tests, design for every request saved on this commit waits until you restart them.";
+    ? "Stopping this check puts design on hold for all requests saved on this commit until you restart it."
+    : "Stopping the tests puts design on hold for all requests saved on this commit until you restart them.";
 }
 
 // OpenRequestCheck says how the check on a card bears on the saved request
@@ -455,12 +450,19 @@ export function stopHoldsDesign(check: RepositoryCheck["check"]): string {
 // ("other_commit").
 export type OpenRequestCheck = "waits" | "other_commit";
 
+// CheckHold names how far the owner's stop of a check has gone: it is still
+// finishing ("stopping"), or it finished and only a restart starts the check
+// again ("stopped").
+export type CheckHold = "stopping" | "stopped";
+
 // heldDesign says what a stopping or stopped check holds. On a saved
 // request's page it says what the check means for that request: design for
 // it waits, or a restart of another commit's check leaves it where it was
-// saved. Elsewhere design waits for every request saved on the commit the
-// card names. The badge already names the check's state.
-export function heldDesign(check: RepositoryCheck["check"], request?: OpenRequestCheck): string {
+// saved. Elsewhere it speaks for every request saved on the commit the card
+// names: a stop still finishing says what it holds, and a finished stop names
+// the restart that releases them, which only then can be pressed. A badge or
+// the page's heading already names the check's state.
+export function heldDesign(check: RepositoryCheck["check"], hold: CheckHold, request?: OpenRequestCheck): string {
   const subject = checkSubject(check);
   switch (request) {
     case "waits":
@@ -468,7 +470,8 @@ export function heldDesign(check: RepositoryCheck["check"], request?: OpenReques
     case "other_commit":
       return `Restarting ${subject} won’t move your request to this commit.`;
     case undefined:
-      return `Design for requests saved on this commit waits until you restart ${subject}.`;
+      return hold === "stopping" ? stopHoldsDesign(check)
+        : `Restart ${subject} so design can continue for all requests saved on this commit.`;
   }
 }
 
@@ -598,6 +601,13 @@ export function repositorySetupHeading(adoption: WorkspaceAdoption | undefined):
   }
 }
 
+// setupHeadingNamesBaseline reports that repositorySetupHeading names the
+// baseline tests' own state: stopped, or waiting for cleanup or a fresh check.
+export function setupHeadingNamesBaseline(adoption: WorkspaceAdoption): boolean {
+  return adoption.next_action === "retry_check_cleanup" || adoption.next_action === "rerun_baseline" ||
+    (adoption.next_action === "restart_check" && restartableCheck(adoption)?.check === "baseline");
+}
+
 // migrationBaselineHold names what holds a request whose migration waits for
 // its baseline tests, in the words the repository card uses for that step:
 // a stopped check, a check waiting for cleanup or a fresh run, another
@@ -632,7 +642,7 @@ export function baselineRecovery(baseline: BaselineCheck | undefined): CheckDeta
     // The owner's own stop needs no saved explanation.
     if (baseline.failure_reason === "stopped") return {
       title: "Tests stopped",
-      summary: { kind: "guidance", text: heldDesign("baseline") },
+      summary: { kind: "guidance", text: heldDesign("baseline", "stopped") },
     };
     return baseline.failure_reason === "time_limit" ? {
       title: "Check timed out",
@@ -691,20 +701,14 @@ export function findingBadge(severity: RepositoryFinding["severity"]): { variant
   }
 }
 
-// baselineNotReadyDetail names why the baseline cannot run yet, from the
-// server-returned facts only: the next_action gate and the repository class.
-// It never invites checking now, because the server refuses the check until
-// next_action is run_baseline. A repository with blocker findings never
-// reaches it: the adoption panel shows those blockers in place of the
-// baseline card. A Go repository with no blocker finding never carries
-// next_action resolve_findings today (a clean Go repository with a commit
-// gets run_baseline); the closing sentence stays true for any such cause.
-function baselineNotReadyDetail(adoption: WorkspaceAdoption): string {
-  const { repository } = adoption;
-  if (!isGoRepositoryClass(repository.class)) {
-    return "There are no Go tests to check in this repository.";
-  }
-  return "Highbay checks the baseline tests once the repository is ready.";
+// baselineNotReadyDetail says why a baseline that cannot run yet has no
+// result, from the repository class the server returned. A repository without
+// Go has no tests to check. A Go repository's row needs no sentence: its card
+// shows the checks before it in order, and nothing starts a baseline until a
+// request is saved for the commit, so a promise that it runs once the
+// repository is ready would be false on Discover without one.
+function baselineNotReadyDetail(adoption: WorkspaceAdoption): string | undefined {
+  return isGoRepositoryClass(adoption.repository.class) ? undefined : "There are no Go tests to check in this repository.";
 }
 
 // repositoryCheckWaitDetail names who can act next and what becomes available
@@ -803,7 +807,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
         ? prior
         : adoption.next_action === "run_baseline"
           ? `${prior} Baseline tests will run on commit ${currentShort} when you start designing, or you can check it now.`
-          : `${prior} ${baselineNotReadyDetail(adoption)}`,
+          : [prior, baselineNotReadyDetail(adoption)].filter(Boolean).join(" "),
       stale: true,
     };
   }
@@ -847,7 +851,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
         badgeVariant: "accent",
         badgeLabel: "Stopping",
         heading: "Baseline tests",
-        detail: heldDesign("baseline"),
+        detail: stopHoldsDesign("baseline"),
         stale: false,
       };
     case "passed":
