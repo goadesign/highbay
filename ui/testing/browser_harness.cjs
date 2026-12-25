@@ -7421,7 +7421,34 @@ async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
     .find((button) => button.textContent.trim() === 'Open terminal' &&
       button.closest('[data-activity-role]').textContent.includes('Test repair'))`;
   if ((await until(tab, `Boolean(${terminalAction})`)).timed_out) throw new Error("Activity did not offer the repair terminal.");
-  await activateLogControl(tab, terminalAction);
+  // Record minimal boolean capture-path facts inside activateLogControl's own
+  // pre-dispatch evaluation (no extra awaits, no geometry or selector work in
+  // handlers). Capture-phase click.hit shows whether the click reached the
+  // button's target path, not whether a handler processed it.
+  const repairTerminalButton = `(() => {
+    window.__repairTerminalClick?.stop();
+    const button = ${terminalAction};
+    if (!button) return button;
+    const cleanup = new AbortController();
+    const seen = {};
+    const stop = () => {
+      cleanup.abort();
+      delete window.__repairTerminalClick;
+    };
+    const onEvent = (event) => {
+      seen[event.type] = {
+        hit: event.target instanceof Node && (event.target === button || button.contains(event.target)),
+        connected: button.isConnected,
+      };
+    };
+    for (const type of ['pointerdown', 'pointerup', 'click']) {
+      window.addEventListener(type, onEvent, { capture: true, once: true, signal: cleanup.signal });
+    }
+    window.addEventListener('pagehide', stop, { once: true, signal: cleanup.signal });
+    window.__repairTerminalClick = { button, seen, stop };
+    return button;
+  })()`;
+  await activateLogControl(tab, repairTerminalButton);
   const liveTerminal = `document.querySelector('#highbay-agents[data-terminal][data-state="open"] .xterm-helper-textarea')`;
   const state = `(() => {
     const saved = window.__coveredStartingFile;
@@ -7446,14 +7473,24 @@ async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
       const focus = document.activeElement;
       const focusArea = focus === null ? 'none' : focus === input ? 'terminal input' :
         dock?.contains(focus) ? 'Agents' : pane?.contains(focus) ? 'checked source' : 'elsewhere';
+      const click = window.__repairTerminalClick;
+      const activation = click === undefined ? null : {
+        down: click.seen.pointerdown ?? null,
+        up: click.seen.pointerup ?? null,
+        click: click.seen.click ?? null,
+        connected: click.button.isConnected,
+        sameButton: (${terminalAction}) === click.button,
+        disabled: Boolean(click.button.disabled),
+      };
+      click?.stop();
       return { width: innerWidth, height: innerHeight, dockState: dock?.dataset.state ?? 'absent',
         dockTab: dock?.dataset.tab ?? null, terminalSelected: dock?.hasAttribute('data-terminal') === true,
         terminalMounted: Boolean(dock?.querySelector('.workspace-terminal')), terminalInput: Boolean(input),
-        sourcePresent: Boolean(pane), sourceVisible: ${sourceVisible}, focus: focusArea };
+        sourcePresent: Boolean(pane), sourceVisible: ${sourceVisible}, focus: focusArea, activation };
     })()`);
     throw new Error("The desktop repair terminal and checked source did not appear together: " + JSON.stringify(observed));
   }
-  const besideTerminal = await evaluate(tab, state);
+  const besideTerminal = await evaluate(tab, `(window.__repairTerminalClick?.stop(), ${state})`);
 
   await setViewport(tab, 390, 844, true);
   if ((await until(tab, `Boolean(${liveTerminal}) && document.querySelector('#highbay-agents').offsetHeight >= innerHeight * 0.95`)).timed_out) {
