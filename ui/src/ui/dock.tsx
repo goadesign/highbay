@@ -18,6 +18,7 @@ const dockSizeKeys = {
 const openingHeight = "--dock-opening-height";
 const preferredWidthProperty = "--dock-preferred-width";
 const workspaceWidthProperty = "--dock-workspace-width";
+const closeTopProperty = "--dock-close-top";
 // channelHeight is the height Project channel needs below the stage for its
 // reading room and composer (team.css). It raises the panel's normal height
 // (dock.css) for every tab until the panel closes.
@@ -55,18 +56,27 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size?: Dock
   const style = window.getComputedStyle(dock);
   const place = style.getPropertyValue("--dock-place").trim();
   const normalOpen = !dock.hidden && dock.dataset.state === "open" && dock.dataset.expanded !== "true";
+  // Freeze the open workspace width while closing so returning body's classic
+  // scrollbar gutter never narrows a max-width right panel and a closing
+  // bottom panel keeps its open right edge.
+  if (normalOpen && host.clientWidth > 0) {
+    host.style.setProperty(workspaceWidthProperty, `${host.clientWidth}px`);
+  }
   if (place === "right") {
     if (dock.style.getPropertyValue(openingHeight) === "") awaitingFit.add(dock);
     host.style.setProperty("--workspace-dock-h", "0px");
-    // The workspace can be narrower than the viewport when the page reserves
-    // a scrollbar gutter. Its client width includes the space the dock takes.
-    host.style.setProperty(workspaceWidthProperty, `${host.clientWidth}px`);
+    // Freeze the open viewport top while closing so a global notice above
+    // the workspace stays uncovered on exit.
+    if (normalOpen && dock.offsetHeight > 0) {
+      dock.style.setProperty(closeTopProperty, `${Math.round(dock.getBoundingClientRect().top)}px`);
+    }
     const minimum = Number.parseFloat(style.minInlineSize);
     const maximum = Number.parseFloat(style.maxInlineSize);
     reportSize(normalOpen && Number.isFinite(minimum) && Number.isFinite(maximum)
       ? { axis: "width", pixels: dock.offsetWidth, minimum, maximum } : undefined);
     return;
   }
+  dock.style.removeProperty(closeTopProperty);
   let dockHeight = dock.offsetHeight;
   if (dockHeight === 0) {
     if (dock.hidden) host.style.removeProperty("--workspace-dock-h");
@@ -157,6 +167,7 @@ function syncWorkspaceDockMetrics(dock: HTMLElement | null, reportSize: (size?: 
     observer?.disconnect();
     window.removeEventListener("resize", update);
     dock.style.removeProperty(openingHeight);
+    dock.style.removeProperty(closeTopProperty);
     host.style.removeProperty("--workspace-dock-h");
     host.style.removeProperty(workspaceWidthProperty);
   };

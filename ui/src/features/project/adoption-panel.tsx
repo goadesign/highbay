@@ -1,7 +1,7 @@
 // Discover summary, readiness findings, baseline test controls, per-request
 // service selector, and captured check-output pane for existing repositories.
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
-import { Badge, Button, DetailPane, LinkButton, PillSwitch, Select, WorkspaceLink } from "../../ui";
+import { Badge, Button, DetailPane, LinkButton, PillSwitch, Select, WorkspaceLink, useFocusOnRemoval } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type {
   BaselineTestFailure, DependencyFloorBlock, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
@@ -146,6 +146,8 @@ export function AdoptionPanel({
   onRefresh,
   renderFindingFiles,
 }: AdoptionPanelProps) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const recoverFocus = useFocusOnRemoval(headingRef);
   const serviceNoticeID = useId();
   const baselineNoticeID = useId();
   const { repository, baseline, next_action: next } = adoption;
@@ -308,7 +310,7 @@ export function AdoptionPanel({
     >
       {compactRecovery || discoverOpening ? null : <header className="adoption-head">
         <div className="adoption-title">
-          <h2>{repositoryClassLabel(repository.class)}</h2>
+          <h2 ref={headingRef} tabIndex={-1}>{repositoryClassLabel(repository.class)}</h2>
           <div className="adoption-meta">
             {repository.module_path === undefined ? null : <code>{repository.module_path}</code>}
             {commitShort === undefined || openRequest === "waits" ? null : (
@@ -372,7 +374,7 @@ export function AdoptionPanel({
 
       {checkControls === undefined ? null : (
         <DependencyCheckSection
-          adoption={adoption} openRequest={openRequest} controls={checkControls} disabled={disabled}
+          adoption={adoption} openRequest={openRequest} controls={checkControls} disabled={disabled} recoverFocus={recoverFocus}
         />
       )}
 
@@ -434,7 +436,7 @@ export function AdoptionPanel({
             {firstCommitTest ? null : baselineAction}
             {checkControls === undefined ? null : (
               <RepositoryCheckButtons
-                stop={stopBaseline} restart={restartBaseline} controls={checkControls} disabled={disabled}
+                stop={stopBaseline} restart={restartBaseline} controls={checkControls} disabled={disabled} recoverFocus={recoverFocus}
                 describedBy={baselineDetail === undefined ? undefined : baselineNoticeID}
                 stopDescribedBy={baselineDetail === undefined ? undefined
                   : currentRun ? runningCheckStopDescription(baselineNoticeID) : baselineNoticeID}

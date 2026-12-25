@@ -135,7 +135,7 @@ export function migrationStatusSummary(
       return {
         badgeVariant: "accent",
         badgeLabel: "Waiting for baseline",
-        detail: standalone ? "The Architect can plan the move after the repository checks pass." : "Your feature request stays saved until baseline tests pass.",
+        detail: standalone ? "The Architect can plan the move after the repository checks pass." : "Your request is saved. Highbay can plan the migration once the baseline tests pass.",
       };
     case "waiting_for_architect":
       return {

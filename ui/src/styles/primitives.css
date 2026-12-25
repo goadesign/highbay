@@ -42,11 +42,18 @@
   transform: translateY(0);
 }
 
-/* Global notices sit above the workspace. */
+/* Global notices sit above the workspace. When the Agents dock is open, root
+   owns the viewport height so notices keep their natural height and scroll
+   only if taller than the space left above the workspace's minimum. */
 #highbay-workspace-root {
   display: flex;
   flex-direction: column;
   min-block-size: 100dvh;
+}
+
+#highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state="open"]:not([hidden])) {
+  block-size: 100dvh;
+  overflow: hidden;
 }
 
 #highbay-workspace-view[hidden] {
@@ -59,6 +66,12 @@
 #highbay-workspace-notices {
   flex: 0 0 auto;
   padding: 0.35rem 1rem 0;
+}
+
+#highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state="open"]:not([hidden])) > #highbay-workspace-notices {
+  flex: 0 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
 }
 
 #highbay-workspace-view {

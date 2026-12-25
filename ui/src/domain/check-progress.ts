@@ -1,7 +1,13 @@
-// Pure presentation of what Highbay observed of a running repository check,
-// for its card in Discover and its row in the project's Activity.
-import type { RepositoryCheckActivity, RunningRepositoryCheck } from "../types";
-import { baselineCheckLabel, dependencyCheckLabel, serviceBoundaryCheckLabel, unsavedResultLabel } from "./adoption";
+// Single semantic owner for what Highbay observed of a running repository
+// check and the page's contact with Highbay about it, shared by Discover
+// cards, Designing rows, saved-request headings, and project Activity.
+import type {
+  BaselineCheck, DependencyCheck, RepositoryCheckActivity, RunningRepositoryCheck, WorkspaceActivity,
+} from "../types";
+import type { AdoptionBadgeVariant } from "./adoption";
+
+// CheckContactState is the page's contact with Highbay for a running check.
+export type CheckContactState = "recent" | "stale" | "reconnecting";
 
 // RunningCheckReport is what Highbay observed of a running check last, at two
 // lengths from one observation: fact leads with what changes, for a one-line
@@ -10,6 +16,68 @@ import { baselineCheckLabel, dependencyCheckLabel, serviceBoundaryCheckLabel, un
 // this server observed nothing of the check, so a one-line row names the
 // check instead.
 export type RunningCheckReport = { fact?: string; sentence: string };
+
+// unsavedResultLabel names a check whose result Highbay retries to save.
+export const unsavedResultLabel = "Result not saved";
+
+// staleCheckWait explains a late server answer on check notices and Activity.
+export const staleCheckWait = "Waiting for an update from Highbay.";
+
+// serviceBoundaryCheckLabel names the running service boundary check.
+export const serviceBoundaryCheckLabel = "Checking service boundaries";
+
+// dependencyCheckLabel names the design dependency check from its server state.
+export function dependencyCheckLabel(state: DependencyCheck["state"] | undefined): string {
+  switch (state) {
+    case "stopping":
+      return "Stopping dependency check";
+    case "passed":
+      return "Design dependencies passed";
+    default:
+      return "Checking design dependencies";
+  }
+}
+
+// baselineCheckLabel names the baseline tests from their server state.
+export function baselineCheckLabel(state: BaselineCheck["state"] | undefined): string {
+  return state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
+}
+
+// runningCheckBadge maps a running check and its contact state to the badge
+// variant and label shown beside a check's card heading.
+export function runningCheckBadge(
+  running: RunningRepositoryCheck,
+  contact: CheckContactState | undefined,
+  liveLabel = "Running",
+): { variant: AdoptionBadgeVariant; label: string } {
+  if (contact === "reconnecting") return { variant: "warning", label: "Reconnecting" };
+  if (contact === "stale") return { variant: "outline", label: "No recent update" };
+  if (running.progress.type === "unsaved") return { variant: "warning", label: unsavedResultLabel };
+  if (running.progress.type === "unobserved") return { variant: "outline", label: "Started earlier" };
+  return { variant: "accent", label: liveLabel };
+}
+
+// runningCheckWaitLabel names what a saved request awaits in a Designing row
+// or saved-request heading when the check's server state is unobserved or
+// unsaved, without claiming current activity. Returns undefined otherwise.
+export function runningCheckWaitLabel(
+  kind: "baseline" | "dependencies" | "repair" | "dependency_update",
+  running: RunningRepositoryCheck | undefined,
+): string | undefined {
+  if (running?.progress.type === "unsaved") {
+    switch (kind) {
+      case "baseline": return "Baseline test result not saved";
+      case "dependencies": return "Dependency check result not saved";
+      case "repair": return "Test fix result not saved";
+      case "dependency_update": return "Dependency update result not saved";
+    }
+  }
+  if (running?.progress.type === "unobserved") {
+    if (kind === "baseline") return "Baseline tests started earlier";
+    if (kind === "dependencies") return "Dependency check started earlier";
+  }
+  return undefined;
+}
 
 // runningCheckReport says what Highbay observed of a running check last: its
 // step, the packages go test checked so far, that this server cannot follow
@@ -98,16 +166,45 @@ export function slotCheckOperation(
   }
 }
 
-// checkObservation gives a check's row at two lengths: the one-line row leads
-// with the short fact of what Highbay observed, and the activity list follows
-// the check's name with the card's full sentence. A result Highbay retries to
-// save belongs to a check whose helper returned, so the list says only that,
-// never that the check still runs.
+// observedCheckOperationIDs derives the running check operation IDs from the
+// typed activity actors so Activity subscribes only to primitive contact state
+// transitions for the checks it displays.
+export function observedCheckOperationIDs(
+  observed: readonly WorkspaceActivity[],
+  repairOpID: string | undefined,
+): { repositoryCheckOpID?: string; repairCheckOpID?: string } {
+  let repositoryCheckOpID: string | undefined;
+  let repairCheckOpID: string | undefined;
+  for (const { work } of observed) {
+    for (const { actor } of work) {
+      if (actor.type === "repository_check" && actor.value.state.type === "progress") {
+        repositoryCheckOpID = actor.value.state.value.observation.op_id;
+      } else if (actor.type === "highbay" && actor.value === "repair_check") {
+        repairCheckOpID = repairOpID;
+      }
+    }
+  }
+  return { repositoryCheckOpID, repairCheckOpID };
+}
+
+// checkObservation gives a check's row at two lengths plus its tone: the
+// one-line row leads with the short fact (or "No recent update" when an answer
+// is late), and the list follows the check's name with the card's sentence.
+// Only live server-observed work uses "working"; stale, unobserved, and
+// unsaved checks stay "unconfirmed".
 export function checkObservation(
-  operation: string, running: RunningRepositoryCheck | undefined, disconnected: boolean | undefined,
-): { summary: string; detail: string } {
-  if (running === undefined) return { summary: operation, detail: operation };
-  const report = runningCheckReport(running, disconnected);
+  operation: string,
+  running: RunningRepositoryCheck | undefined,
+  contact?: CheckContactState,
+): { summary: string; detail: string; tone: "working" | "unconfirmed" } {
+  if (running === undefined) return { summary: operation, detail: operation, tone: "working" };
+  const report = runningCheckReport(running, contact === "reconnecting");
   const summary = running.progress.type === "unsaved" ? report.sentence : `${operation} · ${report.sentence}`;
-  return { summary, detail: report.fact ?? operation };
+  const detail = report.fact ?? operation;
+  if (contact === "stale") {
+    return { summary: `${summary} ${staleCheckWait}`, detail: "No recent update", tone: "unconfirmed" };
+  }
+  const unconfirmed = contact === "reconnecting" ||
+    running.progress.type === "unobserved" || running.progress.type === "unsaved";
+  return { summary, detail, tone: unconfirmed ? "unconfirmed" : "working" };
 }

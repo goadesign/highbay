@@ -7,9 +7,10 @@ import {
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
 import {
-  adoptionReadinessBadge, checkoutSetupStep, currentBaselineRecovery, dependencyCheckFailure, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
-  needsServiceChoice, repositorySetupHeading, shortCommit, type OpenCheckOutput, type StartState,
+  adoptionReadinessBadge, baselineCheckLabel, checkoutSetupStep, currentBaselineRecovery, dependencyCheckFailure, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
+  needsServiceChoice, repositorySetupHeading, runningCheckFor, shortCommit, type OpenCheckOutput, type StartState,
 } from "../../domain/adoption";
+import { runningCheckWaitLabel } from "../../domain/check-progress";
 import { migrationHeadingForBrief } from "../../domain/migration";
 import {
   baselineRepairUnderway, earlierStartingBaselineForRequest, isActiveTestRepair, repairHeadingForBrief, repairStartingBaseline,
@@ -286,14 +287,23 @@ export function BriefView({
   // that waits for the owner's confirmation holds every request, migrations
   // included, so its step names the request first.
   const confirmHeld = !hasDesign && adoption?.next_action === "confirm_check_stopped";
+  const migrationBaselineHeading = heldByMigration && migration.state === "waiting_for_baseline"
+    ? incompleteCheck?.title
+      ?? (adoption?.next_action === "wait_for_baseline"
+        ? runningCheckWaitLabel("baseline", runningCheckFor(adoption, adoption.baseline?.op_id))
+          ?? (adoption.baseline?.state === "stopping" ? baselineCheckLabel("stopping") : undefined)
+        : undefined)
+    : undefined;
   const setupStage: StageHeading | undefined = confirmHeld
     ? repositoryHeading === undefined ? undefined : { text: repositoryHeading, names: "other" }
     : waitsOnCheck ? { text: "Your request is saved", names: "request" }
-    : underway !== undefined ? { text: "Highbay is fixing the failing tests", names: "other" }
-    : check !== undefined ? { text: adoptionReadinessBadge(check).label, names: "other" }
+    : underway !== undefined
+      ? { text: runningCheckWaitLabel("repair", underway.running_check) ?? "Highbay is fixing the failing tests", names: "other" }
+    : check !== undefined
+      ? { text: runningCheckWaitLabel("dependencies", runningCheckFor(check, check.dependency_check?.op_id)) ?? adoptionReadinessBadge(check).label, names: "other" }
     : heldByMigration && (activeRepair === undefined || migration.state !== "waiting_for_baseline")
-      ? migration.state === "waiting_for_baseline" && incompleteCheck?.title !== undefined
-        ? { text: incompleteCheck.title, names: "other" }
+      ? migrationBaselineHeading !== undefined
+        ? { text: migrationBaselineHeading, names: "other" }
         : { text: migrationHeadingForBrief(migration, brief.action, blockedByTests), names: "migration" }
       : activeRepair !== undefined ? { text: repairHeadingForBrief(activeRepair), names: "other" }
         : canStartSaved || repositoryHeading === undefined ? undefined : { text: repositoryHeading, names: "other" };
