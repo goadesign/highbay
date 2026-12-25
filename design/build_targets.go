@@ -150,6 +150,21 @@ var DetachedWorkingCopy = Type("DetachedWorkingCopy", func() {
 	Description("The Builder's copy is checked out directly at the observed commit.")
 })
 
+// IgnoredCollisionPage lists current ignored obstructions without granting file reads.
+var IgnoredCollisionPage = Type("IgnoredCollisionPage", func() {
+	Description("A page of current ignored paths a Builder's branch switch would replace. Reading it does not update the saved review.")
+	Attribute("paths", ArrayOf(String), "Escaped paths relative to the working copy folder, displayed as given.", func() { MaxLength(50) })
+	Attribute("total", Int, "Number of ignored paths blocking the switch in this listing.", func() { Minimum(0) })
+	Attribute("next_cursor", String, "Continuation for this exact listing, when more paths remain.", func() { MaxLength(256) })
+	Required("paths", "total")
+})
+
+// WorkingCopyRecovery identifies the local Git action the owner needs to take.
+var WorkingCopyRecovery = Type("WorkingCopyRecovery", String, func() {
+	Description("Whether the listed paths need preservation of a separate staged version or recovery of an incomplete checkout.")
+	Enum("staged_versions", "incomplete_checkout")
+})
+
 // WorkingCopyReview describes Git evidence that the owner needs to review.
 var WorkingCopyReview = Type("WorkingCopyReview", func() {
 	Description("A Builder stopped at a Git check because the copy holds changes that need the owner's review. The evidence records what the check observed. Check the copy again after preserving the work.")
@@ -165,8 +180,10 @@ var WorkingCopyReview = Type("WorkingCopyReview", func() {
 	Attribute("commit", RepositoryCommit, "Commit checked out when Highbay observed the block.")
 	Attribute("expected_branch", String, "The branch the Builder is assigned to.", func() { MinLength(1) })
 	Attribute("expected_base", RepositoryCommit, "The assigned branch's expected base commit.")
-	Attribute("paths", ArrayOf(String), "Up to five affected paths from the working copy check.", func() { MaxLength(5) })
-	Attribute("path_count", Int, "Total affected paths in that check.", func() { Minimum(0) })
+	Attribute("paths", ArrayOf(String), "Up to five ordinary uncommitted paths requiring the owner's review.", func() { MaxLength(5) })
+	Attribute("path_count", Int, "Total ordinary uncommitted paths requiring the owner's review.", func() { Minimum(0) })
+	Attribute("ignored_path_count", Int, "Number of ignored files the last completed review found in the way of the assigned branch. The project owner can open the live list to locate those files.", func() { Minimum(1) })
+	Attribute("recovery", WorkingCopyRecovery, "The specific recovery needed for the listed ordinary paths, when the review found one.")
 	Attribute("observed_at", String, "Time the check captured this evidence.", func() { Format(FormatDateTime) })
 	Required("id", "folder", "checkout", "commit", "expected_branch", "expected_base", "paths", "path_count", "observed_at")
 })
@@ -465,6 +482,32 @@ func buildTargetMethods() {
 			Response(StatusOK)
 			Response("target_changed", StatusConflict)
 			Response("conflict", StatusConflict)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("list_build_ignored_collision_paths", func() {
+		Description("List the ignored files that currently block a Builder's switch for an open working copy review. Only the project owner can read their path labels. The read changes neither the saved review nor the Builder's assignment.")
+		Payload(func() {
+			Attribute("target_id", BuildTargetID, "The current build target whose review the owner opened.")
+			Attribute("review_id", WorkingCopyReviewID, "The open working copy review whose ignored paths the owner wants to locate.")
+			Attribute("cursor", String, "Continuation for an earlier page of the same listing.", func() { MaxLength(256) })
+			Required("target_id", "review_id")
+		})
+		Result(IgnoredCollisionPage)
+		Error("not_found", ErrorResult, "The working copy review is no longer open.")
+		Error("target_changed", BuildTargetChanged, "The build target changed before Highbay could list the paths.")
+		Error("conflict", ErrorResult, "The copy is busy, the build is paused, or the listing changed. The owner can reopen the list.")
+		Error("unprocessable", ErrorResult, "The continuation does not identify a page in this listing.")
+		Error("unavailable", ErrorResult, "Highbay could not read the working copy or the assigned branch.")
+		HTTP(func() {
+			GET("/build/target/{target_id}/working-copy-reviews/{review_id}/ignored-paths")
+			Param("cursor")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("target_changed", StatusConflict)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
 			Response("unavailable", StatusServiceUnavailable)
 		})
 	})

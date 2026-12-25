@@ -25,6 +25,7 @@ import (
 // target of the same build then keeps the owner's keyboard place, including
 // when the owner adds a change from Build and when that change is set aside.
 // A new numbered build closes the files and gives focus to its heading.
+// A recheck that still has a blocker keeps focus and the next Tab destination.
 func TestViewsPageShowsWorkingCopyFilesInARealBrowser(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -48,6 +49,7 @@ func TestViewsPageShowsWorkingCopyFilesInARealBrowser(t *testing.T) {
 	require.NoError(t, err)
 	journey := &workingCopyBuildJourney{startedAt: time.Unix(1, 0).UTC().Format(time.RFC3339)}
 	ps := startPageServer(t, checkedWorkingCopyPageFixture{fixture, checkedCommit, journey})
+	recheck := fmt.Sprintf("POST /build/target/%s/working-copy-reviews/%s/check", fixture.progress.Target.ID, review.ID)
 	ps.act("finish-copy-check", func() {
 		fixture.mu.Lock()
 		defer fixture.mu.Unlock()
@@ -90,6 +92,7 @@ func TestViewsPageShowsWorkingCopyFilesInARealBrowser(t *testing.T) {
 		"change": fixture.merged.Agreements[0].ChangeID, "checked_copy_commit": checkedCommit,
 		"checkout_folder": review.Folder, "checkout_branch": checkoutBranch, "build_branch": review.ExpectedBranch,
 		"working_copy_review": true, "capture_directory": os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
+		"working_copy_recheck": recheck,
 	})
 	require.NoError(t, err)
 	input := filepath.Join(t.TempDir(), "working-copy.json")
@@ -118,6 +121,23 @@ type workingCopyBuildJourney struct {
 	startedAt string
 	// targets numbers the successor targets the journey accepted.
 	targets int
+}
+
+// CheckBuildWorkingCopy returns the current observation when the files still
+// block the switch. It accepts only the review the existing window can show.
+func (fixture checkedWorkingCopyPageFixture) CheckBuildWorkingCopy(
+	_ context.Context, p *genhighbay.CheckBuildWorkingCopyPayload,
+) (*genhighbay.BuildTargetProgress, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	if fixture.progress.Target.ID != p.TargetID || len(fixture.progress.WorkerBlockers) == 0 {
+		return nil, genhighbay.MakeConflict(errors.New("the fixture review changed"))
+	}
+	review, ok := fixture.progress.WorkerBlockers[0].Blocker.AsWorkingCopyReview()
+	if !ok || review.ID != p.ReviewID {
+		return nil, genhighbay.MakeConflict(errors.New("the fixture review changed"))
+	}
+	return fixture.progress, nil
 }
 
 // GetWorkspace reports the journey's ready change, waiting outside the build

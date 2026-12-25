@@ -11,6 +11,7 @@ import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress, BuildWorkerBlocker,
   TeamRoleState, WorkspaceAgentActivity,
 } from "../../types";
+import type { WorkspaceRequest } from "../../workspace-route";
 import {
   BuildDetailPane, BuilderCopyReview, BuildStatusMark,
   type BuildFlowLabel, type BuildServiceDetailRow, type BuildWorkerActions, type WorkingCopyReview,
@@ -117,6 +118,8 @@ interface BuildViewProps {
   onApproveStartup?: (version: string) => void;
   onMessageTester?: () => void;
   copyReviews?: {
+    targetID: BuildTargetProgress["target"]["id"];
+    request: WorkspaceRequest;
     requests: readonly { review: WorkingCopyReview; handle: string; serviceKey: string; role?: TeamRoleState }[];
     recheck: (reviewID: WorkingCopyReview["id"]) => void;
   };
@@ -794,7 +797,10 @@ export function BuildView({
             const source = service === undefined ? undefined : serviceFilesSource(service);
             const canOpenPath = source?.type === "working_copy";
             const builder = serviceBuilderTitle(serviceKey, serviceTitles, singleServiceKey);
-            return <BuilderCopyReview key={review.id} review={review}
+            const hasMoreOrdinaryPaths = review.path_count > review.paths.length;
+            const browseCopy = !selectedService && source !== undefined && (hasMoreOrdinaryPaths ||
+              (review.ignored_path_count === undefined && (!canOpenPath || review.paths.length === 0)));
+            return <BuilderCopyReview key={review.id} review={review} targetID={copyReviews.targetID} request={copyReviews.request}
               builder={selectedService ? undefined : builder}
               checkFor={copyReviews.requests.length > 1 ? builder : undefined}
               busy={busy || offline} checking={checkingCopy === review.id}
@@ -805,8 +811,7 @@ export function BuildView({
               }}
               onOpenPath={onReviewFiles === undefined || !canOpenPath ? undefined
                 : (path, opener) => onReviewFiles(serviceKey, path, opener)}
-              onBrowse={onReviewFiles === undefined || selectedService || source === undefined ||
-                (canOpenPath && review.paths.length > 0) ? undefined
+              onBrowse={onReviewFiles === undefined || !browseCopy ? undefined
                 : (opener) => onReviewFiles(serviceKey, undefined, opener)}
               actions={<>
                 {role === undefined || workerActions === undefined ? null : (

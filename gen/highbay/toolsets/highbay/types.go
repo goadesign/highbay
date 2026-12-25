@@ -5003,6 +5003,8 @@ type (
 		// Name of the branch checked out in the copy.
 		Name string
 	}
+	// WorkingCopyRecovery is a nested type used by the generated JSON contract.
+	WorkingCopyRecovery = string
 	// WorkingCopyReview is a nested type used by the generated JSON contract.
 	WorkingCopyReview = struct {
 		// Identity of this request to review a working copy.
@@ -5017,10 +5019,17 @@ type (
 		ExpectedBranch string
 		// The assigned branch's expected base commit.
 		ExpectedBase RepositoryCommit
-		// Up to five affected paths from the working copy check.
+		// Up to five ordinary uncommitted paths requiring the owner's review.
 		Paths []string
-		// Total affected paths in that check.
+		// Total ordinary uncommitted paths requiring the owner's review.
 		PathCount int
+		// Number of ignored files the last completed review found in the way of the
+		// assigned branch. The project owner can open the live list to locate those
+		// files.
+		IgnoredPathCount *int
+		// The specific recovery needed for the listed ordinary paths, when the review
+		// found one.
+		Recovery *WorkingCopyRecovery
 		// Time the check captured this evidence.
 		ObservedAt string
 	}

@@ -309,7 +309,7 @@ export interface BuildWorker {
 }
 
 export interface BuildWorkerBlocker {
-  blocker: ({ "kind": "ended_managed" } | { "kind": "needs_attention"; "reason": "auth" | "permission" | "question" | "unknown" | "error" | "first_turn_without_tools" } | { "kind": "unavailable" } | { "checkout": ({ "kind": "on_branch"; "name": string } | { "kind": "detached" }); "commit": string; "expected_base": string; "expected_branch": string; "folder": string; "id": string; "kind": "working_copy_review"; "observed_at": string; "path_count": number; "paths": string[] });
+  blocker: ({ "kind": "ended_managed" } | { "kind": "needs_attention"; "reason": "auth" | "permission" | "question" | "unknown" | "error" | "first_turn_without_tools" } | { "kind": "unavailable" } | { "checkout": ({ "kind": "on_branch"; "name": string } | { "kind": "detached" }); "commit": string; "expected_base": string; "expected_branch": string; "folder": string; "id": string; "ignored_path_count"?: number; "kind": "working_copy_review"; "observed_at": string; "path_count": number; "paths": string[]; "recovery"?: "staged_versions" | "incomplete_checkout" });
   worker: BuildWorker;
 }
 
@@ -723,6 +723,12 @@ export interface GoaTypeSource {
 }
 
 export type IdleAgentActivity = Record<string, never>;
+
+export interface IgnoredCollisionPage {
+  next_cursor?: string;
+  paths: string[];
+  total: number;
+}
 
 export interface InstalledAgentExecutable {
   client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
@@ -2819,6 +2825,12 @@ export interface CheckBuildWorkingCopyRequest {
   "review_id": string;
 }
 
+export interface ListBuildIgnoredCollisionPathsRequest {
+  "cursor"?: string;
+  "target_id": string;
+  "review_id": string;
+}
+
 export interface ListBuildWorkingCopyFilesRequest {
   "query"?: string;
   "cursor"?: string;
@@ -3066,6 +3078,7 @@ export interface Operations {
   finish_build_setup: { request: FinishBuildSetupRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
   start_build_workers: { request: StartBuildWorkersRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
   check_build_working_copy: { request: CheckBuildWorkingCopyRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
+  list_build_ignored_collision_paths: { request: ListBuildIgnoredCollisionPathsRequest; result: IgnoredCollisionPage; failure: ServerError | BuildTargetChanged };
   list_build_working_copy_files: { request: ListBuildWorkingCopyFilesRequest; result: WorkingCopyFiles; failure: ServerError | BuildTargetChanged };
   get_build_working_copy_file: { request: GetBuildWorkingCopyFileRequest; result: WorkingCopyFileDetail; failure: ServerError | BuildTargetChanged };
   list_service_commit_files: { request: ListServiceCommitFilesRequest; result: ServiceCommitFiles; failure: ServerError | BuildTargetChanged };
@@ -3464,6 +3477,15 @@ function encodeStartBuildWorkers(request: StartBuildWorkersRequest): EncodedRequ
 
 function encodeCheckBuildWorkingCopy(request: CheckBuildWorkingCopyRequest): EncodedRequest {
   return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/working-copy-reviews/" + encodeURIComponent(String(request.review_id)) + "/check", body: undefined };
+}
+
+function encodeListBuildIgnoredCollisionPaths(request: ListBuildIgnoredCollisionPathsRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  if (request.cursor !== undefined) {
+    query.set("cursor", String(request.cursor));
+  }
+  const search = query.toString();
+  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/working-copy-reviews/" + encodeURIComponent(String(request.review_id)) + "/ignored-paths" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeListBuildWorkingCopyFiles(request: ListBuildWorkingCopyFilesRequest): EncodedRequest {
@@ -4020,6 +4042,11 @@ function decodeCheckBuildWorkingCopyFailure(status: number, value: unknown): val
     (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
 }
 
+function decodeListBuildIgnoredCollisionPathsFailure(status: number, value: unknown): value is Operations["list_build_ignored_collision_paths"]["failure"] {
+  return isServerError(value) ||
+    (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
+}
+
 function decodeListBuildWorkingCopyFilesFailure(status: number, value: unknown): value is Operations["list_build_working_copy_files"]["failure"] {
   return isServerError(value) ||
     (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
@@ -4305,6 +4332,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   finish_build_setup: { method: "POST", success: 200, encode: encodeFinishBuildSetup, decode: isBuildTargetProgress, decodeFailure: decodeFinishBuildSetupFailure },
   start_build_workers: { method: "POST", success: 200, encode: encodeStartBuildWorkers, decode: isBuildTargetProgress, decodeFailure: decodeStartBuildWorkersFailure },
   check_build_working_copy: { method: "POST", success: 200, encode: encodeCheckBuildWorkingCopy, decode: isBuildTargetProgress, decodeFailure: decodeCheckBuildWorkingCopyFailure },
+  list_build_ignored_collision_paths: { method: "GET", success: 200, encode: encodeListBuildIgnoredCollisionPaths, decode: isIgnoredCollisionPage, decodeFailure: decodeListBuildIgnoredCollisionPathsFailure },
   list_build_working_copy_files: { method: "GET", success: 200, encode: encodeListBuildWorkingCopyFiles, decode: isWorkingCopyFiles, decodeFailure: decodeListBuildWorkingCopyFilesFailure },
   get_build_working_copy_file: { method: "GET", success: 200, encode: encodeGetBuildWorkingCopyFile, decode: isWorkingCopyFileDetail, decodeFailure: decodeGetBuildWorkingCopyFileFailure },
   list_service_commit_files: { method: "GET", success: 200, encode: encodeListServiceCommitFiles, decode: isServiceCommitFiles, decodeFailure: decodeListServiceCommitFilesFailure },
@@ -6160,6 +6188,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "id": {
                 "type": "string"
               },
+              "ignored_path_count": {
+                "type": "integer",
+                "minimum": 1
+              },
               "kind": {
                 "type": "string",
                 "enum": [
@@ -6179,6 +6211,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "items": {
                   "type": "string"
                 }
+              },
+              "recovery": {
+                "type": "string",
+                "enum": [
+                  "staged_versions",
+                  "incomplete_checkout"
+                ]
               }
             },
             "additionalProperties": false
@@ -9370,6 +9409,29 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   },
   "IdleAgentActivity": {
     "type": "object",
+    "additionalProperties": false
+  },
+  "IgnoredCollisionPage": {
+    "type": "object",
+    "required": [
+      "paths",
+      "total"
+    ],
+    "properties": {
+      "next_cursor": {
+        "type": "string"
+      },
+      "paths": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "total": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
     "additionalProperties": false
   },
   "InstalledAgentExecutable": {
@@ -20274,6 +20336,11 @@ export function isFileChangeDetail(value: unknown): value is FileChangeDetail {
 // isGetRepositoryDocumentResponseBody validates a parsed answer against the generated GetRepositoryDocumentResponseBody schema.
 export function isGetRepositoryDocumentResponseBody(value: unknown): value is GetRepositoryDocumentResponseBody {
   return matchesSchema(value, { $ref: "#/$defs/GetRepositoryDocumentResponseBody" });
+}
+
+// isIgnoredCollisionPage validates a parsed answer against the generated IgnoredCollisionPage schema.
+export function isIgnoredCollisionPage(value: unknown): value is IgnoredCollisionPage {
+  return matchesSchema(value, { $ref: "#/$defs/IgnoredCollisionPage" });
 }
 
 // isLegacyCleanup validates a parsed answer against the generated LegacyCleanup schema.

@@ -37,9 +37,10 @@ type (
 
 	// builderCopyDestination identifies the slot's current branch and base.
 	builderCopyDestination struct {
-		service string
-		branch  string
-		base    string
+		service  string
+		branch   string
+		base     string
+		joinBase string
 	}
 )
 
@@ -61,37 +62,54 @@ func (c *ControlPlane) CheckBuildWorkingCopy(
 	return c.readBuildTarget(work, team, targetID)
 }
 
-// recheckBuilderCopyReview keeps the workspace and copy binding stable until
-// the current review records its observation or clearance.
+// recheckBuilderCopyReview saves the current observation and makes the
+// assignment unread when neither obstruction remains.
 func (c *ControlPlane) recheckBuilderCopyReview(ctx context.Context, targetID, reviewID string) error {
+	_, err := c.withBuilderCopyReview(ctx, targetID, reviewID,
+		func(workspace string, build buildFile, review builderCopyReview) error {
+			observation, err := c.observeBuilderCopyReview(ctx, workspace, build, review)
+			if err != nil {
+				return genhighbay.MakeUnavailable(err)
+			}
+			return c.finishBuilderCopyReview(ctx, workspace, review, observation)
+		})
+	return err
+}
+
+// withBuilderCopyReview binds the target, workspace and slot while an owner
+// reads the review's checkout. A missing or resumed review runs no callback.
+func (c *ControlPlane) withBuilderCopyReview(
+	ctx context.Context, targetID, reviewID string,
+	read func(workspace string, build buildFile, review builderCopyReview) error,
+) (bool, error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	workspace := c.activeWorkspaceDir
 	c.mu.RLock()
 	build, _, err := c.buildAtTarget(ctx, workspace, targetID)
-	c.mu.RUnlock()
 	if err != nil {
-		return err
+		c.mu.RUnlock()
+		return false, err
 	}
 	review, ok := build.copyReviewByID(reviewID)
 	if !ok || review.Resumed {
-		return nil
+		c.mu.RUnlock()
+		return false, nil
 	}
 	if build.Paused || !build.targetSetupAcceptsWork() {
-		return genhighbay.MakeConflict(errors.New("Resume the build before checking the Builder's copy."))
+		c.mu.RUnlock()
+		return true, genhighbay.MakeConflict(errors.New("Resume the build before checking the Builder's copy."))
 	}
 	turn := c.builderSlotTurns[review.Slot]
 	select {
 	case turn <- struct{}{}:
+		c.mu.RUnlock()
 		defer func() { <-turn }()
 	default:
-		return genhighbay.MakeConflict(errors.New("The Builder's copy is in use. Check it again when the current operation ends."))
+		c.mu.RUnlock()
+		return true, genhighbay.MakeConflict(errors.New("The Builder's copy is in use. Check it again when the current operation ends."))
 	}
-	observation, err := c.observeBuilderCopyReview(ctx, workspace, build, review)
-	if err != nil {
-		return genhighbay.MakeUnavailable(err)
-	}
-	return c.finishBuilderCopyReview(ctx, workspace, review, observation)
+	return true, read(workspace, build, review)
 }
 
 // builderCopyDestination derives the expected branch from the current active
@@ -101,9 +119,14 @@ func (build buildFile) builderCopyDestination(slot int) (builderCopyDestination,
 	if idx < 0 {
 		return builderCopyDestination{}, false
 	}
-	service := build.Slices[idx].ServiceKey
+	slice := build.Slices[idx]
+	joinBase := build.BaseCommits[slice.BaseGeneration]
+	if joinBase == "" {
+		joinBase = build.BaseCommits[build.BaseGeneration]
+	}
 	return builderCopyDestination{
-		service: service, branch: testwriter.SliceBranch(build.Number, service), base: build.CurrentBaseCommit(),
+		service: slice.ServiceKey, branch: testwriter.SliceBranch(build.Number, slice.ServiceKey),
+		base: build.CurrentBaseCommit(), joinBase: joinBase,
 	}, true
 }
 
@@ -169,20 +192,44 @@ func (c *ControlPlane) refuseBuilderCheckout(
 	if !assigned {
 		return genhighbay.MakeWorkingCopyBusy(errors.New("The Builder assignment changed. Read it again."))
 	}
-	refusal := copyOffBranchRefusal(
-		testwriter.BuilderSlotRole(slot), build.ChangeID, destination.branch, joined, facts, operation,
-	)
-	// A review protects uncommitted work outside the assigned checkout.
-	// Ordinary edits on the assigned branch and running Git commands have
-	// their own retry paths and do not create an owner request.
-	if build.newestAcceptedTarget() == nil || facts.Operation != "none" || facts.IndexLock != "" ||
-		facts.UncommittedCount == 0 || (!facts.Detached && facts.Branch == destination.branch) {
-		return refusal
+	// Assignment joins already inspect ignored paths. A report can find an
+	// off-branch checkout without attempting a join, so inspect it here.
+	role := testwriter.BuilderSlotRole(slot)
+	offBranch := facts.Detached || facts.Branch != destination.branch
+	canReview := offBranch && build.newestAcceptedTarget() != nil && facts.Operation == "none" && facts.IndexLock == ""
+	if canReview && operation != "get_builder_assignment" {
+		collisions, err := copy.InspectSliceJoin(ctx, build.Number, destination.branch, destination.joinBase, facts)
+		if err != nil {
+			return err
+		}
+		facts.ConflictPaths = collisions.Paths
+		facts.IncompleteSwitch, facts.StagedOnly = collisions.IncompleteSwitch, collisions.StagedOnly
 	}
-	evidence, err := readBuilderCopyEvidence(ctx, copy, testwriter.BuilderSlotRole(slot), destination, facts)
+	// Preserve the existing ordinary-only report review and staged-only
+	// refusal. A handoff from an earlier branch can carry ordinary leftovers
+	// after the owner moves an ignored obstruction.
+	ordinary := facts.UncommittedCount > 0 && (facts.UncommittedBlocksSliceJoin(build.Number) ||
+		facts.IncompleteSwitch || len(facts.StagedOnly) > 0 ||
+		(operation != "get_builder_assignment" && len(facts.ConflictPaths) == 0))
+	requestReview := canReview && (ordinary || len(facts.ConflictPaths) > 0)
+	if !offBranch || (!requestReview && facts.UncommittedCount == 0) {
+		return copyOffBranchRefusal(role, build.ChangeID, destination.branch, joined, facts, operation)
+	}
+	// Even when an index lock prevents opening an owner review, an incoming
+	// path already staged by an interrupted switch is private to the owner.
+	head, err := copy.Head(ctx)
 	if err != nil {
 		return err
 	}
+	visible, err := copy.SliceReviewFacts(ctx, head, destination.branch, destination.joinBase, facts)
+	if err != nil {
+		return genhighbay.MakeUnavailable(err)
+	}
+	refusal := copyOffBranchRefusal(role, build.ChangeID, destination.branch, joined, visible, operation)
+	if !requestReview {
+		return refusal
+	}
+	evidence := builderCopyEvidence(role, destination, head, visible, ordinary)
 	saved, err := c.startBuilderCopyReview(ctx, build, slot, evidence)
 	if err != nil {
 		return err
@@ -262,42 +309,80 @@ func (review builderCopyReview) assignmentNotice(changeID string) AssignmentGene
 }
 
 // observeBuilderCopyReview checks whether the assigned checkout can be used
-// without moving uncommitted work from a different checkout.
+// without moving uncommitted work or replacing ignored evaluator files.
 func (c *ControlPlane) observeBuilderCopyReview(
 	ctx context.Context, workspace string, build buildFile, review builderCopyReview,
 ) (builderCopyObservation, error) {
 	role := testwriter.BuilderSlotRole(review.Slot)
-	copy, found, err := testwriter.OpenCopy(ctx, workspace, role)
+	copy, facts, err := openBuilderReviewCopy(ctx, workspace, role)
+	if err != nil {
+		if expectedRequestRefusal(err) {
+			return builderCopyObservation{busy: err}, nil
+		}
+		return builderCopyObservation{}, err
+	}
+	destination, _ := build.builderCopyDestination(review.Slot)
+	var collisions testwriter.SliceJoinCollisions
+	offBranch := facts.Detached || facts.Branch != destination.branch
+	if offBranch {
+		collisions, err = copy.InspectSliceJoin(ctx, build.Number, destination.branch, destination.joinBase, facts)
+	} else {
+		collisions.Head, err = copy.Head(ctx)
+	}
 	if err != nil {
 		return builderCopyObservation{}, err
 	}
+	facts.ConflictPaths = collisions.Paths
+	facts.IncompleteSwitch, facts.StagedOnly = collisions.IncompleteSwitch, collisions.StagedOnly
+	// An earlier checkout may carry ordinary leftovers on a fresh join. An
+	// existing ordinary review for a report or staged-only refusal still
+	// waits for the owner to finish preserving those paths.
+	recovery := facts.IncompleteSwitch || len(facts.StagedOnly) > 0
+	previousOrdinary := review.Evidence.PathCount > 0 && review.Evidence.Recovery == nil
+	ordinary := offBranch && facts.UncommittedCount > 0 &&
+		(recovery || facts.UncommittedBlocksSliceJoin(build.Number) || previousOrdinary)
+	if offBranch && ordinary {
+		facts, err = copy.SliceReviewFacts(ctx, collisions.Head, destination.branch, destination.joinBase, facts)
+		if err != nil {
+			return builderCopyObservation{}, err
+		}
+	}
+	return builderCopyObservation{
+		evidence: builderCopyEvidence(role, destination, collisions.Head, facts, ordinary),
+		blocked:  recovery || ordinary || len(collisions.Paths) > 0,
+	}, nil
+}
+
+// openBuilderReviewCopy observes checkout identity and unfinished Git work
+// shared by the saved review and the read-only names listing.
+func openBuilderReviewCopy(
+	ctx context.Context, workspace string, role testwriter.Role,
+) (testwriter.WorkingCopy, testwriter.CopyFacts, error) {
+	copy, found, err := testwriter.OpenCopy(ctx, workspace, role)
+	if err != nil {
+		return testwriter.WorkingCopy{}, testwriter.CopyFacts{}, err
+	}
 	if !found {
-		return builderCopyObservation{}, errors.New("The Builder's working copy is missing. Restore the copy, then check it again.")
+		return testwriter.WorkingCopy{}, testwriter.CopyFacts{}, errors.New(
+			"The Builder's working copy is missing. Restore the copy, then check it again.",
+		)
 	}
 	facts, err := copy.Facts(ctx)
 	if err != nil {
-		return builderCopyObservation{}, err
+		return copy, facts, err
 	}
 	if facts.Operation != "none" {
 		operation := strings.ReplaceAll(facts.Operation, "_", "-")
-		return builderCopyObservation{busy: genhighbay.MakeConflict(fmt.Errorf(
+		return copy, facts, genhighbay.MakeConflict(fmt.Errorf(
 			"The Builder’s copy has an unfinished Git %s. Resolve it in Git, then check the copy again.", operation,
-		))}, nil
+		))
 	}
 	if facts.IndexLock != "" {
-		return builderCopyObservation{busy: genhighbay.MakeConflict(errors.New(
+		return copy, facts, genhighbay.MakeConflict(errors.New(
 			"Git holds the index lock in the Builder’s copy. Check the copy again after the lock clears.",
-		))}, nil
+		))
 	}
-	destination, _ := build.builderCopyDestination(review.Slot)
-	evidence, err := readBuilderCopyEvidence(ctx, copy, role, destination, facts)
-	if err != nil {
-		return builderCopyObservation{}, err
-	}
-	return builderCopyObservation{
-		evidence: evidence,
-		blocked:  facts.UncommittedCount > 0 && (facts.Detached || facts.Branch != destination.branch),
-	}, nil
+	return copy, facts, nil
 }
 
 // finishBuilderCopyReview updates the same request, or records one unread
@@ -343,27 +428,40 @@ func (c *ControlPlane) finishBuilderCopyReview(
 	return nil
 }
 
-// readBuilderCopyEvidence binds the observed Git head to the blocked
-// checkout and the saved assignment. The role owns the project-relative path.
-func readBuilderCopyEvidence(
-	ctx context.Context, copy testwriter.WorkingCopy, role testwriter.Role,
-	destination builderCopyDestination, facts testwriter.CopyFacts,
-) (genhighbay.WorkingCopyReview, error) {
-	head, err := copy.Head(ctx)
-	if err != nil {
-		return genhighbay.WorkingCopyReview{}, err
-	}
+// builderCopyEvidence reports the observed ordinary paths and the ignored
+// obstruction count. The project owner obtains ignored names on demand.
+func builderCopyEvidence(
+	role testwriter.Role, destination builderCopyDestination, head string,
+	facts testwriter.CopyFacts, ordinary bool,
+) genhighbay.WorkingCopyReview {
 	evidence := genhighbay.WorkingCopyReview{
 		Folder: role.Folder, Commit: genhighbay.RepositoryCommit(head),
 		ExpectedBranch: destination.branch, ExpectedBase: genhighbay.RepositoryCommit(destination.base),
-		Paths: append([]string{}, facts.Uncommitted...), PathCount: facts.UncommittedCount,
+		Paths: []string{},
+	}
+	switch {
+	case len(facts.StagedOnly) > 0:
+		evidence.Recovery = new(genhighbay.WorkingCopyRecovery("staged_versions"))
+		evidence.PathCount = len(facts.StagedOnly)
+		for _, path := range facts.StagedOnly[:min(evidence.PathCount, 5)] {
+			evidence.Paths = append(evidence.Paths, testwriter.CleanName(path))
+		}
+	case facts.IncompleteSwitch:
+		evidence.Recovery = new(genhighbay.WorkingCopyRecovery("incomplete_checkout"))
+		fallthrough
+	case ordinary:
+		evidence.Paths = append(evidence.Paths, facts.Uncommitted...)
+		evidence.PathCount = facts.UncommittedCount
+	}
+	if count := len(facts.ConflictPaths); count > 0 {
+		evidence.IgnoredPathCount = &count
 	}
 	if facts.Detached {
 		evidence.Checkout = genhighbay.NewWorkingCopyCheckoutDetached(&genhighbay.DetachedWorkingCopy{})
 	} else {
 		evidence.Checkout = genhighbay.NewWorkingCopyCheckoutOnBranch(&genhighbay.WorkingCopyBranch{Name: facts.Branch})
 	}
-	return evidence, nil
+	return evidence
 }
 
 // validateBuilderCopyReviews protects the stored assignment identity and the
@@ -390,10 +488,25 @@ func builderCopyReviewMessage(evidence genhighbay.WorkingCopyReview) string {
 	if branch, ok := evidence.Checkout.AsOnBranch(); ok {
 		head = fmt.Sprintf("on %s at %s", formatRefusalBranch(branch.Name), evidence.Commit)
 	}
-	paths := make([]string, 0, len(evidence.Paths))
-	for _, path := range evidence.Paths {
-		paths = append(paths, formatRefusalBranch(path))
+	details := fmt.Sprintf("The Builder's copy in %s is %s. The assignment expects %s from %s.",
+		evidence.Folder, head, evidence.ExpectedBranch, evidence.ExpectedBase)
+	if recovery := evidence.Recovery; recovery != nil {
+		switch *recovery {
+		case "incomplete_checkout":
+			details += " The copy contains only part of the assigned checkout."
+		case "staged_versions":
+			details += " Switching would discard separately staged versions."
+		}
 	}
-	return fmt.Sprintf("The Builder's copy in %s is %s. The assignment expects %s from %s. Affected paths (%d): %s. Highbay kept the copy and asked the person to review the changes. Wait for the assignment notice before changing this copy.",
-		evidence.Folder, head, evidence.ExpectedBranch, evidence.ExpectedBase, evidence.PathCount, strings.Join(paths, ", "))
+	if evidence.PathCount > 0 {
+		paths := make([]string, 0, len(evidence.Paths))
+		for _, path := range evidence.Paths {
+			paths = append(paths, formatRefusalBranch(path))
+		}
+		details += fmt.Sprintf(" Affected paths (%d): %s.", evidence.PathCount, strings.Join(paths, ", "))
+	}
+	if count := evidence.IgnoredPathCount; count != nil {
+		details += fmt.Sprintf(" Ignored files blocking the switch (%d).", *count)
+	}
+	return details + " Highbay kept the copy and asked the person to review the changes. Wait for the assignment notice before changing this copy."
 }

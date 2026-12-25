@@ -425,6 +425,21 @@
   overflow-wrap: anywhere;
 }
 
+.build-copy-evidence-group:not([hidden]) {
+  display: grid;
+  gap: var(--s2);
+  min-inline-size: 0;
+}
+
+.build-copy-evidence h4 {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.build-copy-evidence-group > .ui-link-button {
+  justify-self: start;
+}
+
 .build-copy-evidence p,
 .build-copy-review-lead p,
 .build-copy-location,

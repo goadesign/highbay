@@ -12616,6 +12616,148 @@ func EncodeCheckBuildWorkingCopyError(encoder func(context.Context, http.Respons
 	}
 }
 
+// EncodeListBuildIgnoredCollisionPathsResponse returns an encoder for
+// responses returned by the highbay list_build_ignored_collision_paths
+// endpoint.
+func EncodeListBuildIgnoredCollisionPathsResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.IgnoredCollisionPage)
+		enc := encoder(ctx, w)
+		body := NewListBuildIgnoredCollisionPathsResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeListBuildIgnoredCollisionPathsRequest returns a decoder for requests
+// sent to the highbay list_build_ignored_collision_paths endpoint.
+func DecodeListBuildIgnoredCollisionPathsRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.ListBuildIgnoredCollisionPathsPayload, error) {
+	return func(r *http.Request) (*highbay.ListBuildIgnoredCollisionPathsPayload, error) {
+		var payload *highbay.ListBuildIgnoredCollisionPathsPayload
+		var (
+			targetID string
+			reviewID string
+			cursor   *string
+			err      error
+
+			params = mux.Vars(r)
+		)
+		targetID = params["target_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		reviewID = params["review_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("review_id", reviewID, "^[0-9a-f]{32}$"))
+		cursorRaw := r.URL.Query().Get("cursor")
+		if cursorRaw != "" {
+			cursor = &cursorRaw
+		}
+		if cursor != nil {
+			if utf8.RuneCountInString(*cursor) > 256 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("cursor", *cursor, utf8.RuneCountInString(*cursor), 256, false))
+			}
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewListBuildIgnoredCollisionPathsPayload(targetID, reviewID, cursor)
+
+		return payload, nil
+	}
+}
+
+// EncodeListBuildIgnoredCollisionPathsError returns an encoder for errors
+// returned by the list_build_ignored_collision_paths highbay endpoint.
+func EncodeListBuildIgnoredCollisionPathsError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListBuildIgnoredCollisionPathsNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListBuildIgnoredCollisionPathsConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "target_changed":
+			var res *highbay.BuildTargetChanged
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListBuildIgnoredCollisionPathsTargetChangedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListBuildIgnoredCollisionPathsUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListBuildIgnoredCollisionPathsUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListBuildIgnoredCollisionPathsForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeListBuildWorkingCopyFilesResponse returns an encoder for responses
 // returned by the highbay list_build_working_copy_files endpoint.
 func EncodeListBuildWorkingCopyFilesResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -21686,13 +21828,18 @@ func marshalHighbayUnavailableBuildWorkerToUnavailableBuildWorkerResponseBody(v 
 // *highbay.WorkingCopyReview.
 func marshalHighbayWorkingCopyReviewToWorkingCopyReviewResponseBody(v *highbay.WorkingCopyReview) *WorkingCopyReviewResponseBody {
 	res := &WorkingCopyReviewResponseBody{
-		ID:             string(v.ID),
-		Folder:         v.Folder,
-		Commit:         string(v.Commit),
-		ExpectedBranch: v.ExpectedBranch,
-		ExpectedBase:   string(v.ExpectedBase),
-		PathCount:      v.PathCount,
-		ObservedAt:     v.ObservedAt,
+		ID:               string(v.ID),
+		Folder:           v.Folder,
+		Commit:           string(v.Commit),
+		ExpectedBranch:   v.ExpectedBranch,
+		ExpectedBase:     string(v.ExpectedBase),
+		PathCount:        v.PathCount,
+		IgnoredPathCount: v.IgnoredPathCount,
+		ObservedAt:       v.ObservedAt,
+	}
+	if v.Recovery != nil {
+		recovery := string(*v.Recovery)
+		res.Recovery = &recovery
 	}
 	if v.Checkout.Kind() != "" {
 		switch string(v.Checkout.Kind()) {

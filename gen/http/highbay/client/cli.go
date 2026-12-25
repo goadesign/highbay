@@ -4000,6 +4000,52 @@ func BuildCheckBuildWorkingCopyPayload(highbayCheckBuildWorkingCopyTargetID *str
 	return v, nil
 }
 
+// BuildListBuildIgnoredCollisionPathsPayload builds the payload for the
+// highbay list_build_ignored_collision_paths endpoint from CLI flags.
+func BuildListBuildIgnoredCollisionPathsPayload(highbayListBuildIgnoredCollisionPathsTargetID *string, highbayListBuildIgnoredCollisionPathsReviewID *string, highbayListBuildIgnoredCollisionPathsCursor *string) (*highbay.ListBuildIgnoredCollisionPathsPayload, error) {
+	var err error
+	var targetID string
+	{
+		if highbayListBuildIgnoredCollisionPathsTargetID == nil {
+			return nil, fmt.Errorf("missing required flag --target-id")
+		}
+		targetID = *highbayListBuildIgnoredCollisionPathsTargetID
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var reviewID string
+	{
+		if highbayListBuildIgnoredCollisionPathsReviewID == nil {
+			return nil, fmt.Errorf("missing required flag --review-id")
+		}
+		reviewID = *highbayListBuildIgnoredCollisionPathsReviewID
+		err = goa.MergeErrors(err, goa.ValidatePattern("review_id", reviewID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var cursor *string
+	{
+		if highbayListBuildIgnoredCollisionPathsCursor != nil {
+			cursor = highbayListBuildIgnoredCollisionPathsCursor
+			if utf8.RuneCountInString(*highbayListBuildIgnoredCollisionPathsCursor) > 256 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("cursor", *highbayListBuildIgnoredCollisionPathsCursor, utf8.RuneCountInString(*highbayListBuildIgnoredCollisionPathsCursor), 256, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	v := &highbay.ListBuildIgnoredCollisionPathsPayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
+	v.ReviewID = highbay.WorkingCopyReviewID(reviewID)
+	v.Cursor = cursor
+
+	return v, nil
+}
+
 // BuildListBuildWorkingCopyFilesPayload builds the payload for the highbay
 // list_build_working_copy_files endpoint from CLI flags.
 func BuildListBuildWorkingCopyFilesPayload(highbayListBuildWorkingCopyFilesTargetID *string, highbayListBuildWorkingCopyFilesServiceKey *string, highbayListBuildWorkingCopyFilesQuery *string, highbayListBuildWorkingCopyFilesCursor *string) (*highbay.ListBuildWorkingCopyFilesPayload, error) {

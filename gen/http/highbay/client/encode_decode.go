@@ -17260,6 +17260,209 @@ func DecodeCheckBuildWorkingCopyResponse(decoder func(*http.Response) goahttp.De
 	}
 }
 
+// BuildListBuildIgnoredCollisionPathsRequest instantiates a HTTP request
+// object with method and path set to call the "highbay" service
+// "list_build_ignored_collision_paths" endpoint
+func (c *Client) BuildListBuildIgnoredCollisionPathsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		targetID string
+		reviewID string
+	)
+	{
+		p, ok := v.(*highbay.ListBuildIgnoredCollisionPathsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "list_build_ignored_collision_paths", "*highbay.ListBuildIgnoredCollisionPathsPayload", v)
+		}
+		targetID = string(p.TargetID)
+		reviewID = string(p.ReviewID)
+	}
+
+	rawPath := fmt.Sprintf("/build/target/%v/working-copy-reviews/%v/ignored-paths", url.PathEscape(fmt.Sprint(targetID)), url.PathEscape(fmt.Sprint(reviewID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListBuildIgnoredCollisionPathsHighbayPath(targetID, reviewID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "list_build_ignored_collision_paths", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeListBuildIgnoredCollisionPathsRequest returns an encoder for requests
+// sent to the highbay list_build_ignored_collision_paths server.
+func EncodeListBuildIgnoredCollisionPathsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.ListBuildIgnoredCollisionPathsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "list_build_ignored_collision_paths", "*highbay.ListBuildIgnoredCollisionPathsPayload", v)
+		}
+		values := req.URL.Query()
+		if p.Cursor != nil {
+			values.Add("cursor", *p.Cursor)
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeListBuildIgnoredCollisionPathsResponse returns a decoder for responses
+// returned by the highbay list_build_ignored_collision_paths endpoint.
+// restoreBody controls whether the response body should be restored after
+// having been read.
+// DecodeListBuildIgnoredCollisionPathsResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "target_changed" (type *highbay.BuildTargetChanged): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeListBuildIgnoredCollisionPathsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_build_ignored_collision_paths", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "list_build_ignored_collision_paths", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ListBuildIgnoredCollisionPathsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_build_ignored_collision_paths", err)
+			}
+			err = ValidateListBuildIgnoredCollisionPathsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_build_ignored_collision_paths", err)
+			}
+			res := NewListBuildIgnoredCollisionPathsIgnoredCollisionPageOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body ListBuildIgnoredCollisionPathsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_build_ignored_collision_paths", err)
+			}
+			err = ValidateListBuildIgnoredCollisionPathsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_build_ignored_collision_paths", err)
+			}
+			return nil, NewListBuildIgnoredCollisionPathsNotFound(&body)
+		case http.StatusConflict:
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "conflict":
+				var (
+					body ListBuildIgnoredCollisionPathsConflictResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "list_build_ignored_collision_paths", err)
+				}
+				err = ValidateListBuildIgnoredCollisionPathsConflictResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "list_build_ignored_collision_paths", err)
+				}
+				return nil, NewListBuildIgnoredCollisionPathsConflict(&body)
+			case "target_changed":
+				var (
+					body ListBuildIgnoredCollisionPathsTargetChangedResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "list_build_ignored_collision_paths", err)
+				}
+				err = ValidateListBuildIgnoredCollisionPathsTargetChangedResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "list_build_ignored_collision_paths", err)
+				}
+				return nil, NewListBuildIgnoredCollisionPathsTargetChanged(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "list_build_ignored_collision_paths", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("highbay", "list_build_ignored_collision_paths", resp.StatusCode, string(body))
+			}
+		case http.StatusUnprocessableEntity:
+			var (
+				body ListBuildIgnoredCollisionPathsUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_build_ignored_collision_paths", err)
+			}
+			err = ValidateListBuildIgnoredCollisionPathsUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_build_ignored_collision_paths", err)
+			}
+			return nil, NewListBuildIgnoredCollisionPathsUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ListBuildIgnoredCollisionPathsUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_build_ignored_collision_paths", err)
+			}
+			err = ValidateListBuildIgnoredCollisionPathsUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_build_ignored_collision_paths", err)
+			}
+			return nil, NewListBuildIgnoredCollisionPathsUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body ListBuildIgnoredCollisionPathsForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_build_ignored_collision_paths", err)
+			}
+			err = ValidateListBuildIgnoredCollisionPathsForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_build_ignored_collision_paths", err)
+			}
+			return nil, NewListBuildIgnoredCollisionPathsForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_build_ignored_collision_paths", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "list_build_ignored_collision_paths", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildListBuildWorkingCopyFilesRequest instantiates a HTTP request object
 // with method and path set to call the "highbay" service
 // "list_build_working_copy_files" endpoint
@@ -27981,13 +28184,18 @@ func unmarshalUnavailableBuildWorkerResponseBodyToHighbayUnavailableBuildWorker(
 // *WorkingCopyReviewResponseBody.
 func unmarshalWorkingCopyReviewResponseBodyToHighbayWorkingCopyReview(v *WorkingCopyReviewResponseBody) *highbay.WorkingCopyReview {
 	res := &highbay.WorkingCopyReview{
-		ID:             highbay.WorkingCopyReviewID(*v.ID),
-		Folder:         *v.Folder,
-		Commit:         highbay.RepositoryCommit(*v.Commit),
-		ExpectedBranch: *v.ExpectedBranch,
-		ExpectedBase:   highbay.RepositoryCommit(*v.ExpectedBase),
-		PathCount:      *v.PathCount,
-		ObservedAt:     *v.ObservedAt,
+		ID:               highbay.WorkingCopyReviewID(*v.ID),
+		Folder:           *v.Folder,
+		Commit:           highbay.RepositoryCommit(*v.Commit),
+		ExpectedBranch:   *v.ExpectedBranch,
+		ExpectedBase:     highbay.RepositoryCommit(*v.ExpectedBase),
+		PathCount:        *v.PathCount,
+		IgnoredPathCount: v.IgnoredPathCount,
+		ObservedAt:       *v.ObservedAt,
+	}
+	if v.Recovery != nil {
+		recovery := highbay.WorkingCopyRecovery(*v.Recovery)
+		res.Recovery = &recovery
 	}
 	switch string(v.Checkout.Kind()) {
 	case "on_branch":

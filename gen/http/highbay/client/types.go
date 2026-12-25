@@ -3599,6 +3599,17 @@ type CheckBuildWorkingCopyResponseBody struct {
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
 }
 
+// ListBuildIgnoredCollisionPathsResponseBody is the type of the "highbay"
+// service "list_build_ignored_collision_paths" endpoint HTTP response body.
+type ListBuildIgnoredCollisionPathsResponseBody struct {
+	// Escaped paths relative to the working copy folder, displayed as given.
+	Paths []string `form:"paths,omitempty" json:"paths,omitempty" xml:"paths,omitempty"`
+	// Number of ignored paths blocking the switch in this listing.
+	Total *int `form:"total,omitempty" json:"total,omitempty" xml:"total,omitempty"`
+	// Continuation for this exact listing, when more paths remain.
+	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
+}
+
 // ListBuildWorkingCopyFilesResponseBody is the type of the "highbay" service
 // "list_build_working_copy_files" endpoint HTTP response body.
 type ListBuildWorkingCopyFilesResponseBody struct {
@@ -13344,6 +13355,114 @@ type CheckBuildWorkingCopyForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// ListBuildIgnoredCollisionPathsNotFoundResponseBody is the type of the
+// "highbay" service "list_build_ignored_collision_paths" endpoint HTTP
+// response body for the "not_found" error.
+type ListBuildIgnoredCollisionPathsNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListBuildIgnoredCollisionPathsConflictResponseBody is the type of the
+// "highbay" service "list_build_ignored_collision_paths" endpoint HTTP
+// response body for the "conflict" error.
+type ListBuildIgnoredCollisionPathsConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListBuildIgnoredCollisionPathsTargetChangedResponseBody is the type of the
+// "highbay" service "list_build_ignored_collision_paths" endpoint HTTP
+// response body for the "target_changed" error.
+type ListBuildIgnoredCollisionPathsTargetChangedResponseBody struct {
+	// Error name.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// What the owner can review before trying the action again.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Newest target already accepted into the open build, including a target whose
+	// setup is still underway.
+	Target *BuildTargetResponseBody `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
+}
+
+// ListBuildIgnoredCollisionPathsUnprocessableResponseBody is the type of the
+// "highbay" service "list_build_ignored_collision_paths" endpoint HTTP
+// response body for the "unprocessable" error.
+type ListBuildIgnoredCollisionPathsUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListBuildIgnoredCollisionPathsUnavailableResponseBody is the type of the
+// "highbay" service "list_build_ignored_collision_paths" endpoint HTTP
+// response body for the "unavailable" error.
+type ListBuildIgnoredCollisionPathsUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListBuildIgnoredCollisionPathsForbiddenResponseBody is the type of the
+// "highbay" service "list_build_ignored_collision_paths" endpoint HTTP
+// response body for the "forbidden" error.
+type ListBuildIgnoredCollisionPathsForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // ListBuildWorkingCopyFilesNotFoundResponseBody is the type of the "highbay"
 // service "list_build_working_copy_files" endpoint HTTP response body for the
 // "not_found" error.
@@ -18715,10 +18834,17 @@ type WorkingCopyReviewResponseBody struct {
 	ExpectedBranch *string `form:"expected_branch,omitempty" json:"expected_branch,omitempty" xml:"expected_branch,omitempty"`
 	// The assigned branch's expected base commit.
 	ExpectedBase *string `form:"expected_base,omitempty" json:"expected_base,omitempty" xml:"expected_base,omitempty"`
-	// Up to five affected paths from the working copy check.
+	// Up to five ordinary uncommitted paths requiring the owner's review.
 	Paths []string `form:"paths,omitempty" json:"paths,omitempty" xml:"paths,omitempty"`
-	// Total affected paths in that check.
+	// Total ordinary uncommitted paths requiring the owner's review.
 	PathCount *int `form:"path_count,omitempty" json:"path_count,omitempty" xml:"path_count,omitempty"`
+	// Number of ignored files the last completed review found in the way of the
+	// assigned branch. The project owner can open the live list to locate those
+	// files.
+	IgnoredPathCount *int `form:"ignored_path_count,omitempty" json:"ignored_path_count,omitempty" xml:"ignored_path_count,omitempty"`
+	// The specific recovery needed for the listed ordinary paths, when the review
+	// found one.
+	Recovery *string `form:"recovery,omitempty" json:"recovery,omitempty" xml:"recovery,omitempty"`
 	// Time the check captured this evidence.
 	ObservedAt *string `form:"observed_at,omitempty" json:"observed_at,omitempty" xml:"observed_at,omitempty"`
 }
@@ -55460,6 +55586,111 @@ func NewCheckBuildWorkingCopyForbidden(body *CheckBuildWorkingCopyForbiddenRespo
 	return v
 }
 
+// NewListBuildIgnoredCollisionPathsIgnoredCollisionPageOK builds a "highbay"
+// service "list_build_ignored_collision_paths" endpoint result from a HTTP
+// "OK" response.
+func NewListBuildIgnoredCollisionPathsIgnoredCollisionPageOK(body *ListBuildIgnoredCollisionPathsResponseBody) *highbay.IgnoredCollisionPage {
+	v := &highbay.IgnoredCollisionPage{
+		Total:      *body.Total,
+		NextCursor: body.NextCursor,
+	}
+	v.Paths = make([]string, len(body.Paths))
+	for i, val := range body.Paths {
+		v.Paths[i] = val
+	}
+
+	return v
+}
+
+// NewListBuildIgnoredCollisionPathsNotFound builds a highbay service
+// list_build_ignored_collision_paths endpoint not_found error.
+func NewListBuildIgnoredCollisionPathsNotFound(body *ListBuildIgnoredCollisionPathsNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListBuildIgnoredCollisionPathsConflict builds a highbay service
+// list_build_ignored_collision_paths endpoint conflict error.
+func NewListBuildIgnoredCollisionPathsConflict(body *ListBuildIgnoredCollisionPathsConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListBuildIgnoredCollisionPathsTargetChanged builds a highbay service
+// list_build_ignored_collision_paths endpoint target_changed error.
+func NewListBuildIgnoredCollisionPathsTargetChanged(body *ListBuildIgnoredCollisionPathsTargetChangedResponseBody) *highbay.BuildTargetChanged {
+	v := &highbay.BuildTargetChanged{
+		Name:    *body.Name,
+		Message: *body.Message,
+	}
+	if body.Target != nil {
+		v.Target = unmarshalBuildTargetResponseBodyToHighbayBuildTarget(body.Target)
+	}
+
+	return v
+}
+
+// NewListBuildIgnoredCollisionPathsUnprocessable builds a highbay service
+// list_build_ignored_collision_paths endpoint unprocessable error.
+func NewListBuildIgnoredCollisionPathsUnprocessable(body *ListBuildIgnoredCollisionPathsUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListBuildIgnoredCollisionPathsUnavailable builds a highbay service
+// list_build_ignored_collision_paths endpoint unavailable error.
+func NewListBuildIgnoredCollisionPathsUnavailable(body *ListBuildIgnoredCollisionPathsUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListBuildIgnoredCollisionPathsForbidden builds a highbay service
+// list_build_ignored_collision_paths endpoint forbidden error.
+func NewListBuildIgnoredCollisionPathsForbidden(body *ListBuildIgnoredCollisionPathsForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewListBuildWorkingCopyFilesWorkingCopyFilesOK builds a "highbay" service
 // "list_build_working_copy_files" endpoint result from a HTTP "OK" response.
 func NewListBuildWorkingCopyFilesWorkingCopyFilesOK(body *ListBuildWorkingCopyFilesResponseBody) *highbay.WorkingCopyFiles {
@@ -65829,6 +66060,31 @@ func ValidateCheckBuildWorkingCopyResponseBody(body *CheckBuildWorkingCopyRespon
 	if body.ServiceStartup != nil {
 		if err2 := validateServiceStartupStatusResponseBody(body.ServiceStartup, "body.service_startup"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateListBuildIgnoredCollisionPathsResponseBody runs the validations
+// defined on ListBuildIgnoredCollisionPathsResponseBody
+func ValidateListBuildIgnoredCollisionPathsResponseBody(body *ListBuildIgnoredCollisionPathsResponseBody) (err error) {
+	if body.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "body"))
+	}
+	if body.Total == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
+	}
+	if len(body.Paths) > 50 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.paths", body.Paths, len(body.Paths), 50, false))
+	}
+	if body.Total != nil {
+		if *body.Total < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", *body.Total, 0, true))
+		}
+	}
+	if body.NextCursor != nil {
+		if utf8.RuneCountInString(*body.NextCursor) > 256 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.next_cursor", *body.NextCursor, utf8.RuneCountInString(*body.NextCursor), 256, false))
 		}
 	}
 	return
@@ -80099,6 +80355,145 @@ func ValidateCheckBuildWorkingCopyForbiddenResponseBody(body *CheckBuildWorkingC
 	return
 }
 
+// ValidateListBuildIgnoredCollisionPathsNotFoundResponseBody runs the
+// validations defined on ListBuildIgnoredCollisionPathsNotFoundResponseBody
+func ValidateListBuildIgnoredCollisionPathsNotFoundResponseBody(body *ListBuildIgnoredCollisionPathsNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListBuildIgnoredCollisionPathsConflictResponseBody runs the
+// validations defined on ListBuildIgnoredCollisionPathsConflictResponseBody
+func ValidateListBuildIgnoredCollisionPathsConflictResponseBody(body *ListBuildIgnoredCollisionPathsConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListBuildIgnoredCollisionPathsTargetChangedResponseBody runs the
+// validations defined on
+// ListBuildIgnoredCollisionPathsTargetChangedResponseBody
+func ValidateListBuildIgnoredCollisionPathsTargetChangedResponseBody(body *ListBuildIgnoredCollisionPathsTargetChangedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Target != nil {
+		if err2 := validateBuildTargetResponseBody(body.Target, "body.target"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateListBuildIgnoredCollisionPathsUnprocessableResponseBody runs the
+// validations defined on
+// ListBuildIgnoredCollisionPathsUnprocessableResponseBody
+func ValidateListBuildIgnoredCollisionPathsUnprocessableResponseBody(body *ListBuildIgnoredCollisionPathsUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListBuildIgnoredCollisionPathsUnavailableResponseBody runs the
+// validations defined on ListBuildIgnoredCollisionPathsUnavailableResponseBody
+func ValidateListBuildIgnoredCollisionPathsUnavailableResponseBody(body *ListBuildIgnoredCollisionPathsUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListBuildIgnoredCollisionPathsForbiddenResponseBody runs the
+// validations defined on ListBuildIgnoredCollisionPathsForbiddenResponseBody
+func ValidateListBuildIgnoredCollisionPathsForbiddenResponseBody(body *ListBuildIgnoredCollisionPathsForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateListBuildWorkingCopyFilesNotFoundResponseBody runs the validations
 // defined on ListBuildWorkingCopyFilesNotFoundResponseBody
 func ValidateListBuildWorkingCopyFilesNotFoundResponseBody(body *ListBuildWorkingCopyFilesNotFoundResponseBody) (err error) {
@@ -94138,6 +94533,16 @@ func ValidateWorkingCopyReviewResponseBody(body *WorkingCopyReviewResponseBody) 
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.path_count", *body.PathCount, 0, true))
 		}
 	}
+	if body.IgnoredPathCount != nil {
+		if *body.IgnoredPathCount < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.ignored_path_count", *body.IgnoredPathCount, 1, true))
+		}
+	}
+	if body.Recovery != nil {
+		if !(*body.Recovery == "staged_versions" || *body.Recovery == "incomplete_checkout") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.recovery", *body.Recovery, []any{"staged_versions", "incomplete_checkout"}))
+		}
+	}
 	if body.ObservedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.observed_at", *body.ObservedAt, goa.FormatDateTime))
 	}
@@ -94216,6 +94621,16 @@ func validateWorkingCopyReviewResponseBody(body *WorkingCopyReviewResponseBody, 
 	if body.PathCount != nil {
 		if *body.PathCount < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".path_count", *body.PathCount, 0, true))
+		}
+	}
+	if body.IgnoredPathCount != nil {
+		if *body.IgnoredPathCount < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".ignored_path_count", *body.IgnoredPathCount, 1, true))
+		}
+	}
+	if body.Recovery != nil {
+		if !(*body.Recovery == "staged_versions" || *body.Recovery == "incomplete_checkout") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".recovery", *body.Recovery, []any{"staged_versions", "incomplete_checkout"}))
 		}
 	}
 	if body.ObservedAt != nil {

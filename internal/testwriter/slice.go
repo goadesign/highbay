@@ -472,7 +472,10 @@ func AssembleCandidateCommit(
 // clean working copy may switch between sibling slice branches of the same
 // build n as a worker pulls queued slices or repairs a reopened slice, while
 // uncommitted leftovers on an earlier build (< n) are still preserved on that
-// earlier branch before switching.
+// earlier branch before switching. A switch that would replace an ignored
+// file returns Refused with its path before preparing leftovers. Git only
+// switches the parent. A populated submodule at the wrong commit blocks
+// assignment delivery until its owner reconciles it with the parent.
 func (w WorkingCopy) JoinSlice(
 	ctx context.Context, role Role, n int, serviceKey, base, changeID string,
 ) (JoinOutcome, CopyFacts, error) {
@@ -482,12 +485,8 @@ func (w WorkingCopy) JoinSlice(
 	if n < 1 {
 		return 0, CopyFacts{}, fmt.Errorf("build number %d must be at least 1", n)
 	}
-	baseCommit, err := w.requireCommit(ctx, base)
-	if err != nil {
-		return 0, CopyFacts{}, err
-	}
 	ownBranch := SliceBranch(n, serviceKey)
-	_, exists, err := w.lookupCommit(ctx, "refs/heads/"+ownBranch)
+	destination, exists, err := w.joinDestination(ctx, ownBranch, base)
 	if err != nil {
 		return 0, CopyFacts{}, err
 	}
@@ -496,7 +495,7 @@ func (w WorkingCopy) JoinSlice(
 		return 0, CopyFacts{}, err
 	}
 	if exists && !facts.Detached && rawBranch == ownBranch && facts.Operation == "none" && facts.IndexLock == "" {
-		return AlreadyJoined, facts, nil
+		return w.finishAssignmentJoin(ctx, AlreadyJoined, facts)
 	}
 	if facts.Operation != "none" || facts.IndexLock != "" {
 		if facts.IndexLock != "" {
@@ -504,40 +503,51 @@ func (w WorkingCopy) JoinSlice(
 		}
 		return Refused, facts, nil
 	}
-	onEarlier := isEarlierBuilderBranch(rawBranch, facts.Detached, n)
-	if !onEarlier && facts.UncommittedCount > 0 {
+	conflicts, err := w.ignoredJoinConflicts(ctx, "HEAD", destination)
+	if err != nil {
+		return 0, CopyFacts{}, err
+	}
+	if len(conflicts) > 0 {
+		facts.ConflictPaths = conflicts
+		return Refused, facts, nil
+	}
+	if facts.UncommittedBlocksSliceJoin(n) {
 		return Refused, facts, nil
 	}
 	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), copyWriteTimeout)
 	defer cancel()
-	if onEarlier {
-		if err := w.prepareEarlierBranch(writeCtx, role, rawBranch, baseCommit, changeID, joinHooks{}); err != nil {
+	if isEarlierBuilderBranch(rawBranch, facts.Detached, n) {
+		if err := w.prepareEarlierBranch(writeCtx, role, rawBranch, destination, changeID, &facts, joinHooks{}); err != nil {
 			return w.handleJoinWriteError(writeCtx, role, err)
 		}
 	}
-	var switchArgs []string
+	if facts.IncompleteSwitch || len(facts.StagedOnly) > 0 {
+		return Refused, facts, nil
+	}
+	switchArgs := []string{"switch", "--quiet", "--no-overwrite-ignore", "--no-recurse-submodules"}
 	if exists {
-		switchArgs = []string{"switch", "--quiet", ownBranch}
+		switchArgs = append(switchArgs, ownBranch)
 	} else {
-		switchArgs = []string{"switch", "--quiet", "-c", ownBranch, baseCommit}
+		switchArgs = append(switchArgs, "-c", ownBranch, destination)
 	}
 	if _, err := w.git(writeCtx, w.dir, nil, switchArgs...); err != nil {
 		if writeCtx.Err() == nil && exitCode(err) == 1 {
-			afterFacts, fErr := w.Facts(writeCtx)
-			if fErr == nil && afterFacts.IndexLock == "" {
-				if afterFacts.UncommittedCount > 0 {
-					return ChangedDuringJoin, afterFacts, nil
-				}
-				return Refused, afterFacts, nil
-			}
+			return w.inspectSliceJoinRefusal(writeCtx, role, n, ownBranch, base, err)
 		}
-		return w.handleJoinWriteError(writeCtx, role, fmt.Errorf("switch the working copy to %s: %w", ownBranch, err))
+		return w.handleJoinWriteError(writeCtx, role, assignmentSwitchFailed(err))
 	}
 	joinedFacts, err := w.Facts(writeCtx)
 	if err != nil {
 		return 0, CopyFacts{}, err
 	}
-	return Joined, joinedFacts, nil
+	return w.finishAssignmentJoin(writeCtx, Joined, joinedFacts)
+}
+
+// UncommittedBlocksSliceJoin reports whether ordinary work on a foreign
+// checkout needs manual preservation. An earlier numbered Builder branch
+// can keep its own leftovers as part of the handoff.
+func (facts CopyFacts) UncommittedBlocksSliceJoin(number int) bool {
+	return facts.UncommittedCount > 0 && !isEarlierBuilderBranch(facts.Branch, facts.Detached, number)
 }
 
 // RebaseSliceOntoBase moves w's checked-out sliceBranch from oldBase onto

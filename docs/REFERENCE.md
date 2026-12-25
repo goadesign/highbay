@@ -1247,6 +1247,7 @@ all act for that owner.
 | [`recover_repository_diff`](#recover_repository_diff) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_file`](#get_test_repair_file) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_file_source`](#get_test_repair_file_source) | ✓ |  | | | | | HTTP |
+| [`list_build_ignored_collision_paths`](#list_build_ignored_collision_paths) | ✓ |  | | | | | HTTP |
 | [`list_build_working_copy_files`](#list_build_working_copy_files) | ✓ |  | | | | | HTTP |
 | [`get_build_working_copy_file`](#get_build_working_copy_file) | ✓ |  | | | | | HTTP |
 | [`list_service_commit_files`](#list_service_commit_files) | ✓ |  | | | | | HTTP |
@@ -4984,14 +4985,29 @@ service.
 The project owner calls
 `POST /build/target/{target_id}/working-copy-reviews/{review_id}/check`
 from **Check again** in Build. The identifiers name the target and
-review returned by the workspace. Highbay reads the same Git condition that
-blocked the Builder. It preserves the copy and returns current
-`BuildTargetProgress`. When the condition clears, the review leaves Build
-and Needs you and the Builder receives a new assignment notice. A replaced
-target returns `target_changed` (`409`). A busy copy or paused build returns
-`conflict` (`409`). If Git has an unfinished operation or an index lock, the
-response identifies it and Build keeps the last completed review. A failed
-Git read or record write returns `unavailable` (`503`).
+review returned by the workspace. Highbay preserves the copy and returns
+current `BuildTargetProgress`. The saved review shows ordinary changes that
+need review and counts the ignored files that the assigned branch would
+replace. Open the owner-only path list to locate those files. Each
+check uses the assigned branch's current tip if the branch exists. When
+both conditions clear, the review leaves Build and Needs you and the Builder
+receives a new assignment notice. A replaced target returns `target_changed`
+(`409`). A busy copy or paused build returns `conflict` (`409`). If Git has
+an unfinished operation or an index lock, the response identifies it and Build
+keeps the last completed review. A failed Git read or record write returns
+`unavailable` (`503`).
+
+#### `list_build_ignored_collision_paths`
+
+The project owner calls
+`GET /build/target/{target_id}/working-copy-reviews/{review_id}/ignored-paths`
+to locate ignored files that currently block a Builder's branch switch.
+The result contains escaped paths relative to the working copy folder and
+the current count. When present, send `next_cursor` as `cursor` for the
+next page. If the live list changes, the continuation returns `conflict`
+(`409`). Open the list again from its first page. A closed review returns
+`not_found` (`404`). Reading these names grants no access to file contents
+and leaves the saved review and assignment untouched.
 
 #### `verify_build_target`
 
@@ -5257,6 +5273,14 @@ Save the staged work, resolve any conflict or move the ignored file before
 reading the assignment again. Highbay applies the same check when recording
 accepted tests on `highbay/tests-<n>`. Deleting a working copy loses only
 uncommitted work. The next build recreates the folder.
+
+If the assigned files and index are already installed after a stopped switch,
+Highbay lets Git finish the branch switch. A partly installed checkout requires
+review because Git cannot tell whether a working change came from the switch
+or was written afterwards. Highbay leaves the files and staged versions where
+they are. Save the affected work and return the copy to a clean checkout without
+forcing a switch. Check the Builder copy again in Build or retry the Tester's
+assignment after preserving the work.
 
 A project has one open numbered build. The owner can add one or more ready
 agreements to it by sending the latest accepted target ID. A new target stays

@@ -3,10 +3,12 @@ package controlplane
 
 import (
 	"bytes"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -77,6 +79,7 @@ func TestBuilderCopyReviewKeepsChangesAndRenewsNotice(t *testing.T) {
 	assert.Equal(t, block.ID, request.ReviewID)
 	assert.Equal(t, 2, block.PathCount)
 	assert.Equal(t, []string{"staged.txt", "untracked.txt"}, block.Paths)
+	assert.Nil(t, block.IgnoredPathCount, "an ordinary-only saved review reopens without an ignored finding")
 
 	detail, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
@@ -194,6 +197,388 @@ func TestBuilderCopyReviewKeepsChangesAndRenewsNotice(t *testing.T) {
 	assert.Equal(t, branch, productionBuildGit(t, dir, "branch", "--show-current"))
 	assert.Equal(t, preserved, productionBuildGit(t, dir, "rev-parse", "keep-local-work"))
 	assert.Empty(t, mustOpenBuildFile(t, cp).CopyReviews)
+}
+
+// TestBuilderCopyReviewChecksIgnoredFilesAtTheAssignedTip verifies mixed
+// findings, read-only pagination, and an owner recheck after the branch moves.
+func TestBuilderCopyReviewChecksIgnoredFilesAtTheAssignedTip(t *testing.T) {
+	t.Parallel()
+
+	const initialCount = 17
+	const laterCount = 52
+	const work = "builder-notes.txt"
+	const disjoint = "eval/gen/shop/assets/local-notes"
+	const local = "keep this local evaluator work\n"
+	cp := newBuildControlPlane(t, Options{CardsDir: t.TempDir()})
+	workspace := cp.currentWorkspaceDir()
+	writeWorkspaceFiles(t, workspace, map[string]string{".gitignore": "/eval/gen/\n"})
+	commitAllForLayoutTest(t, workspace)
+	user := asCaller("alice@example.com", CallerUser)
+	builder := asCaller("alice@example.com", CallerBuilder)
+	card := buildableChange(t, cp, "refunds")
+	saved := numberedTargetFixture(t, cp, card, 1)
+	base := writeAssignmentInventoryFixture(t, cp, saved.Base, shopInventoryFixture)
+	saved.BaseCommits[0], saved.Targets[0].BaseCommit = base, base
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+
+	branch := testwriter.SliceBranch(1, "shop")
+	copy, err := testwriter.MakeCopy(t.Context(), workspace, testwriter.BuilderSlotRole(0), branch, base)
+	require.NoError(t, err)
+	dir := copy.Project()
+	paths := make([]string, laterCount)
+	for i := range paths {
+		paths[i] = fmt.Sprintf("eval/gen/shop/assets/input-%02d", i)
+	}
+	addIncoming := func(paths []string) string {
+		t.Helper()
+		incoming := make(map[string]string, len(paths))
+		for _, path := range paths {
+			incoming[path] = "incoming file\n"
+		}
+		writeWorkspaceFiles(t, dir, incoming)
+		productionBuildGit(t, dir, "add", "-f", "--", "eval/gen")
+		return commitAllForLayoutTest(t, dir)
+	}
+	first := addIncoming(paths[:initialCount])
+	productionBuildGit(t, dir, "switch", "-c", "updated-assignment")
+	updated := addIncoming(paths[initialCount:])
+	productionBuildGit(t, dir, "switch", "-c", "keep-local-work", base)
+	localFiles := map[string]string{work: "ordinary notes\n", disjoint: local}
+	for _, path := range paths {
+		localFiles[path] = local
+	}
+	writeWorkspaceFiles(t, dir, localFiles)
+	require.Equal(t, "?? "+work, productionBuildGit(t, dir, "status", "--porcelain=v1"))
+
+	// An interrupted switch can install an incoming index entry before moving
+	// HEAD. A Git lock can delay the review without exposing the local path.
+	incoming := productionBuildGit(t, dir, "rev-parse", first+":"+paths[0])
+	productionBuildGit(t, dir, "update-index", "--add", "--cacheinfo", "100644,"+incoming+","+paths[0])
+	index := productionBuildGit(t, dir, "rev-parse", "--path-format=absolute", "--git-path", "index")
+	lock := index + ".lock"
+	require.NoError(t, os.WriteFile(lock, nil, 0o600))
+	t.Cleanup(func() {
+		if err := os.Remove(lock); err != nil && !os.IsNotExist(err) {
+			t.Error(err)
+		}
+	})
+	_, err = getBuilderMaterial(cp, builder)
+	var refusal *genhighbay.CopyOffBranch
+	require.ErrorAs(t, err, &refusal)
+	assert.Equal(t, 1, refusal.UncommittedCount)
+	assert.Equal(t, []string{work}, refusal.Uncommitted)
+	assert.Contains(t, refusal.Message, "index lock")
+	assert.NotContains(t, refusal.Message, paths[0])
+	assert.FileExists(t, lock)
+	assert.Empty(t, mustOpenBuildFile(t, cp).CopyReviews)
+	require.NoError(t, os.Remove(lock))
+	productionBuildGit(t, dir, "update-index", "--force-remove", "--", paths[0])
+
+	_, err = getBuilderMaterial(cp, builder)
+	require.ErrorAs(t, err, &refusal)
+	assert.Equal(t, 1, refusal.UncommittedCount)
+	assert.Equal(t, []string{work}, refusal.Uncommitted)
+	assert.NotContains(t, refusal.Message, paths[0])
+	assert.NotContains(t, refusal.Message, local)
+
+	state, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, state.OpenBuild)
+	require.Len(t, state.OpenBuild.TargetProgress.WorkerBlockers, 1)
+	review, ok := state.OpenBuild.TargetProgress.WorkerBlockers[0].Blocker.AsWorkingCopyReview()
+	require.True(t, ok)
+	assert.Equal(t, []string{work}, review.Paths)
+	require.NotNil(t, review.IgnoredPathCount)
+	assert.Equal(t, initialCount, *review.IgnoredPathCount)
+
+	targetID := genhighbay.BuildTargetID(saved.AttemptID)
+	list := &genhighbay.ListBuildIgnoredCollisionPathsPayload{TargetID: targetID, ReviewID: review.ID}
+	recheck := &genhighbay.CheckBuildWorkingCopyPayload{TargetID: targetID, ReviewID: review.ID}
+	_, err = cp.ListBuildIgnoredCollisionPaths(builder, list)
+	assertRefused(t, err, "forbidden")
+	t.Run("stale target", func(t *testing.T) {
+		request := *list
+		request.TargetID = genhighbay.BuildTargetID(strings.Repeat("0", 32))
+		_, err := cp.ListBuildIgnoredCollisionPaths(user, &request)
+		var changed *genhighbay.BuildTargetChanged
+		require.ErrorAs(t, err, &changed)
+		require.NotNil(t, changed.Target)
+		assert.Equal(t, targetID, changed.Target.ID)
+	})
+	for _, invalid := range []struct {
+		name   string
+		modify func(*genhighbay.ListBuildIgnoredCollisionPathsPayload)
+		want   string
+	}{
+		{"closed review", func(p *genhighbay.ListBuildIgnoredCollisionPathsPayload) {
+			p.ReviewID = genhighbay.WorkingCopyReviewID(strings.Repeat("0", 32))
+		}, "not_found"},
+		{"invalid cursor", func(p *genhighbay.ListBuildIgnoredCollisionPathsPayload) {
+			p.Cursor = new("invalid")
+		}, "unprocessable"},
+	} {
+		t.Run(invalid.name, func(t *testing.T) {
+			request := *list
+			invalid.modify(&request)
+			_, err := cp.ListBuildIgnoredCollisionPaths(user, &request)
+			assertRefused(t, err, invalid.want)
+		})
+	}
+	t.Run("copy in use", func(t *testing.T) {
+		cp.builderSlotTurns[0] <- struct{}{}
+		defer func() { <-cp.builderSlotTurns[0] }()
+		_, err := cp.ListBuildIgnoredCollisionPaths(user, list)
+		assertRefused(t, err, "conflict")
+	})
+	t.Run("copy unavailable", func(t *testing.T) {
+		asRemoved := filepath.Join(t.TempDir(), "copy")
+		require.NoError(t, os.Rename(copy.Dir(), asRemoved))
+		t.Cleanup(func() { require.NoError(t, os.Rename(asRemoved, copy.Dir())) })
+		_, err := cp.ListBuildIgnoredCollisionPaths(user, list)
+		assertRefused(t, err, "unavailable")
+	})
+	page, err := cp.ListBuildIgnoredCollisionPaths(user, list)
+	require.NoError(t, err)
+	assert.Equal(t, paths[:initialCount], page.Paths)
+	assert.Equal(t, initialCount, page.Total)
+	assert.Nil(t, page.NextCursor)
+	files, err := cp.ListBuildWorkingCopyFiles(user, &genhighbay.ListBuildWorkingCopyFilesPayload{
+		TargetID: targetID, ServiceKey: "shop",
+	})
+	require.NoError(t, err)
+	require.Len(t, files.Files, 1)
+	require.Len(t, files.LastCheckMatches, 1)
+	assert.Equal(t, work, files.LastCheckMatches[0].Name)
+	_, err = cp.GetBuildWorkingCopyFile(user, &genhighbay.GetBuildWorkingCopyFilePayload{
+		TargetID: targetID, ServiceKey: "shop", File: gitPathKey(paths[0]), Revision: files.Revision,
+	})
+	assertRefused(t, err, "working_copy_file_missing")
+
+	// The incoming index entry still cannot make the local file previewable
+	// when the owner checks the working copy again.
+	productionBuildGit(t, dir, "update-index", "--add", "--cacheinfo", "100644,"+incoming+","+paths[0])
+	mixedIndex, err := os.ReadFile(index)
+	require.NoError(t, err)
+	progress, err := cp.CheckBuildWorkingCopy(user, recheck)
+	require.NoError(t, err)
+	require.Len(t, progress.WorkerBlockers, 1)
+	mixed, ok := progress.WorkerBlockers[0].Blocker.AsWorkingCopyReview()
+	require.True(t, ok)
+	assert.Equal(t, []string{work}, mixed.Paths)
+	assert.Equal(t, 1, mixed.PathCount)
+	assert.NotContains(t, builderCopyReviewMessage(*mixed), paths[0])
+	files, err = cp.ListBuildWorkingCopyFiles(user, &genhighbay.ListBuildWorkingCopyFilesPayload{
+		TargetID: targetID, ServiceKey: "shop",
+	})
+	require.NoError(t, err)
+	require.Len(t, files.Files, 1)
+	assert.Equal(t, work, files.Files[0].Name)
+	private, err := cp.GetBuildWorkingCopyFile(user, &genhighbay.GetBuildWorkingCopyFilePayload{
+		TargetID: targetID, ServiceKey: "shop", File: gitPathKey(paths[0]), Revision: files.Revision,
+	})
+	assertRefused(t, err, "working_copy_file_missing")
+	assert.Nil(t, private)
+	ordinary, err := cp.GetBuildWorkingCopyFile(user, &genhighbay.GetBuildWorkingCopyFilePayload{
+		TargetID: targetID, ServiceKey: "shop", File: gitPathKey(work), Revision: files.Revision,
+	})
+	require.NoError(t, err)
+	text, ok := ordinary.Current.Content.AsText()
+	require.True(t, ok)
+	assert.Equal(t, "ordinary notes\n", string(text))
+	afterRead, err := os.ReadFile(index)
+	require.NoError(t, err)
+	assert.Equal(t, mixedIndex, afterRead)
+	assert.Equal(t, base, productionBuildGit(t, dir, "rev-parse", "HEAD"))
+	assertFileContent(t, filepath.Join(dir, paths[0]), local)
+	productionBuildGit(t, dir, "update-index", "--force-remove", "--", paths[0])
+	_, err = cp.CheckBuildWorkingCopy(user, recheck)
+	require.NoError(t, err)
+
+	// The live GET sees the new assigned tip immediately and leaves the
+	// 17-path review and its assignment notice exactly as last checked.
+	before := readBuildFile(t, cp, card.ChangeID)
+	productionBuildGit(t, dir, "update-ref", "refs/heads/"+branch, updated, first)
+	page, err = cp.ListBuildIgnoredCollisionPaths(user, list)
+	require.NoError(t, err)
+	assert.Equal(t, laterCount, page.Total)
+	assert.Equal(t, paths[:filePageSize], page.Paths)
+	require.NotNil(t, page.NextCursor)
+	continuation := *list
+	continuation.Cursor = page.NextCursor
+	tail, err := cp.ListBuildIgnoredCollisionPaths(user, &continuation)
+	require.NoError(t, err)
+	assert.Equal(t, paths[filePageSize:], tail.Paths)
+	assert.Nil(t, tail.NextCursor)
+
+	backup := t.TempDir()
+	moveOut := func(path string) {
+		t.Helper()
+		require.NoError(t, os.Rename(filepath.Join(dir, path), filepath.Join(backup, filepath.Base(path))))
+	}
+	moveOut(paths[0])
+	_, err = cp.ListBuildIgnoredCollisionPaths(user, &continuation)
+	assertRefused(t, err, "conflict")
+	page, err = cp.ListBuildIgnoredCollisionPaths(user, list)
+	require.NoError(t, err)
+	assert.Equal(t, laterCount-1, page.Total)
+	assert.Equal(t, paths[1:filePageSize+1], page.Paths)
+	assert.Equal(t, before, readBuildFile(t, cp, card.ChangeID))
+	assert.Equal(t, base, productionBuildGit(t, dir, "rev-parse", "HEAD"))
+
+	progress, err = cp.CheckBuildWorkingCopy(user, recheck)
+	require.NoError(t, err)
+	require.Len(t, progress.WorkerBlockers, 1)
+	current, ok := progress.WorkerBlockers[0].Blocker.AsWorkingCopyReview()
+	require.True(t, ok)
+	assert.Equal(t, review.ID, current.ID)
+	assert.Equal(t, []string{work}, current.Paths)
+	require.NotNil(t, current.IgnoredPathCount)
+	assert.Equal(t, laterCount-1, *current.IgnoredPathCount)
+	productionBuildGit(t, dir, "add", "--", work)
+	preserved := commitAllForLayoutTest(t, dir)
+	progress, err = cp.CheckBuildWorkingCopy(user, recheck)
+	require.NoError(t, err)
+	require.Len(t, progress.WorkerBlockers, 1)
+	current, ok = progress.WorkerBlockers[0].Blocker.AsWorkingCopyReview()
+	require.True(t, ok)
+	assert.Equal(t, review.ID, current.ID)
+	assert.Empty(t, current.Paths)
+	require.NotNil(t, current.IgnoredPathCount)
+
+	for _, path := range paths[1:] {
+		moveOut(path)
+	}
+	page, err = cp.ListBuildIgnoredCollisionPaths(user, list)
+	require.NoError(t, err)
+	assert.Zero(t, page.Total)
+	_, err = getBuilderMaterial(cp, builder)
+	assertRefused(t, err, "working_copy_busy")
+
+	progress, err = cp.CheckBuildWorkingCopy(user, recheck)
+	require.NoError(t, err)
+	assert.Empty(t, progress.WorkerBlockers)
+	_, err = cp.ListBuildIgnoredCollisionPaths(user, list)
+	assertRefused(t, err, "not_found")
+	repeated, err := cp.CheckBuildWorkingCopy(user, recheck)
+	require.NoError(t, err)
+	assert.Empty(t, repeated.WorkerBlockers)
+	assert.Equal(t, "keep-local-work", productionBuildGit(t, dir, "branch", "--show-current"))
+	_, err = getBuilderMaterial(cp, builder)
+	require.NoError(t, err)
+	assert.Equal(t, updated, productionBuildGit(t, dir, "rev-parse", "HEAD"))
+	assert.Equal(t, preserved, productionBuildGit(t, dir, "rev-parse", "keep-local-work"))
+	assert.Empty(t, mustOpenBuildFile(t, cp).CopyReviews)
+	assertFileContent(t, filepath.Join(dir, disjoint), local)
+	assertFileContent(t, filepath.Join(backup, filepath.Base(paths[0])), local)
+	// Once the Builder is on the assigned branch the incoming file belongs
+	// to the assignment and the same ordinary preview may show it.
+	files, err = cp.ListBuildWorkingCopyFiles(user, &genhighbay.ListBuildWorkingCopyFilesPayload{
+		TargetID: targetID, ServiceKey: "shop", Query: new(paths[0]),
+	})
+	require.NoError(t, err)
+	require.Len(t, files.Files, 1)
+	assigned, err := cp.GetBuildWorkingCopyFile(user, &genhighbay.GetBuildWorkingCopyFilePayload{
+		TargetID: targetID, ServiceKey: "shop", File: gitPathKey(paths[0]), Revision: files.Revision,
+	})
+	require.NoError(t, err)
+	text, ok = assigned.Current.Content.AsText()
+	require.True(t, ok)
+	assert.Equal(t, "incoming file\n", string(text))
+}
+
+// TestBuilderCopyReviewKeepsIncompleteSwitchBlocked proves that an earlier
+// checkout cannot clear its review while the same partial files remain.
+func TestBuilderCopyReviewKeepsIncompleteSwitchBlocked(t *testing.T) {
+	t.Parallel()
+
+	const matched = "services/shop/matched.go"
+	const empty = "services/shop/empty.go"
+	const targetBytes = "package shop\n"
+	const staged = "services/shop/ordinary.go"
+	const original = "package shop // earlier version\n"
+	const stagedBytes = "package shop // separate staged version\n"
+	cp := newBuildControlPlane(t, Options{CardsDir: t.TempDir()})
+	workspace := cp.currentWorkspaceDir()
+	writeWorkspaceFiles(t, workspace, map[string]string{staged: original})
+	commitAllForLayoutTest(t, workspace)
+	user := asCaller("alice@example.com", CallerUser)
+	builder := asCaller("alice@example.com", CallerBuilder)
+	card := buildableChange(t, cp, "refunds")
+	saved := numberedTargetFixture(t, cp, card, 2)
+	base := writeAssignmentInventoryFixture(t, cp, saved.Base, shopInventoryFixture)
+	saved.BaseCommits[0], saved.Targets[0].BaseCommit = base, base
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+
+	prior, assigned := testwriter.SliceBranch(1, "shop"), testwriter.SliceBranch(2, "shop")
+	copy, err := testwriter.MakeCopy(t.Context(), cp.currentWorkspaceDir(),
+		testwriter.BuilderSlotRole(0), prior, saved.Base)
+	require.NoError(t, err)
+	dir := copy.Project()
+	productionBuildGit(t, dir, "switch", "-c", assigned, base)
+	writeWorkspaceFiles(t, dir, map[string]string{matched: targetBytes, empty: targetBytes})
+	tip := commitAllForLayoutTest(t, dir)
+	productionBuildGit(t, dir, "switch", prior)
+	writeWorkspaceFiles(t, dir, map[string]string{matched: targetBytes, empty: ""})
+
+	_, err = getBuilderMaterial(cp, builder)
+	var refusal *genhighbay.CopyOffBranch
+	require.ErrorAs(t, err, &refusal)
+	assert.Contains(t, refusal.Message, "contains only part of the assigned checkout")
+	state, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, state.OpenBuild)
+	require.Len(t, state.OpenBuild.TargetProgress.WorkerBlockers, 1)
+	review, ok := state.OpenBuild.TargetProgress.WorkerBlockers[0].Blocker.AsWorkingCopyReview()
+	require.True(t, ok)
+	require.NotNil(t, review.Recovery)
+	assert.Equal(t, genhighbay.WorkingCopyRecovery("incomplete_checkout"), *review.Recovery)
+
+	recheck := &genhighbay.CheckBuildWorkingCopyPayload{
+		TargetID: genhighbay.BuildTargetID(saved.AttemptID), ReviewID: review.ID,
+	}
+	progress, err := cp.CheckBuildWorkingCopy(user, recheck)
+	require.NoError(t, err)
+	assert.Equal(t, state.OpenBuild.TargetProgress.WorkerBlockers, progress.WorkerBlockers)
+	assert.Equal(t, saved.Base, productionBuildGit(t, dir, "rev-parse", "HEAD"))
+	assertFileContent(t, filepath.Join(dir, empty), "")
+	_, err = getBuilderMaterial(cp, builder)
+	assertRefused(t, err, "working_copy_busy")
+
+	backup := t.TempDir()
+	for _, path := range []string{matched, empty} {
+		require.NoError(t, os.Rename(filepath.Join(dir, path), filepath.Join(backup, filepath.Base(path))))
+	}
+	// A distinct staged version survives even though the working file
+	// already matches the earlier commit. The same review must keep it held.
+	writeWorkspaceFiles(t, dir, map[string]string{staged: stagedBytes})
+	productionBuildGit(t, dir, "add", "--", staged)
+	writeWorkspaceFiles(t, dir, map[string]string{staged: original})
+	progress, err = cp.CheckBuildWorkingCopy(user, recheck)
+	require.NoError(t, err)
+	require.Len(t, progress.WorkerBlockers, 1)
+	current, ok := progress.WorkerBlockers[0].Blocker.AsWorkingCopyReview()
+	require.True(t, ok)
+	assert.Equal(t, review.ID, current.ID)
+	require.NotNil(t, current.Recovery)
+	assert.Equal(t, genhighbay.WorkingCopyRecovery("staged_versions"), *current.Recovery)
+	assert.Equal(t, []string{staged}, current.Paths)
+	assertFileContent(t, filepath.Join(dir, staged), original)
+	assert.Equal(t, "package shop // separate staged version", productionBuildGit(t, dir, "show", ":"+staged))
+	_, err = getBuilderMaterial(cp, builder)
+	assertRefused(t, err, "working_copy_busy")
+
+	// Once the working file agrees with the staged version, the normal
+	// earlier-branch carry can preserve it without asking the owner to commit.
+	writeWorkspaceFiles(t, dir, map[string]string{staged: stagedBytes})
+	progress, err = cp.CheckBuildWorkingCopy(user, recheck)
+	require.NoError(t, err)
+	assert.Empty(t, progress.WorkerBlockers)
+	_, err = getBuilderMaterial(cp, builder)
+	require.NoError(t, err)
+	assert.Equal(t, tip, productionBuildGit(t, dir, "rev-parse", "HEAD"))
+	assert.Equal(t, "package shop // separate staged version", productionBuildGit(t, dir, "show", prior+":"+staged))
+	assert.Contains(t, productionBuildGit(t, dir, "log", "-1", "--format=%s", prior), "Left uncommitted")
+	assertFileContent(t, filepath.Join(backup, filepath.Base(empty)), "")
 }
 
 // TestBuilderResolvesConflictsOnAssignedBranch checks that a failed automatic
