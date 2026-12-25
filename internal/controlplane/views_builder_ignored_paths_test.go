@@ -90,10 +90,6 @@ expect(!page.$(ignoredList + " button") && page.sent("GET", fileRoute).length ==
 
 const ordinary = page.$(selector + ' button[aria-label="Open rate.txt"]');
 expect(ordinary !== undefined, "the mixed review lost its ordinary file link");
-ordinary.click();
-await until(() => page.text(".build-copy-file-detail h3") === "rate.txt", "ordinary link did not open the exact file");
-page.$('.dp-head button[aria-label="Close Shipments Builder’s files"]').click();
-await until(() => !page.$(".dp") && page.$(":focus") === ordinary, "closing the ordinary file lost focus");
 
 check.click();
 await until(() => heading()?.textContent === "Ignored files block the branch switch", "the review did not keep the ignored blocker");

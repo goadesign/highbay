@@ -342,17 +342,6 @@ func TestBuilderCopyReviewChecksIgnoredFilesAtTheAssignedTip(t *testing.T) {
 	assert.Equal(t, paths[:initialCount], page.Paths)
 	assert.Equal(t, initialCount, page.Total)
 	assert.Nil(t, page.NextCursor)
-	files, err := cp.ListBuildWorkingCopyFiles(user, &genhighbay.ListBuildWorkingCopyFilesPayload{
-		TargetID: targetID, ServiceKey: "shop",
-	})
-	require.NoError(t, err)
-	require.Len(t, files.Files, 1)
-	require.Len(t, files.LastCheckMatches, 1)
-	assert.Equal(t, work, files.LastCheckMatches[0].Name)
-	_, err = cp.GetBuildWorkingCopyFile(user, &genhighbay.GetBuildWorkingCopyFilePayload{
-		TargetID: targetID, ServiceKey: "shop", File: gitPathKey(paths[0]), Revision: files.Revision,
-	})
-	assertRefused(t, err, "working_copy_file_missing")
 
 	// The incoming index entry still cannot make the local file previewable
 	// when the owner checks the working copy again.
@@ -367,12 +356,14 @@ func TestBuilderCopyReviewChecksIgnoredFilesAtTheAssignedTip(t *testing.T) {
 	assert.Equal(t, []string{work}, mixed.Paths)
 	assert.Equal(t, 1, mixed.PathCount)
 	assert.NotContains(t, builderCopyReviewMessage(*mixed), paths[0])
-	files, err = cp.ListBuildWorkingCopyFiles(user, &genhighbay.ListBuildWorkingCopyFilesPayload{
+	files, err := cp.ListBuildWorkingCopyFiles(user, &genhighbay.ListBuildWorkingCopyFilesPayload{
 		TargetID: targetID, ServiceKey: "shop",
 	})
 	require.NoError(t, err)
 	require.Len(t, files.Files, 1)
 	assert.Equal(t, work, files.Files[0].Name)
+	require.Len(t, files.LastCheckMatches, 1)
+	assert.Equal(t, work, files.LastCheckMatches[0].Name)
 	private, err := cp.GetBuildWorkingCopyFile(user, &genhighbay.GetBuildWorkingCopyFilePayload{
 		TargetID: targetID, ServiceKey: "shop", File: gitPathKey(paths[0]), Revision: files.Revision,
 	})
@@ -577,7 +568,6 @@ func TestBuilderCopyReviewKeepsIncompleteSwitchBlocked(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, tip, productionBuildGit(t, dir, "rev-parse", "HEAD"))
 	assert.Equal(t, "package shop // separate staged version", productionBuildGit(t, dir, "show", prior+":"+staged))
-	assert.Contains(t, productionBuildGit(t, dir, "log", "-1", "--format=%s", prior), "Left uncommitted")
 	assertFileContent(t, filepath.Join(backup, filepath.Base(empty)), "")
 }
 

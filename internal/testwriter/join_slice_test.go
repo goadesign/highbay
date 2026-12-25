@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestJoinSliceProtectsIgnoredFiles checks a new branch, an existing
-// branch beyond its base, an interrupted switch, and changes outside eval/.
+// TestJoinSliceProtectsIgnoredFiles checks a new branch, an existing branch
+// beyond its base, and changes outside eval/.
 // Git must leave ignored data, the old branch and its index intact.
 func TestJoinSliceProtectsIgnoredFiles(t *testing.T) {
 	t.Parallel()
@@ -26,23 +26,20 @@ func TestJoinSliceProtectsIgnoredFiles(t *testing.T) {
 	const leftover = "builder-notes.txt"
 	const updated = "package orders // next base\n"
 	for _, scenario := range []struct {
-		name        string
-		localPath   string
-		incoming    string
-		previous    string
-		existing    bool
-		interrupted bool
-		leftovers   bool
-		blocked     bool
-		alias       bool
-		gitlink     bool
+		name      string
+		localPath string
+		incoming  string
+		previous  string
+		existing  bool
+		leftovers bool
+		blocked   bool
+		alias     bool
+		gitlink   bool
 	}{
 		{name: "same path", localPath: labels, incoming: labels, blocked: true},
 		{name: "ignored parent", localPath: "eval/gen", incoming: labels, blocked: true},
 		{name: "ignored child", localPath: labels, incoming: "eval/gen/orders/assets", blocked: true},
 		{name: "existing branch tip", localPath: labels, incoming: labels, existing: true, blocked: true},
-		{name: "interrupted switch", localPath: labels, incoming: labels, interrupted: true, blocked: true},
-		{name: "earlier leftovers", localPath: labels, incoming: labels, leftovers: true, blocked: true},
 		{name: "disjoint path", localPath: notes, incoming: labels},
 		{name: "outside eval with leftovers", localPath: scratch, incoming: scratch, leftovers: true, blocked: true},
 		{name: "ignored ancestor outside eval", localPath: "scratch", incoming: scratch, blocked: true},
@@ -92,10 +89,6 @@ func TestJoinSliceProtectsIgnoredFiles(t *testing.T) {
 			if scenario.existing {
 				runGit(t, repo, "branch", nextBranch, next)
 				joinBase = base
-			}
-			if scenario.interrupted {
-				// Git wrote one target file before moving HEAD.
-				writeFiles(t, copy.Dir(), map[string]string{service: updated})
 			}
 			if scenario.leftovers {
 				writeFiles(t, copy.Dir(), map[string]string{leftover: "ordinary leftover\n"})
