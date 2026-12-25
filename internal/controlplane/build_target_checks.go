@@ -4,12 +4,11 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
-	"path"
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
@@ -67,6 +66,11 @@ func (c *ControlPlane) RunChecksAgain(
 	if isOpenTarget(taking) {
 		return nil, genhighbay.MakeConflict(errors.New("Finish the open build before running these checks again."))
 	}
+	if c.storedEvaluator() {
+		return nil, genhighbay.MakeConflict(errors.New(
+			"This project uses a stored evaluator. To use written tests, run highbay verification remove, restart Highbay, and select Run checks again.",
+		))
+	}
 	// A merge Git already shows offers and refuses targets as recording it will.
 	placed := state.withObservedMerge(merge)
 	var original *buildTarget
@@ -100,11 +104,12 @@ func (c *ControlPlane) RunChecksAgain(
 	if _, err := c.cards.readAuthoredDesign(work, original.DesignCommit); err != nil {
 		return nil, checksAgainRefusal(work, err)
 	}
-	suite := path.Join(prefix, scaffold.SuiteDir)
-	if _, err := starterLayoutAt(work, repo, commit, prefix, suite, testWriterActs); err != nil {
-		if isLayoutRefusal(err) {
-			return nil, genhighbay.MakeConflict(errors.New(
-				"The checked-out commit has no usable written test module. Check out a commit with a valid eval module, then try again.",
+	if _, err := writtenCandidateLayoutAt(work, repo, prefix, commit, commit); err != nil {
+		var layout *layoutRefusal
+		if errors.As(err, &layout) {
+			return nil, genhighbay.MakeConflict(fmt.Errorf(
+				"The checked-out commit cannot run written tests (%s). Restore the required files or check out a commit that has them, then select Run checks again.",
+				layout.missing,
 			))
 		}
 		return nil, checksAgainRefusal(work, err)

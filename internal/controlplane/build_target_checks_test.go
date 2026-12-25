@@ -14,6 +14,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verifyrun"
 	"github.com/stretchr/testify/assert"
@@ -229,15 +230,19 @@ func TestChecksAgainFollowsTheLandedTarget(t *testing.T) {
 }
 
 // TestChecksAgainNeedsRunnableInputs checks that an eligible landing stays
-// visible while the new build's authored design or pinned test layout is missing.
+// visible while the agreed design or the candidate's fixed inputs are missing.
+// The Tester can generate a suite command after the rerun starts.
 func TestChecksAgainNeedsRunnableInputs(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name, refusal, message string
-		missingDesign          bool
+		name, missingPath, refusal, message string
 	}{
-		{"missing authored file", "unavailable", "could not read the saved inputs", true},
-		{"checkout without an eval module", "conflict", "no usable written test module", false},
+		{"missing authored file", "", "unavailable", "could not read the saved inputs"},
+		{"checkout without an eval module", "eval/go.mod", "conflict", "has no regular file services/shop/eval/go.mod"},
+		{"checkout without the service inventory", importguard.InventoryPath, "conflict",
+			"has no regular file services/shop/" + importguard.InventoryPath},
+		{"checkout without a service command", "services/shop/cmd/shop", "conflict",
+			"has no folder services/shop/services/shop/cmd/shop"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -245,7 +250,7 @@ func TestChecksAgainNeedsRunnableInputs(t *testing.T) {
 			repo := layout.workspace
 			productionBuildGit(t, repo, "config", "--local", "user.name", "Fixture")
 			productionBuildGit(t, repo, "config", "--local", "user.email", "fixture@example.com")
-			productionBuildGit(t, repo, "switch", "-c", "project", layout.candidate)
+			productionBuildGit(t, repo, "switch", "-c", "project", layout.noEntry)
 			cp := newBuildControlPlane(t, Options{
 				WorkspaceDir: repo, CardsDir: t.TempDir(), RunsDir: t.TempDir(), HighbayVersion: testHighbayVersion,
 				WrittenTestRuns: &WrittenTestRuns{ReportDir: t.TempDir(), Timeout: time.Minute},
@@ -273,7 +278,7 @@ func TestChecksAgainNeedsRunnableInputs(t *testing.T) {
 				assert.Contains(t, view.Merged, expectedLanding)
 				assertChecksAgainRefusesWithoutChanges(t, cp, user, payload, tc.refusal, tc.message)
 			}
-			if tc.missingDesign {
+			if tc.missingPath == "" {
 				// The card metadata and commit still exist. The Tester's first
 				// assignment needs the actual authored file.
 				designRepo := filepath.Join(cp.cards.dir, designRepoName)
@@ -288,15 +293,15 @@ func TestChecksAgainNeedsRunnableInputs(t *testing.T) {
 				assertClickRefused()
 				require.NoError(t, os.Rename(object+".held", object))
 			} else {
-				productionBuildGit(t, repo, "switch", "-c", "without-eval")
-				productionBuildGit(t, repo, "rm", "--", "eval/go.mod")
-				productionBuildGit(t, repo, "commit", "-m", "Remove the written test module")
+				productionBuildGit(t, repo, "switch", "-c", "missing-input")
+				productionBuildGit(t, repo, "rm", "-r", "--", tc.missingPath)
+				productionBuildGit(t, repo, "commit", "-m", "Remove a required project input")
 				assertClickRefused()
 				productionBuildGit(t, repo, "switch", "project")
 			}
 			next, err := cp.RunChecksAgain(user, payload)
 			require.NoError(t, err)
-			assert.Equal(t, layout.candidate, next.Target.ProjectCommit)
+			assert.Equal(t, layout.noEntry, next.Target.ProjectCommit)
 			assert.Equal(t, genhighbay.BuildSetupStateKindReady, next.Setup.Progress.Kind())
 			view, err := cp.GetWorkspace(user)
 			require.NoError(t, err)

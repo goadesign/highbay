@@ -251,14 +251,15 @@ func TestRunChecksAgain(t *testing.T) {
 	layout := newLayoutRepo(t, filepath.Join(realTempDir(t), "repo"))
 	productionBuildGit(t, layout.workspace, "switch", "-c", "project", layout.candidate)
 	runsDir, reportDir := t.TempDir(), t.TempDir()
-	cp := newBuildControlPlane(t, Options{
-		WorkspaceDir: layout.workspace, RunsDir: runsDir,
+	opts := Options{
+		WorkspaceDir: layout.workspace, CardsDir: t.TempDir(), RunsDir: runsDir,
 		BuildCacheDir: t.TempDir(), HighbayVersion: testHighbayVersion,
 		WrittenTestRuns: &WrittenTestRuns{
 			ReportDir: reportDir, Timeout: time.Minute,
 			Command: []string{"/bin/sh", "-c", "exit 0", "sh"},
 		},
-	})
+	}
+	cp := newBuildControlPlane(t, opts)
 	user := asCaller("alice@example.com", CallerUser)
 	checksCard := buildableChange(t, cp, "check-refunds")
 	serviceCard := buildableChange(t, cp, "implement-refunds")
@@ -271,6 +272,32 @@ func TestRunChecksAgain(t *testing.T) {
 			Targets: []buildTarget{*services.newestAcceptedTarget()}},
 	}}
 	saveProjectTargetFixture(t, cp, prior)
+	request := &genhighbay.RunChecksAgainPayload{TargetID: genhighbay.BuildTargetID(checks.AttemptID)}
+	priorLanding := &genhighbay.MergedChange{
+		ChangeID: checksCard.ChangeID, RequestRevision: checksCard.RequestRevision, Summary: checksCard.Summary,
+		TargetID: request.TargetID, RunID: "passed-checks",
+	}
+
+	// Restart with the operator's evaluator after a recorded written-test
+	// landing. A request cannot open work for a Tester this project won't use.
+	require.NoError(t, cp.Close())
+	stored := opts
+	stored.WrittenTestRuns = nil
+	stored.Verification = &VerificationConfig{RunsDir: runsDir}
+	cp = newBuildControlPlane(t, stored)
+	view, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Empty(t, view.CheckableMerges)
+	assert.Contains(t, view.Merged, priorLanding)
+	assertChecksAgainRefusesWithoutChanges(t, cp, user, request, "conflict", "uses a stored evaluator")
+	require.NoError(t, cp.Close())
+	cp = newBuildControlPlane(t, opts)
+	view, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, view.CheckableMerges, 1)
+	assert.Equal(t, request.TargetID, view.CheckableMerges[0].ID)
+	assert.Contains(t, view.Merged, priorLanding)
+
 	for _, tc := range []struct{ name, id, refusal string }{
 		{"missing", strings.Repeat("f", 32), "not_found"},
 		{"merged service", services.AttemptID, "conflict"},
@@ -286,18 +313,14 @@ func TestRunChecksAgain(t *testing.T) {
 	productionBuildGit(t, repo, "add", "current.txt")
 	productionBuildGit(t, repo, "commit", "-m", "Advance the project after the merge")
 	commit := productionBuildGit(t, repo, "rev-parse", "HEAD")
-	request := &genhighbay.RunChecksAgainPayload{TargetID: genhighbay.BuildTargetID(checks.AttemptID)}
 	result, err := cp.RunChecksAgain(user, request)
 	require.NoError(t, err)
 	assert.NotEqual(t, request.TargetID, result.Target.ID)
 	assert.Equal(t, commit, result.Target.ProjectCommit)
 	assert.Equal(t, genhighbay.BuildSetupStateKindReady, result.Setup.Progress.Kind())
-	view, err := cp.GetWorkspace(user)
+	view, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
-	assert.Contains(t, view.Merged, &genhighbay.MergedChange{
-		ChangeID: checksCard.ChangeID, RequestRevision: checksCard.RequestRevision, Summary: checksCard.Summary,
-		TargetID: genhighbay.BuildTargetID(checks.Targets[0].ID), RunID: "passed-checks",
-	})
+	assert.Contains(t, view.Merged, priorLanding)
 	current := mustOpenBuildFile(t, cp)
 	assert.Equal(t, 3, current.Number)
 	assert.True(t, current.TestWriterOnly)

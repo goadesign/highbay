@@ -316,9 +316,10 @@ func (c *ControlPlane) readProjectChanges(
 	var mergeRequests map[string]verifyrun.Request
 	var damagedChanges map[string]bool
 	var verificationHistoryUnreadable bool
+	canRunChecksAgain := owner == c.team.Owner && !c.storedEvaluator()
 	if runsDir := c.runsDir; runsDir != "" {
 		var runIDs map[string]struct{}
-		if owner == c.team.Owner {
+		if canRunChecksAgain {
 			runIDs = projectBuild.checksAgainRequestIDs()
 		}
 		var damaged []verifyrun.DamagedRun
@@ -607,7 +608,7 @@ func (c *ControlPlane) readProjectChanges(
 	})
 	if c.team.Owner == owner {
 		var targets []*buildTarget
-		if !isOpenTarget(held) {
+		if canRunChecksAgain && !isOpenTarget(held) {
 			targets = c.checkableMerges(ctx, owner, records, placed, mergeRequests, latest)
 		}
 		agreements, err = c.projectAgreements(ctx, records, placed, provenance, targets...)

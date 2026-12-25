@@ -566,17 +566,9 @@ func (c *ControlPlane) starterPlanAt(ctx context.Context, candidateCommit, tests
 	// "services/shop" and "services/shop/eval" for one nested in it.
 	candidateModule := path.Clean("./" + prefix)
 	testModule := path.Join(candidateModule, scaffold.SuiteDir)
-	if _, err := starterLayoutAt(ctx, repoRoot, candidateCommit, candidateModule, testModule, builderActs); err != nil {
-		return verify.Plan{}, err
-	}
-	binaries, err := studioServiceBinariesAt(ctx, repoRoot, prefix, studioBaseCommit)
+	binaries, err := writtenCandidateLayoutAt(ctx, repoRoot, prefix, candidateCommit, studioBaseCommit)
 	if err != nil {
 		return verify.Plan{}, err
-	}
-	for _, svc := range slices.Sorted(maps.Keys(binaries)) {
-		if err := requireLayoutTree(ctx, repoRoot, candidateCommit, path.Join(candidateModule, binaries[svc]), builderActs); err != nil {
-			return verify.Plan{}, err
-		}
 	}
 	entry, err := starterSuiteCommandAt(ctx, repoRoot, testsCommit, candidateModule, testsActor)
 	if err != nil {
@@ -620,6 +612,28 @@ func (c *ControlPlane) starterPlanAt(ctx context.Context, candidateCommit, tests
 		SuiteCommand:    entry,
 		Tests:           verify.TestsWritten,
 	}, nil
+}
+
+// writtenCandidateLayoutAt reads the module manifests and every service
+// command needed to verify candidate. The base owns the service inventory.
+// The suite command belongs to the accepted tests and is checked separately.
+func writtenCandidateLayoutAt(
+	ctx context.Context, repo, prefix, candidate, base string,
+) (map[string]string, error) {
+	module := path.Clean("./" + prefix)
+	if _, err := starterLayoutAt(ctx, repo, candidate, module, path.Join(module, scaffold.SuiteDir), builderActs); err != nil {
+		return nil, err
+	}
+	binaries, err := studioServiceBinariesAt(ctx, repo, prefix, base)
+	if err != nil {
+		return nil, err
+	}
+	for _, service := range slices.Sorted(maps.Keys(binaries)) {
+		if err := requireLayoutTree(ctx, repo, candidate, path.Join(module, binaries[service]), builderActs); err != nil {
+			return nil, err
+		}
+	}
+	return binaries, nil
 }
 
 // starterSuiteCommandAt finds the project suite's committed generated
