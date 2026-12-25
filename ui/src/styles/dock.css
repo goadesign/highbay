@@ -1,7 +1,10 @@
 /* The open Agents panel leaves the stage a separate scrollport above it. */
 #highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden])) {
   --sticky-top: 0px;
-  --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-dock-h));
+}
+
+#highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden])) > main {
+  --stage-avail-h: calc(100cqb - var(--topbar-h) - var(--workspace-dock-h));
 }
 
 .ui-dock {
@@ -12,6 +15,10 @@
   flex: 0 1 auto;
   display: flex;
   flex-direction: column;
+  /* Size the dock's limits from the workspace container below any global
+     notices, using the same topbar and 48px stage constraints as tokens.css. */
+  --dock-default-height: min(300px, 60cqb);
+  --dock-maximum: min(75cqb, calc(100cqb - var(--topbar-h) - 48px));
   /* Every tab and a terminal share one normal height: the default, or the
      height Project channel needs below the stage (dock.tsx) when that is
      taller, so switching tabs never moves the panel. */
@@ -56,7 +63,7 @@
    the window below the top bar however much the stage keeps, so its live
    bottom rows stay in view, and it closes down from where it is. */
 .ui-dock[data-expanded="true"] {
-  position: fixed;
+  position: absolute;
   inset: var(--topbar-h) 0 0;
   z-index: 24;
   block-size: auto;
@@ -124,7 +131,7 @@
   }
 
   .ui-dock:is([data-state="open"], [data-state="closing"]):not([data-expanded="true"]) {
-    position: fixed;
+    position: absolute;
     inset-block: var(--topbar-h) 0;
     inset-inline: auto 0;
     z-index: 24;
@@ -139,7 +146,10 @@
     box-shadow: none;
   }
 
-  .ui-dock[data-state="closing"]:not([data-expanded="true"]) { transform: translateX(100%); }
+  .ui-dock[data-state="closing"]:not([data-expanded="true"]) {
+    position: fixed;
+    transform: translateX(100%);
+  }
 
   .ui-dock[data-state="open"]:not([data-expanded="true"]) .ui-dock-grip {
     position: absolute;
@@ -405,13 +415,13 @@
      match the opening height the panel records, so switching tabs never
      moves it. */
   .ui-dock[data-state="open"] {
-    max-block-size: calc(100dvh - var(--topbar-h));
+    max-block-size: calc(100cqb - var(--topbar-h));
   }
 
-  .ui-dock[data-tab="channel"] { --dock-default-height: round(down, 72dvh, 1px); }
+  .ui-dock[data-tab="channel"] { --dock-default-height: round(down, 72cqb, 1px); }
 
   .ui-dock[data-state="open"][data-tab="activity"]:not([data-terminal], [data-dragging]) {
-    block-size: var(--dock-opening-height, var(--dock-preferred-height, 72dvh));
+    block-size: var(--dock-opening-height, var(--dock-preferred-height, 72cqb));
     border-start-start-radius: var(--r-lg);
     border-start-end-radius: var(--r-lg);
   }

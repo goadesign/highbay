@@ -820,6 +820,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex-direction: column;
     min-block-size: 100dvh;
   }
+  #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state=open]:not([hidden])) {
+    block-size: 100dvh;
+    overflow: hidden;
+  }
   #highbay-workspace-view[hidden] {
     display: none !important;
   }
@@ -829,6 +833,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   #highbay-workspace-notices {
     flex: 0 0 auto;
     padding: .35rem 1rem 0;
+  }
+  #highbay-workspace-root:has(> #highbay-workspace-view > .ui-dock[data-state=open]:not([hidden])) > #highbay-workspace-notices {
+    flex: 0 1 auto;
+    min-block-size: 0;
+    overflow-y: auto;
   }
   #highbay-workspace-view {
     display: flex;
@@ -2060,13 +2069,17 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
 @layer primitives {
   #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden])) {
     --sticky-top: 0px;
-    --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-dock-h));
+  }
+  #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden])) > main {
+    --stage-avail-h: calc(100cqb - var(--topbar-h) - var(--workspace-dock-h));
   }
   .ui-dock {
     position: relative;
     flex: 0 1 auto;
     display: flex;
     flex-direction: column;
+    --dock-default-height: min(300px, 60cqb);
+    --dock-maximum: min(75cqb, calc(100cqb - var(--topbar-h) - 48px));
     --dock-normal-height: max(var(--dock-default-height), var(--dock-channel-height, 0px));
     block-size: var(--dock-opening-height, var(--dock-preferred-height, var(--dock-normal-height)));
     min-block-size: 0;
@@ -2090,7 +2103,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     min-block-size: min(var(--dock-resize-minimum), var(--dock-maximum));
   }
   .ui-dock[data-expanded=true] {
-    position: fixed;
+    position: absolute;
     inset: var(--topbar-h) 0 0;
     z-index: 24;
     block-size: auto;
@@ -2137,7 +2150,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       --workspace-dock-w: var(--dock-width);
     }
     .ui-dock:is([data-state=open], [data-state=closing]):not([data-expanded=true]) {
-      position: fixed;
+      position: absolute;
       inset-block: var(--topbar-h) 0;
       inset-inline: auto 0;
       z-index: 24;
@@ -2152,6 +2165,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       box-shadow: none;
     }
     .ui-dock[data-state=closing]:not([data-expanded=true]) {
+      position: fixed;
       transform: translate(100%);
     }
     .ui-dock[data-state=open]:not([data-expanded=true]) .ui-dock-grip {
@@ -2399,13 +2413,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       --dock-place: sheet;
     }
     .ui-dock[data-state=open] {
-      max-block-size: calc(100dvh - var(--topbar-h));
+      max-block-size: calc(100cqb - var(--topbar-h));
     }
     .ui-dock[data-tab=channel] {
-      --dock-default-height: round(down, 72dvh, 1px);
+      --dock-default-height: round(down, 72cqb, 1px);
     }
     .ui-dock[data-state=open][data-tab=activity]:not([data-terminal], [data-dragging]) {
-      block-size: var(--dock-opening-height, var(--dock-preferred-height, 72dvh));
+      block-size: var(--dock-opening-height, var(--dock-preferred-height, 72cqb));
       border-start-start-radius: var(--r-lg);
       border-start-end-radius: var(--r-lg);
     }
@@ -2622,10 +2636,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
 
 @layer frame {
   #highbay-workspace-view {
+    position: relative;
     container: workspace / inline-size;
-    min-height: 100dvh;
     outline: none;
     padding-inline-end: calc(var(--workspace-dock-w) + var(--workspace-pane-w));
+  }
+  #highbay-workspace-view > :is(.workspace-bar, .change-header, .project-header-band, .recovery-banner) {
+    flex: none;
   }
   #highbay-workspace-view > .workspace-bar {
     margin-inline-end: calc(-1 * (var(--workspace-dock-w) + var(--workspace-pane-w)));
@@ -3190,12 +3207,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     color: var(--muted);
   }
   #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden])) {
-    height: 100dvh;
-    min-height: 0;
+    flex: 1 1 0;
+    min-block-size: min(100%, calc(var(--topbar-h) + var(--dock-resize-minimum) + 48px));
+    container: workspace / size;
     overflow: hidden;
   }
   #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden])) > main {
-    flex: 1;
+    flex: 1 1 0;
     min-height: 0;
     overflow: auto;
   }

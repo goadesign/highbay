@@ -24881,4 +24881,60 @@ test("the Agents panel docks at the right at one window width", () => {
     assert.ok(widths.length > 0 && widths.every((value) => value === width),
       `${sheet} places the panel at ${widths.join(", ")} px; pane-slot.ts at ${width} px`);
   }
+
+  // Root owns the viewport lock when the Agents dock is open so global notices
+  // above the workspace keep their natural height (and scroll when oversized)
+  // without pushing the bottom dock off-screen or letting the right dock cover
+  // banners and the top bar.
+  const primitives = postcss.parse(fs.readFileSync(path.join(dirname, "src/styles/primitives.css"), "utf8"));
+  const frame = postcss.parse(fs.readFileSync(path.join(dirname, "src/styles/frame.css"), "utf8"));
+  const dock = postcss.parse(fs.readFileSync(path.join(dirname, "src/styles/dock.css"), "utf8"));
+  const hasDecl = (root, selectorMatch, prop, valueMatch) => {
+    let found = false;
+    root.walkRules((rule) => {
+      if (!selectorMatch(rule.selector)) return;
+      rule.walkDecls(prop, (decl) => {
+        if (valueMatch(decl.value)) found = true;
+      });
+    });
+    return found;
+  };
+  assert.equal(
+    hasDecl(primitives, (s) => s.includes("#highbay-workspace-root:has(") && !s.includes("#highbay-workspace-notices"),
+      "block-size", (v) => v === "100dvh"),
+    true,
+    "primitives.css locks the viewport height on #highbay-workspace-root while the dock is open",
+  );
+  assert.equal(
+    hasDecl(primitives, (s) => s.includes("#highbay-workspace-root:has(") && s.includes("#highbay-workspace-notices"),
+      "overflow-y", (v) => v === "auto"),
+    true,
+    "primitives.css allows oversized global notices to scroll instead of clipping while the dock is open",
+  );
+  assert.equal(
+    hasDecl(frame, (s) => s.includes("#highbay-workspace-view"), "height", (v) => v === "100dvh"),
+    false,
+    "frame.css must not lock #highbay-workspace-view itself to 100dvh below notices",
+  );
+  assert.equal(
+    hasDecl(frame, (s) => s.includes("#highbay-workspace-view"), "min-height", (v) => v === "100dvh"),
+    false,
+    "frame.css must not force #highbay-workspace-view min-height to 100dvh below notices",
+  );
+  assert.equal(
+    hasDecl(frame, (s) => s.includes("#highbay-workspace-view:has(> .ui-dock"), "container", (v) => v === "workspace / size"),
+    true,
+    "frame.css establishes block-size containment on #highbay-workspace-view while the dock is open",
+  );
+  assert.equal(
+    hasDecl(dock, (s) => s.trim() === ".ui-dock", "--dock-maximum", (v) => v.includes("cqb")),
+    true,
+    "dock.css bounds open dock height from the workspace container below notices",
+  );
+  assert.equal(
+    hasDecl(dock, (s) => s.includes(':is([data-state="open"], [data-state="closing"])') || s.includes('[data-state="open"]:not([data-expanded="true"])'),
+      "position", (v) => v === "absolute"),
+    true,
+    "dock.css positions the open right-side dock inside #highbay-workspace-view below notices and top bar",
+  );
 });

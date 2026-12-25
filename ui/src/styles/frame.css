@@ -5,10 +5,14 @@
    stage centres, wraps and switches layout in the space beside the panel,
    and nothing sits under it. The top bar keeps the full window width. */
 #highbay-workspace-view {
+  position: relative;
   container: workspace / inline-size;
-  min-height: 100dvh;
   outline: none;
   padding-inline-end: calc(var(--workspace-dock-w) + var(--workspace-pane-w));
+}
+
+#highbay-workspace-view > :is(.workspace-bar, .change-header, .project-header-band, .recovery-banner) {
+  flex: none;
 }
 
 #highbay-workspace-view > .workspace-bar {
@@ -623,16 +627,17 @@ button.workspace-link:disabled {
   color: var(--muted);
 }
 
-/* The open Agents panel reduces stage height while its widths and spacing
-   keep the same rules used with the panel collapsed. */
+/* The open Agents panel shares root's viewport height below any global
+   notices and sizes its bounds from the workspace container. */
 #highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden])) {
-  height: 100dvh;
-  min-height: 0;
+  flex: 1 1 0;
+  min-block-size: min(100%, calc(var(--topbar-h) + var(--dock-resize-minimum) + 48px));
+  container: workspace / size;
   overflow: hidden;
 }
 
 #highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden])) > main {
-  flex: 1;
+  flex: 1 1 0;
   min-height: 0;
   overflow: auto;
 }
