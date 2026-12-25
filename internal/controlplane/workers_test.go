@@ -374,6 +374,13 @@ func TestWorkerRefusalsCoverUnreadMissingAndOffBranch(t *testing.T) {
 	assert.Contains(t, builderCherryPick.Message, "Uncommitted (5, first 2): a.go, b.go.")
 	assert.Contains(t, builderCherryPick.Message, "When Git releases it, call verify_change again.")
 	assert.NotContains(t, builderCherryPick.Message, "remove")
+	const reconcileSubmodule = "Preserve submodule work, check out the commit recorded by the parent, then read the assignment again."
+	submodule := copyOffBranchRefusal(testwriter.BuilderSlotRole(2), "c2", "highbay/build-2-shop", true, testwriter.CopyFacts{
+		Branch: "highbay/build-2-shop", Operation: "none", Step: reconcileSubmodule,
+		Uncommitted: []string{"orders/lib"}, UncommittedCount: 1,
+	}, "get_builder_assignment")
+	assert.Contains(t, submodule.Message, reconcileSubmodule)
+	assert.Contains(t, submodule.Message, "Uncommitted (1): orders/lib.")
 	blocked := copyOffBranchRefusal(testwriter.TestsRole, "c2", "highbay/tests-2", false, testwriter.CopyFacts{
 		Branch: "highbay/tests-1", Operation: "none", ConflictPaths: []string{"eval/gen/orders/assets/labels"},
 	}, "get_test_writer_assignment")

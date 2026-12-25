@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|retry-check-cleanup|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|continue-repository-design|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|retry-check-cleanup|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|continue-repository-design|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-ignored-collision-paths|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -484,6 +484,11 @@ func ParseEndpoint(
 		highbayCheckBuildWorkingCopyTargetIDFlag = new(cliStringFlag)
 		highbayCheckBuildWorkingCopyReviewIDFlag = new(cliStringFlag)
 
+		highbayListBuildIgnoredCollisionPathsFlags        = flag.NewFlagSet("list-build-ignored-collision-paths", flag.ExitOnError)
+		highbayListBuildIgnoredCollisionPathsTargetIDFlag = new(cliStringFlag)
+		highbayListBuildIgnoredCollisionPathsReviewIDFlag = new(cliStringFlag)
+		highbayListBuildIgnoredCollisionPathsCursorFlag   = new(cliStringFlag)
+
 		highbayListBuildWorkingCopyFilesFlags          = flag.NewFlagSet("list-build-working-copy-files", flag.ExitOnError)
 		highbayListBuildWorkingCopyFilesTargetIDFlag   = new(cliStringFlag)
 		highbayListBuildWorkingCopyFilesServiceKeyFlag = new(cliStringFlag)
@@ -783,6 +788,9 @@ func ParseEndpoint(
 	highbayStartBuildWorkersFlags.Var(highbayStartBuildWorkersTargetIDFlag, "target-id", "Target whose missing agents the owner chose to start.")
 	highbayCheckBuildWorkingCopyFlags.Var(highbayCheckBuildWorkingCopyTargetIDFlag, "target-id", "The build target displayed when the owner opened the review.")
 	highbayCheckBuildWorkingCopyFlags.Var(highbayCheckBuildWorkingCopyReviewIDFlag, "review-id", "The working copy review the owner chose to recheck.")
+	highbayListBuildIgnoredCollisionPathsFlags.Var(highbayListBuildIgnoredCollisionPathsTargetIDFlag, "target-id", "The current build target whose review the owner opened.")
+	highbayListBuildIgnoredCollisionPathsFlags.Var(highbayListBuildIgnoredCollisionPathsReviewIDFlag, "review-id", "The open working copy review whose ignored paths the owner wants to locate.")
+	highbayListBuildIgnoredCollisionPathsFlags.Var(highbayListBuildIgnoredCollisionPathsCursorFlag, "cursor", "")
 	highbayListBuildWorkingCopyFilesFlags.Var(highbayListBuildWorkingCopyFilesTargetIDFlag, "target-id", "The current build target, as Build shows it.")
 	highbayListBuildWorkingCopyFilesFlags.Var(highbayListBuildWorkingCopyFilesServiceKeyFlag, "service-key", "The service whose Builder's copy the owner opens.")
 	highbayListBuildWorkingCopyFilesFlags.Var(highbayListBuildWorkingCopyFilesQueryFlag, "query", "")
@@ -989,6 +997,7 @@ func ParseEndpoint(
 	highbayFinishBuildSetupFlags.Usage = highbayFinishBuildSetupUsage
 	highbayStartBuildWorkersFlags.Usage = highbayStartBuildWorkersUsage
 	highbayCheckBuildWorkingCopyFlags.Usage = highbayCheckBuildWorkingCopyUsage
+	highbayListBuildIgnoredCollisionPathsFlags.Usage = highbayListBuildIgnoredCollisionPathsUsage
 	highbayListBuildWorkingCopyFilesFlags.Usage = highbayListBuildWorkingCopyFilesUsage
 	highbayGetBuildWorkingCopyFileFlags.Usage = highbayGetBuildWorkingCopyFileUsage
 	highbayListServiceCommitFilesFlags.Usage = highbayListServiceCommitFilesUsage
@@ -1445,6 +1454,9 @@ func ParseEndpoint(
 
 			case "check-build-working-copy":
 				epf = highbayCheckBuildWorkingCopyFlags
+
+			case "list-build-ignored-collision-paths":
+				epf = highbayListBuildIgnoredCollisionPathsFlags
 
 			case "list-build-working-copy-files":
 				epf = highbayListBuildWorkingCopyFilesFlags
@@ -1932,6 +1944,9 @@ func ParseEndpoint(
 			case "check-build-working-copy":
 				endpoint = c.CheckBuildWorkingCopy()
 				data, err = highbayc.BuildCheckBuildWorkingCopyPayload(highbayCheckBuildWorkingCopyTargetIDFlag.value, highbayCheckBuildWorkingCopyReviewIDFlag.value)
+			case "list-build-ignored-collision-paths":
+				endpoint = c.ListBuildIgnoredCollisionPaths()
+				data, err = highbayc.BuildListBuildIgnoredCollisionPathsPayload(highbayListBuildIgnoredCollisionPathsTargetIDFlag.value, highbayListBuildIgnoredCollisionPathsReviewIDFlag.value, highbayListBuildIgnoredCollisionPathsCursorFlag.value)
 			case "list-build-working-copy-files":
 				endpoint = c.ListBuildWorkingCopyFiles()
 				data, err = highbayc.BuildListBuildWorkingCopyFilesPayload(highbayListBuildWorkingCopyFilesTargetIDFlag.value, highbayListBuildWorkingCopyFilesServiceKeyFlag.value, highbayListBuildWorkingCopyFilesQueryFlag.value, highbayListBuildWorkingCopyFilesCursorFlag.value)
@@ -2370,6 +2385,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    finish-build-setup: Continue the saved setup of the named target from the step that stopped. The target keeps the same agreement membership and working copies.`)
 	fmt.Fprintln(os.Stderr, `    start-build-workers: Start missing assigned Builders and Tester for the exact ready target the owner saw. Running and attached workers keep their terminals.`)
 	fmt.Fprintln(os.Stderr, `    check-build-working-copy: Recheck the working copy the project owner reviewed without modifying its files, index or refs. A completed check returns fresh evidence or retires the request and notifies the assigned Builder. An in-use conflict leaves the previous evidence in place.`)
+	fmt.Fprintln(os.Stderr, `    list-build-ignored-collision-paths: List the ignored files that currently block a Builder's switch for an open working copy review. Only the project owner can read their path labels. The read changes neither the saved review nor the Builder's assignment.`)
 	fmt.Fprintln(os.Stderr, `    list-build-working-copy-files: List the files the Builder working on one service in the current target changed: its commits since the assignment's base and what it has not committed yet, read from its working copy now. Only the project owner can read them. More files can be read from the same listing and search.`)
 	fmt.Fprintln(os.Stderr, `    get-build-working-copy-file: Open one file from a listing of the Builder's changes on one service. Return its current text and its committed, staged and unstaged comparisons. Only the project owner can read it.`)
 	fmt.Fprintln(os.Stderr, `    list-service-commit-files: List the paths the commits of one finished service changed in the current target, from the commit the service started from to the commit Highbay checked. Highbay reads the project's commits, never a Builder's working copy, so the listing stays the same after the Builder's slot takes other work. Only the project owner can read it. More files can be read from the same listing and search.`)
@@ -4573,6 +4589,28 @@ func highbayCheckBuildWorkingCopyUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay check-build-working-copy --target-id \"49184dd433605d55a5349df264123f16\" --review-id \"6435a391a63141c934814625af1c01b1\"")
+}
+
+func highbayListBuildIgnoredCollisionPathsUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay list-build-ignored-collision-paths", os.Args[0])
+	fmt.Fprint(os.Stderr, " -target-id STRING")
+	fmt.Fprint(os.Stderr, " -review-id STRING")
+	fmt.Fprint(os.Stderr, " -cursor STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `List the ignored files that currently block a Builder's switch for an open working copy review. Only the project owner can read their path labels. The read changes neither the saved review nor the Builder's assignment.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -target-id STRING: The current build target whose review the owner opened.`)
+	fmt.Fprintln(os.Stderr, `    -review-id STRING: The open working copy review whose ignored paths the owner wants to locate.`)
+	fmt.Fprintln(os.Stderr, `    -cursor STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay list-build-ignored-collision-paths --target-id \"178ffb052a49de643cc64b53e5e3ee02\" --review-id \"e81bc7b9d4a472ab0fc3fb332c6843a7\" --cursor \"67a\"")
 }
 
 func highbayListBuildWorkingCopyFilesUsage() {

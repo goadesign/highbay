@@ -564,7 +564,8 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	if hasCopy {
 		targetGen := owned.file.BaseGeneration
 		targetBase := owned.file.BaseCommits[targetGen]
-		sliceBranch := testwriter.SliceBranch(owned.file.Number, sl.ServiceKey)
+		destination, _ := owned.file.builderCopyDestination(slot)
+		sliceBranch := destination.branch
 
 		// If the copy is already on sliceBranch and PendingBaseGen is set, rebase
 		// cleanly onto targetBase before joining.
@@ -579,12 +580,8 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 			}
 			rebasedGen = targetGen
 		} else {
-			baseForJoin := owned.file.BaseCommits[sl.BaseGeneration]
-			if baseForJoin == "" {
-				baseForJoin = targetBase
-			}
 			outcome, facts, joinErr := wc.JoinSlice(
-				work, role, owned.file.Number, sl.ServiceKey, baseForJoin, owned.file.ChangeID,
+				work, role, owned.file.Number, sl.ServiceKey, destination.joinBase, owned.file.ChangeID,
 			)
 			if joinErr != nil {
 				return builderAssignmentRead{}, recordBuildError(span, joinErr, "join slice copy")

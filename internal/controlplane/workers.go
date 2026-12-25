@@ -662,13 +662,25 @@ func copyOffBranchRefusal(
 			"Switching to %s would discard staged work for %s. Highbay kept the copy on %s. Inspect the staged versions and save any you need, reconcile them with your files, then call %s again.",
 			ownBranch, testwriter.ShownStagedPaths(facts.StagedOnly), formatRefusalBranch(facts.Branch), operation,
 		))
+	case facts.IncompleteSwitch:
+		parts = append(parts, fmt.Sprintf(
+			"Highbay kept the working files and index. Save the affected working files and any staged versions in a local backup or stash, then return the copy to a clean checkout without forcing a switch. Move any ignored files blocking the switch out of the copy. Then call %s again.",
+			operation,
+		))
 	case !isTester && (facts.Operation != "none" || facts.IndexLock != ""):
 		parts = append(parts, fmt.Sprintf("Highbay kept the copy. When Git releases it, call %s again.", operation))
+	case !isTester && len(facts.ConflictPaths) > 0:
+		parts = append(parts, fmt.Sprintf(
+			"Highbay kept your copy. Ignored files blocking the switch (%d). Ask the person to review the working copy before you call %s again.",
+			len(facts.ConflictPaths), operation,
+		))
 	case isTester && len(facts.ConflictPaths) > 0:
 		parts = append(parts, fmt.Sprintf(
 			"Highbay kept your copy. Check %s before switching to %s. Resolve any Git conflict, save staged edits before unstaging them, and move any ignored file that the new branch would overwrite. Then call %s again.",
 			testwriter.ShownName(facts.ConflictPaths[0]), ownBranch, operation,
 		))
+	case joined && facts.Branch == ownBranch && facts.IndexLock == "" && facts.Step != "":
+		parts = append(parts, facts.Step)
 	case !joined && !isTester:
 		parts = append(parts, fmt.Sprintf(
 			"Highbay kept the copy. Change %s expects branch %s. After preserving any existing changes, call %s again.",

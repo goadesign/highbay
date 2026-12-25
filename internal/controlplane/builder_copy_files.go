@@ -284,6 +284,18 @@ func (read workingCopyFilesRead) status(ctx context.Context) (
 		}
 		path.index, path.worktree = change.Index, change.Worktree
 	}
+	// The earlier branch still owns the copy even if Git already installed
+	// some incoming evaluator paths in its index. Exclude those paths from
+	// the shared list and detail lookup until the branch switch completes.
+	if len(changed) > 0 && (commits.Detached || commits.Branch != read.assignment.branch) {
+		unconfirmed, err := read.copy.UnconfirmedSliceFiles(ctx, commits.Head, read.assignment.branch, read.assignment.base)
+		if err != nil {
+			return testwriter.CopyCommits{}, nil, "", err
+		}
+		for _, name := range unconfirmed {
+			delete(byPath, name)
+		}
+	}
 	paths := make([]workingCopyPath, 0, len(byPath))
 	for _, path := range byPath {
 		paths = append(paths, *path)

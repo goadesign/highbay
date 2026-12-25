@@ -50,8 +50,11 @@ type (
 		// UncommittedCount is the total number of uncommitted or untracked
 		// paths in the working copy.
 		UncommittedCount int
-		// ConflictPaths are the repository paths that conflicted in commit replay.
+		// ConflictPaths are repository paths blocked by a switch or replay.
 		ConflictPaths []string
+		// IncompleteSwitch reports that the files and index cannot safely
+		// be treated as ordinary leftovers or an installed destination.
+		IncompleteSwitch bool
 		// StagedOnly lists, in Git's order, the paths whose staged entries
 		// a reset or branch switch would discard. Highbay left them intact.
 		StagedOnly []string
@@ -84,13 +87,6 @@ type (
 		// branch. It can interrupt the join's write context.
 		beforeSwitch func(context.CancelFunc) error
 	}
-
-	// treeEntry is the destination mode and object ID of one path in git
-	// diff-tree output.
-	treeEntry struct {
-		mode string
-		oid  string
-	}
 )
 
 const (
@@ -100,9 +96,8 @@ const (
 	// Joined means the build's branch did not exist and Join created and
 	// switched the copy onto it at the build's base.
 	Joined
-	// Refused means the copy could not join because a Git operation is in
-	// progress, the copy is on a side branch or detached HEAD with uncommitted
-	// work, or the build's branch already exists while the copy is elsewhere.
+	// Refused means the copy could not join and its current facts tell the
+	// worker what to resolve before retrying.
 	Refused
 	// ChangedDuringJoin means the branch tip or working files changed
 	// during the join, so the copy did not switch to the requested branch.
@@ -112,11 +107,6 @@ const (
 	// copy-changing git commands so a caller cancellation mid-write does not
 	// SIGKILL git and leave index.lock or a half-unpacked working tree behind.
 	copyWriteTimeout = 2 * time.Minute
-
-	// emptyBlobOID is the SHA-1 object ID of an empty Git blob, which appears
-	// if a process is killed between creating a destination file and writing
-	// its contents during an unpack.
-	emptyBlobOID = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
 )
 
 // UnshownName is the saved label when a path cannot be displayed safely.
@@ -218,13 +208,13 @@ func (w WorkingCopy) Head(ctx context.Context) (string, error) {
 //     otherwise it returns Refused with the copy's current facts.
 //   - When role.Branch(n) does not yet exist: if a Git operation is in
 //     progress, Join returns Refused. If the copy is on an earlier build
-//     branch of the same role (k < n), Join refuses ignored files the switch
-//     would overwrite under eval/gen. It restores the fixed test side files,
-//     snapshots remaining uncommitted work in a private index, commits that
-//     tree on the earlier build branch with the message "Left uncommitted
-//     when change <changeID> started" (updating the copy's index before
-//     advancing the branch ref), and then switches the copy to
-//     role.Branch(n) at base with git switch --quiet -c. When the copy's
+//     branch of the same role (k < n), Join refuses when the files and index
+//     could reflect an incomplete switch. Otherwise, to preserve ordinary
+//     earlier work, Join restores the fixed Tester side files, snapshots
+//     remaining work in a private index, and commits the tree on the earlier
+//     build branch. It updates the copy's index, advances the branch ref with
+//     a commit titled "Left uncommitted when change <changeID> started", and
+//     switches to role.Branch(n) at base. When the copy's
 //     index stages an entry that matches neither HEAD nor the tree Join
 //     would install, Join returns Refused with CopyFacts.StagedOnly before
 //     replacing that entry or moving any branch. If on any other branch
@@ -232,9 +222,14 @@ func (w WorkingCopy) Head(ctx context.Context) (string, error) {
 //     UncommittedCount == 0 and returns Refused otherwise.
 //   - If the earlier branch moves during index preparation, Join discards
 //     the prepared index and returns ChangedDuringJoin.
-//   - If a file changes in the copy after the leftover commit and before git
-//     switch -c completes so that git switch -c refuses without creating
-//     role.Branch(n), Join returns ChangedDuringJoin with the updated facts.
+//   - If Git would overwrite an ignored file in a Tester copy,
+//     Join returns Refused with CopyFacts.ConflictPaths, including when the
+//     file appears after the initial check. If other uncommitted work appears
+//     and Git refuses to create the branch, Join returns ChangedDuringJoin
+//     with the updated facts.
+//   - Join leaves nested repositories untouched. If a populated submodule
+//     is at a different commit from the assigned branch, Join returns
+//     Refused with a recovery step after switching the parent.
 func (w WorkingCopy) Join(ctx context.Context, role Role, n int,
 	base, changeID string) (JoinOutcome, CopyFacts, error) {
 	return w.join(ctx, role, n, base, changeID, joinHooks{})
@@ -265,7 +260,7 @@ func (w WorkingCopy) join(ctx context.Context, role Role, n int, base, changeID 
 	}
 	if exists {
 		if !facts.Detached && rawBranch == ownBranch && facts.Operation == "none" {
-			return AlreadyJoined, facts, nil
+			return w.finishAssignmentJoin(ctx, AlreadyJoined, facts)
 		}
 		if facts.IndexLock != "" {
 			facts.Step = indexLockStep(role, facts.IndexLock)
@@ -295,7 +290,7 @@ func (w WorkingCopy) join(ctx context.Context, role Role, n int, base, changeID 
 	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), copyWriteTimeout)
 	defer cancel()
 	if role == TestsRole {
-		blocked, err := w.testerJoinConflicts(writeCtx, baseCommit)
+		blocked, err := w.ignoredJoinConflicts(writeCtx, "HEAD", baseCommit)
 		if err != nil {
 			return 0, CopyFacts{}, err
 		}
@@ -305,16 +300,19 @@ func (w WorkingCopy) join(ctx context.Context, role Role, n int, base, changeID 
 		}
 	}
 	if onEarlier {
-		if err := w.prepareEarlierBranch(writeCtx, role, rawBranch, baseCommit, changeID, hooks); err != nil {
+		if err := w.prepareEarlierBranch(writeCtx, role, rawBranch, baseCommit, changeID, &facts, hooks); err != nil {
 			return w.handleJoinWriteError(writeCtx, role, err)
 		}
+	}
+	if facts.IncompleteSwitch || len(facts.StagedOnly) > 0 {
+		return Refused, facts, nil
 	}
 	if hooks.beforeSwitch != nil {
 		if err := hooks.beforeSwitch(cancel); err != nil {
 			return 0, CopyFacts{}, err
 		}
 	}
-	switchArgs := []string{"switch", "--quiet"}
+	switchArgs := []string{"switch", "--quiet", "--no-recurse-submodules"}
 	if role == TestsRole {
 		switchArgs = append(switchArgs, "--no-overwrite-ignore")
 	}
@@ -323,17 +321,29 @@ func (w WorkingCopy) join(ctx context.Context, role Role, n int, base, changeID 
 		if writeCtx.Err() == nil && exitCode(err) == 1 {
 			_, branchNowExists, lErr := w.lookupCommit(writeCtx, "refs/heads/"+ownBranch)
 			afterFacts, fErr := w.Facts(writeCtx)
-			if lErr == nil && !branchNowExists && fErr == nil && afterFacts.IndexLock == "" && afterFacts.UncommittedCount > 0 {
-				return ChangedDuringJoin, afterFacts, nil
+			if lErr == nil && !branchNowExists && fErr == nil && afterFacts.IndexLock == "" {
+				if role == TestsRole {
+					blocked, readErr := w.ignoredJoinConflicts(writeCtx, "HEAD", baseCommit)
+					if readErr != nil {
+						return 0, CopyFacts{}, assignmentSwitchFailed(errors.Join(err, readErr))
+					}
+					if len(blocked) > 0 {
+						afterFacts.ConflictPaths = blocked
+						return Refused, afterFacts, nil
+					}
+				}
+				if afterFacts.UncommittedCount > 0 {
+					return ChangedDuringJoin, afterFacts, nil
+				}
 			}
 		}
-		return w.handleJoinWriteError(writeCtx, role, fmt.Errorf("switch the working copy to %s: %w", ownBranch, err))
+		return w.handleJoinWriteError(writeCtx, role, assignmentSwitchFailed(err))
 	}
 	joinedFacts, err := w.Facts(writeCtx)
 	if err != nil {
 		return 0, CopyFacts{}, err
 	}
-	return Joined, joinedFacts, nil
+	return w.finishAssignmentJoin(writeCtx, Joined, joinedFacts)
 }
 
 // indexLockStep formats the recovery instruction when a working copy's
@@ -489,17 +499,29 @@ func (w WorkingCopy) readUncommitted(ctx context.Context) ([]string, int, error)
 	if err != nil {
 		return nil, 0, err
 	}
+	shown, count := uncommittedEvidence(changes)
+	return shown, count, nil
+}
+
+// uncommittedEvidence formats the first paths and counts the whole observed
+// change list, after the caller has selected the files its reader can see.
+func uncommittedEvidence(changes []CopyPathChange) ([]string, int) {
 	shown := make([]string, 0, min(len(changes), maxWorkFiles))
 	for _, change := range changes[:min(len(changes), maxWorkFiles)] {
 		shown = append(shown, CleanName(change.Path))
 	}
-	return shown, len(changes), nil
+	return shown, len(changes)
 }
 
 // ChangedPaths reads bounded, NUL-delimited status from the registered copy's
 // Git index and tree. A rename appears as a deletion and an addition.
 func (w WorkingCopy) ChangedPaths(ctx context.Context) ([]CopyPathChange, error) {
-	out, err := w.git(ctx, w.dir, nil, copyStatusArgs...)
+	return w.changedPaths(ctx, nil)
+}
+
+// changedPaths reads status from the real index or a supplied private index.
+func (w WorkingCopy) changedPaths(ctx context.Context, env []string) ([]CopyPathChange, error) {
+	out, err := w.git(ctx, w.dir, env, copyStatusArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("read the working copy's status: %w", err)
 	}
@@ -517,164 +539,42 @@ func (w WorkingCopy) ChangedPaths(ctx context.Context) ([]CopyPathChange, error)
 	return slices.Compact(changes), nil
 }
 
-// prepareEarlierBranch uses one commit for switch recovery, generated
-// output restoration and the parent of any leftover work. A concurrent
-// ref update cannot change which files those steps read from Git.
+// prepareEarlierBranch leaves an incomplete switch for owner recovery. It
+// skips leftover work when the destination is already fully installed, leaving
+// the guarded Git switch to update HEAD. Otherwise it preserves earlier work.
 func (w WorkingCopy) prepareEarlierBranch(
-	ctx context.Context, role Role, branch, base, changeID string, hooks joinHooks,
+	ctx context.Context, role Role, branch, base, changeID string, facts *CopyFacts, hooks joinHooks,
 ) error {
 	head, err := w.requireCommit(ctx, "refs/heads/"+branch)
 	if err != nil {
 		return err
 	}
-	headTree, err := w.git(ctx, w.dir, nil, "rev-parse", "--verify", head+"^{tree}")
-	if err != nil {
-		return err
-	}
-	stopped, err := w.recoverStoppedSwitch(ctx, head, headTree, base)
-	if err != nil || stopped {
-		return err
+	if facts.UncommittedCount > 0 {
+		inspectCheckout := w.inspectBuilderCheckout
+		if role == TestsRole {
+			// The ordinary Tester write protects staged project work while
+			// restoring its fixed generated files under the index lock.
+			inspectCheckout = w.inspectStoppedCheckout
+		}
+		switchState, err := inspectCheckout(ctx, head, base)
+		if err != nil {
+			return err
+		}
+		facts.IncompleteSwitch, facts.StagedOnly = switchState.incomplete, switchState.stagedOnly
+		if switchState.skipsLeftovers() {
+			return nil
+		}
 	}
 	if role == TestsRole {
 		if err := w.restoreTestsGenerated(ctx, head); err != nil {
 			return err
 		}
 	}
+	headTree, err := w.git(ctx, w.dir, nil, "rev-parse", "--verify", head+"^{tree}")
+	if err != nil {
+		return err
+	}
 	return w.commitLeftoversOnEarlier(ctx, branch, head, headTree, changeID, hooks)
-}
-
-// recoverStoppedSwitch detects whether an earlier Join on w stopped inside
-// git switch -c while unpacking baseCommit's tree into the working copy
-// (before moving HEAD off the earlier build branch). It runs before
-// restoreTestsGenerated so differing generated files in baseCommit do not
-// obscure the stopped switch, and it recognizes both a completed unpack and a
-// partial unpack interrupted mid-flight. When a stopped switch is detected, it
-// finishes resetting the copy's index and working tree to baseCommit so git
-// switch -c can complete without committing baseCommit's files onto the
-// earlier build branch.
-func (w WorkingCopy) recoverStoppedSwitch(
-	ctx context.Context, head, headTree, baseCommit string,
-) (bool, error) {
-	baseTree, err := w.git(ctx, w.dir, nil, "rev-parse", "--verify", baseCommit+"^{tree}")
-	if err != nil {
-		return false, err
-	}
-	if headTree == baseTree {
-		return false, nil
-	}
-	tree, err := w.snapshotTree(ctx, headTree, nil)
-	if err != nil {
-		return false, err
-	}
-	if tree == headTree {
-		return false, nil
-	}
-	stopped, err := w.isStoppedSwitch(ctx, headTree, baseTree, tree)
-	if err != nil || !stopped {
-		return false, err
-	}
-	// A version staged only in the copy's index can make the working files
-	// look like an unpacked base; resetting to base would drop it.
-	if err := replaceIndex(ctx, w, head, baseCommit, true); err != nil {
-		return false, fmt.Errorf("complete the interrupted switch in the working copy: %w", err)
-	}
-	return true, nil
-}
-
-// isStoppedSwitch reports whether tree (which differs from headTree) is a full
-// or partial unpack of baseTree on top of headTree: every path that differs
-// between headTree and tree also differs between headTree and baseTree and has
-// baseTree's target mode and blob OID (allowing at most one empty-blob file
-// interrupted between open and write), with at least one path matching
-// baseTree. An agent's uncommitted edit that empties a file baseTree also
-// changes, alongside another path matching baseTree, is indistinguishable from
-// a file interrupted between open and write and is not committed as a
-// leftover; any non-empty edit to a file baseTree changes is preserved and
-// committed as a leftover.
-func (w WorkingCopy) isStoppedSwitch(ctx context.Context, headTree, baseTree, tree string) (bool, error) {
-	if tree == baseTree {
-		return true, nil
-	}
-	baseOut, err := w.git(ctx, w.dir, nil, "diff-tree", "-r", "-z", "--no-renames", "--ignore-submodules=none", headTree, baseTree)
-	if err != nil {
-		return false, err
-	}
-	workOut, err := w.git(ctx, w.dir, nil, "diff-tree", "-r", "-z", "--no-renames", "--ignore-submodules=none", headTree, tree)
-	if err != nil {
-		return false, err
-	}
-	baseTargets, err := parseDiffTreeTargets(baseOut)
-	if err != nil {
-		return false, err
-	}
-	workTargets, err := parseDiffTreeTargets(workOut)
-	if err != nil {
-		return false, err
-	}
-	if len(workTargets) == 0 {
-		return false, nil
-	}
-	matched := 0
-	empty := 0
-	for path, we := range workTargets {
-		be, ok := baseTargets[path]
-		if !ok {
-			return false, nil
-		}
-		switch {
-		case we == be:
-			matched++
-		case be.mode != "000000" && we.mode == be.mode && we.oid == emptyBlobOID:
-			empty++
-			if empty > 1 {
-				return false, nil
-			}
-		default:
-			return false, nil
-		}
-	}
-	return matched > 0, nil
-}
-
-// parseDiffTreeTargets parses the NUL-delimited output of git diff-tree -r -z
-// --no-renames into a map from slash-separated path to destination treeEntry.
-func parseDiffTreeTargets(out string) (map[string]treeEntry, error) {
-	if out == "" {
-		return nil, nil
-	}
-	fields := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
-	if len(fields)%2 != 0 {
-		return nil, fmt.Errorf("parse diff-tree output: expected header and path pairs, got %d fields", len(fields))
-	}
-	targets := make(map[string]treeEntry, len(fields)/2)
-	for i := 0; i < len(fields); i += 2 {
-		parts := strings.Fields(strings.TrimPrefix(fields[i], ":"))
-		if len(parts) < 5 {
-			return nil, fmt.Errorf("parse diff-tree header %q", fields[i])
-		}
-		targets[fields[i+1]] = treeEntry{mode: parts[1], oid: parts[3]}
-	}
-	return targets, nil
-}
-
-// testerJoinConflicts names ignored files under eval/gen that switching to
-// base would overwrite. Ignored files never enter the snapshot, even on
-// recovery. Staged entries a Join would drop are refused where the index is
-// replaced (stagedOnlyPaths).
-func (w WorkingCopy) testerJoinConflicts(ctx context.Context, base string) ([]string, error) {
-	rel, err := filepath.Rel(w.dir, w.project)
-	if err != nil {
-		return nil, err
-	}
-	ignored, err := w.ignoredTesterFiles(ctx, filepath.ToSlash(rel))
-	if err != nil || len(ignored) == 0 {
-		return nil, err
-	}
-	changed, err := w.changedPathsBetween(ctx, "HEAD", base)
-	if err != nil {
-		return nil, err
-	}
-	return overlappingPaths(ignored, changed), nil
 }
 
 // ignoredTesterFiles includes ignored files in conflict checks without
@@ -738,7 +638,8 @@ func (w WorkingCopy) restoreTestsGenerated(ctx context.Context, head string) err
 			}
 		}
 		if inHead[p] {
-			if _, err := w.git(ctx, w.dir, nil, "--literal-pathspecs", "restore", "--source="+head, "--worktree", "--", p); err != nil {
+			if _, err := w.git(ctx, w.dir, nil, "--literal-pathspecs", "restore",
+				"--no-recurse-submodules", "--source="+head, "--worktree", "--", p); err != nil {
 				return fmt.Errorf("restore %s in the test writer's working copy: %w", p, err)
 			}
 		}
@@ -791,7 +692,7 @@ func (w WorkingCopy) commitLeftoversOnEarlier(
 			// The working tree matches HEAD while the copy's index holds a
 			// staged or unmerged entry; align the copy's index with HEAD so
 			// git switch -c succeeds, unless that drops a staged version.
-			return replaceIndex(ctx, w, head, head, false)
+			return replaceIndex(ctx, w, head, head)
 		}
 		return checkIndexHead(ctx, w, head)
 	}
@@ -814,20 +715,30 @@ func (w WorkingCopy) snapshotTree(
 		err = errors.Join(err, os.RemoveAll(tmp))
 	}()
 	env := []string{"GIT_INDEX_FILE=" + filepath.Join(tmp, "index")}
+	tree, err = w.stageSnapshotTree(ctx, headTree, env)
+	if err != nil {
+		return "", err
+	}
+	if afterPrivateIndex != nil {
+		if err := afterPrivateIndex(); err != nil {
+			return "", err
+		}
+	}
+	return tree, nil
+}
+
+// stageSnapshotTree applies the same snapshot rules for leftover commits
+// and a private comparison of staged versions.
+func (w WorkingCopy) stageSnapshotTree(ctx context.Context, headTree string, env []string) (string, error) {
 	if _, err := w.git(ctx, w.dir, env, "read-tree", headTree); err != nil {
 		return "", fmt.Errorf("snapshot the working copy: %w", err)
 	}
 	if _, err := w.git(ctx, w.dir, env, "add", "--all"); err != nil {
 		return "", fmt.Errorf("snapshot the working copy: %w", err)
 	}
-	tree, err = w.git(ctx, w.dir, env, "write-tree")
+	tree, err := w.git(ctx, w.dir, env, "write-tree")
 	if err != nil {
 		return "", fmt.Errorf("snapshot the working copy: %w", err)
-	}
-	if afterPrivateIndex != nil {
-		if err := afterPrivateIndex(); err != nil {
-			return "", err
-		}
 	}
 	return tree, nil
 }

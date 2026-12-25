@@ -859,6 +859,10 @@ type Service interface {
 	// the request and notifies the assigned Builder. An in-use conflict leaves the
 	// previous evidence in place.
 	CheckBuildWorkingCopy(context.Context, *CheckBuildWorkingCopyPayload) (res *BuildTargetProgress, err error)
+	// List the ignored files that currently block a Builder's switch for an open
+	// working copy review. Only the project owner can read their path labels. The
+	// read changes neither the saved review nor the Builder's assignment.
+	ListBuildIgnoredCollisionPaths(context.Context, *ListBuildIgnoredCollisionPathsPayload) (res *IgnoredCollisionPage, err error)
 	// List the files the Builder working on one service in the current target
 	// changed: its commits since the assignment's base and what it has not
 	// committed yet, read from its working copy now. Only the project owner can
@@ -1041,7 +1045,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [154]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [155]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -4395,6 +4399,17 @@ type HandOverModelSettingsPayload struct {
 type IdleAgentActivity struct {
 }
 
+// IgnoredCollisionPage is the result type of the highbay service
+// list_build_ignored_collision_paths method.
+type IgnoredCollisionPage struct {
+	// Escaped paths relative to the working copy folder, displayed as given.
+	Paths []string
+	// Number of ignored paths blocking the switch in this listing.
+	Total int
+	// Continuation for this exact listing, when more paths remain.
+	NextCursor *string
+}
+
 // InitProjectPayload is the payload type of the highbay service init_project
 // method.
 type InitProjectPayload struct {
@@ -4559,6 +4574,17 @@ type LegacyCleanupID string
 
 // Current progress of the selected legacy cleanup attempt.
 type LegacyCleanupState string
+
+// ListBuildIgnoredCollisionPathsPayload is the payload type of the highbay
+// service list_build_ignored_collision_paths method.
+type ListBuildIgnoredCollisionPathsPayload struct {
+	// The current build target whose review the owner opened.
+	TargetID BuildTargetID
+	// The open working copy review whose ignored paths the owner wants to locate.
+	ReviewID WorkingCopyReviewID
+	// Continuation for an earlier page of the same listing.
+	Cursor *string
+}
 
 // ListBuildWorkingCopyFilesPayload is the payload type of the highbay service
 // list_build_working_copy_files method.
@@ -9953,6 +9979,10 @@ type WorkingCopyPathMatch struct {
 	Key GitPathKey
 }
 
+// Whether the listed paths need preservation of a separate staged version or
+// recovery of an incomplete checkout.
+type WorkingCopyRecovery string
+
 // A Builder stopped at a Git check because the copy holds changes that need
 // the owner's review. The evidence records what the check observed. Check the
 // copy again after preserving the work.
@@ -9969,10 +9999,17 @@ type WorkingCopyReview struct {
 	ExpectedBranch string
 	// The assigned branch's expected base commit.
 	ExpectedBase RepositoryCommit
-	// Up to five affected paths from the working copy check.
+	// Up to five ordinary uncommitted paths requiring the owner's review.
 	Paths []string
-	// Total affected paths in that check.
+	// Total ordinary uncommitted paths requiring the owner's review.
 	PathCount int
+	// Number of ignored files the last completed review found in the way of the
+	// assigned branch. The project owner can open the live list to locate those
+	// files.
+	IgnoredPathCount *int
+	// The specific recovery needed for the listed ordinary paths, when the review
+	// found one.
+	Recovery *WorkingCopyRecovery
 	// Time the check captured this evidence.
 	ObservedAt string
 }
@@ -11120,6 +11157,26 @@ func (value *goSourceLocationIntTransport) UnmarshalJSON(data []byte) error {
 
 // ValidategoSourceLocationIntTransport checks decoded JSON before it becomes a service value.
 func ValidategoSourceLocationIntTransport(value goSourceLocationIntTransport) (err error) {
+
+	return err
+}
+
+// ignoredCollisionPageIntTransport stores JSON fields until they have been validated.
+type ignoredCollisionPageIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *ignoredCollisionPageIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode ignoredCollisionPageIntTransport integer: %w", err)
+	}
+	*value = ignoredCollisionPageIntTransport(number)
+	return nil
+}
+
+// ValidateignoredCollisionPageIntTransport checks decoded JSON before it becomes a service value.
+func ValidateignoredCollisionPageIntTransport(value ignoredCollisionPageIntTransport) (err error) {
 
 	return err
 }
@@ -20098,6 +20155,43 @@ func validatejsonIdleAgentActivityTransport(value *jsonIdleAgentActivityTranspor
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// jsonIgnoredCollisionPageTransport stores JSON fields until they have been validated.
+type jsonIgnoredCollisionPageTransport struct {
+	// Escaped paths relative to the working copy folder, displayed as given.
+	Paths []string `json:"paths"`
+	// Number of ignored paths blocking the switch in this listing.
+	Total *ignoredCollisionPageIntTransport `json:"total"`
+	// Continuation for this exact listing, when more paths remain.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// validatejsonIgnoredCollisionPageTransport checks decoded JSON before it becomes a service value.
+func validatejsonIgnoredCollisionPageTransport(value *jsonIgnoredCollisionPageTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "body"))
+	}
+	if value.Total == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
+	}
+	if len(value.Paths) > 50 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.paths", value.Paths, len(value.Paths), 50, false))
+	}
+	if value.Total != nil {
+		if int(*value.Total) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", int(*value.Total), 0, true))
+		}
+	}
+	if value.NextCursor != nil {
+		if utf8.RuneCountInString(*value.NextCursor) > 256 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.next_cursor", *value.NextCursor, utf8.RuneCountInString(*value.NextCursor), 256, false))
+		}
+	}
 	return err
 }
 
@@ -35807,6 +35901,17 @@ func validatejsonWorkingCopyPathMatchTransport(value *jsonWorkingCopyPathMatchTr
 	return err
 }
 
+// jsonWorkingCopyRecoveryTransport stores JSON fields until they have been validated.
+type jsonWorkingCopyRecoveryTransport string
+
+// validatejsonWorkingCopyRecoveryTransport checks decoded JSON before it becomes a service value.
+func validatejsonWorkingCopyRecoveryTransport(value jsonWorkingCopyRecoveryTransport) (err error) {
+	if !(string(value) == "staged_versions" || string(value) == "incomplete_checkout") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"staged_versions", "incomplete_checkout"}))
+	}
+	return err
+}
+
 // jsonWorkingCopyReviewIDTransport stores JSON fields until they have been validated.
 type jsonWorkingCopyReviewIDTransport string
 
@@ -35830,10 +35935,17 @@ type jsonWorkingCopyReviewTransport struct {
 	ExpectedBranch *string `json:"expected_branch"`
 	// The assigned branch's expected base commit.
 	ExpectedBase *jsonRepositoryCommitTransport `json:"expected_base"`
-	// Up to five affected paths from the working copy check.
+	// Up to five ordinary uncommitted paths requiring the owner's review.
 	Paths []string `json:"paths"`
-	// Total affected paths in that check.
+	// Total ordinary uncommitted paths requiring the owner's review.
 	PathCount *buildTargetProgressIntTransport `json:"path_count"`
+	// Number of ignored files the last completed review found in the way of the
+	// assigned branch. The project owner can open the live list to locate those
+	// files.
+	IgnoredPathCount *buildTargetProgressIntTransport `json:"ignored_path_count,omitempty"`
+	// The specific recovery needed for the listed ordinary paths, when the review
+	// found one.
+	Recovery *jsonWorkingCopyRecoveryTransport `json:"recovery,omitempty"`
 	// Time the check captured this evidence.
 	ObservedAt *string `json:"observed_at"`
 }
@@ -35912,6 +36024,16 @@ func validatejsonWorkingCopyReviewTransport(value *jsonWorkingCopyReviewTranspor
 	if value.PathCount != nil {
 		if int(*value.PathCount) < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.path_count", int(*value.PathCount), 0, true))
+		}
+	}
+	if value.IgnoredPathCount != nil {
+		if int(*value.IgnoredPathCount) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.ignored_path_count", int(*value.IgnoredPathCount), 1, true))
+		}
+	}
+	if value.Recovery != nil {
+		if !(string(*value.Recovery) == "staged_versions" || string(*value.Recovery) == "incomplete_checkout") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.recovery", string(*value.Recovery), []any{"staged_versions", "incomplete_checkout"}))
 		}
 	}
 	if value.ObservedAt != nil {
@@ -39706,6 +39828,16 @@ func validateWorkingCopyReviewOriginal(value *WorkingCopyReview) (err error) {
 	if value.PathCount < 0 {
 		err = goa.MergeErrors(err, goa.InvalidRangeError("value.path_count", value.PathCount, 0, true))
 	}
+	if value.IgnoredPathCount != nil {
+		if *value.IgnoredPathCount < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("value.ignored_path_count", *value.IgnoredPathCount, 1, true))
+		}
+	}
+	if value.Recovery != nil {
+		if !(string(*value.Recovery) == "staged_versions" || string(*value.Recovery) == "incomplete_checkout") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.recovery", string(*value.Recovery), []any{"staged_versions", "incomplete_checkout"}))
+		}
+	}
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.observed_at", value.ObservedAt, goa.FormatDateTime))
 	return err
 }
@@ -43461,6 +43593,25 @@ func validateHandOverModelSettingsPayloadOriginal(value *HandOverModelSettingsPa
 		}
 		if utf8.RuneCountInString(v) > 4096 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.openai[key]", v, utf8.RuneCountInString(v), 4096, false))
+		}
+	}
+	return err
+}
+
+// validateIgnoredCollisionPageOriginal checks the original typed value before JSON conversion.
+func validateIgnoredCollisionPageOriginal(value *IgnoredCollisionPage) (err error) {
+	if value.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "value"))
+	}
+	if len(value.Paths) > 50 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.paths", value.Paths, len(value.Paths), 50, false))
+	}
+	if value.Total < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.total", value.Total, 0, true))
+	}
+	if value.NextCursor != nil {
+		if utf8.RuneCountInString(*value.NextCursor) > 256 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.next_cursor", *value.NextCursor, utf8.RuneCountInString(*value.NextCursor), 256, false))
 		}
 	}
 	return err
@@ -48031,6 +48182,14 @@ func validateWorkingCopyPathMatchOriginal(value *WorkingCopyPathMatch) (err erro
 // validateWorkingCopyListingRevisionOriginal checks the original typed value before JSON conversion.
 func validateWorkingCopyListingRevisionOriginal(value WorkingCopyListingRevision) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value", string(value), "^[0-9a-f]{64}$"))
+	return err
+}
+
+// validateWorkingCopyRecoveryOriginal checks the original typed value before JSON conversion.
+func validateWorkingCopyRecoveryOriginal(value WorkingCopyRecovery) (err error) {
+	if !(string(value) == "staged_versions" || string(value) == "incomplete_checkout") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"staged_versions", "incomplete_checkout"}))
+	}
 	return err
 }
 
@@ -88127,6 +88286,106 @@ func DecodeIdleAgentActivity(data []byte) (out *IdleAgentActivity, err error) {
 	}
 	{
 		out = &IdleAgentActivity{}
+	}
+	return out, nil
+}
+
+// EncodeIgnoredCollisionPage turns a service value into JSON using the field names in the Goa design.
+func EncodeIgnoredCollisionPage(in *IgnoredCollisionPage) ([]byte, error) {
+	if err := checkIgnoredCollisionPageValue(in); err != nil {
+		return nil, fmt.Errorf("encode IgnoredCollisionPage JSON: %w", err)
+	}
+	if err := validateIgnoredCollisionPageOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate IgnoredCollisionPage value: %w", err)
+	}
+	var body *jsonIgnoredCollisionPageTransport
+	{
+		body = &jsonIgnoredCollisionPageTransport{
+			NextCursor: in.NextCursor,
+		}
+		total := ignoredCollisionPageIntTransport(in.Total)
+		body.Total = &total
+		body.Paths = make([]string, len(in.Paths))
+		for i, val := range in.Paths {
+			body.Paths[i] = val
+		}
+	}
+	if err := validatejsonIgnoredCollisionPageTransport(body); err != nil {
+		return nil, fmt.Errorf("validate IgnoredCollisionPage JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode IgnoredCollisionPage JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateIgnoredCollisionPageValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateIgnoredCollisionPageValue(in *IgnoredCollisionPage) error {
+	if err := checkIgnoredCollisionPageValue(in); err != nil {
+		return fmt.Errorf("validate IgnoredCollisionPage value: %w", err)
+	}
+	if err := validateIgnoredCollisionPageOriginal(in); err != nil {
+		return fmt.Errorf("validate IgnoredCollisionPage value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "IgnoredCollisionPage")
+	}
+
+	var body *jsonIgnoredCollisionPageTransport
+	{
+		body = &jsonIgnoredCollisionPageTransport{
+			NextCursor: in.NextCursor,
+		}
+		total := ignoredCollisionPageIntTransport(in.Total)
+		body.Total = &total
+		body.Paths = make([]string, len(in.Paths))
+		for i, val := range in.Paths {
+			body.Paths[i] = val
+		}
+	}
+	if err := validatejsonIgnoredCollisionPageTransport(body); err != nil {
+		return fmt.Errorf("validate IgnoredCollisionPage value: %w", err)
+	}
+	return nil
+}
+
+// DecodeIgnoredCollisionPage checks JSON field names from the Goa design and returns a service value.
+func DecodeIgnoredCollisionPage(data []byte) (out *IgnoredCollisionPage, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode IgnoredCollisionPage JSON: %w", err)
+	}
+	if err := validateIgnoredCollisionPageJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode IgnoredCollisionPage JSON: %w", err)
+	}
+	var body *jsonIgnoredCollisionPageTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode IgnoredCollisionPage JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode IgnoredCollisionPage JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode IgnoredCollisionPage JSON after first value: %w", err)
+	}
+	if err := validatejsonIgnoredCollisionPageTransport(body); err != nil {
+		return out, fmt.Errorf("validate IgnoredCollisionPage JSON: %w", err)
+	}
+	{
+		out = &IgnoredCollisionPage{
+			Total:      int(*body.Total),
+			NextCursor: body.NextCursor,
+		}
+		out.Paths = make([]string, len(body.Paths))
+		for i, val := range body.Paths {
+			out.Paths[i] = val
+		}
 	}
 	return out, nil
 }
@@ -128374,6 +128633,79 @@ func DecodeWorkingCopyPathMatch(data []byte) (out *WorkingCopyPathMatch, err err
 	return out, nil
 }
 
+// EncodeWorkingCopyRecovery turns a service value into JSON using the field names in the Goa design.
+func EncodeWorkingCopyRecovery(in WorkingCopyRecovery) ([]byte, error) {
+	if err := checkWorkingCopyRecoveryValue(in); err != nil {
+		return nil, fmt.Errorf("encode WorkingCopyRecovery JSON: %w", err)
+	}
+	if err := validateWorkingCopyRecoveryOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate WorkingCopyRecovery value: %w", err)
+	}
+	var body jsonWorkingCopyRecoveryTransport
+	{
+		body = jsonWorkingCopyRecoveryTransport(in)
+	}
+	if err := validatejsonWorkingCopyRecoveryTransport(body); err != nil {
+		return nil, fmt.Errorf("validate WorkingCopyRecovery JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode WorkingCopyRecovery JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateWorkingCopyRecoveryValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateWorkingCopyRecoveryValue(in WorkingCopyRecovery) error {
+	if err := checkWorkingCopyRecoveryValue(in); err != nil {
+		return fmt.Errorf("validate WorkingCopyRecovery value: %w", err)
+	}
+	if err := validateWorkingCopyRecoveryOriginal(in); err != nil {
+		return fmt.Errorf("validate WorkingCopyRecovery value: %w", err)
+	}
+
+	var body jsonWorkingCopyRecoveryTransport
+	{
+		body = jsonWorkingCopyRecoveryTransport(in)
+	}
+	if err := validatejsonWorkingCopyRecoveryTransport(body); err != nil {
+		return fmt.Errorf("validate WorkingCopyRecovery value: %w", err)
+	}
+	return nil
+}
+
+// DecodeWorkingCopyRecovery checks JSON field names from the Goa design and returns a service value.
+func DecodeWorkingCopyRecovery(data []byte) (out WorkingCopyRecovery, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode WorkingCopyRecovery JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode WorkingCopyRecovery JSON: %w", err)
+	}
+	var body jsonWorkingCopyRecoveryTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode WorkingCopyRecovery JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode WorkingCopyRecovery JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode WorkingCopyRecovery JSON after first value: %w", err)
+	}
+	if err := validatejsonWorkingCopyRecoveryTransport(body); err != nil {
+		return out, fmt.Errorf("validate WorkingCopyRecovery JSON: %w", err)
+	}
+	{
+		out = WorkingCopyRecovery(body)
+	}
+	return out, nil
+}
+
 // EncodeWorkingCopyReview turns a service value into JSON using the field names in the Goa design.
 func EncodeWorkingCopyReview(in *WorkingCopyReview) ([]byte, error) {
 	if err := checkWorkingCopyReviewValue(in); err != nil {
@@ -128397,6 +128729,14 @@ func EncodeWorkingCopyReview(in *WorkingCopyReview) ([]byte, error) {
 		body.ExpectedBase = &expectedBase
 		pathCount := buildTargetProgressIntTransport(in.PathCount)
 		body.PathCount = &pathCount
+		if in.IgnoredPathCount != nil {
+			ignoredPathCount := buildTargetProgressIntTransport(*in.IgnoredPathCount)
+			body.IgnoredPathCount = &ignoredPathCount
+		}
+		if in.Recovery != nil {
+			recovery := jsonWorkingCopyRecoveryTransport(*in.Recovery)
+			body.Recovery = &recovery
+		}
 		var checkoutValue jsonWorkingCopyCheckoutTransport
 		switch string(in.Checkout.Kind()) {
 		case "on_branch":
@@ -128464,6 +128804,14 @@ func ValidateWorkingCopyReviewValue(in *WorkingCopyReview) error {
 		body.ExpectedBase = &expectedBase
 		pathCount := buildTargetProgressIntTransport(in.PathCount)
 		body.PathCount = &pathCount
+		if in.IgnoredPathCount != nil {
+			ignoredPathCount := buildTargetProgressIntTransport(*in.IgnoredPathCount)
+			body.IgnoredPathCount = &ignoredPathCount
+		}
+		if in.Recovery != nil {
+			recovery := jsonWorkingCopyRecoveryTransport(*in.Recovery)
+			body.Recovery = &recovery
+		}
 		var checkoutValue jsonWorkingCopyCheckoutTransport
 		switch string(in.Checkout.Kind()) {
 		case "on_branch":
@@ -128530,6 +128878,14 @@ func DecodeWorkingCopyReview(data []byte) (out *WorkingCopyReview, err error) {
 			ExpectedBase:   RepositoryCommit(*body.ExpectedBase),
 			PathCount:      int(*body.PathCount),
 			ObservedAt:     *body.ObservedAt,
+		}
+		if body.IgnoredPathCount != nil {
+			ignoredPathCount := int(*body.IgnoredPathCount)
+			out.IgnoredPathCount = &ignoredPathCount
+		}
+		if body.Recovery != nil {
+			recovery := WorkingCopyRecovery(*body.Recovery)
+			out.Recovery = &recovery
 		}
 		switch string(body.Checkout.Kind()) {
 		case "on_branch":
@@ -138748,6 +139104,14 @@ func decodeWorkingCopyReviewTransportToWorkingCopyReview(v *jsonWorkingCopyRevie
 		ExpectedBase:   RepositoryCommit(*v.ExpectedBase),
 		PathCount:      int(*v.PathCount),
 		ObservedAt:     *v.ObservedAt,
+	}
+	if v.IgnoredPathCount != nil {
+		ignoredPathCount := int(*v.IgnoredPathCount)
+		res.IgnoredPathCount = &ignoredPathCount
+	}
+	if v.Recovery != nil {
+		recovery := WorkingCopyRecovery(*v.Recovery)
+		res.Recovery = &recovery
 	}
 	switch string(v.Checkout.Kind()) {
 	case "on_branch":
@@ -150260,6 +150624,14 @@ func encodeWorkingCopyReviewToWorkingCopyReviewTransport(v *WorkingCopyReview) *
 	res.ExpectedBase = &expectedBase
 	pathCount := buildTargetProgressIntTransport(v.PathCount)
 	res.PathCount = &pathCount
+	if v.IgnoredPathCount != nil {
+		ignoredPathCount := buildTargetProgressIntTransport(*v.IgnoredPathCount)
+		res.IgnoredPathCount = &ignoredPathCount
+	}
+	if v.Recovery != nil {
+		recovery := jsonWorkingCopyRecoveryTransport(*v.Recovery)
+		res.Recovery = &recovery
+	}
 	var checkoutValue jsonWorkingCopyCheckoutTransport
 	switch string(v.Checkout.Kind()) {
 	case "on_branch":
@@ -160838,6 +161210,13 @@ func validateBuildTargetProgressJSONValue51(path string, value any, description 
 			); err != nil {
 				return err
 			}
+		case "ignored_path_count":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of ignored files the last completed review found in the way of the assigned branch. The project owner can open the live list to locate those files.",
+			); err != nil {
+				return err
+			}
 		case "observed_at":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -160848,14 +161227,21 @@ func validateBuildTargetProgressJSONValue51(path string, value any, description 
 		case "path_count":
 			if err := validateAgentPolicyJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Total affected paths in that check.",
+				typed[key], "Total ordinary uncommitted paths requiring the owner's review.",
 			); err != nil {
 				return err
 			}
 		case "paths":
 			if err := validateBuildTargetProgressJSONValue55(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Up to five affected paths from the working copy check.",
+				typed[key], "Up to five ordinary uncommitted paths requiring the owner's review.",
+			); err != nil {
+				return err
+			}
+		case "recovery":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The specific recovery needed for the listed ordinary paths, when the review found one.",
 			); err != nil {
 				return err
 			}
@@ -160867,9 +161253,11 @@ func validateBuildTargetProgressJSONValue51(path string, value any, description 
 				"expected_branch",
 				"folder",
 				"id",
+				"ignored_path_count",
 				"observed_at",
 				"path_count",
 				"paths",
+				"recovery",
 			})
 		}
 	}
@@ -174483,6 +174871,82 @@ func validateIdleAgentActivityJSONValue(path string, value any, description stri
 		switch key {
 		default:
 			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateIgnoredCollisionPageJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateIgnoredCollisionPageJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "next_cursor":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Continuation for this exact listing, when more paths remain.",
+			); err != nil {
+				return err
+			}
+		case "paths":
+			if err := validateIgnoredCollisionPageJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Escaped paths relative to the working copy folder, displayed as given.",
+			); err != nil {
+				return err
+			}
+		case "total":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of ignored paths blocking the switch in this listing.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"next_cursor",
+				"paths",
+				"total",
+			})
+		}
+	}
+	return nil
+}
+
+// validateIgnoredCollisionPageJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateIgnoredCollisionPageJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -198553,6 +199017,11 @@ func checkBuildTargetProgressWorkingCopyReviewValue(in *WorkingCopyReview, activ
 				return generatedJSONChildPath(generatedJSONChildPath("", "paths", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
 			}
 		}
+		if in.Recovery != nil {
+			if suffix, err := checkBuildTargetProgressWorkingCopyRecoveryValue(*in.Recovery, active); err != nil {
+				return generatedJSONChildPath("", "recovery", false) + suffix, err
+			}
+		}
 		if !utf8.ValidString(string(in.ObservedAt)) {
 			return generatedJSONChildPath("", "observed_at", false), fmt.Errorf("invalid UTF-8")
 		}
@@ -198597,6 +199066,14 @@ func checkBuildTargetProgressDetachedWorkingCopyValue(in *DetachedWorkingCopy, a
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
+	}
+	return "", nil
+}
+
+// checkBuildTargetProgressWorkingCopyRecoveryValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkBuildTargetProgressWorkingCopyRecoveryValue(in WorkingCopyRecovery, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
 	}
 	return "", nil
 }
@@ -206726,6 +207203,45 @@ func checkIdleAgentActivityIdleAgentActivityValue(in *IdleAgentActivity, active 
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
+	}
+	return "", nil
+}
+
+// checkIgnoredCollisionPageValue checks text and cycles before conversion.
+func checkIgnoredCollisionPageValue(in *IgnoredCollisionPage) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkIgnoredCollisionPageIgnoredCollisionPageValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkIgnoredCollisionPageIgnoredCollisionPageValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkIgnoredCollisionPageIgnoredCollisionPageValue(in *IgnoredCollisionPage, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		for index1, item1 := range in.Paths {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return generatedJSONChildPath(generatedJSONChildPath("", "paths", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if in.NextCursor != nil {
+			if !utf8.ValidString(string(*in.NextCursor)) {
+				return generatedJSONChildPath("", "next_cursor", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
 	}
 	return "", nil
 }
@@ -217967,6 +218483,15 @@ func checkWorkingCopyPathMatchValue(in *WorkingCopyPathMatch) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkWorkingCopyFilesWorkingCopyPathMatchValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkWorkingCopyRecoveryValue checks text and cycles before conversion.
+func checkWorkingCopyRecoveryValue(in WorkingCopyRecovery) error {
+	active := make(map[any]bool)
+	if suffix, err := checkBuildTargetProgressWorkingCopyRecoveryValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil

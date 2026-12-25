@@ -6287,6 +6287,11 @@ type (
 		// Name of the branch checked out in the copy.
 		Name *string `json:"name"`
 	}
+	// WorkingCopyRecoveryTransport is the internal JSON transport type for WorkingCopyRecoveryTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	WorkingCopyRecoveryTransport string
 	// WorkingCopyReviewIDTransport is the internal JSON transport type for WorkingCopyReviewIDTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -6309,10 +6314,17 @@ type (
 		ExpectedBranch *string `json:"expected_branch"`
 		// The assigned branch's expected base commit.
 		ExpectedBase *RepositoryCommitTransport `json:"expected_base"`
-		// Up to five affected paths from the working copy check.
+		// Up to five ordinary uncommitted paths requiring the owner's review.
 		Paths []string `json:"paths"`
-		// Total affected paths in that check.
+		// Total ordinary uncommitted paths requiring the owner's review.
 		PathCount *int `json:"path_count"`
+		// Number of ignored files the last completed review found in the way of the
+		// assigned branch. The project owner can open the live list to locate those
+		// files.
+		IgnoredPathCount *int `json:"ignored_path_count,omitempty"`
+		// The specific recovery needed for the listed ordinary paths, when the review
+		// found one.
+		Recovery *WorkingCopyRecoveryTransport `json:"recovery,omitempty"`
 		// Time the check captured this evidence.
 		ObservedAt *string `json:"observed_at"`
 	}

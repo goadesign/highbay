@@ -21240,7 +21240,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("paths")},
 		JSONType:    "array",
-		Description: "Up to five affected paths from the working copy check.",
+		Description: "Up to five ordinary uncommitted paths requiring the owner's review.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -21255,7 +21255,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("paths"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Up to five affected paths from the working copy check.",
+		Description: "Up to five ordinary uncommitted paths requiring the owner's review.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -21270,7 +21270,37 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("path_count")},
 		JSONType:    "integer",
-		Description: "Total affected paths in that check.",
+		Description: "Total ordinary uncommitted paths requiring the owner's review.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "working_copy_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("ignored_path_count")},
+		JSONType:    "integer",
+		Description: "Number of ignored files the last completed review found in the way of the assigned branch. The project owner can open the live list to locate those files.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "working_copy_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("recovery")},
+		JSONType:    "string",
+		Description: "The specific recovery needed for the listed ordinary paths, when the review found one.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -92431,6 +92461,13 @@ func validateGetBuildResultWorkingCopyReviewTransportJSONValue(path string, valu
 			); err != nil {
 				return err
 			}
+		case "ignored_path_count":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of ignored files the last completed review found in the way of the assigned branch. The project owner can open the live list to locate those files.",
+			); err != nil {
+				return err
+			}
 		case "observed_at":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -92441,14 +92478,21 @@ func validateGetBuildResultWorkingCopyReviewTransportJSONValue(path string, valu
 		case "path_count":
 			if err := validateIntJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Total affected paths in that check.",
+				typed[key], "Total ordinary uncommitted paths requiring the owner's review.",
 			); err != nil {
 				return err
 			}
 		case "paths":
 			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Up to five affected paths from the working copy check.",
+				typed[key], "Up to five ordinary uncommitted paths requiring the owner's review.",
+			); err != nil {
+				return err
+			}
+		case "recovery":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The specific recovery needed for the listed ordinary paths, when the review found one.",
 			); err != nil {
 				return err
 			}
@@ -92460,9 +92504,11 @@ func validateGetBuildResultWorkingCopyReviewTransportJSONValue(path string, valu
 				"expected_branch",
 				"folder",
 				"id",
+				"ignored_path_count",
 				"observed_at",
 				"path_count",
 				"paths",
+				"recovery",
 			})
 		}
 	}
@@ -101578,13 +101624,18 @@ func decodeUnavailableBuildWorkerTransportToUnavailableBuildWorker(v *toolhttp.U
 }
 func decodeWorkingCopyReviewTransportToWorkingCopyReview(v *toolhttp.WorkingCopyReviewTransport) *WorkingCopyReview {
 	res := &WorkingCopyReview{
-		ID:             WorkingCopyReviewID(*v.ID),
-		Folder:         *v.Folder,
-		Commit:         RepositoryCommit(*v.Commit),
-		ExpectedBranch: *v.ExpectedBranch,
-		ExpectedBase:   RepositoryCommit(*v.ExpectedBase),
-		PathCount:      *v.PathCount,
-		ObservedAt:     *v.ObservedAt,
+		ID:               WorkingCopyReviewID(*v.ID),
+		Folder:           *v.Folder,
+		Commit:           RepositoryCommit(*v.Commit),
+		ExpectedBranch:   *v.ExpectedBranch,
+		ExpectedBase:     RepositoryCommit(*v.ExpectedBase),
+		PathCount:        *v.PathCount,
+		IgnoredPathCount: v.IgnoredPathCount,
+		ObservedAt:       *v.ObservedAt,
+	}
+	if v.Recovery != nil {
+		recovery := WorkingCopyRecovery(*v.Recovery)
+		res.Recovery = &recovery
 	}
 	switch string(v.Checkout.Kind()) {
 	case "on_branch":
@@ -102626,10 +102677,11 @@ func encodeUnavailableBuildWorkerToUnavailableBuildWorkerTransport(v *Unavailabl
 }
 func encodeWorkingCopyReviewToWorkingCopyReviewTransport(v *WorkingCopyReview) *toolhttp.WorkingCopyReviewTransport {
 	res := &toolhttp.WorkingCopyReviewTransport{
-		Folder:         &v.Folder,
-		ExpectedBranch: &v.ExpectedBranch,
-		PathCount:      &v.PathCount,
-		ObservedAt:     &v.ObservedAt,
+		Folder:           &v.Folder,
+		ExpectedBranch:   &v.ExpectedBranch,
+		PathCount:        &v.PathCount,
+		IgnoredPathCount: v.IgnoredPathCount,
+		ObservedAt:       &v.ObservedAt,
 	}
 	id := toolhttp.WorkingCopyReviewIDTransport(v.ID)
 	res.ID = &id
@@ -102637,6 +102689,10 @@ func encodeWorkingCopyReviewToWorkingCopyReviewTransport(v *WorkingCopyReview) *
 	res.Commit = &commit
 	expectedBase := toolhttp.RepositoryCommitTransport(v.ExpectedBase)
 	res.ExpectedBase = &expectedBase
+	if v.Recovery != nil {
+		recovery := toolhttp.WorkingCopyRecoveryTransport(*v.Recovery)
+		res.Recovery = &recovery
+	}
 	var checkoutValue toolhttp.WorkingCopyCheckout
 	switch string(v.Checkout.Kind()) {
 	case "on_branch":
