@@ -5161,18 +5161,38 @@ copy before removing any. A copy with no branch checked out (during a rebase
 or bisect) or on any other branch refuses the rebuild with every copy in
 place: save what you want to keep outside that folder, switch it to its build
 branch or move it out of the project with `git worktree move`, and choose
-**Rebuild from scratch** again. An earlier build's copy whose status Git
-cannot read, such as one with a damaged index, refuses it too. To keep that
+**Rebuild from scratch** again. A copy on one of the replaced build's
+branches that you locked with `git worktree lock` refuses it the same way;
+Highbay never unlocks it, so run `git worktree unlock` on it first. An
+earlier build's copy whose status Git cannot read, such as one with a damaged index, refuses it too. To keep that
 copy as it is, move it with `mv` to a new path outside the project that does
 not exist yet, run `git worktree repair <new path>` in the project, and choose
 **Rebuild from scratch** again. Git keeps the copy's files, its branch and its
 index file byte for byte; nothing is recovered from a damaged index.
 
-Only this request removes working copies. Highbay saves the new build after
-the removals, so if a removal or that save fails, the replaced build stays
-current and paused with its remaining copies, the error says how many copies
-were removed, and choosing **Rebuild from scratch** again finishes. Resume
-cannot start a worker whose copy was removed. Once the new build is saved,
+If an **Approve and merge** of the build stopped before Highbay recorded its
+result, the rebuild settles that merge first. When the project checkout is
+still exactly as the merge found it, on the same branch at the same commit,
+with no uncommitted change to a tracked file and no merge, rebase,
+cherry-pick or revert in progress, the merge changed nothing: the replaced
+build is recorded as not merged and the rebuild goes on. Otherwise the
+rebuild is refused with every copy in place and the build stays paused. Open
+**Review changes** in **Validate** to record the merge if it reached Git, or
+return the checkout to that branch and commit and choose **Rebuild from
+scratch** again. When Highbay could not confirm what the merge changed, it
+records nothing on its own: check the branch, then merge again from **Review
+changes**, or return the checkout the same way.
+
+Only this request removes working copies. Highbay writes the complete new
+build record before it removes any copy, so if that write fails, nothing is
+removed and the replaced build stays current and paused. The record is put
+in place after the removals. If a removal or putting the record in place
+fails, the replaced build stays current and paused with its remaining
+copies, the error says how many copies were removed, and choosing **Rebuild
+from scratch** again finishes. Once Highbay starts removing copies,
+cancelling the request no longer stops it; only the request's time limit
+does, and the error then says how many copies were removed. Resume cannot
+start a worker whose copy was removed. Once the new build is saved,
 its setup creates the new copies without removing any: if setup stops,
 **Retry build setup** continues with the copies it finds, and a server restart
 resumes setup only while it is still preparing. A Git command or editor that

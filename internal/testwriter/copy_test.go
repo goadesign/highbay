@@ -504,9 +504,11 @@ func TestBuilderRoleFolderAndBranchRefusals(t *testing.T) {
 // status that join reads. A copy on any other branch is refused with
 // ErrCopyKept, which CheckRebuiltCopy finds first: a later build's branch, as
 // an agent can make for build 4 before the rebuild takes number 5, a service
-// build 3 did not have, an unrelated branch, or none (detached). Every copy
-// that stays keeps its files, and removing a removed copy again, as choosing
-// the rebuild again after an interruption does, removes nothing.
+// build 3 did not have, an unrelated branch, or none (detached). A copy on
+// one of build 3's branches that its owner locked with git worktree lock is
+// refused too, and stays locked. Every copy that stays keeps its files, and
+// removing a removed copy again, as choosing the rebuild again after an
+// interruption does, removes nothing.
 func TestDiscardCopyRemovesOnlyTheReplacedBuildsCopy(t *testing.T) {
 	t.Parallel()
 	rebuild := Rebuild{Replaced: 3, ServiceKeys: []string{"shop", "pay"}}
@@ -528,6 +530,8 @@ func TestDiscardCopyRemovesOnlyTheReplacedBuildsCopy(t *testing.T) {
 		refusal string
 		// gitSays marks a refusal followed by Git's own error text.
 		gitSays bool
+		// locked locks the copy with git worktree lock before the checks.
+		locked bool
 	}{
 		{name: "replaced Tester copy", role: TestsRole, branch: TestsRole.Branch(3), removed: true},
 		{
@@ -569,6 +573,12 @@ func TestDiscardCopyRemovesOnlyTheReplacedBuildsCopy(t *testing.T) {
 				"branch its work belongs to, or move it out of the project with git worktree move, and choose " +
 				"Rebuild from scratch again.",
 		},
+		{
+			name: "locked Tester copy", role: TestsRole, branch: TestsRole.Branch(3), locked: true,
+			refusal: ".highbay-tests is locked with git worktree lock, so Highbay kept it. Rebuild from scratch " +
+				"discards a copy on highbay/tests-3, so first save anything you want to keep outside .highbay-tests, " +
+				"then run git worktree unlock .highbay-tests in the project and choose Rebuild from scratch again.",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -578,6 +588,9 @@ func TestDiscardCopyRemovesOnlyTheReplacedBuildsCopy(t *testing.T) {
 			writeFiles(t, wc.Dir(), map[string]string{"unsaved.txt": "work\n"})
 			if tc.prepare != nil {
 				tc.prepare(t, wc.Dir())
+			}
+			if tc.locked {
+				runGit(t, repo, "worktree", "lock", wc.Dir())
 			}
 
 			checkErr := CheckRebuiltCopy(t.Context(), repo, tc.role, rebuild)
@@ -608,6 +621,9 @@ func TestDiscardCopyRemovesOnlyTheReplacedBuildsCopy(t *testing.T) {
 				content, readErr := os.ReadFile(filepath.Join(wc.Dir(), "unsaved.txt"))
 				assert.NoError(t, readErr)
 				assert.Equal(t, "work\n", string(content))
+			}
+			if tc.locked {
+				assert.Contains(t, runGit(t, repo, "worktree", "list", "--porcelain"), "\nlocked", "Highbay unlocked the copy")
 			}
 			assert.Empty(t, ranHooks(t, markers))
 		})

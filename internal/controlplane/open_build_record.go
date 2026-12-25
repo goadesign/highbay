@@ -36,6 +36,17 @@ type (
 		retiredMergeReview string
 	}
 
+	// stagedProjectBuilds is a complete build record already validated,
+	// encoded, written and flushed to the staging file, which only
+	// publishProjectBuilds puts in place. Nothing reads the staging file, so
+	// a record that is never published changes nothing a read returns, and
+	// the next save overwrites it.
+	stagedProjectBuilds struct {
+		// retiredMergeReview names the closed build's private merge
+		// comparison, removed once the record is in place.
+		retiredMergeReview string
+	}
+
 	// finishedBuild keeps the build's exact targets and closure after a new
 	// build opens or all its agreements leave. Git owns its retained branches.
 	finishedBuild struct {
@@ -716,11 +727,27 @@ func (s *cardStore) saveProjectBuilds(state projectBuilds) error {
 // while ctx is live. On a directory-sync error the new record is visible,
 // but its survival across a crash is uncertain. Callers hold the card lock.
 func (s *cardStore) commitProjectBuilds(ctx context.Context, state projectBuilds) error {
+	staged, err := s.stageProjectBuilds(state)
+	if err != nil {
+		return err
+	}
+	if cancelErr := ctx.Err(); cancelErr != nil {
+		return errors.Join(cancelErr, os.Remove(filepath.Join(s.dir, openBuildStagingFile)))
+	}
+	return s.publishProjectBuilds(staged)
+}
+
+// stageProjectBuilds validates and encodes a complete record and writes and
+// flushes it to the staging file. Every check and write the record needs
+// happens here, so after it returns only publishProjectBuilds's rename and
+// directory flush remain. The caller holds the card lock until it publishes
+// the result or gives it up.
+func (s *cardStore) stageProjectBuilds(state projectBuilds) (stagedProjectBuilds, error) {
 	if s.lock == nil {
-		return errCardsClosed
+		return stagedProjectBuilds{}, errCardsClosed
 	}
 	if err := validateProjectBuilds(state); err != nil {
-		return err
+		return stagedProjectBuilds{}, err
 	}
 	if state.Current != nil {
 		saved := *state.Current
@@ -735,10 +762,9 @@ func (s *cardStore) commitProjectBuilds(ctx context.Context, state projectBuilds
 	}
 	data, err := json.Marshal(state)
 	if err != nil {
-		return fmt.Errorf("encode project builds: %w", err)
+		return stagedProjectBuilds{}, fmt.Errorf("encode project builds: %w", err)
 	}
-	staging := filepath.Join(s.dir, openBuildStagingFile)
-	f, err := openRegularStaging(unix.AT_FDCWD, staging)
+	f, err := openRegularStaging(unix.AT_FDCWD, filepath.Join(s.dir, openBuildStagingFile))
 	if err == nil {
 		_, err = f.Write(data)
 		if err == nil {
@@ -746,12 +772,20 @@ func (s *cardStore) commitProjectBuilds(ctx context.Context, state projectBuilds
 		}
 		err = errors.Join(err, f.Close())
 	}
-	if err == nil {
-		if cancelErr := ctx.Err(); cancelErr != nil {
-			return errors.Join(cancelErr, os.Remove(staging))
-		}
-		err = os.Rename(staging, filepath.Join(s.dir, openBuildRecordFile))
+	if err != nil {
+		return stagedProjectBuilds{}, fmt.Errorf("save project builds: %w", err)
 	}
+	return stagedProjectBuilds{retiredMergeReview: state.retiredMergeReview}, nil
+}
+
+// publishProjectBuilds renames a staged record into place and flushes its
+// directory. A failed rename leaves the earlier record. A failed flush
+// returns unflushedSaveError and leaves a closed build's comparison for the
+// server's next start. Once the record is in place and flushed, a closed
+// build's comparison that cannot be removed returns keptComparisonError.
+// Callers hold the card lock they staged the record under.
+func (s *cardStore) publishProjectBuilds(staged stagedProjectBuilds) error {
+	err := os.Rename(filepath.Join(s.dir, openBuildStagingFile), filepath.Join(s.dir, openBuildRecordFile))
 	if err != nil {
 		return fmt.Errorf("save project builds: %w", err)
 	}
@@ -760,10 +794,10 @@ func (s *cardStore) commitProjectBuilds(ctx context.Context, state projectBuilds
 	if syncErr != nil {
 		return &unflushedSaveError{err: fmt.Errorf("sync project builds: %w", syncErr)}
 	}
-	if state.retiredMergeReview != "" {
-		dir := filepath.Join(s.dir, mergeReviewDirectory, state.retiredMergeReview)
+	if staged.retiredMergeReview != "" {
+		dir := filepath.Join(s.dir, mergeReviewDirectory, staged.retiredMergeReview)
 		if err := os.RemoveAll(dir); err != nil {
-			return fmt.Errorf("the build closed but its private merge comparison could not be removed: %w", err)
+			return &keptComparisonError{err: err}
 		}
 	}
 	return nil

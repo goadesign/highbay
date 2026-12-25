@@ -325,7 +325,7 @@ func (c *ControlPlane) recordMergeRefusal(
 ) error {
 	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), layoutReadTimeout)
 	defer cancel()
-	if checkMergeTip(work, repo, attempt.Branch, attempt.BaseCommit) == nil && checkMergeWorktree(work, repo) == nil {
+	if checkoutUnchangedByMerge(work, repo, attempt) {
 		state.Current.MergeAttempt = previous
 	} else {
 		attempt.Unconfirmed = true
@@ -640,6 +640,16 @@ func mergedTip(ctx context.Context, repo, branch, before, commit string) (string
 	return "", genhighbay.MakeWorkingCopyBusy(fmt.Errorf(
 		"Branch %q moved to %s during the merge of %s, so it no longer holds only Highbay's merge.", branch, head, commit,
 	))
+}
+
+// checkoutUnchangedByMerge reports whether the project checkout is exactly as
+// the saved merge attempt found it: the attempt's branch checked out at its
+// base commit, with no tracked change and no merge, rebase, cherry-pick or
+// revert in progress. Then the attempt left nothing in the project, and its
+// build can drop it without recording a merge. A Git read that fails reports
+// false, so the attempt is kept.
+func checkoutUnchangedByMerge(ctx context.Context, repo string, attempt *mergeAttempt) bool {
+	return checkMergeTip(ctx, repo, attempt.Branch, attempt.BaseCommit) == nil && checkMergeWorktree(ctx, repo) == nil
 }
 
 // checkMergeTip runs immediately before each merge write: the project must

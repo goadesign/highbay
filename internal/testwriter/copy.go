@@ -267,8 +267,8 @@ func CheckRebuiltCopy(ctx context.Context, projectDir string, role Role, rebuild
 // editor that changes the copy in between can still lose its change. A copy
 // on its role's branch of a build before the replaced one stays for its
 // worker's next join. A missing copy is already removed. A folder that is not
-// a registered copy is refused with ErrFolderInUse, and any other copy with
-// ErrCopyKept; a refused copy is left as it is.
+// a registered copy is refused with ErrFolderInUse, and any other copy,
+// including a locked one, with ErrCopyKept; a refused copy is left as it is.
 func DiscardCopy(ctx context.Context, projectDir string, role Role, rebuild Rebuild) (bool, error) {
 	copy, fate, err := rebuiltCopyFate(ctx, projectDir, role, rebuild)
 	if err != nil || fate != copyReplaced {
@@ -424,9 +424,11 @@ func folderInUse(role Role, detail string) error {
 // explicit rebuild from the branch its HEAD is attached to, read with git
 // symbolic-ref alone. A detached HEAD never permits a removal: during a rebase
 // or bisect the branch the work belongs to is named only in Git's own
-// operation files, which this does not read. A copy on an earlier build's
-// branch is kept only when the status read its worker's join uses succeeds,
-// so a copy that join could not open stops the rebuild before any removal.
+// operation files, which this does not read. A copy on one of the replaced
+// build's branches that Git reports locked is kept and stays locked. A copy
+// on an earlier build's branch is kept only when the status read its worker's
+// join uses succeeds, so a copy that join could not open stops the rebuild
+// before any removal.
 func rebuiltCopyFate(
 	ctx context.Context, projectDir string, role Role, rebuild Rebuild,
 ) (WorkingCopy, copyFate, error) {
@@ -444,6 +446,9 @@ func rebuiltCopyFate(
 	branch := strings.TrimPrefix(ref, "refs/heads/")
 	switch {
 	case slices.Contains(replacedBranches(role, rebuild), branch):
+		if err := refuseLockedCopy(ctx, copy, role, rebuild); err != nil {
+			return WorkingCopy{}, copyMissing, err
+		}
 		return copy, copyReplaced, nil
 	case IsBuilderFolder(role.Folder) && isEarlierBuilderBranch(branch, false, rebuild.Replaced),
 		!IsBuilderFolder(role.Folder) && isEarlierRoleBranch(branch, role, rebuild.Replaced):
@@ -455,6 +460,23 @@ func rebuiltCopyFate(
 	held := fmt.Sprintf("is on %s, which is neither one of build %d's branches nor an earlier build's",
 		CleanName(branch), rebuild.Replaced)
 	return WorkingCopy{}, copyMissing, keptCopy(role, held, rebuild)
+}
+
+// refuseLockedCopy refuses copy, which is on one of the replaced build's
+// branches, when Git reports it locked in the project's list of working
+// copies (git worktree lock): git worktree remove would refuse it, and its
+// owner asked Git to keep it.
+func refuseLockedCopy(ctx context.Context, copy WorkingCopy, role Role, rebuild Rebuild) error {
+	listed, err := listCopies(ctx, copy.dir)
+	if err != nil {
+		return fmt.Errorf("list the project's working copies: %w", err)
+	}
+	for _, c := range listed {
+		if same, err := samePath(c.path, copy.dir); err == nil && same && c.locked {
+			return lockedCopy(role, rebuild)
+		}
+	}
+	return nil
 }
 
 // replacedBranches lists the replaced build's branches a copy of role can be
@@ -481,18 +503,39 @@ func replacedBranches(role Role, rebuild Rebuild) []string {
 // rebase; a plain move leaves its files but not its checkout once setup
 // creates the new copy.
 func keptCopy(role Role, held string, rebuild Rebuild) error {
-	replaced := role.Branch(rebuild.Replaced)
-	if IsBuilderFolder(role.Folder) {
-		replaced = "a " + SliceBranch(rebuild.Replaced, "*") + " branch"
-	}
 	return roleError{
 		sentinel: ErrCopyKept,
 		msg: fmt.Sprintf("%s %s, so Highbay kept it. Rebuild from scratch discards a copy on %s, so first save "+
 			"anything you want to keep outside %s. Then finish or abort any Git operation in it and switch it to the "+
 			"build branch its work belongs to, or move it out of the project with git worktree move, and choose "+
 			"Rebuild from scratch again.",
-			role.Folder, held, replaced, role.Folder),
+			role.Folder, held, replacedBranchName(role, rebuild), role.Folder),
 	}
+}
+
+// lockedCopy states why an explicit rebuild left a copy on one of the
+// replaced build's branches in place: its owner locked it with git worktree
+// lock, so Git keeps it, and Highbay never unlocks it. The steps say how the
+// owner lets the rebuild continue.
+func lockedCopy(role Role, rebuild Rebuild) error {
+	return roleError{
+		sentinel: ErrCopyKept,
+		msg: fmt.Sprintf("%s is locked with git worktree lock, so Highbay kept it. Rebuild from scratch discards a "+
+			"copy on %s, so first save anything you want to keep outside %s, then run git worktree unlock %s in "+
+			"the project and choose Rebuild from scratch again.",
+			role.Folder, replacedBranchName(role, rebuild), role.Folder, role.Folder),
+	}
+}
+
+// replacedBranchName names the replaced build's branches a copy of role can
+// be on, as a refusal states them: the Tester's tests branch, or a Builder's
+// slice branches by their pattern, so the text stays short however many
+// services the build has.
+func replacedBranchName(role Role, rebuild Rebuild) string {
+	if IsBuilderFolder(role.Folder) {
+		return "a " + SliceBranch(rebuild.Replaced, "*") + " branch"
+	}
+	return role.Branch(rebuild.Replaced)
 }
 
 // unreadableCopy states why an explicit rebuild kept a copy on an earlier

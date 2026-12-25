@@ -4,6 +4,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,14 +18,22 @@ import (
 	"github.com/goadesign/highbay/internal/verifyrun"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	goa "goa.design/goa/v3/pkg"
 )
 
 // TestRebuildFromScratch checks each refusal before allowing the owner to
 // replace the selected copies. A refusal after the build paused keeps it
 // paused with every copy, and the terminal owner reads the terminals only
-// after the request stopped Highbay's own workers. Earlier branch commits
-// remain available.
+// after the request stopped Highbay's own workers. A saved merge of the
+// build refuses while the checkout is not as the merge found it, with the
+// recovery that fits a confirmed or an unconfirmed merge. A removal Git
+// cannot finish after another copy went stops the rebuild with the build
+// paused.
+// The rebuild that succeeds drops the saved merge, which changed nothing,
+// and records build 1 as not merged. Earlier branch commits remain available.
 func TestRebuildFromScratch(t *testing.T) {
 	t.Parallel()
 	cp, team, card := newRebuildProject(t)
@@ -116,6 +125,70 @@ func TestRebuildFromScratch(t *testing.T) {
 	assert.FileExists(t, filepath.Join(builder.Project(), "unfinished.txt"))
 	assert.FileExists(t, filepath.Join(tester.Project(), "unfinished.txt"))
 
+	// An Approve and merge of build 1 that stopped before Highbay recorded
+	// its result is settled first. With a tracked file changed in the
+	// checkout, the merge may have changed the project, so the rebuild keeps
+	// the build, every copy and the saved merge, and says how to recover.
+	team.workersOpen = nil
+	state, err := cp.cards.loadProjectBuilds()
+	require.NoError(t, err)
+	attempt := mergeAttempt{
+		ReviewID: "fixture-review", TargetID: target.ID, RunID: "fixture-run", Branch: target.ProjectBranch,
+		BaseCommit: target.ProjectCommit, Tree: productionBuildGit(t, repo, "rev-parse", target.ProjectCommit+"^{tree}"),
+	}
+	restore := fmt.Sprintf(", or check out %s at %s with no uncommitted tracked change and no Git operation in "+
+		"progress, then choose Rebuild from scratch again.", attempt.Branch, attempt.BaseCommit)
+	for _, tc := range []struct {
+		name        string
+		unconfirmed bool
+		says        string
+	}{
+		{name: "confirmed merge", says: "Build 1's merge into " + attempt.Branch + " may have changed the project " +
+			"checkout, so Highbay kept the build paused with its working copies. Open Review changes in Validate " +
+			"to record the merge if it reached Git" + restore},
+		{name: "unconfirmed merge", unconfirmed: true, says: "Highbay could not confirm what build 1's merge into " +
+			attempt.Branch + " changed, so it kept the build paused with its working copies. Check " +
+			attempt.Branch + ", then merge again from Review changes in Validate" + restore},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			recorded := attempt
+			recorded.Unconfirmed = tc.unconfirmed
+			state.Current.MergeAttempt = &recorded
+			saveProjectTargetFixture(t, cp, state)
+			writeWorkspaceFiles(t, repo, map[string]string{"eval/go.mod": "module example.com/shop/eval\n"})
+			t.Cleanup(func() { productionBuildGit(parent, repo, "checkout", "--", "eval/go.mod") })
+			_, err := cp.RebuildFromScratch(user, ownerRequest)
+			assertRefusalSays(t, err, "conflict", tc.says)
+			paused := mustOpenBuildFile(t, cp)
+			assert.Equal(t, 1, paused.Number)
+			assert.True(t, paused.Paused)
+			assert.Equal(t, &recorded, paused.MergeAttempt)
+			assert.FileExists(t, filepath.Join(builder.Project(), "unfinished.txt"))
+			assert.FileExists(t, filepath.Join(tester.Project(), "unfinished.txt"))
+		})
+	}
+	state.Current.MergeAttempt = &attempt
+	saveProjectTargetFixture(t, cp, state)
+
+	// Git cannot delete a folder the owner made read-only in the Tester's
+	// copy, so the rebuild stops after removing the Builder's copy: build 1
+	// stays current and paused, and the refusal says how many copies were
+	// removed. The owner then clears what Git left of the Tester's copy.
+	stuck := filepath.Join(tester.Project(), "read-only")
+	writeWorkspaceFiles(t, stuck, map[string]string{"kept": "a file Git cannot delete\n"})
+	require.NoError(t, os.Chmod(stuck, 0o500))
+	_, err = cp.RebuildFromScratch(user, ownerRequest)
+	require.NoError(t, os.Chmod(stuck, 0o700))
+	assertRefusalSays(t, err, "unavailable", "Highbay removed 1 working copy of build 1, then stopped. Build 1 "+
+		"stays paused; choose Rebuild from scratch again to finish. Why it stopped:")
+	assert.NoFileExists(t, filepath.Join(builder.Project(), "unfinished.txt"))
+	assert.FileExists(t, filepath.Join(stuck, "kept"))
+	stopped := mustOpenBuildFile(t, cp)
+	assert.Equal(t, 1, stopped.Number)
+	assert.True(t, stopped.Paused)
+	root := productionBuildGit(t, repo, "rev-parse", "--show-toplevel")
+	require.NoError(t, os.RemoveAll(filepath.Join(root, testwriter.TestsRole.Folder)))
+
 	// A managed worker still runs until the request stops it.
 	team.workersOpen = ErrWorkersRunning
 	team.onStop = func(context.Context) error {
@@ -126,13 +199,19 @@ func TestRebuildFromScratch(t *testing.T) {
 	require.NoError(t, err)
 	team.onStop = nil
 	identity := BuildIdentity{ChangeID: saved.ChangeID, StartedAt: saved.StartedAt}
-	assert.Equal(t, []BuildIdentity{identity, identity, identity, identity}, team.stopped)
+	assert.Equal(t, slices.Repeat([]BuildIdentity{identity}, 7), team.stopped)
 	assert.NotEqual(t, ownerRequest.TargetID, progress.Target.ID)
 	assert.Equal(t, genhighbay.BuildSetupStateKindReady, progress.Setup.Progress.Kind())
 	assert.Equal(t, target.Agreements, buildAgreements(progress.Target.Agreements))
 	current := mustOpenBuildFile(t, cp)
 	assert.Equal(t, 2, current.Number)
 	assert.Equal(t, buildRolesBuilderAndTestWriter, current.Roles)
+	assert.Nil(t, current.MergeAttempt)
+	history, err := cp.cards.loadProjectBuilds()
+	require.NoError(t, err)
+	require.Len(t, history.Finished, 1)
+	assert.Equal(t, 1, history.Finished[0].Number)
+	assert.Nil(t, history.Finished[0].Merge, "the dropped merge changed nothing, so build 1 is not merged")
 	assert.Empty(t, current.existingSuiteCommit())
 	outcome, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter))
 	require.NoError(t, err)
@@ -151,13 +230,16 @@ func TestRebuildFromScratch(t *testing.T) {
 // build whose Builder has joined it and whose Tester has not, so the Tester's
 // working copy is still on build 1's branch with build 1's uncommitted work.
 // The rebuild removes only build 2's copy, and an agent's branch numbered 3
-// makes the new build number 4. The Tester's first read reviews service
-// startup and leaves its copy in place. When the owner then rebuilds build 4
-// with the Tester's copy detached, the request refuses before removing any
-// copy. Once the copy is back on its branch, a save that fails after the
-// Builder's copy was removed keeps build 4 current and paused and says how
-// many copies it removed. Choosing the rebuild again removes nothing more of
-// the earlier build's work, and a save whose folder flush fails after its
+// makes the new build number 4. Build 2's merge comparison, which cannot be
+// removed, stays without stopping the rebuild. The Tester's first read
+// reviews service startup and leaves its copy in place. When the owner then
+// rebuilds build 4 with the Tester's copy detached, the request refuses
+// before removing any copy or writing a record. Once the copy is back on its
+// branch, a new record
+// that cannot be written also refuses before removing any copy, with build 4
+// current and paused. Choosing the rebuild again removes nothing of the
+// earlier build's work, drops an unconfirmed merge of build 4 that left the
+// checkout as it found it, and a save whose folder flush fails after its
 // rename has still replaced build 4: build 5 is prepared.
 func TestRebuildFromScratchKeepsEarlierBuildsWork(t *testing.T) {
 	t.Parallel()
@@ -190,12 +272,35 @@ func TestRebuildFromScratchKeepsEarlierBuildsWork(t *testing.T) {
 		assert.Equal(t, "build 1's uncommitted tests\n", string(content))
 	}
 
-	progress, err := cp.RebuildFromScratch(user, &genhighbay.RebuildFromScratchPayload{
+	spans := tracetest.NewSpanRecorder()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans))
+	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
+	// rebuild runs Rebuild from scratch in its own recorded span and returns
+	// the status the request left on it.
+	rebuild := func(p *genhighbay.RebuildFromScratchPayload) (*genhighbay.BuildTargetProgress, sdktrace.Status, error) {
+		ctx, span := provider.Tracer("test").Start(user, "rebuild")
+		progress, err := cp.RebuildFromScratch(ctx, p)
+		span.End()
+		ended := spans.Ended()
+		return progress, ended[len(ended)-1].Status(), err
+	}
+	comparison := filepath.Join(cp.cards.dir, mergeReviewDirectory, mergeReviewBuildKey(saved.Number, saved.StartedAt))
+	writeWorkspaceFiles(t, comparison, map[string]string{"HEAD": "build 2's comparison\n", "objects/pack": "objects\n"})
+	objects := filepath.Join(comparison, "objects")
+	require.NoError(t, os.Chmod(objects, 0o500))
+	t.Cleanup(func() { assert.NoError(t, os.Chmod(objects, 0o700)) })
+
+	progress, status, err := rebuild(&genhighbay.RebuildFromScratchPayload{
 		TargetID: genhighbay.BuildTargetID(saved.newestAcceptedTarget().ID),
 	})
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.BuildSetupStateKindReady, progress.Setup.Progress.Kind())
 	assert.Equal(t, 4, mustOpenBuildFile(t, cp).Number)
+	assert.Equal(t, sdktrace.Status{
+		Code: codes.Error, Description: "remove the replaced build's merge comparison",
+	}, status)
+	assert.NoFileExists(t, filepath.Join(comparison, "HEAD"))
+	assert.FileExists(t, filepath.Join(objects, "pack"), "the comparison Git refused to remove stays for the next start")
 	assert.Equal(t, testwriter.SliceBranch(4, "shop"), productionBuildGit(t, builder.Project(), "branch", "--show-current"))
 	assert.NoFileExists(t, unfinished)
 	assertEarlierWorkKept(t)
@@ -214,34 +319,50 @@ func TestRebuildFromScratchKeepsEarlierBuildsWork(t *testing.T) {
 	assert.Equal(t, "conflict", kept.Name)
 	assert.True(t, strings.HasPrefix(kept.Message, ".highbay-tests has no branch checked out"), kept.Message)
 	assert.FileExists(t, unfinished, "a kept copy stops the rebuild before any copy is removed")
+	staging := filepath.Join(cp.cards.dir, openBuildStagingFile)
+	assert.NoFileExists(t, staging, "a refused rebuild writes no new record")
 	refused := mustOpenBuildFile(t, cp)
 	assert.Equal(t, 4, refused.Number)
 	assert.True(t, refused.Paused)
 
 	productionBuildGit(t, tester.Project(), "switch", "--quiet", testwriter.TestsRole.Branch(1))
-	staging := filepath.Join(cp.cards.dir, openBuildStagingFile)
 	team.onStop = func(context.Context) error { return os.Mkdir(staging, 0o700) }
 	_, err = cp.RebuildFromScratch(user, again)
 	team.onStop = nil
 	require.NoError(t, os.Remove(staging))
-	assertRefusalSays(t, err, "unavailable", "Highbay removed 1 working copy of build 4, then stopped. Build 4 "+
-		"stays paused; choose Rebuild from scratch again to finish. Why it stopped: save project builds:")
-	assert.NoFileExists(t, unfinished)
+	assertRefusalSays(t, err, "unavailable", "save project builds:")
+	assert.NotContains(t, err.Error(), "Highbay removed")
+	assert.FileExists(t, unfinished, "a new record that cannot be written stops the rebuild before any copy is removed")
 	assertEarlierWorkKept(t)
 	stopped := mustOpenBuildFile(t, cp)
 	assert.Equal(t, 4, stopped.Number)
 	assert.True(t, stopped.Paused)
 
+	// An unconfirmed merge of build 4 whose checkout is again exactly as it
+	// found it left nothing in the project, so the rebuild drops it.
+	state, err := cp.cards.loadProjectBuilds()
+	require.NoError(t, err)
+	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	state.Current.MergeAttempt = &mergeAttempt{
+		ReviewID: "fixture-review", TargetID: state.Current.newestAcceptedTarget().ID, RunID: "fixture-run",
+		Branch: productionBuildGit(t, repo, "branch", "--show-current"), BaseCommit: head,
+		Tree: productionBuildGit(t, repo, "rev-parse", head+"^{tree}"), Unconfirmed: true,
+	}
+	saveProjectTargetFixture(t, cp, state)
 	team.onStop = func(context.Context) error {
 		failFlush.Store(true)
 		return nil
 	}
-	progress, err = cp.RebuildFromScratch(user, again)
+	progress, status, err = rebuild(again)
 	team.onStop = nil
 	require.NoError(t, err)
 	assert.False(t, failFlush.Load(), "the new build's save met the failed flush")
+	assert.Equal(t, sdktrace.Status{Code: codes.Error, Description: "flush the rebuilt build record"}, status)
 	assert.Equal(t, genhighbay.BuildSetupStateKindReady, progress.Setup.Progress.Kind())
-	assert.Equal(t, 5, mustOpenBuildFile(t, cp).Number)
+	rebuilt := mustOpenBuildFile(t, cp)
+	assert.Equal(t, 5, rebuilt.Number)
+	assert.Nil(t, rebuilt.MergeAttempt)
+	assert.NoFileExists(t, unfinished)
 	assert.Equal(t, testwriter.SliceBranch(5, "shop"), productionBuildGit(t, builder.Project(), "branch", "--show-current"))
 	assertEarlierWorkKept(t)
 }

@@ -26,10 +26,12 @@ var (
 // target. It pauses the build and stops the workers Highbay started. Then,
 // while the project's terminal owner confirms from a fresh terminal list that
 // no Builder or Tester session runs and holds off every start and restart of
-// a role, it removes the copies that hold the paused build's work and saves
-// the new build under the card lock. This request is the only one that ever
-// removes a working copy: Retry build setup and a server restart prepare the
-// new build with the copies they find. The old branches stay available.
+// a role, it settles the paused build's saved merge attempt, writes the new
+// build's record, removes the copies that hold the paused build's work and
+// puts the record in place, all under the card lock. This request is the
+// only one that ever removes a working copy: Retry build setup and a server
+// restart prepare the new build with the copies they find. The old branches
+// stay available.
 func (c *ControlPlane) RebuildFromScratch(
 	ctx context.Context, p *genhighbay.RebuildFromScratchPayload,
 ) (*genhighbay.BuildTargetProgress, error) {
@@ -107,12 +109,15 @@ func (c *ControlPlane) RebuildFromScratch(
 // saveFreshBuild replaces the paused build with a new numbered one. The caller
 // runs it inside Team.WhileWorkersClosed, so it must not call the Team. Under
 // the card lock it checks that the build is still paused at the selected
-// target and that the project checkout has not moved, and builds the new
-// record. Only then does it remove the paused build's own working copies,
-// saving the new record last. Any failure that leaves the earlier record in
-// place, a save that failed before its rename included, leaves the paused
-// build current with every copy not yet removed, so choosing Rebuild from
-// scratch again finishes the removal.
+// target, settles the build's saved merge attempt and checks that the
+// project checkout has not moved. It then builds the new record, checks
+// every copy it would remove and stages the record: every check, and every
+// write the record needs, is done before the paused build's own working
+// copies are removed, and only the rename that puts the record in place
+// comes after. A refusal by a check writes nothing, and a failure before the
+// removals keeps every copy. A failure after one, the rename included,
+// leaves the paused build current with every copy not yet removed, so
+// choosing Rebuild from scratch again finishes the removal.
 func (c *ControlPlane) saveFreshBuild(
 	ctx context.Context, workspace, repo, prefix, targetID string, number int,
 ) (buildFile, error) {
@@ -124,6 +129,14 @@ func (c *ControlPlane) saveFreshBuild(
 	}
 	if !current.Paused || len(current.PendingTargets) > 0 {
 		return buildFile{}, genhighbay.MakeConflict(errors.New("The build resumed or changed while preparing the rebuild. Review it before trying again."))
+	}
+	// The rebuild settles a merge attempt of the paused build under the card
+	// lock, before any copy is removed. An attempt that left the checkout
+	// exactly as it found it changed nothing, so it goes with its build,
+	// which records no merge. Any other attempt refuses the rebuild and keeps
+	// the build, its copies and the attempt as they are.
+	if attempt := current.MergeAttempt; attempt != nil && !checkoutUnchangedByMerge(ctx, repo, attempt) {
+		return buildFile{}, unsettledMergeRefusal(current.Number, attempt)
 	}
 	target := current.Targets[len(current.Targets)-1]
 	if err := checkProjectCheckout(ctx, repo, target.ProjectBranch, target.ProjectCommit); err != nil {
@@ -160,6 +173,7 @@ func (c *ControlPlane) saveFreshBuild(
 	saved.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
 	saved.AttemptID, saved.Number, saved.StartedAt = id, number, time.Now().UTC()
 	saved.Paused = false
+	saved.MergeAttempt, saved.CopyReviews = nil, nil
 	saved.BaseGeneration, saved.BaseCommits, saved.PendingBaseGen = 0, map[int]string{0: target.BaseCommit}, nil
 	saved.AssembledCommit, saved.AutoVerifyFailure, saved.LastRepairedRunID = "", nil, ""
 	saved.Roles, saved.TestWriterOnly = buildRoles, buildRoles == buildRolesTestWriterOnly
@@ -172,23 +186,35 @@ func (c *ControlPlane) saveFreshBuild(
 	}
 	assignIdleBuilderSlotsToQueuedSlices(&saved)
 	state.Current = &saved
+	if err := c.checkReplacedCopies(ctx, workspace, roles, rebuild); err != nil {
+		return buildFile{}, rebuildStopped(current.Number, 0, err)
+	}
+	staged, err := c.cards.stageProjectBuilds(state)
+	if err != nil {
+		return buildFile{}, rebuildStopped(current.Number, 0, err)
+	}
 	removed, err := c.removeReplacedCopies(ctx, workspace, repo, target, roles, rebuild)
 	if err != nil {
 		return buildFile{}, rebuildStopped(current.Number, removed, err)
 	}
-	err = c.cards.saveProjectBuilds(state)
+	err = c.cards.publishProjectBuilds(staged)
 	if !savePublished(err) {
 		return buildFile{}, rebuildStopped(current.Number, removed, err)
 	}
-	// A save whose rename published the new build but whose folder flush
-	// failed has replaced the paused build for every later read, so setup
-	// goes on and its next save flushes the folder again. Until then a
-	// machine crash can bring back the paused build with these copies
-	// removed, which choosing Rebuild from scratch again finishes.
+	// A record in place has replaced the paused build for every later read,
+	// so setup goes on. When its folder flush failed, the next save flushes
+	// the folder again; until then a machine crash can bring back the paused
+	// build with these copies removed, which choosing Rebuild from scratch
+	// again finishes. When the paused build's merge comparison could not be
+	// removed, the server's next start removes it.
 	if err != nil {
+		step := "flush the rebuilt build record"
+		if _, kept := err.(*keptComparisonError); kept {
+			step = "remove the replaced build's merge comparison"
+		}
 		span := trace.SpanFromContext(ctx)
 		span.RecordError(err)
-		span.SetStatus(codes.Error, "flush the rebuilt build record")
+		span.SetStatus(codes.Error, step)
 	}
 	return saved, nil
 }
@@ -212,32 +238,48 @@ func replacedCopies(replaced buildFile, withTester bool) ([]testwriter.Role, tes
 	return roles, testwriter.Rebuild{Replaced: replaced.Number, ServiceKeys: keys}
 }
 
-// removeReplacedCopies removes the copies a rebuild replaces and returns how
-// many it removed, also when it stops. It checks every copy before removing
-// any, so a copy it must keep stops the rebuild with nothing removed, and
-// checks the project checkout again right before each removal. The caller
-// holds the card lock, which orders Highbay's own writers only: a Git command
-// or editor in a copy can still change it after the last check.
-func (c *ControlPlane) removeReplacedCopies(
-	ctx context.Context, workspace, repo string, target publishedBuildTarget,
-	roles []testwriter.Role, rebuild testwriter.Rebuild,
-) (int, error) {
+// checkReplacedCopies checks every copy a rebuild would remove before any is
+// removed, so a copy it must keep, or a Tester copy an operation holds, stops
+// the rebuild with nothing removed. The caller holds the card lock.
+func (c *ControlPlane) checkReplacedCopies(
+	ctx context.Context, workspace string, roles []testwriter.Role, rebuild testwriter.Rebuild,
+) error {
 	if slices.Contains(roles, testwriter.TestsRole) {
 		if err := c.requireTesterCopyAvailableLocked(); err != nil {
-			return 0, err
+			return err
 		}
 	}
 	for _, role := range roles {
 		if err := testwriter.CheckRebuiltCopy(ctx, workspace, role, rebuild); err != nil {
-			return 0, err
+			return err
 		}
 	}
+	return nil
+}
+
+// removeReplacedCopies removes the copies a rebuild replaces, which
+// checkReplacedCopies checked, and returns how many it removed, also when it
+// stops. It checks the project checkout again right before each removal, and
+// DiscardCopy reads each copy's fate again right before removing it.
+// Cancelling the request does not stop it, but the removals keep the
+// request's deadline, which buildStartDeadline sets, so a Git command that
+// hangs cannot keep the card lock, or the Team's hold on Builder and Tester
+// starts, past it; a context without a deadline removes nothing. The caller
+// holds the card lock, which orders Highbay's own writers only: a Git
+// command or editor in a copy can still change it after the last check.
+func (c *ControlPlane) removeReplacedCopies(
+	ctx context.Context, workspace, repo string, target publishedBuildTarget,
+	roles []testwriter.Role, rebuild testwriter.Rebuild,
+) (int, error) {
+	deadline, _ := ctx.Deadline()
+	removing, cancel := context.WithDeadline(context.WithoutCancel(ctx), deadline)
+	defer cancel()
 	removed := 0
 	for _, role := range roles {
-		if err := checkProjectCheckout(ctx, repo, target.ProjectBranch, target.ProjectCommit); err != nil {
+		if err := checkProjectCheckout(removing, repo, target.ProjectBranch, target.ProjectCommit); err != nil {
 			return removed, err
 		}
-		done, err := testwriter.DiscardCopy(ctx, workspace, role, rebuild)
+		done, err := testwriter.DiscardCopy(removing, workspace, role, rebuild)
 		if err != nil {
 			return removed, err
 		}
@@ -246,6 +288,24 @@ func (c *ControlPlane) removeReplacedCopies(
 		}
 	}
 	return removed, nil
+}
+
+// unsettledMergeRefusal refuses a rebuild while the paused build's saved merge
+// attempt may have changed the project. Nothing is removed and the build
+// stays paused. Review changes records a confirmed attempt's merge when it
+// can prove it reached Git; an unconfirmed attempt is never recovered
+// automatically, so its text makes no such promise.
+func unsettledMergeRefusal(number int, attempt *mergeAttempt) error {
+	restore := fmt.Sprintf("or check out %s at %s with no uncommitted tracked change and no Git operation in "+
+		"progress, then choose Rebuild from scratch again", attempt.Branch, attempt.BaseCommit)
+	if attempt.Unconfirmed {
+		return genhighbay.MakeConflict(fmt.Errorf("Highbay could not confirm what build %d's merge into %s "+
+			"changed, so it kept the build paused with its working copies. Check %s, then merge again from "+
+			"Review changes in Validate, %s.", number, attempt.Branch, attempt.Branch, restore))
+	}
+	return genhighbay.MakeConflict(fmt.Errorf("Build %d's merge into %s may have changed the project checkout, "+
+		"so Highbay kept the build paused with its working copies. Open Review changes in Validate to record "+
+		"the merge if it reached Git, %s.", number, attempt.Branch, restore))
 }
 
 // rebuildStopped states what a rebuild that stopped before saving the new
