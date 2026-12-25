@@ -69,6 +69,14 @@ type (
 		artifactsRelease chan struct{}
 	}
 
+	// checkedCandidateTree holds a closed fixture's committed repository,
+	// cards, and open build. Each consumer restores them into its own paths.
+	checkedCandidateTree struct {
+		repo  []cachedFixtureTreeEntry
+		cards []cachedFixtureTreeEntry
+		build buildFile
+	}
+
 	// recordingTracerProvider is an OpenTelemetry TracerProvider that captures
 	// spans created during a test without importing external SDK packages.
 	recordingTracerProvider struct {
@@ -137,19 +145,7 @@ func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 	saveStoredBuildFixture(t, seedCP, seedCard)
 	require.Equal(t, StatusConfirmed, seedCard.Status)
 	commit = commitBuilderCandidateFixture(t, seedCP, seedCard)
-	seedBuild := mustOpenBuildFile(t, seedCP)
-	require.NoError(t, seedCP.Close())
-	require.NoError(t, os.RemoveAll(filepath.Join(seedWorkspace, testwriter.BuilderRole.Folder)))
-	runGitForTest(t, seedWorkspace, "worktree", "prune")
-	seedWorkspaceTree, err := snapshotFixtureTree(seedWorkspace)
-	require.NoError(t, err)
-	seedCardsTree, err := snapshotFixtureTree(seedCards)
-	require.NoError(t, err)
-	// Supply the completed Build after startup so the startup reconciler
-	// doesn't try to launch its own evaluator while the fixture is being saved.
-	seedCardsTree = slices.DeleteFunc(seedCardsTree, func(e cachedFixtureTreeEntry) bool {
-		return e.rel == openBuildRecordFile
-	})
+	seed := snapshotCheckedCandidate(t, seedCP)
 	baseReport := passingReport(t, seedCard.RequestRevision, commit, spec)
 
 	seeded := map[*ControlPlane]*genhighbay.ApproveMergePayload{}
@@ -157,24 +153,14 @@ func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 	// fresh temporary directories and binds a passing report for spec.
 	setup := func(t *testing.T) (*ControlPlane, *promotionTargetStub, *genhighbay.ChangeCard) {
 		t.Helper()
-		ws := realTempDir(t)
-		cards := filepath.Join(realTempDir(t), "cards")
-		require.NoError(t, materializeFixtureTree(ws, seedWorkspaceTree))
-		require.NoError(t, materializeFixtureTree(cards, seedCardsTree))
-		if rmErr := os.Remove(filepath.Join(cards, "lock")); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
-			require.NoError(t, rmErr)
-		}
 		cfg := verificationConfig(t)
 		cfg.Plan.SuiteCommit = spec.SuiteCommit
 		target := &promotionTargetStub{artifacts: maps.Clone(spec.Artifacts), report: baseReport}
-		cp := newControlPlane(t, Options{
-			WorkspaceDir:    ws,
-			CardsDir:        cards,
+		cp := seed.open(t, Options{
 			BuildCacheDir:   t.TempDir(),
 			Verification:    cfg,
 			PromotionTarget: target,
 		})
-		saveProjectTargetFixture(t, cp, projectBuilds{Current: &seedBuild})
 		cardCopy := *seedCard
 		seeded[cp] = approveTargetFixture(t, cp, baseReport)
 		return cp, target, &cardCopy
@@ -233,22 +219,12 @@ func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 	})
 
 	t.Run("approval without promotion settings loads the report from the verifier and records empty artifacts", func(t *testing.T) {
-		ws := realTempDir(t)
-		cards := filepath.Join(realTempDir(t), "cards")
-		require.NoError(t, materializeFixtureTree(ws, seedWorkspaceTree))
-		require.NoError(t, materializeFixtureTree(cards, seedCardsTree))
-		if rmErr := os.Remove(filepath.Join(cards, "lock")); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
-			require.NoError(t, rmErr)
-		}
 		cfg := verificationConfig(t)
 		cfg.Plan.SuiteCommit = spec.SuiteCommit
-		cp := newControlPlane(t, Options{
-			WorkspaceDir:  ws,
-			CardsDir:      cards,
+		cp := seed.open(t, Options{
 			BuildCacheDir: t.TempDir(),
 			Verification:  cfg,
 		})
-		saveProjectTargetFixture(t, cp, projectBuilds{Current: &seedBuild})
 		card := *seedCard
 		seeded[cp] = approveTargetFixture(t, cp, baseReport)
 
@@ -1350,6 +1326,41 @@ func (s *recordedSpan) End(_ ...trace.SpanEndOption) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.ended = true
+}
+
+// snapshotCheckedCandidate closes a seed fixture before recording its Git
+// objects and cards. The linked Builder copy is only needed to make the commit.
+func snapshotCheckedCandidate(t *testing.T, cp *ControlPlane) checkedCandidateTree {
+	t.Helper()
+	workspace, cards := cp.currentWorkspaceDir(), cp.cards.dir
+	build := mustOpenBuildFile(t, cp)
+	require.NoError(t, cp.Close())
+	require.NoError(t, os.RemoveAll(filepath.Join(workspace, testwriter.BuilderRole.Folder)))
+	runGitForTest(t, workspace, "worktree", "prune")
+
+	repoTree, err := snapshotFixtureTree(workspace)
+	require.NoError(t, err)
+	cardTree, err := snapshotFixtureTree(cards)
+	require.NoError(t, err)
+	// Restore the open build after startup so reconciliation cannot act on
+	// the seed's record. Each new card store creates its own lock.
+	cardTree = slices.DeleteFunc(cardTree, func(entry cachedFixtureTreeEntry) bool {
+		return entry.rel == openBuildRecordFile || entry.rel == "lock"
+	})
+	return checkedCandidateTree{repo: repoTree, cards: cardTree, build: build}
+}
+
+// open restores a checked candidate in a new project and card store, with
+// the caller's own verification directories and promotion target.
+func (seed checkedCandidateTree) open(t *testing.T, opts Options) *ControlPlane {
+	t.Helper()
+	opts.WorkspaceDir = realTempDir(t)
+	opts.CardsDir = filepath.Join(realTempDir(t), "cards")
+	require.NoError(t, materializeFixtureTree(opts.WorkspaceDir, seed.repo))
+	require.NoError(t, materializeFixtureTree(opts.CardsDir, seed.cards))
+	cp := newControlPlane(t, opts)
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &seed.build})
+	return cp
 }
 
 func mustGetChange(t *testing.T, cp *ControlPlane, ctx context.Context, changeID string) *genhighbay.ChangeCard {

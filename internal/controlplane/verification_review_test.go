@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -79,6 +80,7 @@ func TestRunStoryEvidenceUsesRecordedFlows(t *testing.T) {
 // preflight, safe report projection and persisted approval states on real builds.
 func TestReviewVerificationObservesApprovalWithoutWriting(t *testing.T) {
 	t.Parallel()
+	newCase := repeatReviewFixture(t)
 	for _, tc := range []struct {
 		name   string
 		change func(*testing.T, reviewFixture)
@@ -110,7 +112,7 @@ func TestReviewVerificationObservesApprovalWithoutWriting(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := newReviewFixture(t)
+			f := newCase(t)
 			if tc.change != nil {
 				tc.change(t, f)
 			}
@@ -321,9 +323,10 @@ func TestReviewVerificationUsesCurrentApprovalReportStore(t *testing.T) {
 // failure distinct from execution failure and interruption in the real read.
 func TestReviewVerificationDoesNotOfferFailedOrIncompleteRuns(t *testing.T) {
 	t.Parallel()
+	newCase := repeatReviewFixture(t)
 	for _, kind := range []string{"failed", "execution_failed", "interrupted"} {
 		t.Run(kind, func(t *testing.T) {
-			f := newReviewFixture(t)
+			f := newCase(t)
 			result := verifyrun.Result{Kind: verifyrun.ResultNoReport, Failure: verifyrun.FailureKind(kind),
 				Stage: "build", Summary: "Verification stopped before producing a report"}
 			if kind == "failed" {
@@ -377,6 +380,32 @@ func newReviewFixture(t *testing.T) reviewFixture {
 	require.True(t, found)
 	req := writeTargetVerificationFixture(t, cp, build, report)
 	return reviewFixture{cp: cp, card: card, cfg: cfg, req: req, report: report, target: target}
+}
+
+// repeatReviewFixture builds the candidate once for a review matrix. Each
+// case restores its own Git and cards and writes a new run for that copy.
+func repeatReviewFixture(t *testing.T) func(*testing.T) reviewFixture {
+	t.Helper()
+	fixture := newReviewFixture(t)
+	seed := snapshotCheckedCandidate(t, fixture.cp)
+	binding := fixture.report.Binding
+	return func(t *testing.T) reviewFixture {
+		t.Helper()
+		cfg := verificationConfig(t)
+		artifacts := maps.Clone(binding.Artifacts)
+		report := passingReport(t, binding.RequestRevision, binding.CandidateCommit, reportSpec{
+			SuiteID: binding.SuiteID, SuiteCommit: binding.SuiteCommit,
+			Environment: binding.Environment, Artifacts: artifacts,
+		})
+		target := &promotionTargetStub{artifacts: artifacts, report: report}
+		cp := seed.open(t, Options{
+			BuildCacheDir: testmodule.CompilerCache(t), Verification: cfg, PromotionTarget: target,
+		})
+		card := loadMetadataRecord(t, cp, fixture.card.ChangeID).card
+		req := writeTargetVerificationFixture(t, cp, mustOpenBuildFile(t, cp), report)
+		require.Equal(t, fixture.req.StoryContext, req.StoryContext, "the copied run names the original build and target")
+		return reviewFixture{cp: cp, card: card, cfg: cfg, req: req, report: report, target: target}
+	}
 }
 
 // reviewApprovalPayload binds approval to the exact saved report in a fixture.

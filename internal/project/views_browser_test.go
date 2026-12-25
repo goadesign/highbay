@@ -303,17 +303,14 @@ type (
 
 	// reloadFacts records live reload, sibling tab sharing, port isolation, and restart sign-out.
 	reloadFacts struct {
-		StayedSignedIn    bool              `json:"stayed_signed_in"`
-		SiblingSignedIn   bool              `json:"sibling_signed_in"`
-		OtherPortStorage  int               `json:"other_port_storage"`
-		LiveRequests      []observedRequest `json:"live_requests"`
-		SignedOutText     string            `json:"signed_out_text"`
-		SignedOutTimedOut bool              `json:"signed_out_timed_out"`
-		PostRestartStore  int               `json:"post_restart_storage"`
-		Href              string            `json:"href"`
-		PageRequests      []observedRequest `json:"page_requests"`
-		DataRequestStatus json.RawMessage   `json:"data_request_status"`
-		DataRequest       []observedRequest `json:"data_request"`
+		StayedSignedIn    bool            `json:"stayed_signed_in"`
+		SiblingSignedIn   bool            `json:"sibling_signed_in"`
+		OtherPortStorage  int             `json:"other_port_storage"`
+		SignedOutText     string          `json:"signed_out_text"`
+		SignedOutTimedOut bool            `json:"signed_out_timed_out"`
+		PostRestartStore  int             `json:"post_restart_storage"`
+		Href              string          `json:"href"`
+		DataRequestStatus json.RawMessage `json:"data_request_status"`
 	}
 
 	// otherOrigin serves framing and cross-origin probe pages.

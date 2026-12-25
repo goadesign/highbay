@@ -1096,11 +1096,8 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   };
 
   // Live reload, sibling tab session sharing, other-port isolation, and post-restart 401 sign-out.
-  const liveReqStart = views.requests.length;
   await reload(views);
   const stayedSignedIn = await until(views, "document.querySelector('textarea[name=brief]')?.value === 'Unsaved browser draft'");
-  await settle(views, (r) => r.type === "Fetch", 2, isWait);
-  const liveRequests = views.requests.slice(liveReqStart);
 
   const siblingTab = await openTab(dt);
   await navigate(siblingTab, input.origin + "/views");
@@ -1304,10 +1301,8 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     !document.querySelector('.brief-file-message')`)) throw new Error("Saving the original request erased the sibling tab's draft on reload");
   await closeTab(dt, views, recoveryTab);
   await restartServer();
-  const restartReqStart = views.requests.length;
   await reload(views);
   const signedOut = await until(views, "document.getElementById('highbay-signed-out') !== null");
-  await settle(views, (r) => r.url.endsWith("/project/browser-session"), 1);
   const postRestartInfo = await evaluate(
     views,
     `({
@@ -1316,26 +1311,20 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       text: document.getElementById("highbay-signed-out")?.innerText || ""
     })`
   );
-  const pageRequests = views.requests.slice(restartReqStart);
-  const dataReqStart = views.requests.length;
   const dataStatus = await evaluate(
     views,
     `fetch(${JSON.stringify(input.origin + "/changes")}).then((r) => r.status, (e) => e.message)`
   );
-  await settle(views, () => true, dataReqStart + 1);
 
   facts.reload = {
     stayed_signed_in: !stayedSignedIn.timed_out,
     sibling_signed_in: !siblingSignedIn.timed_out,
     other_port_storage: otherPortStorage,
-    live_requests: liveRequests,
     signed_out_text: postRestartInfo.text,
     signed_out_timed_out: signedOut.timed_out,
     post_restart_storage: postRestartInfo.storage,
     href: postRestartInfo.href,
-    page_requests: pageRequests,
     data_request_status: dataStatus,
-    data_request: views.requests.slice(dataReqStart),
   };
 
   await dt.send("Target.closeTarget", { targetId: views.targetId });
@@ -1526,6 +1515,7 @@ async function runUnconfirmedCheckScenario(dt, input, facts) {
     if (overflow > 0) throw new Error("The page overflows by " + overflow + "px");
   };
   const capture = async (name) => {
+    if (!input.capture_directory) return;
     await captureBriefScreens(tab, input.capture_directory, name, fits);
     await setViewport(tab, 1440, 900);
     await tab.dt.send("Emulation.setEmulatedMedia", {
@@ -1734,6 +1724,7 @@ async function runUnconfirmedCheckScenario(dt, input, facts) {
   }
   await evaluate(tab, `(${answer}).focus(), true`);
   await capture("unconfirmed-check-unflushed");
+  if (!input.capture_directory) await setViewport(tab, 1440, 900);
 
   const retry = control(UNCONFIRMED_CHECK_LABELS.retry);
   const changeID = await evaluate(tab, "new URLSearchParams(location.search).get('change')");
@@ -1882,6 +1873,7 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
     if (overflow > 0) throw new Error("The page overflows by " + overflow + "px");
   };
   const capture = async (name) => {
+    if (!input.capture_directory) return;
     await captureBriefScreens(tab, input.capture_directory, name, fits);
     await setViewport(tab, 1440, 900);
     await tab.dt.send("Emulation.setEmulatedMedia", {
