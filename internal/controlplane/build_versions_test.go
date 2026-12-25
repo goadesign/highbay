@@ -164,6 +164,7 @@ func TestStartBuildSetsAsideUnreadableBuildHistory(t *testing.T) {
 	})
 	user := asCaller("alice@example.com", CallerUser)
 	card := confirmTwoServiceBuild(t, cp, repo, "chg")
+	useStudioTwoServiceGeneration(t, cp)
 
 	corrupt := []byte(`{} {}`)
 	require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, openBuildRecordFile), corrupt, 0o600))

@@ -321,6 +321,7 @@ func TestDropBeforeAnyAssignmentAdvancesTheNextNumber(t *testing.T) {
 	require.True(t, ok)
 	assert.Empty(t, info.KeptBranches)
 	y := confirmTwoServiceBuild(t, cp, repo, "y")
+	useStudioTwoServiceGeneration(t, cp)
 	second, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{ChangeID: "y", RequestRevision: y.RequestRevision})
 	require.NoError(t, err)
 	assert.NotEqual(t, first.StartedAt.Format(time.RFC3339Nano), second.Build.StartedAt)

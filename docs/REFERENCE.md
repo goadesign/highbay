@@ -6861,6 +6861,9 @@ End the name of a top-level test in `internal/project` or
 The job also runs `TestRealBrowserEndsWithItsTest`, which launches its own
 child helper. The UX scenario jobs run `TestUXScenariosInBrowser`. See
 [the integration workflow](../.github/workflows/integration.yml).
+The architecture check (`.github/scripts/archcheck`) enforces this naming. It
+refuses any other top-level test in a file that builds only with the `browser`
+tag, except that child helper, because no job would run it.
 
 The browser and UX scenario jobs restore the browser archive the Linux
 producer prepares on `main`. Go downloads and compiles any package the

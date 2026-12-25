@@ -183,10 +183,17 @@ func TestOneBuildPassRemainsReadableAfterItsBranchMovesOrDisappears(t *testing.T
 			after, err := cp.ListChanges(user)
 			require.NoError(t, err)
 			assert.Equal(t, before.Version, after.Version)
-			restarted, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{ChangeID: "x", RequestRevision: card.RequestRevision})
+			restarted, err := cp.AddToBuild(user, &genhighbay.AddToBuildPayload{
+				Agreements: []*genhighbay.BuildAgreement{{ChangeID: "x", RequestRevision: card.RequestRevision}},
+				Base:       genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
+			})
 			require.NoError(t, err, "repeating the original Add returns the same target")
-			assert.Equal(t, first.TargetProgress.Target, restarted.Progress.Target)
-			assert.Equal(t, first.StartedAt, restarted.Build.StartedAt)
+			require.NotNil(t, restarted)
+			assert.Equal(t, first.TargetProgress.Target, restarted.Target)
+			savedAfter := mustStartedBuild(t, cp, user, card.ChangeID)
+			require.NotNil(t, savedAfter.TargetProgress)
+			assert.Equal(t, first.TargetProgress.Target, savedAfter.TargetProgress.Target)
+			assert.Equal(t, first.StartedAt, savedAfter.StartedAt)
 		})
 	}
 }

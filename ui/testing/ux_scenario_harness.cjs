@@ -1820,7 +1820,6 @@ async function exerciseQueueScaleTray(tab, origin, captureDir, scenarioName, vie
     for (let tIdx = 0; tIdx < activeThemes.length; tIdx++) {
       const theme = activeThemes[tIdx];
       await setViewportAndTheme(tab, vp, theme);
-      await waitForPaint(tab);
       if (tIdx === 0) {
         const domMetrics = await collectMetrics(tab);
         const geom = await evaluate(
@@ -1864,7 +1863,6 @@ async function exerciseQueueScaleTray(tab, origin, captureDir, scenarioName, vie
   }
 
   await setViewportAndTheme(tab, viewports[0], themes[0]);
-  await waitForPaint(tab);
   const beforeSnapshot = await collectMetrics(tab);
   const beforeCapture = captureDir ? path.join(scenarioName, "needs-you-before-mixed-arrivals.png") : "";
   if (captureDir) await capturePNG(tab, path.join(captureDir, beforeCapture));
@@ -3364,7 +3362,6 @@ async function approveAndMergeInValidate(tab, origin, captureDir, scenarioName, 
 
   for (const vp of viewports) {
     await setViewportAndTheme(tab, vp, themes[0]);
-    await waitForPaint(tab);
     const mergeRect = await evaluate(
       tab,
       `(() => {
@@ -3379,7 +3376,6 @@ async function approveAndMergeInValidate(tab, origin, captureDir, scenarioName, 
     }
   }
   await setViewportAndTheme(tab, viewports[0], themes[0]);
-  await waitForPaint(tab);
 
   const clickedEarlier = await evaluate(
     tab,
@@ -3434,7 +3430,6 @@ async function approveAndMergeInValidate(tab, origin, captureDir, scenarioName, 
     throw new Error("Validate did not show the prepared integration's changed paths");
   }
   await measureAndCaptureViewports(tab, captureDir, scenarioName, "validate-merge-files", viewports, themes, checkMergeReviewLayout);
-  await setViewportAndTheme(tab, viewports[0], themes[0]);
   const initialPath = await evaluate(tab, `(${firstPath}).getAttribute("aria-label")`);
   const pageAction = label => `Array.from(document.querySelectorAll('.file-review-pager button'))
     .find(button => button.textContent.trim() === ${JSON.stringify(label)})`;
@@ -3474,7 +3469,6 @@ async function approveAndMergeInValidate(tab, origin, captureDir, scenarioName, 
     }
     await measureAndCaptureViewports(tab, captureDir, scenarioName, `validate-merge-${version.toLowerCase()}`,
       viewports, themes, checkMergeReviewLayout);
-    await setViewportAndTheme(tab, viewports[0], themes[0]);
   }
   await evaluate(tab, 'document.querySelector(\'button[aria-label="Back to files"]\')?.click()');
   if ((await until(tab, `${firstPath} !== null && document.activeElement === ${firstPath}`)).timed_out) {
@@ -3549,8 +3543,6 @@ async function visitProjectHomeAfterMerge(tab, captureDir, scenarioName, viewpor
   );
 
   // Measure Project header and tab left-edge alignment on desktop before switching tabs.
-  await setViewportAndTheme(tab, viewports[0], themes[0]);
-  await waitForPaint(tab);
   const tabsBefore = await evaluate(
     tab,
     `(() => {
@@ -4835,7 +4827,6 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
       await waitForPaint(tab);
       // Probe dark boundary label contrast, multi-step zoom centering, and real scroll reachability.
       await setViewportAndTheme(tab, viewports[0], "dark");
-      await waitForPaint(tab);
       const boundaryContrast = await evaluate(
         tab,
         `(() => {
@@ -5060,7 +5051,6 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
     let outlineLevels = null;
     if (item.key === "overview" || item.key === "design_doc") {
       await setViewportAndTheme(tab, viewports[0], themes[0]);
-      await waitForPaint(tab);
       const selector = item.key === "overview" ? ".fl-group-head" : ".doc-paper h2:not(.doc-h1)";
       storyHeadings = await evaluate(
         tab,
@@ -5095,8 +5085,6 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
     if (item.key === "overview") {
       // Also open a multi-service flow inside All flows so its sequence diagram,
       // humanized branches, and step actors are captured and checked across viewports.
-      await setViewportAndTheme(tab, viewports[0], themes[0]);
-      await waitForPaint(tab);
       const selectedMulti = await evaluate(
         tab,
         `(() => {
@@ -5258,7 +5246,6 @@ async function elementAnchors(tab, viewports, themes, ...selectors) {
   for (const viewport of viewports) {
     for (const theme of themes) {
       await setViewportAndTheme(tab, viewport, theme);
-      await waitForPaint(tab);
       const points = await evaluate(tab, `${JSON.stringify(selectors)}.map(selector => {
         const element = document.querySelector(selector);
         const rect = element?.getBoundingClientRect();

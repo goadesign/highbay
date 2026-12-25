@@ -33,6 +33,7 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/gitread"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -47,6 +48,14 @@ type (
 		once sync.Once
 		// result is read-only after evaluation.
 		result *designeval.SystemEvaluation
+	}
+
+	// studioGenerationSeed shares the real generator output for the fixed
+	// two-service starter. Build setup publishes it into each test's own repo.
+	studioGenerationSeed struct {
+		once      sync.Once
+		inputs    map[string]string
+		generated map[string][]byte
 	}
 
 	// studioTeamTracker wraps teamServiceFixture to record registered BuildFolders and populate handles.
@@ -71,10 +80,14 @@ var (
 		starter cachedFixtureTree
 		// two and five are evaluated independently by their build tests.
 		two, five studioDesignSeed
+		// twoServiceGeneration supplies files to tests of what happens after generation.
+		twoServiceGeneration studioGenerationSeed
 		// cacheOnce creates a cache only when the runner supplies none.
 		cacheOnce sync.Once
 		// privateCache belongs to this test binary and is removed by TestMain.
 		privateCache string
+		// privateCacheErr reports a failed allocation to every fixture caller.
+		privateCacheErr error
 	}
 )
 
@@ -977,6 +990,47 @@ func studioTwoServiceModule(t *testing.T) map[string]string {
 	return files
 }
 
+// useStudioTwoServiceGeneration shares a real generation for callers testing
+// publication or later build behavior. Callers with different inputs or tests
+// of generation itself use the normal generator.
+func useStudioTwoServiceGeneration(t *testing.T, cp *ControlPlane) {
+	t.Helper()
+	seed := &studioBuildSeed.twoServiceGeneration
+	seed.once.Do(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), defaultBuildStartTimeout)
+		defer cancel()
+		inputs := studioTwoServiceModule(t)
+		maps.DeleteFunc(inputs, func(name, _ string) bool {
+			return strings.HasPrefix(name, "docs/design/")
+		})
+		evaluator, err := designeval.NewEvaluatorWithCache("", studioFixtureBuildCache(t))
+		require.NoError(t, err)
+		defer func() { assert.NoError(t, evaluator.Close()) }()
+		generated, err := evaluator.Generate(ctx, designeval.ModuleSnapshot{Files: inputs})
+		require.NoError(t, err)
+		inventory, err := importguard.ParseInventory(generated[importguard.InventoryPath])
+		require.NoError(t, err)
+		require.ElementsMatch(t, []string{"alpha", "beta"}, slices.Collect(maps.Keys(inventory)))
+		for _, service := range inventory {
+			require.Empty(t, service.ExternalClients)
+		}
+		seed.inputs, seed.generated = inputs, generated
+	})
+	require.NotEmpty(t, seed.generated, "the two-service fixture must be generated")
+
+	cp.studioGenerate = func(ctx context.Context, snapshot designeval.ModuleSnapshot) (map[string][]byte, error) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		// The fixed design has no local replacements, embedded files or
+		// external clients. Its staged Go files contain all its project imports.
+		if !maps.Equal(snapshot.Files, seed.inputs) {
+			return nil, errors.New("staged generator inputs differ from the two-service build fixture")
+		}
+		return seed.generated, nil
+	}
+}
+
 // studioManifests reads the committed design manifests for both service counts.
 func studioManifests(t *testing.T) (string, string) {
 	t.Helper()
@@ -1390,24 +1444,28 @@ func (d *fakeCheckGo) lastTestArgs() []string {
 	return nil
 }
 
-// evaluate runs the real compiler once per design. Without a runner-provided
-// cache, TestMain owns the temporary compiler files across both evaluations.
+// studioFixtureBuildCache selects the runner's cache or the fixture cache
+// TestMain owns. All real fixture compilations use the same directory.
+func studioFixtureBuildCache(t *testing.T) string {
+	t.Helper()
+	if cache := testmodule.CompilerCacheSetting(); cache != "" {
+		return cache
+	}
+	studioBuildSeed.cacheOnce.Do(func() {
+		studioBuildSeed.privateCache, studioBuildSeed.privateCacheErr = os.MkdirTemp("", "highbay-studio-build-cache-*")
+	})
+	require.NoError(t, studioBuildSeed.privateCacheErr)
+	return studioBuildSeed.privateCache
+}
+
+// evaluate runs the real compiler once for the design shared by the build tests.
 func (seed *studioDesignSeed) evaluate(
 	t *testing.T, files map[string]string,
 ) *designeval.SystemEvaluation {
 	t.Helper()
 	seed.once.Do(func() {
 		goMod, goSum := studioManifests(t)
-		cacheDir := testmodule.CompilerCacheSetting()
-		if cacheDir == "" {
-			studioBuildSeed.cacheOnce.Do(func() {
-				dir, err := os.MkdirTemp("", "highbay-studio-build-cache-*")
-				require.NoError(t, err)
-				studioBuildSeed.privateCache = dir
-			})
-			cacheDir = studioBuildSeed.privateCache
-		}
-		ev, err := designeval.NewEvaluatorWithCache(t.TempDir(), cacheDir)
+		ev, err := designeval.NewEvaluatorWithCache(t.TempDir(), studioFixtureBuildCache(t))
 		require.NoError(t, err)
 		defer func() { assert.NoError(t, ev.Close()) }()
 		result, err := ev.EvaluateSystem(t.Context(), designeval.SystemSnapshot{
