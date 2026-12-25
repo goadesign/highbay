@@ -801,8 +801,10 @@ function WorkspaceTerminals({
             )}
           </>,
           resize: <Button variant="secondary" data-terminal-size="" aria-label={agentsState.terminalExpanded ? "Restore terminal" : "Expand terminal"}
+            title={agentsState.terminalExpanded ? "Restore terminal" : "Expand terminal"}
             onClick={agents.toggleTerminalSize}>
-            {agentsState.terminalExpanded ? "Restore" : "Expand"}
+            <Icon name={agentsState.terminalExpanded ? "restore" : "maximize"} />
+            <span>{agentsState.terminalExpanded ? "Restore" : "Expand"}</span>
           </Button>,
         }}
         onConsumeAutoFocus={() => agents.consumeTerminalAutoFocus(terminalRole.handle)}

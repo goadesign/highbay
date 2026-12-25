@@ -118,6 +118,8 @@ happening, whether they need to do anything, and what they can do if they want t
      stage, or at its right on a window of 1360 px and wider, where the stage
      keeps at least 920 px. The window's width alone decides the place, so
      the panel never changes sides while the person works.
+     Resize it at the edge with a pointer or with the separator's arrow keys.
+     Right width and bottom height are saved separately across layouts.
      Activity shows work outside the current stage. An agent's card shows their
      state and checklist and opens the questions for their request. Open the
      original question in Project channel from the selected card. Without
@@ -126,7 +128,9 @@ happening, whether they need to do anything, and what they can do if they want t
      closes while the person writes, Activity keeps the unsent words available
      to copy or discard.
      Open terminal shows the selected role's session inside the panel with a
-     switcher and All agents to go back. Models opens from the panel header.
+     switcher and All agents to go back. On a tight side dock, put the keyboard
+     exit below the role and controls so the shortcut and the name stay readable.
+     Models opens from the panel header.
      Below the stage, the panel's header sits on Project channel's column for
      every tab, and the stage scrolls above the panel. At the right, the
      stage's layouts follow the width left beside the panel. On phones the
