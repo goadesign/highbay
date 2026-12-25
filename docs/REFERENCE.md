@@ -5144,7 +5144,8 @@ It pauses the build and stops the Builder and Tester terminals Highbay
 started, then lists the project's Builder and Tester terminals from Herdr Core
 again. While any of them still runs a session, including one you attached,
 the rebuild is refused with every copy in place and the build stays paused:
-close the session and choose **Rebuild from scratch** again. Highbay sees only
+close the session and choose **Rebuild from scratch** again. If Highbay cannot
+read that list, it refuses the same way and asks you to try again. Highbay sees only
 sessions in Herdr terminals labelled for this project's Builder or Tester; an
 editor or agent you run in a copy anywhere else is not detected. From that
 list until the new build is saved, Highbay starts and restarts no agent; a
