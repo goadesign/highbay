@@ -590,6 +590,7 @@ func TestRepeatingAddDuringATestCheckKeepsTheTarget(t *testing.T) {
 		opts.Team.Owner = "alice@example.com"
 	})
 	card := confirmTwoServiceBuild(t, cp, repo, "chg")
+	useStudioTwoServiceGeneration(t, cp)
 	user := asCaller("alice@example.com", CallerUser)
 	start := &genhighbay.BuildAgreement{ChangeID: "chg", RequestRevision: card.RequestRevision}
 	opened, err := addSingleAgreement(cp, user, start)

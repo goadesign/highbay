@@ -425,6 +425,7 @@ func TestBuildWorkerStartFailureKeepsTheSavedTarget(t *testing.T) {
 	t.Parallel()
 	repo, team, cp := newStudioBuildHarness(t)
 	card := confirmTwoServiceBuild(t, cp, repo, "chg")
+	useStudioTwoServiceGeneration(t, cp)
 	team.start = func(context.Context) (*genhighbay.ProjectTeam, error) {
 		return nil, genhighbay.MakeTeamUnavailable(errors.New("fixture unavailable"))
 	}

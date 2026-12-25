@@ -472,6 +472,7 @@ func TestBuildFileDecode(t *testing.T) {
 	repo, _, producer := newStudioBuildHarness(t)
 	user := asCaller(studioOwner, CallerUser)
 	card := confirmTwoServiceBuild(t, producer, repo, "chg")
+	useStudioTwoServiceGeneration(t, producer)
 	_, err := addSingleAgreement(producer, user, &genhighbay.BuildAgreement{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 	})
