@@ -319,14 +319,7 @@ func (c *ControlPlane) readProjectChanges(
 	if runsDir := c.runsDir; runsDir != "" {
 		var runIDs map[string]struct{}
 		if owner == c.team.Owner {
-			for _, finished := range projectBuild.Finished {
-				if target, checksOnly := finished.checksAgainInputs(); target != nil && checksOnly == nil {
-					if runIDs == nil {
-						runIDs = make(map[string]struct{})
-					}
-					runIDs[finished.Merge.RunID] = struct{}{}
-				}
-			}
+			runIDs = projectBuild.checksAgainRequestIDs()
 		}
 		var damaged []verifyrun.DamagedRun
 		latest, mergeRequests, damaged, err = verifyrun.LatestByChangeWithRequests(runsDir, owner, runIDs)

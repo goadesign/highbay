@@ -34,6 +34,9 @@ func TestChecksAgainFollowsTheLandedTarget(t *testing.T) {
 			t.Parallel()
 			layout := newLayoutRepo(t, filepath.Join(realTempDir(t), "repo"))
 			repo, base := layout.workspace, layout.candidate
+			// The candidate writer runs Git with the repository's own identity.
+			productionBuildGit(t, repo, "config", "--local", "user.name", "Fixture")
+			productionBuildGit(t, repo, "config", "--local", "user.email", "fixture@example.com")
 			productionBuildGit(t, repo, "switch", "-c", "project", base)
 			opts := Options{
 				WorkspaceDir: repo, CardsDir: t.TempDir(), RunsDir: t.TempDir(), HighbayVersion: testHighbayVersion,

@@ -69,11 +69,11 @@ func (c *ControlPlane) RunChecksAgain(
 	// A merge Git already shows offers and refuses targets as recording it will.
 	placed := state.withObservedMerge(merge)
 	var original *buildTarget
-	for _, finished := range placed.Finished {
-		target, checksOnly := finished.checksAgainInputs()
-		if target == nil || target.ID != string(p.TargetID) {
+	for finished, target := range placed.landedTargets {
+		if target.ID != string(p.TargetID) {
 			continue
 		}
+		checksOnly := finished.checksAgainDecision(target)
 		if checksOnly == nil && c.runsDir != "" {
 			req, err := verifyrun.ReadRequest(c.runsDir, finished.Merge.RunID)
 			if err != nil {
@@ -142,11 +142,8 @@ func checkableMerges(
 	if isOpenTarget(taking) {
 		return targets
 	}
-	for _, build := range state.Finished {
-		target, checksOnly := build.checksAgainInputs()
-		if target == nil {
-			continue
-		}
+	for build, target := range state.landedTargets {
+		checksOnly := build.checksAgainDecision(target)
 		if checksOnly == nil {
 			checksOnly = build.checksOnlyForRequest(owner, target, requests[build.Merge.RunID])
 		}
@@ -157,22 +154,38 @@ func checkableMerges(
 	return targets
 }
 
-// checksAgainInputs selects only the landed target of an original build.
-// The old build-wide mode is attributable when there is just one saved
-// target. Other receipts need their own mode or exact verification request.
-func (build finishedBuild) checksAgainInputs() (*buildTarget, *bool) {
-	target := build.mergedTarget()
-	if target == nil || target.Cause == buildTargetCheckAgain {
-		return nil, nil
+// checksAgainRequestIDs identifies the exact requests Workspace needs to
+// decide whether older landed targets can start fresh checks. Targets with
+// a known decision and targets that ran fresh checks need no request read.
+func (state projectBuilds) checksAgainRequestIDs() map[string]struct{} {
+	var runIDs map[string]struct{}
+	for build, target := range state.landedTargets {
+		if build.checksAgainDecision(target) == nil {
+			if runIDs == nil {
+				runIDs = make(map[string]struct{})
+			}
+			runIDs[build.Merge.RunID] = struct{}{}
+		}
+	}
+	return runIDs
+}
+
+// checksAgainDecision uses the landed target and its saved facts to decide
+// whether fresh checks can start. A target created by Run checks again cannot
+// itself be rerun. A nil decision needs the exact earlier verification request.
+func (build finishedBuild) checksAgainDecision(target *buildTarget) *bool {
+	if target.Cause == buildTargetCheckAgain {
+		checksOnly := false
+		return &checksOnly
 	}
 	if build.Merge.ChecksOnly != nil {
-		return target, build.Merge.ChecksOnly
+		return build.Merge.ChecksOnly
 	}
 	if len(build.Targets) == 1 {
 		checksOnly := build.ChecksOnly
-		return target, &checksOnly
+		return &checksOnly
 	}
-	return target, nil
+	return nil
 }
 
 // checksOnlyForRequest binds an earlier receipt with no saved mode to the exact

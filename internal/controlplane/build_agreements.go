@@ -57,15 +57,13 @@ func (c *ControlPlane) projectAgreements(
 	var members []buildAgreement
 	var mergedTargets []mergedBuildTarget
 	member := map[buildAgreement]struct{}{}
-	for _, build := range state.Finished {
-		if target := build.mergedTarget(); target != nil {
-			mergedTargets = append(mergedTargets, mergedBuildTarget{
-				projectCommit: target.ProjectCommit,
-				agreements:    target.Agreements,
-			})
-			for _, agreement := range target.Agreements {
-				member[agreement] = struct{}{}
-			}
+	for _, target := range state.landedTargets {
+		mergedTargets = append(mergedTargets, mergedBuildTarget{
+			projectCommit: target.ProjectCommit,
+			agreements:    target.Agreements,
+		})
+		for _, agreement := range target.Agreements {
+			member[agreement] = struct{}{}
 		}
 	}
 	if state.Current != nil && !buildDropped(provenance, *state.Current) {
