@@ -5138,8 +5138,14 @@ in the same numbered build and keeps earlier commits and existing working
 copies. Workers move to the new target when they next take work. **Rebuild
 from scratch** starts a new numbered build and replaces the damaged build
 copies after the owner confirms the observed project branch and commit.
-**Run checks again** starts from the current project commit after an eligible
-Tester-only merge.
+When Highbay sees that a passing target has landed in Git, **Run checks again**
+is available for that target if its agreements changed no service and there
+is no open build. Eligibility follows the result that landed, including when
+a later target in the same build added service work. The action keeps the
+earlier result in Merged and starts a new build at the current project commit
+with the same agreements. If Highbay cannot establish whether an older
+landed target changed a service, Merged still shows the result and the rerun
+action is unavailable. [Build controls](#build-controls).
 
 **Required tests.** For a build with a Tester, Highbay writes the test
 module's Story table, `eval/design/story_tests.go`, which declares one scenario

@@ -522,6 +522,20 @@ closed build holds the actual run and landing so the browser can reopen them.
 The repository records what the run tested, even when the destination branch
 has received other commits. [Verification and approval](REFERENCE.md#verification-and-approval).
 
+When Git already holds a passing result, the control plane identifies the
+target and run that landed. It uses that same result to decide whether the
+target's agreements changed a service and saves the decision in the project's
+build history when the landing is recorded. Workspace and **Run checks again**
+use the exact decision, including when a later target had different work.
+
+For an older recorded build with one target, the control plane can use the
+saved worker mode for that target. An older build with several targets needs
+the verification request for the exact run that landed. The verification
+record owner supplies those requests alongside the workspace's existing
+history read. For a request to run checks again, it reads the one requested
+run's saved inputs. The saved landing already establishes that the run passed,
+so these reads only need its inputs. [Build controls](REFERENCE.md#build-controls).
+
 ### The stdio connection and global setup
 
 `cmd/highbay/setup.go` owns registration of the installed `highbay stdio`
