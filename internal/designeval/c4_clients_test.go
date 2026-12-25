@@ -11,6 +11,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"goa.design/goa/v3/dsl"
+	"goa.design/goa/v3/eval"
+	"goa.design/goa/v3/expr"
 
 	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/importguard"
@@ -174,41 +177,76 @@ type Client interface { Recent(redis.Options) (Statement, error) }
 	require.NoError(t, err)
 	assert.Empty(t, findings)
 
-	// The same module also accepts these endpoints outside C4. An edge that
-	// calls one must fail before Highbay emits a client with the wrong codec.
-	for _, tc := range []struct{ name, method, reason string }{
-		{"multipart", `
-	Payload(func() { Attribute("query", String) })
-	HTTP(func() { POST("/lookup"); MultipartRequest() })`, "uses a multipart request"},
-		{"raw request", `
-	Payload(func() { Attribute("query", String); Required("query") })
-	HTTP(func() { POST("/lookup/{query}"); SkipRequestBodyEncodeDecode() })`, "uses a raw request body"},
-		{"raw response", `
-	HTTP(func() { GET("/lookup"); SkipResponseBodyEncodeDecode(); Response(StatusOK) })`, "uses a raw response body"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			const target = "services/correlator/design/design.go"
-			source := files[target]
-			start := strings.Index(source, `Method("lookup", func() {`)
-			end := strings.Index(source, `Method("timeline", func() {`)
-			fixture := testmodule.WithFile(files, target, source[:start]+`Method("lookup", func() {`+tc.method+`
+	// A C4 edge that calls a multipart endpoint reports a missing edge in
+	// Studio and stops generation before Highbay emits a client with the wrong codec.
+	t.Run("multipart", func(t *testing.T) {
+		const target = "services/correlator/design/design.go"
+		const reason = "uses a multipart request"
+		source := files[target]
+		start := strings.Index(source, `Method("lookup", func() {`)
+		end := strings.Index(source, `Method("timeline", func() {`)
+		fixture := testmodule.WithFile(files, target, source[:start]+`Method("lookup", func() {
+		Payload(func() { Attribute("query", String) })
+		HTTP(func() { POST("/lookup"); MultipartRequest() })
 	})
 	`+source[end:])
-			_, err := testEvaluator.Generate(t.Context(), ModuleSnapshot{Files: fixture})
-			require.ErrorContains(t, err, "correlator.lookup "+tc.reason)
-			manifests := map[string]string{
-				"go.mod": fixture["go.mod"], "go.sum": fixture["go.sum"],
-			}
-			delete(fixture, "go.mod")
-			delete(fixture, "go.sum")
-			got, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: fixture, Manifests: manifests})
-			require.NoError(t, err)
-			assert.Equal(t, OutcomeSucceededWithDiagnostics, got.Outcome)
-			var diagnosed bool
-			for _, diagnostic := range got.Diagnostics {
-				diagnosed = diagnosed || diagnostic.Code == "missing_c4_edge" && strings.Contains(diagnostic.Message, tc.reason)
-			}
-			assert.True(t, diagnosed, "%+v", got.Diagnostics)
+		_, err := testEvaluator.Generate(t.Context(), ModuleSnapshot{Files: fixture})
+		require.ErrorContains(t, err, "correlator.lookup "+reason)
+		manifests := map[string]string{
+			"go.mod": fixture["go.mod"], "go.sum": fixture["go.sum"],
+		}
+		delete(fixture, "go.mod")
+		delete(fixture, "go.sum")
+		got, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: fixture, Manifests: manifests})
+		require.NoError(t, err)
+		assert.Equal(t, OutcomeSucceededWithDiagnostics, got.Outcome)
+		var diagnosed bool
+		for _, diagnostic := range got.Diagnostics {
+			diagnosed = diagnosed || diagnostic.Code == "missing_c4_edge" && strings.Contains(diagnostic.Message, reason)
+		}
+		assert.True(t, diagnosed, "%+v", got.Diagnostics)
+	})
+}
+
+// TestC4HTTPClientBlockerRejectsRawBodies evaluates Goa's raw request and
+// response DSL and checks the distinct reasons the shared C4 check returns.
+func TestC4HTTPClientBlockerRejectsRawBodies(t *testing.T) {
+	// RunDSL resets Goa's package state, so run before parallel tests and restore it.
+	previousContext, previousRoot, previousTypes := eval.Context, expr.Root, expr.GeneratedResultTypes
+	t.Cleanup(func() {
+		eval.Context, expr.Root, expr.GeneratedResultTypes = previousContext, previousRoot, previousTypes
+	})
+	root := expr.RunDSL(t, func() {
+		dsl.Service("correlator", func() {
+			dsl.Method("raw_request", func() {
+				dsl.Payload(func() {
+					dsl.Attribute("query", dsl.String)
+					dsl.Required("query")
+				})
+				dsl.HTTP(func() {
+					dsl.POST("/lookup/{query}")
+					dsl.SkipRequestBodyEncodeDecode()
+				})
+			})
+			dsl.Method("raw_response", func() {
+				dsl.HTTP(func() {
+					dsl.GET("/lookup")
+					dsl.SkipResponseBodyEncodeDecode()
+					dsl.Response(dsl.StatusOK)
+				})
+			})
+		})
+	})
+	service := root.API.HTTP.Service("correlator")
+	require.NotNil(t, service)
+	for _, tc := range []struct{ name, reason string }{
+		{"raw_request", "uses a raw request body that requires a caller-supplied reader"},
+		{"raw_response", "uses a raw response body that the typed client cannot decode"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			endpoint := service.Endpoint(tc.name)
+			require.NotNil(t, endpoint)
+			assert.Equal(t, tc.reason, c4HTTPClientBlocker(endpoint))
 		})
 	}
 }
