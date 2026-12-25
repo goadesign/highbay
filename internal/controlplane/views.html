@@ -122131,7 +122131,7 @@ function checkObservation(operation, running, contact2) {
 if (running === void 0) return { summary: operation, detail: operation, tone: "working" };
 let report = runningCheckReport(running, contact2 === "reconnecting"), summary = running.progress.type === "unsaved" ? report.sentence : "".concat(operation, " \xB7 ").concat(report.sentence), detail = report.fact ?? operation;
 if (contact2 === "stale")
-return { summary: "".concat(summary, " ").concat(staleCheckWait), detail: "No recent update \xB7 ".concat(detail), tone: "unconfirmed" };
+return { summary: "".concat(summary, " ").concat(staleCheckWait), detail: "No recent update", tone: "unconfirmed" };
 let unconfirmed = contact2 === "reconnecting" || running.progress.type === "unobserved" || running.progress.type === "unsaved";
 return { summary, detail, tone: unconfirmed ? "unconfirmed" : "working" };
 }
@@ -122459,7 +122459,7 @@ detail: "Baseline tests failed on commit ".concat(checkedShort, ". Fix the faili
 } : {
 badgeVariant: "accent",
 badgeLabel: "Waiting for baseline",
-detail: standalone ? "The Architect can plan the move after the repository checks pass." : "Your feature request stays saved until baseline tests pass."
+detail: standalone ? "The Architect can plan the move after the repository checks pass." : "Your request is saved. Highbay can plan the migration once the baseline tests pass."
 };
 case "waiting_for_architect":
 return {

@@ -6181,6 +6181,25 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(failedBaselinePanelHtml.includes("Tests failed"));
   assert.ok(failedBaselinePanelHtml.includes(`Baseline tests failed on commit ${repairedCommit.slice(0, 7)}`));
   assert.equal(failedBaselinePanelHtml.includes("Waiting for baseline"), false);
+  const waitingBaselinePanelHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    migration: waitingMigration,
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onStartCleanup: () => {},
+    onSkipCleanup: () => {},
+    onApproveCleanup: () => {},
+    onDiscardCleanup: () => {},
+    onConfirmChange: () => {},
+    onReviewFiles: () => {},
+    onOpenOutput: () => {},
+    onOpenStoryReport: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(waitingBaselinePanelHtml.includes("Your request is saved. Highbay can plan the migration once the baseline tests pass."));
+  assert.doesNotMatch(waitingBaselinePanelHtml, /Your feature request|stays saved until/);
 
   // The server's answer to the owner's last Confirm, Stop or Restart shows
   // once, just before the step the saved request offers next: its start, or
@@ -7780,7 +7799,11 @@ test("live check contact transitions update Activity once without heartbeat chur
       await React.act(async () => timers.filter((t) => t.ms === 10_000 && !t.cleared).at(-1).fn());
       assert.equal(document.querySelector("#highbay-agents-subject")?.textContent, "Highbay");
       assert.equal(document.querySelector(".workspace-activity-panel")?.dataset.tone, "unconfirmed");
-      assert.ok(document.querySelector("#highbay-agents-toggle")?.textContent.includes("No recent update · Comparing Go module versions"));
+      const staleToggleText = document.querySelector("#highbay-agents-toggle")?.textContent ?? "";
+      assert.ok(staleToggleText.includes("No recent update"));
+      assert.equal(staleToggleText.includes("No recent update ·"), false,
+        "collapsed stale Agents row omits the clipped step detail");
+      assert.ok(document.querySelector('[role="status"]')?.textContent.includes("Comparing this commit’s Go module versions"));
       assert.ok(document.querySelector('[role="status"]')?.textContent.includes("Waiting for an update from Highbay."));
       assert.equal(document.querySelector(".ui-badge")?.textContent, "No recent update");
 
@@ -7798,7 +7821,12 @@ test("live check contact transitions update Activity once without heartbeat chur
       await React.act(async () => { confirmServerContact(repairWs, "v1", 12_000); });
       await renderActivity(repairWs);
       await React.act(async () => timers.filter((t) => t.ms === 10_000 && !t.cleared).at(-1).fn());
-      assert.ok(document.querySelector("#highbay-agents-toggle")?.textContent.includes("No recent update · 2 packages checked"));
+      const staleRepairToggleText = document.querySelector("#highbay-agents-toggle")?.textContent ?? "";
+      assert.ok(staleRepairToggleText.includes("No recent update"));
+      assert.equal(staleRepairToggleText.includes("No recent update ·"), false,
+        "collapsed stale repair Agents row omits the clipped package count");
+      assert.ok(document.querySelector('[role="status"]')?.textContent.includes("2 packages checked"));
+      assert.ok(document.querySelector('[role="status"]')?.textContent.includes("Waiting for an update from Highbay."));
 
       await renderActivity(wsFor(
         [{ subject: { type: "project", value: {} }, work: [agentActivityFixture("guide-1", "working")] }],

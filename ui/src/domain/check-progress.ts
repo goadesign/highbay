@@ -202,7 +202,7 @@ export function checkObservation(
   const summary = running.progress.type === "unsaved" ? report.sentence : `${operation} · ${report.sentence}`;
   const detail = report.fact ?? operation;
   if (contact === "stale") {
-    return { summary: `${summary} ${staleCheckWait}`, detail: `No recent update · ${detail}`, tone: "unconfirmed" };
+    return { summary: `${summary} ${staleCheckWait}`, detail: "No recent update", tone: "unconfirmed" };
   }
   const unconfirmed = contact === "reconnecting" ||
     running.progress.type === "unobserved" || running.progress.type === "unsaved";
