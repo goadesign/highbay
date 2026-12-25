@@ -46713,7 +46713,7 @@ setSize2((current) => current?.axis === next?.axis && current?.pixels === next?.
 }, []);
 useIsomorphicLayoutEffect2(() => syncWorkspaceDockMetrics(pane.current, reportSize), [pane, reportSize]), useIsomorphicLayoutEffect2(() => {
 state === "closing" && pane.current !== null && (pane.current.style.removeProperty(openingHeight), pane.current.style.removeProperty(channelHeight), fittedIn.delete(pane.current), awaitingFit.delete(pane.current)), measureWorkspaceDock(pane.current, reportSize);
-}, [pane, reportSize, state, value, terminal, expanded, hidden, preferred.height]);
+}, [pane, reportSize, state, value, terminal, expanded, hidden, preferred.height, preferred.width]);
 let commitSize = (0, import_react9.useCallback)((axis, pixels) => {
 axis === "height" && pane.current !== null && (fittedIn.delete(pane.current), pixels === void 0 ? pane.current.style.removeProperty(openingHeight) : pane.current.style.setProperty(openingHeight, "".concat(pixels, "px"))), onSizeChange(axis, pixels), axis === "height" && pixels === void 0 && window.requestAnimationFrame(() => measureWorkspaceDock(pane.current, reportSize));
 }, [pane, onSizeChange, reportSize]);

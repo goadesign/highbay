@@ -316,6 +316,8 @@ function DockPanel<T extends string>({
       current?.minimum === next?.minimum && current?.maximum === next?.maximum ? current : next);
   }, []);
   useIsomorphicLayoutEffect(() => syncWorkspaceDockMetrics(pane.current, reportSize), [pane, reportSize]);
+  // A key can follow a committed size before the resize observer runs.
+  // Measure after applying the preference so the next key uses that size.
   useIsomorphicLayoutEffect(() => {
     if (state === "closing" && pane.current !== null) {
       pane.current.style.removeProperty(openingHeight);
@@ -324,7 +326,7 @@ function DockPanel<T extends string>({
       awaitingFit.delete(pane.current);
     }
     measureWorkspaceDock(pane.current, reportSize);
-  }, [pane, reportSize, state, value, terminal, expanded, hidden, preferred.height]);
+  }, [pane, reportSize, state, value, terminal, expanded, hidden, preferred.height, preferred.width]);
 
   // Changing the width leaves the opening fit and the chosen height available
   // when the person returns to the bottom panel.

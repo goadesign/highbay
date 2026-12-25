@@ -3832,26 +3832,29 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
   const selector = '#highbay-agents [role="separator"]';
   const grip = JSON.stringify(selector);
   const pixels = `document.querySelector("#highbay-agents")?.offsetHeight`;
+  const key = async (name, virtualCode, { modifiers = 0, repeats = 0 } = {}) => {
+    const params = { key: name, code: name, windowsVirtualKeyCode: virtualCode, modifiers };
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...params }, tab.sessionId);
+    for (let index = 0; index < repeats; index++) {
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", autoRepeat: true, ...params }, tab.sessionId);
+    }
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...params }, tab.sessionId);
+  };
   await setViewportAndTheme(tab, laptop, theme);
   await openProjectChannel(tab);
   const initial = await evaluate(tab, pixels);
-  for (let step = 1; step <= 3; step++) {
-    await evaluate(tab, `(() => {
-      const grip = document.querySelector(${grip});
-      grip.focus();
-      grip.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }));
-    })()`);
-    const expected = initial + step * 24;
-    const sized = await until(tab, `${pixels} === ${expected} &&
-      Number(document.querySelector(${grip}).getAttribute("aria-valuenow")) === ${expected}`);
-    if (sized.timed_out) throw new Error("the keyboard resize or separator value did not match the dock");
+  const heightIs = (expected) => `${pixels} === ${expected} &&
+    Number(document.querySelector(${grip}).getAttribute("aria-valuenow")) === ${expected}`;
+  await evaluate(tab, `document.querySelector(${grip}).focus({ preventScroll: true })`);
+  await key("ArrowUp", 38, { repeats: 2 });
+  if ((await until(tab, heightIs(initial + 72))).timed_out) throw new Error("the bottom separator lost repeated arrow keys");
+  const draggedHeight = await dragAgentsDock(tab, "bottom Project channel separator");
+  await key("ArrowUp", 38);
+  if ((await until(tab, heightIs(draggedHeight + 24))).timed_out) {
+    throw new Error("the bottom separator did not resize from the height set by dragging");
   }
-  const preferred = await evaluate(tab, `(() => {
-    const grip = document.querySelector(${grip});
-    const maximum = Number(grip.getAttribute("aria-valuemax"));
-    grip.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }));
-    return maximum;
-  })()`);
+  const preferred = await evaluate(tab, `Number(document.querySelector(${grip}).getAttribute("aria-valuemax"))`);
+  await key("End", 35);
   if ((await until(tab, `${pixels} === ${preferred}`)).timed_out) throw new Error("End did not set the maximum dock height");
   await closeAgentsDock(tab);
   await openProjectChannel(tab);
@@ -3949,11 +3952,6 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
   await setViewportAndTheme(tab, desktop, theme);
   await expectDock(rightGrip, "the right edge did not offer a vertical resize separator");
   const initialWidth = await evaluate(tab, dockWidth);
-  const key = async (name, virtualCode, modifiers = 0) => {
-    for (const type of ["keyDown", "keyUp"]) {
-      await tab.dt.send("Input.dispatchKeyEvent", { type, key: name, code: name, windowsVirtualKeyCode: virtualCode, modifiers }, tab.sessionId);
-    }
-  };
   await evaluate(tab, `document.querySelector(${grip}).focus({ preventScroll: true })`);
   await key("Home", 36);
   await expectDock(`${dockWidth} === 360`, "Home did not set the right minimum width");
@@ -3968,10 +3966,9 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
   await expectDock(`${dockWidth} === ${widestPreference} && ${rightStageFits}`,
     "widening the window did not recover the saved right dock width");
   await key("Enter", 13);
-  await expectDock(`${dockWidth} === ${initialWidth}`, "Enter did not restore the default right width");
-  await key("ArrowLeft", 37);
-  await expectDock(`${dockWidth} === ${initialWidth + 24} && ${rightStageFits}`,
-    "the right separator did not widen the pane and leave the stage readable");
+  await key("ArrowLeft", 37, { repeats: 1 });
+  await expectDock(`${dockWidth} === ${initialWidth + 48} && ${rightStageFits}`,
+    "the right separator lost an arrow key immediately after resetting the width");
 
   const screenWidth = `document.querySelector("#highbay-agents .xterm-screen")?.clientWidth`;
   const terminalInput = `document.querySelector("#highbay-agents .xterm-helper-textarea")`;
@@ -4000,7 +3997,7 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
     const described = await evaluate(tab, `document.getElementById((${terminalInput}).getAttribute("aria-describedby"))
       ?.textContent.includes("Control Shift Escape") === true`);
     if (!described) throw new Error("the terminal input did not explain its keyboard escape");
-    await key("Escape", 27, 10);
+    await key("Escape", 27, { modifiers: 10 });
     if ((await until(tab, `document.activeElement?.id === "highbay-terminal-back"`)).timed_out) {
       throw new Error("Control Shift Escape did not move focus to All agents");
     }
@@ -4012,7 +4009,11 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
     await verifyTightTerminal(tab, 440, "Architect", desktop, theme, captureDir);
     await evaluate(tab, `document.getElementById("highbay-terminal-back").focus({ preventScroll: true })`);
     const beforeDrag = await evaluate(tab, screenWidth);
-    chosenWidth = await dragAgentsDock(tab, "right terminal separator");
+    const draggedWidth = await dragAgentsDock(tab, "right terminal separator");
+    chosenWidth = draggedWidth - 24;
+    await key("ArrowRight", 39);
+    await expectDock(`${dockWidth} === ${chosenWidth} && ${rightStageFits}`,
+      "the right separator did not resize from the width set by dragging");
     if ((await until(tab, `(${screenWidth}) > 0 && (${screenWidth}) < ${beforeDrag}`)).timed_out) {
       throw new Error("the terminal did not refit its columns as the right pane narrowed");
     }
