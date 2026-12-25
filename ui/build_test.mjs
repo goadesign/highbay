@@ -7748,7 +7748,7 @@ test("live check contact transitions update Activity once without heartbeat chur
     const rootEl = document.getElementById("root");
     const root = createRoot(rootEl);
     let activityCommits = 0;
-    const renderActivity = (ws, { disconnected = false, open = false } = {}) => {
+    const renderActivity = (ws, { disconnected = false, open = false, tab = "activity" } = {}) => {
       const stage = selectStageActivity(address, ws, null, null, false, disconnected, null);
       return React.act(async () => root.render(React.createElement(React.Fragment, null,
         React.createElement(RunningCheckBadge, { running: depLive, label: "Checking design dependencies" }),
@@ -7760,7 +7760,7 @@ test("live check contact transitions update Activity once without heartbeat chur
             workspace: ws, changes: [{ change_id: "chg-1", summary: "Add CSV export" }],
             serviceTitles: new Map(), disabled: disconnected, disconnected,
             agents: {
-              state: { open, tab: "activity", terminal: null, agentMessageDrafts: new Map(), newMessages: false, inboxHasPost: false, activityFocusHandle: null },
+              state: { open, tab, terminal: null, agentMessageDrafts: new Map(), newMessages: false, inboxHasPost: false, activityFocusHandle: null },
               openPanel: () => {}, close: () => {}, selectTab: () => {}, openModels: () => {},
               consumeActivityFocus: () => {}, storageChanged: () => {}, mergedMessages: () => [],
             },
@@ -7834,8 +7834,18 @@ test("live check contact transitions update Activity once without heartbeat chur
       ));
       assert.ok(document.querySelector("#highbay-agents-toggle")?.textContent.includes("· Project"));
 
-      // Disconnected expanded Activity shows Reconnecting to Highbay and recovers lost card focus.
+      // Disconnected expanded Activity shows Reconnecting to Highbay, uses the shared
+      // dot tone mapping (live, stale, idle, disconnected, needs-you) independently
+      // of tab selection, and recovers lost card focus.
+      const activityTabDot = () => document.querySelector('#highbay-agents [role="tab"] .activity-panel-dot');
       await React.act(async () => { confirmServerContact(ws, "v1", 20_000); });
+      await renderActivity(ws, { open: true });
+      assert.equal(activityTabDot()?.dataset.tone, "working", "live check sets Activity tab dot to working");
+      assert.equal(activityTabDot()?.hasAttribute("data-working"), false, "unused data-working attribute is removed");
+      assert.equal(activityTabDot()?.hasAttribute("data-needs-you"), false, "redundant data-needs-you attribute is removed");
+      await React.act(async () => timers.filter((t) => t.ms === 10_000 && !t.cleared).at(-1).fn());
+      assert.equal(activityTabDot()?.dataset.tone, "unconfirmed", "stale check sets Activity tab dot to unconfirmed");
+      await React.act(async () => { confirmServerContact(ws, "v1", 25_000); });
       await renderActivity(ws, { open: true });
       const card = document.querySelector(".activity-panel-role");
       card.focus();
@@ -7843,11 +7853,27 @@ test("live check contact transitions update Activity once without heartbeat chur
       const details = document.querySelector(".activity-panel-details");
       assert.equal(document.activeElement === details, true, "disconnect moves lost card focus to Activity details");
       assert.equal(details?.textContent.trim(), "Reconnecting to Highbay.");
+      assert.equal(activityTabDot()?.dataset.tone, "idle", "disconnected Activity tab dot dims to idle");
       assert.equal(document.querySelector('[role="status"]')?.textContent, "");
+      await renderActivity(wsFor([]), { open: true });
+      assert.equal(activityTabDot()?.dataset.tone, "idle", "idle Activity tab dot dims to idle");
+      const attentionWs = wsFor([], {
+        waiting: [{ request: { type: "agent", value: { handle: "guide-1", role: "guide", kind: "error", message: "Stopped" } } }],
+      });
+      await renderActivity(attentionWs, { open: true, tab: "channel" });
+      assert.equal(activityTabDot()?.dataset.tone, "you", "seeded attention sets Activity tab dot to you");
+      assert.equal(document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]')?.textContent, "Project channel",
+        "Activity dot state stays independent of active tab selection");
       await renderActivity(ws, { open: true });
       other.focus();
       await renderActivity(ws, { open: true, disconnected: true });
       assert.equal(document.activeElement === other, true, "disconnect preserves deliberate focus moved elsewhere");
+      const activityCss = fs.readFileSync(path.join(dirname, "src/styles/activity-panel.css"), "utf8");
+      assert.equal(activityCss.includes(".workspace-activity-panel[data-tone="), true, "collapsed attention header tint remains");
+      assert.equal(/\.workspace-activity-panel\[data-tone=[^\]]+\]\s+\.activity-panel-dot/.test(activityCss), false,
+        "activity-panel.css uses one shared tone-to-color mapping for both dots");
+      assert.equal(activityCss.includes(".activity-panel-dot[data-needs-you]"), false,
+        "activity-panel.css removes the redundant data-needs-you dot rule");
 
       // Focused Stop buttons recover to their card heading on removal without hijacking deliberate focus.
       const controls = { changeFor: () => undefined, onStop: () => {}, onRestart: () => {}, takeRestartFocus: () => false };

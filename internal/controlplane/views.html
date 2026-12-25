@@ -3928,8 +3928,19 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-radius: var(--r-pill);
     background: var(--accent);
   }
-  .activity-panel-dot[data-needs-you] {
+  .activity-panel-dot[data-tone=idle],
+  .activity-panel-dot[data-tone=stopped] {
+    background: var(--faint);
+  }
+  .activity-panel-dot[data-tone=you] {
     background: var(--warning);
+  }
+  .activity-panel-dot[data-tone=done] {
+    background: var(--success);
+  }
+  .activity-panel-dot[data-tone=queued],
+  .activity-panel-dot[data-tone=unconfirmed] {
+    background: var(--muted);
   }
   .activity-panel-text {
     display: flex;
@@ -4020,22 +4031,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .workspace-activity-panel[data-tone=you] .activity-panel-header {
     background: var(--warning-soft);
-  }
-  .workspace-activity-panel[data-tone=idle] .activity-panel-dot {
-    background: var(--faint);
-  }
-  .workspace-activity-panel[data-tone=you] .activity-panel-dot {
-    background: var(--warning);
-  }
-  .workspace-activity-panel[data-tone=stopped] .activity-panel-dot {
-    background: var(--faint);
-  }
-  .workspace-activity-panel[data-tone=done] .activity-panel-dot {
-    background: var(--success);
-  }
-  .workspace-activity-panel[data-tone=queued] .activity-panel-dot,
-  .workspace-activity-panel[data-tone=unconfirmed] .activity-panel-dot {
-    background: var(--muted);
   }
   .workspace-activity-panel .activity-panel-dot[data-beacon] {
     position: relative;
@@ -121407,7 +121402,15 @@ variant: "ghost",
 "aria-describedby": beacon === "idle" ? void 0 : "highbay-agents-status",
 onClick: (event) => onOpen(event.currentTarget),
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime55.jsx)("span", { className: "activity-panel-dot", "aria-hidden": "true", "data-beacon": beacon === "idle" ? void 0 : beacon }),
+/* @__PURE__ */ (0, import_jsx_runtime55.jsx)(
+"span",
+{
+className: "activity-panel-dot",
+"aria-hidden": "true",
+"data-beacon": beacon === "idle" ? void 0 : beacon,
+"data-tone": row?.tone ?? "idle"
+}
+),
 row === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("span", { className: "activity-panel-name", children: "Agents" }) : /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("span", { className: "activity-panel-text", children: [
 /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("span", { className: "activity-panel-name", children: "Agents" }),
 /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("span", { className: "activity-panel-line", children: [
@@ -133409,10 +133412,10 @@ for (let row2 of orderedRows) {
 let group = groupedRows.get(row2.id);
 group === void 0 ? groupedRows.set(row2.id, [row2]) : group.push(row2);
 }
-let activityRows = Array.from(groupedRows.values()).flat(), unfinished = groups.flatMap(({ id, title, onPage, presented }) => presented.filter(({ role }) => !role.settled).map((item) => ({ id, title, here: onPage || id === "project", item }))), summaryRows = expanded ? activityRows : [
+let activityRows = Array.from(groupedRows.values()).flat(), unfinished = groups.flatMap(({ id, title, onPage, presented }) => presented.filter(({ role }) => !role.settled).map((item) => ({ id, title, here: onPage || id === "project", item }))), ranked = [
 ...unfinished.filter(({ here }) => here).sort((a2, b3) => summaryRank(a2.item) - summaryRank(b3.item)),
 ...unfinished.filter(({ here }) => !here)
-], first = summaryRows[0]?.item, workingAgents = new Set(summaryRows.filter(({ item }) => item.role.working).map(({ item }) => item.role.handle)).size, blockedAgents = /* @__PURE__ */ new Set(), terminalRequests = 0;
+], summaryRows = expanded ? activityRows : ranked, first = summaryRows[0]?.item, workingAgents = new Set(summaryRows.filter(({ item }) => item.role.working).map(({ item }) => item.role.handle)).size, blockedAgents = /* @__PURE__ */ new Set(), terminalRequests = 0;
 for (let { request } of workspace.waiting) {
 if (request.type !== "agent") continue;
 let { handle, kind } = request.value;
@@ -133475,7 +133478,7 @@ return;
 function acknowledgeResult(runID) {
 setOpenedResult(runID), saveStoredValue(openedResultKey, runID);
 }
-let newMessages = agents.state.newMessages, announcement = [row?.announcement, newMessages ? "New messages in Project channel." : void 0].filter(Boolean).join(" ");
+let newMessages = agents.state.newMessages, announcement = [row?.announcement, newMessages ? "New messages in Project channel." : void 0].filter(Boolean).join(" "), activityDotTone = props.disconnected ? "idle" : hasAttention ? "you" : ranked[0]?.item.row.tone ?? "idle";
 return /* @__PURE__ */ (0, import_jsx_runtime90.jsxs)(import_jsx_runtime90.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime90.jsx)("span", { className: "highbay-visually-hidden", role: "status", children: announcement }),
 /* @__PURE__ */ (0, import_jsx_runtime90.jsx)("span", { className: "answer-handoff-dot", ref: handoffDot, "aria-hidden": "true" }),
@@ -133517,15 +133520,7 @@ tabs: [
 {
 id: "activity",
 label: /* @__PURE__ */ (0, import_jsx_runtime90.jsxs)(import_jsx_runtime90.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
-"span",
-{
-className: "activity-panel-dot",
-"data-working": workingAgents > 0 && !hasAttention || void 0,
-"data-needs-you": hasAttention || void 0,
-"aria-hidden": "true"
-}
-),
+/* @__PURE__ */ (0, import_jsx_runtime90.jsx)("span", { className: "activity-panel-dot", "data-tone": activityDotTone, "aria-hidden": "true" }),
 "Activity"
 ] }),
 content: /* @__PURE__ */ (0, import_jsx_runtime90.jsxs)(import_jsx_runtime90.Fragment, { children: [

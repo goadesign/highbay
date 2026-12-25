@@ -93,7 +93,12 @@ body:has(#highbay-workspace-view > .workspace-activity-panel) {
   background: var(--accent);
 }
 
-.activity-panel-dot[data-needs-you] { background: var(--warning); }
+.activity-panel-dot[data-tone="idle"],
+.activity-panel-dot[data-tone="stopped"] { background: var(--faint); }
+.activity-panel-dot[data-tone="you"] { background: var(--warning); }
+.activity-panel-dot[data-tone="done"] { background: var(--success); }
+.activity-panel-dot[data-tone="queued"],
+.activity-panel-dot[data-tone="unconfirmed"] { background: var(--muted); }
 
 /* "Agents" names the box over its most urgent item, or alone. */
 .activity-panel-text {
@@ -198,12 +203,6 @@ body:has(#highbay-workspace-view > .workspace-activity-panel) {
 }
 
 .workspace-activity-panel[data-tone="you"] .activity-panel-header { background: var(--warning-soft); }
-.workspace-activity-panel[data-tone="idle"] .activity-panel-dot { background: var(--faint); }
-.workspace-activity-panel[data-tone="you"] .activity-panel-dot { background: var(--warning); }
-.workspace-activity-panel[data-tone="stopped"] .activity-panel-dot { background: var(--faint); }
-.workspace-activity-panel[data-tone="done"] .activity-panel-dot { background: var(--success); }
-.workspace-activity-panel[data-tone="queued"] .activity-panel-dot { background: var(--muted); }
-.workspace-activity-panel[data-tone="unconfirmed"] .activity-panel-dot { background: var(--muted); }
 
 /* The dot is the Agents beacon: attention while an agent waits on the
    person, a pulse while a managed agent does live work. The beacon wins

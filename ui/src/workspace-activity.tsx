@@ -322,10 +322,11 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   // subjects follow in their order.
   const unfinished = groups.flatMap(({ id, title, onPage, presented }) =>
     presented.filter(({ role }) => !role.settled).map(item => ({ id, title, here: onPage || id === "project", item })));
-  const summaryRows = expanded ? activityRows : [
+  const ranked = [
     ...unfinished.filter(({ here }) => here).sort((a, b) => summaryRank(a.item) - summaryRank(b.item)),
     ...unfinished.filter(({ here }) => !here),
   ];
+  const summaryRows = expanded ? activityRows : ranked;
   const first = summaryRows[0]?.item;
   const workingAgents = new Set(summaryRows.filter(({ item }) => item.role.working).map(({ item }) => item.role.handle)).size;
   const blockedAgents = new Set<string>();
@@ -433,6 +434,8 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const announcement = [row?.announcement, newMessages ? "New messages in Project channel." : undefined]
     .filter(Boolean).join(" ");
 
+  const activityDotTone: ActivityPanelRow["tone"] = props.disconnected ? "idle"
+    : hasAttention ? "you" : ranked[0]?.item.row.tone ?? "idle";
   return <>
     <span className="highbay-visually-hidden" role="status">{announcement}</span>
     <span className="answer-handoff-dot" ref={handoffDot} aria-hidden="true" />
@@ -466,8 +469,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
         {
           id: "activity",
           label: <>
-            <span className="activity-panel-dot" data-working={workingAgents > 0 && !hasAttention || undefined}
-              data-needs-you={hasAttention || undefined} aria-hidden="true" />
+            <span className="activity-panel-dot" data-tone={activityDotTone} aria-hidden="true" />
             Activity
           </>,
           content: <>

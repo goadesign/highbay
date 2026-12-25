@@ -177,7 +177,8 @@ export function AgentsBox({
         <Button id="highbay-agents-toggle" variant="ghost" aria-expanded={false}
           aria-describedby={beacon === "idle" ? undefined : "highbay-agents-status"}
           onClick={(event) => onOpen(event.currentTarget)}>
-          <span className="activity-panel-dot" aria-hidden="true" data-beacon={beacon === "idle" ? undefined : beacon} />
+          <span className="activity-panel-dot" aria-hidden="true" data-beacon={beacon === "idle" ? undefined : beacon}
+            data-tone={row?.tone ?? "idle"} />
           {row === undefined ? <span className="activity-panel-name">Agents</span> : (
             <span className="activity-panel-text">
               <span className="activity-panel-name">Agents</span>
