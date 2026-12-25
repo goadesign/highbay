@@ -122492,8 +122492,8 @@ case "preparing": {
 let step = {
 source: "Copying the committed module",
 modules: "Downloading Go modules",
-dependency_source: "Preparing the repository for the dependency check",
-dependencies: "Checking Go dependencies",
+dependency_source: "Preparing the repository",
+dependencies: "Comparing Go module versions",
 repair_design: "Evaluating the committed design"
 }[progress.value.step];
 return { fact: observed(step), sentence: "".concat(step).concat(heard, ".") };
@@ -122502,14 +122502,16 @@ case "testing": {
 let { finished, failed } = progress.value;
 if (finished === 0)
 return {
-fact: observed("No package checked yet"),
+fact: observed("No test package checked yet"),
 sentence: lastHeard ? "Running tests. No package had been checked when last heard." : "Running tests. No package checked yet."
 };
-let checked = "".concat(finished, " ").concat(finished === 1 ? "package" : "packages", " checked");
-return failed === 0 ? { fact: observed(checked), sentence: "Running tests: ".concat(checked).concat(heard, ".") } : { fact: observed("".concat(checked, " \xB7 ").concat(failed, " failed")), sentence: "Running tests: ".concat(checked, ", ").concat(failed, " failed").concat(heard && ",".concat(heard), ".") };
+let packages = finished === 1 ? "package" : "packages", checked = "".concat(finished, " ").concat(packages, " checked"), testsChecked = "".concat(finished, " test ").concat(packages, " checked");
+return failed === 0 ? { fact: observed(testsChecked), sentence: "Running tests: ".concat(checked).concat(heard, ".") } : { fact: observed("".concat(testsChecked, " \xB7 ").concat(failed, " failed")), sentence: "Running tests: ".concat(checked, ", ").concat(failed, " failed").concat(heard && ",".concat(heard), ".") };
 }
 case "unobserved":
-return { fact: "Started before this Highbay server started", sentence: "Started before this Highbay server started." };
+return {
+sentence: "After a restart, Highbay can\u2019t track or stop this check. This page updates automatically when it ends."
+};
 case "unsaved":
 return progress.value.reason === "no_space" ? {
 fact: "Disk full \xB7 result not saved",
@@ -122517,7 +122519,7 @@ sentence: "The check result isn\u2019t saved: the disk with Highbay\u2019s state
 } : { fact: unsavedResultLabel, sentence: "The check result isn\u2019t saved yet. Trying again." };
 }
 }
-var baselineTestsPurpose = "These tests show which failures were already present before your change.", unobservedCheckDetail = "This server can\u2019t follow or stop it. Discover updates once the check\u2019s files are released.", unsavedResultLabel = "Result not saved";
+var baselineTestsPurpose = "These tests show which failures were already present before your change.", unsavedResultLabel = "Result not saved";
 function restartableCheck(adoption) {
 return adoption?.next_action === "restart_check" ? checkoutStoppedCheck(adoption) : void 0;
 }
@@ -122630,6 +122632,9 @@ case "write_request":
 return { variant: "success", label: "Ready" };
 }
 }
+function baselineTestsLabel(adoption) {
+return unsavedCheckResult(adoption) !== void 0 ? "Baseline test result not saved" : adoption.baseline?.state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
+}
 function repositorySetupHeading(adoption) {
 switch (adoption?.next_action) {
 case "confirm_check_stopped":
@@ -122641,7 +122646,7 @@ return "Waiting for cleanup";
 case "rerun_baseline":
 return "Needs fresh check";
 case "wait_for_baseline":
-return unsavedCheckResult(adoption) !== void 0 ? "Baseline test result not saved" : adoption.baseline?.state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
+return baselineTestsLabel(adoption);
 case "wait_for_repository_check":
 return "Waiting for a repository check";
 case "restart_check":
@@ -126180,7 +126185,7 @@ return running.progress.type === "unsaved" ? /* @__PURE__ */ (0, import_jsx_runt
 }
 }
 function RunningCheckNotice({ running, id, outdated, purpose, holds, label, live = !1 }) {
-let contact2 = checkContact(useServerContact(), running), reconnecting = contact2?.state === "reconnecting", progress = running === void 0 ? void 0 : runningCheckReport(running, reconnecting).sentence, unobserved = running?.progress.type === "unobserved", wait = reconnecting ? holds === void 0 ? "Reconnecting to Highbay." : "Stop is available after reconnecting." : contact2?.state === "stale" ? "Waiting for an update from Highbay." : unobserved ? unobservedCheckDetail : void 0, status = outdated ?? [label, progress, wait].filter(Boolean).join(" "), contactLine = contact2 === void 0 ? void 0 : "Highbay last answered at ".concat(contactTime(contact2.at), "."), observation = [outdated === void 0 ? void 0 : progress, contactLine].filter(Boolean).join(" ");
+let contact2 = checkContact(useServerContact(), running), reconnecting = contact2?.state === "reconnecting", progress = running === void 0 ? void 0 : runningCheckReport(running, reconnecting).sentence, wait = reconnecting ? holds === void 0 ? "Reconnecting to Highbay." : "Stop is available after reconnecting." : contact2?.state === "stale" ? "Waiting for an update from Highbay." : void 0, status = outdated ?? [label, progress, wait].filter(Boolean).join(" "), contactLine = contact2 === void 0 ? void 0 : "Highbay last answered at ".concat(contactTime(contact2.at), "."), observation = [outdated === void 0 ? void 0 : progress, contactLine].filter(Boolean).join(" ");
 return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)(import_jsx_runtime62.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { id, className: "adoption-baseline-copy", role: live ? "status" : void 0, tabIndex: -1, children: status }),
 purpose === void 0 || outdated !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "adoption-baseline-copy", children: purpose }),
@@ -133400,21 +133405,21 @@ actions: []
 };
 }
 function describeOperation(kind, open2, runID, workspace, disconnected) {
-let adoption = workspace.adoption, operation = {
+let adoption = workspace.adoption, check2 = kind === "baseline" ? adoption?.baseline : kind === "dependency_check" ? adoption?.dependency_check : void 0, running = kind === "repair_check" ? workspace.test_repair?.running_check : check2 === void 0 ? void 0 : runningCheckFor(adoption, check2.op_id), unobserved = running?.progress.type === "unobserved", operation = {
 initializing: "Preparing the project",
-baseline: "Checking the repository",
-dependency_check: dependencyCheckLabel(adoption?.dependency_check),
+baseline: unobserved || adoption === void 0 ? "Baseline tests" : baselineTestsLabel(adoption),
+dependency_check: unobserved ? "Dependency check" : dependencyCheckLabel(adoption?.dependency_check),
 service_import_check: serviceBoundaryCheckLabel,
 repair_check: isRunningOriginalTestProof(workspace.test_repair) ? "Checking the original tests" : workspace.test_repair?.reason.type === "dependency_floor" ? "Checking the dependency update" : "Checking the fix",
 build_setup: "Preparing the build",
 verification_running: "Checking the build",
 verification_passed: "Verification passed"
-}[kind], running = kind === "repair_check" ? workspace.test_repair?.running_check : kind === "baseline" ? runningCheckFor(adoption, adoption?.baseline?.op_id) : kind === "dependency_check" ? runningCheckFor(adoption, adoption?.dependency_check?.op_id) : void 0, report = running === void 0 ? void 0 : runningCheckReport(running, disconnected), summary = report === void 0 ? operation : running?.progress.type === "unsaved" ? report.sentence : "".concat(operation, " \xB7 ").concat(report.sentence), tone = kind === "verification_passed" ? "done" : "working", slotCheck = kind === "baseline" || kind === "dependency_check" || kind === "service_import_check";
+}[kind], report = running === void 0 ? void 0 : runningCheckReport(running, disconnected), unsaved = running?.progress.type === "unsaved", stopping = check2?.state === "stopping" && !unsaved, summary = report === void 0 ? operation : unsaved ? report.sentence : "".concat(operation, " \xB7 ").concat(report.sentence), detail = report?.fact === void 0 || stopping ? operation : report.fact;
 return {
 runID,
-row: { title: "Highbay", detail: report?.fact ?? operation, tone, announcement: summary, action: open2 },
+row: { title: "Highbay", detail, tone: kind === "verification_passed" ? "done" : "working", announcement: summary, action: open2 },
 role: {
-handle: slotCheck ? "repository_check" : kind,
+handle: kind === "baseline" || kind === "dependency_check" || kind === "service_import_check" ? "repository_check" : kind,
 title: "Highbay",
 summary,
 actions: open2 === void 0 ? [] : [{ id: "result", ...open2 }]

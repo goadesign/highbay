@@ -389,14 +389,22 @@ export function stoppableCheck(adoption: WorkspaceAdoption | undefined): Reposit
 
 // RunningCheckReport is what Highbay observed of a running check last, at two
 // lengths from one observation: fact leads with what changes, for a one-line
-// row, and sentence is the card's and the activity list's full sentence.
-export type RunningCheckReport = { fact: string; sentence: string };
+// row, and sentence is the card's and the activity list's full sentence,
+// which follows the check's name and never repeats it. fact is absent when
+// this server observed nothing of the check, so a one-line row names the
+// check instead.
+export type RunningCheckReport = { fact?: string; sentence: string };
 
 // runningCheckReport says what Highbay observed of a running check last: its
 // step, the packages go test checked so far, that this server cannot follow
-// it, or that Highbay keeps trying to save its result and, on a full disk,
-// what frees the next try. go test reports no total, so the count never
-// implies remaining work. A failed save says nothing about the check's
+// or stop it and that the page updates by itself once it ends, or that
+// Highbay keeps trying to save its result and, on a full disk, what frees the
+// next try. A check this server cannot follow may already have ended, so its
+// sentence claims neither that it runs nor a result; when its helper releases
+// the check's folder, the server settles it (settleSavedDependencyCheck) and
+// the workspace changes. go test reports no total, so the count never
+// implies remaining work; the short count says that it counts test packages,
+// so it reads on its own. A failed save says nothing about the check's
 // commands, which only its saved result reports. lastHeard dates a step or
 // count to the page's last answer from Highbay.
 export function runningCheckReport({ progress }: RunningRepositoryCheck, lastHeard = false): RunningCheckReport {
@@ -407,8 +415,8 @@ export function runningCheckReport({ progress }: RunningRepositoryCheck, lastHea
       const steps = {
         source: "Copying the committed module",
         modules: "Downloading Go modules",
-        dependency_source: "Preparing the repository for the dependency check",
-        dependencies: "Checking Go dependencies",
+        dependency_source: "Preparing the repository",
+        dependencies: "Comparing Go module versions",
         repair_design: "Evaluating the committed design",
       } satisfies Record<typeof progress.value.step, string>;
       const step = steps[progress.value.step];
@@ -418,17 +426,21 @@ export function runningCheckReport({ progress }: RunningRepositoryCheck, lastHea
       const { finished, failed } = progress.value;
       if (finished === 0) {
         return {
-          fact: observed("No package checked yet"),
+          fact: observed("No test package checked yet"),
           sentence: lastHeard ? "Running tests. No package had been checked when last heard." : "Running tests. No package checked yet.",
         };
       }
-      const checked = `${finished} ${finished === 1 ? "package" : "packages"} checked`;
+      const packages = finished === 1 ? "package" : "packages";
+      const checked = `${finished} ${packages} checked`;
+      const testsChecked = `${finished} test ${packages} checked`;
       return failed === 0
-        ? { fact: observed(checked), sentence: `Running tests: ${checked}${heard}.` }
-        : { fact: observed(`${checked} · ${failed} failed`), sentence: `Running tests: ${checked}, ${failed} failed${heard && `,${heard}`}.` };
+        ? { fact: observed(testsChecked), sentence: `Running tests: ${checked}${heard}.` }
+        : { fact: observed(`${testsChecked} · ${failed} failed`), sentence: `Running tests: ${checked}, ${failed} failed${heard && `,${heard}`}.` };
     }
     case "unobserved":
-      return { fact: "Started before this Highbay server started", sentence: "Started before this Highbay server started." };
+      return {
+        sentence: "After a restart, Highbay can’t track or stop this check. This page updates automatically when it ends.",
+      };
     case "unsaved":
       return progress.value.reason === "no_space" ? {
         fact: "Disk full · result not saved",
@@ -441,10 +453,6 @@ export function runningCheckReport({ progress }: RunningRepositoryCheck, lastHea
 // are for, beside its progress, to someone who finds the check already
 // running.
 export const baselineTestsPurpose = "These tests show which failures were already present before your change.";
-
-// unobservedCheckDetail explains a running check no runner of this server
-// follows, which Stop cannot reach.
-export const unobservedCheckDetail = "This server can’t follow or stop it. Discover updates once the check’s files are released.";
 
 // unsavedResultLabel names a check whose result Highbay retries to save, on
 // the setup badge and on the check's own badge alike.
@@ -612,6 +620,13 @@ export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: 
   }
 }
 
+// baselineTestsLabel names the baseline tests holding the check slot, in the
+// heading Work and Discover share and in the project's Activity.
+export function baselineTestsLabel(adoption: WorkspaceAdoption): string {
+  return unsavedCheckResult(adoption) !== undefined ? "Baseline test result not saved"
+    : adoption.baseline?.state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
+}
+
 // repositorySetupHeading names a repository setup step that can hold a saved
 // request before its first proposal. Its wording is shared by Work and Discover.
 export function repositorySetupHeading(adoption: WorkspaceAdoption | undefined): string | undefined {
@@ -621,8 +636,7 @@ export function repositorySetupHeading(adoption: WorkspaceAdoption | undefined):
     case "retry_check_cleanup": return "Waiting for cleanup";
     case "rerun_baseline": return "Needs fresh check";
     case "wait_for_baseline":
-      return unsavedCheckResult(adoption) !== undefined ? "Baseline test result not saved"
-        : adoption.baseline?.state === "stopping" ? "Stopping baseline tests" : "Checking baseline tests";
+      return baselineTestsLabel(adoption);
     case "wait_for_repository_check": return "Waiting for a repository check";
     case "restart_check":
       return restartableCheck(adoption)?.check === "dependencies" ? "Dependency check stopped" : "Baseline tests stopped";

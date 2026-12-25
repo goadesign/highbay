@@ -4,7 +4,7 @@
 // Only these parts subscribe to the contact, so its updates render nothing
 // else.
 import React from "react";
-import { runningCheckReport, unobservedCheckDetail, unsavedResultLabel } from "../../domain/adoption";
+import { runningCheckReport, unsavedResultLabel } from "../../domain/adoption";
 import type { RunningRepositoryCheck } from "../../types";
 import { Badge } from "../../ui";
 import { contactTime, useServerContact, type ServerContact } from "../../server-contact";
@@ -47,9 +47,8 @@ export function RunningCheckNotice({ running, id, outdated, purpose, holds, labe
   const contact = checkContact(useServerContact(), running);
   const reconnecting = contact?.state === "reconnecting";
   const progress = running === undefined ? undefined : runningCheckReport(running, reconnecting).sentence;
-  const unobserved = running?.progress.type === "unobserved";
   const wait = reconnecting ? holds === undefined ? "Reconnecting to Highbay." : "Stop is available after reconnecting."
-    : contact?.state === "stale" ? "Waiting for an update from Highbay." : unobserved ? unobservedCheckDetail : undefined;
+    : contact?.state === "stale" ? "Waiting for an update from Highbay." : undefined;
   const status = outdated ?? [label, progress, wait].filter(Boolean).join(" ");
   // The time is the page's last answer from Highbay that confirmed what it
   // shows, not the check's last report: a quiet check keeps its count.

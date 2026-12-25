@@ -2782,41 +2782,17 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   // The one-line row leads with the observed fact; the full sentence follows
   // the operation in the list and in the announcement.
   const closedLine = (fact) => new RegExp(`activity-panel-separator">·</span> ${fact}</span>`);
-  assert.match(repairActivity, closedLine("Last heard: 3 packages checked · 1 failed"));
+  assert.match(repairActivity, closedLine("Last heard: 3 test packages checked · 1 failed"));
   assert.match(repairActivity, /Checking the original tests · Running tests: 3 packages checked, 1 failed, when last heard\./);
-  // The baseline row says the check runs only while it does: a result Highbay
-  // retries to save, after the owner's stop too, is one sentence of its own,
-  // and the row names its cause in a few words without repeating Highbay.
+  // Every first-use row names its check in the words Discover uses for it and
+  // follows the name with the card's sentence; the one-line row leads with the
+  // short fact while the check runs and reports progress. A stopping check is
+  // named while it stops, a check this server never observed is named without
+  // saying that it runs, and a result Highbay retries to save is one sentence
+  // of its own, after the owner's stop too. Progress belongs only to the
+  // check's own operation; the service boundary check, which reuses the
+  // baseline's operation, never shows the baseline's.
   const baselineOp = "5".repeat(32);
-  const baselineActivity = (state, progress) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-    showAgents: true, stageAgents: [], working: new Set(),
-    observed: [{ subject: { type: "project", value: {} }, work: [{ actor: { type: "highbay", value: "baseline" } }] }],
-    workspace: {
-      designing: [], merged: [], waiting: [],
-      adoption: { baseline: { op_id: baselineOp, state }, running_check: { op_id: baselineOp, progress } },
-      team: { roles: [], recent_messages: [], channel: "#team" },
-    },
-    address: { kind: "project" }, changes: [], serviceTitles: new Map(),
-    agents: { state: { agentMessageDrafts: new Map() } }, disconnected: false,
-  }));
-  const testing = baselineActivity("running", { type: "testing", value: { finished: 2, failed: 0 } });
-  assert.match(testing, closedLine("2 packages checked"));
-  assert.match(testing, /Checking the repository · Running tests: 2 packages checked\./);
-  for (const state of ["running", "stopping"]) {
-    for (const [reason, fact, sentence] of [
-      ["storage", "Result not saved", /The check result isn’t saved yet\. Trying again\./],
-      ["no_space", "Disk full · result not saved", /the disk with Highbay’s state folder is full\. Free some space so the next try can save it\./],
-    ]) {
-      const saving = baselineActivity(state, { type: "unsaved", value: { reason } });
-      assert.match(saving, closedLine(fact), `${state} ${reason}`);
-      assert.match(saving, sentence, `${state} ${reason}`);
-      assert.doesNotMatch(saving, /Checking the repository|Highbay couldn/, `${state} ${reason}`);
-    }
-  }
-  // The dependency check's row says what Discover's badge says, from the same
-  // saved check, and takes progress only from its own operation. Its passed
-  // result waiting for the next step shows no progress. The service boundary
-  // check, which reuses the baseline's operation, never shows the baseline's.
   const dependencyOp = "6".repeat(32);
   const slotActivity = (kind, adoption) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     showAgents: true, stageAgents: [], working: new Set(),
@@ -2828,39 +2804,60 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     address: { kind: "project" }, changes: [], serviceTitles: new Map(),
     agents: { state: { agentMessageDrafts: new Map() } }, disconnected: false,
   }));
-  const dependencyActivity = (state, progress, runningOp = dependencyOp) => slotActivity("dependency_check", {
-    next_action: "checking_design_dependencies", dependency_check: { op_id: dependencyOp, commit: "a".repeat(40), state },
-    running_check: progress === undefined ? undefined : { op_id: runningOp, progress },
+  const observedAt = (opID, progress) => progress === undefined ? undefined : { op_id: opID, progress };
+  const testsAt = (state, progress, runningOp = baselineOp) => slotActivity("baseline", {
+    next_action: "wait_for_baseline", baseline: { op_id: baselineOp, state }, running_check: observedAt(runningOp, progress),
   });
-  const checkingDependencies = dependencyActivity("running", { type: "testing", value: { finished: 2, failed: 0 } });
-  assert.match(checkingDependencies, closedLine("2 packages checked"));
-  assert.match(checkingDependencies, /Checking design dependencies · Running tests: 2 packages checked\./);
-  assert.doesNotMatch(checkingDependencies, /Checking the repository/);
-  for (const state of ["running", "stopping"]) {
-    for (const [reason, fact, sentence] of [
-      ["storage", "Result not saved", /The check result isn’t saved yet\. Trying again\./],
-      ["no_space", "Disk full · result not saved", /the disk with Highbay’s state folder is full\. Free some space so the next try can save it\./],
-    ]) {
-      const saving = dependencyActivity(state, { type: "unsaved", value: { reason } });
-      assert.match(saving, closedLine(fact), `dependencies ${state} ${reason}`);
-      assert.match(saving, sentence, `dependencies ${state} ${reason}`);
-      assert.doesNotMatch(saving, /Checking design dependencies|Stopping dependency check|Checking the repository/,
-        `dependencies ${state} ${reason}`);
+  const dependenciesAt = (state, progress, runningOp = dependencyOp) => slotActivity("dependency_check", {
+    next_action: "checking_design_dependencies", dependency_check: { op_id: dependencyOp, commit: "a".repeat(40), state },
+    running_check: observedAt(runningOp, progress),
+  });
+  const preparing = (step) => ({ type: "preparing", value: { step } });
+  const testing = (finished, failed) => ({ type: "testing", value: { finished, failed } });
+  const unobserved = { type: "unobserved", value: {} };
+  const earlierServer = "After a restart, Highbay can’t track or stop this check. This page updates automatically when it ends.";
+  for (const [name, html, closed, open, absent] of [
+    ["running tests", testsAt("running", testing(2, 0)),
+      "2 test packages checked", "Checking baseline tests · Running tests: 2 packages checked.", /Checking the repository/],
+    ["stopping tests", testsAt("stopping", testing(2, 1)),
+      "Stopping baseline tests", "Stopping baseline tests · Running tests: 2 packages checked, 1 failed.", /Checking baseline tests/],
+    ["tests from an earlier server", testsAt("running", unobserved),
+      "Baseline tests", `Baseline tests · ${earlierServer}`, /Checking baseline tests|this Highbay server/],
+    ["a dependency check preparing its repository", dependenciesAt("running", preparing("dependency_source")),
+      "Preparing the repository", "Checking design dependencies · Preparing the repository.", /for the dependency check/],
+    ["a dependency check comparing module versions", dependenciesAt("running", preparing("dependencies")),
+      "Comparing Go module versions", "Checking design dependencies · Comparing Go module versions.", /Checking Go dependencies/],
+    ["a stopping dependency check", dependenciesAt("stopping", preparing("dependencies")),
+      "Stopping dependency check", "Stopping dependency check · Comparing Go module versions.", /Checking design dependencies/],
+    ["a dependency check from an earlier server", dependenciesAt("running", unobserved),
+      "Dependency check", `Dependency check · ${earlierServer}`, /Checking design dependencies|this Highbay server/],
+    ["a passed dependency check waiting for the next step", dependenciesAt("passed", undefined),
+      "Design dependencies passed", "Design dependencies passed", /Checking design dependencies|Comparing/],
+    ["another operation's progress", dependenciesAt("running", preparing("dependencies"), "7".repeat(32)),
+      "Checking design dependencies", "Checking design dependencies", /Comparing Go module versions/],
+    ["a service boundary check", slotActivity("service_import_check", {
+      next_action: "checking_service_imports", baseline: { op_id: baselineOp, state: "passed" },
+      running_check: observedAt(baselineOp, testing(2, 0)),
+    }), "Checking service boundaries", "Checking service boundaries", /packages checked|Checking baseline tests/],
+  ]) {
+    assert.match(html, closedLine(closed), name);
+    assert.ok(html.includes(open), `${name}: ${open}`);
+    assert.doesNotMatch(html, absent, name);
+  }
+  for (const [check, at] of [["tests", testsAt], ["dependencies", dependenciesAt]]) {
+    for (const state of ["running", "stopping"]) {
+      for (const [reason, fact, sentence] of [
+        ["storage", "Result not saved", /The check result isn’t saved yet\. Trying again\./],
+        ["no_space", "Disk full · result not saved", /the disk with Highbay’s state folder is full\. Free some space so the next try can save it\./],
+      ]) {
+        const saving = at(state, { type: "unsaved", value: { reason } });
+        assert.match(saving, closedLine(fact), `${check} ${state} ${reason}`);
+        assert.match(saving, sentence, `${check} ${state} ${reason}`);
+        assert.doesNotMatch(saving, /Checking baseline tests|Stopping baseline tests|Checking design dependencies|Stopping dependency check|Highbay couldn/,
+          `${check} ${state} ${reason}`);
+      }
     }
   }
-  const passedDependencies = dependencyActivity("passed", undefined);
-  assert.match(passedDependencies, closedLine("Design dependencies passed"));
-  assert.doesNotMatch(passedDependencies, /Checking design dependencies|packages checked|Checking the repository/);
-  // Progress of another operation is not this check's.
-  const otherOperation = dependencyActivity("running", { type: "testing", value: { finished: 2, failed: 0 } }, "7".repeat(32));
-  assert.match(otherOperation, closedLine("Checking design dependencies"));
-  assert.doesNotMatch(otherOperation, /packages checked/);
-  const serviceBoundaries = slotActivity("service_import_check", {
-    next_action: "checking_service_imports", baseline: { op_id: baselineOp, state: "passed" },
-    running_check: { op_id: baselineOp, progress: { type: "testing", value: { finished: 2, failed: 0 } } },
-  });
-  assert.match(serviceBoundaries, closedLine("Checking service boundaries"));
-  assert.doesNotMatch(serviceBoundaries, /packages checked|Checking the repository/);
 
   // One execution has one output action, including when its original coverage is incomplete.
   const unchangedCandidate = {
@@ -4963,7 +4960,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     `If you stop ${subject}, design for every request saved on this commit waits until you restart ${pronoun}.`;
   const literal = (text) => new RegExp(text.replaceAll(".", "\\."));
   const testsStep = "Copying the committed module.";
-  const dependencyPurpose = "Checking Go dependencies.";
+  const dependencyStep = "Comparing Go module versions.";
+  const earlierServerNotice = "After a restart, Highbay can’t track or stop this check. This page updates automatically when it ends.";
   const unobservedDependency = stopAdoption("checking_design_dependencies", dependencyCheck("running", {
     type: "unobserved", value: {},
   }));
@@ -4975,11 +4973,11 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const unsaved = (reason) => ({ type: "unsaved", value: { reason } });
   for (const { name, adoption, shown, hidden } of [
     { name: "a running dependency check", adoption: stopAdoption("checking_design_dependencies", dependencyCheck("running")),
-      shown: [literal(dependencyPurpose), literal(stopHolds("the dependency check", "it")),
+      shown: [literal(dependencyStep), literal(stopHolds("the dependency check", "it")),
         /<button[^>]*aria-describedby="[^"]+"[^>]*>Stop dependency check</],
       hidden: /Restart|Stop tests|already present/ },
     { name: "a dependency helper from an earlier server", adoption: unobservedDependency,
-      shown: [/Started before this Highbay server started/, /This server can’t follow or stop it/],
+      shown: [literal(earlierServerNotice)],
       hidden: />Stop dependency check<|>Restart dependency check</ },
     { name: "a dependency check whose result is unsaved",
       adoption: stopAdoption("checking_design_dependencies", dependencyCheck("running", unsaved("storage"))),
@@ -5105,7 +5103,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     WorkspaceBriefStage({ ...checkedCommit, brief: heldBrief, workspaceAdoption: unobservedDependency }),
   ]) {
     const html = renderToStaticMarkup(page);
-    assert.match(html, /This server can’t follow or stop it/);
+    assert.match(html, literal(earlierServerNotice));
     assert.doesNotMatch(html, />Stop dependency check<|>Restart dependency check</);
   }
   // Each surface shows only its own check's Stop or Restart in flight or
@@ -5156,7 +5154,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ["stopped tests", stopAdoption("restart_check", testsCheck({ state: "interrupted", failure_reason: "stopped" })),
       "Tests stopped", [testsWait], "Restart tests"],
     ["a running dependency check", stopAdoption("checking_design_dependencies", dependencyCheck("running")),
-      "Checking design dependencies", [dependencyPurpose, stopHolds("the dependency check", "it")], "Stop dependency check"],
+      "Checking design dependencies", [dependencyStep, stopHolds("the dependency check", "it")], "Stop dependency check"],
     ["a stopping dependency check", stopAdoption("checking_design_dependencies", dependencyCheck("stopping")),
       "Stopping dependency check", [dependencyWait], undefined],
     ["a stopped dependency check", stopAdoption("restart_check", dependencyCheck("stopped")),

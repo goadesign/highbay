@@ -129,7 +129,7 @@ let view = await showing(page, "the running check did not show its first package
   contactAt.test(view.copy[2] ?? "") && view.copy[3] === holds && view.stop === "enabled");
 expect(JSON.stringify(view.described) === JSON.stringify([one, holds]),
   "Stop was not described by its count and what stopping holds: " + JSON.stringify(view.described));
-expect(page.doc.body.textContent.includes("Checking the repository · " + one),
+expect(page.doc.body.textContent.includes("Checking baseline tests · " + one),
   "the activity announcement did not show the card's count");
 
 // Stale: no answer for ten seconds keeps the last contact and Stop.

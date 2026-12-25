@@ -4,7 +4,9 @@ import {
   agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine, agentReportStep,
   describeActivitySubject, questionActivitySubject, selectActivityRows,
 } from "./domain/activity";
-import { dependencyCheckLabel, runningCheckFor, runningCheckReport, serviceBoundaryCheckLabel } from "./domain/adoption";
+import {
+  baselineTestsLabel, dependencyCheckLabel, runningCheckFor, runningCheckReport, serviceBoundaryCheckLabel,
+} from "./domain/adoption";
 import { teamMessageRefID, teamMessageRefMatches, type MessageDeliveryTracker } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import { matchesStart } from "./domain/launch-choices";
@@ -934,9 +936,11 @@ function describeDesignCheck({ step }: DesignCheckProgress): ActivityPresentatio
   };
 }
 
-// describeOperation formats work the server already selected. A running
-// repository check leads its one-line row with what Highbay observed of it,
-// and the activity list adds the card's full sentence after the operation.
+// describeOperation formats work the server already selected. Every row
+// names its operation in the words Discover uses for that check, and a running
+// repository check's row adds what Highbay observed of it: the one-line row
+// leads with the short fact, and the activity list follows the name with the
+// card's full sentence.
 function describeOperation(
   kind: Extract<WorkspaceActivityWork["actor"], { type: "highbay" }>["value"],
   open: ActivityPanelAction | undefined,
@@ -945,10 +949,19 @@ function describeOperation(
   disconnected: boolean | undefined,
 ): ActivityPresentation {
   const adoption = workspace.adoption;
+  // Progress belongs only to the check that holds it, by its operation ID.
+  // The service boundary check reuses the baseline's operation and never shows
+  // the baseline's progress.
+  const check = kind === "baseline" ? adoption?.baseline : kind === "dependency_check" ? adoption?.dependency_check : undefined;
+  const running = kind === "repair_check" ? workspace.test_repair?.running_check
+    : check === undefined ? undefined : runningCheckFor(adoption, check.op_id);
+  // A check this server never observed may already have ended, so its row
+  // names the check without saying that it runs.
+  const unobserved = running?.progress.type === "unobserved";
   const operation = {
     initializing: "Preparing the project",
-    baseline: "Checking the repository",
-    dependency_check: dependencyCheckLabel(adoption?.dependency_check),
+    baseline: unobserved || adoption === undefined ? "Baseline tests" : baselineTestsLabel(adoption),
+    dependency_check: unobserved ? "Dependency check" : dependencyCheckLabel(adoption?.dependency_check),
     service_import_check: serviceBoundaryCheckLabel,
     repair_check: isRunningOriginalTestProof(workspace.test_repair) ? "Checking the original tests"
       : workspace.test_repair?.reason.type === "dependency_floor" ? "Checking the dependency update" : "Checking the fix",
@@ -956,24 +969,22 @@ function describeOperation(
     verification_running: "Checking the build",
     verification_passed: "Verification passed",
   }[kind];
-  // Progress belongs only to the check that holds it, by its operation ID.
-  // The service boundary check reuses the baseline's operation and never shows
-  // the baseline's progress.
-  const running = kind === "repair_check" ? workspace.test_repair?.running_check
-    : kind === "baseline" ? runningCheckFor(adoption, adoption?.baseline?.op_id)
-    : kind === "dependency_check" ? runningCheckFor(adoption, adoption?.dependency_check?.op_id) : undefined;
   const report = running === undefined ? undefined : runningCheckReport(running, disconnected);
   // A result Highbay retries to save belongs to a check whose helper returned,
-  // so the list says only that, never that the check still runs.
-  const summary = report === undefined ? operation
-    : running?.progress.type === "unsaved" ? report.sentence : `${operation} · ${report.sentence}`;
+  // so the list says only that, never that the check still runs. A stopping
+  // check's name says what its last step cannot, so the one-line row shows the
+  // name while the check stops.
+  const unsaved = running?.progress.type === "unsaved";
+  const stopping = check?.state === "stopping" && !unsaved;
+  const summary = report === undefined ? operation : unsaved ? report.sentence : `${operation} · ${report.sentence}`;
+  const detail = report?.fact === undefined || stopping ? operation : report.fact;
   const tone = kind === "verification_passed" ? "done" : "working";
   // The first-use checks take Highbay's one check slot in turn, so they share
   // one row, which an open list keeps in its place as the slot passes on.
   const slotCheck = kind === "baseline" || kind === "dependency_check" || kind === "service_import_check";
   return {
     runID,
-    row: { title: "Highbay", detail: report?.fact ?? operation, tone, announcement: summary, action: open },
+    row: { title: "Highbay", detail, tone, announcement: summary, action: open },
     role: {
       handle: slotCheck ? "repository_check" : kind, title: "Highbay", summary,
       actions: open === undefined ? [] : [{ id: "result", ...open }],
