@@ -51,12 +51,13 @@ function blockerFix(code: RepositoryFinding["code"], source: WorkspaceAdoption["
 // blockers. It leads with what to change, keeps the scan's exact evidence (such
 // as the path of an enclosing go.work) under each item, and confirms when a
 // new check of the commit still finds them.
-export function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, hasUnsavedRequest, onRefresh, renderFindingFiles }: {
+export function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, hasUnsavedRequest, headingRef, onRefresh, renderFindingFiles }: {
   adoption: WorkspaceAdoption;
   blockers: RepositoryFinding[];
   disabled: boolean;
   inFeatureBrief: boolean;
   hasUnsavedRequest: boolean;
+  headingRef?: React.Ref<HTMLHeadingElement>;
   onRefresh: () => Promise<boolean>;
   renderFindingFiles: FindingFilesRenderer;
 }) {
@@ -89,7 +90,7 @@ export function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrie
           {commitShort === undefined ? null : <span>Commit <code>{commitShort}</code></span>}
         </div>
       )}
-      <Heading id={headingID}>{heading}</Heading>
+      <Heading ref={headingRef} id={headingID} tabIndex={-1} data-check-destination="">{heading}</Heading>
       {single ? (
         <BlockerEvidence finding={blockers[0]} renderFindingFiles={renderFindingFiles} />
       ) : (
