@@ -668,9 +668,8 @@ func TestSlotActivityNamesTheCheckHoldingTheSlot(t *testing.T) {
 	baseline := func(state string) *genhighbay.BaselineCheck {
 		return &genhighbay.BaselineCheck{OpID: baselineOp, Commit: goa.Commit, ModulePath: goa.Module, State: state}
 	}
-	cleanupFailed := "cleanup_failed"
 	unconfirmedBaseline := baseline("interrupted")
-	unconfirmedBaseline.FailureReason = &cleanupFailed
+	unconfirmedBaseline.FailureReason = new(genhighbay.BaselineFailureReason("cleanup_failed"))
 	for _, tc := range []struct {
 		name   string
 		saved  savedAdoption
@@ -713,7 +712,7 @@ func TestSlotActivityNamesTheCheckHoldingTheSlot(t *testing.T) {
 		},
 		{
 			"a dependency check waiting for the owner's confirmation",
-			savedAdoption{Dependencies: dependencies(cleanupFailed)}, dependencyOp, "",
+			savedAdoption{Dependencies: dependencies("cleanup_failed")}, dependencyOp, "",
 		},
 		{
 			"the service boundary check on the passed baseline's operation",
