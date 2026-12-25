@@ -104,10 +104,10 @@ function IgnoredPathDisclosure({
       onFocus={() => { focusInList.current = true; }}
       onBlur={(event) => { focusInList.current = event.currentTarget.contains(event.relatedTarget); }}>
       {current === undefined ? <p ref={status} role="status" tabIndex={-1}>Loading current ignored paths…</p> : current.ok ? <>
-        <p ref={status} tabIndex={-1}>Current ignored paths</p>
-        {current.result.paths.length > 0
-          ? <IgnoredPathRows paths={current.result.paths} />
-          : <p>Git found no ignored paths blocking the switch. Check again to update the saved review.</p>}
+        <p ref={status} role="status" tabIndex={-1}>
+          {blockingPaths(current.result.total)} Check again to update the saved review.
+        </p>
+        {current.result.paths.length === 0 ? null : <IgnoredPathRows paths={current.result.paths} />}
         {current.result.total > 0 ? <FileReviewPager
           offset={read?.position.offset ?? 0} shown={current.result.paths.length} total={current.result.total} unit="path"
           navigation={previous === undefined && current.result.next_cursor === undefined ? undefined : {
@@ -126,6 +126,14 @@ function IgnoredPathDisclosure({
       </>}
     </div>
   </>;
+}
+
+// blockingPaths states how many ignored files block the switch now. The
+// count comes from the live listing, which can differ from the saved review.
+function blockingPaths(total: number): string {
+  if (total === 0) return "No ignored files block the branch switch now.";
+  return total === 1 ? "1 ignored file now blocks the branch switch."
+    : `${total} ignored files now block the branch switch.`;
 }
 
 // IgnoredPathRows shows complete copy-relative labels even for siblings, so

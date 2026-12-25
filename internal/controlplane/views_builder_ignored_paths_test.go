@@ -85,6 +85,9 @@ await until(() => page.text(ignoredList).includes(input.paths[16]),
 expect(named("Check again") === check, "refreshing the live paths replaced Check again");
 expect(!page.text(ignoredList).includes(input.paths[0]) && page.text(selector).includes("17 ignored files from the last check."),
   "the live list changed the saved observation or mislabeled an old path");
+expect(page.$(":focus")?.textContent ===
+  "16 ignored files now block the branch switch. Check again to update the saved review.",
+  "the refreshed list did not keep the reader on its current count");
 expect(!page.$(ignoredList + " button") && page.sent("GET", fileRoute).length === 0 &&
   page.sent("POST", checkRoute).length === 1, "reading ignored names used the changed-files route or rechecked the review");
 

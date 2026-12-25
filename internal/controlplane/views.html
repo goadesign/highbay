@@ -128335,8 +128335,11 @@ onBlur: (event) => {
 focusInList.current = event.currentTarget.contains(event.relatedTarget);
 },
 children: current === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("p", { ref: status, role: "status", tabIndex: -1, children: "Loading current ignored paths\u2026" }) : current.ok ? /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)(import_jsx_runtime67.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime67.jsx)("p", { ref: status, tabIndex: -1, children: "Current ignored paths" }),
-current.result.paths.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(IgnoredPathRows, { paths: current.result.paths }) : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("p", { children: "Git found no ignored paths blocking the switch. Check again to update the saved review." }),
+/* @__PURE__ */ (0, import_jsx_runtime67.jsxs)("p", { ref: status, role: "status", tabIndex: -1, children: [
+blockingPaths(current.result.total),
+" Check again to update the saved review."
+] }),
+current.result.paths.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(IgnoredPathRows, { paths: current.result.paths }),
 current.result.total > 0 ? /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(
 FileReviewPager,
 {
@@ -128371,6 +128374,9 @@ children: "Reopen current paths"
 }
 )
 ] });
+}
+function blockingPaths(total) {
+return total === 0 ? "No ignored files block the branch switch now." : total === 1 ? "1 ignored file now blocks the branch switch." : "".concat(total, " ignored files now block the branch switch.");
 }
 function IgnoredPathRows({ paths: paths2 }) {
 return /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("ul", { className: "file-review-rows", "aria-label": "Ignored paths", children: paths2.map((path) => /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("li", { className: "file-review-row", children: /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("code", { className: "file-review-name", children: path }) }, path)) });
