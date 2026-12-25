@@ -122,7 +122,7 @@ export function DependencyCheckSection({ adoption, openRequest, controls, disabl
   const held = restart !== undefined || adoption.dependency_check?.state === "stopping";
   const shown = stop ?? restart;
   const error = shown === undefined ? null : controls.changeFor(shown.opID)?.error ?? null;
-  const notice = held ? heldDesign("dependencies", restart !== undefined ? "stopped" : "stopping", openRequest)
+  const notice = held ? heldDesign("dependencies", openRequest)
     : dependencyCheckPurpose;
   return (
     <div className="adoption-baseline" aria-label="Design dependency check">

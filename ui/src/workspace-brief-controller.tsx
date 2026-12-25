@@ -80,8 +80,15 @@ export function startError(actions: RequestActions, changeID: string | undefined
 }
 
 // stoppedCheckName names the check the owner stopped on the checked-out
-// commit, whose restart a request saved there waits for.
+// commit, from the moment the stop is accepted: nothing starts there until
+// the owner restarts it, so a request saved there waits for that restart.
 function stoppedCheckName(adoption: WorkspaceAdoption | undefined): string | undefined {
+  switch (checkoutSetupStep(adoption)) {
+    case "checking_design_dependencies":
+      return adoption?.dependency_check?.state === "stopping" ? checkSubject("dependencies") : undefined;
+    case "wait_for_baseline":
+      return adoption?.baseline?.state === "stopping" ? checkSubject("baseline") : undefined;
+  }
   const check = checkoutStoppedCheck(adoption)?.check;
   return check === undefined ? undefined : checkSubject(check);
 }
@@ -184,16 +191,16 @@ export function createBriefController(host: BriefControllerHost) {
     state.draftMessage = null;
     const adoption = host.getAdoption();
     const step = checkoutSetupStep(adoption);
+    // A request saved behind a step of the checkout opens on its own page,
+    // which names that step and its next action as they are once it loads:
+    // failing tests, a cleanup, a confirmation, a stop, a failed check or an
+    // earlier check. The announcement says only what happened, and predicts
+    // nothing from the page as it was before the save.
+    const held = step === "fix_tests" || baselineAwaitsCleanup(adoption) || adoption?.next_action === "confirm_check_stopped" ||
+      stoppedCheckName(adoption) !== undefined || failedCheckName(adoption) !== undefined ||
+      adoption?.next_action === "wait_for_repository_check";
     host.announceStatus(
-      step === "fix_tests" ? "Request saved."
-        : baselineAwaitsCleanup(adoption) ? "Request saved. Design waits for the baseline check."
-        : adoption?.next_action === "confirm_check_stopped" ? "Request saved. It will wait for confirmation."
-        : stoppedCheckName(adoption) !== undefined
-          ? `Request saved. It will wait until you restart ${stoppedCheckName(adoption)}.`
-        : failedCheckName(adoption) !== undefined
-          ? `Request saved. It will wait until you retry ${failedCheckName(adoption)}.`
-        : adoption?.next_action === "wait_for_repository_check"
-          ? "Request saved. It will wait for the earlier repository check."
+      held ? "Request saved."
         : brief.delivery?.strategy === "migrate_first"
         ? "Request saved — Highbay will migrate existing behavior to the Golden Path first."
         : brief.delivery?.state === "queued" && !hasServiceCheck(adoption)

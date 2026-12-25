@@ -213,7 +213,7 @@ export function AdoptionPanel({
   const currentRun = runningCheck !== undefined && adoption.repository_check_wait === undefined && !summary?.stale;
   const baselineDetail = firstCommitTest ? undefined : canRunBaseline
     ? [summary?.detail, incompleteCheck ? undefined : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ")
-    : baselineHeld ? heldDesign("baseline", restartBaseline !== undefined ? "stopped" : "stopping", openRequest)
+    : baselineHeld ? heldDesign("baseline", openRequest)
     : stopBaseline === undefined ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" ");
   const baselineButtonLabel = startingBaseline
     ? "Starting check…"

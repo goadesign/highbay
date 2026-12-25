@@ -422,30 +422,39 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   host.getAdoption = paused({ ...adoption.repository, class: "goa_off_path" }, true);
   await submit();
   assert.equal(calls.at(-1).operation, "start_repository_brief");
-  assert.deepEqual(announced, ["Request saved. It will wait for confirmation."]);
+  // The saved request's page names the check and the confirmation, so the
+  // announcement says only what happened.
+  assert.deepEqual(announced, ["Request saved."]);
 
-  // On a commit whose check the owner stopped, or whose check failed, Save
-  // keeps the request for that check's restart or Retry, which the hint beside
-  // Save names as the only note. Saving runs neither check.
-  for (const [wait, fields] of [
-    ["restart the dependency check", { next_action: "restart_check",
-      dependency_check: { op_id: "8".repeat(32), commit: adoption.repository.commit, state: "stopped" } }],
-    ["restart the tests", { next_action: "restart_check", baseline: {
-      op_id: "8".repeat(32), commit: adoption.repository.commit, module_path: "example.com/orders",
-      state: "interrupted", failure_reason: "stopped",
-    } }],
-    ["retry the dependency check", { next_action: "retry_design_dependencies", baseline: adoption.baseline }],
-    ["retry the boundary check", { next_action: "retry_service_imports", baseline: adoption.baseline,
+  // On a commit whose check the owner is stopping or stopped, or whose check
+  // failed, Save keeps the request for that check's restart or Retry, which
+  // the hint beside Save names as the only note. Saving runs neither check,
+  // and the request's page that opens names it, so the announcement says
+  // only that the request was saved.
+  const stopOp = "8".repeat(32);
+  const baselineOf = (fields) => ({
+    op_id: stopOp, commit: adoption.repository.commit, module_path: "example.com/orders", ...fields,
+  });
+  for (const [name, wait, fields] of [
+    ["a stopping dependency check", "restart the dependency check", { next_action: "checking_design_dependencies",
+      dependency_check: { op_id: stopOp, commit: adoption.repository.commit, state: "stopping" } }],
+    ["a stopped dependency check", "restart the dependency check", { next_action: "restart_check",
+      dependency_check: { op_id: stopOp, commit: adoption.repository.commit, state: "stopped" } }],
+    ["stopping tests", "restart the tests", { next_action: "wait_for_baseline", baseline: baselineOf({ state: "stopping" }) }],
+    ["stopped tests", "restart the tests", { next_action: "restart_check",
+      baseline: baselineOf({ state: "interrupted", failure_reason: "stopped" }) }],
+    ["a failed dependency check", "retry the dependency check", { next_action: "retry_design_dependencies", baseline: adoption.baseline }],
+    ["a failed boundary check", "retry the boundary check", { next_action: "retry_service_imports", baseline: adoption.baseline,
       import_check_failure: { message: "Fix the design." } }],
   ]) {
     host.getAdoption = () => ({ repository: adoption.repository, ...fields });
     composer().onWords(`Add an order search after you ${wait}.`);
-    assert.equal(composer().submitLabel, "Save request", wait);
-    assert.equal(composer().submitHint, `Your request will wait until you ${wait}.`, wait);
-    assert.equal(composer().startNotice, undefined, `${wait}: no second note`);
+    assert.equal(composer().submitLabel, "Save request", name);
+    assert.equal(composer().submitHint, `Your request will wait until you ${wait}.`, name);
+    assert.equal(composer().startNotice, undefined, `${name}: no second note`);
     await submit();
-    assert.equal(calls.at(-1).operation, "start_repository_brief", wait);
-    assert.equal(announced.at(-1), `Request saved. It will wait until you ${wait}.`, wait);
+    assert.equal(calls.at(-1).operation, "start_repository_brief", name);
+    assert.equal(announced.at(-1), "Request saved.", name);
   }
   // While the tests run, a started request can reach the Architect before
   // they finish, so the announcement names only what waits: design.
@@ -1805,6 +1814,12 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
     }, "Checking baseline tests"],
     [baseUnobserved, "Baseline tests started earlier"],
     [baseUnsaved, "Baseline test result not saved"],
+    // A stop holds a request saved on another commit too: the server offers
+    // it no start, and its row names the stop as the request's page does.
+    [{ ...staleBaseline, next_action: "wait_for_baseline",
+      baseline: { ...staleBaseline.baseline, op_id: baseOp, commit: commitB, state: "stopping" } }, "Stopping baseline tests"],
+    [{ ...staleBaseline, next_action: "checking_design_dependencies",
+      dependency_check: { op_id: depOp, commit: commitB, state: "stopping" } }, "Stopping dependency check"],
     [staleBaseline, "Run baseline tests"],
     [nonGo, "Resolve repository blockers"],
     [{ ...staleBaseline, next_action: "prepare_dependency_update" }, "Update design dependencies"],
@@ -5188,24 +5203,36 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(staleGoDesignMarkup, /Review a Goa design first[\s\S]*>Plan Goa design, then design</);
   assert.doesNotMatch(staleGoDesignMarkup, /Include the layout move|>Start migration</);
 
-  const dependencyRetry = renderToStaticMarkup(WorkspaceBriefStage({
-    ...checkedCommit,
-    workspaceAdoption: {
-      ...checkedCommit.workspaceAdoption,
-      baseline: undefined,
-      next_action: "retry_design_dependencies",
-      dependency_check: {
-        op_id: "99999999999999999999999999999999", commit: migrationCommit, state: "failed",
-        message: "Could not resolve the design dependencies.",
-      },
+  const failedDependencies = {
+    ...checkedCommit.workspaceAdoption,
+    baseline: undefined,
+    next_action: "retry_design_dependencies",
+    dependency_check: {
+      op_id: "99999999999999999999999999999999", commit: migrationCommit, state: "failed",
+      message: "Highbay could not resolve the committed design dependencies. Check go.mod and go.sum, then retry.",
     },
-  }));
-  assert.match(dependencyRetry, /role="alert"[^>]*>Could not resolve the design dependencies\.</);
+  };
+  const dependencyRetry = renderToStaticMarkup(WorkspaceBriefStage({ ...checkedCommit, workspaceAdoption: failedDependencies }));
   // The heading names the failed check, so the repository card doesn't repeat it as a badge.
   assert.deepEqual(dependencyRetry.match(/>Dependency check failed</g), [">Dependency check failed<"]);
   assert.match(dependencyRetry, /<h1[^>]*>Dependency check failed<\/h1>/);
-  assert.match(dependencyRetry, /checks the committed Go dependencies\. It runs any needed repository tests and Goa design checks locally\.[\s\S]*>Retry dependency check</);
   assert.doesNotMatch(dependencyRetry, />Test this commit</);
+  // Retry runs the failed check again, so each card that offers it states the
+  // failure beside Retry and nothing about what a first check runs.
+  const failedOn = { ...homeHeldProps, workspaceAdoption: failedDependencies, designing: [{
+    ...heldCheckBrief, state: "brief_saved", summary: "Add refund alerts",
+    delivery: { ...heldCheckBrief.delivery, commit: migrationCommit },
+  }] };
+  for (const [surface, html] of [
+    ["request page", dependencyRetry],
+    ["Discover", renderToStaticMarkup(WorkspaceAdoptionCards({ ...failedOn, migration: undefined }))],
+    ["migration card", renderToStaticMarkup(WorkspaceAdoptionCards(failedOn))],
+  ]) {
+    assert.match(html,
+      /role="alert"[^>]*>Highbay could not resolve the committed design dependencies\. Check go\.mod and go\.sum, then retry\.<[\s\S]*>Retry dependency check</,
+      surface);
+    assert.doesNotMatch(html, /committed Go dependencies|repository tests and Goa design checks/, surface);
+  }
 
   // A check Highbay lost track of is the one repository step on the saved
   // request, in Discover and beside a migration, on any commit. A saved
@@ -5423,9 +5450,11 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       ...fields },
     running_check: observed(fields.state, progress) ? { op_id: stopOp, progress } : undefined,
   });
-  const dependencyStopHolds = "Stopping this check puts design on hold for all requests saved on this commit until you restart it.";
+  // Stop names its effect once, beside Stop; from the moment the owner
+  // presses it, the card states the hold as a fact until the restart.
+  const dependencyStopHolds = "Stopping the dependency check puts design on hold for all requests saved on this commit until you restart it.";
   const testsStopHolds = "Stopping the tests puts design on hold for all requests saved on this commit until you restart them.";
-  const restartReleases = (subject) => `Restart ${subject} so design can continue for all requests saved on this commit.`;
+  const holdsAllRequests = (subject) => `Design is on hold for all requests saved on this commit until you restart ${subject}.`;
   const literal = (text) => new RegExp(text.replaceAll(".", "\\."));
   const testsStep = "Copying the committed module.";
   const dependencyStep = "Comparing this commit’s Go module versions with the versions Highbay needs to read its design.";
@@ -5458,8 +5487,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       shown: [literal(fullDisk), literal(testsPurpose), />Result not saved</],
       hidden: />Stop tests<|>Restart tests<|on hold|Started before|commands (have )?ended|Checking baseline|>Running</ },
     { name: "a stopping dependency check", adoption: stopAdoption("checking_design_dependencies", dependencyCheck("stopping")),
-      shown: [/Stopping dependency check/, literal(dependencyStopHolds)],
-      hidden: /Stop dependency check<|Restart|Highbay is stopping/ },
+      shown: [/Stopping dependency check/, literal(holdsAllRequests("the dependency check"))],
+      hidden: /Stop dependency check<|Restart|Highbay is stopping|puts design on hold/ },
     // A stopping check whose result Highbay retries to save says only that:
     // no stop label, no hold sentence, and no step or Stop.
     { name: "a stopping dependency check whose result is unsaved",
@@ -5473,7 +5502,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       shown: [/Design dependencies passed/],
       hidden: /Checking design dependencies|Go dependencies|Stop dependency check|Restart|Result not saved|on hold|aria-label="Design dependency check"/ },
     { name: "a stopped dependency check", adoption: stopAdoption("restart_check", dependencyCheck("stopped")),
-      shown: [/Dependency check stopped/, literal(restartReleases("the dependency check")),
+      shown: [/Dependency check stopped/, literal(holdsAllRequests("the dependency check")),
         />Restart dependency check</],
       hidden: /Retry dependency check|Test this commit|Stop dependency check<|Restart tests/ },
     { name: "running tests", adoption: stopAdoption("wait_for_baseline", testsCheck({ state: "running" })),
@@ -5487,15 +5516,15 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       shown: [/>Stop tests</],
       hidden: /already present|-holds"/ },
     { name: "stopping tests", adoption: stopAdoption("wait_for_baseline", testsCheck({ state: "stopping" })),
-      shown: [literal(testsStopHolds)],
-      hidden: /Stop tests<|Restart|View check|Highbay is stopping/ },
+      shown: [literal(holdsAllRequests("the tests")), />Stopping</],
+      hidden: /Stop tests<|Restart|View check|Highbay is stopping|puts design on hold/ },
     { name: "stopping tests whose result is unsaved",
       adoption: stopAdoption("wait_for_baseline", testsCheck({ state: "stopping" }, unsaved("no_space"))),
       shown: [literal(fullDisk), literal(testsPurpose), />Result not saved</],
       hidden: /Stopping tests|>Stopping<|on hold|Checking baseline|>Stop tests<|>Restart tests<|Started before|commands (have )?ended/ },
     { name: "stopped tests", adoption: stopAdoption("restart_check",
       testsCheck({ state: "interrupted", failure_reason: "stopped", message: "You stopped this baseline check." })),
-      shown: [/Tests stopped/, literal(restartReleases("the tests")), />Restart tests</],
+      shown: [/Tests stopped/, literal(holdsAllRequests("the tests")), />Restart tests</],
       hidden: /Retry check|Test this commit|View check details|Stop tests<|Restart dependency check|You stopped this baseline/ },
   ]) {
     const html = renderToStaticMarkup(WorkspaceAdoptionCards({ ...homeHeldProps, migration: undefined, workspaceAdoption: adoption }));
@@ -5670,7 +5699,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     assert.ok(html.includes(`>${state}<`), `${name}: the card shows its state`);
     for (const sentence of sentences) assert.equal(html.split(sentence).length - 1, 1, `${name}: once: ${sentence}`);
     assert.doesNotMatch(html, /stage-subtitle|Saved\. Waiting|Your request is saved\./, `${name}: no status line`);
-    const everyRequest = /design on hold for all requests|design can continue for all requests/;
+    const everyRequest = /on hold for all requests/;
     if (!sentences.some((sentence) => everyRequest.test(sentence))) {
       assert.doesNotMatch(html, everyRequest, `${name}: only this request's hold`);
     }
@@ -5876,21 +5905,28 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   // A check of the checkout's other commit never advances a request saved on
   // another commit: the server steps only the requests saved on the checked
   // out commit. The card names its own commit and says a restart leaves the
-  // request where it was saved. While the check stops, the server already
-  // offers the request a start on that commit.
-  for (const [name, html, subject, action] of [
-    ["stopping tests", movedCheck("wait_for_baseline", testsCheck({ state: "stopping", commit: movedCommit }), "start"),
-      "the tests", undefined],
+  // request where it was saved. From the moment the owner stops the check,
+  // the server offers the request no start, which would only move it to wait
+  // for the restart, so the page heading names the stop, the same words as
+  // the request's row, and the card repeats no badge for it.
+  for (const [name, html, subject, heading, action] of [
+    ["stopping tests", movedCheck("wait_for_baseline", testsCheck({ state: "stopping", commit: movedCommit }), "none"),
+      "the tests", "Stopping baseline tests", undefined],
     ["stopped tests", movedCheck("restart_check",
-      testsCheck({ state: "interrupted", failure_reason: "stopped", commit: movedCommit }), "none"), "the tests", "Restart tests"],
+      testsCheck({ state: "interrupted", failure_reason: "stopped", commit: movedCommit }), "none"),
+      "the tests", "Baseline tests stopped", "Restart tests"],
     ["a stopping dependency check", movedCheck("checking_design_dependencies",
-      { dependency_check: { op_id: stopOp, commit: movedCommit, state: "stopping" } }, "start"), "the dependency check", undefined],
+      { dependency_check: { op_id: stopOp, commit: movedCommit, state: "stopping" } }, "none"),
+      "the dependency check", "Stopping dependency check", undefined],
     ["a stopped dependency check", movedCheck("restart_check",
       { dependency_check: { op_id: stopOp, commit: movedCommit, state: "stopped" } }, "none"),
-      "the dependency check", "Restart dependency check"],
+      "the dependency check", "Dependency check stopped", "Restart dependency check"],
   ]) {
+    assert.deepEqual(html.match(/<h1[^>]*>[^<]*<\/h1>/g), [`<h1 tabindex="-1" data-check-destination="">${heading}</h1>`], name);
+    assert.doesNotMatch(html, /data-variant="[a-z]+">(Stopping|Tests stopped|Dependency check stopped)</, `${name}: no repeated badge`);
+    assert.doesNotMatch(html, />Start designing</, `${name}: no start while the stop holds the commit`);
     assert.equal(html.split(`Restarting ${subject} won’t move your request to this commit.`).length - 1, 1, name);
-    assert.doesNotMatch(html, /Design for (your request|requests saved)/, name);
+    assert.doesNotMatch(html, /Design for your request|on hold for all requests/, name);
     assert.match(html, /<span>Commit <code>9999999<\/code><\/span>/, `${name}: the card names the checkout's commit`);
     if (action === undefined) assert.doesNotMatch(html, />Restart (tests|dependency check)</, name);
     else assert.ok(html.includes(`>${action}<`), `${name}: ${action}`);

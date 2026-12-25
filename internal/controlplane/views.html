@@ -122946,12 +122946,11 @@ return "Highbay runs ".concat(design, " locally to check service boundaries").co
 case "checking_service_imports":
 return "Highbay is comparing service imports with the committed Goa design.";
 case "check_design_dependencies":
-case "retry_design_dependencies":
 return "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally.";
 case "checking_design_dependencies":
-return adoption.dependency_check?.state === "stopping" ? stopHoldsDesign("dependencies") : void 0;
+return adoption.dependency_check?.state === "stopping" ? heldDesign("dependencies") : void 0;
 case "restart_check":
-return heldDesign(restartableCheck(adoption)?.check === "dependencies" ? "dependencies" : "baseline", "stopped");
+return heldDesign(restartableCheck(adoption)?.check === "dependencies" ? "dependencies" : "baseline");
 }
 }
 function runningCheckFor(adoption, opID) {
@@ -122988,9 +122987,9 @@ function checkSubject(check2) {
 return check2 === "dependencies" ? "the dependency check" : "the tests";
 }
 function stopHoldsDesign(check2) {
-return check2 === "dependencies" ? "Stopping this check puts design on hold for all requests saved on this commit until you restart it." : "Stopping the tests puts design on hold for all requests saved on this commit until you restart them.";
+return check2 === "dependencies" ? "Stopping the dependency check puts design on hold for all requests saved on this commit until you restart it." : "Stopping the tests puts design on hold for all requests saved on this commit until you restart them.";
 }
-function heldDesign(check2, hold, request) {
+function heldDesign(check2, request) {
 let subject = checkSubject(check2);
 switch (request) {
 case "waits":
@@ -122998,7 +122997,7 @@ return "Design for your request waits until you restart ".concat(subject, ".");
 case "other_commit":
 return "Restarting ".concat(subject, " won\u2019t move your request to this commit.");
 case void 0:
-return hold === "stopping" ? stopHoldsDesign(check2) : "Restart ".concat(subject, " so design can continue for all requests saved on this commit.");
+return "Design is on hold for all requests saved on this commit until you restart ".concat(subject, ".");
 }
 }
 function dependencyCheckFailure(adoption) {
@@ -123097,6 +123096,8 @@ case "wait_for_repository_check": {
 let reason = adoption.repository_check_wait?.reason;
 return reason?.type !== "unsaved_check" ? "Waiting for a repository check" : reason.value.reason === "no_space" ? "Free up disk space" : "Waiting to save a check result";
 }
+case "checking_design_dependencies":
+return adoption.dependency_check?.state === "stopping" ? dependencyCheckLabel("stopping") : void 0;
 case "restart_check":
 return restartableCheck(adoption)?.check === "dependencies" ? "Dependency check stopped" : "Baseline tests stopped";
 case "prepare_dependency_update":
@@ -123108,7 +123109,7 @@ return "Resolve repository blockers";
 }
 }
 function setupHeadingNamesBaseline(adoption) {
-return adoption.next_action === "retry_check_cleanup" || adoption.next_action === "rerun_baseline" || adoption.next_action === "restart_check" && restartableCheck(adoption)?.check === "baseline";
+return adoption.next_action === "retry_check_cleanup" || adoption.next_action === "rerun_baseline" || adoption.next_action === "wait_for_baseline" && adoption.baseline?.state === "stopping" || adoption.next_action === "restart_check" && restartableCheck(adoption)?.check === "baseline";
 }
 function migrationBaselineHold(adoption) {
 if (!(adoption === void 0 || adoption.next_action === "fix_tests"))
@@ -123126,7 +123127,7 @@ let diagnostic = baseline.message;
 if (baseline.state === "interrupted")
 return baseline.failure_reason === "stopped" ? {
 title: "Tests stopped",
-summary: { kind: "guidance", text: heldDesign("baseline", "stopped") }
+summary: { kind: "guidance", text: heldDesign("baseline") }
 } : baseline.failure_reason === "time_limit" ? {
 title: "Check timed out",
 summary: { kind: "guidance", text: "The check reached its time limit before the tests reported a verdict." },
@@ -123250,13 +123251,7 @@ switch (baseline.state) {
 case "running":
 return { badgeVariant: "accent", badgeLabel: "Running", heading: "Baseline tests", stale: !1 };
 case "stopping":
-return {
-badgeVariant: "accent",
-badgeLabel: "Stopping",
-heading: "Baseline tests",
-detail: stopHoldsDesign("baseline"),
-stale: !1
-};
+return { badgeVariant: "accent", badgeLabel: "Stopping", heading: "Baseline tests", stale: !1 };
 case "passed":
 return {
 badgeVariant: "success",
@@ -126727,7 +126722,7 @@ children: restarting === "restart" ? "Restarting\u2026" : checkActionLabels[rest
 function DependencyCheckSection({ adoption, openRequest, controls, disabled, recoverFocus }) {
 let noticeID = (0, import_react41.useId)(), noticeRef = (0, import_react41.useRef)(null), recoverNotice = useFocusOnRemoval(noticeRef, "[data-check-destination]"), stoppable = controls.onStop === void 0 ? void 0 : stoppableCheck(adoption), restartable = controls.onRestart === void 0 ? void 0 : restartableCheck(adoption), stop = stoppable?.check === "dependencies" ? stoppable : void 0, restart = restartable?.check === "dependencies" ? restartable : void 0;
 if (!(adoption.next_action === "checking_design_dependencies" && adoption.dependency_check?.state !== "passed" && controls.onStop !== void 0) && restart === void 0) return null;
-let observation = runningCheckFor(adoption, adoption.dependency_check?.op_id), held = restart !== void 0 || adoption.dependency_check?.state === "stopping", shown2 = stop ?? restart, error62 = shown2 === void 0 ? null : controls.changeFor(shown2.opID)?.error ?? null, notice = held ? heldDesign("dependencies", restart !== void 0 ? "stopped" : "stopping", openRequest) : dependencyCheckPurpose;
+let observation = runningCheckFor(adoption, adoption.dependency_check?.op_id), held = restart !== void 0 || adoption.dependency_check?.state === "stopping", shown2 = stop ?? restart, error62 = shown2 === void 0 ? null : controls.changeFor(shown2.opID)?.error ?? null, notice = held ? heldDesign("dependencies", openRequest) : dependencyCheckPurpose;
 return /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "adoption-baseline", "aria-label": "Design dependency check", children: [
 /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
 RunningCheckNotice,
@@ -126910,7 +126905,7 @@ onRefresh,
 renderFindingFiles
 }
 );
-let currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, committedGo = showBaseline && repository.source === "committed_tree", failedCheck = next === "fix_tests", cleanupHeld = baselineAwaitsCleanup(adoption), servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(committedGo && code === "uncommitted_changes") && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, checkDetails = baselineRecovery(baseline), incompleteCheck = !cleanupHeld && next !== "wait_for_repository_check" && checkDetails !== void 0 && !summary?.stale, diagnosticExcerpt2 = incompleteCheck && checkDetails.summary.kind === "diagnostic" ? checkDetails.summary.text : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", stoppable = checkControls?.onStop === void 0 ? void 0 : stoppableCheck(adoption), restartable = checkControls?.onRestart === void 0 ? void 0 : restartableCheck(adoption), stopBaseline = stoppable?.check === "baseline" ? stoppable : void 0, restartBaseline = restartable?.check === "baseline" ? restartable : void 0, checkOpID = (cleanupHeld ? baseline?.op_id : void 0) ?? (stopBaseline ?? restartBaseline)?.opID, checkChange = checkOpID === void 0 ? void 0 : checkControls?.changeFor(checkOpID), retryingCleanup = checkChange?.pending === "retry_cleanup", baselineChangeError = startingBaseline || baselineError !== null ? null : checkChange?.error ?? null, optionalOpeningTest = discoverOpening && canRunFirstBaseline(adoption), firstCommitTest = !discoverOpening && canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction, continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineHeld = restartBaseline !== void 0 || !summary?.stale && baseline?.state === "stopping", runningCheck = summary === void 0 ? void 0 : runningCheckFor(adoption, baseline?.op_id), currentRun = runningCheck !== void 0 && adoption.repository_check_wait === void 0 && !summary?.stale, baselineDetail = firstCommitTest ? void 0 : canRunBaseline ? [summary?.detail, incompleteCheck ? void 0 : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ") : baselineHeld ? heldDesign("baseline", restartBaseline !== void 0 ? "stopped" : "stopping", openRequest) : stopBaseline === void 0 ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" "), baselineButtonLabel = startingBaseline ? "Starting check\u2026" : incompleteCheck ? "Retry check" : summary?.stale ? "Check commit ".concat(commitShort) : optionalOpeningTest ? "Run tests now" : "Test this commit", baselineAction = canRunBaseline ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
+let currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, committedGo = showBaseline && repository.source === "committed_tree", failedCheck = next === "fix_tests", cleanupHeld = baselineAwaitsCleanup(adoption), servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(committedGo && code === "uncommitted_changes") && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, checkDetails = baselineRecovery(baseline), incompleteCheck = !cleanupHeld && next !== "wait_for_repository_check" && checkDetails !== void 0 && !summary?.stale, diagnosticExcerpt2 = incompleteCheck && checkDetails.summary.kind === "diagnostic" ? checkDetails.summary.text : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", stoppable = checkControls?.onStop === void 0 ? void 0 : stoppableCheck(adoption), restartable = checkControls?.onRestart === void 0 ? void 0 : restartableCheck(adoption), stopBaseline = stoppable?.check === "baseline" ? stoppable : void 0, restartBaseline = restartable?.check === "baseline" ? restartable : void 0, checkOpID = (cleanupHeld ? baseline?.op_id : void 0) ?? (stopBaseline ?? restartBaseline)?.opID, checkChange = checkOpID === void 0 ? void 0 : checkControls?.changeFor(checkOpID), retryingCleanup = checkChange?.pending === "retry_cleanup", baselineChangeError = startingBaseline || baselineError !== null ? null : checkChange?.error ?? null, optionalOpeningTest = discoverOpening && canRunFirstBaseline(adoption), firstCommitTest = !discoverOpening && canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction, continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineHeld = restartBaseline !== void 0 || !summary?.stale && baseline?.state === "stopping", runningCheck = summary === void 0 ? void 0 : runningCheckFor(adoption, baseline?.op_id), currentRun = runningCheck !== void 0 && adoption.repository_check_wait === void 0 && !summary?.stale, baselineDetail = firstCommitTest ? void 0 : canRunBaseline ? [summary?.detail, incompleteCheck ? void 0 : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ") : baselineHeld ? heldDesign("baseline", openRequest) : stopBaseline === void 0 ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" "), baselineButtonLabel = startingBaseline ? "Starting check\u2026" : incompleteCheck ? "Retry check" : summary?.stale ? "Check commit ".concat(commitShort) : optionalOpeningTest ? "Run tests now" : "Test this commit", baselineAction = canRunBaseline ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
 Button,
 {
 variant: primaryBaselineAction ? "primary" : "secondary",
@@ -127584,6 +127579,12 @@ let action = changeID === void 0 ? void 0 : actions.get(changeID);
 return action?.step === "start" ? action.error : null;
 }
 function stoppedCheckName(adoption) {
+switch (checkoutSetupStep(adoption)) {
+case "checking_design_dependencies":
+return adoption?.dependency_check?.state === "stopping" ? checkSubject("dependencies") : void 0;
+case "wait_for_baseline":
+return adoption?.baseline?.state === "stopping" ? checkSubject("baseline") : void 0;
+}
 let check2 = checkoutStoppedCheck(adoption)?.check;
 return check2 === void 0 ? void 0 : checkSubject(check2);
 }
@@ -127637,9 +127638,9 @@ return state.draft = { ...state.draft, attempted }, restoreBriefDraft(storageKey
 }
 function acceptBrief(brief) {
 clearBriefDraft(storageKey, state.draft), state.draft = newBriefDraft(), state.files = [], state.draftMessage = null;
-let adoption = host.getAdoption(), step = checkoutSetupStep(adoption);
+let adoption = host.getAdoption(), step = checkoutSetupStep(adoption), held = step === "fix_tests" || baselineAwaitsCleanup(adoption) || adoption?.next_action === "confirm_check_stopped" || stoppedCheckName(adoption) !== void 0 || failedCheckName(adoption) !== void 0 || adoption?.next_action === "wait_for_repository_check";
 if (host.announceStatus(
-step === "fix_tests" ? "Request saved." : baselineAwaitsCleanup(adoption) ? "Request saved. Design waits for the baseline check." : adoption?.next_action === "confirm_check_stopped" ? "Request saved. It will wait for confirmation." : stoppedCheckName(adoption) !== void 0 ? "Request saved. It will wait until you restart ".concat(stoppedCheckName(adoption), ".") : failedCheckName(adoption) !== void 0 ? "Request saved. It will wait until you retry ".concat(failedCheckName(adoption), ".") : adoption?.next_action === "wait_for_repository_check" ? "Request saved. It will wait for the earlier repository check." : brief.delivery?.strategy === "migrate_first" ? "Request saved \u2014 Highbay will migrate existing behavior to the Golden Path first." : brief.delivery?.state === "queued" && !hasServiceCheck(adoption) ? "Request saved. Design waits for the checks on this commit." : "Request saved."
+held ? "Request saved." : brief.delivery?.strategy === "migrate_first" ? "Request saved \u2014 Highbay will migrate existing behavior to the Golden Path first." : brief.delivery?.state === "queued" && !hasServiceCheck(adoption) ? "Request saved. Design waits for the checks on this commit." : "Request saved."
 ), step !== "fix_tests") {
 host.onBriefAccepted(brief);
 return;

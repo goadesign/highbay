@@ -1740,7 +1740,13 @@ with `failure_reason` `stopped` (a baseline), and `adoption.next_action` is
 The stop holds that commit: requests saved on it, before or after the stop,
 stay queued and no check starts for them, after a server restart too. Another
 commit's checks run as usual, and checking out the stopped commit again shows
-the stop. Only [`retry_repository_check`](#retry_repository_check) starts the
+the stop. While the stopped commit is checked out, from the moment the stop is
+accepted, a request with no repository scope or one saved on another commit
+has `SubmittedBrief.action` `none`, and
+[`start_saved_repository_brief`](#start_saved_repository_brief) for it returns
+`conflict` (`409`) with "Restart the dependency check before starting this
+request." or "Restart the tests before starting this request." and saves
+nothing. Only [`retry_repository_check`](#retry_repository_check) starts the
 check again; [`run_baseline_check`](#run_baseline_check) on the stopped commit
 returns `conflict` (`409`). A stop accepted before the check saves its own
 outcome replaces that outcome; once the outcome is saved, the stop returns

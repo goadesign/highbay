@@ -338,14 +338,13 @@ export function designStartNotice(
     case "checking_service_imports":
       return "Highbay is comparing service imports with the committed Goa design.";
     case "check_design_dependencies":
-    case "retry_design_dependencies":
       return "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally.";
     case "checking_design_dependencies":
       // The running check's card says why it runs, and a passed check keeps
       // the slot with nothing running. Only a stop holds design meanwhile.
-      return adoption.dependency_check?.state === "stopping" ? stopHoldsDesign("dependencies") : undefined;
+      return adoption.dependency_check?.state === "stopping" ? heldDesign("dependencies") : undefined;
     case "restart_check":
-      return heldDesign(restartableCheck(adoption)?.check === "dependencies" ? "dependencies" : "baseline", "stopped");
+      return heldDesign(restartableCheck(adoption)?.check === "dependencies" ? "dependencies" : "baseline");
   }
 }
 
@@ -433,14 +432,14 @@ export function checkSubject(check: RepositoryCheck["check"]): string {
   return check === "dependencies" ? "the dependency check" : "the tests";
 }
 
-// stopHoldsDesign tells the owner, before Stop and while the stop finishes,
-// that design waits for the restart for every request saved on the commit, the
-// open one included. Design is what a stop holds for each of them: a request
-// started while the check ran may already have reached the Architect, and one
-// saved earlier waits whole.
+// stopHoldsDesign tells the owner, beside Stop, that design waits for the
+// restart for every request saved on the commit, the open one included.
+// Design is what a stop holds for each of them: a request started while the
+// check ran may already have reached the Architect, and one saved earlier
+// waits whole. Once the owner presses Stop, heldDesign says the same as a fact.
 export function stopHoldsDesign(check: RepositoryCheck["check"]): string {
   return check === "dependencies"
-    ? "Stopping this check puts design on hold for all requests saved on this commit until you restart it."
+    ? "Stopping the dependency check puts design on hold for all requests saved on this commit until you restart it."
     : "Stopping the tests puts design on hold for all requests saved on this commit until you restart them.";
 }
 
@@ -450,19 +449,15 @@ export function stopHoldsDesign(check: RepositoryCheck["check"]): string {
 // ("other_commit").
 export type OpenRequestCheck = "waits" | "other_commit";
 
-// CheckHold names how far the owner's stop of a check has gone: it is still
-// finishing ("stopping"), or it finished and only a restart starts the check
-// again ("stopped").
-export type CheckHold = "stopping" | "stopped";
-
-// heldDesign says what a stopping or stopped check holds. On a saved
-// request's page it says what the check means for that request: design for
-// it waits, or a restart of another commit's check leaves it where it was
-// saved. Elsewhere it speaks for every request saved on the commit the card
-// names: a stop still finishing says what it holds, and a finished stop names
-// the restart that releases them, which only then can be pressed. A badge or
-// the page's heading already names the check's state.
-export function heldDesign(check: RepositoryCheck["check"], hold: CheckHold, request?: OpenRequestCheck): string {
+// heldDesign says what a check the owner stopped holds, from the moment the
+// stop is accepted, while it still finishes and once it has: nothing starts
+// on the commit until the owner restarts it. On a saved request's page it
+// says what the check means for that request: design for it waits, or a
+// restart of another commit's check leaves it where it was saved. Elsewhere
+// it speaks for every request saved on the commit the card names. A badge or
+// the page's heading already names the check's state, and the Restart button
+// appears beside it once the stop finishes.
+export function heldDesign(check: RepositoryCheck["check"], request?: OpenRequestCheck): string {
   const subject = checkSubject(check);
   switch (request) {
     case "waits":
@@ -470,8 +465,7 @@ export function heldDesign(check: RepositoryCheck["check"], hold: CheckHold, req
     case "other_commit":
       return `Restarting ${subject} won’t move your request to this commit.`;
     case undefined:
-      return hold === "stopping" ? stopHoldsDesign(check)
-        : `Restart ${subject} so design can continue for all requests saved on this commit.`;
+      return `Design is on hold for all requests saved on this commit until you restart ${subject}.`;
   }
 }
 
@@ -593,6 +587,9 @@ export function repositorySetupHeading(adoption: WorkspaceAdoption | undefined):
       if (reason?.type !== "unsaved_check") return "Waiting for a repository check";
       return reason.value.reason === "no_space" ? "Free up disk space" : "Waiting to save a check result";
     }
+    case "checking_design_dependencies":
+      // A running check's request page and row name its progress themselves.
+      return adoption.dependency_check?.state === "stopping" ? dependencyCheckLabel("stopping") : undefined;
     case "restart_check":
       return restartableCheck(adoption)?.check === "dependencies" ? "Dependency check stopped" : "Baseline tests stopped";
     case "prepare_dependency_update": return "Update design dependencies";
@@ -602,9 +599,11 @@ export function repositorySetupHeading(adoption: WorkspaceAdoption | undefined):
 }
 
 // setupHeadingNamesBaseline reports that repositorySetupHeading names the
-// baseline tests' own state: stopped, or waiting for cleanup or a fresh check.
+// baseline tests' own state: stopping or stopped, or waiting for cleanup or a
+// fresh check.
 export function setupHeadingNamesBaseline(adoption: WorkspaceAdoption): boolean {
   return adoption.next_action === "retry_check_cleanup" || adoption.next_action === "rerun_baseline" ||
+    (adoption.next_action === "wait_for_baseline" && adoption.baseline?.state === "stopping") ||
     (adoption.next_action === "restart_check" && restartableCheck(adoption)?.check === "baseline");
 }
 
@@ -642,7 +641,7 @@ export function baselineRecovery(baseline: BaselineCheck | undefined): CheckDeta
     // The owner's own stop needs no saved explanation.
     if (baseline.failure_reason === "stopped") return {
       title: "Tests stopped",
-      summary: { kind: "guidance", text: heldDesign("baseline", "stopped") },
+      summary: { kind: "guidance", text: heldDesign("baseline") },
     };
     return baseline.failure_reason === "time_limit" ? {
       title: "Check timed out",
@@ -847,13 +846,8 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
       // baseline, supplies the card's words.
       return { badgeVariant: "accent", badgeLabel: "Running", heading: "Baseline tests", stale: false };
     case "stopping":
-      return {
-        badgeVariant: "accent",
-        badgeLabel: "Stopping",
-        heading: "Baseline tests",
-        detail: stopHoldsDesign("baseline"),
-        stale: false,
-      };
+      // The card says what the stop holds, once.
+      return { badgeVariant: "accent", badgeLabel: "Stopping", heading: "Baseline tests", stale: false };
     case "passed":
       return {
         badgeVariant: "success",
