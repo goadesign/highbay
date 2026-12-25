@@ -666,6 +666,92 @@ var _ = Service("shop", func() {})
 		assert.Equal(t, "passed", baseline(t, cp).State)
 	})
 
+	t.Run("passes whose saves fail until storage recovers settle their request once", func(t *testing.T) {
+		goTests := startFakeGoTests(t, passing, 0)
+		repo, commit := goaRepo(t)
+		notices := testTeamBinding().Service.(*teamServiceFixture)
+		cp := newControlPlane(t, Options{
+			CardsDir: t.TempDir(), WorkspaceDir: repo, Team: &TeamBinding{Owner: team.Owner, Service: notices},
+			ObserveWorkspace: ObserveLocalWorkspace, CheckHelper: goTests.checkHelper(t), CheckTimeout: time.Minute,
+			checkRecoveryRetry: 10 * time.Millisecond,
+		})
+		// Once each check saves that it started, a folder where the save
+		// stages its file refuses the next save: the check's result.
+		staging := filepath.Join(cp.cards.dir, adoptionStaging)
+		var dependenciesArmed, baselineArmed atomic.Bool
+		cp.mu.Lock()
+		cp.cards.syncAdoptionDir = func(dir string) error {
+			saved, err := cp.cards.loadAdoption()
+			if err != nil {
+				return err
+			}
+			checking := saved.Dependencies != nil && saved.Dependencies.State == "checking" &&
+				dependenciesArmed.CompareAndSwap(false, true)
+			running := saved.Baseline != nil && saved.Baseline.State == "running" &&
+				baselineArmed.CompareAndSwap(false, true)
+			if checking || running {
+				if err := os.Mkdir(staging, 0o700); err != nil {
+					return err
+				}
+			}
+			return syncDir(dir)
+		}
+		cp.mu.Unlock()
+		saved, err := cp.StartRepositoryBrief(user, goaRequest(commit))
+		require.NoError(t, err)
+		wakes := func() int {
+			notices.mu.Lock()
+			defer notices.mu.Unlock()
+			return slicesCount(notices.calls, "wake:"+saved.ChangeID)
+		}
+		resume := func() string {
+			t.Helper()
+			stored, found, err := cp.cards.loadBrief(saved.ChangeID)
+			require.NoError(t, err)
+			require.True(t, found)
+			return stored.Delivery.Resume
+		}
+		// awaitUnsaved waits for a check other than settled to report its
+		// unsaved result, and returns that check's operation.
+		awaitUnsaved := func(t *testing.T, settled string) string {
+			t.Helper()
+			var op string
+			require.Eventually(t, func() bool {
+				adoption, err := cp.readWorkspaceAdoption(user)
+				if err != nil || adoption.RunningCheck == nil || adoption.RunningCheck.OpID == settled {
+					return false
+				}
+				_, unsaved := adoption.RunningCheck.Progress.AsUnsaved()
+				op = adoption.RunningCheck.OpID
+				return unsaved
+			}, time.Minute, 10*time.Millisecond, "the check's result waits for storage")
+			return op
+		}
+
+		dependencies := awaitUnsaved(t, "")
+		assert.Nil(t, baseline(t, cp), "an unsaved dependency pass starts no baseline")
+		assert.Equal(t, "checking", resume())
+		require.NoError(t, os.Remove(staging))
+
+		tests := awaitUnsaved(t, dependencies)
+		require.NotNil(t, baseline(t, cp), "the saved dependency pass started the baseline")
+		assert.Equal(t, tests, baseline(t, cp).OpID)
+		assert.Equal(t, "checking", resume(), "an unsaved baseline pass settles nothing")
+		require.NoError(t, os.Remove(staging))
+
+		cp.work.wait(checkWork)
+		recorded, err := cp.cards.loadAdoption()
+		require.NoError(t, err)
+		require.NotNil(t, recorded.Dependencies)
+		assert.Equal(t, dependencies, recorded.Dependencies.OpID)
+		assert.Equal(t, "passed", recorded.Dependencies.State)
+		assert.Equal(t, tests, baseline(t, cp).OpID, "the dependency pass started one baseline")
+		assert.Equal(t, "passed", baseline(t, cp).State)
+		assert.EqualValues(t, "sent", delivery(t, cp, saved.ChangeID).State)
+		assert.Empty(t, resume(), "the saved pass settles the request's checks")
+		assert.Equal(t, 1, wakes(), "the Architect hears of the request once")
+	})
+
 	t.Run("a repeated submission is accepted while the checkout cannot be read", func(t *testing.T) {
 		repo, commit := newRepo(t)
 		cp := newControlPlane(t, Options{

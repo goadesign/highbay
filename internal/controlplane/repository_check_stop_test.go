@@ -430,7 +430,8 @@ func TestStopDecidesAgainstTheOutcomeInTheSameHold(t *testing.T) {
 				if tc.outcome == "failed" {
 					decided.Message = "Highbay could not run the dependency check on this commit."
 				}
-				require.NoError(t, s.cp.saveAdoptionDependencyResult(s.user, decided))
+				_, err := s.cp.saveAdoptionDependencyResult(s.user, decided)
+				require.NoError(t, err)
 				got.state = s.load(t).Dependencies.State
 			}
 			if !tc.stopFirst {
@@ -450,33 +451,62 @@ func TestStopDecidesAgainstTheOutcomeInTheSameHold(t *testing.T) {
 }
 
 // TestUnsavedCheckResultReportsItsRetry covers a check whose helper returned
-// a result Highbay could not save while the check keeps the slot: a baseline
-// verdict waiting for its files, and baseline tests or a dependency check
-// whose Go commands may still run, each also after the owner's stop. Discover
-// shows that check as running, or stopping after the stop, with an unsaved
-// result, which names only the kind of failure and refreshes when it changes,
-// and Stop refuses it. The retry each one has saves the result, and a save
-// published without its flush shows the saved result, ends the retry and
-// leaves no Stop.
+// a result Highbay could not save: a baseline verdict waiting for its files,
+// baseline tests or a dependency check whose Go commands may still run, and
+// ordinary results whose save failed in storage, each also after the owner's
+// stop. The check keeps the slot, Discover shows it as running, or stopping
+// after the stop, with an unsaved result, which names only the kind of
+// failure and refreshes when it changes, and Stop refuses it. The check's own
+// retry tries again while storage still refuses the save, then saves the
+// result: a save published without its flush shows the saved result, ends the
+// retry and leaves no Stop. Only a published pass keeps the slot for its
+// follow-up step; a pass the owner's stop replaced does not. When the server
+// stops first, the retry ends, and the next server has no result for the
+// check.
 func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		check   string
 		outcome string
+		// removed has the helper verify that the check's files are removed,
+		// so a baseline verdict is saved as is rather than as a hold.
+		removed bool
 		// stopped has the owner stop the check before its result's save.
 		stopped bool
+		// restart stops the server, not the storage failure, during the
+		// retry.
+		restart bool
 		step    genhighbay.WorkspaceNextAction
+		// saved is the check state the retry saves, when the row checks it.
+		saved string
+		// keeps says the check keeps the slot once its result is saved.
+		keeps bool
 	}{
 		{name: "a verdict whose files remain", check: stoppedBaseline, outcome: "tests_failed", step: "retry_check_cleanup"},
-		{name: "unconfirmed tests", check: stoppedBaseline, outcome: "cleanup_failed", step: "confirm_check_stopped"},
+		{name: "unconfirmed tests", check: stoppedBaseline, outcome: "cleanup_failed", step: "confirm_check_stopped",
+			keeps: true},
 		{name: "an unconfirmed dependency check", check: stoppedDependencies, outcome: "cleanup_failed",
-			step: "confirm_check_stopped"},
+			step: "confirm_check_stopped", keeps: true},
 		{name: "stopped tests whose files remain", check: stoppedBaseline, outcome: "tests_failed", stopped: true,
 			step: "restart_check"},
 		{name: "unconfirmed tests the owner stopped", check: stoppedBaseline, outcome: "cleanup_failed", stopped: true,
-			step: "confirm_check_stopped"},
+			step: "confirm_check_stopped", keeps: true},
 		{name: "an unconfirmed dependency check the owner stopped", check: stoppedDependencies, outcome: "cleanup_failed",
-			stopped: true, step: "confirm_check_stopped"},
+			stopped: true, step: "confirm_check_stopped", keeps: true},
+		{name: "tests that failed", check: stoppedBaseline, outcome: "tests_failed", removed: true, step: "fix_tests",
+			saved: "tests_failed"},
+		{name: "tests the owner stopped", check: stoppedBaseline, outcome: "tests_failed", removed: true, stopped: true,
+			step: "restart_check", saved: "interrupted"},
+		{name: "a dependency check that passed", check: stoppedDependencies, outcome: "passed",
+			step: "checking_design_dependencies", saved: "passed", keeps: true},
+		{name: "a dependency check that failed", check: stoppedDependencies, outcome: "failed",
+			step: "retry_design_dependencies", saved: "failed"},
+		{name: "a passing dependency check the owner stopped", check: stoppedDependencies, outcome: "passed",
+			stopped: true, step: "restart_check", saved: "stopped"},
+		{name: "tests whose server stops", check: stoppedBaseline, outcome: "tests_failed", removed: true, restart: true,
+			step: "run_baseline", saved: "running"},
+		{name: "a dependency check whose server stops", check: stoppedDependencies, outcome: "passed", restart: true,
+			step: "check_design_dependencies", saved: "checking"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newSavedDependencyCheck(t, testCheckHelper(t))
@@ -499,17 +529,24 @@ func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
 			s.cp.beginRunningCheck(op, checkStepSource)
 			s.cp.mu.Unlock()
 			outcome, cleanup := &baselineOutcome{State: tc.outcome, Message: "Two tests failed."}, checkFilesPending
+			if tc.removed {
+				cleanup = checkFilesRemoved
+			}
 			if tc.outcome == "cleanup_failed" {
 				outcome = interruptedBaseline("cleanup_failed", "Highbay could not confirm that go test ended.")
 				cleanup = checkFilesRemoved
+			}
+			decided := s.pending
+			decided.State = tc.outcome
+			if tc.outcome == "failed" {
+				decided.Message = "Highbay could not run the dependency check on this commit."
 			}
 			save := func() error {
 				if tc.check == stoppedBaseline {
 					return s.cp.saveBaselineOutcome(accepted, outcome, cleanup)
 				}
-				decided := s.pending
-				decided.State = tc.outcome
-				return s.cp.saveAdoptionDependencyResult(s.user, decided)
+				_, err := s.cp.saveAdoptionDependencyResult(s.user, decided)
+				return err
 			}
 			view := func() *genhighbay.WorkspaceAdoption {
 				shown, err := s.cp.readWorkspaceAdoption(s.user)
@@ -570,31 +607,92 @@ func TestUnsavedCheckResultReportsItsRetry(t *testing.T) {
 			assert.EqualValues(t, "no_space", unsaved.Reason)
 
 			// The check's own retry saves the result once the folder is gone.
-			// Commands that may still run keep the check's folder marked.
-			require.NoError(t, os.Remove(staging))
-			if tc.outcome == "cleanup_failed" {
-				markOperationActive(t, filepath.Join(s.cp.checkWorkDir, op))
+			// Commands that may still run keep the check's folder marked, and
+			// the saved check's recovery saves them. Every other result is
+			// saved again by the check that holds it, which first tries while
+			// the folder still refuses the save.
+			type retryResult struct {
+				passed bool
+				err    error
 			}
-			restore := failAdoptionFlushes(t, s.cp, everyAdoption)
-			retried := make(chan struct{})
-			go func() {
-				defer close(retried)
-				if tc.outcome == "cleanup_failed" {
+			retried := make(chan retryResult, 1)
+			var restore func()
+			if tc.outcome == "cleanup_failed" {
+				require.NoError(t, os.Remove(staging))
+				markOperationActive(t, filepath.Join(s.cp.checkWorkDir, op))
+				restore = failAdoptionFlushes(t, s.cp, everyAdoption)
+				go func() {
 					s.cp.awaitSavedDependencyCheck(true)
+					retried <- retryResult{}
+				}()
+			} else {
+				refused := s.cp.runningCheck.Load()
+				go func() {
+					if tc.check == stoppedBaseline {
+						retried <- retryResult{err: s.cp.saveBaselineResult(accepted, outcome, cleanup)}
+						return
+					}
+					passed, err := s.cp.saveDependencyCheckResult(s.user, decided)
+					retried <- retryResult{passed: passed, err: err}
+				}()
+				require.Eventually(t, func() bool { return s.cp.runningCheck.Load() != refused }, 10*time.Second,
+					5*time.Millisecond, "the retry tries again while storage refuses the save")
+				if tc.restart {
+					s.cp.cancelServer()
 				} else {
-					s.cp.retryBaselineHold(accepted, outcome, cleanup)
+					restore = failAdoptionFlushes(t, s.cp, everyAdoption)
+					require.NoError(t, os.Remove(staging))
 				}
-			}()
+			}
+			var result retryResult
 			select {
-			case <-retried:
+			case result = <-retried:
 			case <-time.After(time.Minute):
-				t.Fatal("the retry never saved the check's result")
+				t.Fatal("the retry never ended")
+			}
+			if tc.restart {
+				// The server stopped before storage recovered: the retry
+				// ends unsaved, and the next server finds the check saved
+				// as running, whose result no server holds.
+				assert.False(t, savePublished(result.err), "the retry ends without a save")
+				s.cp.work.wait(checkWork)
+				require.NoError(t, os.Remove(staging))
+				s.restart(t)
+				shown = view()
+				assert.Nil(t, shown.RunningCheck)
+				assert.Equal(t, tc.step, shown.NextAction)
+				assert.Empty(t, s.slot())
+				if tc.check == stoppedBaseline {
+					assert.Equal(t, "interrupted", shown.Baseline.State)
+					assert.Equal(t, new("Highbay has no result for this check."), shown.Baseline.Message)
+					assert.Equal(t, tc.saved, s.load(t).Baseline.State)
+				} else {
+					assert.Equal(t, tc.saved, s.load(t).Dependencies.State)
+				}
+				return
 			}
 			restore()
+			assert.True(t, savePublished(result.err), "the retry ends once a save is published")
 			shown = view()
 			assert.Nil(t, shown.RunningCheck, "a published save ends the retry")
 			assert.Equal(t, tc.step, shown.NextAction)
 			assertRefusalSays(t, stop(), "conflict", stopRefusal)
+			if tc.keeps {
+				assert.Equal(t, op, s.slot(), "the saved result keeps the slot")
+			} else {
+				assert.Empty(t, s.slot(), "the saved result frees the slot")
+			}
+			if tc.check == stoppedDependencies && tc.outcome != "cleanup_failed" {
+				assert.Equal(t, tc.keeps, result.passed, "only a saved pass hands off its slot")
+			}
+			if tc.saved != "" {
+				saved := s.load(t)
+				if tc.check == stoppedBaseline {
+					assert.Equal(t, tc.saved, saved.Baseline.State, "the saved result")
+				} else {
+					assert.Equal(t, tc.saved, saved.Dependencies.State, "the saved result")
+				}
+			}
 			if tc.stopped && tc.check == stoppedBaseline {
 				// The owner's stop decides a result whose commands ended; one
 				// whose commands may still run waits for the owner instead.

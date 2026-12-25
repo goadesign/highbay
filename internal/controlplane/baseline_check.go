@@ -301,22 +301,13 @@ func (c *ControlPlane) finishBaselineCheck(
 	if err := c.saveBaselineFailureSource(accepted.OpID, repo, prefix, outcome.State); err != nil {
 		otel.Handle(fmt.Errorf("save baseline source for %s: %w", accepted.OpID, err))
 	}
-	err = c.saveBaselineOutcome(accepted, outcome, cleanup)
-	if err != nil {
-		otel.Handle(err)
-		switch reason := outcome.FailureReason; {
-		case savePublished(err) || errors.Is(err, errBaselineReplaced):
-		case reason != nil && *reason == "cleanup_failed":
-			// The check keeps the slot; saving it is retried until the
-			// owner can be asked to confirm. A published save, flushed or
-			// not, already asks, and the owner's confirmation alone frees
-			// the slot.
-			c.work.start(checkWork, func() { c.awaitSavedDependencyCheck(true) })
-		case cleanup != checkFilesRemoved:
-			// The hold keeps the slot until its save is published, so no
-			// other check replaces the verdict it keeps.
-			c.work.start(checkWork, func() { c.retryBaselineHold(accepted, outcome, cleanup) })
-		}
+	err = c.saveBaselineResult(accepted, outcome, cleanup)
+	if reason := outcome.FailureReason; reason != nil && *reason == "cleanup_failed" &&
+		!savePublished(err) && !errors.Is(err, errBaselineReplaced) {
+		// The check keeps the slot; saving it is retried until the owner can
+		// be asked to confirm. A published save, flushed or not, already
+		// asks, and the owner's confirmation alone frees the slot.
+		c.work.start(checkWork, func() { c.awaitSavedDependencyCheck(true) })
 	}
 	if !savePublished(err) {
 		return
@@ -391,10 +382,11 @@ func validBaselineFailureReason(state string, reason *genhighbay.BaselineFailure
 // outcome keeps the slot, even when its save fails, until the owner confirms
 // the commands ended. A verdict whose files cleanup did not verify are
 // removed is saved as a hold on it (holdBaselineVerdict), which keeps the
-// slot only until its save is published. Any other outcome frees it. While a
-// failed save keeps the slot, the workspace reports the unsaved result
-// (recordCheckResultSave). A baseline a later check replaced is refused with
-// errBaselineReplaced.
+// slot only until its save is published. Any other outcome keeps it only
+// while its save failed in storage (storageFailed), for saveBaselineResult to
+// try again, and frees it otherwise. While a failed save keeps the slot, the
+// workspace reports the unsaved result (recordCheckResultSave). A baseline a
+// later check replaced is refused with errBaselineReplaced.
 func (c *ControlPlane) saveBaselineOutcome(
 	accepted genhighbay.BaselineCheck, outcome *baselineOutcome, cleanup checkCleanup,
 ) (err error) {
@@ -403,13 +395,14 @@ func (c *ControlPlane) saveBaselineOutcome(
 	c.stopActiveCheck = nil
 	unconfirmed := outcome.FailureReason != nil && *outcome.FailureReason == "cleanup_failed"
 	// A check whose Go commands may run keeps the slot until the owner
-	// confirms they ended, and a hold keeps it until its save is published.
-	// While the check keeps the slot for its result, the workspace shows
-	// whether that result is saved; a replaced or freed check is no longer
-	// observed.
+	// confirms they ended, a hold keeps it until its save is published, and
+	// any other result keeps it while its save failed in storage. While the
+	// check keeps the slot for its result, the workspace shows whether that
+	// result is saved; a replaced or freed check is no longer observed.
 	defer func() {
 		replaced := errors.Is(err, errBaselineReplaced)
-		if !unconfirmed && (cleanup == checkFilesRemoved || savePublished(err) || replaced) {
+		unsaved := !savePublished(err) && !replaced && (cleanup != checkFilesRemoved || storageFailed(err))
+		if !unconfirmed && !unsaved && c.activeAdoptionBaseline == accepted.OpID {
 			c.activeAdoptionBaseline = ""
 		}
 		if replaced || c.activeAdoptionBaseline != accepted.OpID {
@@ -436,25 +429,28 @@ func (c *ControlPlane) saveBaselineOutcome(
 	return err
 }
 
-// retryBaselineHold saves outcome, a verdict that waits for its files, until
-// the save is published, the saved baseline is no longer accepted's or the
-// server stops. The check keeps the slot until then.
-func (c *ControlPlane) retryBaselineHold(
+// saveBaselineResult saves outcome (saveBaselineOutcome) and reports every
+// failed save. While the check keeps the slot for a result whose save left the
+// earlier record, it waits checkRecoveryRetry without a lock and saves again:
+// a hold after any such failure, and any other verdict after a failure in
+// storage. It returns the last save's result once a save is published, the
+// saved baseline names another check, the failure is final, the outcome is
+// cleanup_failed (awaitSavedDependencyCheck retries that one) or the server
+// stops. The result is the one value the check's goroutine already holds;
+// a retry never runs the check again.
+func (c *ControlPlane) saveBaselineResult(
 	accepted genhighbay.BaselineCheck, outcome *baselineOutcome, cleanup checkCleanup,
-) {
+) error {
+	unconfirmed := outcome.FailureReason != nil && *outcome.FailureReason == "cleanup_failed"
 	for {
-		timer := time.NewTimer(c.checkRecoveryRetry())
-		select {
-		case <-c.serverCtx.Done():
-			timer.Stop()
-			return
-		case <-timer.C:
-		}
 		err := c.saveBaselineOutcome(accepted, outcome, cleanup)
-		if err == nil || savePublished(err) || errors.Is(err, errBaselineReplaced) {
-			return
+		if err != nil {
+			otel.Handle(err)
 		}
-		otel.Handle(err)
+		if savePublished(err) || errors.Is(err, errBaselineReplaced) || unconfirmed ||
+			cleanup == checkFilesRemoved && !storageFailed(err) || !c.waitCheckRecovery(c.serverCtx) {
+			return err
+		}
 	}
 }
 
