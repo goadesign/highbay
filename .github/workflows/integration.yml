@@ -379,7 +379,7 @@ jobs:
 
   ux-scenarios:
     name: Full / ux-scenarios (${{ matrix.group }})
-    if: github.event_name != 'workflow_dispatch' || contains(fromJSON('["all","browser"]'), inputs.suite)
+    if: github.event_name != 'workflow_dispatch' || inputs.suite == 'all'
     runs-on: ubuntu-24.04
     # Run each group from views_browser_ux_test.go on its own Chrome runner.
     strategy:
