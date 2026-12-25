@@ -351,7 +351,15 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 				acceptTests(t, cp, "chg", tc.tests)
 			}
 			if tc.build == assigned || tc.build == accepted {
-				readBuilderCandidateFixture(t, cp, card, repo.candidate)
+				// The build is assembled at the case's candidate, so the refusal
+				// comes from that commit; an unknown commit cannot be assembled
+				// and is refused against the layout candidate.
+				assembled := tc.candidate
+				if assembled == unknown {
+					assembled = repo.candidate
+				}
+				readBuilderCandidateFixture(t, cp, card, assembled)
+				require.Equal(t, assembled, mustOpenBuildFile(t, cp).AssembledCommit, "the saved build's assembled commit")
 			}
 			if tc.otherRev {
 				card = saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit waits for a manager"))
