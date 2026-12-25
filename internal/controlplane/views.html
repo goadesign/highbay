@@ -133921,7 +133921,11 @@ onCheckUpdateRestart,
 onReloadPage
 }) {
 let copyUnsent = (0, import_react65.useRef)(null), readBlocked = sessionStatus === "active" && readError !== null;
-return /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)(import_jsx_runtime91.Fragment, { children: [
+return (0, import_react65.useEffect)(() => {
+let host = document.getElementById("highbay-workspace-notices");
+if (host !== null)
+return keepFocusedNoticeVisible(host);
+}, []), /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)(import_jsx_runtime91.Fragment, { children: [
 sessionStatus === "ended" ? /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(SessionEndedNotice, { unsavedLines, fileNames, copyButtonRef: copyUnsent }) : null,
 readBlocked && readError.workspaceReplaced ? /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)("div", { className: "recovery-banner recovery-stack", role: "status", children: [
 /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("strong", { children: "The project folder changed" }),
@@ -134683,6 +134687,42 @@ onDismissQuestion: (questionID) => void agents.dismissQuestion(questionID),
 onRetry: onRefresh
 }
 );
+}
+function keepFocusedNoticeVisible(host) {
+let focusedVisible = null, lastWidth = host.clientWidth, lastHeight = host.clientHeight, visibleInHost = (element) => {
+let hostRect = host.getBoundingClientRect(), rect = element.getBoundingClientRect();
+return hostRect.height <= 0 || rect.height <= 0 || rect.height > hostRect.height ? !1 : rect.top >= hostRect.top - 1 && rect.bottom <= hostRect.bottom + 1;
+}, syncFocusVisibility = () => {
+let active = document.activeElement;
+focusedVisible = active instanceof HTMLElement && host.contains(active) && visibleInHost(active) ? active : null;
+}, onFocusIn = () => {
+lastWidth = host.clientWidth, lastHeight = host.clientHeight, syncFocusVisibility();
+}, onFocusOut = () => {
+focusedVisible = null;
+}, onScroll = () => {
+host.clientWidth !== lastWidth || host.clientHeight !== lastHeight || syncFocusVisibility();
+}, onResize = () => {
+let width = host.clientWidth, height = host.clientHeight, resized = width !== lastWidth || height !== lastHeight;
+if (lastWidth = width, lastHeight = height, !resized) return;
+let target = focusedVisible;
+if (target === null || document.activeElement !== target || !host.contains(target)) {
+syncFocusVisibility();
+return;
+}
+if (host.scrollHeight > host.clientHeight && getComputedStyle(host).overflowY !== "visible") {
+let hostRect = host.getBoundingClientRect(), rect = target.getBoundingClientRect();
+if (rect.height > 0 && rect.height <= hostRect.height) {
+let inset = Math.min(8, Math.max(0, (hostRect.height - rect.height) / 2)), maxScroll = Math.max(0, host.scrollHeight - host.clientHeight);
+rect.bottom > hostRect.bottom ? host.scrollTop = Math.min(maxScroll, host.scrollTop + rect.bottom - (hostRect.bottom - inset)) : rect.top < hostRect.top && (host.scrollTop = Math.max(0, host.scrollTop - (hostRect.top + inset - rect.top)));
+}
+}
+syncFocusVisibility();
+};
+syncFocusVisibility();
+let observer = typeof ResizeObserver > "u" ? void 0 : new ResizeObserver(onResize);
+return observer?.observe(host), host.addEventListener("focusin", onFocusIn), host.addEventListener("focusout", onFocusOut), host.addEventListener("scroll", onScroll, { passive: !0 }), () => {
+observer?.disconnect(), host.removeEventListener("focusin", onFocusIn), host.removeEventListener("focusout", onFocusOut), host.removeEventListener("scroll", onScroll);
+};
 }
 
 function createReviewOpenState(onChange) {

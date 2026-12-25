@@ -24964,3 +24964,242 @@ test("the Agents panel docks at the right at one window width", () => {
     "dock.css positions the open right-side dock inside #highbay-workspace-view below notices and top bar",
   );
 });
+
+test("WorkspaceNotices keeps a visible focused control in view locally across resize", () => {
+  const built = buildSync({
+    stdin: {
+      contents: `export { WorkspaceNotices } from "./src/workspace-overlays.tsx";`,
+      resolveDir: dirname, loader: "tsx", sourcefile: "workspace-notices-resize-test.tsx",
+    },
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+  });
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { JSDOM } = uiRequire("jsdom");
+  const { createRoot } = uiRequire("react-dom/client");
+  const noop = () => {};
+  const dom = new JSDOM(
+    "<!doctype html><html><body><div id='highbay-workspace-root'><div id='highbay-workspace-notices'></div><div id='highbay-workspace-view'><main><button id='stage-btn'>Stage</button></main></div></div></body></html>",
+    { url: "http://localhost/" },
+  );
+  const observed = [];
+  let observerCallback = null;
+  let disconnected = false;
+  class MockResizeObserver {
+    constructor(cb) { observerCallback = cb; }
+    observe(target) { observed.push(target); }
+    disconnect() { disconnected = true; }
+  }
+
+  let hostWidth = 390;
+  let hostHeight = 493;
+  let hostScrollHeight = 493;
+  let hostOverflowY = "auto";
+  let copyOffsetTop = 426;
+  let copyHeight = 38;
+  let preOffsetTop = 180;
+  let preHeight = 60;
+
+  const host = dom.window.document.getElementById("highbay-workspace-notices");
+  const main = dom.window.document.querySelector("main");
+  main.scrollTop = 120;
+  Object.defineProperty(host, "clientWidth", { configurable: true, get: () => hostWidth });
+  Object.defineProperty(host, "clientHeight", { configurable: true, get: () => hostHeight });
+  Object.defineProperty(host, "scrollHeight", { configurable: true, get: () => hostScrollHeight });
+
+  const origGetRect = dom.window.HTMLElement.prototype.getBoundingClientRect;
+  dom.window.HTMLElement.prototype.getBoundingClientRect = function mockRect() {
+    if (this === host) return { top: 0, bottom: hostHeight, left: 0, right: hostWidth, width: hostWidth, height: hostHeight };
+    if (this.tagName === "BUTTON" && this.textContent?.includes("Copy unsent text")) {
+      const top = copyOffsetTop - host.scrollTop;
+      return { top, bottom: top + copyHeight, left: 32, right: 201, width: 169, height: copyHeight };
+    }
+    if (this.id === "highbay-session-ended-edits") {
+      const top = preOffsetTop - host.scrollTop;
+      return { top, bottom: top + preHeight, left: 32, right: hostWidth - 32, width: hostWidth - 64, height: preHeight };
+    }
+    return origGetRect.call(this);
+  };
+  dom.window.HTMLElement.prototype.scrollIntoView = () => {
+    throw new Error("notices resize must adjust notices.scrollTop locally without scrollIntoView");
+  };
+  const mockGetComputedStyle = (el) => el === host
+    ? { overflowY: hostOverflowY }
+    : dom.window.getComputedStyle(el);
+
+  const prevGlobals = {
+    window: globalThis.window,
+    document: globalThis.document,
+    HTMLElement: globalThis.HTMLElement,
+    HTMLFormElement: globalThis.HTMLFormElement,
+    SVGElement: globalThis.SVGElement,
+    Element: globalThis.Element,
+    Node: globalThis.Node,
+    ResizeObserver: globalThis.ResizeObserver,
+    getComputedStyle: globalThis.getComputedStyle,
+    IS_REACT_ACT_ENVIRONMENT: globalThis.IS_REACT_ACT_ENVIRONMENT,
+  };
+  Object.assign(globalThis, {
+    window: dom.window,
+    document: dom.window.document,
+    HTMLElement: dom.window.HTMLElement,
+    HTMLFormElement: dom.window.HTMLFormElement,
+    SVGElement: dom.window.SVGElement,
+    Element: dom.window.Element,
+    Node: dom.window.Node,
+    ResizeObserver: MockResizeObserver,
+    getComputedStyle: mockGetComputedStyle,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+
+  const testRequire = (id) => {
+    if (id === "react-dom") return { ...uiRequire("react-dom"), createPortal: (node) => node };
+    if (id === "@goadesign/model-viewer") return { ModelViewer: () => null };
+    if (id === "@xterm/xterm") return { Terminal: class {} };
+    if (id === "@xterm/addon-fit") return { FitAddon: class {} };
+    return uiRequire(id);
+  };
+  let root = null;
+  try {
+    const mod = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module: mod, exports: mod.exports, require: testRequire, console, AbortController, URL, URLSearchParams, Intl,
+      window: dom.window, document: dom.window.document, setTimeout, clearTimeout, queueMicrotask,
+      HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
+      ResizeObserver: MockResizeObserver, getComputedStyle: mockGetComputedStyle,
+    });
+    const ov = mod.exports;
+    const renderNotices = (unsavedLines) => React.createElement(ov.WorkspaceNotices, {
+      sessionStatus: "ended",
+      unsavedLines,
+      fileNames: [],
+      readError: null,
+      openFailed: false,
+      replacementLinkRejected: false,
+      onOpenOtherProject: noop,
+      onStayOnPage: noop,
+      updateStatus: null,
+      updateProgress: null,
+      uiBuildChanged: false,
+      selectedFileNames: [],
+      disabled: true,
+      onInstallUpdate: noop,
+      onCheckUpdateRestart: noop,
+      onReloadPage: noop,
+    });
+
+    root = createRoot(host);
+    React.act(() => { root.render(renderNotices(["Line 1\nLine 2\nLine 3"])); });
+    assert.equal(observed.length === 1 && observed[0] === host, true,
+      "observes only #highbay-workspace-notices and no unrelated panels");
+
+    const copyBtn = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes("Copy unsent text"));
+    assert.ok(copyBtn, "SessionEndedNotice renders Copy unsent text");
+    const pre = host.querySelector("#highbay-session-ended-edits");
+    assert.ok(pre, "SessionEndedNotice renders unsent edits pre");
+
+    // 1. Short 3-line draft: focused Copy visible at 390x844, then clipped at 844x390.
+    copyBtn.focus();
+    host.dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true }));
+    hostWidth = 844;
+    hostHeight = 106;
+    hostScrollHeight = 387;
+    copyOffsetTop = 310;
+    observerCallback();
+    const copyAfterShortRotate = copyBtn.getBoundingClientRect();
+    assert.ok(copyAfterShortRotate.top >= 0 && copyAfterShortRotate.bottom <= hostHeight,
+      `3-line landscape rotation keeps Copy visible inside notices (got ${copyAfterShortRotate.top}..${copyAfterShortRotate.bottom} in 0..${hostHeight})`);
+    assert.equal(dom.window.document.activeElement === copyBtn, true, "Copy keeps DOM focus");
+    assert.equal(dom.window.document.body.scrollTop, 0, "page body scroll stays untouched");
+    assert.equal(main.scrollTop, 120, "stage scroll stays untouched");
+
+    // 2. Long draft: Copy visible in landscape, then wrapped below portrait notices on rotation back.
+    React.act(() => {
+      root.render(renderNotices([Array.from({ length: 40 }, (_, i) => `Unsent line ${i + 1}`).join("\n")]));
+    });
+    host.scrollTop = 969;
+    hostWidth = 844;
+    hostHeight = 106;
+    hostScrollHeight = 1075;
+    copyOffsetTop = 998;
+    preHeight = 1500;
+    copyBtn.focus();
+    host.dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true }));
+    hostWidth = 390;
+    hostHeight = 560;
+    hostScrollHeight = 2445;
+    copyOffsetTop = 2378;
+    observerCallback();
+    const copyAfterLongRotate = copyBtn.getBoundingClientRect();
+    assert.ok(copyAfterLongRotate.top >= 0 && copyAfterLongRotate.bottom <= hostHeight,
+      `long-draft rotation back to portrait keeps Copy visible inside notices (got ${copyAfterLongRotate.top}..${copyAfterLongRotate.bottom} in 0..${hostHeight})`);
+    assert.equal(main.scrollTop, 120, "long-draft adjustment never moves stage scroll");
+
+    // 2b. Manual scroll away from focused Copy before resize must not force scroll back.
+    host.scrollTop = 0;
+    host.dispatchEvent(new dom.window.Event("scroll"));
+    hostWidth = 844;
+    hostHeight = 106;
+    hostScrollHeight = 1075;
+    copyOffsetTop = 998;
+    observerCallback();
+    assert.equal(host.scrollTop, 0, "manually scrolled-away reader is not pulled back to Copy on resize");
+
+    // 3. Tall focused <pre> scrolled into the middle stays at its reading offset on resize.
+    hostWidth = 390;
+    hostHeight = 560;
+    hostScrollHeight = 2445;
+    preHeight = 1500;
+    host.scrollTop = 500;
+    pre.focus();
+    host.dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true }));
+    hostWidth = 844;
+    hostHeight = 106;
+    observerCallback();
+    assert.equal(host.scrollTop, 500, "tall focused <pre> scrolled into the middle is not forced to jump on resize");
+    assert.equal(dom.window.document.activeElement === pre, true, "tall <pre> keeps focus");
+
+    // 4. No focused notice (focus outside notices) leaves notices scroll untouched on resize.
+    const stageBtn = dom.window.document.getElementById("stage-btn");
+    host.dispatchEvent(new dom.window.FocusEvent("focusout", { bubbles: true }));
+    stageBtn.focus();
+    host.scrollTop = 200;
+    hostWidth = 390;
+    hostHeight = 560;
+    observerCallback();
+    assert.equal(host.scrollTop, 200, "unfocused notices do not scroll on resize");
+
+    // 5. Collapsed dock (overflow-y: visible) never mutates notices.scrollTop.
+    hostOverflowY = "visible";
+    hostWidth = 390;
+    hostHeight = 493;
+    hostScrollHeight = 493;
+    host.scrollTop = 0;
+    copyOffsetTop = 426;
+    copyBtn.focus();
+    host.dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true }));
+    hostWidth = 844;
+    hostHeight = 106;
+    hostScrollHeight = 387;
+    copyOffsetTop = 310;
+    observerCallback();
+    assert.equal(host.scrollTop, 0, "collapsed dock (overflow-y: visible) does not adjust notices scrollTop");
+
+    // 6. Unmount disconnects ResizeObserver and removes listeners cleanly.
+    React.act(() => { root.unmount(); });
+    root = null;
+    assert.equal(disconnected, true, "unmounting WorkspaceNotices disconnects its ResizeObserver");
+    hostOverflowY = "auto";
+    host.scrollTop = 0;
+    host.dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true }));
+    hostWidth = 390;
+    hostHeight = 560;
+    observerCallback();
+    assert.equal(host.scrollTop, 0, "no scroll adjustment runs after unmount");
+  } finally {
+    if (root !== null) React.act(() => { root.unmount(); });
+    dom.window.close();
+    Object.assign(globalThis, prevGlobals);
+  }
+});
