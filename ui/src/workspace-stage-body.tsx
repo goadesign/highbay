@@ -145,6 +145,7 @@ export interface WorkspaceStageBodyProps {
   onChangeSavedStrategy: (changeID: string, strategy: AdoptionStrategy) => void;
   onStartSavedBrief: WorkspaceBriefStageProps["onStartSavedBrief"];
   onSendBrief: (changeID: string) => void;
+  onContinueDesign: WorkspaceBriefStageProps["onContinueDesign"];
   composer: (keepImportsAt?: string) => React.ReactNode;
   hasUnsavedRequest: boolean;
   adoption: AdoptionController;
@@ -172,7 +173,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     onAgreeProposal, onUpdateProposal, waking, wakeMessage, startingSavedBrief,
     startSavedBriefMessage, savedServiceChoices, savedStrategyChoices,
     onChangeSavedService, onChangeSavedStrategy, onStartSavedBrief,
-    onSendBrief, composer, hasUnsavedRequest, adoption,
+    onSendBrief, onContinueDesign, composer, hasUnsavedRequest, adoption,
     reviewOpen, onToggleReview,
     serviceTitles, singleServiceKey, agents, companion, onNavigate, onReplaceNavigate, onRefresh, onRender, onUpdateBuild,
   } = props;
@@ -957,6 +958,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onChangeSavedStrategy={onChangeSavedStrategy}
         onStartSavedBrief={onStartSavedBrief}
         onSendBrief={onSendBrief}
+        onContinueDesign={onContinueDesign}
         onCorrect={({ subject, target }, revision, replaces) => companion.openDesignNote(changeID, subject, {
           kind: "correction", version: { kind: "discover", revision }, target, replaces: replaces?.correction_id,
         }, replaces?.text)}

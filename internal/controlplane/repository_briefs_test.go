@@ -852,14 +852,19 @@ var _ = Service("orders", func() {})
 }
 
 // TestRepositoryBriefRecoversAfterCheckoutChange checks that a dependency
-// check cannot deliver a request for another commit or strand an accepted one.
+// check that finishes after the checkout moved saves its result for the
+// commit it checked and delivers no request for another commit. Back on that
+// commit, a request the Architect received needs nothing more, and one whose
+// Architect was told to wait continues with one follow-up and no new check.
 func TestRepositoryBriefRecoversAfterCheckoutChange(t *testing.T) {
 	for _, tc := range []struct {
 		name             string
 		startOnNewCommit bool
+		toldToWait       bool
 	}{
-		{name: "resume the original request after returning"},
+		{name: "a request the Architect received needs nothing more on return"},
 		{name: "save a request on the new commit while checking", startOnNewCommit: true},
+		{name: "an owed follow-up continues on return", toldToWait: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			goTests := startFakeGoTests(t, `{"Action":"pass","Package":"example.com/shop/design"}`+"\n", 0)
@@ -906,6 +911,14 @@ var _ = Service("shop", func() {})
 			saved, err := cp.StartRepositoryBrief(user, first)
 			require.NoError(t, err)
 			cp.work.wait(checkWork)
+			if tc.toldToWait {
+				guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, CallerID: "guide", Kind: CallerGuide})
+				_, err := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: saved.ChangeID})
+				require.NoError(t, err)
+				recorded, err := cp.RecordBriefOutcomes(guide, healthOutcomes(saved.ChangeID))
+				require.NoError(t, err)
+				require.Equal(t, genhighbay.BriefNextActionKindWaitForChecks, recorded.NextAction.Action.Kind())
+			}
 			adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Advance while checking dependencies")
 			current := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 			expectedCommit, expectedID := original.Commit, saved.ChangeID
@@ -918,19 +931,21 @@ var _ = Service("shop", func() {})
 				expectedCommit, expectedID = current, second.ChangeID
 				cp.work.wait(checkWork)
 			}
-			require.ErrorContains(t, cp.finishAdoptionDependencyCheck(user, insp, pending), "workspace commit changed")
+			require.NoError(t, cp.finishAdoptionDependencyCheck(user, insp, pending))
 			cp.work.wait(checkWork)
 
 			if !tc.startOnNewCommit {
 				adoptionTestGit(t, repo, "switch", "--detach", string(original.Commit))
 				reopened, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: saved.ChangeID})
 				require.NoError(t, err)
-				require.EqualValues(t, "start", reopened.Action)
-				_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
-					ChangeID: saved.ChangeID, Commit: original.Commit, Strategy: first.Strategy,
-				})
-				require.NoError(t, err)
-				cp.work.wait(checkWork)
+				if !tc.toldToWait {
+					require.EqualValues(t, "none", reopened.Action, "the Architect's next read reports the passed checks")
+				} else {
+					require.EqualValues(t, "continue", reopened.Action)
+					require.NoError(t, cp.ContinueRepositoryDesign(user, &genhighbay.ContinueRepositoryDesignPayload{
+						ChangeID: saved.ChangeID, Commit: original.Commit,
+					}))
+				}
 			}
 			reopened, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: expectedID})
 			require.NoError(t, err)
@@ -945,7 +960,11 @@ var _ = Service("shop", func() {})
 			require.NotNil(t, latest.Dependencies)
 			assert.Equal(t, "passed", latest.Dependencies.State)
 			assert.Equal(t, expectedCommit, latest.Dependencies.Target.Commit)
-			assert.NotEqual(t, pending.OpID, latest.Dependencies.OpID)
+			if tc.startOnNewCommit {
+				assert.NotEqual(t, pending.OpID, latest.Dependencies.OpID, "the new commit runs its own check")
+			} else {
+				assert.Equal(t, pending.OpID, latest.Dependencies.OpID, "the saved result serves the return")
+			}
 			require.NotNil(t, latest.Baseline)
 			if tc.startOnNewCommit {
 				assert.Equal(t, current, latest.Baseline.Commit)
@@ -964,9 +983,13 @@ var _ = Service("shop", func() {})
 				assert.Equal(t, baseline, latest.Baseline.OpID)
 			}
 			fixture := team.Service.(*teamServiceFixture)
-			fixture.mu.Lock()
-			defer fixture.mu.Unlock()
-			assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+expectedID))
+			calls := fixture.recorded()
+			assert.Equal(t, 1, slicesCount(calls, "wake:"+expectedID))
+			followups := 0
+			if tc.toldToWait {
+				followups = 1
+			}
+			assert.Equal(t, followups, slicesCount(calls, "wake-brief-ready:"+expectedID))
 		})
 	}
 }

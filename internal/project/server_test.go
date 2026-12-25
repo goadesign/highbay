@@ -730,6 +730,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"get_service_import_file", http.MethodGet, "/workspace/adoption/service-imports/file?op_id=" + strings.Repeat("a", 32) + "&commit=" + commit + "&path=go.mod", ""},
 		{"start_repository_brief", http.MethodPost, "/workspace/adoption/briefs", fmt.Sprintf(`{"commit":%q,"submission_key":"f9b87caf-a561-4d87-ae8b-881ecd819368","brief":"Add a history page","attachments":[]}`, commit)},
 		{"start_saved_repository_brief", http.MethodPost, "/workspace/adoption/briefs/change-1/start", fmt.Sprintf(`{"commit":%q,"service":{"type":"new_service","value":{}}}`, commit)},
+		{"continue_repository_design", http.MethodPost, "/workspace/adoption/changes/change-1/continue", fmt.Sprintf(`{"commit":%q}`, commit)},
 		{"start_repository_migration", http.MethodPost, "/workspace/adoption/migrations", fmt.Sprintf(`{"submission_key":"056b336d-1e0f-41ad-bb39-093d3cbe960d","commit":%q,"branch":"main"}`, commit)},
 		{"stop_repository_migration", http.MethodDelete, "/workspace/adoption/migrations/change-1", ""},
 		{"resume_repository_migration", http.MethodPost, "/workspace/adoption/migrations/change-1/resume", ""},

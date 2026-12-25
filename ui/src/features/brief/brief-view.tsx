@@ -235,8 +235,14 @@ export function BriefView({
     architect !== undefined && canStartRoleSession(architect);
   const showManualRetry = brief.action === "retry" &&
     (retryMigrationNotice || retryCheckNotice || retryingDelivery || (!architectStopped && (waitingOnAdoption || !running)));
-  const showSend = showManualRetry || (sending && !running && !architectStopped);
-  const sendLabel = retryMigrationNotice ? "Retry migration notice"
+  // Continue sends the notice the request's checks left due while the
+  // checkout was on another commit; the server sends nothing else. A feature
+  // behind its migration continues by planning that migration first.
+  const continueNotice = brief.action === "continue";
+  const showSend = showManualRetry || continueNotice || (sending && !running && !architectStopped);
+  const sendLabel = continueNotice
+    ? delivery?.strategy === "migrate_first" ? "Plan migration" : "Continue designing"
+    : retryMigrationNotice ? "Retry migration notice"
     : retryCheckNotice ? "Retry test result notice" : retryingDelivery ? "Retry request delivery" : "Send to Architect";
   const underway = !hasDesign && waitingOnAdoption
     ? baselineRepairUnderway(testRepair, adoption) : undefined;
@@ -333,6 +339,7 @@ export function BriefView({
     : brief.architect_read_at !== undefined ? "The Architect read this request."
       : direction !== undefined ? "The Architect reported the scope and outcomes."
       : sent ? "Sent to the Architect. It hasn’t been opened yet."
+        : continueNotice ? "Your request is saved."
         : importReview !== undefined ? "Your request is saved."
         : canStartSaved ? `Saved. Choose ${startSavedLabel} to continue.`
           : waitingOnAdoption ? "Saved. Waiting for the repository checks."

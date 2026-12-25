@@ -14,6 +14,7 @@ import {
 import { agentIsRunning, installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { ROLE_TITLES } from "./domain/roles";
 import { baselineRepairUnderway } from "./domain/test-repair";
+import type { Outcome } from "./transport";
 import type { SubmittedBrief, TeamSnapshot, WorkspaceAdoption, WorkspaceOverview } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
@@ -273,11 +274,23 @@ export function createBriefController(host: BriefControllerHost) {
   }
 
   async function sendBrief(changeID: string) {
+    await notifyArchitect(() => host.request("send_brief_to_architect", { change_id: changeID }));
+  }
+
+  // continueDesign sends the notice a request or migration waits for once its
+  // checks passed on commit, the commit the page shows.
+  async function continueDesign(changeID: string, commit: string) {
+    await notifyArchitect(() => host.request("continue_repository_design", { change_id: changeID, commit }));
+  }
+
+  // notifyArchitect runs one Architect notice the owner chose, one at a time,
+  // and rereads the workspace after it, which also replaces a stale page.
+  async function notifyArchitect(send: () => Promise<Outcome<unknown>>) {
     if (state.waking || !host.canAct()) return;
     state.waking = true;
     state.wakeMessage = null;
     host.render();
-    const result = await host.request("send_brief_to_architect", { change_id: changeID });
+    const result = await send();
     state.waking = false;
     if (!result.ok) state.wakeMessage = result.message;
     else host.announceStatus("The Architect was notified.");
@@ -417,6 +430,7 @@ export function createBriefController(host: BriefControllerHost) {
     recoverDraft,
     startSavedBrief,
     sendBrief,
+    continueDesign,
     renderComposer,
     projectComposer,
   };

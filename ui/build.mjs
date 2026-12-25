@@ -45,6 +45,7 @@ const PAGE_OPERATIONS = [
   "highbay#get_service_import_file",
   "highbay#start_repository_brief",
   "highbay#start_saved_repository_brief",
+  "highbay#continue_repository_design",
   "highbay#start_repository_migration",
   "highbay#stop_repository_migration",
   "highbay#resume_repository_migration",

@@ -373,6 +373,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"list_service_import_files":      {CallerUser},
 		"get_service_import_file":        {CallerUser},
 		"start_saved_repository_brief":   {CallerUser},
+		"continue_repository_design":     {CallerUser},
 		"start_repository_migration":     {CallerUser},
 		"stop_repository_migration":      {CallerUser},
 		"resume_repository_migration":    {CallerUser},

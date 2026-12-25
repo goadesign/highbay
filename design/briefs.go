@@ -67,8 +67,8 @@ var SubmittedBrief = Type("SubmittedBrief", func() {
 
 // BriefAction tells the workspace which action can advance the saved request.
 var BriefAction = Type("BriefAction", String, func() {
-	Description("The next action the owner can take. Start selects scope for a current commit. Retry sends an unsent or unconfirmed notification.")
-	Enum("start", "retry", "none")
+	Description("The next action the owner can take. Start selects scope for a current commit. Continue sends the Architect the notification the request waits for after its checks passed while the checkout was on another commit. Retry sends an unsent or unconfirmed notification.")
+	Enum("start", "continue", "retry", "none")
 })
 
 // BriefDelivery reports whether the Architect was notified about a queued request.
@@ -206,6 +206,26 @@ func briefMethods() {
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
 			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("continue_repository_design", func() {
+		Description("Send the Architect the notification a saved request or migration waits for once its checks pass on the observed commit. Highbay sends it itself when the last check finishes while the checkout is on that commit; when the checks finished while the checkout was on another commit, the owner continues here after returning to it. Highbay sends only the notification that waits, keeps the saved scope and answers, and starts no check. It never resends a notification it could not confirm: Retry does that.")
+		Payload(func() {
+			Attribute("change_id", String, "The saved request, or a migration the owner started without a feature.", func() { MinLength(1) })
+			Attribute("commit", RepositoryCommit, "The commit Discover showed as ready for this request or migration.")
+			Required("change_id", "commit")
+		})
+		Error("not_found", ErrorResult, "The owner has no saved request or migration with this identifier.")
+		Error("conflict", ErrorResult, "The request, the migration or the checkout changed after the page loaded. Discover shows the next step.")
+		Error("unprocessable", ErrorResult, "The Architect's selected client or permissions prevent starting it. The message explains how to recover.")
+		Error("team_unavailable", ErrorResult, "Highbay could not check the Architect client's launch options, reach the project channel, or wake the Architect.")
+		HTTP(func() {
+			POST("/workspace/adoption/changes/{change_id}/continue")
+			Response(StatusNoContent)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("team_unavailable", StatusServiceUnavailable)
 		})
 	})
 	Method("recover_brief_submission", func() {

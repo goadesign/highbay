@@ -450,6 +450,7 @@ export interface WorkspaceBriefStageProps {
     importCheckOpID?: string,
   ) => void;
   onSendBrief: (changeID: string) => void;
+  onContinueDesign: (changeID: string, commit: string) => void;
   onCorrect: (row: CorrectionRow<DiscoverCorrectionTarget>, revision: number, replaces?: BriefCorrection) => void;
   onDraftNote: (words: string) => void;
   onCancelNote: () => void;
@@ -468,7 +469,7 @@ export function WorkspaceBriefStage({
   disconnected = false, disabled, waking, wakeMessage, startingSavedBrief, startSavedBriefMessage,
   savedServiceChoices, savedStrategyChoices, activeNote, sendingNote,
   onChangeSavedService, onChangeSavedStrategy,
-  onStartSavedBrief, onSendBrief,
+  onStartSavedBrief, onSendBrief, onContinueDesign,
   onCorrect, onDraftNote, onCancelNote,
   onSendNote, onOpenModels, onOpenTerminal, onNavigate, onRefresh, request,
 }: WorkspaceBriefStageProps): React.ReactElement {
@@ -479,6 +480,10 @@ export function WorkspaceBriefStage({
   const currentCommit = postMigrationReady ? migrationForBrief.feature_commit : workspaceAdoption?.repository.commit;
   const serviceStep = serviceCheckStep(workspaceAdoption, migrationForBrief);
   const canStartSaved = brief.action === "start" && currentCommit !== undefined;
+  // Continue names the saved commit whose checks passed: the migration's
+  // starting commit for a feature behind it, else the request's own.
+  const continueCommit = brief.action !== "continue" ? undefined
+    : migrationForBrief?.starting_commit ?? brief.delivery?.commit;
   const offersImportReview = migrationForBrief === undefined
     ? workspaceAdoption?.next_action === "review_service_imports"
     : migrationOffersImportReview(migrationForBrief);
@@ -631,7 +636,9 @@ export function WorkspaceBriefStage({
       startSavedMessage={startSavedBriefMessage}
       activeNote={activeNote}
       sendingNote={sendingNote}
-      onSend={() => onSendBrief(changeID)}
+      onSend={continueCommit !== undefined
+        ? () => onContinueDesign(changeID, continueCommit)
+        : () => onSendBrief(changeID)}
       onStartSaved={canStartSaved && !offersImportReview
         ? () => { if (!needNewService) onStartSavedBrief(changeID, currentCommit, resolvedSavedService, resolvedSavedStrategy); }
         : undefined}

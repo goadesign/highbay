@@ -896,6 +896,7 @@ function openWorkspace(
           onChangeSavedStrategy={(changeID, strategy) => brief.setSavedStrategyChoice(changeID, strategy)}
           onStartSavedBrief={brief.startSavedBrief}
           onSendBrief={(changeID) => void brief.sendBrief(changeID)}
+          onContinueDesign={(changeID, commit) => void brief.continueDesign(changeID, commit)}
           composer={composer}
           hasUnsavedRequest={brief.hasUnsavedDraft()}
           adoption={adoption}
