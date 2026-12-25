@@ -3464,6 +3464,12 @@ exact occurrence, including the saved Decision choices and comparison
 baseline of a waived proposal. Only the authenticated Skeptic opens an assigned
 occurrence. The browser and general design readers keep their revision links.
 
+An unfinished waived review stays in the queue while its Agreement is in
+force. Once a newer Agreement replaces it, the review stays in the queue
+while that exact earlier Agreement is set aside or belongs to the newest
+accepted target of the open build. A Skeptic that already took the review
+can still submit it by ID after it leaves the queue.
+
 `submit_design_review` returns this same outcome envelope, derived from the
 saved state after the submission (or unchanged on an exact replay), so the
 Skeptic follows its `next_actions` and does the next owed review or recheck at

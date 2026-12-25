@@ -729,8 +729,8 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		span.SetStatus(codes.Error, "scan Change Cards for assignments")
 		span.End()
 	}
+	var ownerCards []storedChangeCard
 	if loadErr == nil {
-		var ownerCards []storedChangeCard
 		for _, rec := range allCards {
 			if rec.owner != c.team.Owner {
 				continue
@@ -766,17 +766,6 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				}
 			}
 		}
-		// The Skeptic's owed assignments come from the one derivation the
-		// work read uses, so the wake-up and the read cannot disagree.
-		if loadErr == nil {
-			for _, item := range deriveSkepticOwed(ownerCards) {
-				studioWork, loadErr = appendSkepticAssignment(studioWork, item.changeID, item.reviewID)
-				if loadErr != nil {
-					break
-				}
-				result.SkepticHasWork = true
-			}
-		}
 	}
 	var saved buildFile
 	var found bool
@@ -795,6 +784,20 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	var hasProvenance bool
 	if loadErr == nil && (result.BuildIdentity != nil || found) {
 		provenance, hasProvenance, loadErr = c.cards.loadMadeFrom()
+	}
+	// The work read and notices select from the same saved review queue.
+	if loadErr == nil {
+		var owed []skepticOwedWork
+		owed, loadErr = deriveSkepticOwed(ownerCards, func() (map[buildAgreement]struct{}, error) {
+			return buildState.skepticReviewPlacements(provenance), nil
+		})
+		for _, item := range owed {
+			studioWork, loadErr = appendSkepticAssignment(studioWork, item.changeID, item.reviewID)
+			if loadErr != nil {
+				break
+			}
+			result.SkepticHasWork = true
+		}
 	}
 	if loadErr == nil && found {
 		var record storedChangeCard

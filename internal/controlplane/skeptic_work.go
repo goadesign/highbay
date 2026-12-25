@@ -1,9 +1,9 @@
 // This file derives the Skeptic's current work outcome: the one read the
 // Skeptic starts from and returns to after submitting a review. Highbay
-// derives the outcome from the saved Change Cards and the authenticated
-// session, so the result alone says what is owed and which call is valid
-// next. Reading it records nothing: no assignment is marked read, because
-// the saved proposals and submitted reviews are the whole derivation.
+// derives the outcome from the authenticated session, saved Change Cards,
+// and the build membership that can still use an earlier waived review.
+// The result says what is owed and which call is valid next. Reading it
+// records nothing.
 package controlplane
 
 import (
@@ -121,7 +121,7 @@ func (c *ControlPlane) deriveSkepticWork(principal Principal) (skepticWorkSnapsh
 	if err != nil {
 		return skepticWorkSnapshot{}, err
 	}
-	return skepticSnapshotFromRecords(records), nil
+	return skepticSnapshotFromRecords(records, c.loadSkepticReviewPlacements)
 }
 
 // currentSkepticOutcomeLocked reads the owed revision, queue count, and
@@ -134,18 +134,41 @@ func (c *ControlPlane) currentSkepticOutcomeLocked(
 	if err != nil {
 		return nil, err
 	}
-	return c.buildSkepticOutcome(principal, skepticSnapshotFromRecords(records))
+	snap, err := skepticSnapshotFromRecords(records, c.loadSkepticReviewPlacements)
+	if err != nil {
+		return nil, err
+	}
+	return c.buildSkepticOutcome(principal, snap)
 }
 
 // skepticSnapshotFromRecords selects the first owed item (oldest draft
 // first) and how many owed items wait behind it.
-func skepticSnapshotFromRecords(records []storedChangeCard) skepticWorkSnapshot {
-	owed := deriveSkepticOwed(records)
-	if len(owed) == 0 {
-		return skepticWorkSnapshot{}
+func skepticSnapshotFromRecords(
+	records []storedChangeCard, loadPlacements func() (map[buildAgreement]struct{}, error),
+) (skepticWorkSnapshot, error) {
+	owed, err := deriveSkepticOwed(records, loadPlacements)
+	if err != nil || len(owed) == 0 {
+		return skepticWorkSnapshot{}, err
 	}
 	first := owed[0]
-	return skepticWorkSnapshot{owed: &first, remainingOwed: len(owed) - 1}
+	return skepticWorkSnapshot{owed: &first, remainingOwed: len(owed) - 1}, nil
+}
+
+// loadSkepticReviewPlacements reads the saved build and drop decision together.
+// The caller holds c.mu or is recovering work before the server starts.
+func (c *ControlPlane) loadSkepticReviewPlacements() (map[buildAgreement]struct{}, error) {
+	builds, err := c.cards.loadProjectBuilds()
+	if err != nil {
+		return nil, err
+	}
+	var provenance madeFromRecord
+	if builds.Current != nil {
+		provenance, _, err = c.cards.loadMadeFrom()
+		if err != nil {
+			return nil, err
+		}
+	}
+	return builds.skepticReviewPlacements(provenance), nil
 }
 
 // ownerChangeCards loads every saved Change Card the owner holds. The
@@ -164,24 +187,43 @@ func (c *ControlPlane) ownerChangeCards(owner string) ([]storedChangeCard, error
 	return records, nil
 }
 
-// deriveSkepticOwed lists everything the Skeptic owes across the given
-// records, oldest draft first — the longest-waiting proposal is reviewed
-// first, matching the assignment-notice order. The conditions mirror the supervisor scan
-// in assignmentGenerations exactly: a waived early-agreement review whose
-// report is not yet saved; a complete latest draft whose review is pending
-// or running (a recheck when that revision carries open defects from an
-// earlier review, a fresh review otherwise). Cards with no waiting
-// proposal owe only the Architect's follow-up, never a Skeptic assignment.
-func deriveSkepticOwed(records []storedChangeCard) []skepticOwedWork {
+// deriveSkepticOwed selects unfinished waived reviews and pending reviews or
+// rechecks of the latest proposal, oldest draft first. The work read, its wait,
+// review results, assignment notices, question subject and reopen all use this
+// list. Only a matching superseded waiver can require the placement read,
+// which runs once for the whole list and fails the read if state is unavailable.
+func deriveSkepticOwed(
+	records []storedChangeCard, loadPlacements func() (map[buildAgreement]struct{}, error),
+) ([]skepticOwedWork, error) {
 	var owed []skepticOwedWork
+	var placements map[buildAgreement]struct{}
 	for _, rec := range records {
 		if rec.card == nil {
 			continue
 		}
 		changeID := rec.card.ChangeID
-		owed = appendWaivedSkepticWork(owed, changeID, rec.earlyAgreementReview)
+		if item, pending := pendingWaivedSkepticWork(changeID, rec.earlyAgreementReview); pending {
+			owed = append(owed, item)
+		}
 		for _, waived := range rec.waivedReviewHistory {
-			owed = appendWaivedSkepticWork(owed, changeID, waived)
+			item, pending := pendingWaivedSkepticWork(changeID, waived)
+			if !pending {
+				continue
+			}
+			agreement, superseded := rec.supersededWaiverAgreement(waived)
+			if !superseded {
+				continue
+			}
+			if placements == nil {
+				var err error
+				placements, err = loadPlacements()
+				if err != nil {
+					return nil, err
+				}
+			}
+			if _, held := placements[agreement]; held {
+				owed = append(owed, item)
+			}
 		}
 		if rec.proposed == nil && rec.card.Status != StatusNeedsConfirmation {
 			continue
@@ -210,18 +252,38 @@ func deriveSkepticOwed(records []storedChangeCard) []skepticOwedWork {
 		}
 		return cmp.Or(cmp.Compare(a.changeID, b.changeID), cmp.Compare(a.reviewID, b.reviewID))
 	})
-	return owed
+	return owed, nil
 }
 
-// appendWaivedSkepticWork keeps a waived occurrence owed until its receipt lands.
-func appendWaivedSkepticWork(owed []skepticOwedWork, changeID string, waived savedEarlyAgreementReview) []skepticOwedWork {
-	if waived.ReviewID == "" || waived.ReportDigest != "" {
-		return owed
+// supersededWaiverAgreement identifies the saved Agreement occurrence the
+// waiver was made for. Identical content can repeat the revision digest.
+// The draft sequence distinguishes occurrences even if startup bound a new
+// review ID for a legacy waiver (identifiedActiveWaiver).
+func (record storedChangeCard) supersededWaiverAgreement(
+	waived savedEarlyAgreementReview,
+) (buildAgreement, bool) {
+	if waived.AgreedRevision == record.agreedRevision() {
+		return buildAgreement{}, false
 	}
-	return append(owed, skepticOwedWork{
+	prior := record.designHistory[waived.AgreedRevision].Revision
+	if prior == nil || cmp.Or(prior.SkepticPass.DraftSeq, prior.DraftSeq) != waived.DraftSeq {
+		return buildAgreement{}, false
+	}
+	return buildAgreement{ChangeID: record.card.ChangeID, RequestRevision: waived.AgreedRevision}, true
+}
+
+// pendingWaivedSkepticWork describes the waived occurrence until its report
+// lands. The caller decides whether that Agreement is still eligible.
+func pendingWaivedSkepticWork(
+	changeID string, waived savedEarlyAgreementReview,
+) (skepticOwedWork, bool) {
+	if waived.ReviewID == "" || waived.ReportDigest != "" {
+		return skepticOwedWork{}, false
+	}
+	return skepticOwedWork{
 		kind: genhighbay.SkepticWorkKindEarlyAgreementOwed, changeID: changeID, reviewID: waived.ReviewID,
 		reviewedRevision: waived.ProposalRevision, draftSeq: waived.DraftSeq,
-	})
+	}, true
 }
 
 // openDefectIDs returns the IDs of the findings still awaiting a passed

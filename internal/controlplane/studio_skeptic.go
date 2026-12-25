@@ -738,7 +738,8 @@ func (c *ControlPlane) recoverSkepticPasses() (bool, error) {
 		}
 		records[i] = record
 	}
-	return len(deriveSkepticOwed(records)) > 0, errors.Join(failures...)
+	owed, err := deriveSkepticOwed(records, c.loadSkepticReviewPlacements)
+	return len(owed) > 0, errors.Join(append(failures, err)...)
 }
 
 // resumeSkepticReview gives an existing owed review a listener after reopening

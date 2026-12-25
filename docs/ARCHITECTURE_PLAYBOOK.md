@@ -721,8 +721,12 @@ review. If the person later agrees to a different proposal, the card moves the
 earlier waiver and its receipt into review history. That record points to the
 saved authored design and evaluation and retains the baseline and choices
 inspected by that review. The previous Agreement remains readable after an
-update. A waiting legacy proposal with no proof of current coverage gets a new
-review when the project reopens.
+update. Its unfinished review stays in the assignment queue while the exact
+Agreement is set aside or belongs to the newest accepted target of the saved
+open build. This includes an accepted target whose setup has stopped. A Skeptic
+that already took the review can still submit it by ID after the Agreement
+leaves the queue. A waiting legacy proposal with no proof of current coverage
+gets a new review when the project reopens.
 
 After the review completes, the control plane reports current, undismissed
 review notes that need decisions and lack a linked Decision as work for the

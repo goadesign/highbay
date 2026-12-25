@@ -2,7 +2,9 @@
 package controlplane
 
 import (
+	"context"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -186,8 +188,10 @@ func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
 
 }
 
-// TestEarlyAgreementReviewStaysOffAReplacementAgreement checks that a later
-// agreement and its passing build do not inherit the earlier waived review.
+// TestEarlyAgreementReviewStaysOffAReplacementAgreement checks that a
+// superseded waiver is offered while its Agreement is set aside. After
+// Restore releases it, an already-assigned review remains submittable and
+// readable with its earlier Agreement and build.
 func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	t.Parallel()
 	cp, proposal, agreed := agreementBeforeReviewFixture(t, studioOwner)
@@ -195,6 +199,12 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	guide := asCaller(studioOwner, CallerGuide)
 	skeptic := asCaller(studioOwner, CallerSkeptic)
 	user := asCaller(studioOwner, CallerUser)
+	aside := &genhighbay.BuildAgreement{ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision}
+	_, err := cp.SetAsideChange(user, &genhighbay.SetAsideChangePayload{
+		Agreement: aside,
+		From:      genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
+	})
+	require.NoError(t, err)
 	design := baseStudioSystemEval()
 	design.Decisions = nil
 	design.Flows[0].Steps[1].Summary = "The mitigation service checks approval again before dispatching the queued rollback."
@@ -221,6 +231,32 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	require.NotEqual(t, agreed.RequestRevision, replacement.RequestRevision)
 	assert.Nil(t, replacement.EarlyAgreementReview)
 
+	assignment, err := cp.GetSkepticAssignment(skeptic)
+	require.NoError(t, err)
+	waiver, ok := assignment.Work.AsEarlyAgreementOwed()
+	require.True(t, ok)
+	assert.Equal(t, proposal.RequestRevision, waiver.ProposalRevision)
+	assert.Equal(t, firstReviewID, waiver.ReviewID)
+	_, err = cp.RestoreSetAsideChange(user, aside)
+	require.NoError(t, err)
+	generations, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.False(t, generations.SkepticHasWork)
+	var resumed atomic.Int32
+	team := &teamServiceFixture{ensureSkeptic: func(context.Context) error {
+		resumed.Add(1)
+		return nil
+	}}
+	opts := Options{CardsDir: cp.cards.dir, WorkspaceDir: cp.currentWorkspaceDir(), Team: &TeamBinding{
+		Owner: studioOwner, Service: team,
+	}}
+	require.NoError(t, cp.Close())
+	cp = pageControlPlane(t, opts)
+	cp.assignmentWait = time.Second
+	assignment, err = cp.GetSkepticAssignment(skeptic)
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.SkepticWorkKindNoWork, assignment.Work.Kind())
+
 	// The late report describes the old flow. The replacement can carry it
 	// for the Architect to investigate, while the waiver stays with the old Build.
 	report.ReviewedRevision = proposal.RequestRevision
@@ -229,8 +265,16 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 		TargetKey: design.Flows[0].Key, Kind: "defect", Title: "Queued approval might expire",
 		SkepticView: "The earlier design checked before queueing and did not check again before dispatch.",
 	}}
-	_, err = submitDesignReviewFixture(t, cp, skeptic, report)
+	late, err := submitDesignReviewFixture(t, cp, skeptic, report)
 	require.NoError(t, err)
+	assert.Equal(t, genhighbay.SkepticWorkKindNoWork, late.Work.Kind())
+	replay, err := submitDesignReviewFixture(t, cp, skeptic, report)
+	require.NoError(t, err)
+	assert.Equal(t, late.Work.Kind(), replay.Work.Kind())
+	different := *report
+	different.Findings = []*genhighbay.ReportedSkepticFinding{}
+	_, err = cp.SubmitDesignReview(skeptic, &different)
+	assertRefused(t, err, "conflict")
 	current, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: replacement.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, replacement.RequestRevision, current.RequestRevision)
@@ -264,6 +308,8 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	require.NotNil(t, old.EarlyAgreementReview)
 	assert.Equal(t, proposal.RequestRevision, old.EarlyAgreementReview.ProposalRevision)
 	assert.Equal(t, current.SkepticFindings[0].ID, old.EarlyAgreementReview.LateFindings[0].ID)
+	require.NoError(t, cp.Close())
+	assert.Zero(t, resumed.Load(), "reopening did not relaunch the released review")
 }
 
 // TestEarlyAgreementEmptyReviewReportsCompletion proves an accepted empty

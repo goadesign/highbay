@@ -166,9 +166,9 @@ func (c *ControlPlane) oldestOwedSkepticChange() (string, bool, error) {
 	if err != nil {
 		return "", false, err
 	}
-	owed := deriveSkepticOwed(records)
-	if len(owed) == 0 {
-		return "", false, nil
+	owed, err := deriveSkepticOwed(records, c.loadSkepticReviewPlacements)
+	if err != nil || len(owed) == 0 {
+		return "", false, err
 	}
 	return owed[0].changeID, true, nil
 }
