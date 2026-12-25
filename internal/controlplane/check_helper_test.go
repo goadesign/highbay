@@ -251,15 +251,15 @@ func newFakeEvaluatorGo(t *testing.T) (*fakeCheckGo, string) {
 	return checkGo, bin
 }
 
-// newCommittedDesignModule returns a Git checkout whose one commit holds a Goa
-// design module with resolved manifests.
+// newCommittedDesignModule returns a new Git checkout of its own whose one
+// commit holds a Goa design module with resolved manifests.
 func newCommittedDesignModule(t *testing.T) string {
 	t.Helper()
 	repo := realTempDir(t)
 	writeWorkspaceFiles(t, repo, testmodule.Module(t, "example.com/shop", "", map[string]string{
 		"design/design.go": "package design\nimport . \"goa.design/goa/v3/dsl\"\nvar _ = API(\"shop\", func() {})\n",
 	}))
-	require.NoError(t, initCommittedFixtureGit(repo))
+	require.True(t, commitPlainFixtureTree(t, repo), "the design module holds only directories and regular files")
 	return repo
 }
 
