@@ -41,22 +41,18 @@ func (w WorkingCopy) classifyTesterUncommitted(
 	if err != nil {
 		return nil, false, false, err
 	}
-	out, err := w.git(ctx, w.dir, nil, copyStatusArgs...)
+	changes, err := w.ChangedPaths(ctx)
 	if err != nil {
-		return nil, false, false, fmt.Errorf("read the working copy's status: %w", err)
+		return nil, false, false, err
 	}
-	for _, entry := range strings.Split(out, "\x00") {
-		if len(entry) <= 3 {
-			continue
-		}
-		xy := entry[:2]
-		p := entry[3:]
+	for _, change := range changes {
+		p := change.Path
 		local, inProject := stripRepoPrefix(p, cleanPrefix)
 		if !inProject || p != path.Join(cleanPrefix, local) {
 			return nil, false, true, nil
 		}
 		if isTestOutput(local) {
-			if xy[0] != ' ' && xy[0] != '?' {
+			if change.Index != ' ' && change.Index != '?' {
 				return nil, false, true, nil
 			}
 			hasGenerated = true
@@ -86,33 +82,47 @@ func (w WorkingCopy) classifyTesterUncommitted(
 }
 
 // changedPathsBetween returns the sorted repository-relative paths whose tree
-// entries differ between oldHead and newTip.
+// entries differ between oldHead and newTip, without duplicates, as
+// overlappingPaths needs them. The list grows with the change, so it is read
+// as git prints it.
 func (w WorkingCopy) changedPathsBetween(ctx context.Context, oldHead, newTip string) ([]string, error) {
-	out, err := w.git(ctx, w.dir, nil, "diff-tree", "-r", "-z", "--name-only", "--no-renames",
-		"--ignore-submodules=none", oldHead, newTip)
+	var paths []string
+	err := w.gitEntries(ctx, w.dir, nil, func(p string) error {
+		paths = append(paths, p)
+		return nil
+	}, "diff-tree", "-r", "-z", "--name-only", "--no-renames", "--ignore-submodules=none", oldHead, newTip)
 	if err != nil {
 		return nil, fmt.Errorf("list base paths changed from %s to %s: %w", oldHead, newTip, err)
-	}
-	var paths []string
-	for _, p := range strings.Split(out, "\x00") {
-		if p != "" {
-			paths = append(paths, p)
-		}
 	}
 	slices.Sort(paths)
 	return slices.Compact(paths), nil
 }
 
 // overlappingPaths returns the sorted subset of authored paths that match or
-// collide as ancestor/descendant with any path in changedBase.
+// collide as ancestor/descendant with any path in changedBase, at "/"
+// boundaries: a/b collides with a and a/b/c, never with a/bc. changedBase
+// is sorted, as changedPathsBetween returns it, so binary searches find
+// each authored path, each of its parent folders, and the first changed
+// path at or after the path and a slash. The paths inside it start there,
+// together: a sibling such as a/b-c sorts before them and a/b0 after.
 func overlappingPaths(authored, changedBase []string) []string {
+	listed := func(name string) bool {
+		_, found := slices.BinarySearch(changedBase, name)
+		return found
+	}
 	var overlap []string
 	for _, a := range authored {
-		for _, b := range changedBase {
-			if a == b || strings.HasPrefix(a, b+"/") || strings.HasPrefix(b, a+"/") {
-				overlap = append(overlap, a)
-				break
-			}
+		hit := listed(a)
+		for i := 0; i < len(a) && !hit; i++ {
+			hit = a[i] == '/' && listed(a[:i])
+		}
+		if !hit {
+			inside := a + "/"
+			i, _ := slices.BinarySearch(changedBase, inside)
+			hit = i < len(changedBase) && strings.HasPrefix(changedBase[i], inside)
+		}
+		if hit {
+			overlap = append(overlap, a)
 		}
 	}
 	slices.Sort(overlap)

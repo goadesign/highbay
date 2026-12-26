@@ -521,7 +521,7 @@ func TestPrivateFolderErrorNamesNoPath(t *testing.T) {
 	_, ran := git(t.Context(), folder, nil, "status")
 	require.ErrorContains(t, opened, folder)
 	require.ErrorContains(t, ran, folder)
-	streamed := gitEntries(t.Context(), folder, func(string) error { return nil }, "status")
+	streamed := gitEntries(t.Context(), folder, nil, func(string) error { return nil }, "status")
 	require.Error(t, streamed)
 	assert.Equal(t, ran.Error(), streamed.Error(), "a streamed listing fails as git does")
 
@@ -537,7 +537,11 @@ func TestPrivateFolderErrorNamesNoPath(t *testing.T) {
 // TestCopyReadersStreamALargeIndex gives a held copy an index whose listings
 // are longer than maxGitStdout, the most output git keeps for one command.
 // The update's review reads such an index, and finds the update's own file
-// once it is marked skip-worktree after every other entry. With that many
+// once it is marked skip-worktree after every other entry. An update that
+// deletes that many files is reviewed once installed: an ignored file at its
+// last path, or an ignored folder there holding as many files, blocks
+// Restore, and with neither the owner can Restore or Finish it, keeping a
+// staged edit, an unstaged edit and an untracked file. With that many
 // entries staged instead, written into the index alone, recreation refuses
 // a skip-worktree entry early or last and a last entry only marked to be
 // added, removes a private folder holding none of the files, and recreates
@@ -554,6 +558,95 @@ func TestCopyReadersStreamALargeIndex(t *testing.T) {
 		review, err := f.wc.InspectCopyAdvance(t.Context(), f.update)
 		require.NoError(t, err)
 		assert.Equal(t, CopyAdvanceUnverified, review.State)
+	})
+	t.Run("deletion-heavy update", func(t *testing.T) {
+		t.Parallel()
+		ctx := t.Context()
+		// The base adds the large folder and a retired file through the
+		// index alone, and the copy starts with their deletion installed:
+		// only Restore writes the large folder.
+		repo, _ := newProject(t, map[string]string{"service.go": "package service\n", "README.md": "shop\n"})
+		blob := runGit(t, repo, "rev-parse", "HEAD:README.md")
+		var entries strings.Builder
+		for name := range large {
+			fmt.Fprintf(&entries, "100644 %s\t%s\n", blob, name)
+		}
+		fmt.Fprintf(&entries, "100644 %s\tretired\n", blob)
+		runGitStdin(t, repo, entries.String(), "update-index", "--index-info")
+		tree := runGit(t, repo, "write-tree")
+		runGit(t, repo, "read-tree", "HEAD")
+		from := runGit(t, repo, "commit-tree", tree, "-p", "HEAD", "-m", "Add a large folder")
+		to := runGit(t, repo, "commit-tree", "HEAD^{tree}", "-p", from, "-m", "Retire the large folder")
+		branch := TestsRole.Branch(1)
+		wc, err := MakeCopy(ctx, repo, TestsRole, branch, to)
+		require.NoError(t, err)
+		dir := wc.Dir()
+		runGit(t, dir, "reset", "--quiet", "--soft", from)
+		writeFiles(t, dir, map[string]string{"README.md": "shop staged\n"})
+		runGit(t, dir, "add", "README.md")
+		writeFiles(t, dir, map[string]string{"README.md": "shop unstaged\n", "notes.txt": "untracked\n"})
+		unrelated := func() {
+			t.Helper()
+			assert.Equal(t, "shop staged", runGit(t, dir, "show", ":README.md"))
+			for name, want := range map[string]string{"README.md": "shop unstaged\n", "notes.txt": "untracked\n"} {
+				data, err := os.ReadFile(filepath.Join(dir, name))
+				require.NoError(t, err)
+				assert.Equal(t, want, string(data), name)
+			}
+		}
+		update, err := wc.NewCopyAdvance(branch, from, to)
+		require.NoError(t, err)
+		// The update's own path list is longer than git keeps, and every
+		// other listing of its paths, the copy's status among them, prints
+		// more for each path.
+		assert.Greater(t, len(runGit(t, dir, "diff-tree", "-r", "-z", "--name-only", from, to)), maxGitStdout)
+		review, err := wc.InspectCopyAdvance(ctx, update)
+		require.NoError(t, err)
+		assert.Equal(t, CopyAdvanceInstalled, review.State)
+		assert.Equal(t, len(large)+1, len(review.Paths))
+
+		// The owner's ignored file sits where Restore puts the last path.
+		exclude := runGit(t, dir, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude")
+		require.NoError(t, os.MkdirAll(filepath.Dir(exclude), 0o755))
+		require.NoError(t, os.WriteFile(exclude, []byte("/retired\n"), 0o600))
+		writeFiles(t, dir, map[string]string{"retired": "owner draft\n"})
+		review, err = wc.InspectCopyAdvance(ctx, update)
+		require.NoError(t, err)
+		assert.Equal(t, CopyAdvanceRestoreBlocked, review.State, "an ignored file at the last path")
+		assert.ErrorIs(t, wc.RestoreCopyAdvance(ctx, update, review.State), ErrCopyAdvanceChanged)
+		data, err := os.ReadFile(filepath.Join(dir, "retired"))
+		require.NoError(t, err)
+		assert.Equal(t, "owner draft\n", string(data))
+		// An ignored folder there makes Git list every file in it.
+		require.NoError(t, os.Remove(filepath.Join(dir, "retired")))
+		kept := make(map[string]string, len(large))
+		for name := range large {
+			kept["retired/"+name] = ""
+		}
+		writeFiles(t, dir, kept)
+		var collision *IgnoredAdvanceCollision
+		require.ErrorAs(t, wc.refuseIgnoredAdvance(ctx, to, from), &collision)
+		assert.Equal(t, len(large), collision.PathCount)
+		require.NoError(t, os.RemoveAll(filepath.Join(dir, "retired")))
+
+		review, err = wc.InspectCopyAdvance(ctx, update)
+		require.NoError(t, err)
+		require.Equal(t, CopyAdvanceInstalled, review.State)
+		require.NoError(t, wc.RestoreCopyAdvance(ctx, update, review.State))
+		assert.FileExists(t, filepath.Join(dir, filepath.FromSlash(last)))
+		unrelated()
+
+		runGit(t, dir, "read-tree", "-m", "-u", from, to)
+		review, err = wc.InspectCopyAdvance(ctx, update)
+		require.NoError(t, err)
+		require.Equal(t, CopyAdvanceInstalled, review.State)
+		require.NoError(t, wc.FinishCopyAdvance(ctx, update))
+		review, err = wc.InspectCopyAdvance(ctx, update)
+		require.NoError(t, err)
+		assert.Equal(t, CopyAdvanceFinished, review.State)
+		assert.Equal(t, to, runGit(t, dir, "rev-parse", "HEAD"))
+		assert.NoFileExists(t, filepath.Join(dir, filepath.FromSlash(last)))
+		unrelated()
 	})
 	t.Run("recreation", func(t *testing.T) {
 		t.Parallel()
@@ -658,15 +751,16 @@ func newRecreationFixture(t *testing.T, relative bool, files map[string]string) 
 }
 
 // largeIndexFiles returns files with long paths, enough of them that each
-// listing of an index holding them prints more than maxGitStdout: every
-// listing prints at least a status letter, a separator and a NUL beside a
-// path. Each path stays within every file system's limits and sorts after
-// README.md and before the fixture's service.go; the last one is returned.
+// listing of them prints more than maxGitStdout: every listing prints at
+// least a NUL beside each path, as a list of names alone does. Each path
+// stays within every file system's limits, even inside a short folder, and
+// sorts after README.md and before the fixture's retired file and
+// service.go; the last one is returned.
 func largeIndexFiles() (map[string]string, string) {
 	folder := strings.Repeat("a", 200) + "/" + strings.Repeat("b", 200)
 	files := map[string]string{}
 	var last string
-	for listed := 0; listed <= maxGitStdout; listed += len(last) + 3 {
+	for listed := 0; listed <= maxGitStdout; listed += len(last) + 1 {
 		last = fmt.Sprintf("%s/%05d-%s", folder, len(files), strings.Repeat("c", 90))
 		files[last] = "large\n"
 	}

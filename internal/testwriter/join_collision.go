@@ -139,8 +139,8 @@ func (w WorkingCopy) UnconfirmedSliceFiles(
 	if err != nil {
 		return nil, err
 	}
-	changed := make(map[string]bool)
-	for name := range strings.SplitSeq(strings.TrimSuffix(different, "\x00"), "\x00") {
+	changed := make(map[string]bool, len(different))
+	for _, name := range different {
 		changed[name] = true
 	}
 	var unconfirmed, uncertain []string
@@ -228,12 +228,8 @@ func (w WorkingCopy) finishAssignmentJoin(
 	if facts.UncommittedCount == 0 {
 		return joined, facts, nil
 	}
-	changed, err := w.git(ctx, w.dir, nil, "diff-index", "--raw", "-z", "--no-renames",
+	modes, err := w.rawDiffTargets(ctx, "diff-index", "--raw", "-z", "--no-renames",
 		"--ignore-submodules=dirty", "--diff-filter=M", "HEAD", "--")
-	var modes map[string]string
-	if err == nil {
-		modes, err = parseDiffTreeTargets(changed)
-	}
 	if err == nil {
 		var modules []string
 		for name, mode := range modes {
@@ -366,12 +362,8 @@ func (w WorkingCopy) ignoredJoinConflicts(ctx context.Context, head, destination
 func (w WorkingCopy) incomingSwitchPaths(
 	ctx context.Context, head, destination, filter string,
 ) ([]assignedPath, error) {
-	out, err := w.git(ctx, w.dir, nil, "diff-tree", "-r", "-z", "--no-commit-id",
-		"--no-renames", "--ignore-submodules=none", "--diff-filter="+filter, head, destination, "--")
-	var modes map[string]string
-	if err == nil {
-		modes, err = parseDiffTreeTargets(out)
-	}
+	modes, err := w.rawDiffTargets(ctx, "diff-tree", "-r", "-z", "--no-commit-id", "--no-renames",
+		"--ignore-submodules=none", "--diff-filter="+filter, head, destination, "--")
 	if err != nil {
 		return nil, &assignmentCheckoutError{
 			message: "Git could not compare the current and assigned commits. Check the working folder, then try again.",
@@ -389,6 +381,7 @@ func (w WorkingCopy) incomingSwitchPaths(
 // listIgnoredSwitchPaths lets Git apply its current exclude rules within
 // literal scopes. An argument list which exceeds the OS limit is split,
 // leaving the same paths covered without asking Git to scan the whole copy.
+// The ignored files can be many, so they are read as git prints them.
 func (w WorkingCopy) listIgnoredSwitchPaths(
 	ctx context.Context, selection string, scopes []string,
 ) ([]string, error) {
@@ -396,7 +389,11 @@ func (w WorkingCopy) listIgnoredSwitchPaths(
 		return nil, nil
 	}
 	args := []string{"--literal-pathspecs", "ls-files", "-z", selection, "--ignored", "--exclude-standard", "--"}
-	out, err := w.git(ctx, w.dir, nil, append(args, scopes...)...)
+	var ignored []string
+	err := w.gitEntries(ctx, w.dir, nil, func(name string) error {
+		ignored = append(ignored, name)
+		return nil
+	}, append(args, scopes...)...)
 	if errors.Is(err, unix.E2BIG) && len(scopes) > 1 {
 		mid := len(scopes) / 2
 		left, err := w.listIgnoredSwitchPaths(ctx, selection, scopes[:mid])
@@ -412,10 +409,7 @@ func (w WorkingCopy) listIgnoredSwitchPaths(
 			cause:   err,
 		}
 	}
-	if out == "" {
-		return nil, nil
-	}
-	return strings.Split(strings.TrimSuffix(out, "\x00"), "\x00"), nil
+	return ignored, nil
 }
 
 // collectSwitchScopes finds existing entries Git may replace. It reads

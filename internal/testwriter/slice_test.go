@@ -1350,6 +1350,38 @@ exec "$HIGHBAY_TEST_CARRY_GIT" "$@"
 	})
 }
 
+// TestOverlappingPathsCollideAtSlashes checks the comparison behind a Tester
+// carry's conflicts and a held update's review: a path collides with the
+// same path and with paths inside it or around it. A name that only shares a
+// prefix never does, whether punctuation sorts it before or after the slash.
+func TestOverlappingPathsCollideAtSlashes(t *testing.T) {
+	t.Parallel()
+	changed := []string{
+		"eval/dir-old/x_test.go", "eval/dir.bak", "eval/dir/z_test.go", "eval/dir0/y", "go.mod", "services/a",
+	}
+	require.True(t, slices.IsSorted(changed))
+	for _, tc := range []struct {
+		name     string
+		authored []string
+		want     []string
+	}{
+		{name: "same path", authored: []string{"go.mod"}, want: []string{"go.mod"}},
+		{name: "inside a changed path", authored: []string{"services/a/b/c.go", "eval/dir.bak/notes"},
+			want: []string{"eval/dir.bak/notes", "services/a/b/c.go"}},
+		{name: "around a changed path past punctuated siblings", authored: []string{"eval/dir", "eval"},
+			want: []string{"eval", "eval/dir"}},
+		{name: "a shared prefix only", authored: []string{
+			"eval/di", "eval/dir-", "eval/dir.b", "eval/dir1", "eval/dir-old/x", "go.mo", "go.mod.orig", "services/ab",
+		}},
+		{name: "each path once, sorted", authored: []string{"go.mod", "eval/dir", "go.mod"},
+			want: []string{"eval/dir", "go.mod"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, overlappingPaths(tc.authored, changed))
+		})
+	}
+}
+
 // Save represents the test's durable record before the Git command runs.
 func (j *testAdvanceJournal) Save(_ context.Context, update CopyAdvance) error {
 	j.active = &update
