@@ -563,7 +563,9 @@
 /* A Set aside notice says how a press settled once the person stopped
    watching its confirmation (set-aside-notice.tsx). A settled Set aside reads
    calm; a refusal or a lost reply carries the warning bar. Dismiss removes it
-   at once. */
+   at once. Two or more share the card: a summary, whose bar shows while any
+   needs attention, and a list that Show all opens, each row with its own bar.
+   The list holds at most about half the window and scrolls inside the card. */
 .set-aside-notice {
   position: relative;
   inline-size: min(380px, calc(100vw - 24px));
@@ -589,7 +591,9 @@
   }
 }
 
-.set-aside-notice[role="alert"]::before {
+.set-aside-notice[role="alert"]::before,
+.set-aside-notice[data-attention]::before,
+.set-aside-notice-list > li[data-attention]::before {
   content: "";
   position: absolute;
   inset-block: 10px;
@@ -602,6 +606,53 @@
 
 .set-aside-notice p {
   margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.set-aside-notice-summary,
+.set-aside-notice-list,
+.set-aside-notice-list > li {
+  display: grid;
+  gap: 8px;
+}
+
+.set-aside-notice-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.set-aside-notice-list[hidden] {
+  display: none;
+}
+
+.set-aside-notice-list > li {
+  position: relative;
+  border-radius: var(--r-md);
+}
+
+.set-aside-notice-list > li:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* The shared list scrolls; its padding keeps the controls' focus rings
+   inside it. */
+.set-aside-notice-summary + .set-aside-notice-list {
+  max-block-size: min(45dvh, 360px);
+  padding: 0 4px 4px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.set-aside-notice-summary + .set-aside-notice-list > li {
+  padding: 8px 0 0 12px;
+  border-block-start: 1px solid var(--border);
+}
+
+.set-aside-notice-summary + .set-aside-notice-list > li[data-attention]::before {
+  inset-block: 10px 0;
+  inset-inline-start: 0;
 }
 
 .set-aside-notice-actions {

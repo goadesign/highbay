@@ -2,7 +2,7 @@
 import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { PauseBuildDialog, type PausableBuild } from "./features/build/build-view";
 import { SetAsideDialog, type SetAsideOutcome, type SetAsideSelection } from "./features/build/set-aside-dialog";
-import { SetAsideNoticeCard, type SetAsideNotice } from "./features/build/set-aside-notice";
+import { SetAsideNotices, type SetAsideNotice } from "./features/build/set-aside-notice";
 import { BaselineOutputPane } from "./features/project/adoption-panel";
 import { CleanupStoryReportDialog } from "./features/project/migration-panel";
 import { RepairFilePane } from "./features/project/repair-file-pane";
@@ -158,8 +158,8 @@ export interface WorkspaceOverlaysProps {
   setAsideOffers: readonly SetAsideSelection[];
   onCloseSetAside: () => void;
   // setAsideNotices report Set aside presses that settled outside their
-  // confirmation, at most one per request; they float with the arrival toast
-  // until dismissed.
+  // confirmation, at most one per request, in the order they arrived; they
+  // float in one card beside the arrival toast until dismissed.
   setAsideNotices: readonly SetAsideNotice[];
   onDismissSetAsideNotice: (id: string) => void;
   // home names Work as the page shows it: Work, or the project's name before
@@ -654,10 +654,8 @@ export function WorkspaceOverlays({
       </ModalDialog>
       {/* The work area's floating notices stack in one column (attention.css). */}
       <div className="workspace-toasts">
-        {setAsideNotices.map((notice) => (
-          <SetAsideNoticeCard key={notice.id} notice={notice} home={home} onHome={address.kind === "project"}
-            onNavigate={onNavigate} onDismiss={() => onDismissSetAsideNotice(notice.id)} />
-        ))}
+        <SetAsideNotices notices={setAsideNotices} home={home} onHome={address.kind === "project"}
+          onNavigate={onNavigate} onDismiss={onDismissSetAsideNotice} />
         {agentsState.needsYouOpen ? null : (
         <ArrivalToast
           request={arrivalRequest}

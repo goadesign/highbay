@@ -7520,6 +7520,15 @@ test("each Set aside press has one record that its confirmation and its notice s
     // The person still watches: the confirmation shows the outcome. Only a
     // build the press ended moves the page, to Work.
     ["watched while the build stays open", fromBuild(cap), { reply: ok("stays_open"), after: read([cap]) }, ["closed", [], []]],
+    // A request set aside also reports in a notice when the read after the
+    // reply does not show it under Set aside: the read failed, or someone
+    // already restored it.
+    ["watched while the build stays open, its read failed", fromBuild(cap), { reply: ok("stays_open") },
+      ["closed", [], [notice({ kind: "set_aside", build: "stays_open" })]]],
+    ["watched, a waiting request, its read failed", { agreement: cap, from: { kind: "waiting" } }, { reply: ok("unchanged") },
+      ["closed", [], [notice({ from: "waiting", kind: "set_aside", build: undefined })]]],
+    ["watched, restored before its read", fromBuild(cap), { reply: ok("stays_open"), after: read() },
+      ["closed", [], [notice({ kind: "set_aside", build: "stays_open" })]]],
     ["watched while the build ended", fromBuild(cap), { reply: ok("ended") },
       ["closed", [{ kind: "project" }], [notice({ kind: "set_aside", build: "ended" })]]],
     ["watched, refused", fromBuild(cap), { reply: refused, after: read() }, ["refused", [], []]],
@@ -7685,6 +7694,92 @@ test("Set aside asks one fixed question about the request it names once, and an 
     assert.deepEqual([dialog().querySelector("h2").textContent, alert(), buttons(), dialog().textContent.includes(gone), closed],
       ["Request not set aside", "Review the current Build first.", ["Close"], true, 0],
       "a refusal for an option no longer offered leaves only Close");
+  } finally {
+    await React.act(() => root.unmount());
+    Object.assign(globalThis, previous);
+    window.close();
+  }
+});
+
+test("Set aside notices share one card that lists them on request and keeps focus with the notice it acts on", async () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const { window } = new JSDOM("<div id='root'></div><button id='outside'>Outside</button>", { url: "http://localhost/views" });
+  const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
+    queueMicrotask };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const root = createRoot(window.document.getElementById("root"));
+  try {
+    const { SetAsideNotices } = bundleChannelModule("src/features/build/set-aside-notice.tsx", new Map(), runtime);
+    const doc = window.document;
+    const settled = (id) => ({ id, title: id, from: "build", kind: "set_aside", build: "stays_open" });
+    const refused = (id) => ({ id, title: id, from: "build", kind: "refused", message: "The build changed." });
+    const dismissed = [];
+    const render = (notices) => React.act(() => root.render(React.createElement(SetAsideNotices, {
+      notices, home: "Work", onHome: false, onNavigate() {}, onDismiss: (id) => dismissed.push(id),
+    })));
+    const card = () => doc.querySelector(".set-aside-notice");
+    const controls = () => Array.from(card().querySelectorAll("a, button"), (control) => control.textContent.trim());
+    // shown is the card as the person reads it: its role, whether it carries
+    // the warning bar, the summary, the notices listed, and its controls.
+    const shown = () => [card().getAttribute("role"), card().hasAttribute("data-attention"),
+      card().querySelector(".set-aside-notice-summary p")?.textContent ?? null,
+      Array.from(card().querySelectorAll(".set-aside-notice-list li > p"), (text) => text.textContent), controls()];
+    const button = (row, label) => Array.from(doc.querySelectorAll(row === undefined ? ".set-aside-notice-summary button"
+      : `[data-set-aside-notice="${row}"] button`)).find((control) => control.textContent.trim() === label);
+    const focusedNotice = () => doc.activeElement.closest("[data-set-aside-notice]")?.dataset.setAsideNotice ?? null;
+
+    // One notice reads in full, as before.
+    await render([settled("Refunds")]);
+    assert.deepEqual(shown(), ["status", false, null, ["“Refunds” was set aside. The build stayed open without it."],
+      ["Open Work", "Dismiss"]], "one notice keeps its single card");
+
+    // A second notice arriving while focus is in the card leaves the focused
+    // notice in place, so its Dismiss still removes that notice.
+    const focused = button("Refunds", "Dismiss");
+    await React.act(() => focused.focus());
+    await render([settled("Refunds"), refused("Cap")]);
+    assert.deepEqual([doc.activeElement === focused, ...shown()], [true, null, true, "2 Set aside results. 1 needs attention.",
+      ["“Refunds” was set aside. The build stayed open without it."], ["Show all", "Open Work", "Dismiss"]],
+      "a later notice neither replaced the focused one nor opened the list");
+    await React.act(() => focused.click());
+    await render([refused("Cap")]);
+    assert.deepEqual([dismissed.splice(0), focusedNotice(), ...shown()], [["Refunds"], "Cap", "alert", false, null,
+      ["Couldn’t set “Cap” aside. The build changed."], ["Open Work", "Dismiss"]],
+      "Dismiss removed the focused notice and gave focus to the one left");
+
+    // With focus elsewhere, two or more notices show only their summary
+    // until Show all, and a later failure updates the summary in place.
+    await React.act(() => doc.getElementById("outside").focus());
+    await render([refused("Cap"), settled("Audit")]);
+    const summary = shown();
+    await render([refused("Cap"), settled("Audit"), refused("Ledger")]);
+    assert.deepEqual([summary, shown()], [
+      [null, true, "2 Set aside results. 1 needs attention.", [], ["Open Work", "Show all"]],
+      [null, true, "3 Set aside results. 2 need attention.", [], ["Open Work", "Show all"]],
+    ], "the summary counts the notices that need attention without listing them");
+    await React.act(() => button(undefined, "Show all").click());
+    assert.deepEqual([button(undefined, "Hide").getAttribute("aria-expanded"), ...shown()], ["true", null, false,
+      "3 Set aside results. 2 need attention.", ["Couldn’t set “Cap” aside. The build changed.",
+        "“Audit” was set aside. The build stayed open without it.", "Couldn’t set “Ledger” aside. The build changed."],
+      ["Open Work", "Hide", "Dismiss", "Dismiss", "Dismiss"]], "Show all listed every notice in arrival order");
+
+    // Dismiss in the list gives focus to the notice that takes its place;
+    // the card returns to its single form at one notice and leaves at none.
+    await React.act(() => button("Audit", "Dismiss").focus());
+    await React.act(() => button("Audit", "Dismiss").click());
+    await render([refused("Cap"), refused("Ledger")]);
+    const next = focusedNotice();
+    await React.act(() => button("Ledger", "Dismiss").click());
+    await render([refused("Cap")]);
+    const last = [focusedNotice(), card().getAttribute("role"), controls()];
+    await React.act(() => button("Cap", "Dismiss").click());
+    await render([]);
+    assert.deepEqual([dismissed, next, last, card()], [["Audit", "Ledger", "Cap"], "Ledger",
+      ["Cap", "alert", ["Open Work", "Dismiss"]], null], "each Dismiss acted on its own notice and focus followed");
   } finally {
     await React.act(() => root.unmount());
     Object.assign(globalThis, previous);

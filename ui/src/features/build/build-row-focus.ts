@@ -172,9 +172,10 @@ export function setAsideRowFocus(origin: SetAsideOrigin | undefined): HTMLElemen
   return row?.querySelector<HTMLElement>("a[href]") ?? setAsideFocusTarget();
 }
 
-// setAsideFocusTarget finds a visible heading when confirming Set aside
-// removes its action. A full file sheet can cover the Build heading.
-function setAsideFocusTarget(): HTMLElement | null {
+// setAsideFocusTarget finds a visible heading when confirming Set aside, or
+// dismissing its last notice, removes the control that held focus. A full
+// file sheet can cover the Build heading.
+export function setAsideFocusTarget(): HTMLElement | null {
   const view = document.getElementById("highbay-workspace-view");
   if (view === null) return null;
   const targets = [

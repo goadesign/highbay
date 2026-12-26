@@ -69,7 +69,8 @@ interface SetAsideState {
 
 // createSetAsideController owns Set aside for one page. A press reports in a
 // notice when it settles after the person closed or left its confirmation,
-// when it ended the build, or when a later read confirms it while its
+// when it ended the build, when the read after its reply does not list the
+// request it set aside, or when a later read confirms it while its
 // confirmation is still open. A notice stays across addresses until the person
 // dismisses it or presses Set aside on the same request again, so a press
 // that settles later still reports, and a press on another request leaves it
@@ -111,7 +112,7 @@ export function createSetAsideController(host: SetAsideHost) {
   // unconfirmed. When the person still watches the confirmation, a request
   // set aside closes it, and a press the server says ended the build moves
   // the page to Work; a refusal or a lost reply stays in the confirmation.
-  // Otherwise a notice reports the outcome.
+  // Otherwise a notice reports the outcome (report).
   async function send(payload: Operations["set_aside_change"]["request"], press: SetAsidePress): Promise<void> {
     const opening = state.opening;
     if (opening === undefined || !host.claimBuildOperation({ operation: "set_aside_change", payload })) return;
@@ -129,9 +130,9 @@ export function createSetAsideController(host: SetAsideHost) {
     const current = attempt.session === host.session() && host.isSessionActive();
     const read = current && reread ? host.workspace() : null;
     const outcome: SetAsideOutcome = current ? settleSetAside(reply, reread) : { kind: "unconfirmed" };
-    attempt.outcome = outcome.kind === "unconfirmed" && read !== null && listsSetAside(read, attempt.id)
-      ? { kind: "set_aside", build: undefined } : outcome;
-    if (current) report(attempt);
+    const listed = read !== null && listsSetAside(read, attempt.id);
+    attempt.outcome = outcome.kind === "unconfirmed" && listed ? { kind: "set_aside", build: undefined } : outcome;
+    if (current) report(attempt, listed);
     host.releaseBuildOperation();
     host.render();
   }
@@ -173,16 +174,19 @@ export function createSetAsideController(host: SetAsideHost) {
   }
 
   // report shows a press that just settled where the person is: in its own
-  // confirmation while they still watch it, otherwise in a notice. A press
-  // that ended the build also moves a watching person to Work, which shows
-  // that notice.
-  function report(attempt: SetAsideAttempt) {
+  // confirmation while they still watch it, otherwise in a notice. A request
+  // set aside closes the confirmation, and a notice says so as well when the
+  // read after the reply did not list it as set aside (listed is false),
+  // because that read failed or the request already left Set aside again. A
+  // press that ended the build also moves a watching person to Work, which
+  // shows that notice.
+  function report(attempt: SetAsideAttempt, listed: boolean) {
     const watched = state.opening === attempt.opening;
     const settled = attempt.outcome;
     const ended = settled.kind === "set_aside" && settled.build === "ended";
     if (watched && settled.kind === "set_aside") state.opening = undefined;
     if (watched && ended) host.navigate({ kind: "project" });
-    if (!watched || ended) state.notices.push(attempt);
+    if (!watched || ended || settled.kind === "set_aside" && !listed) state.notices.push(attempt);
   }
 
   return { state, open, close, withdraw, dismissNotice, send, observe, outcome, shownNotices };
