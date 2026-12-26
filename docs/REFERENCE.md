@@ -658,9 +658,14 @@ the unreadable record; it never appears under `Leaves:`. A separate `Warning:`
 block states that Highbay could not check for open working-copy reviews or
 earlier restoration attempt folders, that any saved reviews in that record will
 be lost permanently, and to check working copies, `git worktree list`, and the
-repository's Git directory for work to keep before confirming. If the previewed
-reviews, attempt folders, or check lists change before the reset starts,
-Highbay removes nothing; run the command again to review them.
+repository's Git directory for work to keep before confirming.
+
+Before stopping live work, Highbay checks that the saved working-copy reviews
+and earlier restoration attempts still match the preview. If they changed, run
+`highbay reset` again to review them. Highbay checks the full scope again before
+removing saved state. If Highbay detects a scope change after stopping live work,
+the refusal names what stopped. Run `highbay` to reopen the saved project, or
+run `highbay reset` again to review the new scope.
 
 Use an existing project folder or an ordinary subfolder. Highbay refuses the
 command from a working folder it keeps for an agent. It also refuses to remove

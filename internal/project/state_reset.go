@@ -121,9 +121,9 @@ type (
 
 var (
 	// ErrResetScopeChanged reports that the state a reset would remove
-	// changed after the person confirmed it. Nothing was removed.
-	ErrResetScopeChanged = errors.New(
-		"the project's saved state changed after you confirmed the reset; nothing was removed. Run highbay reset again to review it")
+	// differs from the preview. Nothing was removed. The CLI reports any
+	// stops it already made.
+	ErrResetScopeChanged = errors.New("the project's saved state changed since the reset preview and nothing was removed")
 )
 
 // InspectReset reads what resetting s removes, without changing anything, and
@@ -141,6 +141,23 @@ func (s *State) InspectReset(ctx context.Context) (*ResetPlan, error) {
 		return nil, err
 	}
 	return s.inspectReset(ctx, checks)
+}
+
+// CheckResetWorkingCopyReviews compares the saved review and attempt identities
+// with the preview before the CLI stops live work. The caller holds the start
+// lock. Reset compares them again after shutdown because the server can save
+// work between this read and the release of the card store.
+func (s *State) CheckResetWorkingCopyReviews(
+	ctx context.Context, expected controlplane.WorkingCopyResetSummary,
+) error {
+	current, err := controlplane.InspectResetWorkingCopies(ctx, s.Record.Directory, s.CardsDir())
+	if err != nil {
+		return err
+	}
+	if !sameResetWorkingCopyReviews(expected, current) {
+		return ErrResetScopeChanged
+	}
+	return nil
 }
 
 // Close releases every live directory handle held by p. Calling Close on a
@@ -357,8 +374,13 @@ func sameResetScope(a, b ResetScope) bool {
 		slices.Equal(a.Settings, b.Settings) &&
 		slices.Equal(a.KeptCheckFiles, b.KeptCheckFiles) &&
 		slices.Equal(a.UnconfirmedCheckFiles, b.UnconfirmedCheckFiles) &&
-		a.WorkingCopyReviews.Unreadable == b.WorkingCopyReviews.Unreadable &&
-		slices.Equal(a.WorkingCopyReviews.Reviews, b.WorkingCopyReviews.Reviews)
+		sameResetWorkingCopyReviews(a.WorkingCopyReviews, b.WorkingCopyReviews)
+}
+
+// sameResetWorkingCopyReviews compares the exact review records and whether
+// Highbay could read the build record, even when the review count is unchanged.
+func sameResetWorkingCopyReviews(a, b controlplane.WorkingCopyResetSummary) bool {
+	return a.Unreadable == b.Unreadable && slices.Equal(a.Reviews, b.Reviews)
 }
 
 // samePinnedCheckouts reports whether two live reset inventories pinned the

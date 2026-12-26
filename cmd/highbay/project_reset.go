@@ -126,6 +126,14 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 	if !running.covers(now) {
 		return errors.New("Highbay or one of its agents started for this project while you confirmed; nothing was stopped or removed. Run highbay reset again to review it")
 	}
+	if now.client != nil || len(now.agents) > 0 {
+		if err := state.CheckResetWorkingCopyReviews(ctx, plan.Scope.WorkingCopyReviews); err != nil {
+			if errors.Is(err, project.ErrResetScopeChanged) {
+				return resetScopeChanged(false, 0)
+			}
+			return err
+		}
+	}
 	// The server can finish launching an agent it accepted while it stops,
 	// so the listing that drives the agent stops is checked against the
 	// preview before any agent is stopped.
@@ -154,6 +162,9 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 		return fmt.Errorf("stop the project's managed agents before the reset; nothing was removed: %w", err)
 	}
 	if err := state.Reset(ctx, lock, plan); err != nil {
+		if errors.Is(err, project.ErrResetScopeChanged) {
+			return resetScopeChanged(now.client != nil, len(ended))
+		}
 		return err
 	}
 	report := "Highbay's saved state for " + state.Record.Directory + " is removed."
@@ -166,6 +177,25 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 	}
 	_, err = fmt.Fprintln(stdout, report+" Run highbay in this folder to start a new project.")
 	return err
+}
+
+// resetScopeChanged reports the stops the CLI confirmed before a refusal that
+// kept the saved project and its checkouts.
+func resetScopeChanged(stoppedServer bool, endedAgents int) error {
+	var stopped []string
+	if stoppedServer {
+		stopped = append(stopped, "this project's server")
+	}
+	if endedAgents > 0 {
+		stopped = append(stopped, countNoun(endedAgents, "managed agent"))
+	}
+	if len(stopped) == 0 {
+		return fmt.Errorf("%w. Reset stopped no server or agent. Run highbay reset again to review it",
+			project.ErrResetScopeChanged)
+	}
+	return fmt.Errorf("%w. Reset stopped %s. "+
+		"Run highbay to reopen the project, or run highbay reset again to review it",
+		project.ErrResetScopeChanged, strings.Join(stopped, " and "))
 }
 
 // refuseAgentFolder refuses a reset from a folder Highbay keeps for its

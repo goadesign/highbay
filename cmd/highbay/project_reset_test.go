@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -28,6 +29,13 @@ type lateAgentHerdr struct {
 	*fakeHerdrDownClient
 	// late is the agent a listing of every terminal adds.
 	late hc.Terminal
+}
+
+// resetReviewHerdr makes a review change visible when the CLI lists terminals
+// after the project server has released its store.
+type resetReviewHerdr struct {
+	*fakeHerdrDownClient
+	changeReview func()
 }
 
 // TestResetAsksForTheFolderNameBeforeRemovingTheProject checks that reset
@@ -176,6 +184,94 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 			next, err := runtime.discover()
 			require.NoError(t, err)
 			assert.Empty(t, next.Record.ID, "the next highbay starts a new project")
+		})
+	}
+}
+
+// TestResetKeepsTheProjectWhenWorkingCopyReviewsChange checks that a review
+// swapped before shutdown leaves live work running, and a later swap keeps the
+// saved project and reports which work was stopped.
+func TestResetKeepsTheProjectWhenWorkingCopyReviewsChange(t *testing.T) {
+	cases := []struct {
+		name   string
+		server bool
+		late   bool
+	}{
+		{name: "while confirming with a server and agent", server: true},
+		{name: "while confirming with only an agent"},
+		{name: "after the server stops", server: true, late: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			parent, err := abspath.Eval(t.TempDir())
+			require.NoError(t, err)
+			workspace := filepath.Join(parent, "shop")
+			require.NoError(t, os.Mkdir(workspace, 0o700))
+			t.Chdir(workspace)
+			runtime := testProjectRuntimeAt(t.TempDir())
+			state, err := runtime.admitAndDiscover(t.Context(), workspace)
+			require.NoError(t, err)
+			lock, _, err := createOrLoadProject(t.Context(), state)
+			require.NoError(t, err)
+			require.NoError(t, lock.Close())
+
+			var stopped <-chan struct{}
+			if tc.server {
+				stopped = serveFixtureIdentity(t, state, testBuild(t))
+			}
+			buildPath := filepath.Join(state.CardsDir(), "build.json")
+			require.NoError(t, os.MkdirAll(state.CardsDir(), 0o700))
+			buildRecord := func(id string) []byte {
+				return []byte(fmt.Sprintf(`{"copy_updates":[{"id":%q,"build_number":1,"attempt_id":"attempt-1",`+
+					`"target_id":%q,"slot":-1,"setup_recovery":{"registration":{"device":1,"inode":1}}}]}`,
+					id, strings.Repeat("a", 32)))
+			}
+			require.NoError(t, os.WriteFile(buildPath, buildRecord(strings.Repeat("1", 32)), 0o600))
+			replacement := buildRecord(strings.Repeat("2", 32))
+			changeReview := func() {
+				require.NoError(t, os.WriteFile(buildPath, replacement, 0o600))
+			}
+			var events []string
+			core := &fakeHerdrDownClient{events: &events, terminals: []hc.Terminal{{
+				Address: "t1", State: hc.StateLive,
+				Labels: map[string]string{"highbay.managed": "true", "highbay.project": state.Record.ID},
+			}}}
+			runtime.stopHerdr = func(context.Context) (herdrDownClient, error) {
+				if tc.late {
+					return resetReviewHerdr{fakeHerdrDownClient: core, changeReview: changeReview}, nil
+				}
+				return core, nil
+			}
+			runtime.consoleInput = func() (io.Reader, bool) {
+				if !tc.late {
+					changeReview()
+				}
+				return strings.NewReader("shop\n"), true
+			}
+
+			var preview bytes.Buffer
+			err = runtime.reset(nil, &preview)
+			require.ErrorIs(t, err, project.ErrResetScopeChanged)
+			assert.ErrorContains(t, err, "nothing was removed.")
+			assert.Contains(t, preview.String(), "1 saved working-copy review")
+			assert.FileExists(t, filepath.Join(state.Dir, "project.json"))
+			saved, readErr := os.ReadFile(buildPath)
+			require.NoError(t, readErr)
+			assert.Equal(t, replacement, saved)
+			select {
+			case <-stopped:
+				assert.True(t, tc.late, "the review changed before the CLI could stop the server")
+			default:
+				assert.False(t, tc.late, "the CLI should have confirmed the late stop")
+			}
+			if tc.late {
+				assert.Contains(t, events, "hc.kill:t1")
+				assert.ErrorContains(t, err, "Reset stopped this project's server and 1 managed agent.")
+				assert.ErrorContains(t, err, "Run highbay to reopen the project")
+			} else {
+				assert.NotContains(t, events, "hc.list:all", "the CLI never began terminal shutdown")
+				assert.ErrorContains(t, err, "Reset stopped no server or agent.")
+			}
 		})
 	}
 }
@@ -336,6 +432,15 @@ func TestResetPreviewNamesWhatItRemovesStopsAndKeeps(t *testing.T) {
 func (c lateAgentHerdr) List(ctx context.Context, req hc.ListRequest) ([]hc.Terminal, error) {
 	if req.All && !slices.ContainsFunc(c.terminals, func(term hc.Terminal) bool { return term.Address == c.late.Address }) {
 		c.terminals = append(c.terminals, c.late)
+	}
+	return c.fakeHerdrDownClient.List(ctx, req)
+}
+
+// List publishes the changed review at the point where the CLI already
+// stopped the server but has not yet removed any saved state.
+func (c resetReviewHerdr) List(ctx context.Context, req hc.ListRequest) ([]hc.Terminal, error) {
+	if req.All {
+		c.changeReview()
 	}
 	return c.fakeHerdrDownClient.List(ctx, req)
 }
