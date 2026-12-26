@@ -1454,7 +1454,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       opacity: 0;
       transition:
         opacity var(--dialog-motion-duration) var(--ease-standard),
-        transform var(--dialog-motion-duration) var(--ease-standard),
         display var(--dialog-motion-duration) allow-discrete,
         overlay var(--dialog-motion-duration) allow-discrete;
     }
@@ -1470,9 +1469,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
     .highbay-modal[data-closing]::backdrop {
       pointer-events: none;
-    }
-    .highbay-modal[data-variant=center]:not([open]) {
-      transform: translateY(var(--motion-y-sm)) scale(var(--motion-scale-in));
     }
     .highbay-modal[open] {
       opacity: 1;
@@ -1499,9 +1495,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       .highbay-modal[open],
       .highbay-modal[open]::backdrop {
         opacity: 0;
-      }
-      .highbay-modal[data-variant=center][open] {
-        transform: translateY(var(--motion-y-sm)) scale(var(--motion-scale-in));
       }
       .highbay-modal[data-variant=sheet][open] .highbay-modal-surface {
         transform: translate(100%);
