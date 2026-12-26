@@ -19,6 +19,19 @@ function fallbackTarget(stage: HTMLElement | null, selector: string | undefined)
   return null;
 }
 
+// resolveFocusFallback keeps focus on the caller's visible heading when it
+// remains mounted, and otherwise falls back to the first visible destination
+// matching fallbackSelector inside the caller's main stage.
+export function resolveFocusFallback(
+  heading: HTMLElement | null,
+  stage: HTMLElement | null,
+  fallbackSelector: string | undefined,
+): { target: HTMLElement | null; usedFallback: boolean } {
+  if (isVisibleTarget(heading)) return { target: heading, usedFallback: false };
+  const target = fallbackTarget(stage, fallbackSelector);
+  return { target, usedFallback: target !== null };
+}
+
 // useFocusOnRemoval records focus before React detaches the content. Normal
 // navigation can place focus during the commit before the heading recovers it.
 // Callers whose card can remount or leave the page pass fallbackSelector to
@@ -39,9 +52,8 @@ export function useFocusOnRemoval(heading: RefObject<HTMLElement | null>, fallba
       queueMicrotask(() => {
         const current = doc.activeElement;
         if (active.isConnected || (current !== doc.body && current !== doc.documentElement)) return;
-        const local = isVisibleTarget(heading.current) ? heading.current : null;
-        const target = local ?? fallbackTarget(stage, fallbackSelector);
-        if (local === null && wasInView) target?.scrollIntoView?.({ block: "nearest" });
+        const { target, usedFallback } = resolveFocusFallback(heading.current, stage, fallbackSelector);
+        if (usedFallback && wasInView) target?.scrollIntoView?.({ block: "nearest" });
         target?.focus({ preventScroll: true });
       });
     };
