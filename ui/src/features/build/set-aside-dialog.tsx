@@ -10,16 +10,27 @@ import { focusLeftPage, setAsideFocusTarget } from "./build-row-focus";
 // menu opened: id names the agreed request revision, an included request
 // names the build target its confirm sets it aside from, and the remaining
 // fields decide the consequence the dialog states. confirm sends that exact
-// action and resolves once it settles; waiting reports whether the person is
-// still waiting on this confirmation, which decides where the outcome shows.
+// action for one press (SetAsidePress) and resolves once it settles.
 export type SetAsideSelection = {
   id: string;
   title: string;
-  confirm: (waiting: () => boolean) => Promise<SetAsideOutcome>;
+  confirm: (press: SetAsidePress) => Promise<SetAsideOutcome>;
 } & (
   { kind: "included"; targetID: string; endsBuild: boolean; hasDependentChanges: boolean } |
   { kind: "waiting"; holdsApproval: boolean; blocksOrder: boolean }
 );
+
+// SetAsidePress is one press of the confirmation's Set aside: title names the
+// request as the confirmation showed it, and waiting reports whether the
+// person still watches that confirmation.
+export type SetAsidePress = { title: string; waiting: () => boolean };
+
+// SetAsidePlace is where the person opened a Set aside confirmation, which
+// decides when the page still offers its action: a request's row offers it
+// only with every request title read; a failed verdict names the request from
+// its run; a working copy review the open build waits on offers it while the
+// build's verification can be read.
+export type SetAsidePlace = "request_row" | "verdict" | "working_copy_review";
 
 // SetAsideOutcome is how a confirmed Set aside settled. set_aside: the
 // server's reply, or a read after it, shows the exact request revision set
@@ -35,8 +46,9 @@ export type SetAsideOutcome =
   | { kind: "unconfirmed" };
 
 // SetAsideDialog explains whether the build continues and invokes the exact
-// action shown. rows are the requests the latest workspace read shows with
-// their Set aside actions; when none still offers the selection's action and
+// action shown. The page has one, for every place that offers Set aside.
+// rows are the Set aside actions the place it was opened from offers on the
+// latest workspace read; when none still offers the selection's action and
 // consequence, the dialog says that option is no longer available and offers
 // only Close.
 // After the press it stays open until the action settles, so no click meant
@@ -47,9 +59,11 @@ export type SetAsideOutcome =
 // where to check: the press may still land, so nothing here can keep the
 // request or send it again; a new confirmation starts from the request's row.
 // Once only Close is left, the heading names what happened instead of asking.
-export function SetAsideDialog({ selection, rows, availability, onClose }: {
+export function SetAsideDialog({ selection, rows, availability, home, onClose }: {
   selection: SetAsideSelection | undefined;
   rows: readonly { setAside?: SetAsideSelection }[];
+  // home names Work as the page shows it, where set-aside requests are listed.
+  home: string;
   availability: WorkspaceActionAvailability;
   onClose: () => void;
 }) {
@@ -77,7 +91,8 @@ export function SetAsideDialog({ selection, rows, availability, onClose }: {
   const keep = pending || closeOnly ? undefined
     : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build";
   const notice = problem === undefined ? undefined : problem.kind === "refused" ? problem.message
-    : "The change may still go through. Before trying again, open the project and check whether this request appears under ‘Set aside’.";
+    : `The change may still go through. Before trying again, check in ${home} whether this request is ` +
+      `${selection?.kind === "waiting" ? "under Waiting requests" : "in the build"} or under Set aside.`;
   const title = !closeOnly ? "Set this request aside?" : unconfirmed ? "No confirmation received"
     : problem?.kind === "refused" ? "Request not set aside" : "This option is no longer available";
   // When an outcome removes the focused Set aside, the dialog's Close takes
@@ -99,7 +114,12 @@ export function SetAsideDialog({ selection, rows, availability, onClose }: {
     if (pressed === undefined) return;
     waitingOn.current = pressed;
     setAttempt({ selection: pressed });
-    const outcome = await pressed.confirm(() => waitingOn.current === pressed);
+    // The person waits on this press only while its own confirmation is
+    // still on screen: closing it, or leaving the page that held it, ends that.
+    const outcome = await pressed.confirm({
+      title: pressed.title,
+      waiting: () => waitingOn.current === pressed && shown.current === pressed,
+    });
     if (shown.current !== pressed) return;
     if (outcome.kind === "set_aside") close();
     else setAttempt(outcome.kind === "not_sent" ? undefined : { selection: pressed, outcome });
@@ -121,7 +141,7 @@ export function SetAsideDialog({ selection, rows, availability, onClose }: {
         ? "This option is no longer available. Close this dialog and review the request again."
         : "Close this dialog and review the request again."}</p>)
         : selection.kind === "waiting" ? <>
-        <p>You can resume this request under ‘Set aside’ on the project page.</p>
+        <p>You can resume this request under Set aside in {home}.</p>
         {selection.holdsApproval ? <p>If you merge this build, it will leave out this fix.</p> : null}
       </> : selection.endsBuild ? <p>
         This ends the build. Existing project files and Git commits stay in place.

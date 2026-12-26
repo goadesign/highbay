@@ -12,6 +12,7 @@ import {
 import {
   AgreedBuildDesign, BuildTestFindings, BuildView, type BuildAgreementRow, type BuildWaitingAction,
 } from "./features/build/build-view";
+import type { SetAsideSelection } from "./features/build/set-aside-dialog";
 import { ServiceFilesPane } from "./features/build/service-files";
 import type {
   BuildAgreement, StudioSnapshot, TestFindings, WorkspaceOverview,
@@ -64,6 +65,8 @@ export interface WorkspaceBuildStageProps {
   adoption: AdoptionController;
   request: WorkspaceRequest;
   onUpdateBuild: (operation: BuildOperation) => void;
+  // onSetAside opens the page's Set aside confirmation for a request's row.
+  onSetAside: (selection: SetAsideSelection) => void;
 }
 
 // WorkspaceBuildStage shows the open build, the build being prepared, or
@@ -74,7 +77,7 @@ export function WorkspaceBuildStage({
   included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
   buildError, subjectError, actionAvailability, buildAvailability, buildRunAction, disconnected, agents,
   serviceTitles, singleServiceKey, onPauseBuild, onNavigate, onRefresh, adoption, request, onUpdateBuild,
-  openCopyReview,
+  openCopyReview, onSetAside,
 }: WorkspaceBuildStageProps) {
   const team = workspace.team;
   const openBuild = workspace.open_build;
@@ -130,6 +133,7 @@ export function WorkspaceBuildStage({
           checkNotice={combinedNotice(workspace.working_copy_updates)}
           testerRecovery={testerCheckNotice}
           notice={buildNotice}
+          onSetAside={onSetAside}
         />
       );
     }
@@ -366,6 +370,7 @@ export function WorkspaceBuildStage({
       discarded={discarded}
       included={included}
       waiting={waitingAgreements}
+      onSetAside={onSetAside}
       onNavigate={onNavigate}
       offline={disconnected}
       activityFocusHandle={agents.state.activityFocusHandle ?? undefined}

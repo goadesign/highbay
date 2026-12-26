@@ -15,11 +15,13 @@ import type { SetAsideSelection } from "./features/build/set-aside-dialog";
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "./workspace-route";
 
 // OpenBuildExit pairs the direct Set aside action for the open build's first
-// request with its current workspace action availability.
+// request with its current workspace action availability. setAside is the
+// action open confirms, which the confirmation checks while it is open.
 export interface OpenBuildExit {
   title: string;
   hasDependentChanges: boolean;
   availability: WorkspaceActionAvailability;
+  setAside: SetAsideSelection;
   open: () => void;
 }
 
@@ -32,7 +34,10 @@ export function openBuildExit(
   availability: WorkspaceActionAvailability, select: (selection: SetAsideSelection) => void,
 ): OpenBuildExit | undefined {
   if (workspace.open_build?.target_progress?.phase === "verification_unreadable" || first?.kind !== "included") return undefined;
-  return { title: first.title, hasDependentChanges: first.hasDependentChanges, availability, open: () => select(first) };
+  return {
+    title: first.title, hasDependentChanges: first.hasDependentChanges, availability, setAside: first,
+    open: () => select(first),
+  };
 }
 
 interface CopyUpdateActions {
@@ -96,13 +101,20 @@ export function CopyUpdateReviews({ workspace, scope, endOpenBuild, children, ..
   const target = workspace.open_build?.target_progress;
   const buildState = `${workspace.open_build?.started_at ?? ""} ${target?.target.id ?? ""} ${target?.paused ?? false} ${target?.setup.progress.state ?? ""}`;
   const { onRefresh, ...reviewActions } = actions;
+  // Each opening is its own object. A resolution that settles after the
+  // person closed this review closes nothing they opened since, even the same
+  // update opened again; the workspace read after it still runs.
+  const opening = shown;
   return (
     <>
       {children(openReview)}
-      {shown === undefined || update === undefined ? null : (
+      {opening === undefined || update === undefined ? null : (
         <CopyUpdateReview key={update.id} update={update} buildState={buildState} endOpenBuild={endOpenBuild}
-          returnFocusTo={shown.opener} onClose={() => setShown(undefined)}
-          onResolved={() => { setShown(undefined); onRefresh(); }} {...reviewActions} />
+          returnFocusTo={opening.opener} onClose={() => setShown(undefined)}
+          onResolved={() => {
+            setShown((now) => now === opening ? undefined : now);
+            onRefresh();
+          }} {...reviewActions} />
       )}
     </>
   );

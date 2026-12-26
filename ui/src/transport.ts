@@ -35,11 +35,13 @@ export function serverDeclaresUnavailable(failure: Failure): boolean {
 }
 
 // replyUnconfirmed reports that a sent change may still have taken effect:
-// its reply was lost or stopped, or the server failed without declaring that
-// the operation did nothing. The caller reads the result again before saying
-// what happened, and never sends the change again on its own.
+// its reply was lost or stopped, the server reported success in a reply the
+// page could not read, or the server failed without declaring that the
+// operation did nothing. The caller reads the result again before saying what
+// happened, and never sends the change again on its own.
 export function replyUnconfirmed(failure: Failure): boolean {
   return failure.kind === "network" || failure.kind === "aborted" ||
+    (failure.status >= 200 && failure.status < 300) ||
     (failure.status >= 500 && !serverDeclaresUnavailable(failure));
 }
 

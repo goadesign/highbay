@@ -7,7 +7,7 @@ import {
   BuildRequestsView,
   ProjectBuildBand, ProjectSetAside, type BuildAgreementRow,
 } from "./features/build/build-view";
-import type { SetAsideSelection } from "./features/build/set-aside-dialog";
+import type { SetAsidePlace, SetAsideSelection } from "./features/build/set-aside-dialog";
 import { WorkspaceBuildStage } from "./workspace-build-stage";
 import { WorkspaceCopyUpdates, type OpenCopyUpdateReview } from "./workspace-copy-updates";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
@@ -94,7 +94,6 @@ export interface WorkspaceStageBodyProps {
   testFindings: TestFindings | null;
   testFindingsError: string | undefined;
   buildError: BuildErrorNotice | undefined;
-  buildOutcome: string | undefined;
   buildRecovery: ReturnType<typeof designBuildRecovery>;
   agreementPhase: "saving" | "adding" | undefined;
   mergedDesign: StudioSnapshot | null;
@@ -102,7 +101,9 @@ export interface WorkspaceStageBodyProps {
   verdictError: string | null;
   verdictActionError: string | undefined;
   verdictPending: boolean;
-  onSelectSetAside: (selection: SetAsideSelection) => void;
+  // onSelectSetAside opens the page's one Set aside confirmation, from the
+  // place that offered the action.
+  onSelectSetAside: (selection: SetAsideSelection, place: SetAsidePlace) => void;
   onMergeVerdict: (
     operation: "approve_and_merge" | "merge_change",
     payload: Operations["merge_change"]["request"],
@@ -168,7 +169,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     mergeNotice, proposalArrival, address, workspace, disconnected, actionAvailability, buildAvailability, buildRunAction, showBuild, onPauseBuild,
     heading, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow, includedSetAside,
     included, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
-    testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
+    testFindings, testFindingsError, buildError, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, proposalError, proposalPending,
     questionDraft, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
@@ -229,18 +230,18 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const agentsChannelOpen = agentsState.open && agentsState.tab === "channel";
 
   const agreementAvailability = missingAgreementTitle ? "unavailable" : buildAvailability;
+  const selectRowSetAside = (selection: SetAsideSelection) => onSelectSetAside(selection, "request_row");
   if (address.kind === "build-requests") {
     return <BuildRequestsView build={openBuild === undefined ? undefined : buildAddress}
       included={included} setAside={setAsideAgreements} availability={agreementAvailability}
-      onNavigate={onNavigate} />;
+      onNavigate={onNavigate} onSetAside={selectRowSetAside} />;
   }
 
   if (address.kind === "project") {
     const hasBuild = heading !== undefined || waitingAgreements.length > 0 || preparingAgreements.length > 0 || missingAgreementTitle;
-    const build = !hasBuild && buildError === undefined && buildOutcome === undefined ? null : (
+    const build = !hasBuild && buildError === undefined ? null : (
       <>
         {buildError === undefined ? null : <p role="alert">{buildError.message}{buildError.externalBranchRecovery ? <>{" "}<ExternalBranchRecoveryLink /></> : null}</p>}
-        {buildOutcome === undefined ? null : <p role="status">{buildOutcome}</p>}
         {missingAgreementTitle ? (
           <Button variant="secondary" availability={buildAvailability} onClick={onRefresh}>Retry reading request titles</Button>
         ) : null}
@@ -255,6 +256,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           onNavigate={onNavigate}
           availability={agreementAvailability}
           onStart={start}
+          onSetAside={selectRowSetAside}
         />
       </>
     );
@@ -325,6 +327,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onRefresh={onRefresh}
         adoption={adoption} request={request}
         onUpdateBuild={onUpdateBuild}
+        onSetAside={selectRowSetAside}
       />
     );
   }
@@ -478,7 +481,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onSetAside={target?.id !== run.target_id || target.agreements.length < 2 ||
           run.state.type !== "completed" || run.state.value.report.passed ? undefined : (agreement) => {
           const selection = includedSetAside.find((item) => item.id === changeRevisionKey(agreement));
-          if (selection !== undefined) onSelectSetAside({ ...selection, title: agreement.summary });
+          if (selection !== undefined) onSelectSetAside({ ...selection, title: agreement.summary }, "verdict");
         }}
         onMerge={!canMerge ? undefined : (review) => onMergeVerdict(
           approval === "recorded" ? "merge_change" : "approve_and_merge",

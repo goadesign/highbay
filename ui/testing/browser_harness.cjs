@@ -2991,6 +2991,69 @@ async function runWorkingCopyReviewScenario(dt, input) {
     });
     if (!response.ok) throw new Error("Could not " + what);
   };
+  // The page names Work as it shows it: Work once the project has a current
+  // design, otherwise the project's name.
+  const home = await evaluate(tab, `document.querySelector('nav[aria-label="Project views"]') ? 'Work' :
+    document.querySelector('.workspace-project-name').textContent.trim()`);
+  const devtools = (method, params = {}) => tab.dt.send(method, params, tab.sessionId);
+
+  // Closing a pending Set aside hands its outcome to the page. On a phone the
+  // service's files cover the stage. When the reply is then lost, the notice
+  // reports over them, names the request and where to check, and keeps its
+  // link and Dismiss reachable, while the files, the address and focus stay
+  // as the person left them. Dismiss removes it at once.
+  {
+    const postsBefore = setAsidePosts();
+    await devtools("Fetch.enable", { patterns: [{ urlPattern: input.origin + "/build/set-aside", requestStage: "Request" }] });
+    try {
+      const paused = tab.dt.waitForEvent((event) => event.sessionId === tab.sessionId && event.method === "Fetch.requestPaused",
+        "The page did not send Set aside");
+      await openSetAside();
+      await evaluate(tab, `(${confirmSetAside}).focus(), true`);
+      await pressEnter(tab);
+      const { params } = await paused;
+      await tapKey("Escape", 27);
+      await wait(`!(${dialogOpen})`, "Escape did not close the pending Set aside");
+      await setViewport(tab, 390, 844, true);
+      await wait(`(() => {
+        const pane = document.querySelector('.dp')?.getBoundingClientRect();
+        return pane !== undefined && pane.left <= 1 && pane.right >= innerWidth - 1 && ${earlierFiles};
+      })()`, "The service's files did not cover the stage on a phone");
+      await evaluate(tab, `window.highbayNoticeFocus = document.activeElement, window.highbayNoticeSearch = location.search, true`);
+      await devtools("Fetch.failRequest", { requestId: params.requestId, errorReason: "ConnectionReset" });
+    } finally {
+      await devtools("Fetch.disable");
+    }
+    const lost = "Highbay couldn’t confirm whether “Hold refunds for returns” was set aside. Before trying again, check in " +
+      home + " whether it is in the build or under Set aside.";
+    const notice = `document.querySelector('.set-aside-notice[role="alert"]')`;
+    await wait(`(() => {
+      const notice = ${notice};
+      if (!notice || notice.querySelector('p')?.textContent !== ${JSON.stringify(lost)}) return false;
+      const box = notice.getBoundingClientRect();
+      const link = notice.querySelector('a');
+      const dismiss = Array.from(notice.querySelectorAll('button')).find((button) => button.textContent.trim() === 'Dismiss');
+      const reachable = [link, dismiss].every((control) => {
+        const r = control?.getBoundingClientRect();
+        return r !== undefined && r.height >= 44 &&
+          control.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      });
+      return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight && reachable &&
+        link.textContent.trim() === ${JSON.stringify("Open " + home)} &&
+        document.querySelectorAll('.set-aside-notice').length === 1 &&
+        document.activeElement === window.highbayNoticeFocus && location.search === window.highbayNoticeSearch &&
+        ${earlierFiles} && ${included("Hold refunds for returns")};
+    })()`, "A lost reply after Close did not report over the phone's files, reachable, with the files, address and focus kept");
+    if (setAsidePosts() !== postsBefore + 1) throw new Error("A closed Set aside was sent again");
+    await evaluate(tab, `Array.from((${notice}).querySelectorAll('button'))
+      .find((button) => button.textContent.trim() === 'Dismiss').click(), true`);
+    if (!await evaluate(tab, `document.querySelector('.set-aside-notice') === null`)) {
+      throw new Error("Dismiss did not remove the notice at once");
+    }
+    await setViewport(tab, 1440, 900);
+    await wait(`${shipmentsSelected} && ${earlierFiles} && ${included("Hold refunds for returns")}`,
+      "Returning to the desktop width lost the files, the selected row or the request");
+  }
 
   // A refusal stays in the confirmation with the server's reason. The read
   // after it still shows the same request in the same build, so Set aside
@@ -3028,7 +3091,6 @@ async function runWorkingCopyReviewScenario(dt, input) {
   // While it is outstanding, the confirmation stays open and busy, keeps
   // focus on Set aside and ignores more presses.
   await openSetAside();
-  const devtools = (method, params = {}) => tab.dt.send(method, params, tab.sessionId);
   const postsBefore = setAsidePosts();
   let late;
   await devtools("Fetch.enable", { patterns: [{ urlPattern: input.origin + "/build/set-aside", requestStage: "Request" }] });
@@ -3058,7 +3120,8 @@ async function runWorkingCopyReviewScenario(dt, input) {
   // The read after the lost reply still shows the request in the build, but
   // the request may still arrive, so the confirmation claims nothing, says
   // where to check and leaves only Close, which takes Set aside's focus.
-  const unconfirmed = "The change may still go through. Before trying again, open the project and check whether this request appears under ‘Set aside’.";
+  const unconfirmed = "The change may still go through. Before trying again, check in " + home +
+    " whether this request is in the build or under Set aside.";
   await wait(`${dialogAlert} === ${JSON.stringify(unconfirmed)} && ${dialogButtons} === 'Close' && ${dialogHeading} === 'No confirmation received' &&
     !${dialogChanged} && document.activeElement?.id === 'build-set-aside-close' && location.search === '?view=build' &&
     ${included("Hold refunds for returns")}`,

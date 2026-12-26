@@ -4,7 +4,6 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { buildBarStatus, buildHeading, buildStageStatus, settledBuildWorkerHandles } from "./features/build/build-model";
 import type { PausableBuild } from "./features/build/build-view";
-import type { SetAsideOutcome, SetAsideSelection } from "./features/build/set-aside-dialog";
 import { SignedOutView } from "./features/project/session-view";
 import { unsentProposalAnswers } from "./features/proposal/proposal-answer-drafts";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
@@ -28,9 +27,10 @@ import type {
 } from "./types";
 import { createAdoptionController, workspaceAfterDiscard } from "./workspace-adoption-controller";
 import { createAgentsController } from "./workspace-agents-controller";
+import { createSetAsideController } from "./workspace-set-aside-controller";
 import { createBriefController } from "./workspace-brief-controller";
 import { admissionNotice, buildErrorNotice, confirmBuildAgreements, designBuildRecovery, visibleAddition, type BuildAdmissionNotice, type BuildErrorNotice } from "./workspace-build-admission";
-import { buildWorkspaceAgreementLists, hasMissingAgreementTitle, settleSetAside } from "./workspace-build-agreements";
+import { buildWorkspaceAgreementLists, hasMissingAgreementTitle, setAsideOffers } from "./workspace-build-agreements";
 import { createCompanionController } from "./workspace-companion-controller";
 import { createCurrentDesignReader } from "./workspace-current-design";
 import { announceProposalUpdate, WorkspaceNeedsYouTray, WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
@@ -112,11 +112,9 @@ function openWorkspace(
   let pendingBuild: BuildOperation | undefined;
   let buildError: BuildErrorNotice | undefined;
   let buildAdmission: BuildAdmissionNotice | undefined;
-  let buildOutcome: string | undefined;
   let buildToPause: PausableBuild | undefined;
   let verdictRead: VerdictRead | null = null;
   let verdictError: string | null = null;
-  let setAside: SetAsideSelection | undefined;
   let mergeNotice: MergeNotice | undefined;
   let selected: SelectedChangeContent | null = null;
   let readError: { message: string; workspaceReplaced?: boolean } | null = null;
@@ -198,6 +196,17 @@ function openWorkspace(
     refresh: () => { void refresh(); },
   });
   const exportAgreed: AgreedDiagramExport = (input) => request("export_agreed_design_view", input);
+  const setAsides = createSetAsideController({
+    request, refresh: () => refresh(), render, navigate: (next) => navigate(next), visit: () => visit,
+    session: () => sessionCtrl.state.session, isSessionActive: sessionCtrl.isActive, workspace: () => workspace,
+    claimBuildOperation: (action) => {
+      if (pendingBuild !== undefined || !canAct()) return false;
+      pendingBuild = action;
+      buildError = undefined;
+      return true;
+    },
+    releaseBuildOperation: () => { pendingBuild = undefined; },
+  });
 
   function unsaved(): boolean {
     return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.designNote?.words.length ?? 0) > 0 ||
@@ -208,7 +217,7 @@ function openWorkspace(
     getAddress: () => address,
     setAddress: (next) => {
       visit++;
-      setAside = undefined;
+      setAsides.state.opening = undefined;
       if (answerDraft?.value.saveProblem === "clear_changed") answerDraft = null;
       currentDesign.selectionChanged(address.kind === "project-design", next.kind === "project-design");
       adoption.followAddress(workspaceURL(address), workspaceURL(next), showsOpenBuild(next, workspace?.open_build));
@@ -373,7 +382,6 @@ function openWorkspace(
     if (pendingBuild !== undefined || !sessionCtrl.isActive() || (reconnecting && agreementAction === undefined)) return;
     pendingBuild = action;
     buildError = undefined;
-    buildOutcome = undefined;
     const owner = sessionCtrl.state.session;
     const { operation, payload } = action;
     const add = action.operation === "add_to_build" ? action.payload : undefined;
@@ -414,45 +422,6 @@ function openWorkspace(
     }
     pendingBuild = undefined;
     render(add !== undefined);
-  }
-
-  // selectSetAside opens the Set aside confirmation for one request.
-  function selectSetAside(selection: SetAsideSelection) {
-    setAside = selection;
-    render();
-  }
-
-  // setAsideChange sends one confirmed Set aside and settles it (settleSetAside).
-  // waiting reports whether the person still waits on the confirmation: only
-  // then does a build it ended move the page to Work, and otherwise a problem
-  // shows on the page. Both apply only to the visit and session that sent it.
-  async function setAsideChange(
-    payload: Operations["set_aside_change"]["request"], waiting: () => boolean,
-  ): Promise<SetAsideOutcome> {
-    if (pendingBuild !== undefined || !canAct()) return { kind: "not_sent" };
-    pendingBuild = { operation: "set_aside_change", payload };
-    buildError = undefined;
-    buildOutcome = undefined;
-    const startedAt = visit;
-    const owner = sessionCtrl.state.session;
-    const hadBuild = workspace?.open_build !== undefined;
-    render();
-    const reply = await request("set_aside_change", payload);
-    const reread = (reply.ok || reply.kind !== "session") && await refresh();
-    const current = owner === sessionCtrl.state.session && sessionCtrl.isActive();
-    const outcome = settleSetAside(payload, reply, current && reread ? workspace ?? undefined : undefined);
-    if (current && visit === startedAt) {
-      if (outcome.kind === "set_aside" && hadBuild && reread && workspace?.open_build === undefined) {
-        if (waiting()) navigate({ kind: "project" });
-        buildOutcome = "The build ended.";
-      } else if (outcome.kind !== "set_aside" && !waiting()) {
-        buildError = { message: outcome.kind === "refused" ? outcome.message
-          : "Highbay couldn’t confirm whether the request was set aside. Before trying again, open the project and check whether this request appears under ‘Set aside’." };
-      }
-    }
-    pendingBuild = undefined;
-    render();
-    return current ? outcome : { kind: "unconfirmed" };
   }
 
   async function agreeProposal(
@@ -705,10 +674,14 @@ function openWorkspace(
       workspace,
       agreementTitles,
       missingAgreementTitle,
-      setAsideChange,
+      setAsides.send,
       (agreement) => void updateBuild({ operation: "restore_set_aside_change", payload: agreement }),
     );
     const buildAvailability = pendingBuild !== undefined || proposalPending ? "unavailable" : actionAvailability;
+    const endOpenBuild = openBuildExit(workspace, included[0]?.setAside, buildAvailability,
+      (selection) => setAsides.open(selection, "working_copy_review"));
+    const offers = setAsideOffers({ included, waitingAgreements, preparingAgreements, includedSetAside },
+      endOpenBuild?.setAside);
     const buildRunAction = buildRunActionState(actionAvailability, target?.id, pendingBuild, missingAgreementTitle, proposalPending);
     const agreementPhase = agreementAction?.visit === visit ? agreementAction.phase : undefined;
     const buildRecovery = agreementPhase === undefined && !showBuild && address.kind === "change" && !address.discover &&
@@ -829,7 +802,7 @@ function openWorkspace(
           <p className="recovery-banner" role="alert">{proposalError}</p>
         )}
         <CopyUpdateReviews workspace={workspace} scope={{ visit, session }} availability={actionAvailability}
-          endOpenBuild={openBuildExit(workspace, included[0]?.setAside, buildAvailability, selectSetAside)}
+          endOpenBuild={endOpenBuild}
           request={request} onRefresh={() => void refresh()}>
           {(openCopyReview) => <WorkspaceStageBody openCopyReview={openCopyReview}
             draftScope={draftScope}
@@ -864,7 +837,6 @@ function openWorkspace(
           testFindings={testFindings}
           testFindingsError={testFindingsError}
           buildError={buildErrorForView}
-          buildOutcome={buildOutcome}
           buildRecovery={buildRecovery}
           agreementPhase={agreementPhase}
           mergedDesign={mergedDesign}
@@ -872,7 +844,7 @@ function openWorkspace(
           verdictError={verdictError}
           verdictActionError={verdictActions.state.error}
           verdictPending={verdictActions.state.pending}
-          onSelectSetAside={selectSetAside}
+          onSelectSetAside={setAsides.open}
           onMergeVerdict={verdictActions.merge}
           onCheckTargetAgain={(targetID, before) => void verdictActions.checkTargetAgain(targetID, before)}
           selected={selected} changeTitle={subject}
@@ -942,8 +914,11 @@ function openWorkspace(
             buildToPause = undefined;
             render();
           }}
-          setAside={setAside} includedSetAside={includedSetAside}
-          onCloseSetAside={() => { setAside = undefined; render(); }}
+          setAside={setAsides.state.opening?.selection}
+          setAsideOffers={setAsides.state.opening === undefined ? [] : offers[setAsides.state.opening.place]}
+          onCloseSetAside={setAsides.close} setAsideNotice={setAsides.shownNotice(workspace)}
+          onDismissSetAsideNotice={setAsides.dismissNotice}
+          home={hasCurrentDesign || address.kind === "project-design" ? "Work" : session.project_name}
           card={card} selected={selected} mergedDesign={mergedDesign} session={session} workspace={workspace} working={working} changes={changes}
           buildStatus={heading} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey} settledWorkerHandles={settledWorkers}
           adoption={adoption} request={request} agents={agents} companion={companion} onNavigate={navigate} onRender={render}

@@ -1,7 +1,9 @@
 // Workspace agreement rows bind the exact saved revision to its available actions.
 import { changeRevisionKey, type WorkspaceAddress } from "./domain/journey";
 import type { BuildAgreementRow, BuildWaitingAction } from "./features/build/build-view";
-import type { SetAsideOutcome, SetAsideSelection } from "./features/build/set-aside-dialog";
+import type {
+  SetAsideOutcome, SetAsidePlace, SetAsidePress, SetAsideSelection,
+} from "./features/build/set-aside-dialog";
 import { replyUnconfirmed, type Outcome } from "./transport";
 import type { BuildAgreement, Operations, WorkspaceOverview } from "./types";
 import type { BuildOperation } from "./workspace-route";
@@ -71,13 +73,33 @@ export function settleSetAside(
   return { kind: "refused", message: reply.message, reread: read !== undefined };
 }
 
+// setAsideOffers lists the Set aside actions each place offers on one read:
+// request rows offer theirs only once every request title is read, a failed
+// verdict offers the build's own for the request its run names, and a working
+// copy review offers the one that ends the build it waits on. An open
+// confirmation offers its action again only while its place still does.
+export function setAsideOffers(
+  lists: Pick<WorkspaceAgreementLists, "included" | "waitingAgreements" | "preparingAgreements" | "includedSetAside">,
+  endOpenBuild: SetAsideSelection | undefined,
+): Record<SetAsidePlace, readonly SetAsideSelection[]> {
+  return {
+    request_row: [...lists.included, ...lists.waitingAgreements, ...lists.preparingAgreements]
+      .flatMap((row: BuildAgreementRow) => row.setAside === undefined ? [] : [row.setAside]),
+    verdict: lists.includedSetAside,
+    working_copy_review: endOpenBuild === undefined ? [] : [endOpenBuild],
+  };
+}
+
+// WorkspaceAgreementLists is the build membership rows of one workspace read.
+type WorkspaceAgreementLists = ReturnType<typeof buildWorkspaceAgreementLists>;
+
 // buildWorkspaceAgreementLists derives the included, waiting, preparing, and
 // set-aside build membership rows from the saved workspace overview.
 export function buildWorkspaceAgreementLists(
   workspace: WorkspaceOverview,
   agreementTitles: ReadonlyMap<string, string>,
   missingAgreementTitle: boolean,
-  onSetAside: (payload: Operations["set_aside_change"]["request"], waiting: () => boolean) => Promise<SetAsideOutcome>,
+  onSetAside: (payload: Operations["set_aside_change"]["request"], press: SetAsidePress) => Promise<SetAsideOutcome>,
   onRestore: (agreement: BuildAgreement) => void,
 ) {
   const agreementRow = (agreement: BuildAgreement) => agreementRowFor(agreement, agreementTitles);
@@ -100,7 +122,7 @@ export function buildWorkspaceAgreementLists(
       ...row, detail: [detail, approval].filter(Boolean).join(" ") || undefined,
       setAside: missingAgreementTitle ? undefined : {
         kind: "waiting", id: row.id, title: row.title, holdsApproval, blocksOrder: row.id === blockerKey,
-        confirm: (waiting) => onSetAside({ agreement, from: { kind: "waiting" } }, waiting),
+        confirm: (press) => onSetAside({ agreement, from: { kind: "waiting" } }, press),
       },
     };
   };
@@ -131,7 +153,7 @@ export function buildWorkspaceAgreementLists(
     (agreement, index): SetAsideSelection => ({
       kind: "included", id: changeRevisionKey(agreement), title: agreementRow(agreement).title, targetID: activeTarget.id,
       endsBuild: index === 0, hasDependentChanges: index < activeTarget.agreements.length - 1,
-      confirm: (waiting) => onSetAside({ agreement, from: { kind: "current_target", target_id: activeTarget.id } }, waiting),
+      confirm: (press) => onSetAside({ agreement, from: { kind: "current_target", target_id: activeTarget.id } }, press),
     }),
   );
 
