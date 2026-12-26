@@ -225,16 +225,17 @@ func (o *teamObservation) terminalsLost() {
 	o.terminals, o.terminalsKnown = nil, false
 }
 
-// hasLiveManagedTerminal reports whether the saved session still has a live
-// terminal in the current Herdr Core inventory.
-func (o *teamObservation) hasLiveManagedTerminal(binding managedTerminalBinding, project string) bool {
+// managedTerminalNeedsCheck reports a saved binding missing a matching live
+// terminal in an established inventory. A disconnected subscription is
+// insufficient evidence even to select a binding for this check.
+func (o *teamObservation) managedTerminalNeedsCheck(binding managedTerminalBinding, project string) bool {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	if !o.terminalsKnown {
 		return false
 	}
 	terminal, ok := o.terminals[binding.address]
-	return ok && terminal.State == hc.StateLive && binding.matches(terminal.Labels, project)
+	return !ok || terminal.State != hc.StateLive || !binding.matches(terminal.Labels, project)
 }
 
 // chorusRead records the outcome of a Chorus read. A nil view leaves prior

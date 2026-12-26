@@ -966,12 +966,12 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	// Finished, LabelsChanged (removing managed label), and Snapshot (absent).
 	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
 	assert.Equal(t, "t4", server.state.Record.Agents[handle].Terminal)
-	server.reconcileObservedManagedTerminals(t.Context(), fakes.core, hc.Event{Terminal: "t4", Change: hc.Finished{}}, record.ID)
+	server.reconcileManagedTerminalEvent(t.Context(), hc.Event{Terminal: "t4", Change: hc.Finished{}}, record.ID)
 	assert.Empty(t, server.state.Record.Agents[handle].Terminal)
 
 	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
 	assert.Equal(t, "t5", server.state.Record.Agents[handle].Terminal)
-	server.reconcileObservedManagedTerminals(t.Context(), fakes.core, hc.Event{
+	server.reconcileManagedTerminalEvent(t.Context(), hc.Event{
 		Terminal: "t5",
 		Change:   hc.LabelsChanged{Labels: map[string]string{labelProject: record.ID, labelRole: "guide"}},
 	}, record.ID)
@@ -984,14 +984,14 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	fakes.core.mu.Lock()
 	fakes.core.callErr = hc.ErrClosed
 	fakes.core.mu.Unlock()
-	server.reconcileObservedManagedTerminals(t.Context(), fakes.core, snapshot, record.ID)
+	server.reconcileManagedTerminalInventory(t.Context())
 	assert.Equal(t, "t6", server.state.Record.Agents[handle].Terminal, "an unavailable lookup preserves the address")
 
 	fakes.core.mu.Lock()
 	fakes.core.callErr = nil
 	delete(fakes.core.terminals, "t6")
 	fakes.core.mu.Unlock()
-	server.reconcileObservedManagedTerminals(t.Context(), fakes.core, snapshot, record.ID)
+	server.reconcileManagedTerminalInventory(t.Context())
 	assert.Empty(t, server.state.Record.Agents[handle].Terminal)
 
 	// RecordStoppedManagedTerminals reloads project.json so CLI stop
@@ -1017,7 +1017,7 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	relabeled, err := fakes.core.Label(t.Context(), "t8", map[string]string{labelManaged: ""})
 	require.NoError(t, err)
 	require.Equal(t, hc.StateLive, relabeled.State)
-	server.reconcileObservedManagedTerminals(t.Context(), fakes.core, snapshot, record.ID)
+	server.reconcileManagedTerminalInventory(t.Context())
 	assert.Empty(t, server.state.Record.Agents[handle].Terminal,
 		"a live terminal that no longer belongs to the managed guide loses its saved address")
 
@@ -1028,7 +1028,7 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	guide, found := guideRole(roles)
 	require.True(t, found)
 	assert.False(t, guide.HasManagedBinding, "a terminal on another machine is not this server's")
-	server.reconcileObservedManagedTerminals(t.Context(), fakes.core, snapshot, record.ID)
+	server.reconcileManagedTerminalInventory(t.Context())
 	_, roles = server.currentTeam()
 	guide, found = guideRole(roles)
 	require.True(t, found)
@@ -1231,7 +1231,7 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		terminal, err := fakes.core.Label(t.Context(), terminal.Address, map[string]string{labelManaged: ""})
 		require.NoError(t, err)
 		observeCore(t, server, fakes)
-		server.reconcileObservedManagedTerminals(t.Context(), fakes.core, hc.Event{
+		server.reconcileManagedTerminalEvent(t.Context(), hc.Event{
 			Terminal: terminal.Address, Change: hc.LabelsChanged{Labels: terminal.Labels, Record: &terminal},
 		}, server.state.Record.ID)
 		assert.Empty(t, server.state.managedTerminalBindings(), "the user-owned terminal is no longer a managed binding")

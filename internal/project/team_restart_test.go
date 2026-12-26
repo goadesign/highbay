@@ -62,7 +62,7 @@ func TestRestartedGuideSurvivesDelayedSnapshot(t *testing.T) {
 
 	projectID := server.state.Record.ID
 	server.team.observed.applyTerminals(core.update, projectID)
-	server.reconcileObservedManagedTerminals(t.Context(), core, core.update, projectID)
+	server.reconcileManagedTerminalInventory(t.Context())
 	live, found := fakes.core.record("t2")
 	require.True(t, found)
 	require.Equal(t, hc.StateLive, live.State)
@@ -258,7 +258,7 @@ func TestReopenedGuideIgnoresOrphanedWatch(t *testing.T) {
 				require.NoError(t, server.Close())
 				require.NoError(t, server.state.RecordStoppedManagedTerminals([]hc.Terminal{ended}))
 			} else {
-				server.reconcileObservedManagedTerminals(t.Context(), fakes.core,
+				server.reconcileManagedTerminalEvent(t.Context(),
 					hc.Event{Terminal: terminal, Change: hc.Removed{}}, record.ID)
 				require.NoError(t, server.Close())
 			}
@@ -321,7 +321,9 @@ func TestManagedGuideEndSurvivesBindingWriteFailure(t *testing.T) {
 		Handle: guide.Handle, LastSeenUnix: reopened.now().Unix(), WatchingOnThisServer: true,
 	}}}, true)
 	assert.Equal(t, genhighbay.RoleAvailability("stopped"), roleOf(t, reopened, "guide").Availability)
-	reopened.reconcileObservedManagedTerminals(t.Context(), fakes.core, hc.Snapshot{}, record.ID)
+	_, err = reopened.team.terminals.client(t.Context(), reopened.team.dependencies.DialTerminals)
+	require.NoError(t, err)
+	reopened.reconcileManagedTerminalInventory(t.Context())
 	assert.Empty(t, managedGuideAddress(reopened), "the confirmed end releases the old binding")
 }
 
