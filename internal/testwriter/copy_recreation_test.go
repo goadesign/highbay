@@ -5,6 +5,8 @@
 package testwriter
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -53,7 +55,7 @@ func TestRecreateCopyRestoresStagedFiles(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			ctx := t.Context()
-			f := newRecreationFixture(t, relative)
+			f := newRecreationFixture(t, relative, nil)
 			f.deleteCopy(t)
 			index, objects := f.gitState(t)
 
@@ -252,7 +254,7 @@ func TestInspectMissingCopyRefusesWhatItCannotVerify(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			f := newRecreationFixture(t, false)
+			f := newRecreationFixture(t, false, nil)
 			if tc.before != nil {
 				tc.before(t, f)
 			}
@@ -280,7 +282,7 @@ func TestRecreateCopyLeavesThePathToWhoeverHoldsIt(t *testing.T) {
 	t.Run("a replacement wins at publication", func(t *testing.T) {
 		t.Parallel()
 		ctx := t.Context()
-		f := newRecreationFixture(t, false)
+		f := newRecreationFixture(t, false, nil)
 		f.deleteCopy(t)
 		recreation, err := ClaimCopyRecreation(ctx, f.repo, TestsRole, f.update)
 		require.NoError(t, err)
@@ -308,7 +310,7 @@ func TestRecreateCopyLeavesThePathToWhoeverHoldsIt(t *testing.T) {
 	t.Run("the original comes back", func(t *testing.T) {
 		t.Parallel()
 		ctx := t.Context()
-		f := newRecreationFixture(t, false)
+		f := newRecreationFixture(t, false, nil)
 		f.deleteCopy(t)
 		recreation, err := ClaimCopyRecreation(ctx, f.repo, TestsRole, f.update)
 		require.NoError(t, err)
@@ -332,7 +334,7 @@ func TestRecreateCopyLeavesThePathToWhoeverHoldsIt(t *testing.T) {
 	t.Run("the private folder is gone", func(t *testing.T) {
 		t.Parallel()
 		ctx := t.Context()
-		f := newRecreationFixture(t, false)
+		f := newRecreationFixture(t, false, nil)
 		f.deleteCopy(t)
 		recreation, err := ClaimCopyRecreation(ctx, f.repo, TestsRole, f.update)
 		require.NoError(t, err)
@@ -354,7 +356,7 @@ func TestRecreateCopyLeavesThePathToWhoeverHoldsIt(t *testing.T) {
 	t.Run("a registration replaced after publication", func(t *testing.T) {
 		t.Parallel()
 		ctx := t.Context()
-		f := newRecreationFixture(t, false)
+		f := newRecreationFixture(t, false, nil)
 		f.deleteCopy(t)
 		recreation, err := ClaimCopyRecreation(ctx, f.repo, TestsRole, f.update)
 		require.NoError(t, err)
@@ -444,7 +446,7 @@ func TestRecreateCopyKeepsAFolderItDidNotFinish(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			ctx := t.Context()
-			f := newRecreationFixture(t, false)
+			f := newRecreationFixture(t, false, nil)
 			f.deleteCopy(t)
 			unfinished, err := ClaimCopyRecreation(ctx, f.repo, TestsRole, f.update)
 			require.NoError(t, err)
@@ -486,7 +488,7 @@ func TestRecreateCopyKeepsAFolderItDidNotFinish(t *testing.T) {
 	t.Run("a lock after the claim refuses", func(t *testing.T) {
 		t.Parallel()
 		ctx := t.Context()
-		f := newRecreationFixture(t, false)
+		f := newRecreationFixture(t, false, nil)
 		f.deleteCopy(t)
 		recreation, err := ClaimCopyRecreation(ctx, f.repo, TestsRole, f.update)
 		require.NoError(t, err)
@@ -510,7 +512,8 @@ func TestRecreateCopyKeepsAFolderItDidNotFinish(t *testing.T) {
 
 // TestPrivateFolderErrorNamesNoPath checks that a failed file operation or
 // git command on a private folder keeps why it failed without the folder's
-// path, which only CopyRecreationObservation carries.
+// path, which only CopyRecreationObservation carries. A git listing read as
+// it prints fails with the same error as git's.
 func TestPrivateFolderErrorNamesNoPath(t *testing.T) {
 	t.Parallel()
 	folder := filepath.Join(t.TempDir(), stagePrefix+"gone")
@@ -518,6 +521,9 @@ func TestPrivateFolderErrorNamesNoPath(t *testing.T) {
 	_, ran := git(t.Context(), folder, nil, "status")
 	require.ErrorContains(t, opened, folder)
 	require.ErrorContains(t, ran, folder)
+	streamed := gitEntries(t.Context(), folder, func(string) error { return nil }, "status")
+	require.Error(t, streamed)
+	assert.Equal(t, ran.Error(), streamed.Error(), "a streamed listing fails as git does")
 
 	err := privateFolderError("open", opened)
 	assert.ErrorIs(t, err, fs.ErrNotExist)
@@ -528,15 +534,90 @@ func TestPrivateFolderErrorNamesNoPath(t *testing.T) {
 	assert.NotContains(t, err.Error(), folder)
 }
 
+// TestCopyReadersStreamALargeIndex gives a held copy an index whose listings
+// are longer than maxGitStdout, the most output git keeps for one command.
+// The update's review reads such an index, and finds the update's own file
+// once it is marked skip-worktree after every other entry. With that many
+// entries staged instead, written into the index alone, recreation refuses
+// a skip-worktree entry early or last and a last entry only marked to be
+// added, removes a private folder holding none of the files, and recreates
+// the copy.
+func TestCopyReadersStreamALargeIndex(t *testing.T) {
+	t.Parallel()
+	large, last := largeIndexFiles()
+	t.Run("update review", func(t *testing.T) {
+		t.Parallel()
+		// The fixture's own review reads this index as installed.
+		f := newRecreationFixture(t, false, large)
+		assert.Greater(t, len(runGit(t, f.wc.Dir(), "ls-files", "-v", "-z")), maxGitStdout)
+		runGit(t, f.wc.Dir(), "update-index", "--skip-worktree", "service.go")
+		review, err := f.wc.InspectCopyAdvance(t.Context(), f.update)
+		require.NoError(t, err)
+		assert.Equal(t, CopyAdvanceUnverified, review.State)
+	})
+	t.Run("recreation", func(t *testing.T) {
+		t.Parallel()
+		ctx := t.Context()
+		f := newRecreationFixture(t, false, nil)
+		// Each staged entry reuses README.md's committed content.
+		blob := runGit(t, f.wc.Dir(), "rev-parse", "HEAD:README.md")
+		var entries strings.Builder
+		for name := range large {
+			fmt.Fprintf(&entries, "100644 %s\t%s\n", blob, name)
+		}
+		runGitStdin(t, f.wc.Dir(), entries.String(), "update-index", "--index-info")
+		f.deleteCopy(t)
+		added := runGit(t, f.aside, "diff-index", "--cached", "--name-status", "-z", "--diff-filter=AD", "HEAD")
+		assert.Greater(t, len(added), maxGitStdout)
+		inspect := func() MissingCopyState {
+			t.Helper()
+			state, err := InspectMissingCopy(ctx, f.repo, TestsRole, f.update)
+			require.NoError(t, err)
+			return state
+		}
+		// The moved copy still names the registration, so Git run there
+		// changes the registration's index. A refusal at an early entry
+		// stops git before it prints the rest.
+		runGit(t, f.aside, "update-index", "--skip-worktree", "README.md")
+		assert.Equal(t, MissingCopyStagedStateUnavailable, inspect(), "an early skip-worktree entry")
+		runGit(t, f.aside, "update-index", "--no-skip-worktree", "README.md")
+		runGit(t, f.aside, "update-index", "--skip-worktree", "service.go")
+		assert.Equal(t, MissingCopyStagedStateUnavailable, inspect(), "a late skip-worktree entry")
+		runGit(t, f.aside, "update-index", "--no-skip-worktree", "service.go")
+		writeFiles(t, f.aside, map[string]string{"zz-marked.txt": "marked\n"})
+		runGit(t, f.aside, "add", "-N", "zz-marked.txt")
+		assert.Equal(t, MissingCopyStagedStateUnavailable, inspect(), "a late entry only marked to be added")
+		runGit(t, f.aside, "rm", "--quiet", "--cached", "zz-marked.txt")
+		require.Equal(t, MissingCopyRecreatable, inspect())
+
+		// The empty folder lacks every staged file, and status lists each.
+		unfinished, err := ClaimCopyRecreation(ctx, f.repo, TestsRole, f.update)
+		require.NoError(t, err)
+		require.NoError(t, RemoveCopyRecreation(ctx, f.repo, TestsRole, f.update, unfinished))
+		assert.NoDirExists(t, filepath.Join(f.wc.gitDir, unfinished.Stage))
+		recreation, err := ClaimCopyRecreation(ctx, f.repo, TestsRole, f.update)
+		require.NoError(t, err)
+		state, err := RecreateCopy(ctx, f.repo, TestsRole, f.update, recreation)
+		require.NoError(t, err)
+		assert.Equal(t, CopyRecreationInstalled, state)
+		assert.FileExists(t, filepath.Join(f.wc.Dir(), filepath.FromSlash(last)))
+	})
+}
+
 // newRecreationFixture makes the test writer's copy of a new project, then
 // installs an update's files without moving the branch and stages work only
 // the copy's index holds: an edit with an unstaged edit on top, a new
 // executable script and a symbolic link, beside an untracked file. With
 // relative, Git records the copy and its registration by relative paths.
-func newRecreationFixture(t *testing.T, relative bool) recreationFixture {
+// The project commits files beside its own service.go and README.md.
+func newRecreationFixture(t *testing.T, relative bool, files map[string]string) recreationFixture {
 	t.Helper()
 	ctx := t.Context()
-	repo, _ := newProject(t, map[string]string{"service.go": "package service\n", "README.md": "shop\n"})
+	project := map[string]string{"service.go": "package service\n", "README.md": "shop\n"}
+	for name, content := range files {
+		project[name] = content
+	}
+	repo, _ := newProject(t, project)
 	if relative {
 		runGit(t, repo, "config", "worktree.useRelativePaths", "true")
 	}
@@ -576,6 +657,22 @@ func newRecreationFixture(t *testing.T, relative bool) recreationFixture {
 	}
 }
 
+// largeIndexFiles returns files with long paths, enough of them that each
+// listing of an index holding them prints more than maxGitStdout: every
+// listing prints at least a status letter, a separator and a NUL beside a
+// path. Each path stays within every file system's limits and sorts after
+// README.md and before the fixture's service.go; the last one is returned.
+func largeIndexFiles() (map[string]string, string) {
+	folder := strings.Repeat("a", 200) + "/" + strings.Repeat("b", 200)
+	files := map[string]string{}
+	var last string
+	for listed := 0; listed <= maxGitStdout; listed += len(last) + 3 {
+		last = fmt.Sprintf("%s/%05d-%s", folder, len(files), strings.Repeat("c", 90))
+		files[last] = "large\n"
+	}
+	return files, last
+}
+
 // deleteCopy moves the copy's folder out of the project, where nothing in
 // Git can find it; the original copy stays aside for a test that returns it.
 func (f *recreationFixture) deleteCopy(t *testing.T) {
@@ -584,12 +681,13 @@ func (f *recreationFixture) deleteCopy(t *testing.T) {
 	require.NoError(t, os.Rename(f.wc.Dir(), f.aside))
 }
 
-// gitState returns the deleted copy's index bytes and the names of the
-// repository's object files.
-func (f recreationFixture) gitState(t *testing.T) ([]byte, []string) {
+// gitState returns the SHA-256 digest of the deleted copy's index and the
+// names of the repository's object files.
+func (f recreationFixture) gitState(t *testing.T) (string, []string) {
 	t.Helper()
-	index, err := os.ReadFile(filepath.Join(f.wc.gitDir, "index"))
+	raw, err := os.ReadFile(filepath.Join(f.wc.gitDir, "index"))
 	require.NoError(t, err)
+	index := fmt.Sprintf("%x", sha256.Sum256(raw))
 	objects := filepath.Join(runGit(t, f.repo, "rev-parse", "--path-format=absolute", "--git-common-dir"), "objects")
 	var names []string
 	require.NoError(t, filepath.WalkDir(objects, func(name string, d fs.DirEntry, err error) error {
