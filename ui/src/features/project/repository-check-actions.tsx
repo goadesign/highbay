@@ -24,7 +24,7 @@ import { RunningCheckNotice, runningCheckStopDescription } from "./running-check
 export interface RepositoryCheckControls {
   changeFor: (opID: string) => CheckAction<RepositoryCheckChange> | undefined;
   onStop?: (check: RepositoryCheck) => void;
-  onRestart?: (check: RepositoryCheck, keepFocus?: boolean) => void;
+  onRestart?: (check: RepositoryCheck, keepFocus: boolean) => void;
   onRetryCleanup?: (opID: string) => void;
   takeRestartFocus: (opID: string) => boolean;
   takeRestartedNoticeFocus?: (check: RepositoryCheck["check"], runningOpID: string) => boolean;
