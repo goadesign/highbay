@@ -22,6 +22,7 @@ interface WalkViewProps {
   snapshot: StudioSnapshot;
   agreement?: (closing: boolean) => React.ReactNode;
   agreementDescribesFlow?: boolean;
+  reviewRecovery?: React.ReactNode;
   note?: React.ReactNode;
   disabled: boolean;
   exportAgreed: AgreedDiagramExport;
@@ -32,7 +33,7 @@ interface WalkViewProps {
 type WalkFeedback = (row: CorrectionRow, position: WalkPosition, branch?: string) => React.ReactNode;
 
 // WalkView reads a saved proposal without recording a review or changing the design.
-export function WalkView({ changeID, revision, saved, earlier, overviewAddress, position, flows, snapshot, agreement, agreementDescribesFlow, note, disabled, exportAgreed, onNavigate, feedback }: WalkViewProps) {
+export function WalkView({ changeID, revision, saved, earlier, overviewAddress, position, flows, snapshot, agreement, agreementDescribesFlow, reviewRecovery, note, disabled, exportAgreed, onNavigate, feedback }: WalkViewProps) {
   const designAddress = (design: DesignPosition): WorkspaceAddress =>
     ({ kind: "change", id: changeID, proposal: { revision, saved, design } });
   const scope: WalkPosition = { kind: "scope" };
@@ -99,6 +100,7 @@ export function WalkView({ changeID, revision, saved, earlier, overviewAddress, 
           <div className="walk-bar-end">{agreement(position.kind === "scope")}</div>
         )}
       </nav>
+      {reviewRecovery === undefined ? null : <p className="walk-status">{reviewRecovery}</p>}
       {snapshot.stale ? <p className="walk-status" role="status">Showing the last evaluated design.</p> : null}
       {position.kind === "scope" ? (
         <WalkReading boundary={boundary} index={index} snapshot={snapshot}

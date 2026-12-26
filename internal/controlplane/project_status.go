@@ -83,7 +83,7 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 		// the status names none of its steps; the stage stays.
 		if selected.shown {
 			status.Attention = attention
-			if request := c.projectStatusCardAttention(ctx, selected); request != "" {
+			if request := c.projectStatusCardAttention(ctx, selected, team); request != "" {
 				status.Attention = request
 			}
 		}
@@ -283,13 +283,13 @@ func (selected projectStatusSelection) agreedRevisionLanded() bool {
 
 // projectStatusCardAttention names what the selected card, which GetWorkspace
 // shows, asks of its owner in Needs you: first a Design update awaiting the
-// owner's decision, then its proposal's questions or agreement from the
+// owner's decision, then any retry, questions or ready agreement from the
 // proposalRequest GetWorkspace lists. A deferred proposal waits on its Work
 // row and asks nothing, nor does one blocked on the team's work. A failed
 // agreement read is recorded on ctx's span, and questions found before it are
 // still named, as Needs you lists them.
 func (c *ControlPlane) projectStatusCardAttention(
-	ctx context.Context, selected projectStatusSelection,
+	ctx context.Context, selected projectStatusSelection, team *genhighbay.TeamSnapshot,
 ) string {
 	record := selected.record
 	if len(record.designUpdatesAwaitingOwner()) > 0 {
@@ -300,18 +300,23 @@ func (c *ControlPlane) projectStatusCardAttention(
 	}
 	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
 	storyState, _ := c.storyOpStateAt(record.owner, wsDir, wsDev, wsIno)
-	request, err := c.proposalRequest(ctx, selected.readable, storyState, record)
+	request, err := c.proposalRequest(ctx, selected.readable, storyState, record, team)
 	if err != nil {
 		span := trace.SpanFromContext(ctx)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "read proposal agreement")
 	}
 	switch {
+	case request.reviewRecovery != nil:
+		if _, reconnect := request.reviewRecovery.Action.AsReconnect(); reconnect {
+			return "Check the Skeptic’s connection from the proposal’s Overview."
+		}
+		return "Retry the design review from the proposal’s Overview."
 	case slices.ContainsFunc(request.questions, func(q proposalQuestion) bool { return !q.reviewsAgreement }):
 		return "Answer the proposal’s questions."
 	case len(request.questions) > 0:
 		return "Review the proposed changes."
-	case !request.agreeable:
+	case request.agreementState != "ready":
 		return ""
 	case record.agreedRevision() == "":
 		return "Review and confirm the change."

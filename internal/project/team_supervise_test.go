@@ -39,6 +39,25 @@ type heldBuilderRead struct {
 	release <-chan struct{}
 }
 
+// missedTerminalCore lets the test hold the team lock until the subscriber
+// returns from applying a missed update.
+type missedTerminalCore struct {
+	TeamTerminals
+	delivered chan<- struct{}
+}
+
+// SubscribeEvents acknowledges the missed update only after the callback returns.
+func (c missedTerminalCore) SubscribeEvents(
+	ctx context.Context, labels map[string]string, emit func(hc.StreamUpdate),
+) error {
+	return c.TeamTerminals.SubscribeEvents(ctx, labels, func(update hc.StreamUpdate) {
+		emit(update)
+		if _, ok := update.(hc.Missed); ok {
+			close(c.delivered)
+		}
+	})
+}
+
 // GetBuilderAssignment completes when the test releases the work read.
 func (s heldBuilderRead) GetBuilderAssignment(context.Context) (*genhighbay.BuilderAssignmentOutcome, error) {
 	close(s.started)
@@ -145,6 +164,57 @@ func TestSuperviseFollowsTerminals(t *testing.T) {
 		assert.Equal(t, 2, fakes.core.dials, "the connection is dialed again")
 		assert.Equal(t, "needs_you", roleOf(t, server, "builder").State, "the fresh snapshot restores the state")
 	})
+}
+
+// TestSuperviseReconcilesAContendedTerminalGap checks that one missed update
+// is enough to retire a removed reviewer even while a team action holds the lock.
+func TestSuperviseReconcilesAContendedTerminalGap(t *testing.T) {
+	server, fakes := teamServer(t)
+	fixtureAssignments(server, false)
+	missed := make(chan struct{})
+	server.team.dependencies.DialTerminals = func(context.Context) (TeamTerminals, error) {
+		core, err := fakes.core.dial()
+		if err != nil {
+			return nil, err
+		}
+		return missedTerminalCore{TeamTerminals: core, delivered: missed}, nil
+	}
+	require.NoError(t, ensureSkepticForTest(server, t.Context()))
+	bindings := server.state.trackedTerminalBindings()
+	require.Len(t, bindings, 1)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	changed := make(chan struct{}, 1)
+	go func() { done <- server.Supervise(ctx, (&assignmentSource{}).read, changed) }()
+	t.Cleanup(func() {
+		cancel()
+		assert.NoError(t, <-done)
+	})
+	require.Eventually(t, server.team.observed.terminalsSeen, 5*time.Second, 10*time.Millisecond)
+	assert.Equal(t, genhighbay.RoleAvailability("running"), roleOf(t, server, "skeptic").Availability)
+
+	func() {
+		server.team.Lock()
+		defer server.team.Unlock()
+		fakes.core.mu.Lock()
+		delete(fakes.core.terminals, bindings[0].address)
+		fakes.core.mu.Unlock()
+		fakes.core.updates <- hc.Missed{}
+		select {
+		case <-missed:
+			assert.Equal(t, bindings, server.state.trackedTerminalBindings())
+		case <-time.After(5 * time.Second):
+			t.Fatal("the missed update waited for the team lock")
+		}
+	}()
+
+	require.EventuallyWithT(t, func(probe *assert.CollectT) {
+		assert.Empty(probe, server.state.trackedTerminalBindings(), "the same missed update must retire the binding")
+	}, 5*time.Second, 10*time.Millisecond)
+	skeptic := roleOf(t, server, "skeptic")
+	assert.Equal(t, genhighbay.RoleAvailability("stopped"), skeptic.Availability)
+	assert.Equal(t, "ended", skeptic.State)
 }
 
 // TestSuperviseFollowsChorus checks the Chorus status and the conversation as
@@ -586,7 +656,7 @@ func TestSuperviseRemindsReportingReviewAndTestWork(t *testing.T) {
 					server.BindAssignments(func(context.Context) (controlplane.TeamAssignments, error) {
 						return controlplane.TeamAssignments{SkepticHasWork: true}, nil
 					})
-					require.NoError(t, server.EnsureSkeptic(t.Context()))
+					require.NoError(t, ensureSkepticForTest(server, t.Context()))
 				} else {
 					require.NoError(t, server.StartRole(userContext(server.state), &genhighbay.StartTeamRolePayload{Role: tc.role}))
 				}
@@ -700,7 +770,7 @@ func TestSuperviseDeduplicatesOverlappingSkepticGenerations(t *testing.T) {
 		}
 		source := &assignmentSource{assignments: skepticSet("gen-a")}
 		supervise(t, server, source)
-		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		require.NoError(t, ensureSkepticForTest(server, t.Context()))
 		record, _ := server.currentTeam()
 		skepticHandle, channel := teamName("skeptic", record.ID), "#"+record.Team
 		fakes.chorus.set(func(view *genchorus.SwarmView) {
@@ -765,7 +835,7 @@ func TestSkepticQueueRecoveryReawakensOnce(t *testing.T) {
 			},
 		}}, nil
 	}
-	require.NoError(t, server.EnsureSkeptic(t.Context()))
+	require.NoError(t, ensureSkepticForTest(server, t.Context()))
 	record, _ := server.currentTeam()
 	handle, channel := teamName("skeptic", record.ID), "#"+record.Team
 	server.team.observed.chorusRead(&genchorus.SwarmView{
@@ -853,7 +923,7 @@ func TestSkepticWakesWhenAnExcludedReviewReturns(t *testing.T) {
 			},
 		}}, nil
 	}
-	require.NoError(t, server.EnsureSkeptic(t.Context()))
+	require.NoError(t, ensureSkepticForTest(server, t.Context()))
 	record, _ := server.currentTeam()
 	handle, channel := teamName("skeptic", record.ID), "#"+record.Team
 	server.team.observed.chorusRead(&genchorus.SwarmView{

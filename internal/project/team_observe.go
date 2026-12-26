@@ -225,16 +225,17 @@ func (o *teamObservation) terminalsLost() {
 	o.terminals, o.terminalsKnown = nil, false
 }
 
-// hasLiveManagedTerminal reports whether the saved session still has a live
-// terminal in the current Herdr Core inventory.
-func (o *teamObservation) hasLiveManagedTerminal(binding managedTerminalBinding, project string) bool {
+// managedTerminalNeedsCheck reports a saved binding missing a matching live
+// terminal in an established inventory. A disconnected subscription is
+// insufficient evidence even to select a binding for this check.
+func (o *teamObservation) managedTerminalNeedsCheck(binding managedTerminalBinding, project string) bool {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	if !o.terminalsKnown {
 		return false
 	}
 	terminal, ok := o.terminals[binding.address]
-	return ok && terminal.State == hc.StateLive && binding.matches(terminal.Labels, project)
+	return !ok || terminalProgramEnded(terminal.Terminal) || (!binding.detached && !binding.matches(terminal.Labels, project))
 }
 
 // chorusRead records the outcome of a Chorus read. A nil view leaves prior
@@ -379,7 +380,7 @@ func (o *teamObservation) observeRole(
 	var live []observedTerminal
 	var since time.Time
 	for _, terminal := range terminals {
-		if terminal.State == hc.StateLive {
+		if terminal.State == hc.StateLive && (role.Role != "skeptic" || !terminalProgramEnded(terminal.Terminal)) {
 			live = append(live, terminal)
 		}
 	}
@@ -401,13 +402,21 @@ func (o *teamObservation) observeRole(
 	// status, so Highbay cannot see whether it is working or waiting.
 	var unreported bool
 	managedLaunch := o.launches[role.Handle]
+	var awaitingSkepticTerminal bool
+	if role.Role == "skeptic" && o.terminalsKnown && role.ManagedTerminal != "" &&
+		managedLaunch != nil && managedLaunch.address == role.ManagedTerminal {
+		_, seen := o.terminals[managedLaunch.address]
+		awaitingSkepticTerminal = !seen
+	}
+	var skepticLaunching bool
 	switch {
 	case state.Availability != "running" && state.Availability != "connected" &&
-		managedLaunch != nil && managedLaunch.address == "":
-		// Highbay has begun a launch. The terminal service has yet to
-		// confirm a new address, and no running session has been observed.
+		managedLaunch != nil && (managedLaunch.address == "" || awaitingSkepticTerminal):
+		// The last snapshot predates this launch. Wait for the new terminal
+		// before treating an earlier end as the state of the launched role.
 		state.Availability = "unknown"
 		state.State = "starting"
+		skepticLaunching = role.Role == "skeptic"
 	case len(live) > 1:
 		// Two live terminals claim the role: neither can be called its state.
 		state.HasTerminal = true
@@ -497,6 +506,10 @@ func (o *teamObservation) observeRole(
 				state.ObservedActivity = &activity
 			}
 		}
+	}
+	if role.Role == "skeptic" {
+		delivery := o.reviewerDelivery(role, state.Availability, state.State, live, skepticLaunching)
+		state.ReviewDelivery = &delivery
 	}
 	return state, step != nil && step.pending && state.Activity != nil, recovery, work
 }
@@ -803,13 +816,13 @@ func (o *teamObservation) workerAssignment(role teamRole) string {
 	return "nothing_owed"
 }
 
-// present reports whether the assigned handle is registered and listening
-// or recently active in Chorus. Only the role availability owner uses it.
-func (o *teamObservation) present(now time.Time, handle string) bool {
-	if o.view == nil || !o.chorusConnected {
+// chorusAgentPresent reports whether the assigned handle is listening or
+// recently active in the supplied Chorus snapshot.
+func chorusAgentPresent(view *genchorus.SwarmView, now time.Time, handle string) bool {
+	if view == nil {
 		return false
 	}
-	for _, agent := range o.view.Agents {
+	for _, agent := range view.Agents {
 		if agent.Handle != handle {
 			continue
 		}

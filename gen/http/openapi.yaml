@@ -6469,6 +6469,85 @@ paths:
                             timeout: false
             schemes:
                 - http
+    /studio/changes/{change_id}/reviews/{review_id}/retry:
+        post:
+            tags:
+                - highbay
+            summary: retry_design_review highbay
+            description: Start a Skeptic terminal for the current proposal's incomplete review. Highbay checks the exact owed review and starts a Skeptic terminal if a new session is still needed. The review remains owed until Highbay accepts the report.
+            operationId: highbay#retry_design_review
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Change Card holding the current proposal whose review needs a Skeptic.
+                  required: true
+                  type: string
+                - name: review_id
+                  in: path
+                  description: Server-issued identity of the independent review assigned for one publication of a design. The same content can be offered for another review later.
+                  required: true
+                  type: string
+                  pattern: ^review_[a-z2-7]{26}$
+                - name: retry_design_review_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayRetryDesignReviewRequestBody'
+                    required:
+                        - request_revision
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayRetryDesignReviewForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The proposal changed, the review finished, or the team does not show that a Skeptic needs to start. Read the current proposal again.'
+                    schema:
+                        $ref: '#/definitions/HighbayRetryDesignReviewConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: A coding-agent setting must be corrected before the Skeptic can start.'
+                    schema:
+                        $ref: '#/definitions/HighbayRetryDesignReviewUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'team_unavailable: Highbay could not read the current review, start the Skeptic, or save the launch result.'
+                    schema:
+                        $ref: '#/definitions/HighbayRetryDesignReviewTeamUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: team_unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
     /studio/diagram/export:
         post:
             tags:
@@ -46397,6 +46476,190 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayRetryDesignReviewConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRetryDesignReviewForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRetryDesignReviewRequestBody:
+        title: HighbayRetryDesignReviewRequestBody
+        type: object
+        properties:
+            request_revision:
+                type: string
+                description: Exact proposal revision shown with the retry offer.
+                example: Quia suscipit est quod quo modi.
+        example:
+            request_revision: Quia suscipit est quod quo modi.
+        required:
+            - request_revision
+    HighbayRetryDesignReviewTeamUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRetryDesignReviewUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayRetryRepositoryCheckConflictResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -59056,6 +59319,10 @@ definitions:
         title: ProposalDeferral
         type: object
         properties:
+            agreement_ready:
+                type: boolean
+                description: Whether ordinary Agreement can proceed on the kept proposal without a review waiver.
+                example: true
             question_keys:
                 type: array
                 items:
@@ -59067,8 +59334,9 @@ definitions:
                     - Nihil est non praesentium cupiditate repudiandae doloremque.
                     - Ducimus rem ullam incidunt similique.
                     - Maxime velit est adipisci et.
-        description: A saved choice to review a proposal later. The proposal stays available in Work and its questions stay answerable.
+        description: A proposal kept for later, with the questions the owner can answer in Work and its current Agreement readiness.
         example:
+            agreement_ready: true
             question_keys:
                 - Fugit voluptatum.
                 - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -59076,6 +59344,7 @@ definitions:
                 - Maxime velit est adipisci et.
         required:
             - question_keys
+            - agreement_ready
     ProposeChangePayload:
         title: ProposeChangePayload
         type: object
@@ -62132,6 +62401,44 @@ definitions:
         required:
             - saved_commit
             - commit
+    ReviewRecovery:
+        title: ReviewRecovery
+        type: object
+        properties:
+            action:
+                type: object
+                description: The currently available recovery for this review.
+                example:
+                    kind: reconnect
+                anyOf:
+                    - type: object
+                      properties:
+                        kind:
+                            type: string
+                            enum:
+                                - retry
+                        review_id:
+                            type: string
+                            description: Review waiting for the Skeptic's report.
+                            example: review_zzfyiqx5rzacotkkrchx27jrqz
+                            pattern: ^review_[a-z2-7]{26}$
+                      required:
+                        - review_id
+                        - kind
+                    - type: object
+                      properties:
+                        kind:
+                            type: string
+                            enum:
+                                - reconnect
+                      required:
+                        - kind
+        description: The project owner can retry the exact review when the Skeptic stopped, or check the current reviewer's connection when Highbay observes it is not connected to Project channel.
+        example:
+            action:
+                kind: reconnect
+        required:
+            - action
     ReviseChangePayload:
         title: ReviseChangePayload
         type: object
@@ -73762,6 +74069,8 @@ definitions:
                 type: string
                 description: Bound request_revision when subject_kind is proposal or confirmed.
                 example: Exercitationem modi iure qui.
+            review_recovery:
+                $ref: '#/definitions/ReviewRecovery'
             service_contracts:
                 type: array
                 items:
@@ -74844,7 +75153,7 @@ definitions:
                       title: c
             skeptic_status:
                 type: string
-                description: Skeptic review state for this revision.
+                description: Saved Skeptic review state for this revision. Running records that the Skeptic started for this review. Team availability can change before the report arrives.
                 example: did_not_run
                 enum:
                     - pending
@@ -77107,6 +77416,9 @@ definitions:
                     - Facilis ea recusandae nihil ut consequatur quam.
                 state: unavailable
             request_revision: Exercitationem modi iure qui.
+            review_recovery:
+                action:
+                    kind: reconnect
             service_contracts:
                 - agent_tools:
                     - args_schema: Optio quis vel reiciendis sapiente magnam officiis.
@@ -79676,6 +79988,15 @@ definitions:
                 maxLength: 120
             progress:
                 $ref: '#/definitions/TeamRoleProgress'
+            review_delivery:
+                type: string
+                description: Whether a registered Skeptic can receive review notices in Project channel. Absent for other roles.
+                example: unconfirmed
+                enum:
+                    - subscribed
+                    - joining
+                    - unknown
+                    - unconfirmed
             role:
                 type: string
                 description: Registered role.
@@ -79783,6 +80104,7 @@ definitions:
                       status: pending
                       title: m8
                 updated_at: "2014-03-11T06:07:44Z"
+            review_delivery: unconfirmed
             role: test_writer
             service_key: cd
             state: ended
@@ -79994,6 +80316,7 @@ definitions:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
+                      review_delivery: unconfirmed
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -80066,6 +80389,7 @@ definitions:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
+                      review_delivery: unconfirmed
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -80138,6 +80462,7 @@ definitions:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
+                      review_delivery: unconfirmed
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -80210,6 +80535,7 @@ definitions:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
+                      review_delivery: unconfirmed
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -80397,6 +80723,7 @@ definitions:
                           status: pending
                           title: m8
                     updated_at: "2014-03-11T06:07:44Z"
+                  review_delivery: unconfirmed
                   role: test_writer
                   service_key: cd
                   state: ended
@@ -80469,6 +80796,7 @@ definitions:
                           status: pending
                           title: m8
                     updated_at: "2014-03-11T06:07:44Z"
+                  review_delivery: unconfirmed
                   role: test_writer
                   service_key: cd
                   state: ended
@@ -80541,6 +80869,7 @@ definitions:
                           status: pending
                           title: m8
                     updated_at: "2014-03-11T06:07:44Z"
+                  review_delivery: unconfirmed
                   role: test_writer
                   service_key: cd
                   state: ended
@@ -80613,6 +80942,7 @@ definitions:
                           status: pending
                           title: m8
                     updated_at: "2014-03-11T06:07:44Z"
+                  review_delivery: unconfirmed
                   role: test_writer
                   service_key: cd
                   state: ended
@@ -88782,15 +89112,14 @@ definitions:
         properties:
             request:
                 type: object
-                description: The proposal, design question, Design update, agent request, person question, working copy review, or passing verdict.
+                description: The proposal ready for agreement, incomplete review to retry, design question, Design update, agent request, person question, working copy review, or passing verdict.
                 example:
-                    type: agent
+                    type: design_update
                     value:
-                        handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                        kind: question
-                        role: test_writer
-                        service_key: Expedita dolores fugit vero.
-                        summary: Debitis eligendi ut dignissimos delectus.
+                        change_id: Est amet et consectetur.
+                        request_revision: Soluta libero aut qui.
+                        summary: Debitis sit minus ratione.
+                        update_id: Est hic vitae.
                 anyOf:
                     - type: object
                       properties:
@@ -88869,16 +89198,26 @@ definitions:
                       required:
                         - type
                         - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - review_recovery
+                        value:
+                            $ref: '#/definitions/WorkspaceProposal'
+                      required:
+                        - type
+                        - value
         description: One request for the project owner's attention.
         example:
             request:
-                type: agent
+                type: design_update
                 value:
-                    handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                    kind: question
-                    role: test_writer
-                    service_key: Expedita dolores fugit vero.
-                    summary: Debitis eligendi ut dignissimos delectus.
+                    change_id: Est amet et consectetur.
+                    request_revision: Soluta libero aut qui.
+                    summary: Debitis sit minus ratione.
+                    update_id: Est hic vitae.
         required:
             - request
     WorkspaceChange:
@@ -88906,6 +89245,8 @@ definitions:
                 type: string
                 description: The proposed revision when state is proposal.
                 example: Qui incidunt aperiam quasi modi.
+            review_recovery:
+                $ref: '#/definitions/ReviewRecovery'
             state:
                 type: string
                 description: Current stage of the saved change.
@@ -88923,6 +89264,7 @@ definitions:
             action: none
             change_id: Amet vitae.
             deferral:
+                agreement_ready: true
                 question_keys:
                     - Fugit voluptatum.
                     - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -88938,6 +89280,9 @@ definitions:
                 state: retry
                 strategy: leave_as_is
             request_revision: Qui incidunt aperiam quasi modi.
+            review_recovery:
+                action:
+                    kind: reconnect
             state: reading
             summary: Nesciunt odit rerum molestias quos temporibus.
         required:
@@ -89322,6 +89667,7 @@ definitions:
                     - action: none
                       change_id: Amet vitae.
                       deferral:
+                        agreement_ready: true
                         question_keys:
                             - Fugit voluptatum.
                             - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -89337,11 +89683,15 @@ definitions:
                         state: retry
                         strategy: leave_as_is
                       request_revision: Qui incidunt aperiam quasi modi.
+                      review_recovery:
+                        action:
+                            kind: reconnect
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
                     - action: none
                       change_id: Amet vitae.
                       deferral:
+                        agreement_ready: true
                         question_keys:
                             - Fugit voluptatum.
                             - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -89357,6 +89707,9 @@ definitions:
                         state: retry
                         strategy: leave_as_is
                       request_revision: Qui incidunt aperiam quasi modi.
+                      review_recovery:
+                        action:
+                            kind: reconnect
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
             has_current_design:
@@ -89429,7 +89782,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/WorkspaceProposal'
-                description: Proposals available for agreement, including deferred proposals, newest original brief submission first, with ties by change ID.
+                description: Proposals available for agreement, including explicit review waivers and deferred proposals, newest original brief submission first, with ties by change ID.
                 example:
                     - change_id: Impedit iure ipsum non.
                       request_revision: Aut iure adipisci.
@@ -89487,29 +89840,26 @@ definitions:
                 description: Actual requests requiring the project owner's attention, drawn from readable project state. Open person questions appear in the order they were asked.
                 example:
                     - request:
-                        type: agent
+                        type: design_update
                         value:
-                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                            kind: question
-                            role: test_writer
-                            service_key: Expedita dolores fugit vero.
-                            summary: Debitis eligendi ut dignissimos delectus.
+                            change_id: Est amet et consectetur.
+                            request_revision: Soluta libero aut qui.
+                            summary: Debitis sit minus ratione.
+                            update_id: Est hic vitae.
                     - request:
-                        type: agent
+                        type: design_update
                         value:
-                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                            kind: question
-                            role: test_writer
-                            service_key: Expedita dolores fugit vero.
-                            summary: Debitis eligendi ut dignissimos delectus.
+                            change_id: Est amet et consectetur.
+                            request_revision: Soluta libero aut qui.
+                            summary: Debitis sit minus ratione.
+                            update_id: Est hic vitae.
                     - request:
-                        type: agent
+                        type: design_update
                         value:
-                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                            kind: question
-                            role: test_writer
-                            service_key: Expedita dolores fugit vero.
-                            summary: Debitis eligendi ut dignissimos delectus.
+                            change_id: Est amet et consectetur.
+                            request_revision: Soluta libero aut qui.
+                            summary: Debitis sit minus ratione.
+                            update_id: Est hic vitae.
             waiting_agreement_details:
                 $ref: '#/definitions/WaitingAgreementDetails'
             waiting_agreements:
@@ -89750,6 +90100,7 @@ definitions:
                 - action: none
                   change_id: Amet vitae.
                   deferral:
+                    agreement_ready: true
                     question_keys:
                         - Fugit voluptatum.
                         - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -89765,11 +90116,15 @@ definitions:
                     state: retry
                     strategy: leave_as_is
                   request_revision: Qui incidunt aperiam quasi modi.
+                  review_recovery:
+                    action:
+                        kind: reconnect
                   state: reading
                   summary: Nesciunt odit rerum molestias quos temporibus.
                 - action: none
                   change_id: Amet vitae.
                   deferral:
+                    agreement_ready: true
                     question_keys:
                         - Fugit voluptatum.
                         - Nihil est non praesentium cupiditate repudiandae doloremque.
@@ -89785,6 +90140,9 @@ definitions:
                     state: retry
                     strategy: leave_as_is
                   request_revision: Qui incidunt aperiam quasi modi.
+                  review_recovery:
+                    action:
+                        kind: reconnect
                   state: reading
                   summary: Nesciunt odit rerum molestias quos temporibus.
             has_current_design: true
@@ -90212,6 +90570,7 @@ definitions:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
+                      review_delivery: unconfirmed
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -90284,6 +90643,7 @@ definitions:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
+                      review_delivery: unconfirmed
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -90429,29 +90789,26 @@ definitions:
             version: Deserunt dolorem mollitia eius quaerat minus cupiditate.
             waiting:
                 - request:
-                    type: agent
+                    type: design_update
                     value:
-                        handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                        kind: question
-                        role: test_writer
-                        service_key: Expedita dolores fugit vero.
-                        summary: Debitis eligendi ut dignissimos delectus.
+                        change_id: Est amet et consectetur.
+                        request_revision: Soluta libero aut qui.
+                        summary: Debitis sit minus ratione.
+                        update_id: Est hic vitae.
                 - request:
-                    type: agent
+                    type: design_update
                     value:
-                        handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                        kind: question
-                        role: test_writer
-                        service_key: Expedita dolores fugit vero.
-                        summary: Debitis eligendi ut dignissimos delectus.
+                        change_id: Est amet et consectetur.
+                        request_revision: Soluta libero aut qui.
+                        summary: Debitis sit minus ratione.
+                        update_id: Est hic vitae.
                 - request:
-                    type: agent
+                    type: design_update
                     value:
-                        handle: Voluptatem placeat qui dignissimos quia ab impedit.
-                        kind: question
-                        role: test_writer
-                        service_key: Expedita dolores fugit vero.
-                        summary: Debitis eligendi ut dignissimos delectus.
+                        change_id: Est amet et consectetur.
+                        request_revision: Soluta libero aut qui.
+                        summary: Debitis sit minus ratione.
+                        update_id: Est hic vitae.
             waiting_agreement_details:
                 approval_blockers:
                     - change_id: "0"
@@ -90525,7 +90882,7 @@ definitions:
                 type: string
                 description: Plain-English summary of the proposed revision.
                 example: Eos sunt autem ut optio molestiae.
-        description: A saved change proposal awaiting the user's review.
+        description: A saved change proposal identified by its exact revision.
         example:
             change_id: Impedit iure ipsum non.
             request_revision: Aut iure adipisci.

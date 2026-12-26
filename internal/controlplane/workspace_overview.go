@@ -17,11 +17,12 @@ import (
 
 type (
 	// proposalRequest is what a proposal waiting for confirmation asks of its
-	// owner now: the open questions that have no answer saved or queued, and
-	// whether the owner can confirm it.
+	// owner now: the open questions, whether starting the review needs the
+	// owner's retry, and whether Agreement can proceed with or without a waiver.
 	proposalRequest struct {
-		questions []proposalQuestion
-		agreeable bool
+		questions      []proposalQuestion
+		reviewRecovery *genhighbay.ReviewRecovery
+		agreementState string
 	}
 
 	// proposalQuestion is one open question of a proposal, keyed the way Needs
@@ -146,7 +147,8 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 
 	for _, record := range state.records {
 		card := record.card
-		latest := record.latest().card
+		proposal := record.latest()
+		latest := proposal.card
 		for _, updateID := range record.designUpdatesAwaitingOwner() {
 			overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 				Request: genhighbay.NewWorkspaceRequestDesignUpdate(&genhighbay.WorkspaceDesignUpdate{
@@ -164,7 +166,7 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 				row.Deferral = &genhighbay.ProposalDeferral{QuestionKeys: []string{}}
 			}
 			overview.Designing = append(overview.Designing, row)
-			if err := c.appendProposalRequests(ctx, state, overview, record, row.Deferral); err != nil {
+			if err := c.appendProposalRequests(ctx, state, overview, record, row); err != nil {
 				span := trace.SpanFromContext(ctx)
 				span.RecordError(err)
 				span.SetStatus(codes.Error, "read proposal agreement")
@@ -318,18 +320,29 @@ func (r storedChangeCard) designUpdatesAwaitingOwner() []string {
 	return ids
 }
 
-// appendProposalRequests records the proposal's answerable questions in Needs
-// you or, when deferred, on the Work row. It invites review when agreement
-// checks allow it.
+// appendProposalRequests exposes the proposal's saved recovery on Work and
+// puts currently required actions in Needs you unless the owner deferred it.
+// The proposal remains available for Agreement when a waiver is possible.
 func (c *ControlPlane) appendProposalRequests(
 	ctx context.Context,
 	state *projectChanges,
 	overview *genhighbay.WorkspaceOverview,
 	record storedChangeCard,
-	deferral *genhighbay.ProposalDeferral,
+	row *genhighbay.WorkspaceChange,
 ) error {
 	card := record.latest().card
-	request, err := c.proposalRequest(ctx, state.records, state.storyEvaluation.State, record)
+	request, err := c.proposalRequest(ctx, state.records, state.storyEvaluation.State, record, overview.Team)
+	row.ReviewRecovery = request.reviewRecovery
+	deferral := row.Deferral
+	if deferral != nil {
+		deferral.AgreementReady = request.agreementState == "ready"
+	}
+	proposal := &genhighbay.WorkspaceProposal{ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision}
+	if request.reviewRecovery != nil && deferral == nil {
+		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
+			Request: genhighbay.NewWorkspaceRequestReviewRecovery(proposal),
+		})
+	}
 	for _, question := range request.questions {
 		if deferral != nil {
 			deferral.QuestionKeys = append(deferral.QuestionKeys, question.key)
@@ -342,13 +355,12 @@ func (c *ControlPlane) appendProposalRequests(
 			}),
 		})
 	}
-	if err != nil || !request.agreeable {
+	if err != nil || (request.agreementState != "ready" && request.agreementState != "skeptic_running") {
 		return err
 	}
-	proposal := &genhighbay.WorkspaceProposal{ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision}
 	overview.ReadyProposals = append(overview.ReadyProposals, proposal)
-	// Keep the proposal reachable for review while Needs you shows its question.
-	if len(request.questions) == 0 && deferral == nil {
+	// A waiver stays reachable on the proposal while the Skeptic owns the next step.
+	if request.agreementState == "ready" && len(request.questions) == 0 && deferral == nil {
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 			Request: genhighbay.NewWorkspaceRequestProposal(proposal),
 		})
@@ -366,9 +378,11 @@ func (c *ControlPlane) appendProposalRequests(
 // must not hold c.mu.
 func (c *ControlPlane) proposalRequest(
 	ctx context.Context, records []storedChangeCard, storyState string, record storedChangeCard,
+	team *genhighbay.TeamSnapshot,
 ) (proposalRequest, error) {
 	var request proposalRequest
 	revision := record.latest()
+	request.reviewRecovery = reviewRecovery(revision.attemptedReviewID(), team)
 	card := revision.card
 	workflow, err := record.revisionWorkflow(revision)
 	if err != nil {
@@ -499,10 +513,9 @@ func (c *ControlPlane) proposalRequest(
 			revision, workflow, assessment, baseline.workflow, serviceChanges,
 			refreshState, diagnostics, nil,
 		)
-		if readiness.State == "blocked" {
-			return request, nil
-		}
+		request.agreementState = readiness.State
+		return request, nil
 	}
-	request.agreeable = true
+	request.agreementState = "ready"
 	return request, nil
 }

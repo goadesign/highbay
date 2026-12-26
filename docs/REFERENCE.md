@@ -2749,12 +2749,23 @@ project. It shows its ordinary reconnect state for a lost connection.
 - `designing` and `ready_proposals` list the newest original brief submissions
   first. `merged` lists the latest landings first. Both orders use change ID
   for ties. `waiting` lists unanswered Project channel requests oldest first.
+  `ready_proposals` includes proposals that allow Agreement with an explicit
+  review waiver. The `proposal` entry in `waiting` asks the owner to act when
+  the proposal is ready for ordinary Agreement.
+  A `review_recovery` entry opens the exact proposal's Overview when its
+  review needs a retry or Highbay cannot confirm that the Skeptic can receive
+  it. It carries the proposal's `change_id`, `request_revision`, and
+  `summary`. Independent questions can still show in `waiting` during review.
 - Each entry in `designing` (`WorkspaceChange`) carries `change_id`, `summary`,
   and `state` (`brief_saved`, `reading`, or `proposal`). When `state` is
   `proposal` — including a replacement proposal waiting beside an open build or
   merged agreement — `request_revision` names that exact proposed revision.
+  `review_recovery` names the action for the incomplete review at that
+  revision. It stays on the Work row when the owner keeps the proposal for later.
   When the owner chose **Not now**, `deferral.question_keys` lists the
-  questions they can still answer when they reopen that revision.
+  questions they can still answer when they reopen that revision, and
+  `deferral.agreement_ready` reports whether ordinary Agreement can proceed
+  without a review waiver.
   Saved briefs carry `delivery` (during repository setup) and server-computed
   `action`.
 - Before the project has a published starter or a saved evaluated design,
@@ -3222,6 +3233,8 @@ After updating an existing project, Highbay starts a new review for a waiting
 proposal whose earlier records cannot establish coverage of its current design.
 An existing Agreement and its findings remain available.
 
+If Highbay knows the Skeptic could not start or stopped before submitting, the owner can [retry the proposal’s review](#retry_design_review).
+
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | No card has this `change_id`. |
@@ -3276,7 +3289,8 @@ If evaluation of the checked-out commit times out, the method returns
 | Subject identity (`subject_kind`, `head_commit`, and the card's `change_id`/`request_revision`) | Which exact design this overview describes, as selected by the input table above. |
 | `refresh_state` | The evaluation's state: `none`, `running`, `succeeded`, `succeeded_with_diagnostics` or `failed`. For the Architect's current draft proposal, a running or failed `refresh_story` replaces the saved outcome. |
 | `stale` | `true` when the draft's latest evaluation failed and the overview shows the last design that evaluated. |
-| `skeptic_status` | The Skeptic's review status for this revision. It is `did_not_run` for `repository_head`. |
+| `skeptic_status` | The saved review status for this revision. `running` records that the Skeptic started. The status is `did_not_run` for `repository_head`. |
+| `review_recovery` | The current proposal’s recovery action. `action.kind: retry` includes its exact `review_id`. `action.kind: reconnect` means Highbay observed that the current Skeptic session is not connected to Project channel; check the Skeptic’s terminal in Agents or the current Skeptic session and connect it to Project channel. |
 | `agreement_state` | The [agreement gate](#agreement-gate)'s verdict for the current proposal. Values are `ready`, `skeptic_running`, or `blocked`. |
 | `compared_with` | The baseline for the change list. Values are `none`, `base_commit`, or `confirmed_revision`. |
 | `head_verified` | `true` when the latest verification run of one of the owner's changes passed at `head_commit` or an approval names it. |
@@ -3656,6 +3670,23 @@ again and a review is still owed.
 saved state after the submission (or unchanged on an exact replay), so the
 Skeptic follows its `next_actions` and does the next owed review or recheck at
 once instead of waiting for a new notice.
+
+#### `retry_design_review`
+
+The project owner sends `POST /studio/changes/{change_id}/reviews/{review_id}/retry`
+using the proposal’s `change_id` and retry action’s `review_id`, with the
+same proposal’s `request_revision` in the JSON body. Highbay verifies that the
+exact review is still current and that the latest team observation allows a
+retry, then runs a live check under the Skeptic launch lock. A `204` means
+Highbay either started a Skeptic for the review or reused a live Skeptic that
+became available before launch, leaving the review owed until Highbay accepts a
+report.
+
+| Refusal | When |
+| --- | --- |
+| `conflict` (`409`) | The review finished or was superseded, the latest team observation already shows a Skeptic or cannot confirm a stop, or the live check before launch still cannot confirm the Skeptic stopped. Reopen the current proposal. |
+| `unprocessable` (`422`) | A coding-agent setting must be corrected. The message names the next step. |
+| `team_unavailable` (`503`) | Highbay could not read the review, check or start the Skeptic, or save the launch result. |
 
 #### `submit_design_review`
 

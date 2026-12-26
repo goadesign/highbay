@@ -270,7 +270,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .ui-button { transition: transform 80ms var(--ease-standard); }
-  .ui-button:active:not(:disabled, :where([aria-busy="true"][aria-disabled="true"])) { transform: scale(0.985); }
+  .ui-button:active:not(:disabled, :where([data-waiting], [aria-busy="true"][aria-disabled="true"])) { transform: scale(0.985); }
 }
 .ui-button:focus-visible,
 .ui-link-button[data-variant="text"]:focus-visible,
@@ -278,7 +278,7 @@ summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.ui-button:is(:disabled, :where([aria-busy="true"][aria-disabled="true"])) {
+.ui-button:is(:disabled, :where([data-waiting], [aria-busy="true"][aria-disabled="true"])) {
   opacity: 0.55;
   cursor: not-allowed;
   box-shadow: none;
@@ -293,15 +293,15 @@ summary:focus-visible {
   font-size: 14.5px;
   font-weight: 600;
 }
-.ui-button[data-variant="primary"]:hover:not(:disabled, :where([aria-busy="true"][aria-disabled="true"])) {
+.ui-button[data-variant="primary"]:hover:not(:disabled, :where([data-waiting], [aria-busy="true"][aria-disabled="true"])) {
   opacity: 0.92;
   background-color: var(--accent);
 }
-/* Disabled primary buttons and focusable busy secondary buttons use opaque
+/* Disabled primary buttons and focusable waiting buttons use opaque
    muted tokens rather than whole-element opacity so keyboard focus rings stay
    at full contrast while unavailable. */
-.ui-button[data-variant="primary"]:is(:disabled, :where([aria-busy="true"][aria-disabled="true"])),
-.ui-button[data-variant="secondary"][aria-busy="true"][aria-disabled="true"]:not(:disabled) {
+.ui-button[data-variant="primary"]:is(:disabled, :where([data-waiting], [aria-busy="true"][aria-disabled="true"])),
+.ui-button[data-variant="secondary"]:where([data-waiting], [aria-busy="true"][aria-disabled="true"]):not(:disabled) {
   opacity: 1;
   background-color: var(--surface-2);
   border-color: var(--border-strong);
@@ -444,6 +444,8 @@ summary:focus-visible {
   box-shadow: var(--shadow-card);
 }
 .ui-alert > p { overflow-wrap: anywhere; }
+.ui-alert > p + p { margin-block-start: var(--s2); }
+.ui-alert > p + .ui-button { margin-block-start: var(--s3); }
 .ui-alert[data-variant="warning"] { border-color: var(--warning); background: var(--warning-soft); color: var(--warning); }
 .ui-alert[data-variant="destructive"] {
   border-color: var(--danger);

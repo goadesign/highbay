@@ -32,7 +32,8 @@ import (
 // as the supervisor's next read would.
 func observeChorus(t *testing.T, server *Server, fakes *teamFakes) {
 	t.Helper()
-	view, err := fakes.chorus.View(t.Context(), &genchorus.ViewPayload{})
+	record, _ := server.currentTeam()
+	view, err := fakes.chorus.View(t.Context(), &genchorus.ViewPayload{Swarm: record.Team})
 	require.NoError(t, err)
 	server.team.observed.chorusRead(view, true)
 }
@@ -688,18 +689,29 @@ func TestSendMessageRoutesRepositoryMention(t *testing.T) {
 	assert.Empty(t, fakes.core.runs, "neither message starts the Architect")
 }
 
-// TestSendMessageBroadcastStartsRegisteredDesignRoles broadcasts to the
-// team and starts the Skeptic only when the role already belongs to it.
-func TestSendMessageBroadcastStartsRegisteredDesignRoles(t *testing.T) {
-	for _, name := range []string{"fresh team", "registered skeptic"} {
-		t.Run(name, func(t *testing.T) {
+// TestSendMessageBroadcastStartsAvailableDesignRoles broadcasts to the team
+// and starts an existing Skeptic only after Highbay confirms its terminal ended.
+func TestSendMessageBroadcastStartsAvailableDesignRoles(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		registered bool
+		stopped    bool
+	}{
+		{name: "fresh team"},
+		{name: "registered with unresolved delivery", registered: true},
+		{name: "confirmed stopped Skeptic", registered: true, stopped: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
 			server, fakes := teamServer(t)
 			want := []string{"guide"}
-			if name == "registered skeptic" {
+			if test.registered {
 				skeptic := teamName("skeptic", server.state.Record.ID)
 				_, err := registerTestAgent(server, skeptic, "skeptic", server.state.SkepticDir())
 				require.NoError(t, err)
-				want = append(want, "skeptic")
+				if test.stopped {
+					observeStoppedSkeptic(t, server, skeptic)
+					want = append(want, "skeptic")
+				}
 			}
 			message, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
 				To: "team", Text: "@all please read this",
@@ -745,6 +757,7 @@ func TestSendMessageQuotesSavedAnswers(t *testing.T) {
 			guide, skeptic := teamName("guide", record.ID), teamName("skeptic", record.ID)
 			_, err := registerTestAgent(server, skeptic, "skeptic", server.state.SkepticDir())
 			require.NoError(t, err)
+			observeStoppedSkeptic(t, server, skeptic)
 
 			message, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
 				To: "guide", Text: test.text, Context: genhighbay.NewTeamMessageSubjectReviseAnswers(&genhighbay.DraftAmbiguityAnswers{
@@ -817,6 +830,7 @@ func TestSendMessageRoutesChannelReplies(t *testing.T) {
 					"Should approval expire?", "", projectSubject())
 				require.NoError(t, err)
 				seq = asked.Message.Seq
+				observeStoppedSkeptic(t, server, author)
 			}
 			fakes.chorus.set(func(view *genchorus.SwarmView) {
 				conversation := &genchorus.Channel{Name: channel}
@@ -857,6 +871,16 @@ func TestSendMessageRoutesChannelReplies(t *testing.T) {
 			assert.Zero(t, len(fakes.core.runs))
 		})
 	}
+}
+
+// observeStoppedSkeptic gives a conversation fixture the exact managed
+// terminal and closure event a stopped Skeptic would leave behind.
+func observeStoppedSkeptic(t *testing.T, server *Server, handle string) {
+	t.Helper()
+	const terminal = "stopped-skeptic"
+	require.NoError(t, server.state.bindAgentSession(handle, terminal))
+	server.reconcileManagedTerminalEvent(t.Context(),
+		hc.Event{Terminal: terminal, Change: hc.Removed{}}, server.state.Record.ID)
 }
 
 // TestSendMessageRefusals covers every way a message is refused. A refused

@@ -16,11 +16,15 @@ type (
 	// for the registration. The guide's live binding is already
 	// stored with its credential registration for the stdio relay.
 	managedAgentSession struct {
-		// Terminal is the address bound to this program. After retirement it
-		// only records that the program had a managed terminal. The guide's
-		// binding is kept with its registration instead.
+		// Terminal identifies the current or last managed worker terminal, or
+		// the Skeptic's terminal after the user took over. The guide's address
+		// is kept with its registration.
 		Terminal string `json:"terminal,omitempty"`
-		Retired  bool   `json:"retired,omitempty"`
+		// Retired records that Highbay released terminal ownership.
+		Retired bool `json:"retired,omitempty"`
+		// ReviewerOutcome records Core's proven result for the current Skeptic
+		// program. Retirement alone does not say whether the program ended.
+		ReviewerOutcome reviewerProgramOutcome `json:"reviewer_outcome,omitempty"`
 		// LastReport survives terminal replacement and project server restart.
 		// Its Program and Retired say whether it is still current work.
 		LastReport *savedAgentReport `json:"last_report,omitempty"`
@@ -40,18 +44,30 @@ type (
 		// An empty value records that Highbay did not select that mode.
 		UnattendedProgram string `json:"unattended_program,omitempty"`
 	}
+	// reviewerProgramOutcome states which exact Core result permits retry.
+	reviewerProgramOutcome string
 	// managedTerminalBinding identifies a live session by its registered role.
 	managedTerminalBinding struct {
-		address string
-		handle  string
-		role    string
+		address  string
+		handle   string
+		role     string
+		detached bool
 	}
 	// programStart is one startProgram transition for the role with handle:
 	// the session it replaced and the session it saved.
 	programStart struct {
 		handle        string
 		before, after managedAgentSession
+		firstSkeptic  bool
 	}
+)
+
+const (
+	// reviewerEnded requires a released terminal address whose program ended.
+	reviewerEnded reviewerProgramOutcome = "ended"
+	// reviewerFirstStartRefused means Core rejected the first reserved
+	// program before it could launch. The role has no terminal address.
+	reviewerFirstStartRefused reviewerProgramOutcome = "first_start_refused"
 )
 
 // managedSessionsName is private to the project server and its stop commands.
@@ -81,13 +97,19 @@ func (s *State) RecordStoppedManagedTerminals(ended []hc.Terminal) error {
 			binding := managedTerminalBinding{
 				address: s.managedTerminalLocked(handle, agent), handle: handle, role: agent.Role,
 			}
+			if agent.Role == "skeptic" {
+				binding.address = s.sessions[handle].Terminal
+				if binding.address != terminal.Address {
+					continue
+				}
+			}
 			if !binding.matches(terminal.Labels, s.Record.ID) {
 				continue
 			}
 			if binding.address != "" && binding.address != terminal.Address {
 				continue
 			}
-			if err := s.retireManagedBindingLocked(handle, agent); err != nil {
+			if err := s.finishManagedBindingLocked(handle, agent); err != nil {
 				return err
 			}
 		}
@@ -139,10 +161,28 @@ func (s *State) loadManagedSessions() error {
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
-	if err == nil && s.sessions == nil {
+	if err != nil {
+		return err
+	}
+	if s.sessions == nil {
 		return errors.New("managed agent sessions must be an object")
 	}
-	return err
+	for _, session := range s.sessions {
+		switch session.ReviewerOutcome {
+		case "":
+		case reviewerEnded:
+			if !session.Retired || !validTerminalAddress(session.Terminal) {
+				return errors.New("a stopped reviewer must name its released terminal")
+			}
+		case reviewerFirstStartRefused:
+			if session.Retired || session.Terminal != "" || session.Program != "" {
+				return errors.New("a refused first reviewer start cannot name a running program or terminal")
+			}
+		default:
+			return errors.New("unknown reviewer program outcome")
+		}
+	}
+	return nil
 }
 
 // bindAgentSession records the current managed terminal. An empty address
@@ -158,7 +198,7 @@ func (s *State) bindAgentSession(handle, terminal string) error {
 		return errors.New("cannot bind an unregistered agent")
 	}
 	session := s.sessions[handle]
-	session.Terminal, session.Retired = terminal, false
+	session.Terminal, session.Retired, session.ReviewerOutcome = terminal, false, ""
 	if agent.Role != "guide" {
 		return s.saveManagedSessionLocked(handle, session)
 	}
@@ -169,14 +209,21 @@ func (s *State) bindAgentSession(handle, terminal string) error {
 	return s.saveManagedSessionLocked(handle, session)
 }
 
-// managedTerminalBindings lists the saved sessions for terminal reconciliation.
-func (s *State) managedTerminalBindings() []managedTerminalBinding {
+// trackedTerminalBindings lists the managed terminals to reconcile. Core
+// still owns the address of a Skeptic terminal Highbay released while live.
+func (s *State) trackedTerminalBindings() []managedTerminalBinding {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var bound []managedTerminalBinding
 	for handle, agent := range s.Record.Agents {
-		if address := s.managedTerminalLocked(handle, agent); address != "" {
-			bound = append(bound, managedTerminalBinding{address: address, handle: handle, role: agent.Role})
+		binding := managedTerminalBinding{handle: handle, role: agent.Role}
+		binding.address = s.managedTerminalLocked(handle, agent)
+		if session := s.sessions[handle]; agent.Role == "skeptic" && session.Retired && session.ReviewerOutcome != reviewerEnded {
+			binding.address = session.Terminal
+			binding.detached = true
+		}
+		if binding.address != "" {
+			bound = append(bound, binding)
 		}
 	}
 	return bound
@@ -191,11 +238,42 @@ func (s *State) confirmManagedTerminalEnded(terminal string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for handle, agent := range s.Record.Agents {
+		bound := s.managedTerminalLocked(handle, agent)
+		if agent.Role == "skeptic" {
+			bound = s.sessions[handle].Terminal
+		}
+		if bound == terminal {
+			return s.finishManagedBindingLocked(handle, agent)
+		}
+	}
+	return nil
+}
+
+// releaseManagedTerminal gives up Highbay's control after Core reports a
+// change of ownership. This event does not establish that the program ended.
+func (s *State) releaseManagedTerminal(terminal string) error {
+	if terminal == "" {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for handle, agent := range s.Record.Agents {
 		if s.managedTerminalLocked(handle, agent) == terminal {
 			return s.retireManagedBindingLocked(handle, agent)
 		}
 	}
 	return nil
+}
+
+// finishManagedBindingLocked records the observed end. A Skeptic can start
+// again after Core has confirmed the old address is closed.
+func (s *State) finishManagedBindingLocked(handle string, agent agentRecord) error {
+	if agent.Role != "skeptic" {
+		return s.retireManagedBindingLocked(handle, agent)
+	}
+	session := s.sessions[handle]
+	session.Retired, session.ReviewerOutcome = true, reviewerEnded
+	return s.saveManagedSessionLocked(handle, session)
 }
 
 // retireManagedBindingLocked records the end before releasing a legacy guide
@@ -221,18 +299,27 @@ func (s *State) retireManagedBindingLocked(handle string, agent agentRecord) err
 // launch. The caller has already released or confirmed the old worker
 // terminal ended; its address cannot belong to the new program.
 func (s *State) startProgram(handle, client, unattendedProgram string) (programStart, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.startProgramLocked(handle, client, unattendedProgram)
+}
+
+// startProgramLocked reserves the exact program while the state lock is held.
+func (s *State) startProgramLocked(handle, client, unattendedProgram string) (programStart, error) {
 	id, err := randomCredential()
 	if err != nil {
 		return programStart{}, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	before := s.sessions[handle]
 	if before.Terminal != "" {
 		before.Retired = true
 	}
 	starting := before
 	starting.Terminal = ""
+	if s.Record.Agents[handle].Role == "skeptic" {
+		// An indeterminate Core Run cannot inherit an earlier stop.
+		starting.Retired, starting.ReviewerOutcome = false, ""
+	}
 	program := managedAgentSession{
 		Program: managedProgramPrefix + id, Client: client, UnattendedProgram: unattendedProgram,
 	}
@@ -253,13 +340,19 @@ func (s *State) undoProgramStart(start programStart) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	session := s.sessions[start.handle]
+	if session.Program != start.after.Program {
+		return nil
+	}
 	session.Program = start.before.Program
 	session.AttachedTerminal = start.before.AttachedTerminal
 	session.Client = start.before.Client
 	session.UnattendedProgram = start.before.UnattendedProgram
 	session.Terminal = start.before.Terminal
-	if session.Retired == start.after.Retired {
-		session.Retired = start.before.Retired
+	if session.Retired == start.after.Retired && session.ReviewerOutcome == start.after.ReviewerOutcome {
+		session.Retired, session.ReviewerOutcome = start.before.Retired, start.before.ReviewerOutcome
+		if start.firstSkeptic && start.before == (managedAgentSession{}) && session.LastReport == start.after.LastReport {
+			session.ReviewerOutcome = reviewerFirstStartRefused
+		}
 	}
 	if session.LastReport == start.after.LastReport {
 		session.LastReport = start.before.LastReport

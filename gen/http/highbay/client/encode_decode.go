@@ -21868,6 +21868,153 @@ func DecodeGetSkepticAssignmentResponse(decoder func(*http.Response) goahttp.Dec
 	}
 }
 
+// BuildRetryDesignReviewRequest instantiates a HTTP request object with method
+// and path set to call the "highbay" service "retry_design_review" endpoint
+func (c *Client) BuildRetryDesignReviewRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID string
+		reviewID string
+	)
+	{
+		p, ok := v.(*highbay.RetryDesignReviewPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "retry_design_review", "*highbay.RetryDesignReviewPayload", v)
+		}
+		changeID = p.ChangeID
+		reviewID = string(p.ReviewID)
+	}
+
+	rawPath := fmt.Sprintf("/studio/changes/%v/reviews/%v/retry", url.PathEscape(fmt.Sprint(changeID)), url.PathEscape(fmt.Sprint(reviewID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RetryDesignReviewHighbayPath(changeID, reviewID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "retry_design_review", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeRetryDesignReviewRequest returns an encoder for requests sent to the
+// highbay retry_design_review server.
+func EncodeRetryDesignReviewRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.RetryDesignReviewPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "retry_design_review", "*highbay.RetryDesignReviewPayload", v)
+		}
+		body := NewRetryDesignReviewRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "retry_design_review", err)
+		}
+		return nil
+	}
+}
+
+// DecodeRetryDesignReviewResponse returns a decoder for responses returned by
+// the highbay retry_design_review endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeRetryDesignReviewResponse may return the following errors:
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeRetryDesignReviewResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "retry_design_review", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "retry_design_review", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusNoContent:
+			return nil, nil
+		case http.StatusConflict:
+			var (
+				body RetryDesignReviewConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "retry_design_review", err)
+			}
+			err = ValidateRetryDesignReviewConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "retry_design_review", err)
+			}
+			return nil, NewRetryDesignReviewConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body RetryDesignReviewUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "retry_design_review", err)
+			}
+			err = ValidateRetryDesignReviewUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "retry_design_review", err)
+			}
+			return nil, NewRetryDesignReviewUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body RetryDesignReviewTeamUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "retry_design_review", err)
+			}
+			err = ValidateRetryDesignReviewTeamUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "retry_design_review", err)
+			}
+			return nil, NewRetryDesignReviewTeamUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body RetryDesignReviewForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "retry_design_review", err)
+			}
+			err = ValidateRetryDesignReviewForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "retry_design_review", err)
+			}
+			return nil, NewRetryDesignReviewForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "retry_design_review", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "retry_design_review", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildSubmitDesignReviewRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service "submit_design_review"
 // endpoint
@@ -26439,6 +26586,10 @@ func unmarshalTeamRoleStateResponseBodyToHighbayTeamRoleState(v *TeamRoleStateRe
 		ObservedActivity:      v.ObservedActivity,
 		ChannelReadSeq:        v.ChannelReadSeq,
 	}
+	if v.ReviewDelivery != nil {
+		reviewDelivery := highbay.ReviewDelivery(*v.ReviewDelivery)
+		res.ReviewDelivery = &reviewDelivery
+	}
 	if v.Choice != nil {
 		res.Choice = unmarshalSavedAgentChoiceResponseBodyToHighbaySavedAgentChoice(v.Choice)
 	}
@@ -28238,6 +28389,9 @@ func unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(v *WorkspaceCh
 		action := highbay.BriefAction(*v.Action)
 		res.Action = &action
 	}
+	if v.ReviewRecovery != nil {
+		res.ReviewRecovery = unmarshalReviewRecoveryResponseBodyToHighbayReviewRecovery(v.ReviewRecovery)
+	}
 	if v.Deferral != nil {
 		res.Deferral = unmarshalProposalDeferralResponseBodyToHighbayProposalDeferral(v.Deferral)
 	}
@@ -28248,11 +28402,62 @@ func unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(v *WorkspaceCh
 	return res
 }
 
+// unmarshalReviewRecoveryResponseBodyToHighbayReviewRecovery builds a value of
+// type *highbay.ReviewRecovery from a value of type
+// *ReviewRecoveryResponseBody.
+func unmarshalReviewRecoveryResponseBodyToHighbayReviewRecovery(v *ReviewRecoveryResponseBody) *highbay.ReviewRecovery {
+	res := &highbay.ReviewRecovery{}
+	switch string(v.Action.Kind()) {
+	case "retry":
+		actual, _ := v.Action.AsRetry()
+		var obj *highbay.OwedProposalReview
+		if actual != nil {
+			obj = unmarshalOwedProposalReviewResponseBodyToHighbayOwedProposalReview(actual)
+		}
+		u := res.Action
+		u.SetRetry((*highbay.OwedProposalReview)(obj))
+		res.Action = u
+	case "reconnect":
+		actual, _ := v.Action.AsReconnect()
+		var obj *highbay.ReviewerConnection
+		if actual != nil {
+			obj = unmarshalReviewerConnectionResponseBodyToHighbayReviewerConnection(actual)
+		}
+		u := res.Action
+		u.SetReconnect((*highbay.ReviewerConnection)(obj))
+		res.Action = u
+	}
+
+	return res
+}
+
+// unmarshalOwedProposalReviewResponseBodyToHighbayOwedProposalReview builds a
+// value of type *highbay.OwedProposalReview from a value of type
+// *OwedProposalReviewResponseBody.
+func unmarshalOwedProposalReviewResponseBodyToHighbayOwedProposalReview(v *OwedProposalReviewResponseBody) *highbay.OwedProposalReview {
+	res := &highbay.OwedProposalReview{
+		ReviewID: highbay.ReviewID(*v.ReviewID),
+	}
+
+	return res
+}
+
+// unmarshalReviewerConnectionResponseBodyToHighbayReviewerConnection builds a
+// value of type *highbay.ReviewerConnection from a value of type
+// *ReviewerConnectionResponseBody.
+func unmarshalReviewerConnectionResponseBodyToHighbayReviewerConnection(v *ReviewerConnectionResponseBody) *highbay.ReviewerConnection {
+	res := &highbay.ReviewerConnection{}
+
+	return res
+}
+
 // unmarshalProposalDeferralResponseBodyToHighbayProposalDeferral builds a
 // value of type *highbay.ProposalDeferral from a value of type
 // *ProposalDeferralResponseBody.
 func unmarshalProposalDeferralResponseBodyToHighbayProposalDeferral(v *ProposalDeferralResponseBody) *highbay.ProposalDeferral {
-	res := &highbay.ProposalDeferral{}
+	res := &highbay.ProposalDeferral{
+		AgreementReady: *v.AgreementReady,
+	}
 	res.QuestionKeys = make([]string, len(v.QuestionKeys))
 	for i, val := range v.QuestionKeys {
 		res.QuestionKeys[i] = val
@@ -28464,6 +28669,15 @@ func unmarshalWorkspaceAttentionResponseBodyToHighbayWorkspaceAttention(v *Works
 		}
 		u := res.Request
 		u.SetVerdict((*highbay.WorkspaceVerdict)(obj))
+		res.Request = u
+	case "review_recovery":
+		actual, _ := v.Request.AsReviewRecovery()
+		var obj *highbay.WorkspaceProposal
+		if actual != nil {
+			obj = unmarshalWorkspaceProposalResponseBodyToHighbayWorkspaceProposal(actual)
+		}
+		u := res.Request
+		u.SetReviewRecovery((*highbay.WorkspaceProposal)(obj))
 		res.Request = u
 	}
 

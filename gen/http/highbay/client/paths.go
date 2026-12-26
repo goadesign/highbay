@@ -724,6 +724,11 @@ func GetSkepticAssignmentHighbayPath() string {
 	return "/assignments/skeptic"
 }
 
+// RetryDesignReviewHighbayPath returns the URL path to the highbay service retry_design_review HTTP endpoint.
+func RetryDesignReviewHighbayPath(changeID string, reviewID string) string {
+	return fmt.Sprintf("/studio/changes/%v/reviews/%v/retry", changeID, reviewID)
+}
+
 // SubmitDesignReviewHighbayPath returns the URL path to the highbay service submit_design_review HTTP endpoint.
 func SubmitDesignReviewHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/%v/design-review", changeID)

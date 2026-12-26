@@ -137,10 +137,18 @@ type (
 		Handle     string
 		Folder     string
 		ServiceKey string
+		// Registered means this role has a saved project credential.
+		Registered bool
 		// ManagedStopped is the last recorded lifecycle decision for this handle.
 		ManagedStopped bool
-		// HasManagedBinding reports whether Highbay still owns a saved terminal address.
-		HasManagedBinding bool
+		// ManagedTerminal is the exact terminal bound to this design role.
+		ManagedTerminal string
+		// ReleasedReviewerTerminal is the Skeptic's last address after
+		// Highbay released it, either to the owner or after it ended.
+		ReleasedReviewerTerminal string
+		// FirstReviewerStartRefused records that Core rejected the Skeptic's
+		// first start before creating a terminal.
+		FirstReviewerStartRefused bool
 		// LastReport is the immutable report saved with this registration.
 		LastReport *savedAgentReport
 	}
@@ -180,6 +188,7 @@ func registeredTeamRoles(agents map[string]agentRecord) []teamRole {
 					Handle:     handle,
 					Folder:     agent.Folder,
 					ServiceKey: agent.ServiceKey,
+					Registered: true,
 				})
 			}
 		}

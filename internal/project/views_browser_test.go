@@ -933,7 +933,7 @@ func stopBrowserArchitect(t *testing.T, vp *viewsProject) {
 		Attachments:   []*genhighbay.TeamMessageAttachment{},
 	})
 	require.NoError(t, err)
-	require.NoError(t, server.EnsureSkeptic(t.Context()))
+	require.NoError(t, ensureSkepticForTest(server, t.Context()))
 	client, err := server.team.dependencies.DialTerminals(t.Context())
 	require.NoError(t, err)
 	core, ok := client.(*fakeCore)
@@ -1105,7 +1105,7 @@ func checkFirstBriefInBrowser(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	vp.handler.Store(&routed)
-	require.NoError(t, server.EnsureSkeptic(t.Context()))
+	require.NoError(t, ensureSkepticForTest(server, t.Context()))
 	require.NoError(t, server.saveChoices(t.Context(), map[string]*genhighbay.RoleAgentChoice{
 		"guide": {Client: "codex", Program: "/bin/codex", Yolo: true},
 	}))

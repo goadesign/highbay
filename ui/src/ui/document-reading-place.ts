@@ -84,8 +84,16 @@ export function returningProposalLink(proposal: string): string | undefined {
   return returning?.proposal === proposal ? returning.href : undefined;
 }
 
-// restoreWorkReadingPlace completes a return to Work even when its waiting group is gone.
+// restoreWorkReadingPlace returns to the exact proposal link or waiting group
+// on Work. A removed row leaves no link to restore.
 export function restoreWorkReadingPlace() {
+  if (returning?.proposal !== undefined) {
+    const proposal = returning.proposal;
+    const row = Array.from(document.querySelectorAll<HTMLElement>("main[data-view=project] [data-proposal-reading]"))
+      .find((element) => element.dataset.proposalReading === proposal) ?? null;
+    if (!restoreDocumentReadingPlace(row)) returning = undefined;
+    return;
+  }
   if (returning?.waiting !== true) return;
   const waiting = document.querySelector<HTMLElement>("main[data-view=project] [data-waiting-reading]");
   if (!restoreDocumentReadingPlace(waiting)) returning = undefined;

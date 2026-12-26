@@ -316,8 +316,16 @@ func (t *Team) MarkChannelRead(channel, handle string, seq int) {
 // swarmView returns a detached set of immutable facts. The caller holds mu.
 func (t *Team) swarmView(swarm, etag string) *genchorus.SwarmView {
 	result := &genchorus.SwarmView{Swarm: swarm, Etag: etag}
+	available := make(map[string]bool)
+	for _, term := range t.terms {
+		if handle := term.chorusProcessHandle(); handle != "" {
+			available[handle] = true
+		}
+	}
 	for _, key := range slices.Sorted(maps.Keys(t.members)) {
-		result.Agents = append(result.Agents, t.members[key])
+		agent := *t.members[key]
+		agent.TerminalAvailable = available[key]
+		result.Agents = append(result.Agents, &agent)
 	}
 	for _, key := range slices.Sorted(maps.Keys(t.posts)) {
 		messages := slices.Clone(t.posts[key])

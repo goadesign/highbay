@@ -1048,7 +1048,9 @@ type (
 		SubjectKind *string `json:"subject_kind"`
 		// Latest system design evaluation state.
 		RefreshState *string `json:"refresh_state"`
-		// Skeptic review state for this revision.
+		// Saved Skeptic review state for this revision. Running records that the
+		// Skeptic started for this review. Team availability can change before the
+		// report arrives.
 		SkepticStatus *string `json:"skeptic_status"`
 		// Agreement readiness for proposals that have a current readiness verdict.
 		AgreementState *string `json:"agreement_state,omitempty"`

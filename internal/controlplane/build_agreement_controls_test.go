@@ -3,6 +3,7 @@ package controlplane
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -38,7 +39,7 @@ func TestDeferProposal(t *testing.T) {
 	assert.Empty(t, deferred.Waiting)
 	assert.Equal(t, before.ReadyProposals, deferred.ReadyProposals)
 	require.Len(t, deferred.Designing, 1)
-	assert.Equal(t, &genhighbay.ProposalDeferral{QuestionKeys: []string{}}, deferred.Designing[0].Deferral)
+	assert.Equal(t, &genhighbay.ProposalDeferral{QuestionKeys: []string{}, AgreementReady: true}, deferred.Designing[0].Deferral)
 	require.NoError(t, cp.Close())
 	cp = newControlPlane(t, opts)
 	reopened, err := cp.GetWorkspace(user)
@@ -88,11 +89,14 @@ func TestDeferProposalQuestions(t *testing.T) {
 	assert.Nil(t, answered.Designing[0].Deferral)
 }
 
-// TestDeferProposalDecisionAnswer returns the other Decision to Needs you
-// when the person's one-tap answer is saved on the kept proposal.
+// TestDeferProposalDecisionAnswer keeps open Decisions and failed review
+// recovery in Work. Answering one Decision returns the remaining actions to Needs you.
 func TestDeferProposalDecisionAnswer(t *testing.T) {
 	t.Parallel()
-	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}}})
+	team := &teamServiceFixture{ensureSkeptic: func(context.Context) error {
+		return genhighbay.MakeTeamUnavailable(errors.New("The coding agent could not start. Try again."))
+	}}
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: team}})
 	guide := asCaller(studioOwner, CallerGuide)
 	user := asCaller(studioOwner, CallerUser)
 	op := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("e", 32), "defer-decision", baseStudioSystemEval())
@@ -100,12 +104,21 @@ func TestDeferProposalDecisionAnswer(t *testing.T) {
 		ChangeID: "defer-decision", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)
+	before, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, before.Waiting, 3)
+	retry, ok := before.Waiting[0].Request.AsReviewRecovery()
+	require.True(t, ok)
+	assert.Equal(t, card.RequestRevision, retry.RequestRevision)
 	deferred, err := cp.DeferProposal(user, &genhighbay.ChangeRevision{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 	})
 	require.NoError(t, err)
+	require.Empty(t, deferred.Waiting)
 	require.Len(t, deferred.Designing, 1)
+	require.NotNil(t, deferred.Designing[0].ReviewRecovery)
 	require.NotNil(t, deferred.Designing[0].Deferral)
+	assert.False(t, deferred.Designing[0].Deferral.AgreementReady)
 	assert.Equal(t, []string{"keep_sse_timeline", "rollback_gate"}, deferred.Designing[0].Deferral.QuestionKeys)
 
 	_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
@@ -120,8 +133,11 @@ func TestDeferProposalDecisionAnswer(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, view.Designing, 1)
 	assert.Nil(t, view.Designing[0].Deferral)
-	require.Len(t, view.Waiting, 1)
-	question, ok := view.Waiting[0].Request.AsQuestion()
+	require.Len(t, view.Waiting, 2)
+	retry, ok = view.Waiting[0].Request.AsReviewRecovery()
+	require.True(t, ok)
+	assert.Equal(t, card.RequestRevision, retry.RequestRevision)
+	question, ok := view.Waiting[1].Request.AsQuestion()
 	require.True(t, ok)
 	assert.Equal(t, "rollback_gate", question.DecisionKey)
 }

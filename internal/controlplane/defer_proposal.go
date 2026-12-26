@@ -8,8 +8,8 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
-// DeferProposal removes the exact proposal and its open questions from Needs
-// you while retaining the ability to read, answer, and agree to it.
+// DeferProposal removes the exact proposal's actions from Needs you while
+// keeping its review, open questions, and available Agreement in Work.
 func (c *ControlPlane) DeferProposal(ctx context.Context, p *genhighbay.ChangeRevision) (*genhighbay.WorkspaceOverview, error) {
 	if _, err := c.ownedTeam(ctx); err != nil {
 		return nil, err
@@ -41,10 +41,9 @@ func (c *ControlPlane) deferProposal(principal Principal, proposal genhighbay.Ch
 }
 
 // proposalDeferred reports whether the owner postponed the review of the
-// record's current proposal. GetWorkspace then keeps the proposal and its
-// questions in Work rather than Needs you, ProjectStatus names no request for
-// it, and saving the card keeps the postponement. A newer revision is not
-// deferred.
+// record's current proposal. GetWorkspace keeps its actions in Work,
+// ProjectStatus names no request for it, and saving the card keeps the
+// postponement. A newer revision can ask the owner to act.
 func (r storedChangeCard) proposalDeferred() bool {
 	latest := r.latest().card
 	return latest.Status == StatusNeedsConfirmation && latest.RequestRevision == r.deferredProposalRevision

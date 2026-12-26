@@ -157,20 +157,19 @@ func TestViewsPageKeepsProposalOpenDuringRepair(t *testing.T) {
 	})
 	runPageScript(t, ps, map[string]any{"change": card.ChangeID, "revision": card.RequestRevision, "summary": card.Summary}, `
 const page = await openPage(origin, { link: input.link });
-const proposal = () => page.$('#highbay-needs-you-tray a[href="/views?change=' + input.change + '&revision=' + input.revision + '"]');
-const count = () => page.$(".workspace-count");
-await until(() => count()?.textContent === "1", "the proposal was not counted");
-page.$('#highbay-needs-you-toggle').click();
-await until(() => count()?.textContent === "1" && proposal(), "the proposal was not listed for review");
-proposal().click();
+const proposal = await until(() => page.$('section[aria-label="Requests and designs"] a[href="/views?change=' + input.change + '&revision=' + input.revision + '"]'),
+  "Work did not list the proposal under review");
+expect(!page.$('#highbay-needs-you-toggle'), "the pending review asked the owner to act");
+proposal.click();
 await until(() => page.text("main h1") === input.summary, "the proposal did not open for review");
+const openedProposal = page.win.location.search;
 await control(origin, "act", { key: "request-design-change" });
 await until(() => page.$('main[data-ready-walk="true"]') && page.text('.proposal-agreement').includes("withdraw this request in History"),
   "the pending request did not keep the proposal preview and hold Agreement");
 await control(origin, "act", { key: "file-defect" });
-await until(() => !page.$('#highbay-needs-you-toggle'), "the filed defect still invited review from Needs you");
-await until(() => page.text('.review-summary').includes("1 item being addressed"),
+await until(() => page.text('.review-summary').includes("The Architect needs to address these findings"),
   "the pending request hid a defect that still needs action");
+expect(!page.$('#highbay-needs-you-toggle'), "the filed defect invited review from Needs you");
 expect(!page.$('main[data-ready-walk="true"]'), "the request moved the active repair into the preview layout");
 const reviewFindings = await until(() => Array.from(page.$$("main button")).find((button) => button.textContent.trim() === "1 review finding"),
   "the open proposal did not count its recorded review finding");
@@ -178,7 +177,7 @@ reviewFindings.click();
 await until(() => page.text(".dp").includes("Expired approval can trigger rollback"),
   "the defect did not show in the review pane on the open proposal");
 expect(page.$("dialog[open]") === null, "the review record opened as a modal dialog instead of a pane");
-expect(page.win.location.search.includes("revision=" + input.revision), "the issue displaced the selected proposal");
+expect(page.win.location.search === openedProposal && page.text("main h1") === input.summary, "the issue displaced the selected proposal");
 page.close();
 `)
 }
@@ -952,17 +951,22 @@ func TestViewsPageAgreesEarlyWithBuildChoices(t *testing.T) {
 		"review": fixtureReviewID(t, cp, change.ChangeID, change.RequestRevision),
 	}, `
 const page = await openPage(origin, { link: input.link });
-const tray = await until(() => page.$('#highbay-needs-you-toggle'), "the proposal did not reach Needs you");
-tray.click();
-const link = await until(() => page.$('#highbay-needs-you-tray a[href="/views?change=' + input.change + '&revision=' + input.revision + '"]'),
-  "Needs you did not open the exact proposal under review");
-expect(link.textContent.includes("Review proposal") && !link.textContent.includes("Ready to agree"),
-  "Needs you implied that the independent review was finished");
+const workLink = () => page.$$('section[aria-label="Requests and designs"] a').find((row) =>
+  new page.win.URL(row.href).searchParams.get("change") === input.change);
+const link = await until(workLink, "Work did not list the proposal under review");
+expect(!page.$('#highbay-needs-you-toggle'), "the optional waiver appeared in Needs you");
+expect(!link.textContent.includes("Ready to review"), "Work implied that the independent review was finished");
 link.click();
-await until(() => page.text("main").includes("The carrier reports arrivals."), "the selected proposal's boundary report did not open");
-const heading = page.$('main h1');
-await until(() => page.win.document.activeElement === heading, "opening Needs you did not focus the proposal decision");
-expect(!page.$('#highbay-needs-you-tray'), "the tray remained over the decision");
+const focusedProposal = () => page.doc.activeElement === page.$('main[data-view="proposal"] h1') &&
+  page.text("main").includes("The carrier reports arrivals.");
+await until(focusedProposal, "opening Work did not focus the proposal heading");
+expect(new page.win.URLSearchParams(page.win.location.search).get("revision") === input.revision,
+  "Work did not open the proposal's exact revision");
+page.win.history.back();
+const returned = await until(() => workLink() && page.doc.activeElement === workLink() && workLink(),
+  "Back did not restore focus to the Work row that opened the proposal");
+returned.click();
+await until(focusedProposal, "reopening from Work did not focus the proposal heading");
 const designDoc = () => page.$$('nav[aria-label="Design studio"] a').find((entry) => entry.textContent === "Design doc");
 designDoc().click();
 await until(() => page.win.location.search.includes("view=document") && page.$("main[data-layout=inspect]"), "Design doc did not open");

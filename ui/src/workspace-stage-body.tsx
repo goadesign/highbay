@@ -24,8 +24,9 @@ import { unsentAnswerMessage, type UnsentProposalAnswer } from "./features/propo
 import { answerPostsToChannel } from "./features/proposal/decision-stepper";
 import { ProposalReadFallback, ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
 import { ProposalView } from "./features/proposal/proposal-view";
+import { ProposalReviewRecoveryLink, currentReviewRecovery } from "./features/proposal/proposal-review-recovery";
 import { SavedProposalOverview } from "./features/proposal/proposal-preview";
-import { agreementUnfinishedFlows, ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
+import { agreementUnfinishedFlows, pendingReviewText, ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./features/proposal/answer-receipt";
 import { WalkView } from "./features/walk/walk-view";
 import type { CorrectionRow } from "./domain/corrections";
@@ -39,7 +40,7 @@ import {
 } from "./ui";
 import type { AdoptionService, AdoptionStrategy } from "./domain/adoption";
 import { isActiveTestRepair } from "./domain/test-repair";
-import { serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
+import { roleNeedsUserInput, serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
 import { installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { changeRevisionKey, isProposalOverview, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
@@ -55,7 +56,7 @@ import type { BuildErrorNotice, designBuildRecovery } from "./workspace-build-ad
 import type { CompanionController } from "./workspace-companion-controller";
 import { latestFromEarlierProposal, type WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
-  confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage, selectedDesignRevisionFor,
+  confirmationFor, lastDocumentEdit, pendingDocumentEdit, proposalReviewArrival, reviseAnswersMessage, selectedDesignRevisionFor,
   type AddAgreements, type BuildOperation, type BuildRunActionState,
   type ProposalArrival, type SelectedChangeContent, type VerdictRead, type WorkspaceActionAvailability,
 } from "./workspace-route";
@@ -282,7 +283,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         adoptionFirst={discover.adoptionFirst}
         adoptionPanel={discover.adoptionPanel}
         composer={discover.entry}
-        onNavigate={onNavigate}
+        onNavigate={(next, review) => onNavigate(next, null, { arrival: proposalReviewArrival(review) })}
         build={<>
           <WorkspaceCopyUpdates workspace={workspace} availability={actionAvailability}
             endOpenBuild={endOpenBuild} request={request} onRefresh={onRefresh} />
@@ -597,8 +598,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const walk = address.proposal?.walk;
     const walkFlowKeys = new Set(design.snapshot.proposal_flow_keys);
     const walkFlows = design.snapshot.flows.filter((flow) => walkFlowKeys.has(flow.key));
-    // A failed reread, a newer proposal or a saved agreement is a lasting
-    // reason no action on the proposal shown can run.
+    // Saved designs, superseded proposals and designs that failed to reload cannot be changed.
     const proposalAvailability = subjectError !== null || selected.newerProposal !== undefined ||
       address.proposal?.saved === true ? "unavailable" : buildAvailability;
     const proposalDisabled = proposalAvailability !== "available";
@@ -720,13 +720,16 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       : { kind: "current_target", target_id: target.id };
     const retry = buildRecovery?.retry;
     const readiness = design.snapshot.agreement;
-    // The exact proposal must still owe its review before a recovered Skeptic
-    // makes the status queued. An attached Skeptic can take the same assignment.
-    const recoveredReview = readiness?.review_id !== undefined && team.roles.some((role) => role.role === "skeptic" &&
-      (role.availability === "running" || role.availability === "connected"));
-    const reviewStatus = design.snapshot.skeptic_status === "did_not_run" && recoveredReview
-      ? "pending" : design.snapshot.skeptic_status;
-    const startFailure = agentsState.modelActionFailure;
+    const workProposal = workspace.designing.find((row) => row.change_id === changeID && row.request_revision === requestRevision);
+    const recovery = editableFeedback ? currentReviewRecovery(workProposal?.review_recovery, design.snapshot.review_recovery) : undefined;
+    const reviewStatus = design.snapshot.review_recovery === undefined ? design.snapshot.skeptic_status : undefined;
+    const reviewDelivery = workspace.team.roles.find((role) => role.role === "skeptic" && !(role.review_delivery === "joining" && roleNeedsUserInput(role, roleAttention)))?.review_delivery;
+    const navigateWithinProposal = (destination: WorkspaceAddress) => onNavigate(destination, selected);
+    const reviewRecovery = recovery === undefined
+      ? editableFeedback ? pendingReviewText(reviewStatus, reviewDelivery) : undefined
+      : <ProposalReviewRecoveryLink action={recovery} changeID={changeID} revision={requestRevision} onNavigate={navigateWithinProposal} />;
+    const leavesNeedsYou = workspace.waiting.some(({ request }) => (request.type === "review_recovery" || request.type === "question" ||
+      request.type === "proposal") && request.value.change_id === changeID && request.value.request_revision === requestRevision);
     const agreement: ProposalAgreementProps = {
       newServiceCode: design.snapshot.new_service_code.map((placement) => ({
         ...placement,
@@ -736,11 +739,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       state: currentDesign ? readiness?.state : undefined,
       reviewID: currentDesign ? readiness?.review_id : undefined,
       reviewStatus: currentDesign ? reviewStatus : undefined,
-      reviewRecovery: !editableFeedback ? undefined : {
-        starting: agentsState.pendingModelAction?.kind === "start" && agentsState.pendingModelAction.role === "skeptic",
-        error: startFailure?.target.kind === "start" && startFailure.target.role === "skeptic" ? startFailure.message : undefined,
-        start: () => void agents.startModelRole("skeptic"),
-      },
+      reviewDelivery,
       availability: Object.values(waiting).some((requests) => requests.length > 0) ? "unavailable" : proposalAvailability,
       pending: agreementPhase,
       admission: buildRecovery === undefined ? undefined : {
@@ -778,12 +777,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           snapshot={design.snapshot}
           position={address.proposal.design}
           openDecisionKeys={address.proposal.saved ? undefined : questionsToAnswer}
-          onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
+          onNavigate={navigateWithinProposal}
           reviewOpen={reviewOpen}
           onToggleReview={onToggleReview}
           documentEditing={documentEditing}
           documentHistory={historyButton}
-          notice={revisionNotice}
+          notice={revisionNotice} reviewRecovery={reviewRecovery}
           historical={address.proposal.saved === true && !currentDesign}
           exportAgreed={exportAgreed}
           onQuestion={(position, subject) => companion.openDesignNote(changeID, subject, {
@@ -818,9 +817,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           agreement={!currentDesign || shownVersion.saved ? undefined :
             (closing) => <ProposalAgreement {...agreement} prominent={closing} />}
           agreementDescribesFlow={walk.kind === "flow" && agreementUnfinishedFlows(agreement).some((flow) => flow.key === walk.flowKey)}
+          reviewRecovery={reviewRecovery}
           disabled={proposalDisabled}
           note={revisionNotice}
-          onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
+          onNavigate={navigateWithinProposal}
           feedback={(row, position, branch) => renderProposalFeedback(changeID, requestRevision, row, editableFeedback, proposalAvailability, position, branch)}
         />
       );
@@ -861,13 +861,17 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             snapshot={design.snapshot}
             address={(designPos) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, design: designPos } })}
             flowAddress={(walkPos) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, walk: walkPos } })}
-            onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
+            onNavigate={navigateWithinProposal}
             baseHeadingLevel={3}
             surface="card"
           />
         )}
         privateSources={<BriefSources sources={brief.outcomes?.direction.source_reads} />}
         agreement={agreement}
+        reviewRecovery={recovery === undefined ? undefined : {
+          action: recovery, request, onRefresh,
+          availability: subjectError !== null || selected.newerProposal !== undefined ? "unavailable" : actionAvailability,
+        }}
         walkFlows={walkFlows}
         walkAddress={(walkPos) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, walk: walkPos } })}
         designAddress={(designPos) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, design: designPos } })}
@@ -914,9 +918,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           change_id: changeID, update_id: updateID, request_revision: requestRevision, previous_answer: previous, answer,
         }, address, submittedDraft)}
         replacingBuild={replacingBuild}
-        onDefer={!currentDesign || design.deferred || (!readyProposal && questionsToAnswer.size === 0) ? undefined : () => onUpdateProposal("defer_proposal", {
-          change_id: changeID, request_revision: requestRevision,
-        }, replacingBuild ? buildAddress : { kind: "project" })}
+        onDefer={!currentDesign || design.deferred || (!readyProposal && !leavesNeedsYou) ? undefined : {
+          leavesNeedsYou, run: () => onUpdateProposal("defer_proposal", { change_id: changeID, request_revision: requestRevision },
+            replacingBuild ? buildAddress : { kind: "project" }),
+        }}
         onDecline={savedCard?.proposed_revision?.request_revision !== requestRevision ? undefined : () =>
           onUpdateProposal(
             "decline_revision",

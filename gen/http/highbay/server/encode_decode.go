@@ -16048,6 +16048,126 @@ func EncodeGetSkepticAssignmentError(encoder func(context.Context, http.Response
 	}
 }
 
+// EncodeRetryDesignReviewResponse returns an encoder for responses returned by
+// the highbay retry_design_review endpoint.
+func EncodeRetryDesignReviewResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+}
+
+// DecodeRetryDesignReviewRequest returns a decoder for requests sent to the
+// highbay retry_design_review endpoint.
+func DecodeRetryDesignReviewRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.RetryDesignReviewPayload, error) {
+	return func(r *http.Request) (*highbay.RetryDesignReviewPayload, error) {
+		var payload *highbay.RetryDesignReviewPayload
+		var (
+			body RetryDesignReviewRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateRetryDesignReviewRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			changeID string
+			reviewID string
+
+			params = mux.Vars(r)
+		)
+		changeID = params["change_id"]
+		reviewID = params["review_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("review_id", reviewID, "^review_[a-z2-7]{26}$"))
+		if err != nil {
+			return payload, err
+		}
+		payload = NewRetryDesignReviewPayload(&body, changeID, reviewID)
+
+		return payload, nil
+	}
+}
+
+// EncodeRetryDesignReviewError returns an encoder for errors returned by the
+// retry_design_review highbay endpoint.
+func EncodeRetryDesignReviewError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRetryDesignReviewConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRetryDesignReviewUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "team_unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRetryDesignReviewTeamUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRetryDesignReviewForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeSubmitDesignReviewResponse returns an encoder for responses returned
 // by the highbay submit_design_review endpoint.
 func EncodeSubmitDesignReviewResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -20035,6 +20155,10 @@ func marshalHighbayTeamRoleStateToTeamRoleStateResponseBody(v *highbay.TeamRoleS
 		ObservedActivity:      v.ObservedActivity,
 		ChannelReadSeq:        v.ChannelReadSeq,
 	}
+	if v.ReviewDelivery != nil {
+		reviewDelivery := string(*v.ReviewDelivery)
+		res.ReviewDelivery = &reviewDelivery
+	}
 	if v.Choice != nil {
 		res.Choice = marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody(v.Choice)
 	}
@@ -21697,6 +21821,9 @@ func marshalHighbayWorkspaceChangeToWorkspaceChangeResponseBody(v *highbay.Works
 		action := string(*v.Action)
 		res.Action = &action
 	}
+	if v.ReviewRecovery != nil {
+		res.ReviewRecovery = marshalHighbayReviewRecoveryToReviewRecoveryResponseBody(v.ReviewRecovery)
+	}
 	if v.Deferral != nil {
 		res.Deferral = marshalHighbayProposalDeferralToProposalDeferralResponseBody(v.Deferral)
 	}
@@ -21707,11 +21834,64 @@ func marshalHighbayWorkspaceChangeToWorkspaceChangeResponseBody(v *highbay.Works
 	return res
 }
 
+// marshalHighbayReviewRecoveryToReviewRecoveryResponseBody builds a value of
+// type *ReviewRecoveryResponseBody from a value of type
+// *highbay.ReviewRecovery.
+func marshalHighbayReviewRecoveryToReviewRecoveryResponseBody(v *highbay.ReviewRecovery) *ReviewRecoveryResponseBody {
+	res := &ReviewRecoveryResponseBody{}
+	if v.Action.Kind() != "" {
+		switch string(v.Action.Kind()) {
+		case "retry":
+			actual, _ := v.Action.AsRetry()
+			var obj *OwedProposalReviewResponseBody
+			if actual != nil {
+				obj = marshalHighbayOwedProposalReviewToOwedProposalReviewResponseBody(actual)
+			}
+			u := res.Action
+			u.SetRetry((*OwedProposalReviewResponseBody)(obj))
+			res.Action = u
+		case "reconnect":
+			actual, _ := v.Action.AsReconnect()
+			var obj *ReviewerConnectionResponseBody
+			if actual != nil {
+				obj = marshalHighbayReviewerConnectionToReviewerConnectionResponseBody(actual)
+			}
+			u := res.Action
+			u.SetReconnect((*ReviewerConnectionResponseBody)(obj))
+			res.Action = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayOwedProposalReviewToOwedProposalReviewResponseBody builds a
+// value of type *OwedProposalReviewResponseBody from a value of type
+// *highbay.OwedProposalReview.
+func marshalHighbayOwedProposalReviewToOwedProposalReviewResponseBody(v *highbay.OwedProposalReview) *OwedProposalReviewResponseBody {
+	res := &OwedProposalReviewResponseBody{
+		ReviewID: string(v.ReviewID),
+	}
+
+	return res
+}
+
+// marshalHighbayReviewerConnectionToReviewerConnectionResponseBody builds a
+// value of type *ReviewerConnectionResponseBody from a value of type
+// *highbay.ReviewerConnection.
+func marshalHighbayReviewerConnectionToReviewerConnectionResponseBody(v *highbay.ReviewerConnection) *ReviewerConnectionResponseBody {
+	res := &ReviewerConnectionResponseBody{}
+
+	return res
+}
+
 // marshalHighbayProposalDeferralToProposalDeferralResponseBody builds a value
 // of type *ProposalDeferralResponseBody from a value of type
 // *highbay.ProposalDeferral.
 func marshalHighbayProposalDeferralToProposalDeferralResponseBody(v *highbay.ProposalDeferral) *ProposalDeferralResponseBody {
-	res := &ProposalDeferralResponseBody{}
+	res := &ProposalDeferralResponseBody{
+		AgreementReady: v.AgreementReady,
+	}
 	if v.QuestionKeys != nil {
 		res.QuestionKeys = make([]string, len(v.QuestionKeys))
 		for i, val := range v.QuestionKeys {
@@ -21938,6 +22118,15 @@ func marshalHighbayWorkspaceAttentionToWorkspaceAttentionResponseBody(v *highbay
 			}
 			u := res.Request
 			u.SetVerdict((*WorkspaceVerdictResponseBody)(obj))
+			res.Request = u
+		case "review_recovery":
+			actual, _ := v.Request.AsReviewRecovery()
+			var obj *WorkspaceProposalResponseBody
+			if actual != nil {
+				obj = marshalHighbayWorkspaceProposalToWorkspaceProposalResponseBody(actual)
+			}
+			u := res.Request
+			u.SetReviewRecovery((*WorkspaceProposalResponseBody)(obj))
 			res.Request = u
 		}
 	}

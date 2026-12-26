@@ -49,6 +49,8 @@ type studioDesign struct {
 	architecture *savedArchitecture
 	// reviewID binds evidence references to a single assigned occurrence.
 	reviewID string
+	// attemptedReview identifies the current owed review whose launch resolved.
+	attemptedReview *genhighbay.ReviewID
 	// changeLayout reads the saved or workspace-backed layout only for the browser.
 	changeLayout func(context.Context) (string, error)
 }
@@ -80,6 +82,14 @@ func (c *ControlPlane) GetStudioSnapshot(
 	}
 	if err != nil {
 		return nil, err
+	}
+	if design.attemptedReview != nil && principal.Kind == CallerUser &&
+		c.team.Service != nil && c.team.Owner == principal.ID {
+		team, err := c.team.Service.ReadTeam(ctx)
+		if err != nil {
+			return nil, err
+		}
+		design.snapshot.ReviewRecovery = reviewRecovery(design.attemptedReview, team)
 	}
 	if design.changeLayout != nil {
 		design.snapshot.LayoutJSON, err = design.changeLayout(ctx)
@@ -168,13 +178,6 @@ func buildStudioSnapshotFromEval(
 		res.Diagnostics = append(res.Diagnostics, sysEval.Diagnostics...)
 	}
 	linkSkepticFindingsToDecisions(res.SkepticFindings, authoredDecisions)
-	if subjectKind == "proposal" && (skepticStatus == skepticStatusPending || skepticStatus == skepticStatusRunning) {
-		for _, finding := range res.SkepticFindings {
-			if openDefect(finding) {
-				res.DefectsToRecheck = append(res.DefectsToRecheck, finding.ID)
-			}
-		}
-	}
 	return res
 }
 
@@ -600,6 +603,13 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		&assessment,
 		fallbackDocs,
 	)
+	var attemptedReview *genhighbay.ReviewID
+	if subjectKind == "proposal" && isLatest && !historical {
+		attemptedReview = targetRev.attemptedReviewID()
+		if targetRev.skepticPass.ReviewID != "" && targetRev.owesSkepticReview() {
+			res.DefectsToRecheck = nonNilSlice(openDefectIDs(res.SkepticFindings))
+		}
+	}
 	if !showProgramFiles {
 		res.NewServiceCode = slices.DeleteFunc(res.NewServiceCode, func(placement *genhighbay.ServicePlacement) bool {
 			return placement.AdoptedCommandFileCount != nil
@@ -648,7 +658,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	res.AgreedPredecessors = agreedPredecessors
 	design := &studioDesign{
 		snapshot: res, evaluation: targetRev.systemEval, architecture: targetRev.architecture,
-		changeLayout: changeLayout,
+		attemptedReview: attemptedReview, changeLayout: changeLayout,
 	}
 	if reviewID != nil {
 		design.reviewID = string(*reviewID)

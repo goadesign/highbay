@@ -285,6 +285,9 @@ func (s *Server) roleReporterLocked(role teamRole, program, terminal string) (ma
 	}
 	session.Program = ""
 	session.Terminal = ""
+	if role.Role == "skeptic" {
+		session.Terminal, session.ReviewerOutcome = terminal, ""
+	}
 	session.LastReport = session.LastReport.retired()
 	return session, true
 }
@@ -532,9 +535,20 @@ func (s *Server) currentTeam() (Record, []teamRole) {
 	}
 	roles := registeredTeamRoles(record.Agents)
 	for i, role := range roles {
-		roles[i].ManagedStopped = s.state.sessions[role.Handle].Retired
-		roles[i].HasManagedBinding = s.state.managedTerminalLocked(role.Handle, record.Agents[role.Handle]) != ""
-		roles[i].LastReport = s.state.sessions[role.Handle].LastReport
+		session := s.state.sessions[role.Handle]
+		roles[i].ManagedStopped = session.Retired
+		switch role.Role {
+		case "guide":
+			roles[i].ManagedTerminal = s.state.managedTerminalLocked(role.Handle, record.Agents[role.Handle])
+		case "skeptic":
+			roles[i].ManagedTerminal = s.state.managedTerminalLocked(role.Handle, record.Agents[role.Handle])
+			if session.Retired {
+				roles[i].ReleasedReviewerTerminal = session.Terminal
+			}
+			roles[i].ManagedStopped = session.ReviewerOutcome == reviewerEnded
+			roles[i].FirstReviewerStartRefused = session.ReviewerOutcome == reviewerFirstStartRefused
+		}
+		roles[i].LastReport = session.LastReport
 	}
 	return record, roles
 }

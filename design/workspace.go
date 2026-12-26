@@ -13,7 +13,8 @@ var WorkspaceChange = Type("WorkspaceChange", func() {
 		Enum("brief_saved", "reading", "proposal")
 	})
 	Attribute("request_revision", String, "The proposed revision when state is proposal.")
-	Attribute("deferral", ProposalDeferral, "The owner's choice to review this exact proposed revision later, when saved.")
+	Attribute("review_recovery", ReviewRecovery, "How to recover the incomplete review for the exact proposal at request_revision.")
+	Attribute("deferral", ProposalDeferral, "Work status for this exact proposal when the owner keeps it for later.")
 	Attribute("delivery", BriefDelivery, "Notification state for a request saved during repository setup.")
 	Attribute("action", BriefAction, "The action the workspace can offer for a saved brief. Absent on a proposal.")
 	Required("change_id", "summary", "state")
@@ -21,9 +22,10 @@ var WorkspaceChange = Type("WorkspaceChange", func() {
 
 // ProposalDeferral describes a proposal the owner kept for later.
 var ProposalDeferral = Type("ProposalDeferral", func() {
-	Description("A saved choice to review a proposal later. The proposal stays available in Work and its questions stay answerable.")
+	Description("A proposal kept for later, with the questions the owner can answer in Work and its current Agreement readiness.")
 	Attribute("question_keys", ArrayOf(String), "Decision keys and ambiguity IDs still available to answer on this proposal. An empty list means there are no open questions.")
-	Required("question_keys")
+	Attribute("agreement_ready", Boolean, "Whether ordinary Agreement can proceed on the kept proposal without a review waiver.")
+	Required("question_keys", "agreement_ready")
 })
 
 // MergedChange identifies a change integrated into a project branch.
@@ -54,9 +56,34 @@ var WorkspaceOpenBuild = Type("WorkspaceOpenBuild", func() {
 	Attribute("total_slices", Int, "The number of service slices in this build; omitted when the build has no service slices.", func() { Minimum(1) })
 })
 
-// WorkspaceProposal identifies the exact proposal available for user review.
+// ReviewRecovery identifies the next available action for an incomplete review.
+var ReviewRecovery = Type("ReviewRecovery", func() {
+	Description("The project owner can retry the exact review when the Skeptic stopped, or check the current reviewer's connection when Highbay observes it is not connected to Project channel.")
+	OneOf("action", "The currently available recovery for this review.", func() {
+		TypeName("ReviewRecoveryAction")
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "kind")
+		Attribute("retry", OwedProposalReview)
+		Attribute("reconnect", ReviewerConnection)
+	})
+	Required("action")
+})
+
+// OwedProposalReview names the review to leave pending while a Skeptic starts.
+var OwedProposalReview = Type("OwedProposalReview", func() {
+	Description("The exact proposal review the owner can retry starting without changing the proposal or its Agreement.")
+	Attribute("review_id", ReviewID, "Review waiting for the Skeptic's report.")
+	Required("review_id")
+})
+
+// ReviewerConnection asks the owner to check the current reviewer's session.
+var ReviewerConnection = Type("ReviewerConnection", func() {
+	Description("Highbay observed that the current Skeptic session is not connected to Project channel. Check the Skeptic's terminal in Agents or the current Skeptic session, and connect it to Project channel.")
+})
+
+// WorkspaceProposal identifies a saved proposal by change and revision.
 var WorkspaceProposal = Type("WorkspaceProposal", func() {
-	Description("A saved change proposal awaiting the user's review.")
+	Description("A saved change proposal identified by its exact revision.")
 	Attribute("change_id", String, "Identifier of the change with this proposal.")
 	Attribute("summary", String, "Plain-English summary of the proposed revision.")
 	Attribute("request_revision", String, "The exact proposed revision being reviewed.")
@@ -117,7 +144,7 @@ var WorkspaceWorkingCopyReview = Type("WorkspaceWorkingCopyReview", func() {
 // WorkspaceAttention carries one actual request for the user's attention.
 var WorkspaceAttention = Type("WorkspaceAttention", func() {
 	Description("One request for the project owner's attention.")
-	OneOf("request", "The proposal, design question, Design update, agent request, person question, working copy review, or passing verdict.", func() {
+	OneOf("request", "The proposal ready for agreement, incomplete review to retry, design question, Design update, agent request, person question, working copy review, or passing verdict.", func() {
 		TypeName("WorkspaceRequest")
 		Attribute("proposal", WorkspaceProposal)
 		Attribute("question", WorkspaceQuestion)
@@ -126,6 +153,7 @@ var WorkspaceAttention = Type("WorkspaceAttention", func() {
 		Attribute("working_copy_review", WorkspaceWorkingCopyReview)
 		Attribute("person_question", PersonQuestionRequest)
 		Attribute("verdict", WorkspaceVerdict)
+		Attribute("review_recovery", WorkspaceProposal, "Open this exact proposal's Overview to recover its incomplete review.")
 	})
 	Required("request")
 })
@@ -324,7 +352,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("conversation_activity", ConversationActivity, "The latest readable incoming positions, present when Highbay has a connected Chorus observation. Absent activity gives no evidence that either target is empty.")
 	Attribute("activity", ArrayOf(WorkspaceActivity), "Current observed work and queued Design updates in project, change, build target, and verification order. Subjects of the same kind are ordered by ID. Empty when there is no current work.")
 	Attribute("designing", ArrayOf(WorkspaceChange), "Accepted briefs and changes being designed or reviewed, newest original brief submission first, with ties by change ID.")
-	Attribute("ready_proposals", ArrayOf(WorkspaceProposal), "Proposals available for agreement, including deferred proposals, newest original brief submission first, with ties by change ID.")
+	Attribute("ready_proposals", ArrayOf(WorkspaceProposal), "Proposals available for agreement, including explicit review waivers and deferred proposals, newest original brief submission first, with ties by change ID.")
 	Attribute("ready_agreements", ArrayOf(BuildAgreement), "Exact ordered agreements currently eligible to add. A caller can submit a prefix of this list.")
 	Attribute("waiting_agreements", ArrayOf(BuildAgreement), "Saved agreements outside the current build that are waiting to enter a build.")
 	Attribute("preparing_agreements", ArrayOf(BuildAgreement), "Saved waiting agreements the Architect is checking against the project after a merge.")
