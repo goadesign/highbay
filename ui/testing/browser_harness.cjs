@@ -1461,7 +1461,7 @@ const UNCONFIRMED_CHECK_LABELS = {
   stale: "This check changed. Discover shows its current state.",
   request: "Let staff look up an order by its number.",
   save: "Save request",
-  wait: "Your request will wait for confirmation.",
+  wait: "Your request will wait until you confirm the earlier commands stopped.",
   saved: "Your request is saved.",
   // unflushed is the server's whole answer to a confirmation whose save it
   // could not flush, and unflushedStart is how it begins.
