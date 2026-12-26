@@ -2275,6 +2275,7 @@ async function main() {
     else if (input.milestones) await runMilestonesScenario(dt, input, facts);
     else if (input.service_placement) await runServicePlacementScenario(dt, input);
     else if (input.working_copy_review) await runWorkingCopyReviewScenario(dt, input);
+    else if (input.interrupted_copy_update) await runInterruptedCopyUpdateScenario(dt, input);
     else if (input.diagram_export) await runDiagramExportScenario(dt, input, facts);
     else if (input.migration) await runMigrationScenario(dt, input, facts);
     else if (input.migration_plan_action) await runMigrationPlanActionScenario(dt, input);
@@ -2917,6 +2918,180 @@ async function runWorkingCopyReviewScenario(dt, input) {
 
 // runServicePlacementScenario reads saved placements and opens Design checks
 // for unresolved paths.
+// runInterruptedCopyUpdateScenario keeps an open owner review across a
+// dropped Build and releases the copy only after its owner reconciles it.
+async function runInterruptedCopyUpdateScenario(dt, input) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  await navigate(tab, input.origin + "/views?change=" + encodeURIComponent(input.change) + "#link=" + input.link);
+  const button = (name, scope = "main") => `Array.from(document.querySelectorAll(${JSON.stringify(scope + " button")}))
+    .find(button => button.textContent.trim() === ${JSON.stringify(name)})`;
+  const review = button("Review working copy");
+  const reviewInDetail = button("Review working copy", "#build-stage-detail");
+  const finish = button("Finish update", ".dp");
+  const release = button("Release working copy", ".dp");
+  const read = button("Check again", ".dp");
+  const openFile = `document.querySelector(${JSON.stringify('.dp button[aria-label="Open ' + input.affected + '"]')})`;
+  const backToFiles = 'document.querySelector(\'.dp button[aria-label="Back to the working copy review"]\')';
+  const wait = async (condition, message) => {
+    if ((await until(tab, condition)).timed_out) throw new Error(message + ": " + await evaluate(tab, "document.body.innerText"));
+  };
+  const act = async (key) => {
+    const response = await fetch(input.origin + "/__test/act", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }),
+    });
+    assert.equal(response.status, 204, key);
+  };
+  const viewports = BRIEF_VIEWPORTS.filter(([, , label]) => label !== "tablet" && label !== "small-phone");
+  const capture = async (name, node) => {
+    await captureBriefScreens(tab, input.capture_directory, name, async () => {
+      await evaluate(tab, `(${node})?.scrollIntoView({ block: "nearest" }), true`);
+    }, viewports);
+    await setViewport(tab, 1440, 900);
+  };
+  const selectBuildRow = async (name) => {
+    const selector = `[role="tab"][aria-label="${name}"]`;
+    await wait(`Boolean(document.querySelector(${JSON.stringify(selector)}))`, "Build row is missing");
+    await evaluate(tab, `document.querySelector(${JSON.stringify(selector)}).click()`);
+    await wait(`document.querySelector(${JSON.stringify(selector)})?.getAttribute("aria-selected") === "true"
+      && Boolean(${reviewInDetail}) && document.querySelectorAll("main section[aria-labelledby^='copy-update-title-']").length === 1`,
+    "The selected row did not show its sole recovery action");
+  };
+  await selectBuildRow("shop");
+  await capture("build-builder-copy-update", reviewInDetail);
+  await captureCopyUpdateReference(dt, input, "build-builder", viewports, "shop");
+  await evaluate(tab, `(${reviewInDetail}).focus()`);
+  await pressEnter(tab);
+  await wait(`Boolean(${finish}) && document.querySelector(".dp")?.textContent.includes("Builder")`, "The Builder's saved copy cannot finish");
+  await capture("build-builder-can-finish", finish);
+  await evaluate(tab, `(${finish}).focus()`);
+  await pressEnter(tab);
+  await wait(`!document.querySelector(".dp") && !(${reviewInDetail})`, "The Builder's update did not resolve");
+  await selectBuildRow("Acceptance tests");
+  await capture("build-copy-update", reviewInDetail);
+  await captureCopyUpdateReference(dt, input, "build-tester", viewports, "Acceptance tests");
+  await evaluate(tab, `(${reviewInDetail}).focus()`);
+  await pressEnter(tab);
+  await wait(`Boolean(${finish}) && Boolean(${openFile})`, "The inspection did not show the current action and affected file");
+  assert.equal(tab.requests.filter(({ method, url }) => method === "POST" && url.endsWith("/resolve")).length, 1);
+  await capture("build-copy-update-can-finish", finish);
+  await act("drop-copy-update-build");
+  const project = input.origin + "/views";
+  await navigate(tab, project);
+  await wait(`Boolean(${review})`, "Project lost the update after Drop");
+  await capture("project-copy-update-after-drop", review);
+  await captureCopyUpdateReference(dt, input, "project", viewports);
+  await evaluate(tab, `(${review}).focus()`);
+  await pressEnter(tab);
+  await wait(`document.querySelector(".dp")?.textContent.includes("earlier assignment") && !(${finish}) && !(${release})`,
+    "A dropped update offered the branch move or release");
+  await capture("project-copy-update-obsolete", read);
+  await evaluate(tab, `(${openFile}).focus()`);
+  await pressEnter(tab);
+  await wait(`document.querySelector(".dp [role='tabpanel']")?.textContent.includes("+package shipping")
+    && document.activeElement?.textContent === ${JSON.stringify(input.affected)}`,
+  "The committed diff could not be opened after Drop");
+  await capture("project-copy-update-file-diff", backToFiles);
+  const tabButton = (label) => `Array.from(document.querySelectorAll(".dp [role='tab']")).find(tab => tab.textContent === "${label}")`;
+  await evaluate(tab, `(${tabButton("Before")}).focus()`);
+  await pressEnter(tab);
+  await wait(`document.querySelector(".dp [role='tabpanel'][data-state='active']")?.textContent.includes("This file is added.")`,
+    "The committed before version is wrong");
+  await capture("project-copy-update-file-before", backToFiles);
+  await evaluate(tab, `(${tabButton("After")}).focus()`);
+  await pressEnter(tab);
+  await wait(`document.querySelector(".dp [role='tabpanel'][data-state='active']")?.textContent.includes("package shipping")`,
+    "The committed after version is wrong");
+  await capture("project-copy-update-file-after", backToFiles);
+  await evaluate(tab, `(${backToFiles}).focus()`);
+  await pressEnter(tab);
+  await wait(`document.activeElement === (${openFile})`, "Back did not return focus to the opened file row");
+  await act("reconcile-copy-update");
+  await evaluate(tab, `(${read}).click()`);
+  await wait(`Boolean(${release}) && !(${finish})`, "The reconciled copy cannot be released");
+  await capture("project-copy-update-can-release", release);
+  await evaluate(tab, `(${release}).focus()`);
+  await pressEnter(tab);
+  await wait(`!document.querySelector(".dp") && !(${review}) && document.activeElement.id === "highbay-workspace-view"`,
+    "Releasing the copy did not return focus to the project");
+  const writes = tab.requests.filter(({ method, url }) => method === "POST" && url.endsWith("/resolve"));
+  assert.deepEqual(writes.map(({ status }) => status), [204, 204]);
+  await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// captureCopyUpdateReference renders the exact baseline bundle against the
+// same test project. The old schema predates working_copy_updates.
+async function captureCopyUpdateReference(dt, input, stage, viewports, buildRow) {
+  const file = process.env.HIGHBAY_TEST_COPY_UPDATE_REFERENCE;
+  if (!file || !input.capture_directory) return;
+  const http = require("node:http");
+  const { createHash } = require("node:crypto");
+  const html = fs.readFileSync(file, "utf8");
+  const script = html.slice(html.indexOf("<script>") + "<script>".length, html.lastIndexOf("</script>"));
+  const digest = createHash("sha256").update(script).digest("base64");
+  const server = http.createServer(async (request, reply) => {
+    const url = new URL(request.url, input.origin);
+    if (url.pathname === "/views") {
+      reply.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Security-Policy": `default-src 'none'; script-src 'sha256-${digest}'; style-src 'unsafe-inline'; connect-src 'self'`,
+      });
+      reply.end(html);
+      return;
+    }
+    try {
+      const headers = { ...request.headers };
+      delete headers.host;
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      const response = await fetch(url, {
+        method: request.method, headers, body: chunks.length > 0 ? Buffer.concat(chunks) : undefined,
+      });
+      let body = await response.text();
+      if (response.ok && url.pathname === "/workspace/overview") {
+        const workspace = JSON.parse(body);
+        delete workspace.working_copy_updates;
+        body = JSON.stringify(workspace);
+      }
+      if (response.ok && url.pathname === "/project/browser-session") {
+        body = JSON.stringify({ ...JSON.parse(body), ui_build: digest });
+      }
+      const responseHeaders = Object.fromEntries(response.headers);
+      for (const header of ["content-length", "content-encoding", "transfer-encoding", "connection"]) {
+        delete responseHeaders[header];
+      }
+      reply.writeHead(response.status, responseHeaders);
+      reply.end(body);
+    } catch (error) {
+      reply.writeHead(502);
+      reply.end(String(error));
+    }
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const tab = await openTab(dt);
+  try {
+    const address = "http://127.0.0.1:" + server.address().port + "/views";
+    const change = buildRow === undefined ? "" : "?change=" + encodeURIComponent(input.change);
+    await navigate(tab, address + change + "#link=" + input.link + "-reference-" + stage);
+    const view = buildRow === undefined ? 'main[data-view="project"]' : 'main[data-view="build"]';
+    if ((await until(tab, `Boolean(document.querySelector(${JSON.stringify(view)}))`)).timed_out) {
+      throw new Error("The baseline bundle could not render " + stage + ": " + await evaluate(tab, "document.body.innerText"));
+    }
+    if (buildRow !== undefined) {
+      const selector = `[role="tab"][aria-label="${buildRow}"]`;
+      await evaluate(tab, `document.querySelector(${JSON.stringify(selector)})?.click()`);
+      if ((await until(tab, `document.querySelector(${JSON.stringify(selector)})?.getAttribute("aria-selected") === "true"`)).timed_out) {
+        throw new Error("The baseline bundle did not select " + buildRow);
+      }
+    }
+    await captureBriefScreens(tab, input.capture_directory, "reference-" + stage, undefined, viewports);
+  } finally {
+    await dt.send("Target.closeTarget", { targetId: tab.targetId });
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
 async function runServicePlacementScenario(dt, input) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);

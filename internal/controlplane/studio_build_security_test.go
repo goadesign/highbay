@@ -660,7 +660,8 @@ func TestStudioBuildReadyTriggerVerification(t *testing.T) {
 			require.NoError(t, err)
 			require.True(t, found)
 			outcome, _, _, err := tests.RebaseSliceOntoBase(t.Context(), testwriter.TestsRole,
-				testwriter.TestsRole.Branch(saved.Number), saved.testsBaseCommit(), "", []string{previousTestsBase})
+				testwriter.TestsRole.Branch(saved.Number), saved.testsBaseCommit(), "", []string{previousTestsBase},
+				cp.copyJournal(saved, testerCopySlot))
 			require.NoError(t, err)
 			require.Equal(t, testwriter.SliceRebased, outcome, "Tester should start from the same committed base as the target")
 
@@ -1409,7 +1410,7 @@ func TestCarryTesterWorkUncommittedEvalOnTargetAdvance(t *testing.T) {
 			{BaseCommit: conflictBase},
 		},
 	}
-	carried, conflictErr := carryTesterWork(t.Context(), wc, repo, conflictBuild)
+	carried, conflictErr := carryTesterWork(t.Context(), wc, repo, conflictBuild, testCopyJournal{})
 	require.Error(t, conflictErr)
 	assert.False(t, carried)
 	var offBranch *genhighbay.CopyOffBranch
@@ -1425,7 +1426,7 @@ func TestCarryTesterWorkUncommittedEvalOnTargetAdvance(t *testing.T) {
 			{BaseCommit: base1},
 		},
 	}
-	carried, err = carryTesterWork(t.Context(), wc, repo, nextBuild)
+	carried, err = carryTesterWork(t.Context(), wc, repo, nextBuild, testCopyJournal{})
 	require.NoError(t, err)
 	assert.True(t, carried)
 	assert.Equal(t, base1, productionBuildGit(t, wc.Project(), "rev-parse", "HEAD"))
@@ -1436,37 +1437,15 @@ func TestCarryTesterWorkUncommittedEvalOnTargetAdvance(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "package eval\nconst Added = true\n", string(gotAdded))
 
-	// reportChecker.carryReportedTestsCopy advances uncommitted eval/ work onto
-	// a third target base before checking a submitted report, and maps a
-	// conflicting carry to testwriter.AuthorError rather than an internal error.
-	productionBuildGit(t, repo, "switch", "-c", "target3", base1)
-	require.NoError(t, os.WriteFile(filepath.Join(repo, "services", "orders", "service.go"), []byte("package orders\nconst V = 3\n"), 0o600))
-	productionBuildGit(t, repo, "add", "services/orders/service.go")
-	productionBuildGit(t, repo, "commit", "-m", "base2")
-	base2 := productionBuildGit(t, repo, "rev-parse", "HEAD")
-	productionBuildGit(t, repo, "switch", "main")
-
+	// The report checker maps a pre-write conflict to a finding for the
+	// Tester. Successful carry and its saved record use the real project
+	// store in TestSubmittedTesterReportWaitsForIgnoredDraft.
 	checker := &reportChecker{cp: &ControlPlane{activeWorkspaceDir: repo}}
-	thirdBuild := buildFile{
-		Number: 1,
-		Targets: []publishedBuildTarget{
-			{BaseCommit: base0},
-			{BaseCommit: base1},
-			{BaseCommit: base2},
-		},
-	}
-	require.NoError(t, checker.carryReportedTestsCopy(t.Context(), thirdBuild))
-	assert.Equal(t, base2, productionBuildGit(t, wc.Project(), "rev-parse", "HEAD"))
-	gotFlow, err = os.ReadFile(filepath.Join(wc.Project(), "eval", "flow_test.go"))
-	require.NoError(t, err)
-	assert.Equal(t, "package eval\nconst Base = 42\n", string(gotFlow))
-
 	badReportBuild := buildFile{
 		Number: 1,
 		Targets: []publishedBuildTarget{
 			{BaseCommit: base0},
 			{BaseCommit: base1},
-			{BaseCommit: base2},
 			{BaseCommit: conflictBase},
 		},
 	}

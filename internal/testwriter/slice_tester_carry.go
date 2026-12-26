@@ -174,6 +174,7 @@ func (w WorkingCopy) rebaseTesterWithAuthoredWork(
 	ctx context.Context,
 	cleanPrefix, sliceBranch, oldHead, newTip string,
 	authored []string,
+	journal CopyAdvanceJournal,
 ) (SliceRebaseOutcome, string, CopyFacts, error) {
 	changedBase, err := w.changedPathsBetween(ctx, oldHead, newTip)
 	if err != nil {
@@ -224,13 +225,17 @@ func (w WorkingCopy) rebaseTesterWithAuthoredWork(
 	if err := w.refuseIgnoredAdvance(writeCtx, oldHead, newTip); err != nil {
 		return 0, "", CopyFacts{}, err
 	}
+	update, err := w.beginCopyAdvance(writeCtx, sliceBranch, oldHead, newTip, journal)
+	if err != nil {
+		return 0, "", CopyFacts{}, err
+	}
 	if hasGenerated {
 		ok, current, err := w.restoreTesterForCarry(writeCtx, oldHead)
 		if err != nil {
-			return 0, "", CopyFacts{}, err
+			return 0, "", CopyFacts{}, errors.Join(ErrCopyAdvanceInterrupted, err)
 		}
 		if !ok {
-			return SliceRebaseDirty, "", current, nil
+			return SliceRebaseDirty, "", current, clearCopyAdvance(writeCtx, journal)
 		}
 	}
 
@@ -243,64 +248,27 @@ func (w WorkingCopy) rebaseTesterWithAuthoredWork(
 	if _, err := w.git(writeCtx, w.dir, nil, "update-index", "-q", "--refresh"); err != nil {
 		if afterFacts, fErr := w.Facts(writeCtx); fErr == nil && afterFacts.IndexLock != "" {
 			afterFacts.Step = indexLockStep(TestsRole, afterFacts.IndexLock)
-			return SliceRebaseDirty, "", afterFacts, nil
+			return SliceRebaseDirty, "", afterFacts, clearCopyAdvance(writeCtx, journal)
 		}
-		return 0, "", CopyFacts{}, fmt.Errorf("refresh tester index before base advance: %w", err)
+		return 0, "", CopyFacts{}, errors.Join(
+			fmt.Errorf("refresh tester index before base advance: %w", err),
+			clearCopyAdvance(writeCtx, journal),
+		)
 	}
 	// Two-tree merge updates only changedBase under .git/index.lock, leaving
 	// every disjoint Tester-authored file and index entry untouched and aborting
 	// cleanly without writes if any changedBase path became dirty concurrently.
-	if _, err := w.git(writeCtx, w.dir, nil, "read-tree", "-m", "-u", oldHead, newTip); err != nil {
-		if afterFacts, fErr := w.Facts(writeCtx); fErr == nil {
-			if afterFacts.IndexLock != "" {
-				afterFacts.Step = indexLockStep(TestsRole, afterFacts.IndexLock)
-				return SliceRebaseDirty, "", afterFacts, nil
-			}
-			if isReadTreeDirtyError(err) {
+	if err := w.installCopyAdvance(writeCtx, update, journal, beforeTesterCarryUpdateRef); err != nil {
+		if errors.Is(err, errCopyAdvanceDirty) && !errors.Is(err, ErrCopyAdvanceInterrupted) {
+			if afterFacts, fErr := w.Facts(writeCtx); fErr == nil {
 				return SliceRebaseDirty, "", afterFacts, nil
 			}
 		}
-		return 0, "", CopyFacts{}, fmt.Errorf("update tester working tree to %s: %w", newTip, err)
-	}
-
-	if beforeTesterCarryUpdateRef != nil {
-		beforeTesterCarryUpdateRef()
-	}
-
-	if _, err := w.git(writeCtx, w.dir, nil, "update-ref", "refs/heads/"+sliceBranch, newTip, oldHead); err != nil {
-		return w.recoverTesterCarryAdvance(writeCtx, sliceBranch, oldHead, newTip, err)
+		return 0, "", CopyFacts{}, err
 	}
 	updatedFacts, err := w.Facts(writeCtx)
 	if err != nil {
 		return 0, "", CopyFacts{}, err
 	}
 	return SliceRebased, newTip, updatedFacts, nil
-}
-
-// recoverTesterCarryAdvance checks whether the CAS ref update landed. When the
-// branch still points to oldHead, it rolls back only the base files with
-// read-tree -m -u newTip oldHead so Tester-authored files stay untouched.
-func (w WorkingCopy) recoverTesterCarryAdvance(
-	ctx context.Context, sliceBranch, oldHead, newTip string, updateErr error,
-) (SliceRebaseOutcome, string, CopyFacts, error) {
-	failure := fmt.Errorf("advance %s to %s: %w", sliceBranch, newTip, updateErr)
-	inspect := errors.New("inspect git status and git diff --cached in your working copy before retrying")
-	branch, facts, err := w.readFacts(ctx)
-	if err != nil {
-		return 0, "", CopyFacts{}, errors.Join(failure, inspect, err)
-	}
-	ref, err := w.requireCommit(ctx, "refs/heads/"+sliceBranch)
-	if err != nil {
-		return 0, "", facts, errors.Join(failure, inspect, err)
-	}
-	if branch == sliceBranch && ref == newTip {
-		return SliceRebased, newTip, facts, nil
-	}
-	if branch != sliceBranch || ref != oldHead || facts.Operation != "none" || facts.IndexLock != "" {
-		return 0, "", facts, errors.Join(failure, inspect)
-	}
-	if _, err := w.git(ctx, w.dir, nil, "read-tree", "-m", "-u", newTip, oldHead); err != nil {
-		return 0, "", facts, errors.Join(failure, inspect, err)
-	}
-	return 0, "", facts, failure
 }

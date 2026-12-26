@@ -34,7 +34,7 @@
   min-inline-size: 0;
 }
 
-.adoption-title h2 {
+.adoption-title :is(h2, h3) {
   margin: 0;
   font-size: 16px;
   font-weight: 650;

@@ -119,6 +119,9 @@ var operationRoles = map[string][]CallerKind{
 	"model_diagram_writing":          {CallerUser, CallerGuide, CallerSkeptic},
 	"list_changes":                   {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
 	"get_workspace":                  {CallerUser},
+	"get_working_copy_update":        {CallerUser},
+	"get_working_copy_update_file":   {CallerUser},
+	"resolve_working_copy_update":    {CallerUser},
 	"wait_for_changes":               {CallerUser},
 	"run_baseline_check":             {CallerUser},
 	"rerun_baseline_check":           {CallerUser},
@@ -325,6 +328,9 @@ func applyOperationPolicy(
 	e.GetStoryRefresh = wrap("get_story_refresh", e.GetStoryRefresh)
 	e.ListChanges = wrap("list_changes", e.ListChanges)
 	e.GetWorkspace = wrap("get_workspace", e.GetWorkspace)
+	e.GetWorkingCopyUpdate = wrap("get_working_copy_update", e.GetWorkingCopyUpdate)
+	e.GetWorkingCopyUpdateFile = wrap("get_working_copy_update_file", e.GetWorkingCopyUpdateFile)
+	e.ResolveWorkingCopyUpdate = wrap("resolve_working_copy_update", e.ResolveWorkingCopyUpdate)
 	e.WaitForChanges = wrap("wait_for_changes", e.WaitForChanges)
 	e.RunBaselineCheck = wrap("run_baseline_check", e.RunBaselineCheck)
 	e.RerunBaselineCheck = wrap("rerun_baseline_check", e.RerunBaselineCheck)

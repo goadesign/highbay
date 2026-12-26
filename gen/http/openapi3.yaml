@@ -1490,6 +1490,31 @@ paths:
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                     - change_id: "0"
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                working_copy_updates:
+                                    - branch: Harum perspiciatis iste voluptatem quis.
+                                      busy: true
+                                      folder: Cupiditate sint earum suscipit aut delectus.
+                                      id: 73c6c44ead6737a3449f71cf9d86d53d
+                                      role: builder
+                                      service_key: Qui magnam.
+                                    - branch: Harum perspiciatis iste voluptatem quis.
+                                      busy: true
+                                      folder: Cupiditate sint earum suscipit aut delectus.
+                                      id: 73c6c44ead6737a3449f71cf9d86d53d
+                                      role: builder
+                                      service_key: Qui magnam.
+                                    - branch: Harum perspiciatis iste voluptatem quis.
+                                      busy: true
+                                      folder: Cupiditate sint earum suscipit aut delectus.
+                                      id: 73c6c44ead6737a3449f71cf9d86d53d
+                                      role: builder
+                                      service_key: Qui magnam.
+                                    - branch: Harum perspiciatis iste voluptatem quis.
+                                      busy: true
+                                      folder: Cupiditate sint earum suscipit aut delectus.
+                                      id: 73c6c44ead6737a3449f71cf9d86d53d
+                                      role: builder
+                                      service_key: Qui magnam.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -2525,6 +2550,25 @@ paths:
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                     - change_id: "0"
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                working_copy_updates:
+                                    - branch: Harum perspiciatis iste voluptatem quis.
+                                      busy: true
+                                      folder: Cupiditate sint earum suscipit aut delectus.
+                                      id: 73c6c44ead6737a3449f71cf9d86d53d
+                                      role: builder
+                                      service_key: Qui magnam.
+                                    - branch: Harum perspiciatis iste voluptatem quis.
+                                      busy: true
+                                      folder: Cupiditate sint earum suscipit aut delectus.
+                                      id: 73c6c44ead6737a3449f71cf9d86d53d
+                                      role: builder
+                                      service_key: Qui magnam.
+                                    - branch: Harum perspiciatis iste voluptatem quis.
+                                      busy: true
+                                      folder: Cupiditate sint earum suscipit aut delectus.
+                                      id: 73c6c44ead6737a3449f71cf9d86d53d
+                                      role: builder
+                                      service_key: Qui magnam.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -10336,6 +10380,25 @@ paths:
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                     - change_id: "0"
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                working_copy_updates:
+                                    - branch: Harum perspiciatis iste voluptatem quis.
+                                      busy: true
+                                      folder: Cupiditate sint earum suscipit aut delectus.
+                                      id: 73c6c44ead6737a3449f71cf9d86d53d
+                                      role: builder
+                                      service_key: Qui magnam.
+                                    - branch: Harum perspiciatis iste voluptatem quis.
+                                      busy: true
+                                      folder: Cupiditate sint earum suscipit aut delectus.
+                                      id: 73c6c44ead6737a3449f71cf9d86d53d
+                                      role: builder
+                                      service_key: Qui magnam.
+                                    - branch: Harum perspiciatis iste voluptatem quis.
+                                      busy: true
+                                      folder: Cupiditate sint earum suscipit aut delectus.
+                                      id: 73c6c44ead6737a3449f71cf9d86d53d
+                                      role: builder
+                                      service_key: Qui magnam.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -36637,6 +36700,19 @@ paths:
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                     - change_id: "0"
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                working_copy_updates:
+                                    - branch: Harum perspiciatis iste voluptatem quis.
+                                      busy: true
+                                      folder: Cupiditate sint earum suscipit aut delectus.
+                                      id: 73c6c44ead6737a3449f71cf9d86d53d
+                                      role: builder
+                                      service_key: Qui magnam.
+                                    - branch: Harum perspiciatis iste voluptatem quis.
+                                      busy: true
+                                      folder: Cupiditate sint earum suscipit aut delectus.
+                                      id: 73c6c44ead6737a3449f71cf9d86d53d
+                                      role: builder
+                                      service_key: Qui magnam.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -37497,6 +37573,276 @@ paths:
                                 timeout: false
                 "503":
                     description: 'unavailable: The control plane is shutting down and is no longer starting Story refresh operations.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /workspace/working-copy-updates/{update_id}:
+        get:
+            tags:
+                - highbay
+            summary: get_working_copy_update highbay
+            description: Read the current condition and affected tracked paths of the interrupted update the owner opened in Project or Build. The result names which action the owner can take. Reading never changes the copy.
+            operationId: highbay#get_working_copy_update
+            parameters:
+                - name: offset
+                  in: query
+                  description: Offset from the last page. Omit it to read from the first path.
+                  allowEmptyValue: true
+                  schema:
+                    type: integer
+                    description: Offset from the last page. Omit it to read from the first path.
+                    example: 7821438955504499986
+                    format: int64
+                    minimum: 0
+                  example: 7821438955504499986
+                - name: update_id
+                  in: path
+                  description: The update shown in Project or Build.
+                  required: true
+                  schema:
+                    type: string
+                    description: The update shown in Project or Build.
+                    example: 73c6c44ead6737a3449f71cf9d86d53d
+                    pattern: ^[0-9a-f]{32}$
+                  example: 73c6c44ead6737a3449f71cf9d86d53d
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/WorkingCopyUpdateReview'
+                            example:
+                                comparison_available: false
+                                files:
+                                    - key: 8tm
+                                      name: Est beatae.
+                                    - key: 8tm
+                                      name: Est beatae.
+                                    - key: 8tm
+                                      name: Est beatae.
+                                next_offset: 6924446391195589580
+                                status: obsolete
+                                total_paths: 7561649418136011433
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The working copy update no longer holds the copy.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the working copy update.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /workspace/working-copy-updates/{update_id}/files/{file}:
+        get:
+            tags:
+                - highbay
+            summary: get_working_copy_update_file highbay
+            description: Show the owner a listed file's committed versions and diff from an interrupted update. Both commits come from the saved update, which can be inspected after Drop while it still holds the copy. Does not read staged, working, or ignored files.
+            operationId: highbay#get_working_copy_update_file
+            parameters:
+                - name: update_id
+                  in: path
+                  description: The update that listed the file.
+                  required: true
+                  schema:
+                    type: string
+                    description: The update that listed the file.
+                    example: 73c6c44ead6737a3449f71cf9d86d53d
+                    pattern: ^[0-9a-f]{32}$
+                  example: 73c6c44ead6737a3449f71cf9d86d53d
+                - name: file
+                  in: path
+                  description: The exact file key from that update's listing.
+                  required: true
+                  schema:
+                    type: string
+                    description: The exact file key from that update's listing.
+                    example: 8tm
+                    pattern: ^[A-Za-z0-9_-]+$
+                    maxLength: 8192
+                  example: 8tm
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/FileChangeDetail'
+                            example:
+                                after:
+                                    content:
+                                        type: omitted
+                                        value: non_text
+                                before:
+                                    content:
+                                        type: omitted
+                                        value: non_text
+                                patch:
+                                    content:
+                                        type: metadata_only
+                                        value: {}
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The update has closed or does not change the selected path.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'commit_unavailable: The repository no longer holds one of the two commits in the recorded update.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: commit_unavailable
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The supplied key does not address a safe file path.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the committed file versions.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /workspace/working-copy-updates/{update_id}/resolve:
+        post:
+            tags:
+                - highbay
+            summary: resolve_working_copy_update highbay
+            description: Use the action the owner selected after reading the saved update. Finish moves the branch of a still-current assignment only when its exact index and files are already installed. Release clears the hold after the affected paths agree with the branch. Neither action rewrites files. Read get_workspace for the current state.
+            operationId: highbay#resolve_working_copy_update
+            parameters:
+                - name: update_id
+                  in: path
+                  description: The update the owner inspected.
+                  required: true
+                  schema:
+                    type: string
+                    description: The update the owner inspected.
+                    example: 73c6c44ead6737a3449f71cf9d86d53d
+                    pattern: ^[0-9a-f]{32}$
+                  example: 73c6c44ead6737a3449f71cf9d86d53d
+            requestBody:
+                description: Request body for resolve_working_copy_update.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ResolveWorkingCopyUpdateRequestBody'
+                        example:
+                            resolution: release
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The update changed, the copy is in use, or the selected action no longer applies.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the copy or save the result.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -58775,6 +59121,21 @@ components:
             description: Request body for resolve_design_update.
             example:
                 resolution: keep_architect_version
+            required:
+                - resolution
+        ResolveWorkingCopyUpdateRequestBody:
+            type: object
+            properties:
+                resolution:
+                    type: string
+                    description: Finish moves the current branch. Release clears the saved hold without moving a branch.
+                    example: release
+                    enum:
+                        - finish
+                        - release
+            description: Request body for resolve_working_copy_update.
+            example:
+                resolution: release
             required:
                 - resolution
         ResolvedWorkingCopyIndex:
@@ -87244,6 +87605,134 @@ components:
             required:
                 - name
                 - key
+        WorkingCopyUpdate:
+            type: object
+            properties:
+                branch:
+                    type: string
+                    description: The branch checked out when the update was admitted.
+                    example: Harum perspiciatis iste voluptatem quis.
+                busy:
+                    type: boolean
+                    description: The working copy is in use. The owner can check when the operation ends.
+                    example: true
+                folder:
+                    type: string
+                    description: Repository-relative folder holding the working copy.
+                    example: Cupiditate sint earum suscipit aut delectus.
+                id:
+                    type: string
+                    description: The saved update to check.
+                    example: 73c6c44ead6737a3449f71cf9d86d53d
+                    pattern: ^[0-9a-f]{32}$
+                role:
+                    type: string
+                    description: The worker whose copy is held.
+                    example: builder
+                    enum:
+                        - builder
+                        - test_writer
+                service_key:
+                    type: string
+                    description: The service named by the recorded Builder branch. The Tester works across services.
+                    example: Qui magnam.
+            description: The recorded update of a Builder or Tester working copy. It stays available after the build that started it closes.
+            example:
+                branch: Harum perspiciatis iste voluptatem quis.
+                busy: true
+                folder: Cupiditate sint earum suscipit aut delectus.
+                id: 73c6c44ead6737a3449f71cf9d86d53d
+                role: builder
+                service_key: Qui magnam.
+            required:
+                - id
+                - role
+                - folder
+                - branch
+                - busy
+        WorkingCopyUpdateFile:
+            type: object
+            properties:
+                key:
+                    type: string
+                    description: The exact Git path in the recorded comparison.
+                    example: 8tm
+                    pattern: ^[A-Za-z0-9_-]+$
+                    maxLength: 8192
+                name:
+                    type: string
+                    description: The repository-relative path escaped for display.
+                    example: Est beatae.
+            description: A path that changed between the two recorded commits. The key opens its committed file versions.
+            example:
+                key: 8tm
+                name: Est beatae.
+            required:
+                - key
+                - name
+        WorkingCopyUpdateReview:
+            type: object
+            properties:
+                comparison_available:
+                    type: boolean
+                    description: Whether the project repository still holds both recorded commits for inspection.
+                    example: false
+                files:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/WorkingCopyUpdateFile'
+                    description: The next page of files changed between the recorded commits.
+                    example:
+                        - key: 8tm
+                          name: Est beatae.
+                        - key: 8tm
+                          name: Est beatae.
+                        - key: 8tm
+                          name: Est beatae.
+                next_offset:
+                    type: integer
+                    description: The next offset into this update's immutable list of affected paths.
+                    example: 6924446391195589580
+                    format: int64
+                    minimum: 1
+                status:
+                    type: string
+                    description: Whether the current update can finish, the copy can be released, or which condition still keeps it held.
+                    example: obsolete
+                    enum:
+                        - ready_to_finish
+                        - ready_to_release
+                        - mixed
+                        - obsolete
+                        - paused
+                        - copy_missing
+                        - copy_replaced
+                        - busy
+                        - evidence_missing
+                total_paths:
+                    type: integer
+                    description: Number of known affected tracked paths across all pages.
+                    example: 7561649418136011433
+                    format: int64
+                    minimum: 0
+            description: Read-only inspection of one interrupted update and the tracked paths it affects. The status determines the next action. Inspecting the update changes no files or branch.
+            example:
+                comparison_available: false
+                files:
+                    - key: 8tm
+                      name: Est beatae.
+                    - key: 8tm
+                      name: Est beatae.
+                    - key: 8tm
+                      name: Est beatae.
+                next_offset: 6924446391195589580
+                status: obsolete
+                total_paths: 7561649418136011433
+            required:
+                - status
+                - files
+                - comparison_available
+                - total_paths
         WorkspaceActivity:
             type: object
             properties:
@@ -88487,6 +88976,24 @@ components:
                           request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                         - change_id: "0"
                           request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                working_copy_updates:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/WorkingCopyUpdate'
+                    description: Updates holding their Builder or Tester copy. An empty list means no update holds a copy.
+                    example:
+                        - branch: Harum perspiciatis iste voluptatem quis.
+                          busy: true
+                          folder: Cupiditate sint earum suscipit aut delectus.
+                          id: 73c6c44ead6737a3449f71cf9d86d53d
+                          role: builder
+                          service_key: Qui magnam.
+                        - branch: Harum perspiciatis iste voluptatem quis.
+                          busy: true
+                          folder: Cupiditate sint earum suscipit aut delectus.
+                          id: 73c6c44ead6737a3449f71cf9d86d53d
+                          role: builder
+                          service_key: Qui magnam.
             description: The project owner's readable changes, team, open build, and requests for attention at one read.
             example:
                 activity:
@@ -89405,6 +89912,19 @@ components:
                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                     - change_id: "0"
                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                working_copy_updates:
+                    - branch: Harum perspiciatis iste voluptatem quis.
+                      busy: true
+                      folder: Cupiditate sint earum suscipit aut delectus.
+                      id: 73c6c44ead6737a3449f71cf9d86d53d
+                      role: builder
+                      service_key: Qui magnam.
+                    - branch: Harum perspiciatis iste voluptatem quis.
+                      busy: true
+                      folder: Cupiditate sint earum suscipit aut delectus.
+                      id: 73c6c44ead6737a3449f71cf9d86d53d
+                      role: builder
+                      service_key: Qui magnam.
             required:
                 - version
                 - team
@@ -89422,6 +89942,7 @@ components:
                 - has_current_design
                 - waiting
                 - unreadable
+                - working_copy_updates
         WorkspaceProposal:
             type: object
             properties:

@@ -9874,6 +9874,442 @@ func DecodeGetWorkspaceResponse(decoder func(*http.Response) goahttp.Decoder, re
 	}
 }
 
+// BuildGetWorkingCopyUpdateRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "get_working_copy_update"
+// endpoint
+func (c *Client) BuildGetWorkingCopyUpdateRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		updateID string
+	)
+	{
+		p, ok := v.(*highbay.GetWorkingCopyUpdatePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "get_working_copy_update", "*highbay.GetWorkingCopyUpdatePayload", v)
+		}
+		updateID = string(p.UpdateID)
+	}
+
+	rawPath := fmt.Sprintf("/workspace/working-copy-updates/%v", url.PathEscape(fmt.Sprint(updateID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetWorkingCopyUpdateHighbayPath(updateID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "get_working_copy_update", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetWorkingCopyUpdateRequest returns an encoder for requests sent to
+// the highbay get_working_copy_update server.
+func EncodeGetWorkingCopyUpdateRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.GetWorkingCopyUpdatePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "get_working_copy_update", "*highbay.GetWorkingCopyUpdatePayload", v)
+		}
+		values := req.URL.Query()
+		if p.Offset != nil {
+			values.Add("offset", strconv.Itoa(*p.Offset))
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetWorkingCopyUpdateResponse returns a decoder for responses returned
+// by the highbay get_working_copy_update endpoint. restoreBody controls
+// whether the response body should be restored after having been read.
+// DecodeGetWorkingCopyUpdateResponse may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - error: internal error
+func DecodeGetWorkingCopyUpdateResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_working_copy_update", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "get_working_copy_update", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetWorkingCopyUpdateResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_working_copy_update", err)
+			}
+			err = ValidateGetWorkingCopyUpdateResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_working_copy_update", err)
+			}
+			res := NewGetWorkingCopyUpdateWorkingCopyUpdateReviewOK(&body)
+			return res, nil
+		case http.StatusForbidden:
+			var (
+				body GetWorkingCopyUpdateForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_working_copy_update", err)
+			}
+			err = ValidateGetWorkingCopyUpdateForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_working_copy_update", err)
+			}
+			return nil, NewGetWorkingCopyUpdateForbidden(&body)
+		case http.StatusNotFound:
+			var (
+				body GetWorkingCopyUpdateNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_working_copy_update", err)
+			}
+			err = ValidateGetWorkingCopyUpdateNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_working_copy_update", err)
+			}
+			return nil, NewGetWorkingCopyUpdateNotFound(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetWorkingCopyUpdateUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_working_copy_update", err)
+			}
+			err = ValidateGetWorkingCopyUpdateUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_working_copy_update", err)
+			}
+			return nil, NewGetWorkingCopyUpdateUnavailable(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_working_copy_update", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "get_working_copy_update", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetWorkingCopyUpdateFileRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service
+// "get_working_copy_update_file" endpoint
+func (c *Client) BuildGetWorkingCopyUpdateFileRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		updateID string
+		file     string
+	)
+	{
+		p, ok := v.(*highbay.GetWorkingCopyUpdateFilePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "get_working_copy_update_file", "*highbay.GetWorkingCopyUpdateFilePayload", v)
+		}
+		updateID = string(p.UpdateID)
+		file = string(p.File)
+	}
+
+	rawPath := fmt.Sprintf("/workspace/working-copy-updates/%v/files/%v", url.PathEscape(fmt.Sprint(updateID)), url.PathEscape(fmt.Sprint(file)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetWorkingCopyUpdateFileHighbayPath(updateID, file), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "get_working_copy_update_file", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// DecodeGetWorkingCopyUpdateFileResponse returns a decoder for responses
+// returned by the highbay get_working_copy_update_file endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeGetWorkingCopyUpdateFileResponse may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "commit_unavailable" (type *goa.ServiceError): http.StatusConflict
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - error: internal error
+func DecodeGetWorkingCopyUpdateFileResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_working_copy_update_file", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "get_working_copy_update_file", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetWorkingCopyUpdateFileResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_working_copy_update_file", err)
+			}
+			err = ValidateGetWorkingCopyUpdateFileResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_working_copy_update_file", err)
+			}
+			res := NewGetWorkingCopyUpdateFileFileChangeDetailOK(&body)
+			return res, nil
+		case http.StatusForbidden:
+			var (
+				body GetWorkingCopyUpdateFileForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_working_copy_update_file", err)
+			}
+			err = ValidateGetWorkingCopyUpdateFileForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_working_copy_update_file", err)
+			}
+			return nil, NewGetWorkingCopyUpdateFileForbidden(&body)
+		case http.StatusNotFound:
+			var (
+				body GetWorkingCopyUpdateFileNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_working_copy_update_file", err)
+			}
+			err = ValidateGetWorkingCopyUpdateFileNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_working_copy_update_file", err)
+			}
+			return nil, NewGetWorkingCopyUpdateFileNotFound(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body GetWorkingCopyUpdateFileUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_working_copy_update_file", err)
+			}
+			err = ValidateGetWorkingCopyUpdateFileUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_working_copy_update_file", err)
+			}
+			return nil, NewGetWorkingCopyUpdateFileUnprocessable(&body)
+		case http.StatusConflict:
+			var (
+				body GetWorkingCopyUpdateFileCommitUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_working_copy_update_file", err)
+			}
+			err = ValidateGetWorkingCopyUpdateFileCommitUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_working_copy_update_file", err)
+			}
+			return nil, NewGetWorkingCopyUpdateFileCommitUnavailable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetWorkingCopyUpdateFileUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_working_copy_update_file", err)
+			}
+			err = ValidateGetWorkingCopyUpdateFileUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_working_copy_update_file", err)
+			}
+			return nil, NewGetWorkingCopyUpdateFileUnavailable(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_working_copy_update_file", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "get_working_copy_update_file", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildResolveWorkingCopyUpdateRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service
+// "resolve_working_copy_update" endpoint
+func (c *Client) BuildResolveWorkingCopyUpdateRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		updateID string
+	)
+	{
+		p, ok := v.(*highbay.ResolveWorkingCopyUpdatePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "resolve_working_copy_update", "*highbay.ResolveWorkingCopyUpdatePayload", v)
+		}
+		updateID = string(p.UpdateID)
+	}
+
+	rawPath := fmt.Sprintf("/workspace/working-copy-updates/%v/resolve", url.PathEscape(fmt.Sprint(updateID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ResolveWorkingCopyUpdateHighbayPath(updateID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "resolve_working_copy_update", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeResolveWorkingCopyUpdateRequest returns an encoder for requests sent
+// to the highbay resolve_working_copy_update server.
+func EncodeResolveWorkingCopyUpdateRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.ResolveWorkingCopyUpdatePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "resolve_working_copy_update", "*highbay.ResolveWorkingCopyUpdatePayload", v)
+		}
+		body := NewResolveWorkingCopyUpdateRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "resolve_working_copy_update", err)
+		}
+		return nil
+	}
+}
+
+// DecodeResolveWorkingCopyUpdateResponse returns a decoder for responses
+// returned by the highbay resolve_working_copy_update endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeResolveWorkingCopyUpdateResponse may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - error: internal error
+func DecodeResolveWorkingCopyUpdateResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "resolve_working_copy_update", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "resolve_working_copy_update", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusNoContent:
+			return nil, nil
+		case http.StatusForbidden:
+			var (
+				body ResolveWorkingCopyUpdateForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "resolve_working_copy_update", err)
+			}
+			err = ValidateResolveWorkingCopyUpdateForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "resolve_working_copy_update", err)
+			}
+			return nil, NewResolveWorkingCopyUpdateForbidden(&body)
+		case http.StatusConflict:
+			var (
+				body ResolveWorkingCopyUpdateConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "resolve_working_copy_update", err)
+			}
+			err = ValidateResolveWorkingCopyUpdateConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "resolve_working_copy_update", err)
+			}
+			return nil, NewResolveWorkingCopyUpdateConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ResolveWorkingCopyUpdateUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "resolve_working_copy_update", err)
+			}
+			err = ValidateResolveWorkingCopyUpdateUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "resolve_working_copy_update", err)
+			}
+			return nil, NewResolveWorkingCopyUpdateUnavailable(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "resolve_working_copy_update", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "resolve_working_copy_update", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildListChangesRequest instantiates a HTTP request object with method and
 // path set to call the "highbay" service "list_changes" endpoint
 func (c *Client) BuildListChangesRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -29351,6 +29787,22 @@ func unmarshalTesterCheckRecoveryResponseBodyToHighbayTesterCheckRecovery(v *Tes
 	return res
 }
 
+// unmarshalWorkingCopyUpdateResponseBodyToHighbayWorkingCopyUpdate builds a
+// value of type *highbay.WorkingCopyUpdate from a value of type
+// *WorkingCopyUpdateResponseBody.
+func unmarshalWorkingCopyUpdateResponseBodyToHighbayWorkingCopyUpdate(v *WorkingCopyUpdateResponseBody) *highbay.WorkingCopyUpdate {
+	res := &highbay.WorkingCopyUpdate{
+		ID:         highbay.WorkingCopyUpdateID(*v.ID),
+		Role:       *v.Role,
+		ServiceKey: v.ServiceKey,
+		Folder:     *v.Folder,
+		Branch:     *v.Branch,
+		Busy:       *v.Busy,
+	}
+
+	return res
+}
+
 // unmarshalRepositoryMigrationResponseBodyToHighbayRepositoryMigration builds
 // a value of type *highbay.RepositoryMigration from a value of type
 // *RepositoryMigrationResponseBody.
@@ -29431,6 +29883,18 @@ func unmarshalLegacyCleanupCandidateResponseBodyToHighbayLegacyCleanupCandidate(
 		res.RetiredFiles[i] = val
 	}
 	res.ModuleCheck = unmarshalRepairCheckResponseBodyToHighbayRepairCheck(v.ModuleCheck)
+
+	return res
+}
+
+// unmarshalWorkingCopyUpdateFileResponseBodyToHighbayWorkingCopyUpdateFile
+// builds a value of type *highbay.WorkingCopyUpdateFile from a value of type
+// *WorkingCopyUpdateFileResponseBody.
+func unmarshalWorkingCopyUpdateFileResponseBodyToHighbayWorkingCopyUpdateFile(v *WorkingCopyUpdateFileResponseBody) *highbay.WorkingCopyUpdateFile {
+	res := &highbay.WorkingCopyUpdateFile{
+		Key:  highbay.GitPathKey(*v.Key),
+		Name: *v.Name,
+	}
 
 	return res
 }

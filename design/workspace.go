@@ -159,6 +159,47 @@ var TesterCheckRecovery = Type("TesterCheckRecovery", func() {
 	Required("op_id", "build_number", "report_number", "started_at")
 })
 
+// WorkingCopyUpdate identifies an assigned branch update the owner can check.
+var WorkingCopyUpdate = Type("WorkingCopyUpdate", func() {
+	Description("The recorded update of a Builder or Tester working copy. It stays available after the build that started it closes.")
+	Attribute("id", WorkingCopyUpdateID, "The saved update to check.")
+	Attribute("role", String, "The worker whose copy is held.", func() { Enum("builder", "test_writer") })
+	Attribute("service_key", String, "The service named by the recorded Builder branch. The Tester works across services.")
+	Attribute("folder", String, "Repository-relative folder holding the working copy.")
+	Attribute("branch", String, "The branch checked out when the update was admitted.")
+	Attribute("busy", Boolean, "The working copy is in use. The owner can check when the operation ends.")
+	Required("id", "role", "folder", "branch", "busy")
+})
+
+// WorkingCopyUpdateID identifies one admitted checkout update.
+var WorkingCopyUpdateID = Type("WorkingCopyUpdateID", String, func() {
+	Description("Identity of one recorded Builder or Tester branch update.")
+	Pattern("^[0-9a-f]{32}$")
+})
+
+// WorkingCopyUpdateReview reports what the owner can safely do with a copy.
+var WorkingCopyUpdateReview = Type("WorkingCopyUpdateReview", func() {
+	Description("Read-only inspection of one interrupted update and the tracked paths it affects. The status determines the next action. Inspecting the update changes no files or branch.")
+	Attribute("status", String, "Whether the current update can finish, the copy can be released, or which condition still keeps it held.", func() {
+		Enum("ready_to_finish", "ready_to_release", "mixed", "obsolete", "paused", "copy_missing", "copy_replaced", "busy", "evidence_missing")
+	})
+	Attribute("files", ArrayOf(WorkingCopyUpdateFile), "The next page of files changed between the recorded commits.")
+	Attribute("comparison_available", Boolean, "Whether the project repository still holds both recorded commits for inspection.")
+	Attribute("total_paths", Int, "Number of known affected tracked paths across all pages.", func() { Minimum(0) })
+	Attribute("next_offset", Int, "The next offset into this update's immutable list of affected paths.", func() {
+		Minimum(1)
+	})
+	Required("status", "files", "comparison_available", "total_paths")
+})
+
+// WorkingCopyUpdateFile addresses a changed path in a recorded update.
+var WorkingCopyUpdateFile = Type("WorkingCopyUpdateFile", func() {
+	Description("A path that changed between the two recorded commits. The key opens its committed file versions.")
+	Attribute("key", GitPathKey, "The exact Git path in the recorded comparison.")
+	Attribute("name", String, "The repository-relative path escaped for display.")
+	Required("key", "name")
+})
+
 // WorkspaceOverview is the project state the browser reads together.
 var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Description("The project owner's readable changes, team, open build, and requests for attention at one read.")
@@ -187,7 +228,9 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("adoption", WorkspaceAdoption, "Repository setup before the first design. Absent once the project is initialized or has established design work, and while initialization is active.")
 	Attribute("test_repair", TestRepair, "Saved baseline test repair when the owner has started one.")
 	Attribute("tester_check_recovery", TesterCheckRecovery, "The acceptance-test check awaiting the owner's confirmation. It can outlive the Build that started it.")
+	Attribute("working_copy_updates", ArrayOf(WorkingCopyUpdate), "Updates holding their Builder or Tester copy. An empty list means no update holds a copy.")
 	Attribute("migration", RepositoryMigration, "The migration holding a saved feature, including its cleanup decision when the migration lands.")
 	Required("version", "team", "activity", "designing", "ready_proposals", "ready_agreements", "waiting_agreements", "preparing_agreements",
-		"waiting_agreement_details", "set_aside_agreements", "checkable_merges", "agreement_summaries", "merged", "has_current_design", "waiting", "unreadable")
+		"waiting_agreement_details", "set_aside_agreements", "checkable_merges", "agreement_summaries", "merged", "has_current_design", "waiting", "unreadable",
+		"working_copy_updates")
 })

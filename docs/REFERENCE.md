@@ -1307,6 +1307,7 @@ all act for that owner.
 | [`add_to_build`](#add_to_build) | ✓ | | | | | | HTTP |
 | [`drop_build`](#drop_build) | ✓ | | | | | | HTTP |
 | [Build controls](#build-controls) | ✓ | | | | | | HTTP |
+| [Interrupted working copy updates](#interrupted-working-copy-updates) | ✓ | | | | | | HTTP |
 | [`defer_proposal`](#defer_proposal) | ✓ | | | | | | HTTP |
 | [`get_build`](#get_build) | ✓ | ✓ | | ✓ | ✓ | | MCP tool and HTTP |
 | [`get_test_findings`](#get_test_findings) | ✓ | | | | | | HTTP |
@@ -5026,6 +5027,43 @@ longer matches the current checkout, use **Check again**. A closed review return
 `not_found` (`404`). Reading these names grants no access to file contents
 and leaves the saved review and assignment untouched.
 
+#### Interrupted working copy updates
+
+When a branch update stops after it starts changing the checkout, Highbay
+holds the Builder or Tester copy. Open **Review working copy** in Project,
+the affected service in Build, or Build's **Acceptance tests**. Select an
+affected file to see its committed versions and diff. Highbay keeps this
+review after a restart, a replacement assignment,
+or **Drop build**. A submitted report waits while its copy is held. Once
+released, the report checker resumes that report if it still belongs to
+the current assignment.
+
+- **Finish update** moves the branch for the current assignment when the
+  affected files and staged changes already match the proposed commit.
+  The files and staged changes stay in place.
+- **Release working copy** clears the hold when the affected files and staged
+  changes agree with the branch. All Git refs and files stay in place. This
+  action is also available after dropping or replacing the build.
+- If the affected paths disagree, compare the two recorded versions with
+  the files and the staged changes in the checkout. Save any versions you
+  intend to keep outside the checkout. Restore only the affected files and
+  staged changes to match the checked-out branch, then choose **Check
+  again**.
+
+The owner reads `GET /workspace/working-copy-updates/{update_id}` using the
+ID in `get_workspace.working_copy_updates`. Send `next_offset` as `offset`
+to read the next page of affected files. Open a listed file's `key` with
+`GET /workspace/working-copy-updates/{update_id}/files/{file}` to read
+bounded text and diff from the saved commits. The file read returns
+`not_found` (`404`) when the update closes or the selected path is outside
+its comparison. It returns `commit_unavailable` (`409`) if Git no longer
+has one of the two commits. Both reads leave the checkout unchanged.
+
+The owner calls `POST /workspace/working-copy-updates/{update_id}/resolve` with
+`resolution` set to `finish` or `release`. Highbay rechecks the exact
+operation and the selected action before applying it. A changed copy or an
+action that no longer applies returns `conflict` (`409`).
+
 #### `verify_build_target`
 
 `POST /build/target/{target_id}/verify` starts another run for the exact
@@ -5439,6 +5477,11 @@ but an agreement drafted before the drop still cannot be built. The Architect
 refreshes the draft and revises the change, then the user adopts that revision;
 [`get_build`](#get_build) reports this condition as `drafted_before_drop`. Other
 start checks still apply.
+
+An [interrupted working copy update](#interrupted-working-copy-updates)
+continues to hold that copy after Drop. The project owner can open its
+review in Project and release the copy after the affected paths agree with
+its branch.
 
 | Refusal | HTTP | Recovery |
 | --- | --- | --- |

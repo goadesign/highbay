@@ -589,6 +589,21 @@ type Service interface {
 	// setup, open build, and team. Report unreadable Change Cards and pending
 	// briefs alongside the readable records.
 	GetWorkspace(context.Context) (res *WorkspaceOverview, err error)
+	// Read the current condition and affected tracked paths of the interrupted
+	// update the owner opened in Project or Build. The result names which action
+	// the owner can take. Reading never changes the copy.
+	GetWorkingCopyUpdate(context.Context, *GetWorkingCopyUpdatePayload) (res *WorkingCopyUpdateReview, err error)
+	// Show the owner a listed file's committed versions and diff from an
+	// interrupted update. Both commits come from the saved update, which can be
+	// inspected after Drop while it still holds the copy. Does not read staged,
+	// working, or ignored files.
+	GetWorkingCopyUpdateFile(context.Context, *GetWorkingCopyUpdateFilePayload) (res *FileChangeDetail, err error)
+	// Use the action the owner selected after reading the saved update. Finish
+	// moves the branch of a still-current assignment only when its exact index and
+	// files are already installed. Release clears the hold after the affected
+	// paths agree with the branch. Neither action rewrites files. Read
+	// get_workspace for the current state.
+	ResolveWorkingCopyUpdate(context.Context, *ResolveWorkingCopyUpdatePayload) (err error)
 	// List the owner's saved Change Cards for this project, newest original brief
 	// submission first, with ties by change_id. Each card describes the revision
 	// in force, any waiting proposal, the latest verification run, the latest
@@ -1047,7 +1062,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [155]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [158]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "get_working_copy_update", "get_working_copy_update_file", "resolve_working_copy_update", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -4309,6 +4324,24 @@ type GetVerificationPayload struct {
 	RunID string
 }
 
+// GetWorkingCopyUpdateFilePayload is the payload type of the highbay service
+// get_working_copy_update_file method.
+type GetWorkingCopyUpdateFilePayload struct {
+	// The update that listed the file.
+	UpdateID WorkingCopyUpdateID
+	// The exact file key from that update's listing.
+	File GitPathKey
+}
+
+// GetWorkingCopyUpdatePayload is the payload type of the highbay service
+// get_working_copy_update method.
+type GetWorkingCopyUpdatePayload struct {
+	// The update shown in Project or Build.
+	UpdateID WorkingCopyUpdateID
+	// Offset from the last page. Omit it to read from the first path.
+	Offset *int
+}
+
 // Identity of one path in a file listing: Git's exact path bytes,
 // base64url-encoded without padding. The browser uses it to select the file
 // without copying or normalizing the display name.
@@ -6295,6 +6328,16 @@ type ResolveDesignUpdatePayload struct {
 	// Saved Design update to act on.
 	UpdateID string
 	// Choose whose edit to apply to the conflicting lines.
+	Resolution string
+}
+
+// ResolveWorkingCopyUpdatePayload is the payload type of the highbay service
+// resolve_working_copy_update method.
+type ResolveWorkingCopyUpdatePayload struct {
+	// The update the owner inspected.
+	UpdateID WorkingCopyUpdateID
+	// Finish moves the current branch. Release clears the saved hold without
+	// moving a branch.
 	Resolution string
 }
 
@@ -10020,6 +10063,53 @@ type WorkingCopyReview struct {
 // Identity of the same working copy review while Highbay rechecks it.
 type WorkingCopyReviewID string
 
+// The recorded update of a Builder or Tester working copy. It stays available
+// after the build that started it closes.
+type WorkingCopyUpdate struct {
+	// The saved update to check.
+	ID WorkingCopyUpdateID
+	// The worker whose copy is held.
+	Role string
+	// The service named by the recorded Builder branch. The Tester works across
+	// services.
+	ServiceKey *string
+	// Repository-relative folder holding the working copy.
+	Folder string
+	// The branch checked out when the update was admitted.
+	Branch string
+	// The working copy is in use. The owner can check when the operation ends.
+	Busy bool
+}
+
+// A path that changed between the two recorded commits. The key opens its
+// committed file versions.
+type WorkingCopyUpdateFile struct {
+	// The exact Git path in the recorded comparison.
+	Key GitPathKey
+	// The repository-relative path escaped for display.
+	Name string
+}
+
+// Identity of one recorded Builder or Tester branch update.
+type WorkingCopyUpdateID string
+
+// WorkingCopyUpdateReview is the result type of the highbay service
+// get_working_copy_update method.
+type WorkingCopyUpdateReview struct {
+	// Whether the current update can finish, the copy can be released, or which
+	// condition still keeps it held.
+	Status string
+	// The next page of files changed between the recorded commits.
+	Files []*WorkingCopyUpdateFile
+	// Whether the project repository still holds both recorded commits for
+	// inspection.
+	ComparisonAvailable bool
+	// Number of known affected tracked paths across all pages.
+	TotalPaths int
+	// The next offset into this update's immutable list of affected paths.
+	NextOffset *int
+}
+
 // Current observed activity for one subject, in an order that is independent
 // of progress updates.
 type WorkspaceActivity struct {
@@ -10265,6 +10355,9 @@ type WorkspaceOverview struct {
 	// The acceptance-test check awaiting the owner's confirmation. It can outlive
 	// the Build that started it.
 	TesterCheckRecovery *TesterCheckRecovery
+	// Updates holding their Builder or Tester copy. An empty list means no update
+	// holds a copy.
+	WorkingCopyUpdates []*WorkingCopyUpdate
 	// The migration holding a saved feature, including its cleanup decision when
 	// the migration lands.
 	Migration *RepositoryMigration
@@ -10604,6 +10697,11 @@ func MakeWorkspaceReplaced(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "workspace_replaced", false, false, false)
 }
 
+// MakeCommitUnavailable builds a goa.ServiceError from an error.
+func MakeCommitUnavailable(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "commit_unavailable", false, false, false)
+}
+
 // MakeInvalidCoverage builds a goa.ServiceError from an error.
 func MakeInvalidCoverage(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "invalid_coverage", false, false, false)
@@ -10647,11 +10745,6 @@ func MakeWorkingCopyFileMissing(err error) *goa.ServiceError {
 // MakeServiceNotChecked builds a goa.ServiceError from an error.
 func MakeServiceNotChecked(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "service_not_checked", false, false, false)
-}
-
-// MakeCommitUnavailable builds a goa.ServiceError from an error.
-func MakeCommitUnavailable(err error) *goa.ServiceError {
-	return goa.NewServiceError(err, "commit_unavailable", false, false, false)
 }
 
 // MakeServiceCommitFileMissing builds a goa.ServiceError from an error.
@@ -36046,6 +36139,149 @@ func validatejsonWorkingCopyReviewTransport(value *jsonWorkingCopyReviewTranspor
 	return err
 }
 
+// jsonWorkingCopyUpdateFileTransport stores JSON fields until they have been validated.
+type jsonWorkingCopyUpdateFileTransport struct {
+	// The exact Git path in the recorded comparison.
+	Key *jsonGitPathKeyTransport `json:"key"`
+	// The repository-relative path escaped for display.
+	Name *string `json:"name"`
+}
+
+// validatejsonWorkingCopyUpdateFileTransport checks decoded JSON before it becomes a service value.
+func validatejsonWorkingCopyUpdateFileTransport(value *jsonWorkingCopyUpdateFileTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Key != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.key", string(*value.Key), "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(string(*value.Key)) > 8192 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", string(*value.Key), utf8.RuneCountInString(string(*value.Key)), 8192, false))
+		}
+	}
+	return err
+}
+
+// jsonWorkingCopyUpdateIDTransport stores JSON fields until they have been validated.
+type jsonWorkingCopyUpdateIDTransport string
+
+// validatejsonWorkingCopyUpdateIDTransport checks decoded JSON before it becomes a service value.
+func validatejsonWorkingCopyUpdateIDTransport(value jsonWorkingCopyUpdateIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
+	return err
+}
+
+// jsonWorkingCopyUpdateReviewTransport stores JSON fields until they have been validated.
+type jsonWorkingCopyUpdateReviewTransport struct {
+	// Whether the current update can finish, the copy can be released, or which
+	// condition still keeps it held.
+	Status *string `json:"status"`
+	// The next page of files changed between the recorded commits.
+	Files []*jsonWorkingCopyUpdateFileTransport `json:"files"`
+	// Whether the project repository still holds both recorded commits for
+	// inspection.
+	ComparisonAvailable *bool `json:"comparison_available"`
+	// Number of known affected tracked paths across all pages.
+	TotalPaths *workingCopyUpdateReviewIntTransport `json:"total_paths"`
+	// The next offset into this update's immutable list of affected paths.
+	NextOffset *workingCopyUpdateReviewIntTransport `json:"next_offset,omitempty"`
+}
+
+// validatejsonWorkingCopyUpdateReviewTransport checks decoded JSON before it becomes a service value.
+func validatejsonWorkingCopyUpdateReviewTransport(value *jsonWorkingCopyUpdateReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if value.ComparisonAvailable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("comparison_available", "body"))
+	}
+	if value.TotalPaths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total_paths", "body"))
+	}
+	if value.Status != nil {
+		if !(*value.Status == "ready_to_finish" || *value.Status == "ready_to_release" || *value.Status == "mixed" || *value.Status == "obsolete" || *value.Status == "paused" || *value.Status == "copy_missing" || *value.Status == "copy_replaced" || *value.Status == "busy" || *value.Status == "evidence_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"ready_to_finish", "ready_to_release", "mixed", "obsolete", "paused", "copy_missing", "copy_replaced", "busy", "evidence_missing"}))
+		}
+	}
+	for _, e := range value.Files {
+		if e != nil {
+			if err2 := validatejsonWorkingCopyUpdateFileTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.TotalPaths != nil {
+		if int(*value.TotalPaths) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total_paths", int(*value.TotalPaths), 0, true))
+		}
+	}
+	if value.NextOffset != nil {
+		if int(*value.NextOffset) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.next_offset", int(*value.NextOffset), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonWorkingCopyUpdateTransport stores JSON fields until they have been validated.
+type jsonWorkingCopyUpdateTransport struct {
+	// The saved update to check.
+	ID *jsonWorkingCopyUpdateIDTransport `json:"id"`
+	// The worker whose copy is held.
+	Role *string `json:"role"`
+	// The service named by the recorded Builder branch. The Tester works across
+	// services.
+	ServiceKey *string `json:"service_key,omitempty"`
+	// Repository-relative folder holding the working copy.
+	Folder *string `json:"folder"`
+	// The branch checked out when the update was admitted.
+	Branch *string `json:"branch"`
+	// The working copy is in use. The owner can check when the operation ends.
+	Busy *bool `json:"busy"`
+}
+
+// validatejsonWorkingCopyUpdateTransport checks decoded JSON before it becomes a service value.
+func validatejsonWorkingCopyUpdateTransport(value *jsonWorkingCopyUpdateTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if value.Role == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("role", "body"))
+	}
+	if value.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if value.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if value.Busy == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("busy", "body"))
+	}
+	if value.ID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.id", string(*value.ID), "^[0-9a-f]{32}$"))
+	}
+	if value.Role != nil {
+		if !(*value.Role == "builder" || *value.Role == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *value.Role, []any{"builder", "test_writer"}))
+		}
+	}
+	return err
+}
+
 // jsonWorkspaceActivitySubjectBranchChangeTransport stores JSON fields until they have been validated.
 type jsonWorkspaceActivitySubjectBranchChangeTransport string
 
@@ -36750,6 +36986,9 @@ type jsonWorkspaceOverviewTransport struct {
 	// The acceptance-test check awaiting the owner's confirmation. It can outlive
 	// the Build that started it.
 	TesterCheckRecovery *jsonTesterCheckRecoveryTransport `json:"tester_check_recovery,omitempty"`
+	// Updates holding their Builder or Tester copy. An empty list means no update
+	// holds a copy.
+	WorkingCopyUpdates []*jsonWorkingCopyUpdateTransport `json:"working_copy_updates"`
 	// The migration holding a saved feature, including its cleanup decision when
 	// the migration lands.
 	Migration *jsonRepositoryMigrationTransport `json:"migration,omitempty"`
@@ -36807,6 +37046,9 @@ func validatejsonWorkspaceOverviewTransport(value *jsonWorkspaceOverviewTranspor
 	}
 	if value.Unreadable == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable", "body"))
+	}
+	if value.WorkingCopyUpdates == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("working_copy_updates", "body"))
 	}
 	if value.Team != nil {
 		if err2 := validatejsonTeamSnapshotTransport(value.Team); err2 != nil {
@@ -36926,6 +37168,13 @@ func validatejsonWorkspaceOverviewTransport(value *jsonWorkspaceOverviewTranspor
 	if value.TesterCheckRecovery != nil {
 		if err2 := validatejsonTesterCheckRecoveryTransport(value.TesterCheckRecovery); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.WorkingCopyUpdates {
+		if e != nil {
+			if err2 := validatejsonWorkingCopyUpdateTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	if value.Migration != nil {
@@ -37716,6 +37965,26 @@ func (value *workingCopyFilesIntTransport) UnmarshalJSON(data []byte) error {
 
 // ValidateworkingCopyFilesIntTransport checks decoded JSON before it becomes a service value.
 func ValidateworkingCopyFilesIntTransport(value workingCopyFilesIntTransport) (err error) {
+
+	return err
+}
+
+// workingCopyUpdateReviewIntTransport stores JSON fields until they have been validated.
+type workingCopyUpdateReviewIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *workingCopyUpdateReviewIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode workingCopyUpdateReviewIntTransport integer: %w", err)
+	}
+	*value = workingCopyUpdateReviewIntTransport(number)
+	return nil
+}
+
+// ValidateworkingCopyUpdateReviewIntTransport checks decoded JSON before it becomes a service value.
+func ValidateworkingCopyUpdateReviewIntTransport(value workingCopyUpdateReviewIntTransport) (err error) {
 
 	return err
 }
@@ -48203,6 +48472,56 @@ func validateWorkingCopyReviewIDOriginal(value WorkingCopyReviewID) (err error) 
 	return err
 }
 
+// validateWorkingCopyUpdateOriginal checks the original typed value before JSON conversion.
+func validateWorkingCopyUpdateOriginal(value *WorkingCopyUpdate) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.id", string(value.ID), "^[0-9a-f]{32}$"))
+	if !(value.Role == "builder" || value.Role == "test_writer") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"builder", "test_writer"}))
+	}
+	return err
+}
+
+// validateWorkingCopyUpdateFileOriginal checks the original typed value before JSON conversion.
+func validateWorkingCopyUpdateFileOriginal(value *WorkingCopyUpdateFile) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.key", string(value.Key), "^[A-Za-z0-9_-]+$"))
+	if utf8.RuneCountInString(string(value.Key)) > 8192 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.key", string(value.Key), utf8.RuneCountInString(string(value.Key)), 8192, false))
+	}
+	return err
+}
+
+// validateWorkingCopyUpdateIDOriginal checks the original typed value before JSON conversion.
+func validateWorkingCopyUpdateIDOriginal(value WorkingCopyUpdateID) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value", string(value), "^[0-9a-f]{32}$"))
+	return err
+}
+
+// validateWorkingCopyUpdateReviewOriginal checks the original typed value before JSON conversion.
+func validateWorkingCopyUpdateReviewOriginal(value *WorkingCopyUpdateReview) (err error) {
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "value"))
+	}
+	if !(value.Status == "ready_to_finish" || value.Status == "ready_to_release" || value.Status == "mixed" || value.Status == "obsolete" || value.Status == "paused" || value.Status == "copy_missing" || value.Status == "copy_replaced" || value.Status == "busy" || value.Status == "evidence_missing") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"ready_to_finish", "ready_to_release", "mixed", "obsolete", "paused", "copy_missing", "copy_replaced", "busy", "evidence_missing"}))
+	}
+	for _, e := range value.Files {
+		if e != nil {
+			if err2 := validateWorkingCopyUpdateFileOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.TotalPaths < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.total_paths", value.TotalPaths, 0, true))
+	}
+	if value.NextOffset != nil {
+		if *value.NextOffset < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("value.next_offset", *value.NextOffset, 1, true))
+		}
+	}
+	return err
+}
+
 // validateWorkspaceActivityOriginal checks the original typed value before JSON conversion.
 func validateWorkspaceActivityOriginal(value *WorkspaceActivity) (err error) {
 	if value.Subject.Kind() == "" {
@@ -48531,6 +48850,9 @@ func validateWorkspaceOverviewOriginal(value *WorkspaceOverview) (err error) {
 	if value.Unreadable == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable", "value"))
 	}
+	if value.WorkingCopyUpdates == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("working_copy_updates", "value"))
+	}
 	if value.Team != nil {
 		if err2 := validateTeamSnapshotOriginal(value.Team); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -48642,6 +48964,13 @@ func validateWorkspaceOverviewOriginal(value *WorkspaceOverview) (err error) {
 	if value.TesterCheckRecovery != nil {
 		if err2 := validateTesterCheckRecoveryOriginal(value.TesterCheckRecovery); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.WorkingCopyUpdates {
+		if e != nil {
+			if err2 := validateWorkingCopyUpdateOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	if value.Migration != nil {
@@ -128992,6 +129321,394 @@ func DecodeWorkingCopyReviewID(data []byte) (out WorkingCopyReviewID, err error)
 	return out, nil
 }
 
+// EncodeWorkingCopyUpdate turns a service value into JSON using the field names in the Goa design.
+func EncodeWorkingCopyUpdate(in *WorkingCopyUpdate) ([]byte, error) {
+	if err := checkWorkingCopyUpdateValue(in); err != nil {
+		return nil, fmt.Errorf("encode WorkingCopyUpdate JSON: %w", err)
+	}
+	if err := validateWorkingCopyUpdateOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate WorkingCopyUpdate value: %w", err)
+	}
+	var body *jsonWorkingCopyUpdateTransport
+	{
+		body = &jsonWorkingCopyUpdateTransport{
+			Role:       &in.Role,
+			ServiceKey: in.ServiceKey,
+			Folder:     &in.Folder,
+			Branch:     &in.Branch,
+			Busy:       &in.Busy,
+		}
+		id := jsonWorkingCopyUpdateIDTransport(in.ID)
+		body.ID = &id
+	}
+	if err := validatejsonWorkingCopyUpdateTransport(body); err != nil {
+		return nil, fmt.Errorf("validate WorkingCopyUpdate JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode WorkingCopyUpdate JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateWorkingCopyUpdateValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateWorkingCopyUpdateValue(in *WorkingCopyUpdate) error {
+	if err := checkWorkingCopyUpdateValue(in); err != nil {
+		return fmt.Errorf("validate WorkingCopyUpdate value: %w", err)
+	}
+	if err := validateWorkingCopyUpdateOriginal(in); err != nil {
+		return fmt.Errorf("validate WorkingCopyUpdate value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "WorkingCopyUpdate")
+	}
+
+	var body *jsonWorkingCopyUpdateTransport
+	{
+		body = &jsonWorkingCopyUpdateTransport{
+			Role:       &in.Role,
+			ServiceKey: in.ServiceKey,
+			Folder:     &in.Folder,
+			Branch:     &in.Branch,
+			Busy:       &in.Busy,
+		}
+		id := jsonWorkingCopyUpdateIDTransport(in.ID)
+		body.ID = &id
+	}
+	if err := validatejsonWorkingCopyUpdateTransport(body); err != nil {
+		return fmt.Errorf("validate WorkingCopyUpdate value: %w", err)
+	}
+	return nil
+}
+
+// DecodeWorkingCopyUpdate checks JSON field names from the Goa design and returns a service value.
+func DecodeWorkingCopyUpdate(data []byte) (out *WorkingCopyUpdate, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode WorkingCopyUpdate JSON: %w", err)
+	}
+	if err := validateWorkingCopyUpdateJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode WorkingCopyUpdate JSON: %w", err)
+	}
+	var body *jsonWorkingCopyUpdateTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode WorkingCopyUpdate JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode WorkingCopyUpdate JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode WorkingCopyUpdate JSON after first value: %w", err)
+	}
+	if err := validatejsonWorkingCopyUpdateTransport(body); err != nil {
+		return out, fmt.Errorf("validate WorkingCopyUpdate JSON: %w", err)
+	}
+	{
+		out = &WorkingCopyUpdate{
+			ID:         WorkingCopyUpdateID(*body.ID),
+			Role:       *body.Role,
+			ServiceKey: body.ServiceKey,
+			Folder:     *body.Folder,
+			Branch:     *body.Branch,
+			Busy:       *body.Busy,
+		}
+	}
+	return out, nil
+}
+
+// EncodeWorkingCopyUpdateFile turns a service value into JSON using the field names in the Goa design.
+func EncodeWorkingCopyUpdateFile(in *WorkingCopyUpdateFile) ([]byte, error) {
+	if err := checkWorkingCopyUpdateFileValue(in); err != nil {
+		return nil, fmt.Errorf("encode WorkingCopyUpdateFile JSON: %w", err)
+	}
+	if err := validateWorkingCopyUpdateFileOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate WorkingCopyUpdateFile value: %w", err)
+	}
+	var body *jsonWorkingCopyUpdateFileTransport
+	{
+		body = &jsonWorkingCopyUpdateFileTransport{
+			Name: &in.Name,
+		}
+		key := jsonGitPathKeyTransport(in.Key)
+		body.Key = &key
+	}
+	if err := validatejsonWorkingCopyUpdateFileTransport(body); err != nil {
+		return nil, fmt.Errorf("validate WorkingCopyUpdateFile JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode WorkingCopyUpdateFile JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateWorkingCopyUpdateFileValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateWorkingCopyUpdateFileValue(in *WorkingCopyUpdateFile) error {
+	if err := checkWorkingCopyUpdateFileValue(in); err != nil {
+		return fmt.Errorf("validate WorkingCopyUpdateFile value: %w", err)
+	}
+	if err := validateWorkingCopyUpdateFileOriginal(in); err != nil {
+		return fmt.Errorf("validate WorkingCopyUpdateFile value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "WorkingCopyUpdateFile")
+	}
+
+	var body *jsonWorkingCopyUpdateFileTransport
+	{
+		body = &jsonWorkingCopyUpdateFileTransport{
+			Name: &in.Name,
+		}
+		key := jsonGitPathKeyTransport(in.Key)
+		body.Key = &key
+	}
+	if err := validatejsonWorkingCopyUpdateFileTransport(body); err != nil {
+		return fmt.Errorf("validate WorkingCopyUpdateFile value: %w", err)
+	}
+	return nil
+}
+
+// DecodeWorkingCopyUpdateFile checks JSON field names from the Goa design and returns a service value.
+func DecodeWorkingCopyUpdateFile(data []byte) (out *WorkingCopyUpdateFile, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode WorkingCopyUpdateFile JSON: %w", err)
+	}
+	if err := validateWorkingCopyUpdateFileJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode WorkingCopyUpdateFile JSON: %w", err)
+	}
+	var body *jsonWorkingCopyUpdateFileTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode WorkingCopyUpdateFile JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode WorkingCopyUpdateFile JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode WorkingCopyUpdateFile JSON after first value: %w", err)
+	}
+	if err := validatejsonWorkingCopyUpdateFileTransport(body); err != nil {
+		return out, fmt.Errorf("validate WorkingCopyUpdateFile JSON: %w", err)
+	}
+	{
+		out = &WorkingCopyUpdateFile{
+			Key:  GitPathKey(*body.Key),
+			Name: *body.Name,
+		}
+	}
+	return out, nil
+}
+
+// EncodeWorkingCopyUpdateID turns a service value into JSON using the field names in the Goa design.
+func EncodeWorkingCopyUpdateID(in WorkingCopyUpdateID) ([]byte, error) {
+	if err := checkWorkingCopyUpdateIDValue(in); err != nil {
+		return nil, fmt.Errorf("encode WorkingCopyUpdateID JSON: %w", err)
+	}
+	if err := validateWorkingCopyUpdateIDOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate WorkingCopyUpdateID value: %w", err)
+	}
+	var body jsonWorkingCopyUpdateIDTransport
+	{
+		body = jsonWorkingCopyUpdateIDTransport(in)
+	}
+	if err := validatejsonWorkingCopyUpdateIDTransport(body); err != nil {
+		return nil, fmt.Errorf("validate WorkingCopyUpdateID JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode WorkingCopyUpdateID JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateWorkingCopyUpdateIDValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateWorkingCopyUpdateIDValue(in WorkingCopyUpdateID) error {
+	if err := checkWorkingCopyUpdateIDValue(in); err != nil {
+		return fmt.Errorf("validate WorkingCopyUpdateID value: %w", err)
+	}
+	if err := validateWorkingCopyUpdateIDOriginal(in); err != nil {
+		return fmt.Errorf("validate WorkingCopyUpdateID value: %w", err)
+	}
+
+	var body jsonWorkingCopyUpdateIDTransport
+	{
+		body = jsonWorkingCopyUpdateIDTransport(in)
+	}
+	if err := validatejsonWorkingCopyUpdateIDTransport(body); err != nil {
+		return fmt.Errorf("validate WorkingCopyUpdateID value: %w", err)
+	}
+	return nil
+}
+
+// DecodeWorkingCopyUpdateID checks JSON field names from the Goa design and returns a service value.
+func DecodeWorkingCopyUpdateID(data []byte) (out WorkingCopyUpdateID, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode WorkingCopyUpdateID JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode WorkingCopyUpdateID JSON: %w", err)
+	}
+	var body jsonWorkingCopyUpdateIDTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode WorkingCopyUpdateID JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode WorkingCopyUpdateID JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode WorkingCopyUpdateID JSON after first value: %w", err)
+	}
+	if err := validatejsonWorkingCopyUpdateIDTransport(body); err != nil {
+		return out, fmt.Errorf("validate WorkingCopyUpdateID JSON: %w", err)
+	}
+	{
+		out = WorkingCopyUpdateID(body)
+	}
+	return out, nil
+}
+
+// EncodeWorkingCopyUpdateReview turns a service value into JSON using the field names in the Goa design.
+func EncodeWorkingCopyUpdateReview(in *WorkingCopyUpdateReview) ([]byte, error) {
+	if err := checkWorkingCopyUpdateReviewValue(in); err != nil {
+		return nil, fmt.Errorf("encode WorkingCopyUpdateReview JSON: %w", err)
+	}
+	if err := validateWorkingCopyUpdateReviewOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate WorkingCopyUpdateReview value: %w", err)
+	}
+	var body *jsonWorkingCopyUpdateReviewTransport
+	{
+		body = &jsonWorkingCopyUpdateReviewTransport{
+			Status:              &in.Status,
+			ComparisonAvailable: &in.ComparisonAvailable,
+		}
+		totalPaths := workingCopyUpdateReviewIntTransport(in.TotalPaths)
+		body.TotalPaths = &totalPaths
+		if in.NextOffset != nil {
+			nextOffset := workingCopyUpdateReviewIntTransport(*in.NextOffset)
+			body.NextOffset = &nextOffset
+		}
+		body.Files = make([]*jsonWorkingCopyUpdateFileTransport, len(in.Files))
+		for i, val := range in.Files {
+			if val == nil {
+				body.Files[i] = nil
+				continue
+			}
+			body.Files[i] = encodeWorkingCopyUpdateFileToWorkingCopyUpdateFileTransport(val)
+		}
+	}
+	if err := validatejsonWorkingCopyUpdateReviewTransport(body); err != nil {
+		return nil, fmt.Errorf("validate WorkingCopyUpdateReview JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode WorkingCopyUpdateReview JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateWorkingCopyUpdateReviewValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateWorkingCopyUpdateReviewValue(in *WorkingCopyUpdateReview) error {
+	if err := checkWorkingCopyUpdateReviewValue(in); err != nil {
+		return fmt.Errorf("validate WorkingCopyUpdateReview value: %w", err)
+	}
+	if err := validateWorkingCopyUpdateReviewOriginal(in); err != nil {
+		return fmt.Errorf("validate WorkingCopyUpdateReview value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "WorkingCopyUpdateReview")
+	}
+
+	var body *jsonWorkingCopyUpdateReviewTransport
+	{
+		body = &jsonWorkingCopyUpdateReviewTransport{
+			Status:              &in.Status,
+			ComparisonAvailable: &in.ComparisonAvailable,
+		}
+		totalPaths := workingCopyUpdateReviewIntTransport(in.TotalPaths)
+		body.TotalPaths = &totalPaths
+		if in.NextOffset != nil {
+			nextOffset := workingCopyUpdateReviewIntTransport(*in.NextOffset)
+			body.NextOffset = &nextOffset
+		}
+		body.Files = make([]*jsonWorkingCopyUpdateFileTransport, len(in.Files))
+		for i, val := range in.Files {
+			if val == nil {
+				body.Files[i] = nil
+				continue
+			}
+			body.Files[i] = encodeWorkingCopyUpdateFileToWorkingCopyUpdateFileTransport(val)
+		}
+	}
+	if err := validatejsonWorkingCopyUpdateReviewTransport(body); err != nil {
+		return fmt.Errorf("validate WorkingCopyUpdateReview value: %w", err)
+	}
+	return nil
+}
+
+// DecodeWorkingCopyUpdateReview checks JSON field names from the Goa design and returns a service value.
+func DecodeWorkingCopyUpdateReview(data []byte) (out *WorkingCopyUpdateReview, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode WorkingCopyUpdateReview JSON: %w", err)
+	}
+	if err := validateWorkingCopyUpdateReviewJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode WorkingCopyUpdateReview JSON: %w", err)
+	}
+	var body *jsonWorkingCopyUpdateReviewTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode WorkingCopyUpdateReview JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode WorkingCopyUpdateReview JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode WorkingCopyUpdateReview JSON after first value: %w", err)
+	}
+	if err := validatejsonWorkingCopyUpdateReviewTransport(body); err != nil {
+		return out, fmt.Errorf("validate WorkingCopyUpdateReview JSON: %w", err)
+	}
+	{
+		out = &WorkingCopyUpdateReview{
+			Status:              *body.Status,
+			ComparisonAvailable: *body.ComparisonAvailable,
+			TotalPaths:          int(*body.TotalPaths),
+		}
+		if body.NextOffset != nil {
+			nextOffset := int(*body.NextOffset)
+			out.NextOffset = &nextOffset
+		}
+		out.Files = make([]*WorkingCopyUpdateFile, len(body.Files))
+		for i, val := range body.Files {
+			if val == nil {
+				out.Files[i] = nil
+				continue
+			}
+			out.Files[i] = decodeWorkingCopyUpdateFileTransportToWorkingCopyUpdateFile(val)
+		}
+	}
+	return out, nil
+}
+
 // EncodeWorkspaceActivity turns a service value into JSON using the field names in the Goa design.
 func EncodeWorkspaceActivity(in *WorkspaceActivity) ([]byte, error) {
 	if err := checkWorkspaceActivityValue(in); err != nil {
@@ -130849,6 +131566,14 @@ func EncodeWorkspaceOverview(in *WorkspaceOverview) ([]byte, error) {
 		if in.TesterCheckRecovery != nil {
 			body.TesterCheckRecovery = encodeTesterCheckRecoveryToTesterCheckRecoveryTransport(in.TesterCheckRecovery)
 		}
+		body.WorkingCopyUpdates = make([]*jsonWorkingCopyUpdateTransport, len(in.WorkingCopyUpdates))
+		for i, val := range in.WorkingCopyUpdates {
+			if val == nil {
+				body.WorkingCopyUpdates[i] = nil
+				continue
+			}
+			body.WorkingCopyUpdates[i] = encodeWorkingCopyUpdateToWorkingCopyUpdateTransport(val)
+		}
 		if in.Migration != nil {
 			body.Migration = encodeRepositoryMigrationToRepositoryMigrationTransport(in.Migration)
 		}
@@ -131002,6 +131727,14 @@ func ValidateWorkspaceOverviewValue(in *WorkspaceOverview) error {
 		}
 		if in.TesterCheckRecovery != nil {
 			body.TesterCheckRecovery = encodeTesterCheckRecoveryToTesterCheckRecoveryTransport(in.TesterCheckRecovery)
+		}
+		body.WorkingCopyUpdates = make([]*jsonWorkingCopyUpdateTransport, len(in.WorkingCopyUpdates))
+		for i, val := range in.WorkingCopyUpdates {
+			if val == nil {
+				body.WorkingCopyUpdates[i] = nil
+				continue
+			}
+			body.WorkingCopyUpdates[i] = encodeWorkingCopyUpdateToWorkingCopyUpdateTransport(val)
 		}
 		if in.Migration != nil {
 			body.Migration = encodeRepositoryMigrationToRepositoryMigrationTransport(in.Migration)
@@ -131160,6 +131893,14 @@ func DecodeWorkspaceOverview(data []byte) (out *WorkspaceOverview, err error) {
 		}
 		if body.TesterCheckRecovery != nil {
 			out.TesterCheckRecovery = decodeTesterCheckRecoveryTransportToTesterCheckRecovery(body.TesterCheckRecovery)
+		}
+		out.WorkingCopyUpdates = make([]*WorkingCopyUpdate, len(body.WorkingCopyUpdates))
+		for i, val := range body.WorkingCopyUpdates {
+			if val == nil {
+				out.WorkingCopyUpdates[i] = nil
+				continue
+			}
+			out.WorkingCopyUpdates[i] = decodeWorkingCopyUpdateTransportToWorkingCopyUpdate(val)
 		}
 		if body.Migration != nil {
 			out.Migration = decodeRepositoryMigrationTransportToRepositoryMigration(body.Migration)
@@ -139140,6 +139881,28 @@ func decodeWorkingCopyReviewTransportToWorkingCopyReview(v *jsonWorkingCopyRevie
 	res.Paths = make([]string, len(v.Paths))
 	for i, val := range v.Paths {
 		res.Paths[i] = val
+	}
+
+	return res
+}
+
+func decodeWorkingCopyUpdateFileTransportToWorkingCopyUpdateFile(v *jsonWorkingCopyUpdateFileTransport) *WorkingCopyUpdateFile {
+	res := &WorkingCopyUpdateFile{
+		Key:  GitPathKey(*v.Key),
+		Name: *v.Name,
+	}
+
+	return res
+}
+
+func decodeWorkingCopyUpdateTransportToWorkingCopyUpdate(v *jsonWorkingCopyUpdateTransport) *WorkingCopyUpdate {
+	res := &WorkingCopyUpdate{
+		ID:         WorkingCopyUpdateID(*v.ID),
+		Role:       *v.Role,
+		ServiceKey: v.ServiceKey,
+		Folder:     *v.Folder,
+		Branch:     *v.Branch,
+		Busy:       *v.Busy,
 	}
 
 	return res
@@ -150662,6 +151425,30 @@ func encodeWorkingCopyReviewToWorkingCopyReviewTransport(v *WorkingCopyReview) *
 	for i, val := range v.Paths {
 		res.Paths[i] = val
 	}
+
+	return res
+}
+
+func encodeWorkingCopyUpdateFileToWorkingCopyUpdateFileTransport(v *WorkingCopyUpdateFile) *jsonWorkingCopyUpdateFileTransport {
+	res := &jsonWorkingCopyUpdateFileTransport{
+		Name: &v.Name,
+	}
+	key := jsonGitPathKeyTransport(v.Key)
+	res.Key = &key
+
+	return res
+}
+
+func encodeWorkingCopyUpdateToWorkingCopyUpdateTransport(v *WorkingCopyUpdate) *jsonWorkingCopyUpdateTransport {
+	res := &jsonWorkingCopyUpdateTransport{
+		Role:       &v.Role,
+		ServiceKey: v.ServiceKey,
+		Folder:     &v.Folder,
+		Branch:     &v.Branch,
+		Busy:       &v.Busy,
+	}
+	id := jsonWorkingCopyUpdateIDTransport(v.ID)
+	res.ID = &id
 
 	return res
 }
@@ -192675,6 +193462,221 @@ func validateWorkingCopyFilesJSONValue4(path string, value any, description stri
 	return nil
 }
 
+// validateWorkingCopyUpdateJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWorkingCopyUpdateJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "branch":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The branch checked out when the update was admitted.",
+			); err != nil {
+				return err
+			}
+		case "busy":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The working copy is in use. The owner can check when the operation ends.",
+			); err != nil {
+				return err
+			}
+		case "folder":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Repository-relative folder holding the working copy.",
+			); err != nil {
+				return err
+			}
+		case "id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The saved update to check.",
+			); err != nil {
+				return err
+			}
+		case "role":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The worker whose copy is held.",
+			); err != nil {
+				return err
+			}
+		case "service_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The service named by the recorded Builder branch. The Tester works across services.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"branch",
+				"busy",
+				"folder",
+				"id",
+				"role",
+				"service_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateWorkingCopyUpdateFileJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWorkingCopyUpdateFileJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact Git path in the recorded comparison.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The repository-relative path escaped for display.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"key",
+				"name",
+			})
+		}
+	}
+	return nil
+}
+
+// validateWorkingCopyUpdateReviewJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWorkingCopyUpdateReviewJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "comparison_available":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the project repository still holds both recorded commits for inspection.",
+			); err != nil {
+				return err
+			}
+		case "files":
+			if err := validateWorkingCopyUpdateReviewJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The next page of files changed between the recorded commits.",
+			); err != nil {
+				return err
+			}
+		case "next_offset":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The next offset into this update's immutable list of affected paths.",
+			); err != nil {
+				return err
+			}
+		case "status":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the current update can finish, the copy can be released, or which condition still keeps it held.",
+			); err != nil {
+				return err
+			}
+		case "total_paths":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of known affected tracked paths across all pages.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"comparison_available",
+				"files",
+				"next_offset",
+				"status",
+				"total_paths",
+			})
+		}
+	}
+	return nil
+}
+
+// validateWorkingCopyUpdateReviewJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWorkingCopyUpdateReviewJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateWorkingCopyUpdateFileJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // validateWorkspaceActivityJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateWorkspaceActivityJSONValue(path string, value any, description string) error {
 	field := path
@@ -193685,14 +194687,14 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 				return err
 			}
 		case "agreement_summaries":
-			if err := validateWorkspaceOverviewJSONValue6(
+			if err := validateWorkspaceOverviewJSONValue7(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Saved titles for the exact agreements shown by this read.",
 			); err != nil {
 				return err
 			}
 		case "checkable_merges":
-			if err := validateWorkspaceOverviewJSONValue7(
+			if err := validateWorkspaceOverviewJSONValue8(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Merged targets whose agreements changed no service and whose checks can run again. Empty while a build is open.",
 			); err != nil {
@@ -193713,7 +194715,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 				return err
 			}
 		case "designing":
-			if err := validateWorkspaceOverviewJSONValue8(
+			if err := validateWorkspaceOverviewJSONValue9(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Accepted briefs and changes being designed or reviewed, newest original brief submission first, with ties by change ID.",
 			); err != nil {
@@ -193734,7 +194736,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 				return err
 			}
 		case "merged":
-			if err := validateWorkspaceOverviewJSONValue9(
+			if err := validateWorkspaceOverviewJSONValue10(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Agreed changes whose passing result is present in the project branch, newest landing first, with ties by change ID.",
 			); err != nil {
@@ -193755,28 +194757,28 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 				return err
 			}
 		case "preparing_agreements":
-			if err := validateWorkspaceOverviewJSONValue10(
+			if err := validateWorkspaceOverviewJSONValue11(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Saved waiting agreements the Architect is checking against the project after a merge.",
 			); err != nil {
 				return err
 			}
 		case "ready_agreements":
-			if err := validateWorkspaceOverviewJSONValue11(
+			if err := validateWorkspaceOverviewJSONValue12(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Exact ordered agreements currently eligible to add. A caller can submit a prefix of this list.",
 			); err != nil {
 				return err
 			}
 		case "ready_proposals":
-			if err := validateWorkspaceOverviewJSONValue12(
+			if err := validateWorkspaceOverviewJSONValue13(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Proposals available for agreement, including deferred proposals, newest original brief submission first, with ties by change ID.",
 			); err != nil {
 				return err
 			}
 		case "set_aside_agreements":
-			if err := validateWorkspaceOverviewJSONValue13(
+			if err := validateWorkspaceOverviewJSONValue14(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Agreements set aside by the owner, including the revisions to name to restore them.",
 			); err != nil {
@@ -193852,6 +194854,13 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "working_copy_updates":
+			if err := validateWorkspaceOverviewJSONValue6(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Updates holding their Builder or Tester copy. An empty list means no update holds a copy.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"activity",
@@ -193880,6 +194889,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 				"waiting",
 				"waiting_agreement_details",
 				"waiting_agreements",
+				"working_copy_updates",
 			})
 		}
 	}
@@ -193913,33 +194923,6 @@ func validateWorkspaceOverviewJSONValue2(path string, value any, description str
 	return nil
 }
 
-// validateWorkspaceOverviewJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateWorkspaceOverviewJSONValue6(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateAgreedChangeSummaryJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // validateWorkspaceOverviewJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateWorkspaceOverviewJSONValue7(path string, value any, description string) error {
 	field := path
@@ -193957,7 +194940,7 @@ func validateWorkspaceOverviewJSONValue7(path string, value any, description str
 		if item == nil {
 			continue
 		}
-		if err := validateBuildTargetJSONValue(
+		if err := validateAgreedChangeSummaryJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -193984,7 +194967,7 @@ func validateWorkspaceOverviewJSONValue8(path string, value any, description str
 		if item == nil {
 			continue
 		}
-		if err := validateWorkspaceChangeJSONValue(
+		if err := validateBuildTargetJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -194011,7 +194994,7 @@ func validateWorkspaceOverviewJSONValue9(path string, value any, description str
 		if item == nil {
 			continue
 		}
-		if err := validateChangeBuildJSONValue16(
+		if err := validateWorkspaceChangeJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -194038,7 +195021,7 @@ func validateWorkspaceOverviewJSONValue10(path string, value any, description st
 		if item == nil {
 			continue
 		}
-		if err := validateBuildAgreementJSONValue(
+		if err := validateChangeBuildJSONValue16(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -194092,7 +195075,7 @@ func validateWorkspaceOverviewJSONValue12(path string, value any, description st
 		if item == nil {
 			continue
 		}
-		if err := validateWorkspaceAttentionJSONValue3(
+		if err := validateBuildAgreementJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -194104,6 +195087,33 @@ func validateWorkspaceOverviewJSONValue12(path string, value any, description st
 
 // validateWorkspaceOverviewJSONValue13 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateWorkspaceOverviewJSONValue13(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateWorkspaceAttentionJSONValue3(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateWorkspaceOverviewJSONValue14 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWorkspaceOverviewJSONValue14(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -194201,6 +195211,33 @@ func validateWorkspaceOverviewJSONValue5(path string, value any, description str
 			continue
 		}
 		if err := validateBuildAgreementJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateWorkspaceOverviewJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWorkspaceOverviewJSONValue6(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateWorkingCopyUpdateJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -218522,6 +219559,137 @@ func checkWorkingCopyReviewIDValue(in WorkingCopyReviewID) error {
 	return nil
 }
 
+// checkWorkingCopyUpdateValue checks text and cycles before conversion.
+func checkWorkingCopyUpdateValue(in *WorkingCopyUpdate) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkWorkingCopyUpdateWorkingCopyUpdateValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkWorkingCopyUpdateWorkingCopyUpdateValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkWorkingCopyUpdateWorkingCopyUpdateValue(in *WorkingCopyUpdate, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkWorkingCopyUpdateWorkingCopyUpdateIDValue(in.ID, active); err != nil {
+			return generatedJSONChildPath("", "id", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.Role)) {
+			return generatedJSONChildPath("", "role", false), fmt.Errorf("invalid UTF-8")
+		}
+		if in.ServiceKey != nil {
+			if !utf8.ValidString(string(*in.ServiceKey)) {
+				return generatedJSONChildPath("", "service_key", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if !utf8.ValidString(string(in.Folder)) {
+			return generatedJSONChildPath("", "folder", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Branch)) {
+			return generatedJSONChildPath("", "branch", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkWorkingCopyUpdateWorkingCopyUpdateIDValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkWorkingCopyUpdateWorkingCopyUpdateIDValue(in WorkingCopyUpdateID, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkWorkingCopyUpdateFileValue checks text and cycles before conversion.
+func checkWorkingCopyUpdateFileValue(in *WorkingCopyUpdateFile) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkWorkingCopyUpdateFileWorkingCopyUpdateFileValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkWorkingCopyUpdateFileWorkingCopyUpdateFileValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkWorkingCopyUpdateFileWorkingCopyUpdateFileValue(in *WorkingCopyUpdateFile, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkGitPathKeyGitPathKeyValue(in.Key, active); err != nil {
+			return generatedJSONChildPath("", "key", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.Name)) {
+			return generatedJSONChildPath("", "name", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkWorkingCopyUpdateIDValue checks text and cycles before conversion.
+func checkWorkingCopyUpdateIDValue(in WorkingCopyUpdateID) error {
+	active := make(map[any]bool)
+	if suffix, err := checkWorkingCopyUpdateWorkingCopyUpdateIDValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkWorkingCopyUpdateReviewValue checks text and cycles before conversion.
+func checkWorkingCopyUpdateReviewValue(in *WorkingCopyUpdateReview) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkWorkingCopyUpdateReviewWorkingCopyUpdateReviewValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkWorkingCopyUpdateReviewWorkingCopyUpdateReviewValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkWorkingCopyUpdateReviewWorkingCopyUpdateReviewValue(in *WorkingCopyUpdateReview, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Status)) {
+			return generatedJSONChildPath("", "status", false), fmt.Errorf("invalid UTF-8")
+		}
+		for index1, item1 := range in.Files {
+			_ = index1
+			_ = item1
+			if suffix, err := checkWorkingCopyUpdateFileWorkingCopyUpdateFileValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "files", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
 // checkWorkspaceActivityValue checks text and cycles before conversion.
 func checkWorkspaceActivityValue(in *WorkspaceActivity) error {
 	if in == nil {
@@ -219284,6 +220452,13 @@ func checkWorkspaceOverviewWorkspaceOverviewValue(in *WorkspaceOverview, active 
 		}
 		if suffix, err := checkTesterCheckRecoveryTesterCheckRecoveryValue(in.TesterCheckRecovery, active); err != nil {
 			return generatedJSONChildPath("", "tester_check_recovery", false) + suffix, err
+		}
+		for index1, item1 := range in.WorkingCopyUpdates {
+			_ = index1
+			_ = item1
+			if suffix, err := checkWorkingCopyUpdateWorkingCopyUpdateValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "working_copy_updates", false), strconv.Itoa(index1), true) + suffix, err
+			}
 		}
 		if suffix, err := checkRepositoryMigrationRepositoryMigrationValue(in.Migration, active); err != nil {
 			return generatedJSONChildPath("", "migration", false) + suffix, err

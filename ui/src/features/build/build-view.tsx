@@ -502,7 +502,8 @@ export function BuildView({
     activityFocusHandle !== undefined && testerActivity?.handle === activityFocusHandle;
   const recoveryKey = recoveryService !== undefined ? `service:${recoveryService.id}`
     : recoverTests ? "tests" : undefined;
-  const pinnedKey = recoveryKey ?? manualSelection ?? focusPinned ?? (testerRecovery === undefined ? undefined : "tests");
+  const pinnedKey = recoveryKey ?? manualSelection ?? focusPinned ??
+    (testerRecovery !== undefined && testerStatus?.attention === true ? "tests" : undefined);
   const heldKey = paused && shownRow.current.targetID === targetID ? shownRow.current.key : undefined;
   const activeKey = [pinnedKey, heldKey].find((key) => rows.some((row) => row.key === key)) ??
     defaultSelectedBuildRow(rows, phase, paused);

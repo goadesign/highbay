@@ -8,6 +8,7 @@ import {
   ProjectBuildBand, ProjectSetAside, type BuildAgreementRow, type SetAsideSelection,
 } from "./features/build/build-view";
 import { WorkspaceBuildStage } from "./workspace-build-stage";
+import { WorkspaceCopyUpdates } from "./workspace-copy-updates";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
 import { waitingBuildActions } from "./workspace-build-agreements";
 import { WorkspaceDesignTab } from "./workspace-design-tab";
@@ -270,8 +271,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         adoptionPanel={discover.adoptionPanel}
         composer={discover.entry}
         onNavigate={onNavigate}
-        build={workspace.tester_check_recovery === undefined || heading !== undefined ? build : <>
-          <WorkspaceTesterCheck check={workspace.tester_check_recovery} adoption={adoption} disabled={disabled} />
+        build={<>
+          <WorkspaceCopyUpdates workspace={workspace} disabled={disabled}
+            request={request} onRefresh={onRefresh} />
+          {workspace.tester_check_recovery === undefined || heading !== undefined ? null :
+            <WorkspaceTesterCheck check={workspace.tester_check_recovery} adoption={adoption} disabled={disabled} />}
           {build}
         </>}
         setAside={setAside}

@@ -1307,6 +1307,28 @@ control plane saves a working copy review for the project owner when ignored
 files block the update. It holds an already submitted Tester report until the
 owner rechecks the copy, then resumes that report through the report checker.
 
+For an admitted same-branch update, the control plane saves the working copy's
+directory identity, branch, old and proposed commits, and the exact
+assignment or report in the project build record before the copy changes.
+The copy remains held if Git cannot update the branch or safely put the
+files back. The reverse checks for ignored files in its own direction and
+uses Git's two-tree merge, which leaves unrelated edits and index entries
+alone. This record belongs to the copy and survives restart, target
+replacement and Drop. Assignment reads and report handling check it before
+they use the copy. The owner can open any affected path's committed versions
+and diff from that exact pair in the project's Git object store while the
+hold exists. The comparison reads only committed objects, independent of
+the checkout's files and index. The owner can explicitly finish an already
+installed, current update. A checkout that coherently agrees with its
+branch can be released without a Git write.
+
+Dependency updates publish the new shared base and mark editing copies as
+waiting to adopt it before attempting the requesting Builder's copy update.
+A copy refusal leaves that shared base available. The Builder's copy turn
+protects the update while Git reads and changes the files. The short
+conditional branch write shares the card lock with Drop and target
+replacement, so it cannot adopt a target after the owner replaces it.
+
 The evaluation module's generated code belongs to the Tester's preparation and
 report check, not to the build start. When the Tester first reads its
 assignment, and again at each report, `Checker.Prepare` and `Checker.Check` in
@@ -1329,9 +1351,27 @@ working copy cannot authorize deletion. Verification and live starts use
 the same ownership checks on the common ancestor and accepted test commit
 [when checking a candidate](REFERENCE.md#verify_change).
 
-The control plane runs one report checker per project: it starts when the server binds the team and drains before the stores close. The Builders' copy turns (one per slot) and the Tester's working-copy turn (`ControlPlane.workingCopyTurn`) guard the working copies. With the workspace lock as the outer gate, in-process locks are always taken in this order: the Builder copy turns, the working-copy turn, the report lock, the draft lock (`ControlPlane.draftMu`, which serializes the Architect's draft and its made-from list), the card lock. A build start takes the Builder copy turns and then the working-copy turn and releases them after registering the roles, without writing tests; the Tester's marking assignment read and each report check hold the working-copy turn and write the required tests, and either can take minutes. The report lock (`ControlPlane.reportMu`) makes a newly arriving report wait while the checker confirms the build is the one it checked, records the accepted tests and saves the verdict. Git and the commands that build and run the Tester's code never run under the card lock. When a Tester-only build's tests are accepted, the control plane starts its verification itself, after releasing these locks. [Story flows and the tests a build requires](STORY_TEST_DESIGN.md) describes [the copies](STORY_TEST_DESIGN.md#the-test-writers-working-copy) and [the check and its findings](STORY_TEST_DESIGN.md#how-highbay-judges-a-report).
+The control plane runs one report checker per project. It starts when the
+server binds the team and drains before the stores close. The Builders' copy
+turns and the Tester's working-copy turn (`ControlPlane.workingCopyTurn`)
+guard the working copies. The workspace lock is the outer gate. The Builder
+copy turns come before the Tester's turn, followed by the report lock, the
+draft lock, and the card lock. The
+draft lock (`ControlPlane.draftMu`) serializes the Architect's draft and the
+list of agreements it was made from. A build start takes the Builder copy
+turns and then the working-copy turn and releases them after registering the
+roles. The Tester's assignment read and each report check hold its copy turn
+while writing the required tests. The report lock (`ControlPlane.reportMu`)
+makes a newly arriving report wait while the checker confirms the checked
+build, records the accepted tests and saves the verdict. Running and building
+the Tester's code happens outside the card lock. When a Tester-only build's
+tests are accepted, the control plane starts verification after releasing
+these locks. [Story flows and the tests a build requires](STORY_TEST_DESIGN.md)
+describes [the copies](STORY_TEST_DESIGN.md#the-test-writers-working-copy) and
+[the check and its findings](STORY_TEST_DESIGN.md#how-highbay-judges-a-report).
 
-Before a report check prepares the tests, the control plane saves the admitted
+After a report check carries the working copy onto the current base, and
+before it prepares the tests, the control plane saves the admitted
 operation in the project build record and marks that operation active in
 check work. The report identity determines which report can receive the
 verdict. The active evidence protects the project's Tester copy even if the

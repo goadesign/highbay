@@ -1,0 +1,103 @@
+//go:build browser && (darwin || linux)
+
+// This file drives the owner from a saved interrupted Git update on Build
+// to its inspection and release in Project after dropping the build.
+package controlplane
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"syscall"
+	"testing"
+	"time"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testwriter"
+	"github.com/stretchr/testify/require"
+)
+
+// TestInterruptedWorkingCopyUpdateInARealBrowser watches the real HTTP and
+// Git owners behind the browser. Merely opening the review never moves Git.
+func TestInterruptedWorkingCopyUpdateInARealBrowser(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		missingPageTool(t, "node is required to drive the browser through DevTools")
+	}
+	const affected = "services/shipping/service.go"
+	cp := newBuildControlPlane(t, Options{})
+	workspace := cp.currentWorkspaceDir()
+	card := buildableChange(t, cp, "chg")
+	saved := numberedTargetFixture(t, cp, card, 1)
+	old := writeAssignmentInventoryFixture(t, cp, saved.Base, shopInventoryFixture)
+	saved.BaseCommits[0], saved.Targets[0].BaseCommit = old, old
+	branch := testwriter.TestsRole.Branch(saved.Number)
+	copy, err := testwriter.MakeCopy(t.Context(), workspace, testwriter.TestsRole, branch, old)
+	require.NoError(t, err)
+	builderBranch := testwriter.SliceBranch(saved.Number, "shop")
+	builderCopy, err := testwriter.MakeCopy(t.Context(), workspace, testwriter.BuilderSlotRole(0), builderBranch, old)
+	require.NoError(t, err)
+	productionBuildGit(t, workspace, "switch", "-c", "next-base", old)
+	writeWorkspaceFiles(t, workspace, map[string]string{affected: "package shipping\n"})
+	productionBuildGit(t, workspace, "add", "--", affected)
+	productionBuildGit(t, workspace, "commit", "-m", "Add Shipping")
+	next := productionBuildGit(t, workspace, "rev-parse", "HEAD")
+	productionBuildGit(t, workspace, "switch", saved.Targets[0].ProjectBranch)
+	target := saved.Targets[0]
+	target.ID, err = newStudioAttemptID()
+	require.NoError(t, err)
+	target.BaseCommit = next
+	saved.Targets = append(saved.Targets, target)
+	info, err := os.Stat(copy.Dir())
+	require.NoError(t, err)
+	stat := info.Sys().(*syscall.Stat_t)
+
+	cp.workingCopyTurn <- struct{}{}
+	cp.builderSlotTurns[0] <- struct{}{}
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+	journal := cp.copyJournal(saved, testerCopySlot)
+	require.NoError(t, journal.Save(t.Context(), testwriter.CopyAdvance{
+		Branch: branch, From: old, To: next,
+		Folder: testwriter.WorkingCopyFolder{Device: uint64(stat.Dev), Inode: stat.Ino},
+	}))
+	productionBuildGit(t, copy.Dir(), "read-tree", "-m", "-u", old, next)
+	<-cp.workingCopyTurn
+	info, err = os.Stat(builderCopy.Dir())
+	require.NoError(t, err)
+	stat = info.Sys().(*syscall.Stat_t)
+	require.NoError(t, cp.copyJournal(saved, 0).Save(t.Context(), testwriter.CopyAdvance{
+		Branch: builderBranch, From: old, To: next,
+		Folder: testwriter.WorkingCopyFolder{Device: uint64(stat.Dev), Inode: stat.Ino},
+	}))
+	productionBuildGit(t, builderCopy.Dir(), "read-tree", "-m", "-u", old, next)
+	<-cp.builderSlotTurns[0]
+
+	ps := startPageServer(t, cp)
+	ps.act("drop-copy-update-build", func() {
+		_, err := cp.DropBuild(asCaller(pageOwner, CallerUser), &genhighbay.DropBuildPayload{
+			ChangeID: saved.ChangeID, StartedAt: saved.StartedAt.UTC().Format(time.RFC3339Nano),
+		})
+		require.NoError(t, err)
+	})
+	ps.act("reconcile-copy-update", func() {
+		productionBuildGit(t, copy.Dir(), "read-tree", "-m", "-u", next, old)
+	})
+	devtools, stop := startMilestoneBrowser(t)
+	defer stop()
+	input, err := json.Marshal(map[string]any{
+		"devtools": devtools, "origin": ps.server.URL, "link": pageLink,
+		"change": card.ChangeID, "affected": affected, "interrupted_copy_update": true,
+		"capture_directory": os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
+	})
+	require.NoError(t, err)
+	fixture := filepath.Join(t.TempDir(), "copy-update.json")
+	require.NoError(t, os.WriteFile(fixture, input, 0o600))
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	output, err := exec.CommandContext(ctx, node, "../../ui/testing/browser_harness.cjs", fixture).CombinedOutput()
+	require.NoError(t, err, "%s", output)
+	require.Equal(t, old, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
+	require.Equal(t, next, productionBuildGit(t, builderCopy.Dir(), "rev-parse", "HEAD"))
+}

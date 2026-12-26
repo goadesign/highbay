@@ -19,7 +19,9 @@ import (
 // conflicting staged and unstaged edits, or a content conflict leave the branch
 // and working copy untouched. It reports whether the tests branch moved onto a
 // newer base.
-func carryTesterWork(ctx context.Context, copy testwriter.WorkingCopy, repo string, saved buildFile) (bool, error) {
+func carryTesterWork(
+	ctx context.Context, copy testwriter.WorkingCopy, repo string, saved buildFile, journal testwriter.CopyAdvanceJournal,
+) (bool, error) {
 	if len(saved.Targets) < 2 {
 		return false, nil
 	}
@@ -50,7 +52,9 @@ func carryTesterWork(ctx context.Context, copy testwriter.WorkingCopy, repo stri
 			Branch: &branch, BuildBranch: &branch, Operation: "none", Uncommitted: []string{},
 		}
 	}
-	outcome, _, facts, err := copy.RebaseSliceOntoBase(ctx, testwriter.TestsRole, branch, newBase, "", []string{oldBase})
+	outcome, _, facts, err := copy.RebaseSliceOntoBase(
+		ctx, testwriter.TestsRole, branch, newBase, "", []string{oldBase}, journal,
+	)
 	if err != nil {
 		return false, err
 	}

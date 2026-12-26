@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|retry-check-cleanup|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|continue-repository-design|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-ignored-collision-paths|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|retry-check-cleanup|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|get-working-copy-update|get-working-copy-update-file|resolve-working-copy-update|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|continue-repository-design|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-ignored-collision-paths|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -317,6 +317,18 @@ func ParseEndpoint(
 		highbayGetServiceImportFilePathFlag   = new(cliStringFlag)
 
 		highbayGetWorkspaceFlags = flag.NewFlagSet("get-workspace", flag.ExitOnError)
+
+		highbayGetWorkingCopyUpdateFlags        = flag.NewFlagSet("get-working-copy-update", flag.ExitOnError)
+		highbayGetWorkingCopyUpdateUpdateIDFlag = new(cliStringFlag)
+		highbayGetWorkingCopyUpdateOffsetFlag   = new(cliStringFlag)
+
+		highbayGetWorkingCopyUpdateFileFlags        = flag.NewFlagSet("get-working-copy-update-file", flag.ExitOnError)
+		highbayGetWorkingCopyUpdateFileUpdateIDFlag = new(cliStringFlag)
+		highbayGetWorkingCopyUpdateFileFileFlag     = new(cliStringFlag)
+
+		highbayResolveWorkingCopyUpdateFlags        = flag.NewFlagSet("resolve-working-copy-update", flag.ExitOnError)
+		highbayResolveWorkingCopyUpdateBodyFlag     = new(cliStringFlag)
+		highbayResolveWorkingCopyUpdateUpdateIDFlag = new(cliStringFlag)
 
 		highbayListChangesFlags = flag.NewFlagSet("list-changes", flag.ExitOnError)
 
@@ -722,6 +734,12 @@ func ParseEndpoint(
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFileOpIDFlag, "op-id", "")
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFileCommitFlag, "commit", "")
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFilePathFlag, "path", "")
+	highbayGetWorkingCopyUpdateFlags.Var(highbayGetWorkingCopyUpdateUpdateIDFlag, "update-id", "The update shown in Project or Build.")
+	highbayGetWorkingCopyUpdateFlags.Var(highbayGetWorkingCopyUpdateOffsetFlag, "offset", "")
+	highbayGetWorkingCopyUpdateFileFlags.Var(highbayGetWorkingCopyUpdateFileUpdateIDFlag, "update-id", "The update that listed the file.")
+	highbayGetWorkingCopyUpdateFileFlags.Var(highbayGetWorkingCopyUpdateFileFileFlag, "file", "The exact file key from that update's listing.")
+	highbayResolveWorkingCopyUpdateFlags.Var(highbayResolveWorkingCopyUpdateBodyFlag, "body", "")
+	highbayResolveWorkingCopyUpdateFlags.Var(highbayResolveWorkingCopyUpdateUpdateIDFlag, "update-id", "The update the owner inspected.")
 	highbayWaitForChangesFlags.Var(highbayWaitForChangesSinceFlag, "since", "")
 	highbaySubmitBriefFlags.Var(highbaySubmitBriefBodyFlag, "body", "")
 	highbayStartRepositoryBriefFlags.Var(highbayStartRepositoryBriefBodyFlag, "body", "")
@@ -947,6 +965,9 @@ func ParseEndpoint(
 	highbayListServiceImportFilesFlags.Usage = highbayListServiceImportFilesUsage
 	highbayGetServiceImportFileFlags.Usage = highbayGetServiceImportFileUsage
 	highbayGetWorkspaceFlags.Usage = highbayGetWorkspaceUsage
+	highbayGetWorkingCopyUpdateFlags.Usage = highbayGetWorkingCopyUpdateUsage
+	highbayGetWorkingCopyUpdateFileFlags.Usage = highbayGetWorkingCopyUpdateFileUsage
+	highbayResolveWorkingCopyUpdateFlags.Usage = highbayResolveWorkingCopyUpdateUsage
 	highbayListChangesFlags.Usage = highbayListChangesUsage
 	highbayWaitForChangesFlags.Usage = highbayWaitForChangesUsage
 	highbaySubmitBriefFlags.Usage = highbaySubmitBriefUsage
@@ -1304,6 +1325,15 @@ func ParseEndpoint(
 
 			case "get-workspace":
 				epf = highbayGetWorkspaceFlags
+
+			case "get-working-copy-update":
+				epf = highbayGetWorkingCopyUpdateFlags
+
+			case "get-working-copy-update-file":
+				epf = highbayGetWorkingCopyUpdateFileFlags
+
+			case "resolve-working-copy-update":
+				epf = highbayResolveWorkingCopyUpdateFlags
 
 			case "list-changes":
 				epf = highbayListChangesFlags
@@ -1801,6 +1831,15 @@ func ParseEndpoint(
 				data, err = highbayc.BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpIDFlag.value, highbayGetServiceImportFileCommitFlag.value, highbayGetServiceImportFilePathFlag.value)
 			case "get-workspace":
 				endpoint = c.GetWorkspace()
+			case "get-working-copy-update":
+				endpoint = c.GetWorkingCopyUpdate()
+				data, err = highbayc.BuildGetWorkingCopyUpdatePayload(highbayGetWorkingCopyUpdateUpdateIDFlag.value, highbayGetWorkingCopyUpdateOffsetFlag.value)
+			case "get-working-copy-update-file":
+				endpoint = c.GetWorkingCopyUpdateFile()
+				data, err = highbayc.BuildGetWorkingCopyUpdateFilePayload(highbayGetWorkingCopyUpdateFileUpdateIDFlag.value, highbayGetWorkingCopyUpdateFileFileFlag.value)
+			case "resolve-working-copy-update":
+				endpoint = c.ResolveWorkingCopyUpdate()
+				data, err = highbayc.BuildResolveWorkingCopyUpdatePayload(highbayResolveWorkingCopyUpdateBodyFlag.value, highbayResolveWorkingCopyUpdateUpdateIDFlag.value)
 			case "list-changes":
 				endpoint = c.ListChanges()
 			case "wait-for-changes":
@@ -2335,6 +2374,9 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    list-service-import-files: List one page of distinct matching files named by the current passing baseline check, with all the check's rule counts. The project owner opens a file with get_service_import_file.`)
 	fmt.Fprintln(os.Stderr, `    get-service-import-file: Open one file named by the current baseline check's service source findings. Highbay reads it from the commit that check tested and returns its findings with the text when it fits the inline limit.`)
 	fmt.Fprintln(os.Stderr, `    get-workspace: Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.`)
+	fmt.Fprintln(os.Stderr, `    get-working-copy-update: Read the current condition and affected tracked paths of the interrupted update the owner opened in Project or Build. The result names which action the owner can take. Reading never changes the copy.`)
+	fmt.Fprintln(os.Stderr, `    get-working-copy-update-file: Show the owner a listed file's committed versions and diff from an interrupted update. Both commits come from the saved update, which can be inspected after Drop while it still holds the copy. Does not read staged, working, or ignored files.`)
+	fmt.Fprintln(os.Stderr, `    resolve-working-copy-update: Use the action the owner selected after reading the saved update. Finish moves the branch of a still-current assignment only when its exact index and files are already installed. Release clears the hold after the affected paths agree with the branch. Neither action rewrites files. Read get_workspace for the current state.`)
 	fmt.Fprintln(os.Stderr, `    list-changes: List the owner's saved Change Cards for this project, newest original brief submission first, with ties by change_id. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. A card or pending brief that cannot be read is omitted from changes and designing and named in unreadable_changes instead of failing the list. Agents use it to find a change_id.`)
 	fmt.Fprintln(os.Stderr, `    wait-for-changes: Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, repository setup and baseline results, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, the live target, and the served workspace script. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.`)
 	fmt.Fprintln(os.Stderr, `    submit-brief: Accept a new change from the browser. Highbay saves any supplied role preferences, then the brief and files. It attempts to wake the Architect when repository setup allows design work. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again.`)
@@ -3657,6 +3699,66 @@ func highbayGetWorkspaceUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-workspace")
+}
+
+func highbayGetWorkingCopyUpdateUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-working-copy-update", os.Args[0])
+	fmt.Fprint(os.Stderr, " -update-id STRING")
+	fmt.Fprint(os.Stderr, " -offset INT")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Read the current condition and affected tracked paths of the interrupted update the owner opened in Project or Build. The result names which action the owner can take. Reading never changes the copy.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -update-id STRING: The update shown in Project or Build.`)
+	fmt.Fprintln(os.Stderr, `    -offset INT: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-working-copy-update --update-id \"36c015746feeee8fa121de411df7b964\" --offset 7821438955504499986")
+}
+
+func highbayGetWorkingCopyUpdateFileUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-working-copy-update-file", os.Args[0])
+	fmt.Fprint(os.Stderr, " -update-id STRING")
+	fmt.Fprint(os.Stderr, " -file STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Show the owner a listed file's committed versions and diff from an interrupted update. Both commits come from the saved update, which can be inspected after Drop while it still holds the copy. Does not read staged, working, or ignored files.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -update-id STRING: The update that listed the file.`)
+	fmt.Fprintln(os.Stderr, `    -file STRING: The exact file key from that update's listing.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-working-copy-update-file --update-id \"aa81b80b6402404fdd0e6fa988c63a74\" --file \"rfu\"")
+}
+
+func highbayResolveWorkingCopyUpdateUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay resolve-working-copy-update", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -update-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Use the action the owner selected after reading the saved update. Finish moves the branch of a still-current assignment only when its exact index and files are already installed. Release clears the hold after the affected paths agree with the branch. Neither action rewrites files. Read get_workspace for the current state.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -update-id STRING: The update the owner inspected.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay resolve-working-copy-update --body '{\n      \"resolution\": \"release\"\n   }' --update-id \"14906b5e2b2e873af0259ea0e72445d8\"")
 }
 
 func highbayListChangesUsage() {

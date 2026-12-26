@@ -1223,6 +1223,10 @@ export interface ResolveDesignUpdateRequestBody {
   resolution: "use_user_edit" | "keep_architect_version";
 }
 
+export interface ResolveWorkingCopyUpdateRequestBody {
+  resolution: "finish" | "release";
+}
+
 export interface ResolvedWorkingCopyIndex {
   staged: FilePatch;
   unstaged: FilePatch;
@@ -2486,6 +2490,28 @@ export interface WorkingCopyPathMatch {
   name: string;
 }
 
+export interface WorkingCopyUpdate {
+  branch: string;
+  busy: boolean;
+  folder: string;
+  id: string;
+  role: "builder" | "test_writer";
+  service_key?: string;
+}
+
+export interface WorkingCopyUpdateFile {
+  key: string;
+  name: string;
+}
+
+export interface WorkingCopyUpdateReview {
+  comparison_available: boolean;
+  files: WorkingCopyUpdateFile[];
+  next_offset?: number;
+  status: "ready_to_finish" | "ready_to_release" | "mixed" | "obsolete" | "paused" | "copy_missing" | "copy_replaced" | "busy" | "evidence_missing";
+  total_paths: number;
+}
+
 export interface WorkspaceActivity {
   subject: ({ "type": "project"; "value": ProjectActivitySubject } | { "type": "change"; "value": string } | { "type": "build"; "value": string } | { "type": "verification"; "value": VerificationActivitySubject });
   work: WorkspaceActivityWork[];
@@ -2586,6 +2612,7 @@ export interface WorkspaceOverview {
   waiting: WorkspaceAttention[];
   waiting_agreement_details: WaitingAgreementDetails;
   waiting_agreements: BuildAgreement[];
+  working_copy_updates: WorkingCopyUpdate[];
 }
 
 export interface WorkspaceProposal {
@@ -2633,6 +2660,18 @@ export type GetUpdateStatusRequest = Record<string, never>;
 export type ApplyUpdateRequest = ApplyUpdateRequestBody;
 
 export type GetWorkspaceRequest = Record<string, never>;
+
+export interface GetWorkingCopyUpdateRequest {
+  "offset"?: number;
+  "update_id": string;
+}
+
+export interface GetWorkingCopyUpdateFileRequest {
+  "update_id": string;
+  "file": string;
+}
+
+export type ResolveWorkingCopyUpdateRequest = ResolveWorkingCopyUpdateRequestBody & { "update_id": string };
 
 export type RunBaselineCheckRequest = RunBaselineCheckRequestBody;
 
@@ -3029,6 +3068,9 @@ export interface Operations {
   get_update_status: { request: GetUpdateStatusRequest; result: UpdateStatusResult; failure: ServerError };
   apply_update: { request: ApplyUpdateRequest; result: ApplyUpdateResult; failure: ServerError };
   get_workspace: { request: GetWorkspaceRequest; result: WorkspaceOverview; failure: ServerError };
+  get_working_copy_update: { request: GetWorkingCopyUpdateRequest; result: WorkingCopyUpdateReview; failure: ServerError };
+  get_working_copy_update_file: { request: GetWorkingCopyUpdateFileRequest; result: FileChangeDetail; failure: ServerError };
+  resolve_working_copy_update: { request: ResolveWorkingCopyUpdateRequest; result: undefined; failure: ServerError };
   run_baseline_check: { request: RunBaselineCheckRequest; result: BaselineCheck; failure: ServerError };
   rerun_baseline_check: { request: RerunBaselineCheckRequest; result: BaselineCheck; failure: ServerError };
   retry_check_cleanup: { request: RetryCheckCleanupRequest; result: BaselineCheck; failure: ServerError };
@@ -3200,6 +3242,24 @@ function encodeApplyUpdate(request: ApplyUpdateRequest): EncodedRequest {
 
 function encodeGetWorkspace(_request: GetWorkspaceRequest): EncodedRequest {
   return { path: "/workspace/overview", body: undefined };
+}
+
+function encodeGetWorkingCopyUpdate(request: GetWorkingCopyUpdateRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  if (request.offset !== undefined) {
+    query.set("offset", String(request.offset));
+  }
+  const search = query.toString();
+  return { path: "/workspace/working-copy-updates/" + encodeURIComponent(String(request.update_id)) + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeGetWorkingCopyUpdateFile(request: GetWorkingCopyUpdateFileRequest): EncodedRequest {
+  return { path: "/workspace/working-copy-updates/" + encodeURIComponent(String(request.update_id)) + "/files/" + encodeURIComponent(String(request.file)), body: undefined };
+}
+
+function encodeResolveWorkingCopyUpdate(request: ResolveWorkingCopyUpdateRequest): EncodedRequest {
+  const { update_id: _update_id, ...payload } = request;
+  return { path: "/workspace/working-copy-updates/" + encodeURIComponent(String(request.update_id)) + "/resolve", body: JSON.stringify(payload) };
 }
 
 function encodeRunBaselineCheck(request: RunBaselineCheckRequest): EncodedRequest {
@@ -3840,6 +3900,18 @@ function decodeGetWorkspaceFailure(_status: number, value: unknown): value is Op
   return isServerError(value);
 }
 
+function decodeGetWorkingCopyUpdateFailure(_status: number, value: unknown): value is Operations["get_working_copy_update"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeGetWorkingCopyUpdateFileFailure(_status: number, value: unknown): value is Operations["get_working_copy_update_file"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeResolveWorkingCopyUpdateFailure(_status: number, value: unknown): value is Operations["resolve_working_copy_update"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeRunBaselineCheckFailure(_status: number, value: unknown): value is Operations["run_baseline_check"]["failure"] {
   return isServerError(value);
 }
@@ -4283,6 +4355,9 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_update_status: { method: "GET", success: 200, encode: encodeGetUpdateStatus, decode: isUpdateStatusResult, decodeFailure: decodeGetUpdateStatusFailure },
   apply_update: { method: "POST", success: 200, encode: encodeApplyUpdate, decode: isApplyUpdateResult, decodeFailure: decodeApplyUpdateFailure },
   get_workspace: { method: "GET", success: 200, encode: encodeGetWorkspace, decode: isWorkspaceOverview, decodeFailure: decodeGetWorkspaceFailure },
+  get_working_copy_update: { method: "GET", success: 200, encode: encodeGetWorkingCopyUpdate, decode: isWorkingCopyUpdateReview, decodeFailure: decodeGetWorkingCopyUpdateFailure },
+  get_working_copy_update_file: { method: "GET", success: 200, encode: encodeGetWorkingCopyUpdateFile, decode: isFileChangeDetail, decodeFailure: decodeGetWorkingCopyUpdateFileFailure },
+  resolve_working_copy_update: { method: "POST", success: 204, encode: encodeResolveWorkingCopyUpdate, decode: isNoContent, decodeFailure: decodeResolveWorkingCopyUpdateFailure },
   run_baseline_check: { method: "POST", success: 202, encode: encodeRunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRunBaselineCheckFailure },
   rerun_baseline_check: { method: "POST", success: 202, encode: encodeRerunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRerunBaselineCheckFailure },
   retry_check_cleanup: { method: "POST", success: 200, encode: encodeRetryCheckCleanup, decode: isBaselineCheck, decodeFailure: decodeRetryCheckCleanupFailure },
@@ -12097,6 +12172,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ResolveWorkingCopyUpdateRequestBody": {
+    "type": "object",
+    "required": [
+      "resolution"
+    ],
+    "properties": {
+      "resolution": {
+        "type": "string",
+        "enum": [
+          "finish",
+          "release"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "ResolvedWorkingCopyIndex": {
     "type": "object",
     "required": [
@@ -19164,6 +19255,100 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "WorkingCopyUpdate": {
+    "type": "object",
+    "required": [
+      "id",
+      "role",
+      "folder",
+      "branch",
+      "busy"
+    ],
+    "properties": {
+      "branch": {
+        "type": "string"
+      },
+      "busy": {
+        "type": "boolean"
+      },
+      "folder": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "role": {
+        "type": "string",
+        "enum": [
+          "builder",
+          "test_writer"
+        ]
+      },
+      "service_key": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "WorkingCopyUpdateFile": {
+    "type": "object",
+    "required": [
+      "key",
+      "name"
+    ],
+    "properties": {
+      "key": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "WorkingCopyUpdateReview": {
+    "type": "object",
+    "required": [
+      "status",
+      "files",
+      "comparison_available",
+      "total_paths"
+    ],
+    "properties": {
+      "comparison_available": {
+        "type": "boolean"
+      },
+      "files": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/WorkingCopyUpdateFile"
+        }
+      },
+      "next_offset": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "ready_to_finish",
+          "ready_to_release",
+          "mixed",
+          "obsolete",
+          "paused",
+          "copy_missing",
+          "copy_replaced",
+          "busy",
+          "evidence_missing"
+        ]
+      },
+      "total_paths": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "additionalProperties": false
+  },
   "WorkspaceActivity": {
     "type": "object",
     "required": [
@@ -19882,7 +20067,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "merged",
       "has_current_design",
       "waiting",
-      "unreadable"
+      "unreadable",
+      "working_copy_updates"
     ],
     "properties": {
       "activity": {
@@ -19997,6 +20183,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "array",
         "items": {
           "$ref": "#/$defs/BuildAgreement"
+        }
+      },
+      "working_copy_updates": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/WorkingCopyUpdate"
         }
       }
     },
@@ -20536,6 +20728,11 @@ export function isWorkingCopyFileDetail(value: unknown): value is WorkingCopyFil
 // isWorkingCopyFiles validates a parsed answer against the generated WorkingCopyFiles schema.
 export function isWorkingCopyFiles(value: unknown): value is WorkingCopyFiles {
   return matchesSchema(value, { $ref: "#/$defs/WorkingCopyFiles" });
+}
+
+// isWorkingCopyUpdateReview validates a parsed answer against the generated WorkingCopyUpdateReview schema.
+export function isWorkingCopyUpdateReview(value: unknown): value is WorkingCopyUpdateReview {
+  return matchesSchema(value, { $ref: "#/$defs/WorkingCopyUpdateReview" });
 }
 
 // isWorkspaceOverview validates a parsed answer against the generated WorkspaceOverview schema.

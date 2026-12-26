@@ -2136,6 +2136,121 @@ func BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpID *string, h
 	return v, nil
 }
 
+// BuildGetWorkingCopyUpdatePayload builds the payload for the highbay
+// get_working_copy_update endpoint from CLI flags.
+func BuildGetWorkingCopyUpdatePayload(highbayGetWorkingCopyUpdateUpdateID *string, highbayGetWorkingCopyUpdateOffset *string) (*highbay.GetWorkingCopyUpdatePayload, error) {
+	var err error
+	var updateID string
+	{
+		if highbayGetWorkingCopyUpdateUpdateID == nil {
+			return nil, fmt.Errorf("missing required flag --update-id")
+		}
+		updateID = *highbayGetWorkingCopyUpdateUpdateID
+		err = goa.MergeErrors(err, goa.ValidatePattern("update_id", updateID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var offset *int
+	{
+		if highbayGetWorkingCopyUpdateOffset != nil {
+			var v int64
+			v, err = strconv.ParseInt(*highbayGetWorkingCopyUpdateOffset, 10, strconv.IntSize)
+			val := int(v)
+			offset = &val
+			if err != nil {
+				return nil, fmt.Errorf("invalid value for offset, must be INT")
+			}
+			if val < 0 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("offset", val, 0, true))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	v := &highbay.GetWorkingCopyUpdatePayload{}
+	v.UpdateID = highbay.WorkingCopyUpdateID(updateID)
+	v.Offset = offset
+
+	return v, nil
+}
+
+// BuildGetWorkingCopyUpdateFilePayload builds the payload for the highbay
+// get_working_copy_update_file endpoint from CLI flags.
+func BuildGetWorkingCopyUpdateFilePayload(highbayGetWorkingCopyUpdateFileUpdateID *string, highbayGetWorkingCopyUpdateFileFile *string) (*highbay.GetWorkingCopyUpdateFilePayload, error) {
+	var err error
+	var updateID string
+	{
+		if highbayGetWorkingCopyUpdateFileUpdateID == nil {
+			return nil, fmt.Errorf("missing required flag --update-id")
+		}
+		updateID = *highbayGetWorkingCopyUpdateFileUpdateID
+		err = goa.MergeErrors(err, goa.ValidatePattern("update_id", updateID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var file string
+	{
+		if highbayGetWorkingCopyUpdateFileFile == nil {
+			return nil, fmt.Errorf("missing required flag --file")
+		}
+		file = *highbayGetWorkingCopyUpdateFileFile
+		err = goa.MergeErrors(err, goa.ValidatePattern("file", file, "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(file) > 8192 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("file", file, utf8.RuneCountInString(file), 8192, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetWorkingCopyUpdateFilePayload{}
+	v.UpdateID = highbay.WorkingCopyUpdateID(updateID)
+	v.File = highbay.GitPathKey(file)
+
+	return v, nil
+}
+
+// BuildResolveWorkingCopyUpdatePayload builds the payload for the highbay
+// resolve_working_copy_update endpoint from CLI flags.
+func BuildResolveWorkingCopyUpdatePayload(highbayResolveWorkingCopyUpdateBody *string, highbayResolveWorkingCopyUpdateUpdateID *string) (*highbay.ResolveWorkingCopyUpdatePayload, error) {
+	var err error
+	var body ResolveWorkingCopyUpdateRequestBody
+	{
+		if highbayResolveWorkingCopyUpdateBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayResolveWorkingCopyUpdateBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"resolution\": \"release\"\n   }'")
+		}
+		if !(body.Resolution == "finish" || body.Resolution == "release") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resolution", body.Resolution, []any{"finish", "release"}))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var updateID string
+	{
+		if highbayResolveWorkingCopyUpdateUpdateID == nil {
+			return nil, fmt.Errorf("missing required flag --update-id")
+		}
+		updateID = *highbayResolveWorkingCopyUpdateUpdateID
+		err = goa.MergeErrors(err, goa.ValidatePattern("update_id", updateID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ResolveWorkingCopyUpdatePayload{
+		Resolution: body.Resolution,
+	}
+	v.UpdateID = highbay.WorkingCopyUpdateID(updateID)
+
+	return v, nil
+}
+
 // BuildWaitForChangesPayload builds the payload for the highbay
 // wait_for_changes endpoint from CLI flags.
 func BuildWaitForChangesPayload(highbayWaitForChangesSince *string) (*highbay.WaitForChangesPayload, error) {

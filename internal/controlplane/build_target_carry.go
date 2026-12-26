@@ -513,7 +513,7 @@ func transitionBuild(
 	updated := saved
 	updated.BaseCommits = maps.Clone(saved.BaseCommits)
 	updated.Slices = nextSlices
-	applyCommittedBaseGeneration(&updated, generation, next.BaseCommit, -1, carry, queuedEditingBases)
+	applyCommittedBaseGeneration(&updated, generation, next.BaseCommit, carry, queuedEditingBases)
 	for i := range updated.Slices {
 		slice := &updated.Slices[i]
 		if slice.State != "checked" {
@@ -575,7 +575,7 @@ func (c *ControlPlane) preparePublishedTargetFolders(
 			if assigned {
 				folder = filepath.Join(workspace, role.Folder, filepath.FromSlash(prefix))
 			} else {
-				copy, err = testwriter.MakeCopy(ctx, workspace, role, branch, commit)
+				copy, err = c.prepareWorkingCopy(ctx, workspace, branch, commit, role, slot.Slot)
 				if err != nil {
 					return nil, fmt.Errorf("prepare the working copy for %s: %w", slice.ServiceKey, err)
 				}

@@ -174,8 +174,13 @@ func (c *ControlPlane) rebaseActiveSliceCopy(
 			priorBases = append(priorBases, saved.BaseCommits[generation])
 		}
 	}
-	outcome, _, facts, err := wc.RebaseSliceOntoBase(ctx, role, sliceBranch, targetBase, location.Implementation, priorBases)
+	outcome, _, facts, err := wc.RebaseSliceOntoBase(
+		ctx, role, sliceBranch, targetBase, location.Implementation, priorBases, c.copyJournal(saved, sl.WorkerSlot),
+	)
 	if err != nil {
+		if errors.Is(err, testwriter.ErrCopyAdvanceInterrupted) {
+			return genhighbay.MakeWorkingCopyBusy(testwriter.ErrCopyAdvanceInterrupted)
+		}
 		var collision *testwriter.IgnoredAdvanceCollision
 		if errors.As(err, &collision) {
 			review := ignoredAdvanceReview(role, sliceBranch, targetBase, collision)
@@ -561,6 +566,9 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	}
 	sl := owned.file.Slices[sliceIdx]
 	role := testwriter.BuilderSlotRole(slot)
+	if err := c.requireWorkingCopyAvailable(slot); err != nil {
+		return builderAssignmentRead{}, recordBuildError(span, err, "check Builder copy ownership")
+	}
 	if refusal := owned.file.builderCopyReviewRefusal(slot); refusal != nil {
 		return builderAssignmentRead{}, recordBuildError(span, refusal, "await working copy review")
 	}
@@ -797,6 +805,9 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 		))
 	}
 	sl := saved.Slices[sliceIdx]
+	if err := c.requireWorkingCopyAvailable(slot); err != nil {
+		return builderReadyCopy{}, err
+	}
 	if refusal := saved.builderCopyReviewRefusal(slot); refusal != nil {
 		return builderReadyCopy{}, refusal
 	}
