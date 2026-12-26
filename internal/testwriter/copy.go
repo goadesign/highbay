@@ -479,13 +479,7 @@ func registeredCopy(ctx context.Context, project, dir string, role Role) (string
 		if err != nil {
 			return "", fmt.Errorf("read the repository's linked working copies: %w", err)
 		}
-		// git records the copy's .git path, relative to the administrative
-		// folder when worktree.useRelativePaths is set.
-		target := strings.TrimSpace(string(raw))
-		if !filepath.IsAbs(target) {
-			target = filepath.Join(admin, target)
-		}
-		if same, err := samePath(filepath.Dir(target), dir); err == nil && same {
+		if namesCopy(admin, raw, dir) {
 			found = append(found, admin)
 		}
 	}
@@ -498,6 +492,18 @@ func registeredCopy(ctx context.Context, project, dir string, role Role) (string
 		return "", fmt.Errorf("the project's repository registers %s as %d linked working copies: %s",
 			dir, len(found), strings.Join(found, ", "))
 	}
+}
+
+// namesCopy reports whether raw, the gitdir file of the administrative
+// folder admin, names dir/.git. Git records that path relative to admin when
+// worktree.useRelativePaths is set.
+func namesCopy(admin string, raw []byte, dir string) bool {
+	target := strings.TrimSpace(string(raw))
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(admin, target)
+	}
+	same, err := samePath(filepath.Dir(target), dir)
+	return err == nil && same
 }
 
 // linksTo reports whether dir/.git is the file Git writes in a linked working

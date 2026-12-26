@@ -338,9 +338,8 @@ func (w WorkingCopy) copyAdvanceFileChanges(ctx context.Context, changes []CopyP
 func (w WorkingCopy) installCopyAdvance(
 	ctx context.Context, update CopyAdvance, journal CopyAdvanceJournal, afterFiles func(),
 ) error {
-	match, err := w.recordedCopy(update)
-	if err != nil || match != recordSame {
-		return errors.Join(ErrCopyAdvanceInterrupted, err)
+	if err := w.requireRecordedCopy(update); err != nil {
+		return err
 	}
 	if err := w.refuseIgnoredAdvance(ctx, update.From, update.To); err != nil {
 		return errors.Join(err, clearCopyAdvance(ctx, journal))
@@ -372,6 +371,20 @@ func (w WorkingCopy) installCopyAdvance(
 		return errors.Join(ErrCopyAdvanceInterrupted, refErr, err)
 	}
 	return errors.Join(refErr, clearCopyAdvance(ctx, journal))
+}
+
+// requireRecordedCopy returns ErrCopyAdvanceInterrupted, keeping the update
+// held, unless the copy's checkout, registration and registration ID are
+// still the ones update recorded. Every write between saving update and
+// moving its branch runs it first, because Git finds the registration by
+// path for each command and a registration replaced meanwhile would take
+// the write.
+func (w WorkingCopy) requireRecordedCopy(update CopyAdvance) error {
+	match, err := w.recordedCopy(update)
+	if err != nil || match != recordSame {
+		return errors.Join(ErrCopyAdvanceInterrupted, err)
+	}
+	return nil
 }
 
 // copyAdvanceRefusal records the current facts after a known Git refusal

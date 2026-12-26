@@ -147,6 +147,47 @@ func TestBeginCopyAdvanceGivesTheRegistrationOneID(t *testing.T) {
 			assert.Empty(t, leftovers(t, wc))
 		})
 	}
+	for _, tc := range []struct {
+		name string
+		// unlink breaks the link between wc and its registration.
+		unlink func(t *testing.T, wc WorkingCopy)
+	}{
+		{
+			name: "an unrelated folder at the registration's path",
+			unlink: func(t *testing.T, wc WorkingCopy) {
+				require.NoError(t, os.Rename(wc.gitDir, filepath.Join(filepath.Dir(wc.gitDir), "moved")))
+				require.NoError(t, os.Mkdir(wc.gitDir, 0o755))
+			},
+		},
+		{
+			name: "another copy's registration at the registration's path",
+			unlink: func(t *testing.T, wc WorkingCopy) {
+				require.NoError(t, os.Rename(wc.gitDir, filepath.Join(filepath.Dir(wc.gitDir), "moved")))
+				other := filepath.Join(t.TempDir(), "other", ".git")
+				writeFiles(t, wc.gitDir, map[string]string{"gitdir": other + "\n"})
+			},
+		},
+		{
+			name: "a copy that names another registration",
+			unlink: func(t *testing.T, wc WorkingCopy) {
+				other := filepath.Join(t.TempDir(), "registration")
+				writeFiles(t, wc.Dir(), map[string]string{".git": "gitdir: " + other + "\n"})
+			},
+		},
+	} {
+		t.Run(tc.name+" refuses the update", func(t *testing.T) {
+			t.Parallel()
+			wc, head := newCopy(t)
+			tc.unlink(t, wc)
+			journal := &testAdvanceJournal{}
+			_, err := wc.BeginCopyAdvance(t.Context(), branch, head, head, journal)
+			require.ErrorIs(t, err, errRegistrationNotTheCopys)
+			assert.Nil(t, journal.active, "nothing is saved")
+			written, err := filepath.Glob(filepath.Join(filepath.Dir(wc.gitDir), "*", registrationIDFile+"*"))
+			require.NoError(t, err)
+			assert.Empty(t, written, "no folder gets an ID")
+		})
+	}
 	t.Run("a registration Highbay cannot write to refuses the update", func(t *testing.T) {
 		t.Parallel()
 		wc, head := newCopy(t)

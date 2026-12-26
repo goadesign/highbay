@@ -60,6 +60,18 @@ var (
 	// content. Highbay writes the ID whole with a rename, so it never
 	// leaves such a file there itself.
 	errRegistrationIDForeign = errors.New("the registration's ID file holds something Highbay did not write")
+	// errRegistrationIDRemoved means the ID another admission published
+	// was removed before this one could read it, as when Git removes the
+	// registration meanwhile. The update is refused rather than saved
+	// without an ID.
+	errRegistrationIDRemoved = errors.New("the working copy's registration ID was removed while Highbay was adding " +
+		"it, so Highbay changed nothing; try again")
+	// errRegistrationNotTheCopys means the folder at the copy's
+	// registration path is not, or is no longer, the registration Git keeps
+	// for the copy: its gitdir file does not name the copy, or the copy's
+	// .git file no longer names that path.
+	errRegistrationNotTheCopys = errors.New("the working copy's Git registration changed after Highbay opened " +
+		"the copy, so Highbay changed nothing; try again")
 )
 
 // matchRegistration compares the registration update recorded with the one
@@ -99,19 +111,61 @@ func (w WorkingCopy) recordedCopy(update CopyAdvance) (recordMatch, error) {
 // admitRegistration returns the identity and ID of the copy's registration
 // for an update about to be saved, giving the registration an ID first when
 // it has none. Everything goes through one handle on the folder at
-// w.gitDir, opened without following a link, so the identity and the ID
-// are one folder's even if Git's path names another one meanwhile; a later
-// check of the update then finds a different registration there.
+// w.gitDir, opened without following a link. Before anything is written,
+// the folder's gitdir file, read through that handle, must name the copy,
+// and the copy's .git file must name w.gitDir, so the ID goes only into the
+// registration Git keeps for the copy. The identity and the ID are that
+// folder's even if Git's path names another one afterwards; a later check of
+// the update then finds a different registration there.
 func (w WorkingCopy) admitRegistration() (WorkingCopyFolder, string, error) {
 	dir, folder, err := openRegistration(w.gitDir)
 	if err != nil {
 		return WorkingCopyFolder{}, "", fmt.Errorf("identify the working copy's registration: %w", err)
+	}
+	if err := w.linkedThrough(dir); err != nil {
+		return WorkingCopyFolder{}, "", errors.Join(err, dir.Close())
 	}
 	id, err := giveRegistrationID(dir)
 	if err := errors.Join(err, dir.Close()); err != nil {
 		return WorkingCopyFolder{}, "", err
 	}
 	return folder, id, nil
+}
+
+// linkedThrough checks that dir, the folder opened at w.gitDir, is the
+// registration Git keeps for the copy: its gitdir file, read through dir
+// without following a link or waiting on a FIFO, names w.dir/.git, and
+// w.dir/.git names w.gitDir. It returns errRegistrationNotTheCopys when
+// either does not, and any failure to read them as it is.
+func (w WorkingCopy) linkedThrough(dir *os.File) error {
+	fd, err := unix.Openat(int(dir.Fd()), "gitdir", unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
+	switch {
+	case errors.Is(err, unix.ENOENT) || errors.Is(err, unix.ELOOP):
+		return errRegistrationNotTheCopys
+	case err != nil:
+		return fmt.Errorf("open the working copy's registration: %w", err)
+	}
+	f := os.NewFile(uintptr(fd), "gitdir")
+	var st unix.Stat_t
+	err = unix.Fstat(fd, &st)
+	var raw []byte
+	if err == nil && st.Mode&unix.S_IFMT == unix.S_IFREG {
+		raw, err = io.ReadAll(io.LimitReader(f, maxGitFileSize+1))
+	}
+	if err := errors.Join(err, f.Close()); err != nil {
+		return fmt.Errorf("read the working copy's registration: %w", err)
+	}
+	if len(raw) == 0 || len(raw) > maxGitFileSize || !namesCopy(w.gitDir, raw, w.dir) {
+		return errRegistrationNotTheCopys
+	}
+	linked, err := linksTo(w.dir, w.gitDir)
+	switch {
+	case err != nil:
+		return err
+	case !linked:
+		return errRegistrationNotTheCopys
+	}
+	return nil
 }
 
 // giveRegistrationID returns the ID of dir, a registration folder held
@@ -261,7 +315,11 @@ func publishRegistrationID(dir *os.File) (string, error) {
 			if err := errors.Join(removeOwnFile(dirFD, temp, own), f.Close()); err != nil {
 				return "", fmt.Errorf("remove the unused registration ID: %w", err)
 			}
-			return readRegistrationID(dir)
+			id, err := readRegistrationID(dir)
+			if err == nil && id == "" {
+				err = errRegistrationIDRemoved
+			}
+			return id, err
 		case errors.Is(err, renameat.ErrUnsupported):
 			err = fmt.Errorf("the file system cannot add a file without replacing what may be there, which Highbay needs "+
 				"to give the working copy's registration an ID: %w", err)

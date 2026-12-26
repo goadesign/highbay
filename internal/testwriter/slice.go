@@ -650,7 +650,7 @@ func (w WorkingCopy) RebaseSliceOntoBase(
 		return 0, "", CopyFacts{}, err
 	}
 	if facts.UncommittedCount > 0 {
-		preparedOnly, current, err := w.restorePreparedTests(writeCtx, sliceBranch, oldHead)
+		preparedOnly, current, err := w.restorePreparedTests(writeCtx, update)
 		if err != nil {
 			return 0, "", CopyFacts{}, errors.Join(ErrCopyAdvanceInterrupted, err)
 		}
@@ -669,15 +669,16 @@ func (w WorkingCopy) RebaseSliceOntoBase(
 }
 
 // restorePreparedTests clears Highbay's test generation outputs before a base
-// advance. Any authored path, changed ref, index lock or ongoing Git operation
-// leaves the copy untouched. The assignment read generates against the new base.
-func (w WorkingCopy) restorePreparedTests(ctx context.Context, branch, head string) (bool, CopyFacts, error) {
+// advance, once update is saved. Any authored path, changed ref, index lock
+// or ongoing Git operation leaves the copy untouched. The assignment read
+// generates against the new base.
+func (w WorkingCopy) restorePreparedTests(ctx context.Context, update CopyAdvance) (bool, CopyFacts, error) {
 	raw, facts, err := w.readFacts(ctx)
-	if err != nil || raw != branch || facts.Operation != "none" || facts.IndexLock != "" {
+	if err != nil || raw != update.Branch || facts.Operation != "none" || facts.IndexLock != "" {
 		return false, facts, err
 	}
 	current, err := w.requireCommit(ctx, "HEAD")
-	if err != nil || current != head {
+	if err != nil || current != update.From {
 		return false, facts, err
 	}
 	projectRel, err := filepath.Rel(w.dir, w.project)
@@ -695,7 +696,7 @@ func (w WorkingCopy) restorePreparedTests(ctx context.Context, branch, head stri
 			return false, facts, nil
 		}
 	}
-	return w.restoreTesterForCarry(ctx, head)
+	return w.restoreTesterForCarry(ctx, update)
 }
 
 // stripRepoPrefix returns the exact module-relative name for a path Git
@@ -851,6 +852,9 @@ func (w WorkingCopy) advanceCleanSliceToCommit(
 	}
 	if recheckHead != update.From {
 		return false, recheckFacts, clearCopyAdvance(writeCtx, journal)
+	}
+	if err := w.requireRecordedCopy(update); err != nil {
+		return false, CopyFacts{}, err
 	}
 	// Refresh index stat metadata so files rewritten with identical bytes
 	// are recognized as up to date by read-tree.

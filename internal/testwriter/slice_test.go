@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -25,6 +26,13 @@ type (
 	// testAdvanceJournal tracks whether a real Git update left its copy held.
 	testAdvanceJournal struct {
 		active *CopyAdvance
+	}
+
+	// replacingAdvanceJournal saves the update, then runs replace before
+	// Highbay writes anything to the copy.
+	replacingAdvanceJournal struct {
+		*testAdvanceJournal
+		replace func()
 	}
 
 	// refusingAdvanceJournal lets someone else move the branch, then refuses
@@ -132,6 +140,86 @@ func TestSliceAdvanceProtectsIgnoredDrafts(t *testing.T) {
 				data, err := os.ReadFile(filepath.Join(dir, authored))
 				require.NoError(t, err)
 				assert.Equal(t, before[authored], string(data))
+			}
+		})
+	}
+}
+
+// TestSliceAdvanceWritesOnlyTheRecordedCopy replaces the copy's registration
+// with another folder holding its files right after the update is saved,
+// and leaves a tracked file's index entry stale so a refresh would write the
+// index. On the Builder path and every Tester path, Highbay then writes
+// nothing to the copy: the update stays held, and the files and the
+// replacement's index are as they were.
+func TestSliceAdvanceWritesOnlyTheRecordedCopy(t *testing.T) {
+	t.Parallel()
+	const prepared = "eval/design/story_tests.go"
+	const authored = "eval/acceptance/draft_test.go"
+	const module = "module example.com/orders\n\ngo 1.27\n"
+	for _, tc := range []struct {
+		name                 string
+		role                 Role
+		branch               string
+		prepares, writesTest bool
+	}{
+		{name: "Builder", role: BuilderSlotRole(0), branch: SliceBranch(1, "orders")},
+		{name: "Tester with prepared tests", role: TestsRole, branch: TestsRole.Branch(1), prepares: true},
+		{
+			name: "Tester with prepared and authored tests", role: TestsRole, branch: TestsRole.Branch(1),
+			prepares: true, writesTest: true,
+		},
+		{name: "Tester with authored tests", role: TestsRole, branch: TestsRole.Branch(1), writesTest: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			repo, _ := newProject(t, map[string]string{
+				"go.mod":                     module,
+				"services/orders/service.go": "package orders\n",
+				prepared:                     "package design\n",
+			})
+			base := revision(t, repo, "HEAD")
+			writeFiles(t, repo, map[string]string{"services/shipping/service.go": "package shipping\n"})
+			runGit(t, repo, "add", "--", "services/shipping/service.go")
+			runGit(t, repo, "commit", "-m", "Introduce Shipping")
+			next := revision(t, repo, "HEAD")
+			copy, err := MakeCopy(t.Context(), repo, tc.role, tc.branch, base)
+			require.NoError(t, err)
+			dir := copy.Dir()
+			before := map[string]string{}
+			if tc.prepares {
+				before[prepared] = "package design\n// prepared for the earlier agreement\n"
+			}
+			if tc.writesTest {
+				writeFiles(t, dir, map[string]string{authored: "package acceptance\n"})
+				runGit(t, dir, "add", "--", authored)
+				before[authored] = "package acceptance\n// unstaged edit\n"
+			}
+			writeFiles(t, dir, before)
+			index := filepath.Join(copy.gitDir, "index")
+			var replaced []byte
+			journal := replacingAdvanceJournal{testAdvanceJournal: &testAdvanceJournal{}, replace: func() {
+				aside := filepath.Join(t.TempDir(), "registration")
+				require.NoError(t, os.Rename(copy.gitDir, aside))
+				out, err := exec.Command("cp", "-Rp", aside, copy.gitDir).CombinedOutput()
+				require.NoError(t, err, string(out))
+				// An hour later, so Git sees it at whole-second precision too.
+				later := time.Now().Add(time.Hour)
+				require.NoError(t, os.Chtimes(filepath.Join(dir, "go.mod"), later, later))
+				replaced, err = os.ReadFile(index)
+				require.NoError(t, err)
+			}}
+			_, _, _, err = copy.RebaseSliceOntoBase(t.Context(), tc.role, tc.branch, next, "services/orders",
+				[]string{base}, journal)
+			require.ErrorIs(t, err, ErrCopyAdvanceInterrupted)
+			assert.NotNil(t, journal.active, "the update stays held")
+			after, err := os.ReadFile(index)
+			require.NoError(t, err)
+			assert.Equal(t, replaced, after, "the replacement's index is not written")
+			assert.Equal(t, base, revision(t, dir, "HEAD"))
+			for name, want := range before {
+				data, err := os.ReadFile(filepath.Join(dir, name))
+				require.NoError(t, err)
+				assert.Equal(t, want, string(data), name)
 			}
 		})
 	}
@@ -1469,6 +1557,13 @@ func (j *testAdvanceJournal) SetBranch(_ context.Context, set func() error) erro
 func (j *testAdvanceJournal) Clear(context.Context) error {
 	j.active = nil
 	return nil
+}
+
+// Save records the update, then replaces the copy's registration.
+func (j replacingAdvanceJournal) Save(ctx context.Context, update CopyAdvance) error {
+	err := j.testAdvanceJournal.Save(ctx, update)
+	j.replace()
+	return err
 }
 
 // SetBranch lets someone else move the branch, then refuses the write.

@@ -142,11 +142,16 @@ func isReadTreeDirtyError(err error) bool {
 		strings.Contains(msg, "Cannot merge")
 }
 
-// restoreTesterForCarry restores generated outputs before either kind of
-// Tester base advance. A concurrent Git change requires the Tester to read
-// the assignment again. Other failures still report the underlying error.
-func (w WorkingCopy) restoreTesterForCarry(ctx context.Context, head string) (bool, CopyFacts, error) {
-	err := w.restoreTestsGenerated(ctx, head)
+// restoreTesterForCarry restores generated outputs to update.From before
+// either kind of Tester base advance, once update is saved, and only while
+// the copy is still the one update recorded. A concurrent Git change
+// requires the Tester to read the assignment again. Other failures still
+// report the underlying error.
+func (w WorkingCopy) restoreTesterForCarry(ctx context.Context, update CopyAdvance) (bool, CopyFacts, error) {
+	if err := w.requireRecordedCopy(update); err != nil {
+		return false, CopyFacts{}, err
+	}
+	err := w.restoreTestsGenerated(ctx, update.From)
 	if err == nil {
 		return true, CopyFacts{}, nil
 	}
@@ -240,7 +245,7 @@ func (w WorkingCopy) rebaseTesterWithAuthoredWork(
 		return 0, "", CopyFacts{}, err
 	}
 	if hasGenerated {
-		ok, current, err := w.restoreTesterForCarry(writeCtx, oldHead)
+		ok, current, err := w.restoreTesterForCarry(writeCtx, update)
 		if err != nil {
 			return 0, "", CopyFacts{}, errors.Join(ErrCopyAdvanceInterrupted, err)
 		}
@@ -253,6 +258,9 @@ func (w WorkingCopy) rebaseTesterWithAuthoredWork(
 		beforeTesterCarryReadTree()
 	}
 
+	if err := w.requireRecordedCopy(update); err != nil {
+		return 0, "", CopyFacts{}, err
+	}
 	// Refresh stat metadata for clean base files; -q succeeds even with dirty
 	// Tester-authored files in the working tree.
 	if _, err := w.git(writeCtx, w.dir, nil, "update-index", "-q", "--refresh"); err != nil {
