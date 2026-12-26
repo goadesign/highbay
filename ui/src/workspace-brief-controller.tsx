@@ -10,9 +10,9 @@ import {
   adoptionBlocksStart, canStartRepositoryBrief, checkoutSetupStep, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
   hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
   serviceCheckStep, shortCommit, continueError, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
-  type StartState,
+  type BriefProgress, type SavedBriefProgress, type StartState,
 } from "./domain/adoption";
-import { checkoutOwnerStep, checkRecoveryOffered, stoppedCheckName } from "./domain/checkout-recovery";
+import { checkoutOwnerStep, checkRecoveryOffered } from "./domain/checkout-recovery";
 import { agentIsRunning, installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { ROLE_TITLES } from "./domain/roles";
 import { baselineRepairUnderway } from "./domain/test-repair";
@@ -80,6 +80,66 @@ export function startError(actions: RequestActions, changeID: string | undefined
   return action?.step === "start" ? action.error : null;
 }
 
+// ComposerSubmissionDecision is the single UI decision shared by the
+// new-request composer's button label, hint, emphasis, and submitted progress
+// so what the person sees and what Highbay authorizes never disagree.
+interface ComposerSubmissionDecision {
+  progress: BriefProgress;
+  label: string;
+  submittingLabel: string;
+  hint?: string;
+  planningOnFailed: boolean;
+  saveOnly: boolean;
+}
+
+// composerSubmissionDecision resolves how far a new repository request can
+// advance from the observed checkout setup and selected adoption strategy.
+function composerSubmissionDecision(
+  adoption: WorkspaceAdoption | undefined,
+  strategy: AdoptionStrategy | undefined,
+  migrationHolds: boolean,
+): ComposerSubmissionDecision {
+  const strategyRepository = migrationHolds ? undefined : firstRequestStrategyRepository(adoption);
+  const selectedStrategy = strategyRepository === undefined ? undefined : resolveStrategySelection(strategy);
+  const plainGo = strategyRepository?.class === "go";
+  const ownerStep = adoption === undefined ? undefined : checkoutOwnerStep(adoption);
+  const failedBaseline = checkoutSetupStep(adoption) === "fix_tests";
+  if (ownerStep !== undefined || adoption?.next_action === "wait_for_repository_check" ||
+    (failedBaseline && (adoption?.next_action !== "fix_tests" || selectedStrategy === "migrate_first"))) {
+    const hint = ownerStep !== undefined
+      ? `Saves your request only. Start it after you ${ownerStep}.`
+      : adoption?.next_action === "wait_for_repository_check"
+        ? "Saves your request only. Start it once the earlier check finishes."
+        : "Saves your request only. Start migration once tests pass.";
+    return {
+      progress: "save",
+      label: "Save request",
+      submittingLabel: "Saving…",
+      hint,
+      planningOnFailed: false,
+      saveOnly: true,
+    };
+  }
+  if (adoption?.next_action === "fix_tests" && !migrationHolds) {
+    return {
+      progress: "plan",
+      label: "Plan change",
+      submittingLabel: "Starting…",
+      planningOnFailed: true,
+      saveOnly: false,
+    };
+  }
+  return {
+    progress: "start",
+    label: selectedStrategy === "migrate_first"
+      ? plainGo ? "Plan Goa design, then design" : "Migrate first, then design"
+      : "Start designing",
+    submittingLabel: "Starting…",
+    planningOnFailed: false,
+    saveOnly: false,
+  };
+}
+
 export function createBriefController(host: BriefControllerHost) {
   const storageKey = draftKey(host.draftScope, "request");
   const state = {
@@ -93,6 +153,19 @@ export function createBriefController(host: BriefControllerHost) {
 
   function hasUnsavedDraft(): boolean {
     return state.draft.words.length > 0 || state.draft.fileNames.length > 0;
+  }
+
+  // planningDraftReady reports whether the composer on a failed baseline is
+  // ready to submit early planning (valid text typed, non-migration, not
+  // blocked), so Plan change takes primary emphasis and View test results
+  // shifts cleanly to secondary without moving controls.
+  function planningDraftReady(workspace: WorkspaceOverview): boolean {
+    const adoption = workspace.adoption;
+    if (adoption === undefined || adoptionBlocksStart(adoption)) return false;
+    const decision = composerSubmissionDecision(adoption, state.draft.strategy, workspace.migration !== undefined);
+    if (!decision.planningOnFailed) return false;
+    if (state.draft.attempted || state.draft.words.trim() === "" || state.files.length < state.draft.fileNames.length) return false;
+    return launchPlan().unavailableRole === undefined;
   }
 
   // clearRequestErrors drops the failed replies when the person opens another
@@ -171,7 +244,8 @@ export function createBriefController(host: BriefControllerHost) {
     // failing tests, a cleanup, a confirmation, a stop, a failed check or an
     // earlier check. The announcement says only what happened, and predicts
     // nothing from the page as it was before the save.
-    const held = step === "fix_tests" || (adoption !== undefined && checkoutOwnerStep(adoption) !== undefined) ||
+    const held = brief.delivery?.state === "saved" || step === "fix_tests" ||
+      (adoption !== undefined && checkoutOwnerStep(adoption) !== undefined) ||
       adoption?.next_action === "wait_for_repository_check";
     host.announceStatus(
       held ? "Request saved."
@@ -276,10 +350,13 @@ export function createBriefController(host: BriefControllerHost) {
       const strategy = decision?.strategy ?? (useAdoptionStart && needsAdoptionStrategy(adoption)
         ? resolveStrategySelection(state.draft.strategy)
         : undefined);
+      const progress: BriefProgress = decision !== undefined
+        ? "start"
+        : composerSubmissionDecision(adoption, state.draft.strategy, false).progress;
       const attempt = markAttempted(true);
       const result = useAdoptionStart
         ? await host.request("start_repository_brief", {
-          ...payload, commit: repoCommit, service, strategy, import_check_op_id: decision?.importCheckOpID,
+          ...payload, commit: repoCommit, progress, service, strategy, import_check_op_id: decision?.importCheckOpID,
         })
         : await host.request("submit_brief", payload);
       if (state.draft !== attempt) return;
@@ -304,6 +381,7 @@ export function createBriefController(host: BriefControllerHost) {
     commit: string,
     service: AdoptionService | undefined,
     strategy: AdoptionStrategy | undefined,
+    progress: SavedBriefProgress,
     importCheckOpID?: string,
   ) {
     if (startPending(state.requestActions) || !host.canAct()) return;
@@ -311,8 +389,8 @@ export function createBriefController(host: BriefControllerHost) {
     if (action === undefined) return;
     const adoption = host.getAdoption();
     const check = serviceCheckStep(adoption);
-    if (adoption?.next_action === "run_baseline" ||
-        (check !== undefined && check !== "checking_design_dependencies" && check !== "checking_service_imports")) {
+    if (progress === "start" && (adoption?.next_action === "run_baseline" ||
+        (check !== undefined && check !== "checking_design_dependencies" && check !== "checking_service_imports"))) {
       host.adoption.beginCheckAction();
     }
     const visit = host.visit();
@@ -320,6 +398,7 @@ export function createBriefController(host: BriefControllerHost) {
     const result = await host.request("start_saved_repository_brief", {
       change_id: changeID,
       commit,
+      progress,
       service,
       strategy,
       import_check_op_id: importCheckOpID,
@@ -336,7 +415,9 @@ export function createBriefController(host: BriefControllerHost) {
       return;
     }
     const short = shortCommit(commit) ?? commit;
-    if (host.visit() === visit) host.announceStatus(result.result.delivery?.state === "queued"
+    if (host.visit() === visit) host.announceStatus(progress === "plan"
+      ? "The Architect was notified."
+      : result.result.delivery?.state === "queued"
       ? `Request saved for commit ${short}.`
       : strategy === "migrate_first"
       ? `Started migration for commit ${short}. Your request stays queued.`
@@ -405,20 +486,10 @@ export function createBriefController(host: BriefControllerHost) {
     const strategyRepository = migrationHolds ? undefined : firstRequestStrategyRepository(adoption);
     const plainGo = strategyRepository?.class === "go";
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
-    // A request saved while the checks wait for the owner keeps this commit
-    // and waits for the owner's step, where the server accepts one: the
-    // hint beside Save names that step as Discover's migration preview does,
-    // and the card that offers it then names only its state. A stopped check
-    // holds every request saved on its commit, so its hint names them all.
-    // The hint beside Save is the form's only note.
     const ownerStep = adoption === undefined ? undefined : checkoutOwnerStep(adoption);
-    const waitsFor = ownerStep !== undefined
-      ? `${stoppedCheckName(adoption) !== undefined ? "All requests saved on this commit wait" : "Your request will wait"} until you ${ownerStep}.`
-      : adoption?.next_action === "wait_for_repository_check" && checkoutSetupStep(adoption) === "run_baseline"
-        ? "Your request will wait while Highbay finishes the earlier repository check." : undefined;
-    const saveOnly = checkoutSetupStep(adoption) === "fix_tests" || waitsFor !== undefined;
     const selectedStrategy = strategyRepository === undefined ? undefined : resolveStrategySelection(state.draft.strategy);
-    const startNotice = state.draft.attempted || waitsFor !== undefined || migrationHolds
+    const submission = composerSubmissionDecision(adoption, state.draft.strategy, migrationHolds);
+    const startNotice = state.draft.attempted || submission.saveOnly || submission.planningOnFailed || migrationHolds
       ? undefined
       : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" });
     const unavailableChoice = !state.draft.attempted && launch.unavailableRole !== undefined && launch.agents.length > 0
@@ -432,17 +503,15 @@ export function createBriefController(host: BriefControllerHost) {
       : "You can send this draft once the migration finishes.";
     // A submission already on its way is checked, not sent again, so the
     // paused step adds no hint to it.
-    const submitHint = migrationHint ?? (waitsFor !== undefined
-      ? state.draft.attempted ? undefined
-        : blocked ? "You can send this draft once the project checks allow it."
-        : unavailableChoice ?? waitsFor
-      : blocked
+    const checkBlocked = ownerStep !== undefined || adoption?.next_action === "wait_for_repository_check";
+    const submitHint = migrationHint ?? (state.draft.attempted
       ? undefined
-      : unavailableChoice ?? (saveOnly
-        ? savingForRepair
-          ? "After you merge the fix, start your request here."
-          : "After you commit a fix for the failing tests, start your saved request."
-        : undefined));
+      : blocked
+      ? checkBlocked ? "You can send this draft once the project checks allow it." : undefined
+      : unavailableChoice ?? submission.hint);
+    const submitVariant = submission.planningOnFailed
+      ? planningDraftReady(workspace) ? "primary" : "secondary"
+      : checkRecoveryOffered(workspace) ? "secondary" : "primary";
     return (
       <BriefComposer
         draft={state.draft}
@@ -452,10 +521,9 @@ export function createBriefController(host: BriefControllerHost) {
         architect={architect}
         savingForRepair={savingForRepair}
         existingRepository={adoption?.repository.commit !== undefined}
-        submitLabel={saveOnly ? "Save request" : selectedStrategy === "migrate_first" ? plainGo
-          ? "Plan Goa design, then design" : "Migrate first, then design" : "Start designing"}
-        submitVariant={checkRecoveryOffered(workspace) ? "secondary" : "primary"}
-        submittingLabel={saveOnly ? "Saving…" : "Starting…"}
+        submitLabel={submission.label}
+        submitVariant={submitVariant}
+        submittingLabel={submission.submittingLabel}
         startNotice={startNotice}
         submitHint={submitHint}
         reviewActions={review === undefined || keepReviewedImports ? undefined : (inactive) => (
@@ -519,6 +587,7 @@ export function createBriefController(host: BriefControllerHost) {
   return {
     state,
     hasUnsavedDraft,
+    planningDraftReady,
     clearRequestErrors,
     setSavedServiceChoice,
     setSavedStrategyChoice,

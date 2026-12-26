@@ -1,8 +1,64 @@
 // Named failures and their retained output in the original baseline check.
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Button, Icon, LinkButton, PillSwitch } from "../../ui";
 import type { BaselineFailureList } from "../../domain/adoption";
 import type { BaselineTestFailure } from "../../types";
+
+// FailedBaselinePreview surfaces the first named failure inline on the
+// failed-baseline card so the person can open its output and checked source
+// in one click without duplicating View test results.
+export function FailedBaselinePreview({
+  opID, preview, modulePath, disabled, onEnsure, onOpenTest,
+}: {
+  opID: string;
+  preview?: BaselineFailureList;
+  modulePath?: string;
+  disabled: boolean;
+  onEnsure?: (opID: string) => void;
+  onOpenTest: (failure: BaselineTestFailure, opener: HTMLButtonElement) => void;
+}) {
+  useEffect(() => {
+    onEnsure?.(opID);
+  }, [opID, onEnsure]);
+  const page = preview?.page;
+  const failures = page?.failures ?? [];
+  if (page === null || page === undefined || failures.length === 0) return null;
+  const first = failures[0];
+  const shortPkg = shortBaselinePackage(first.package, modulePath);
+  const extraCount = failures.length - 1;
+  const otherPackages = new Set(failures.slice(1).map((item) => shortBaselinePackage(item.package, modulePath)));
+  const moreText = page.next_cursor !== undefined
+    ? extraCount > 0 ? `+ ${extraCount} or more failed tests` : "More failed tests recorded"
+    : page.capture === "partial"
+      ? extraCount > 0 ? `+ ${extraCount} more · other failures may not have been recorded` : "Other failures may not have been recorded"
+    : extraCount === 0 ? undefined
+      : otherPackages.size === 1 && !otherPackages.has(shortPkg)
+        ? `+ ${extraCount} more in ${[...otherPackages][0]}`
+        : `+ ${extraCount} more`;
+  return (
+    <div className="baseline-preview">
+      <div className="baseline-preview-row">
+        <LinkButton variant="quiet" disabled={disabled}
+          aria-label={`View ${first.test} in ${first.package}`}
+          onClick={(event) => onOpenTest(first, event.currentTarget)}>
+          <span className="baseline-preview-name">
+            <CodeIdentifier value={first.test} />
+            <span className="baseline-preview-pkg">{shortPkg}</span>
+          </span>
+          <Icon name="chevron" />
+        </LinkButton>
+      </div>
+      {moreText === undefined ? null : <p className="baseline-preview-more">{moreText}</p>}
+    </div>
+  );
+}
+
+// shortBaselinePackage formats a Go package path relative to the module when known.
+function shortBaselinePackage(pkg: string, modulePath?: string): string {
+  if (modulePath !== undefined && pkg.startsWith(`${modulePath}/`)) return `.${pkg.slice(modulePath.length)}`;
+  if (pkg === modulePath) return ".";
+  return pkg.slice(pkg.lastIndexOf("/") + 1);
+}
 
 // FailureActions keeps each saved result tied to the evidence and control that opened it.
 interface FailureActions {

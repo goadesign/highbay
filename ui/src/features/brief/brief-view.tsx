@@ -1,7 +1,7 @@
 // A submitted request stays readable alongside the outcomes ready for its owner to review.
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
-  Button, EarlierCorrectionDrafts, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, RowRequest, RowRequestLegend,
+  Badge, Button, EarlierCorrectionDrafts, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, RowRequest, RowRequestLegend,
   StageLead, StageRail, WorkspaceLink, WorkspaceStage, useFocusOnRemoval,
 } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
@@ -135,6 +135,7 @@ export function BriefView({
   const version: CorrectionVersion | undefined = revision === undefined ? undefined : { kind: "discover", revision };
   const hasArchitectProgress = brief.architect_read_at !== undefined || direction !== undefined;
   const hasDesign = designAddress !== undefined;
+  const recheckPlan = !hasDesign && brief.state === "recheck";
   const [replacing, setReplacing] = useState<BriefCorrection>();
   // replaceOpener is the Replace correction button that started the choice in
   // replacing, so Cancel replacement can return focus to it.
@@ -201,6 +202,8 @@ export function BriefView({
   const staleDelivery = !postMigrationReady && delivery !== undefined && currentCommit !== undefined && delivery.commit !== currentCommit;
   const canStartSaved = brief.action === "start" && currentCommit !== undefined &&
     (onStartSaved !== undefined || importReview !== undefined);
+  const canPlanSaved = brief.action === "plan" && currentCommit !== undefined && onStartSaved !== undefined;
+  const existingStartAuthorized = delivery !== undefined && !staleDelivery && delivery.state !== "saved" && !delivery.planning;
   const moveRequestAfterStart = staleDelivery && canStartSaved && (savedStartSummary !== undefined || startChoiceRequired);
   const check = hasServiceCheck(adoption, heldByMigration ? migration : undefined) ? adoption : undefined;
   const dependencyFailure = dependencyCheckFailure(check);
@@ -234,11 +237,13 @@ export function BriefView({
   const adoptionLeads = (adoptionPending || heldByMigration) && (
     check !== undefined ||
     canStartSaved ||
+    canPlanSaved ||
     heldByMigration ||
     repositoryHeading !== undefined ||
     activeRepair !== undefined ||
     (!hasArchitectProgress && (
       delivery === undefined ||
+      delivery.state === "saved" ||
       delivery.state === "queued" ||
       delivery.state === "retry" ||
       staleDelivery
@@ -258,7 +263,7 @@ export function BriefView({
   const architectStopped = !hasArchitectProgress && !hasDesign && !adoptionLeads && !staleDelivery &&
     architect?.availability === "stopped" &&
     (architect.state === "ended" || architect.state === "error" || sent);
-  const architectNeedsStart = !retryCheckNotice && brief.architect_read_at !== undefined && !hasDesign && !adoptionLeads && sent &&
+  const architectNeedsStart = !retryCheckNotice && (brief.architect_read_at !== undefined || recheckPlan) && !hasDesign && !adoptionLeads && sent &&
     architect !== undefined && canStartRoleSession(architect);
   const showManualRetry = brief.action === "retry" &&
     (retryMigrationNotice || retryCheckNotice || retryingDelivery || (!architectStopped && (adoptionLeads || !running)));
@@ -271,6 +276,7 @@ export function BriefView({
   // The request's one action result shows in the block that offers its
   // action, or in the stage on its own once the reread page offers neither.
   const startBlock = canStartSaved && currentCommitShort !== undefined;
+  const planBlock = canPlanSaved && currentCommitShort !== undefined;
   const starting = start === "starting";
   const reconnecting = actionAvailability === "reconnecting";
   const startButton = (
@@ -291,6 +297,9 @@ export function BriefView({
     ? baselineRepairUnderway(testRepair, adoption) : undefined;
   const settledRepair = !hasDesign && adoptionLeads
     ? settledRepairForRequest(testRepair, currentCommit, delivery?.commit) : undefined;
+  const mergedRepairReady = settledRepair?.state === "merged" && staleDelivery && canStartSaved && !postMigrationReady &&
+    !migrationRestart && !heldByMigration && importReview === undefined &&
+    (check === undefined || check.next_action === "prepare_service_imports" || check.next_action === "check_design_dependencies");
   // The current setup owns the heading while it holds this request. A finished
   // repair remains historical evidence even when a new check fails. A check
   // that waits for the owner's confirmation holds every request, migrations
@@ -303,7 +312,7 @@ export function BriefView({
     : waitsOnCheck ? { text: "Your request is saved", namesRequest: true }
     : underway !== undefined
       ? { text: runningCheckWaitLabel("repair", underway.running_check) ?? "Highbay is fixing the failing tests", namesRequest: false }
-    : check !== undefined
+    : check !== undefined && !mergedRepairReady
       ? { text: runningCheckWaitLabel("dependencies", runningCheckFor(check, check.dependency_check?.op_id)) ?? adoptionReadinessBadge(check).label, namesRequest: false }
     : heldByMigration && (activeRepair === undefined || migration.state !== "waiting_for_baseline")
       ? migrationBaselineHeading !== undefined
@@ -318,7 +327,8 @@ export function BriefView({
     : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor"
       ? "Dependency update discarded" : "Test repair discarded"
       : undefined;
-  const repairLeads = setupHeading === undefined && requestLeads && !hasArchitectProgress && repairResult !== undefined;
+  const repairLeads = setupHeading === undefined && requestLeads && !hasArchitectProgress &&
+    repairResult !== undefined && !(settledRepair?.state === "merged" && canStartSaved);
   // A saved request whose start asks the owner to choose (the boundary
   // review, the strategy or the service) moves to the side, below the choice
   // on narrow screens, so the choice leads at every width. Repair views keep
@@ -333,7 +343,8 @@ export function BriefView({
     previousBaseline.op_id !== earlierStartingCheck?.op_id &&
     previousBaseline.op_id !== repairStartingBaseline(activeRepair)?.op_id;
   const showRepairHistory = !repairLeads && settledRepair !== undefined;
-  const showEarlierRepair = showRepairHistory || earlierStartingCheck !== undefined;
+  const showEarlierRepair = (showRepairHistory && !mergedRepairReady) || earlierStartingCheck !== undefined ||
+    (!repairLeads && settledRepair?.state === "merged" && originalRepairEvidence !== undefined);
   const repairView = underway !== undefined || repairLeads;
   // The boundary review names the commit it checked, so the request names its
   // commit only when that differs.
@@ -387,7 +398,8 @@ export function BriefView({
   // waits for Continue, or for Retry after Highbay could not confirm it, says
   // nothing more, even while a check runs: the Send block says what is next.
   const reachedArchitect = sent || brief.architect_read_at !== undefined || direction !== undefined;
-  const deliveryStatus = (showSavedStatus && !waitsOnCheck) || (incompleteCheck !== undefined && !staleDelivery && !canStartSaved)
+  const deliveryStatus = (showSavedStatus && !waitsOnCheck) || (incompleteCheck !== undefined && !staleDelivery && !canStartSaved) ||
+    delivery?.state === "saved"
     ? "Your request is saved."
     : brief.architect_read_at !== undefined ? "The Architect read this request."
       : direction !== undefined ? "The Architect reported the scope and outcomes."
@@ -402,9 +414,16 @@ export function BriefView({
   // card says the request is saved. A check of the migration's own replaces
   // that card, so the request's status says it then.
   const migrationCardSaysSaved = heldByMigration && migration.state === "waiting_for_baseline" && check === undefined;
-  const requestStatus = blockedByTests ? null : architectNeedsStart ? (
+  const planningOnFailed = blockedByTests && !staleDelivery && !heldByMigration && delivery?.state !== "saved" && !canPlanSaved;
+  const requestStatus = blockedByTests && !planningOnFailed ? null
+    : planningOnFailed && direction !== undefined ? (architectReport ?? null)
+    : architectNeedsStart ? (
     <>
-      <p className="stage-subtitle">The Architect read this request. Open Models, then choose Start Architect.</p>
+      <p className="stage-subtitle">
+        {brief.architect_read_at !== undefined
+          ? "The Architect read this request. Open Models, then choose Start Architect."
+          : "Open Models, then choose Start Architect."}
+      </p>
       <div className="workspace-actions">
         <Button variant="primary" disabled={disabled} onClick={(event) => onOpenModels(event.currentTarget)}>
           Open Models
@@ -412,15 +431,18 @@ export function BriefView({
       </div>
     </>
   ) : settledRepair !== undefined ? null
+    : recheckPlan ? (architectReport ?? null)
     : architectReport ?? (showDeliveryStatus || commitMoveAcknowledgesSave || (waitsOnCheck && !reachedArchitect) ||
       ((continueNotice || (showManualRetry && retryingDelivery)) && !reachedArchitect) ||
       (landedMigrationReady && canStartSaved) ||
-      (heldByMigration && (!showSavedStatus || migrationCardSaysSaved)) ? null : <p className="stage-subtitle">{deliveryStatus}</p>);
+      (heldByMigration && (!showSavedStatus || migrationCardSaysSaved)) ||
+      (planningOnFailed && !reachedArchitect) ? null : <p className="stage-subtitle">{deliveryStatus}</p>);
 
   const stage: StageHeading = setupStage ?? (repairLeads ? { text: repairResult, namesRequest: false }
     : canStartSaved
       ? importReview !== undefined ? { text: "Review existing service boundaries", namesRequest: false }
-        : hasArchitectProgress && !staleDelivery ? { text: "Your request", namesRequest: true }
+        : hasArchitectProgress && !staleDelivery && delivery?.planning !== true ? { text: "Your request", namesRequest: true }
+        : mergedRepairReady ? { text: "Ready to start design", namesRequest: false }
         : staleDelivery
         ? { text: "Repository is at a different commit", namesRequest: false }
         : needsServiceChoice(adoption)
@@ -590,6 +612,25 @@ export function BriefView({
           ? <p className="stage-subtitle" role="status">{notice}</p> : null}
         {canStartSaved ? null : checkNotice}
         {adoptionLeads && !canStartSaved ? adoptionPanel?.(headingNamesCheckout) : null}
+        {planBlock ? (
+          <div className="brief-delivery">
+            <p>
+              {existingStartAuthorized
+                ? "Design will start when checks pass. The Architect can outline scope and outcomes now."
+                : "The Architect can outline scope and outcomes now. Design waits for you to start it."}
+            </p>
+            {savedServiceSelector}
+            <Button ref={recoverFocus} variant="secondary"
+              disabled={actionAvailability === "unavailable" || start === "held" || startChoiceRequired}
+              aria-disabled={starting || reconnecting || undefined}
+              busy={starting} busyLabel="Starting…"
+              onClick={disabled ? undefined : onStartSaved}
+            >
+              {startSavedLabel}
+            </Button>
+            {actionResult}
+          </div>
+        ) : null}
         {requestInLead && setupHeading !== undefined && !moveRequestAfterStart ? <>{original}{requestStatus}</> : null}
         {(blockedByTests && direction !== undefined) || savedDecision ? (
           <div className="brief-request-jump">
@@ -604,6 +645,18 @@ export function BriefView({
               <p>Design is waiting because this commit breaks Highbay’s service boundary rules.</p>
             )}
             {checkNotice}
+            {mergedRepairReady ? (
+              <>
+                <Badge variant="success">{repairResult}</Badge>
+                <p>
+                  {adoption?.repository.branch === undefined ? "Tests pass. "
+                    : <>Tests pass on <code>{adoption.repository.branch}</code>. </>}
+                  {direction !== undefined
+                    ? "The code changed, so the Architect will check your plan again before design starts."
+                    : "Your request is ready to start design."}
+                </p>
+              </>
+            ) : null}
             {migrationRestart ? (
               <p>
                 Baseline tests now pass on commit <code>{currentCommitShort}</code>. Your original words and files stay saved while Highbay migrates the existing behavior first.
@@ -663,7 +716,11 @@ export function BriefView({
         {direction !== undefined ? (
           <>
             {setupHeading === undefined && !canStartSaved ? null : <h2>What the proposal will cover</h2>}
-            {!hasDesign && checkingRequest ? (
+            {recheckPlan && !mergedRepairReady && !blockedByTests && !heldByMigration ? (
+              <p className="stage-subtitle" role="status">
+                The code changed. The Architect needs to check your plan again before design starts.
+              </p>
+            ) : !hasDesign && checkingRequest ? (
               <p className="stage-subtitle">The Architect waits for the project checks before drafting.</p>
             ) : null}
             {[direction.system_scope, ...direction.outcomes].some((_, row) => offersRequest(row)) ? <RowRequestLegend /> : null}
@@ -688,7 +745,7 @@ export function BriefView({
         {showEarlierRepair ? (
           <section aria-label="Earlier repair">
             <h2>Earlier repair</h2>
-            {showRepairHistory ? (
+            {showRepairHistory && !mergedRepairReady ? (
               <p className="stage-subtitle">
                 {repairResult}{settledRepair.state === "merged" ? <> on branch <code>{settledRepair.target_branch}</code></> : null}.
               </p>
@@ -717,7 +774,7 @@ export function BriefView({
             ) : null}
             <Button
               ref={recoverFocus}
-              variant="primary"
+              variant={blockedByTests ? "secondary" : "primary"}
               disabled={actionAvailability === "unavailable"}
               aria-disabled={sending || reconnecting || undefined}
               busy={sending}
@@ -729,7 +786,7 @@ export function BriefView({
             {startBlock ? null : actionResult}
           </div>
         ) : null}
-        {startBlock || showSend ? null : actionResult}
+        {startBlock || planBlock || showSend ? null : actionResult}
       </StageLead>
       {requestInLead ? null : (
         <StageRail title={railTitle} label="Submitted request">

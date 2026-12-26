@@ -358,15 +358,17 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(composer().submitLabel, "Plan Goa design, then design", "the draft keeps the choice once the migration ends");
   assert.equal(composer().submitVariant, "primary", "with no check to recover, the form's action leads");
 
-  // Saving on a failed commit keeps the chosen strategy. The service check
-  // notice belongs to starting on a later commit, where checks can run.
+  // Saving on a failed commit keeps migrate_first as Save request (secondary),
+  // while non-migration planning offers Plan change (secondary while empty,
+  // primary as soon as valid feature text is entered, with no extra helper).
   host.getAdoption = () => ({
     ...adoption,
     next_action: "fix_tests",
     baseline: { ...adoption.baseline, state: "tests_failed" },
   });
   assert.equal(composer().submitLabel, "Save request");
-  assert.match(composer().submitHint, /After you commit a fix/);
+  assert.equal(composer().submitVariant, "secondary", "migrate_first on failed tests yields lead to test results");
+  assert.equal(composer().submitHint, "Saves your request only. Start migration once tests pass.");
   assert.equal(composer().startNotice, undefined);
   const repairComposer = controller.renderComposer({ migration: undefined, adoption: host.getAdoption(), test_repair: {
     state: "working", base_commit: adoption.repository.commit, worker_action: "none",
@@ -374,10 +376,43 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   } }, false).props;
   assert.equal(repairComposer.submitLabel, "Save request");
   assert.equal(repairComposer.submittingLabel, "Saving…");
-  assert.match(repairComposer.submitHint, /After you merge the fix/);
+  assert.equal(repairComposer.submitHint, "Saves your request only. Start migration once tests pass.");
   await submit();
   assert.equal(calls.at(-1).operation, "start_repository_brief");
+  assert.equal(calls.at(-1).payload.progress, "save", "Save request submits explicit save progress");
   assert.equal(calls.at(-1).payload.strategy, "migrate_first", "the saved request carries the choice the owner saw");
+
+  // Switching off migrate_first enables early planning on failed tests, and
+  // submits explicit progress: "plan" derived from the same UI decision.
+  // A 409 conflict when checks moved out of fix_tests keeps the draft and refreshes.
+  composer().strategySelector.props.children[0].props.children[0].props.onChange({ currentTarget: { checked: false } });
+  composer().onWords("");
+  assert.equal(composer().submitLabel, "Plan change");
+  assert.equal(composer().submitVariant, "secondary", "empty Plan change leaves View test results primary");
+  assert.equal(composer().submitHint, undefined, "no redundant helper line under Plan change");
+  assert.equal(controller.planningDraftReady({ migration: undefined, adoption: host.getAdoption(), designing: [] }), false);
+  composer().onWords("Show each order's refund eligibility.");
+  assert.equal(composer().submitLabel, "Plan change");
+  assert.equal(composer().submitVariant, "primary", "typing valid feature text prioritizes Plan change");
+  assert.equal(controller.planningDraftReady({ migration: undefined, adoption: host.getAdoption(), designing: [] }), true);
+  let planRefreshes = 0;
+  const savedRequest = host.request;
+  const savedRefresh = host.refresh;
+  host.refresh = async () => { planRefreshes++; return true; };
+  host.request = async (operation, payload) => {
+    calls.push({ operation, payload });
+    return serverReply(409, "conflict", "The checks of this commit changed; review the request and choose again.");
+  };
+  await submit();
+  assert.equal(calls.at(-1).operation, "start_repository_brief");
+  assert.equal(calls.at(-1).payload.progress, "plan", "Plan change submits explicit plan progress");
+  assert.equal(composer().draft.words, "Show each order's refund eligibility.", "409 keeps the draft editable");
+  assert.equal(composer().draft.attempted, false, "409 clears attempted so the owner can choose again");
+  assert.equal(planRefreshes, 1, "409 refreshes the workspace to show the new check state");
+  host.request = savedRequest;
+  host.refresh = savedRefresh;
+  // Restore migrate_first for subsequent paused-check assertions below.
+  composer().strategySelector.props.children[0].props.children[0].props.onChange({ currentTarget: { checked: true } });
 
   // While an earlier check waits for the owner's confirmation, the server
   // says whether this checkout accepts a request to wait for it. Save keeps
@@ -412,7 +447,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(composer().disabled, false);
   assert.equal(composer().submitLabel, "Save request", "migrating first still only saves");
   assert.equal(composer().submittingLabel, "Saving…");
-  assert.equal(composer().submitHint, "Your request will wait until you confirm the earlier commands stopped.");
+  assert.equal(composer().submitHint, "Saves your request only. Start it after you confirm the earlier commands stopped.");
   assert.equal(composer().submitVariant, "secondary", "the confirmation card leads the page");
   assert.equal(composer().startNotice, undefined);
   host.request = async (operation, payload) => {
@@ -422,6 +457,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   await submit();
   assert.equal(calls.at(-1).operation, "start_repository_brief");
   assert.equal(calls.at(-1).payload.commit, adoption.repository.commit);
+  assert.equal(calls.at(-1).payload.progress, "save");
   assert.equal(calls.at(-1).payload.strategy, "migrate_first");
   host.getAdoption = paused({ ...adoption.repository, class: "goa_off_path" }, false);
   assert.equal(composer().disabled, false, "a submission whose answer was lost can still be checked");
@@ -457,8 +493,8 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   const baselineOf = (fields) => ({
     op_id: stopOp, commit: adoption.repository.commit, module_path: "example.com/orders", ...fields,
   });
-  const restartHint = (subject) => `All requests saved on this commit wait until you restart ${subject}.`;
-  const retryHint = (subject) => `Your request will wait until you retry ${subject}.`;
+  const restartHint = (subject) => `Saves your request only. Start it after you restart ${subject}.`;
+  const retryHint = (subject) => `Saves your request only. Start it after you retry ${subject}.`;
   // A draft a standalone migration holds can only be edited, and the hint
   // beside Save names only what ends that hold: the migration, which the
   // owner can still stop here. The check card beside it states what a stop
@@ -499,6 +535,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     assert.equal(held.submitHint, besideMigration, `${name}: beside a migration`);
     await submit();
     assert.equal(calls.at(-1).operation, "start_repository_brief", name);
+    assert.equal(calls.at(-1).payload.progress, "save", `${name}: explicit save progress`);
     assert.equal(announced.at(-1), "Request saved.", name);
   }
   // Retry cleanup or Run a fresh check on the tests' card is the page's step
@@ -508,11 +545,11 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     baseline: baselineOf({ state: "cleanup_pending" }) });
   assert.equal(composer().submitVariant, "secondary", "Retry cleanup leads the page");
   // Highbay retries neither on its own, so the hint names the owner's step.
-  assert.equal(composer().submitHint, "Your request will wait until you retry cleanup.");
+  assert.equal(composer().submitHint, "Saves your request only. Start it after you retry cleanup.");
   host.getAdoption = () => ({ repository: adoption.repository, next_action: "rerun_baseline",
     baseline: baselineOf({ state: "cleanup_unverified", verdict: "passed" }) });
   assert.equal(composer().submitVariant, "secondary", "Run a fresh check leads the page");
-  assert.equal(composer().submitHint, "Your request will wait until you run a fresh check.");
+  assert.equal(composer().submitHint, "Saves your request only. Start it after you run a fresh check.");
   host.getAdoption = () => ({ repository: adoption.repository, next_action: "retry_design_dependencies", baseline: adoption.baseline });
   assert.equal(composer([{ ...retryable[0], action: "none" }]).submitVariant, "primary",
     "with no Retry on the card, the form's action leads");
@@ -576,13 +613,38 @@ test("the Work brief shows saved Models choices and submits only draft overrides
         return serverReply(422, "unprocessable", "The workspace cannot start this check.");
       },
     });
-    await saved.startSavedBrief("change", "c".repeat(40), undefined, undefined);
+    await saved.startSavedBrief("change", "c".repeat(40), undefined, undefined, "start");
     assert.deepEqual(actions, [
       ...(beginsCheck ? ["check"] : []),
       ...(canAct ? ["start_saved_repository_brief"] : []),
     ], `saved request for ${step}, allowed=${canAct}`);
     assert.equal(saved.state.requestActions.get("change")?.error ?? null,
       canAct ? "The workspace cannot start this check." : null);
+  }
+  // Planning a saved request on failed tests sends explicit progress: "plan"
+  // and never starts a repository check.
+  {
+    const planActions = [];
+    const planPayloads = [];
+    const planAnnouncements = [];
+    const planner = module.exports.createBriefController({
+      ...host,
+      getAdoption: () => ({ next_action: "fix_tests" }),
+      canAct: () => true,
+      adoption: { ...host.adoption, beginCheckAction: () => planActions.push("check") },
+      announceStatus: (text) => planAnnouncements.push(text),
+      onBriefUpdated: () => {},
+      rereadAfterAction: async () => true,
+      request: async (operation, payload) => {
+        planActions.push(operation);
+        planPayloads.push(payload);
+        return { ok: true, result: { change_id: "chg-plan", delivery: { commit: "c".repeat(40), state: "sent", planning: true } } };
+      },
+    });
+    await planner.startSavedBrief("chg-plan", "c".repeat(40), undefined, undefined, "plan");
+    assert.deepEqual(planActions, ["start_saved_repository_brief"], "plan must not call beginCheckAction");
+    assert.equal(planPayloads[0].progress, "plan");
+    assert.deepEqual(planAnnouncements, ["The Architect was notified."]);
   }
 
   // Each saved request owns its Start or Architect notice until the server
@@ -613,13 +675,13 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   const commitA = "a".repeat(40);
   const continuedA = scoped.continueDesign("chg-a", commitA);
   const repeated = [scoped.continueDesign("chg-a", commitA), scoped.sendBrief("chg-a"),
-    scoped.startSavedBrief("chg-a", commitA, undefined, undefined)];
+    scoped.startSavedBrief("chg-a", commitA, undefined, undefined, "start")];
   await nextTurn();
   assert.deepEqual(sent, ["continue_repository_design chg-a"], "one action per request until its reply");
   await Promise.all(repeated);
   assert.equal(startState(actions, "chg-b"), "ready", "a notice on A leaves B's Start alone");
-  const startedB = scoped.startSavedBrief("chg-b", commitA, undefined, undefined);
-  const heldC = scoped.startSavedBrief("chg-c", commitA, undefined, undefined);
+  const startedB = scoped.startSavedBrief("chg-b", commitA, undefined, undefined, "start");
+  const heldC = scoped.startSavedBrief("chg-c", commitA, undefined, undefined, "start");
   await nextTurn();
   assert.deepEqual(sent.slice(1), ["start_saved_repository_brief chg-b"], "one Start at a time across requests");
   await heldC;
@@ -667,7 +729,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     },
   });
   const notice = (changeID) => lifecycle.continueDesign(changeID, commitA);
-  const start = (changeID) => lifecycle.startSavedBrief(changeID, commitA, undefined, undefined);
+  const start = (changeID) => lifecycle.startSavedBrief(changeID, commitA, undefined, undefined, "start");
   const wakeFailure = "Highbay could not connect to Chorus. Run highbay up, then try again.";
   for (const [name, changeID, press, reply, reread, error, announcement] of [
     ["accepted notice", "n-accepted", notice, { ok: true, result: {} }, true, undefined, ["The Architect was notified."]],
@@ -726,7 +788,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   });
   for (const [name, changeID, press, reply] of [
     ["notice", "n-left", (id) => away.continueDesign(id, commitA), { ok: true, result: {} }],
-    ["Start", "s-left", (id) => away.startSavedBrief(id, commitA, undefined, undefined),
+    ["Start", "s-left", (id) => away.startSavedBrief(id, commitA, undefined, undefined, "start"),
       { ok: true, result: { change_id: "s-left", delivery: { state: "queued", commit: commitA } } }],
   ]) {
     announcements.length = 0;
@@ -1093,7 +1155,7 @@ test("the recovery contract validates the saved brief or unsubmitted branch", ()
   const { decode, encode } = generated.ROUTES.recover_brief_submission;
   const brief = {
     change_id: "change-1", brief: "Track parcels.", attachments: [],
-    submitted_at: "2026-11-14T08:00:00Z", action: "none",
+    submitted_at: "2026-11-14T08:00:00Z", state: "brief_saved", action: "none",
   };
   assert.equal(decode({ submission: { type: "unsubmitted", value: {} } }), true);
   assert.equal(decode({ submission: { type: "saved", value: brief } }), true);
@@ -1771,7 +1833,13 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
   assert.equal(baselineSummary(earlierFailure).detail, "Checked commit 1111111.");
   const retry = baselineSummary({ ...earlierFailure, next_action: "fix_tests" });
   assert.equal(retry.badgeLabel, "Tests failed");
-  assert.equal(retry.detail, "Checked commit 1111111. Rerun the tests locally. Commit your fix to test it here.");
+  assert.equal(retry.detail, "These tests already fail on this commit. You can plan now. Design waits until they pass.");
+  const retryOnMain = baselineSummary({
+    ...earlierFailure,
+    repository: { ...earlierFailure.repository, branch: "main" },
+    next_action: "fix_tests",
+  });
+  assert.equal(retryOnMain.detail, "These tests already fail on main. You can plan now. Design waits until they pass.");
   const held = {
     ...ambiguousGo,
     baseline: { ...earlierFailure.baseline, state: "cleanup_pending", verdict: "passed" },
@@ -1945,6 +2013,13 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
     /started earlier\./,
   );
   assert.equal(deliveryRowLabel({ state: "reading", action: "none" }, failedCurrent), "Existing tests failed");
+  assert.equal(deliveryRowLabel({ state: "recheck", action: "none" }, failedCurrent), "Existing tests failed");
+  assert.equal(deliveryRowLabel({ state: "recheck", action: "none", delivery: { commit: commitB, state: "sent" } }, { ...staleBaseline, next_action: "send_request" }), "Recheck plan");
+  assert.equal(deliveryRowLabel({ state: "recheck", action: "retry", delivery: { commit: commitB, state: "retry" } }, { ...staleBaseline, next_action: "send_request" }), "Needs retry");
+  assert.equal(deliveryRowLabel({ state: "recheck", action: "start", delivery: { commit: commitA, state: "sent" } }, { ...staleBaseline, repository: { ...staleBaseline.repository, commit: commitB }, next_action: "send_request" }), "Commit changed");
+  assert.equal(deliveryRowLabel({ state: "brief_saved", action: "none", delivery: { commit: commitB, state: "saved", planning: false } }, { ...staleBaseline, next_action: "send_request" }), "Saved");
+  assert.equal(deliveryRowLabel({ state: "brief_saved", action: "plan", delivery: { commit: commitB, state: "saved", planning: false } }, failedCurrent), "Existing tests failed");
+  assert.equal(deliveryRowLabel({ state: "brief_saved", action: "start", delivery: { commit: commitB, state: "saved", planning: false } }, { ...staleBaseline, repository: { ...staleBaseline.repository, findings: [] }, next_action: "send_request" }), "Ready to start");
   assert.equal(deliveryRowLabel({ state: "brief_saved", action: "none" }, { ...failedCurrent, next_action: "resolve_findings" }), "Resolve repository blockers");
   assert.equal(deliveryRowLabel({ ...savedReader, state: "proposal" }, failedCurrent), undefined);
   assert.equal(deliveryRowLabel(savedReader, { ...staleBaseline, next_action: "send_request" }), "Being drafted");
@@ -2266,8 +2341,10 @@ test("Discover views derive manual actions strictly from server brief.action and
     adoptionPanel: () => React.createElement(AdoptionPanel, {
       adoption: failedCommit,
       inFeatureBrief: true,
+      openRequest: "other_commit",
       requestSaved: true,
       canStartRepair: true,
+      baselineError: null,
       onStartRepair() {},
       onOpenBaselineOutput() {},
     }),
@@ -2282,18 +2359,186 @@ test("Discover views derive manual actions strictly from server brief.action and
       brief: { ...sentBrief, attachments: [{ name: "requirements.txt", size_bytes: 12 }], ...progress },
     }));
     assert.match(failedHtml, /<h1 tabindex="-1" data-check-destination="">Existing tests failed<\/h1>/);
+    assert.doesNotMatch(failedHtml, />Baseline tests</, "no duplicate Baseline tests heading under Existing tests failed");
     assert.match(failedHtml, /Checked commit <code>bbbbbbb<\/code>/);
+    assert.match(failedHtml, /These tests already fail on this commit\. Design waits until they pass\./);
     assert.match(failedHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Prepare a fix/);
-    assert.match(failedHtml, /Commit your fix to test it here\.[\s\S]*Add refund webhooks\.[\s\S]*requirements\.txt/);
+    assert.match(failedHtml, /Add refund webhooks\.[\s\S]*requirements\.txt/);
     assert.doesNotMatch(failedHtml, /Check for repository changes/);
     assert.equal((failedHtml.match(/class="brief-original"/g) ?? []).length, 1);
-    assert.match(failedHtml, /Your request is saved\./);
     assert.doesNotMatch(failedHtml, /The Architect read this request|Start designing|Send to Architect/);
     if (progress.outcomes !== undefined) {
       assert.match(failedHtml, /aria-label="Request a change to system scope"/);
       assert.match(failedHtml, /See the refund status/);
     }
   }
+  // Early planning on the request's own failing commit shows ONE test heading,
+  // branch-aware planning copy, genuine architect_read_at delivery evidence
+  // (before outcomes arrive), and secondary Retry request delivery on failure.
+  const failedOnMain = {
+    ...passingAdoption,
+    repository: { ...passingAdoption.repository, branch: "main", commit: commitA },
+    baseline: { ...passingAdoption.baseline, commit: commitA, state: "tests_failed" },
+    next_action: "fix_tests",
+  };
+  const sameCommitFailed = (briefOverride) => renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    adoption: failedOnMain,
+    brief: { ...sentBrief, ...briefOverride },
+    adoptionPanel: () => React.createElement(AdoptionPanel, {
+      adoption: failedOnMain,
+      inFeatureBrief: true,
+      requestSaved: true,
+      canStartRepair: false,
+      baselineError: null,
+      onOpenBaselineOutput() {},
+    }),
+  }));
+  const readOnFailed = sameCommitFailed({ architect_read_at: "2026-12-08T12:01:00Z" });
+  assert.match(readOnFailed, /<h1[^>]*>Existing tests failed<\/h1>/);
+  assert.doesNotMatch(readOnFailed, />Baseline tests</, "compact recovery omits duplicate heading even when repair cannot start");
+  assert.match(readOnFailed, /These tests already fail on main\. You can plan now\. Design waits until they pass\./);
+  assert.match(readOnFailed, /The Architect read this request\./);
+  const retryOnFailed = sameCommitFailed({
+    action: "retry",
+    delivery: { ...sentBrief.delivery, state: "retry" },
+  });
+  assert.match(retryOnFailed,
+    new RegExp(`data-variant="primary"[^>]*>View test results</button>[\\s\\S]*data-variant="secondary"[^>]*${labelled("Retry request delivery")}`));
+
+  // Returning after a merged test repair leads with Ready to start design,
+  // Fix merged badge, neutral commit-change recheck copy, and explicit Start designing.
+  const passedAfterRepair = {
+    ...passingAdoption,
+    repository: { ...passingAdoption.repository, branch: "main", commit: commitB },
+    baseline: { ...passingAdoption.baseline, op_id: "22222222222222222222222222222222", commit: commitB, state: "passed" },
+    next_action: "prepare_service_imports",
+  };
+  const returnedAfterRepair = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    adoption: passedAfterRepair,
+    brief: { ...sentBrief, action: "start", outcomes: earlyDirection },
+    onStartSaved() {},
+    testRepair: {
+      repair_id: "repair-merged", base_commit: commitA, state: "merged", target_branch: "main",
+      reason: { type: "failed_baseline", value: { ...passingAdoption.baseline, op_id: "11111111111111111111111111111111", commit: commitA, state: "tests_failed" } },
+      candidate: { commit: commitB },
+    },
+  }));
+  assert.match(returnedAfterRepair, /<h1[^>]*>Ready to start design<\/h1>/);
+  assert.match(returnedAfterRepair, /data-variant="success">Fix merged<\/span>/);
+  assert.match(returnedAfterRepair, /Tests pass on <code>main<\/code>\. The code changed, so the Architect will check your plan again before design starts\./);
+  assert.match(returnedAfterRepair, /runs the Goa design on commit bbbbbbb locally/);
+  assert.match(returnedAfterRepair,
+    new RegExp(`data-variant="primary"[^>]*${labelled("Start designing")}`));
+  assert.match(returnedAfterRepair, /View starting test results/);
+
+  // After starting on a different commit, state === "recheck" gives one clear
+  // reason for the wait using the same server decision as Work, omits redundant
+  // delivery/open history, never infers active work from a read, and keeps
+  // Retry / Open Models / live observed Architect work actionable.
+  const recheckAdoption = {
+    ...passingAdoption,
+    repository: { ...passingAdoption.repository, branch: "main", commit: commitB },
+    baseline: { ...passingAdoption.baseline, op_id: "22222222222222222222222222222222", commit: commitB, state: "passed" },
+    next_action: "send_request",
+  };
+  const recheckBrief = {
+    ...sentBrief,
+    state: "recheck",
+    action: "none",
+    delivery: { commit: commitB, state: "sent" },
+    outcomes: { ...earlyDirection, planned_commit: commitA },
+  };
+  const recheckWaiting = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    adoption: recheckAdoption,
+    brief: recheckBrief,
+  }));
+  assert.match(recheckWaiting, /<h1[^>]*>What the proposal will cover<\/h1>/);
+  assert.match(recheckWaiting, /role="status">The code changed\. The Architect needs to check your plan again before design starts\.<\/p>/);
+  assert.match(recheckWaiting, /aria-label="Request a change to system scope"/);
+  assert.doesNotMatch(recheckWaiting, /Sent to the Architect|The Architect read this request|The Architect reported the scope and outcomes/);
+  const recheckAfterRead = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    adoption: recheckAdoption,
+    brief: { ...recheckBrief, architect_read_at: "2026-12-08T12:05:00Z" },
+  }));
+  assert.match(recheckAfterRead, /The code changed\. The Architect needs to check your plan again before design starts\./);
+  assert.doesNotMatch(recheckAfterRead, /The Architect read this request|Reading your request/);
+  const recheckWithLiveWork = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    adoption: recheckAdoption,
+    brief: recheckBrief,
+    guideWork: {
+      state: { type: "current", value: { status: "working", headline: "Checking plan against commit bbbbbbb", steps: [] } },
+      role: { role: "guide", label: "Architect", availability: "connected", state: "working", can_open_terminal: false },
+    },
+  }));
+  assert.match(recheckWithLiveWork, /Checking plan against commit bbbbbbb/);
+  const recheckStoppedArchitect = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    adoption: recheckAdoption,
+    brief: recheckBrief,
+    team: {
+      chorus_status: "connected",
+      roles: [{ role: "guide", label: "Architect", availability: "stopped", state: "ended", can_open_terminal: false, session_start: { mode: "start" } }],
+    },
+  }));
+  assert.match(recheckStoppedArchitect, /Open Models, then choose Start Architect\./);
+  assert.doesNotMatch(recheckStoppedArchitect, /The Architect read this request/);
+  const recheckRetry = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    adoption: recheckAdoption,
+    brief: { ...recheckBrief, action: "retry", delivery: { commit: commitB, state: "retry" } },
+  }));
+  assert.match(recheckRetry, /The code changed\. The Architect needs to check your plan again before design starts\./);
+  assert.match(recheckRetry, new RegExp(`data-variant="primary"[^>]*${labelled("Retry request delivery")}`));
+
+  // Saved request offering Plan change on failed baseline distinguishes
+  // storage-only Save from already-authorized queued Start (delivery.planning
+  // false with state !== "saved"), keeps View test results primary and Plan
+  // change secondary, and names the Architect without repeating saved copy.
+  const planSavedBrief = (delivery) => renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    adoption: failedOnMain,
+    brief: { ...sentBrief, state: "brief_saved", action: "plan", delivery },
+    startSavedLabel: "Plan change",
+    onStartSaved() {},
+    adoptionPanel: () => React.createElement(AdoptionPanel, {
+      adoption: failedOnMain,
+      inFeatureBrief: true,
+      planActionShown: true,
+      requestSaved: true,
+      canStartRepair: true,
+      baselineError: null,
+      onStartRepair() {},
+      onOpenBaselineOutput() {},
+    }),
+  }));
+  const storageOnlyPlan = planSavedBrief({ commit: commitA, state: "saved", planning: false });
+  assert.match(storageOnlyPlan, /These tests already fail on main\.<\/p>/);
+  assert.doesNotMatch(storageOnlyPlan, /You can plan now/);
+  assert.match(storageOnlyPlan, /The Architect can outline scope and outcomes now\. Design waits for you to start it\./);
+  assert.match(storageOnlyPlan,
+    new RegExp(`data-variant="primary"[^>]*>View test results</button>[\\s\\S]*data-variant="secondary"[^>]*${labelled("Plan change")}`));
+  assert.doesNotMatch(storageOnlyPlan, /Your request is saved/);
+  const authorizedStartPlan = planSavedBrief({ commit: commitA, state: "queued", planning: false });
+  assert.match(authorizedStartPlan, /Design will start when checks pass\. The Architect can outline scope and outcomes now\./);
+  assert.match(authorizedStartPlan,
+    new RegExp(`data-variant="primary"[^>]*>View test results</button>[\\s\\S]*data-variant="secondary"[^>]*${labelled("Plan change")}`));
+  // A planned request whose tests later pass on the same commit leads with
+  // Ready to start design rather than Your request.
+  const passedSameCommitPlanned = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    adoption: { ...passingAdoption, repository: { ...passingAdoption.repository, branch: "main", commit: commitA },
+      baseline: { ...passingAdoption.baseline, commit: commitA, state: "passed" }, next_action: "send_request" },
+    brief: { ...sentBrief, state: "reading", action: "start", architect_read_at: "2026-12-08T12:01:00Z",
+      delivery: { commit: commitA, state: "sent", planning: true }, outcomes: earlyDirection },
+    onStartSaved() {},
+  }));
+  assert.match(passedSameCommitPlanned, /<h1[^>]*>Ready to start design<\/h1>/);
+  assert.match(passedSameCommitPlanned, new RegExp(`data-variant="primary"[^>]*${labelled("Start designing")}`));
   // The request started on the repair's base, and its checked fix is the
   // current checkout. A new failure on that checkout must lead over its proof.
   const priorFailure = { ...failedCommit.baseline, op_id: "11111111111111111111111111111111", commit: commitA };
@@ -3037,22 +3282,61 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     "Review test fix",
   );
 
-  // Work leads with test output and offers repair only when one can start.
+  // Work leads with test output (also on discoverOpening), keeps Prepare a fix
+  // secondary even when output is open, yields primary when composerReady is
+  // true, and renders one direct failing test preview row without duplicating
+  // View test results.
+  const previewFailures = {
+    page: {
+      op_id: failedAdoption.baseline.op_id,
+      commit: baseCommit,
+      capture: "complete",
+      failures: [
+        { package: "example.com/orders/internal/pricing", test: "TestOrderTotalRounding", output_cursor: "cur-1" },
+        { package: "example.com/orders/internal/orders", test: "TestDiscountCap", output_cursor: "cur-2" },
+        { package: "example.com/orders/internal/orders", test: "TestRefundDeadline", output_cursor: "cur-3" },
+      ],
+    },
+    loading: false,
+    error: null,
+  };
   const canStartHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
+    adoption: { ...failedAdoption, repository: { ...failedAdoption.repository, branch: "main" } },
+    disabled: false,
+    startingBaseline: false,
+    baselineError: null,
+    canStartRepair: true,
+    discoverOpening: true,
+    outputOpen: true,
+    failedPreview: previewFailures,
+    onRunBaseline: () => {},
+    onStartRepair: () => {},
+    onOpenOutput: () => {},
+    onOpenBaselineOutput: () => {},
+    onOpenFailedTest: () => {},
+    onRefresh: () => {},
+  }));
+  assert.match(canStartHtml, /These tests already fail on main\. You can plan now\. Design waits until they pass\./);
+  assert.match(canStartHtml, /TestOrderTotalRounding[\s\S]*\.\/internal\/pricing[\s\S]*\+ 2 more in \.\/internal\/orders/);
+  assert.doesNotMatch(canStartHtml, /All 3/, "no duplicate All N button beside View test results");
+  assert.match(canStartHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*data-variant="secondary"[^>]*>Prepare a fix<\/button>[\s\S]*Rerun tests/);
+  assert.doesNotMatch(canStartHtml, /Check for repository changes/);
+  const composerReadyHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
     adoption: failedAdoption,
     disabled: false,
     startingBaseline: false,
     baselineError: null,
     canStartRepair: true,
+    discoverOpening: true,
+    composerReady: true,
     onRunBaseline: () => {},
     onStartRepair: () => {},
     onOpenOutput: () => {},
     onOpenBaselineOutput: () => {},
     onRefresh: () => {},
   }));
-  assert.match(canStartHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Prepare a fix[\s\S]*Rerun tests/);
-  assert.match(canStartHtml, /Commit your fix to test it here\./);
-  assert.doesNotMatch(canStartHtml, /Check for repository changes/);
+  assert.match(composerReadyHtml, /data-variant="secondary"[^>]*>View test results<\/button>[\s\S]*data-variant="secondary"[^>]*>Prepare a fix<\/button>/,
+    "when valid feature text is typed in Plan change, View test results shifts to secondary");
   const activeRepairAdoptionHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
     adoption: failedAdoption,
     disabled: false,
@@ -5038,7 +5322,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.deepEqual(retryMarkup.match(/>Service boundary check failed</g), [">Service boundary check failed<"]);
   assert.match(retryMarkup, /<h1[^>]*>Service boundary check failed<\/h1>/);
   retry.props.onStartSaved();
-  assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "adopt_with_request"]);
+  assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "adopt_with_request", "start"]);
 
   // Continue names the saved commit whose checks passed, which the server
   // compares before it sends anything. Its card says what the Architect can
@@ -5206,7 +5490,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(heldPrepareMarkup, /<h2 id="highbay-saved-request"[^>]*>Your request<\/h2><p>Add refund alerts\./);
   assert.doesNotMatch(heldPrepareMarkup, /Checking baseline tests|Waiting for baseline|Start migration|Send to Architect/);
   heldPrepare.props.onStartSaved();
-  assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, briefStageProps.brief.delivery.service, undefined]);
+  assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, briefStageProps.brief.delivery.service, undefined, "start"]);
   assert.equal(
     deliveryRowLabel({ ...heldCheckBrief, state: "brief_saved" }, checkedCommit.workspaceAdoption, undefined, queuedMigration),
     "Check service boundaries",
@@ -6191,7 +6475,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   });
   assert.doesNotMatch(renderToStaticMarkup(heldRetry), /Waiting for baseline|Checking baseline tests|Start migration/);
   heldRetry.props.onStartSaved();
-  assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, briefStageProps.brief.delivery.service, undefined]);
+  assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, briefStageProps.brief.delivery.service, undefined, "start"]);
   const reviewHtml = renderToStaticMarkup(queued);
   assert.match(reviewHtml, /Review existing service boundaries/);
   assert.match(reviewHtml, /Add refund alerts/);
@@ -6230,7 +6514,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(unownedHtml, /move each one into a service or delete it, commit your changes,[\s\S]*Check commit/);
   assert.equal(deliveryRowLabel({ ...pending.brief, state: "brief_saved" }, reviewAdoption), "Review existing service boundaries");
   queued.props.importReview.props.onChoose("leave_as_is");
-  assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "leave_as_is", reviewAdoption.baseline.op_id]);
+  assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "leave_as_is", "start", reviewAdoption.baseline.op_id]);
   const kept = {
     ...pending, brief: {
       ...pending.brief, action: "none",
@@ -6260,7 +6544,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.doesNotMatch(renewedReviewHtml, /Keep and start design|Design your request now|Fix imports first|Open Models/);
   needsRenewedReview.props.importReview.props.onChoose("leave_as_is");
   assert.deepEqual(startedPayloads.pop(), [
-    "chg-feature", migrationCommit, briefStageProps.brief.delivery.service, "leave_as_is", reviewAdoption.baseline.op_id,
+    "chg-feature", migrationCommit, briefStageProps.brief.delivery.service, "leave_as_is", "start", reviewAdoption.baseline.op_id,
   ]);
   const openModels = () => {};
   const reopenedStage = WorkspaceBriefStage({
@@ -6404,7 +6688,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(startedPayloads[2][2], undefined);
   assert.equal(startedPayloads[2][3], undefined,
     "Restart migration must omit strategy on the wire");
-  assert.equal(startedPayloads[2][4], undefined,
+  assert.equal(startedPayloads[2][4], "start",
+    "Restart migration must pass explicit start progress");
+  assert.equal(startedPayloads[2][5], undefined,
     "Restart migration must omit the import check ID on the wire");
   const restartHtml = renderToStaticMarkup(restartNoServiceElement);
   assert.ok(restartHtml.includes("Restart migration on the passing commit"));
@@ -6450,7 +6736,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(homeReviewHtml, /Review boundaries[\s\S]*Open saved request/);
   assert.doesNotMatch(homeReviewHtml, /Ready to restart/);
   restartReview.props.importReview.props.onChoose("migrate_first");
-  assert.deepEqual(startedPayloads.pop(), ["chg-feature", repairedCommit, chosenService, "migrate_first", rerunReview.baseline.op_id]);
+  assert.deepEqual(startedPayloads.pop(), ["chg-feature", repairedCommit, chosenService, "migrate_first", "start", rerunReview.baseline.op_id]);
 
   // A same-commit rerun shows the service already saved with the request and
   // sends that scope again so retrying a lost response matches the accepted request.
@@ -6469,7 +6755,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     "Reviewing again on the same commit must not offer to change the saved service");
   reviewSavedScope.props.importReview.props.onChoose("leave_as_is");
   assert.deepEqual(startedPayloads.pop(), [
-    "chg-feature", startCommit, briefStageProps.brief.delivery.service, "leave_as_is", sameCommitReview.baseline.op_id,
+    "chg-feature", startCommit, briefStageProps.brief.delivery.service, "leave_as_is", "start", sameCommitReview.baseline.op_id,
   ]);
 
   // A held migration that the current review blocks says why it waits, shows
@@ -6502,7 +6788,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(heldHtml, /One Go file is outside every service in your design, so a migration can&#x27;t fix it\. To migrate instead, move it into a service or delete it/);
   assert.match(heldHtml, /Go files outside a declared service[\s\S]*services\/stray\/helper\.go/);
   heldElement.props.importReview.props.onChoose("leave_as_is");
-  assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "leave_as_is", blockedAdoption.baseline.op_id]);
+  assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "leave_as_is", "start", blockedAdoption.baseline.op_id]);
   const heldPanelHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
     migration: heldMigration,
     disabled: false,
@@ -6644,6 +6930,64 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(startedPayloads[3][1], repairedCommit);
   assert.deepEqual(startedPayloads[3][2], { type: "existing", value: { package_dir: "cmd/legacy" } });
   assert.equal(startedPayloads[3][3], undefined);
+  // Explicit Save (delivery.state === "saved") preserves chosen strategy and
+  // service on reopen, keeps migrate_first out of failed-baseline planning,
+  // and passes progress: "plan" from the Plan change button on eligible requests.
+  const savedMigrateStage = WorkspaceBriefStage({
+    ...briefStageProps, migration: undefined, savedStrategyChoices: {}, savedServiceChoices: {},
+    brief: {
+      ...briefStageProps.brief, state: "brief_saved", action: "none",
+      delivery: { commit: startCommit, state: "saved", planning: false, strategy: "migrate_first",
+        service: { type: "existing", value: { package_dir: "cmd/legacy" } } },
+    },
+    workspaceAdoption: {
+      repository: { class: "go", source: "committed_tree", branch: "main", commit: startCommit, dirty: false,
+        module_path: "example.com/orders", main_packages: ["cmd/legacy"], findings: [] },
+      baseline: { op_id: "1".repeat(32), commit: startCommit, module_path: "example.com/orders", state: "tests_failed" },
+      next_action: "fix_tests",
+    },
+  });
+  const savedMigrateHtml = renderToStaticMarkup(savedMigrateStage);
+  assert.match(savedMigrateHtml, /These tests already fail on main\. Migration waits until they pass\./);
+  assert.doesNotMatch(savedMigrateHtml, /You can plan now|Plan change/);
+  const reopenSavedMigrate = WorkspaceBriefStage({
+    ...briefStageProps, migration: undefined, savedStrategyChoices: {}, savedServiceChoices: {},
+    brief: {
+      ...briefStageProps.brief, state: "brief_saved", action: "start",
+      delivery: { commit: startCommit, state: "saved", planning: false, strategy: "migrate_first",
+        service: { type: "existing", value: { package_dir: "cmd/legacy" } } },
+    },
+    workspaceAdoption: {
+      repository: { class: "go", source: "committed_tree", branch: "main", commit: startCommit, dirty: false,
+        module_path: "example.com/orders", main_packages: ["cmd/legacy", "cmd/worker"], findings: [noServingEntrypoint] },
+      baseline: { op_id: "2".repeat(32), commit: startCommit, module_path: "example.com/orders", state: "passed" },
+      next_action: "send_request",
+    },
+  });
+  assert.equal(reopenSavedMigrate.props.startSavedLabel, "Plan Goa design, then design");
+  reopenSavedMigrate.props.onStartSaved();
+  assert.deepEqual(startedPayloads.pop(), [
+    "chg-feature", startCommit, { type: "existing", value: { package_dir: "cmd/legacy" } }, "migrate_first", "start",
+  ]);
+  const planSavedStage = WorkspaceBriefStage({
+    ...briefStageProps, migration: undefined, savedStrategyChoices: {}, savedServiceChoices: {},
+    brief: {
+      ...briefStageProps.brief, state: "brief_saved", action: "plan",
+      delivery: { commit: startCommit, state: "saved", planning: false, strategy: "adopt_with_request",
+        service: { type: "existing", value: { package_dir: "cmd/legacy" } } },
+    },
+    workspaceAdoption: {
+      repository: { class: "go", source: "committed_tree", branch: "main", commit: startCommit, dirty: false,
+        module_path: "example.com/orders", main_packages: ["cmd/legacy", "cmd/worker"], findings: [noServingEntrypoint] },
+      baseline: { op_id: "1".repeat(32), commit: startCommit, module_path: "example.com/orders", state: "tests_failed" },
+      next_action: "fix_tests",
+    },
+  });
+  assert.equal(planSavedStage.props.startSavedLabel, "Plan change");
+  planSavedStage.props.onStartSaved();
+  assert.deepEqual(startedPayloads.pop(), [
+    "chg-feature", startCommit, { type: "existing", value: { package_dir: "cmd/legacy" } }, "adopt_with_request", "plan",
+  ]);
   // Every saved start that asks the owner to choose moves the request beside
   // the choice, below it on narrow screens, with a link to it.
   const savedStrategyElement = WorkspaceBriefStage({
@@ -9304,6 +9648,34 @@ test("full check output follows cursors and aborts when another check opens", as
   assert.equal(ctrl.state.evidence.output.opID, opB);
   assert.equal(ctrl.state.evidence.output.pages.map(({ text }) => text).join(""), "other-check\n");
   assert.equal(ctrl.state.evidence.output.nextCursor, undefined);
+
+  // ensureBaselinePreview loads page 1 once for fix_tests, reuses it on direct
+  // test open (loading saved output + checked source immediately while keeping
+  // failures populated for Back), and clears when reconcileWorkspace leaves fix_tests.
+  const previewFailure = { package: "example.com/orders/internal/pricing", test: "TestOrderTotalRounding", output_cursor: "cur-t1" };
+  const previewPage = {
+    op_id: opA, commit: "a".repeat(40), capture: "complete", log_status: "available", failures: [previewFailure],
+  };
+  responses.push(
+    () => Promise.resolve({ ok: true, result: previewPage }),
+    () => Promise.resolve({ ok: true, result: { text: "--- FAIL: TestOrderTotalRounding\n", captured_bytes: 33, dropped_bytes: 0 } }),
+    () => Promise.resolve({ ok: true, result: { commit: "a".repeat(40), files: [] } }),
+  );
+  const startCalls = calls.length;
+  await ctrl.ensureBaselinePreview(opA);
+  await ctrl.ensureBaselinePreview(opA);
+  assert.equal(calls.length, startCalls + 1, "ensureBaselinePreview fetches page 1 at most once for the same opID");
+  assert.equal(calls[startCalls].op, "get_baseline_test_failures");
+  ctrl.openBaselineTestFailure(opA, "Baseline tests failed", previewFailure, {});
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(calls[startCalls + 1].op, "read_check_output");
+  assert.deepEqual(calls[startCalls + 1].payload, { cursor: "cur-t1" });
+  assert.equal(calls[startCalls + 2].op, "get_baseline_test_source");
+  assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.evidence.output.selection)), { kind: "test", failure: previewFailure });
+  assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.evidence.output.failures.page)), previewPage,
+    "direct test open retains the failure list so Back to all failed tests needs no refetch");
+  ctrl.reconcileWorkspace({ next_action: "send_request", baseline: { op_id: opB, commit: "b".repeat(40), module_path: "example.com/orders", state: "passed" }, repository: { commit: "b".repeat(40), findings: [] } }, undefined, undefined);
+  assert.equal(ctrl.state.baselinePreview, null, "reconcileWorkspace clears failed preview once fix_tests ends");
 });
 
 test("check log sections preserve matches and copied text across boundaries", async () => {
