@@ -108,7 +108,7 @@ const view = `
         onClose={() => { detailsOpen = false; render(); }}><p>Project details</p></DetailPane> : null}
       <WorkspaceOverlays address={address} displayedChangeID={null} backgroundWork={[]}
         stageAgents={[]} showAgents agentsAttention={false} agentsWorking={false} actionAvailability="available" buildBusy={false}
-        onClosePauseBuild={idle} onCloseVerdictSetAside={idle}
+        onClosePauseBuild={idle} includedSetAside={[]} onCloseSetAside={idle}
         selected={null} mergedDesign={null} session={{ draft_scope: "waiting-channel" }}
         workspace={{ ...workspace, waiting }} working={new Set()} changes={[]}
         serviceTitles={new Map()} settledWorkerHandles={new Set()} adoption={adoption} agents={agents}

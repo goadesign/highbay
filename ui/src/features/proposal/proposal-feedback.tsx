@@ -3,6 +3,7 @@
 import React, { useRef } from "react";
 import type { proposalQuestionThreads } from "../../domain/proposal-feedback";
 import { Button, LinkButton, RowRequest, renderMessageMarkdown } from "../../ui";
+import type { WorkspaceActionAvailability } from "../../workspace-route";
 
 interface ProposalFeedbackProps {
   branch?: string;
@@ -10,7 +11,7 @@ interface ProposalFeedbackProps {
   threads: ReturnType<typeof proposalQuestionThreads>;
   sentRequest?: string;
   editable: boolean;
-  disabled: boolean;
+  availability: WorkspaceActionAvailability;
   saving: boolean;
   onOpen: (mode: "ask" | "request") => void;
   onWords: (words: string) => void;
@@ -21,12 +22,15 @@ interface ProposalFeedbackProps {
 }
 
 export function ProposalFeedback({
-  branch, editor, threads, sentRequest, editable, disabled, saving,
+  branch, editor, threads, sentRequest, editable, availability, saving,
   onOpen, onWords, onCancel, onSend, onHistory, onOpenQuestion,
 }: ProposalFeedbackProps) {
   const askButton = useRef<HTMLButtonElement | null>(null);
   const requestButton = useRef<HTMLButtonElement | null>(null);
   if (!editable && editor === undefined && threads.length === 0 && sentRequest === undefined) return null;
+  // Opening an editor sends nothing, so it stays through a reconnect; a
+  // lasting reason or another note being sent keeps it closed.
+  const opens = availability === "unavailable" || saving;
 
   function cancel() {
     const button = editor?.mode === "ask" ? askButton : requestButton;
@@ -37,15 +41,15 @@ export function ProposalFeedback({
   return <div className="proposal-feedback">
     {!editable || editor !== undefined ? null : (
       <div className="workspace-actions">
-        <Button ref={askButton} variant="secondary" disabled={disabled} onClick={() => onOpen("ask")}>Ask the Architect</Button>
-        <Button ref={requestButton} variant="secondary" disabled={disabled} onClick={() => onOpen("request")}>Request a change</Button>
+        <Button ref={askButton} variant="secondary" disabled={opens} onClick={() => onOpen("ask")}>Ask the Architect</Button>
+        <Button ref={requestButton} variant="secondary" disabled={opens} onClick={() => onOpen("request")}>Request a change</Button>
       </div>
     )}
     {editor === undefined ? null : <RowRequest
       intent={editor.mode} words={editor.words}
       help={branch === undefined ? undefined : editor.mode === "ask"
         ? `About the “${branch}” branch.` : "This request applies to the whole flow."}
-      saving={saving} disabled={!editable || disabled} error={editor.error}
+      saving={saving} availability={editable ? availability : "unavailable"} error={editor.error}
       onWords={onWords} onCancel={cancel} onSend={onSend} />}
     {sentRequest === undefined ? null : <div className="workspace-actions">
       <span>Change request sent</span>

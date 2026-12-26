@@ -92,9 +92,8 @@ export function BaselineTestFailures({ evidence, modulePath, onLoad, viewport, .
           </li>
         ))}
       </BaselineFailureRows>
-      <Button ref={load} variant="secondary" disabled={actions.disabled}
-        data-exhausted={!hasContinuation || undefined} aria-disabled={loading || !hasContinuation || undefined}
-        onClick={loading || !hasContinuation ? undefined : onLoad}>
+      <Button ref={load} variant="secondary" disabled={actions.disabled} busy={loading}
+        data-exhausted={!hasContinuation || undefined} aria-disabled={!hasContinuation || undefined} onClick={onLoad}>
         {loading ? "Loading…" : !hasContinuation ? "All available failures loaded"
           : error === null ? "Load more failed tests" : "Try again"}
       </Button>

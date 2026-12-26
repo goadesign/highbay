@@ -8,15 +8,16 @@ import { ProposalFeedback } from "./features/proposal/proposal-feedback";
 import type { TeamSnapshot } from "./types";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
+import type { WorkspaceActionAvailability } from "./workspace-route";
 
 export function WorkspaceProposalFeedback({
-  changeID, revision, row, editable, blocked, position, branch, draftScope, team, agents, companion,
+  changeID, revision, row, editable, availability, position, branch, draftScope, team, agents, companion,
 }: {
   changeID: string;
   revision: string;
   row: CorrectionRow;
   editable: boolean;
-  blocked: boolean;
+  availability: WorkspaceActionAvailability;
   position?: WalkPosition;
   branch?: string;
   draftScope: string;
@@ -39,7 +40,7 @@ export function WorkspaceProposalFeedback({
   const threads = hasProposalQuestions(draftScope, team, changeID)
     ? proposalQuestionThreads(draftScope, team, { ...subject, location }, agents.mergedMessages(team)) : [];
   return <ProposalFeedback key={JSON.stringify([changeID, revision, row.target])}
-    branch={branch} editable={editable} disabled={blocked || sendingDesignNote}
+    branch={branch} editable={editable} availability={availability}
     saving={sendingDesignNote} editor={editor} threads={threads}
     sentRequest={sentProposalRequest && match(sentProposalRequest.subject) ? sentProposalRequest.updateID : undefined}
     onOpen={(mode) => companion.openDesignNote(changeID, mode === "ask" ? questionSubject : row.subject, mode === "ask"

@@ -12,6 +12,11 @@ const designTabInsetLiteral = /clamp\(\s*16px\s*,\s*3vw\s*,\s*40px\s*\)/;
 const scriptColor = /^\s*(?:#[\da-f]{3,8}\s*$|(?:rgba?|hsla?|oklch)\()/i;
 const retiredWorkspaceID = /\bhighbay-checkpoint-[\w-]+/;
 const copyAttributes = new Set(["alt", "aria-description", "aria-label", "description", "label", "placeholder", "title"]);
+// Attributes that decide whether a button acts. Button's availability and busy
+// props, or actionControl, own the mapping from an action's availability; a
+// comparison with "available" or "reconnecting" here spells it out again.
+const actionAttributes = new Set(["aria-busy", "aria-disabled", "disabled", "onClick"]);
+const mappedAvailability = new Set(["available", "reconnecting"]);
 const retiredRequestCopy = [
   /(?:^|\s)agreements\b(?!-)/i,
   /\bagreement titles?\b/i,
@@ -273,6 +278,9 @@ function checkTypeScript(file, source, classes, docs, errors) {
           isFileInput = true;
         }
         if (name === "style" && feature) report(attribute, "use a layout or a typed variant instead of inline styles");
+        if (actionAttributes.has(name) && attribute.initializer && mapsAvailability(attribute.initializer)) {
+          report(attribute, "pass availability to Button, or spread actionControl, instead of mapping action availability");
+        }
         if (name !== "className") continue;
         hasClassName = true;
         if (feature && /^[A-Z]/.test(tag)) report(attribute, "choose a typed variant instead of passing classes to a component");
@@ -289,6 +297,20 @@ function checkTypeScript(file, source, classes, docs, errors) {
     ts.forEachChild(node, visit);
   };
   visit(ast);
+}
+
+// mapsAvailability reports whether an expression compares a value with an
+// action availability that only Button's mapping may read: "available" or
+// "reconnecting". A lasting "unavailable" check stays a valid local reason.
+function mapsAvailability(node) {
+  if (ts.isBinaryExpression(node) && [
+    ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken,
+    ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsToken,
+  ].includes(node.operatorToken.kind) && [node.left, node.right].some((side) =>
+    ts.isStringLiteralLike(side) && mappedAvailability.has(side.text))) {
+    return true;
+  }
+  return ts.forEachChild(node, mapsAvailability) === true;
 }
 
 // authoredCopy reads fixed prose and template fragments, skipping contract keys
