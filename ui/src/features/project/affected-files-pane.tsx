@@ -4,6 +4,7 @@ import { Button, DetailPane, FileReviewPager, FileReviewRows, Select, TextInput,
 import { displayFilePath } from "../../domain/file-paths";
 import type { Failure, Outcome, Transport } from "../../transport";
 import type { RepositoryFindingFile, ServiceImportFile, ServiceImportRule } from "../../types";
+import type { WorkspaceActionAvailability } from "../../workspace-route";
 import { RepositoryFindingSource, unavailableFindingSource } from "./repository-finding-files";
 import { ServiceImportSource } from "./service-import-files";
 
@@ -45,13 +46,14 @@ interface FilePage {
 
 // AffectedFilesPane reads the finding or check selected by Discover. Opening a
 // file keeps the applied page mounted, so Back restores the row and its scroll position.
-export function AffectedFilesPane({ selection, request, disabled, onClose, onRecheck }: {
+export function AffectedFilesPane({ selection, request, actionAvailability, onClose, onRecheck }: {
   selection: AffectedFilesSelection;
   request: Transport;
-  disabled: boolean;
+  actionAvailability: WorkspaceActionAvailability;
   onClose: () => void;
   onRecheck: () => void;
 }) {
+  const disabled = actionAvailability !== "available";
   const direct = selection.opening.kind === "file";
   const [search, setSearch] = useState<FileSearch>({ query: "" });
   const [draft, setDraft] = useState("");
@@ -146,10 +148,10 @@ export function AffectedFilesPane({ selection, request, disabled, onClose, onRec
         )}
         <form className="discover-file-search" onSubmit={(event) => {
           event.preventDefault();
-          apply(draft);
+          if (!disabled) apply(draft);
         }}>
           <TextInput ref={input} aria-label={searchLabel} placeholder={searchLabel} maxLength={512}
-            value={draft} disabled={disabled} onChange={(event) => setDraft(event.target.value)} />
+            value={draft} disabled={actionAvailability === "unavailable"} onChange={(event) => setDraft(event.target.value)} />
           <Button type="submit" variant="secondary" disabled={disabled}>Search</Button>
         </form>
         {visible !== undefined && visible.applied.query !== "" ? (

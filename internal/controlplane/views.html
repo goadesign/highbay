@@ -131775,8 +131775,8 @@ function affectedFilesKey(selection) {
 let scope = selection.kind === "finding" ? [selection.selection] : [selection.opID, selection.commit];
 return JSON.stringify([selection.kind, ...scope, selection.opening]);
 }
-function AffectedFilesPane({ selection, request, disabled, onClose, onRecheck }) {
-let direct = selection.opening.kind === "file", [search, setSearch] = (0, import_react55.useState)({ query: "" }), [draft, setDraft] = (0, import_react55.useState)(""), [page, setPage] = (0, import_react55.useState)(), [failure2, setFailure] = (0, import_react55.useState)(), [file2, setFile] = (0, import_react55.useState)(selection.opening.kind === "file" ? selection.opening.path : void 0), body = (0, import_react55.useRef)(null), back = (0, import_react55.useRef)(null), input2 = (0, import_react55.useRef)(null), recoverList = (0, import_react55.useRef)(null), row = (0, import_react55.useRef)(null), listPosition = (0, import_react55.useRef)(0), ruleID = (0, import_react55.useId)(), loadFailure = failure2?.requested === search ? failure2.failure : void 0, stale = loadFailure !== void 0 && staleEvidence(loadFailure), loading = !direct && page?.applied !== search && loadFailure === void 0, visible = stale ? void 0 : page, searchLabel = selection.kind === "finding" ? "Find a path" : "Find a file", recovery = selection.kind === "finding" ? onRecheck : onClose, recoveryLabel = selection.kind === "finding" ? "Check again" : "Back to Discover", invalidatePage = (0, import_react55.useCallback)((error62) => {
+function AffectedFilesPane({ selection, request, actionAvailability, onClose, onRecheck }) {
+let disabled = actionAvailability !== "available", direct = selection.opening.kind === "file", [search, setSearch] = (0, import_react55.useState)({ query: "" }), [draft, setDraft] = (0, import_react55.useState)(""), [page, setPage] = (0, import_react55.useState)(), [failure2, setFailure] = (0, import_react55.useState)(), [file2, setFile] = (0, import_react55.useState)(selection.opening.kind === "file" ? selection.opening.path : void 0), body = (0, import_react55.useRef)(null), back = (0, import_react55.useRef)(null), input2 = (0, import_react55.useRef)(null), recoverList = (0, import_react55.useRef)(null), row = (0, import_react55.useRef)(null), listPosition = (0, import_react55.useRef)(0), ruleID = (0, import_react55.useId)(), loadFailure = failure2?.requested === search ? failure2.failure : void 0, stale = loadFailure !== void 0 && staleEvidence(loadFailure), loading = !direct && page?.applied !== search && loadFailure === void 0, visible = stale ? void 0 : page, searchLabel = selection.kind === "finding" ? "Find a path" : "Find a file", recovery = selection.kind === "finding" ? onRecheck : onClose, recoveryLabel = selection.kind === "finding" ? "Check again" : "Back to Discover", invalidatePage = (0, import_react55.useCallback)((error62) => {
 setFailure({ requested: search, failure: error62 });
 }, [search]);
 (0, import_react55.useEffect)(() => {
@@ -131838,7 +131838,7 @@ category: visible.value.rules.find((rule) => rule.category === value)?.category
 )
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("form", { className: "discover-file-search", onSubmit: (event) => {
-event.preventDefault(), apply(draft);
+event.preventDefault(), disabled || apply(draft);
 }, children: [
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
 TextInput,
@@ -131848,7 +131848,7 @@ ref: input2,
 placeholder: searchLabel,
 maxLength: 512,
 value: draft,
-disabled,
+disabled: actionAvailability === "unavailable",
 onChange: (event) => setDraft(event.target.value)
 }
 ),
@@ -132329,7 +132329,7 @@ words,
 recipient,
 reply,
 busy,
-disabled,
+actionAvailability,
 error: error62,
 tracker,
 offline = !1,
@@ -132344,7 +132344,7 @@ startRole
 }) {
 let audienceID = (0, import_react58.useId)(), shortcutID = (0, import_react58.useId)(), inputRef = (0, import_react58.useRef)(null), onCloseRef = (0, import_react58.useRef)(onClose);
 onCloseRef.current = onClose;
-let builders = roles.filter((role) => role.role === "builder"), tester = roles.find((role) => role.role === "test_writer"), suggestions = contextualQuickPrompts(stage, working.size > 0), canSend = !busy && !disabled && words.trim() !== "";
+let builders = roles.filter((role) => role.role === "builder"), tester = roles.find((role) => role.role === "test_writer"), suggestions = contextualQuickPrompts(stage, working.size > 0), disabled = actionAvailability !== "available", canSend = !busy && !disabled && words.trim() !== "";
 if ((0, import_react58.useEffect)(() => {
 if (!open2) return;
 inputRef.current?.focus({ preventScroll: !0 });
@@ -132433,11 +132433,11 @@ ref: inputRef,
 rows: 3,
 value: words,
 readOnly: busy,
-disabled,
+disabled: actionAvailability === "unavailable",
 placeholder: "Write a message",
 onChange: (event) => onWords(event.currentTarget.value),
 onKeyDown: (event) => {
-event.nativeEvent.isComposing || event.key === "Enter" && !event.shiftKey && canSend && (event.preventDefault(), onSend());
+event.nativeEvent.isComposing || event.key !== "Enter" || event.shiftKey || (event.preventDefault(), canSend && onSend());
 }
 }
 ),
@@ -134519,7 +134519,7 @@ stage,
 disconnected = !1,
 answerHandoff,
 proposalArrival,
-disabled,
+actionAvailability,
 buildBusy,
 buildToPause,
 onClosePauseBuild,
@@ -134543,7 +134543,7 @@ companion,
 onNavigate,
 onRender
 }) {
-let { team } = workspace, diff = adoption.state.diff, diffProblem = diff.subjectID === null ? void 0 : adoption.candidateDiffProblem(diff.kind, diff.subjectID);
+let disabled = actionAvailability !== "available", { team } = workspace, diff = adoption.state.diff, diffProblem = diff.subjectID === null ? void 0 : adoption.candidateDiffProblem(diff.kind, diff.subjectID);
 function openVerificationLine(destination) {
 let check2 = destination.checkLink, visible = (element) => element.isConnected && element.closest("[hidden], [inert]") === null && element.getClientRects().length > 0, line = check2?.kind === "check" && check2.project === team.team && destination.id === workspace.open_build?.change_id ? Array.from(document.querySelectorAll("[data-verification-check]")).find((element) => element.dataset.verificationRun === destination.runID && element.dataset.verificationScenario === check2.location.scenario_id && element.dataset.verificationCheck === String(check2.location.check_index) && visible(element)) : void 0, priorFocus = document.activeElement;
 if (agents.state.open && window.matchMedia(phoneQuery).matches && agents.collapse(), line === void 0) {
@@ -134673,7 +134673,7 @@ AffectedFilesPane,
 {
 selection: evidence.selection,
 request,
-disabled,
+actionAvailability,
 onClose: adoption.closeEvidence,
 onRecheck: () => void adoption.recheckRepositoryFindings()
 },
@@ -134953,7 +134953,7 @@ onRead: (message) => agents.focusChannelMessage(message.id),
 cancel: agents.cancelChannelReply
 },
 busy: agentsState.sendingMessage,
-disabled,
+actionAvailability,
 error: agentsState.channelError,
 tracker: deliveryTracker,
 offline: disconnected,
@@ -145926,7 +145926,7 @@ proposalArrival,
 answerHandoff: answerHandoff?.changeID === current ? answerHandoff : void 0,
 stage,
 disconnected,
-disabled,
+actionAvailability,
 buildBusy,
 buildToPause,
 onClosePauseBuild: () => {

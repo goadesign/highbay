@@ -10973,7 +10973,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const quickMessage = {
     open: true, stage: "build", roles: [baseRole, blockedBuilder],
     working: new Set([baseRole.handle]),
-    words: "", recipient: { to: "guide" }, busy: true, disabled: false, error: null,
+    words: "", recipient: { to: "guide" }, busy: true, actionAvailability: "available", error: null,
     tracker: unread, onClose: () => {}, onWords: () => {}, onRecipient: () => {},
     onSend: () => {}, onOpenChannel: () => {},
   };
@@ -16562,7 +16562,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     words: "",
     recipient: { to: "guide" },
     busy: false,
-    disabled: false,
+    actionAvailability: "available",
     error: null,
     tracker: undefined,
     onClose: () => {},
@@ -24847,7 +24847,7 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
     opener.focus();
     const props = {
       selection: { kind: "finding", selection: "warn-gen", title: "Unmarked generated files", opening: { kind: "list" }, opener },
-      disabled: false, onClose, onRecheck: () => { rechecked = true; },
+      actionAvailability: "available", onClose, onRecheck: () => { rechecked = true; },
       request: async (operation, payload) => {
         requests.push({ operation, ...payload });
         if (operation === "get_repository_finding_file" && payload.path === paths[2]) {
@@ -24877,6 +24877,45 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
       .filter((note) => note === "Highbay can show text from regular files only.");
     assert.deepEqual(pagePaths(), paths.slice(0, 15));
     assert.deepEqual(availabilityNotes(), [], "an openable page needs no availability note");
+    const input = document.querySelector('input[aria-label="Find a path"]');
+    const form = input.closest("form");
+    // React can load before JSDOM and use its fallback input event setup.
+    input.attachEvent = () => {};
+    input.detachEvent = () => {};
+    const setValue = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value").set;
+    const editSearch = (value) => {
+      setValue.call(input, value);
+      input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+      input.dispatchEvent(new dom.window.KeyboardEvent("keyup", { bubbles: true }));
+    };
+    const submitSearch = () => {
+      form.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
+    };
+    const showAvailability = (actionAvailability) => React.act(async () => root.render(
+      React.createElement(view.exports.AffectedFilesPane, { ...props, actionAvailability })));
+    await React.act(() => {
+      input.focus();
+      editSearch("order");
+    });
+    input.setSelectionRange(1, 4);
+    const beforeReconnect = requests.length;
+    await showAvailability("reconnecting");
+    assert.equal(document.activeElement === input, true, "the query editor keeps focus across reconnect");
+    assert.deepEqual([input.disabled, input.selectionStart, input.selectionEnd, button("Search").disabled],
+      [false, 1, 4, true], "the draft is editable while searching is disabled");
+    await React.act(() => {
+      editSearch("orders");
+      submitSearch();
+    });
+    assert.equal(requests.length, beforeReconnect, "typing and submitting while disconnected do not read files");
+    await showAvailability("available");
+    assert.equal(input.value, "orders", "restoring the connection keeps the local draft");
+    assert.equal(requests.length, beforeReconnect, "restoring the connection does not apply the draft");
+    await React.act(submitSearch);
+    assert.equal(requests.at(-1).query, "orders", "explicit Search uses the edited draft");
+    await showAvailability("unavailable");
+    assert.equal(input.disabled, true, "a hard-unavailable session still disables the query editor");
+    await showAvailability("available");
     await React.act(async () => button("Next paths").click());
     assert.deepEqual(pagePaths(), paths.slice(0, 15), "a failed page read keeps the last usable list");
     assert.match(document.querySelector('[role="alert"]').textContent, /next page/);
@@ -24901,7 +24940,8 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
     assert.equal(document.activeElement === row, true, "Back focuses the original row");
     assert.equal(body.scrollTop, 147);
     assert.deepEqual(pagePaths(), openablePaths);
-    assert.equal(requests.filter(({ operation }) => operation === "list_repository_finding_files").length, 3);
+    assert.equal(requests.filter(({ operation }) => operation === "list_repository_finding_files").length, 4,
+      "returning from source does not add a request to the initial read, search, page read and retry");
     await React.act(async () => button("Previous paths").click());
     assert.deepEqual(pagePaths(), paths.slice(0, 15));
     assert.deepEqual(availabilityNotes(), [], "the reason leaves with the unavailable paths");
@@ -25103,7 +25143,7 @@ test("file path labels keep look-alike names apart in every Build and Discover l
     const reopen = document.createElement("button");
     document.body.append(reopen);
     const selection = { kind: "finding", selection: "warn-gen", title: "Unmarked generated files", opening: { kind: "file", path: trailing }, opener: reopen };
-    const fileProps = { disabled: false, onClose: () => {}, onRecheck: () => {} };
+    const fileProps = { actionAvailability: "available", onClose: () => {}, onRecheck: () => {} };
     await React.act(async () => root.render(React.createElement(React.Fragment, null,
       React.createElement(labels.RepositoryFindingFiles, {
         files: { selection: "warn-gen", preview: [{ path: trailing, regular: true }], total: 1 },
