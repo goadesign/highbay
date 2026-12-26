@@ -169,13 +169,15 @@ func (c *missingCopy) inspectCleanRegistration(
 	return registeredHead{branch: branch, commit: commit}, nil
 }
 
-// setupCopyRefusal gives the owner the path of the original copy and the step
-// that lets setup resume while preserving that copy and its registration.
+// setupCopyRefusal gives the owner the role's folder and the recovery step
+// for a folder that was moved or deleted.
 func setupCopyRefusal(role Role, reason string) error {
 	return roleError{
 		sentinel: ErrFolderInUse,
 		msg: fmt.Sprintf("Highbay could not restore %s in the project because %s. "+
-			"Return the original folder to that path, resolve any Git operation there, then retry build setup.",
+			"If you moved the folder, return it and finish any Git operation there. "+
+			"If you deleted it, preserve any staged changes in Git before repairing the checkout. "+
+			"Then retry build setup.",
 			role.Folder, reason),
 	}
 }

@@ -5345,8 +5345,8 @@ current slice's branch, and, when no verification settings are stored,
 commit `g0`. It adds `# Highbay's working copies.` and the copies' folders,
 such as `.highbay-build/` and `.highbay-tests/`, to the repository's own
 `.git/info/exclude` file, never to a tracked file, so `git status` stays
-clean. Starting a build creates any missing working copy and leaves existing
-copies where they are; when each worker first reads its assignment for a new
+clean. Build setup prepares missing working copies and leaves existing
+copies where they are. When each worker first reads its assignment for a new
 numbered build, Highbay switches its copy to its branch (first committing any
 uncommitted files left on an earlier build branch of that role onto that
 earlier branch with `Left uncommitted when change <id> started`). Highbay
@@ -5360,8 +5360,12 @@ differ from both the last commit and the files Highbay would record. Highbay
 keeps that staged version, names a path and stops before moving the branch.
 Save the staged work, resolve any conflict or move the ignored file before
 reading the assignment again. Highbay applies the same check when recording
-accepted tests on `highbay/tests-<n>`. Deleting a working copy loses only
-uncommitted work. The next build recreates the folder.
+accepted tests on `highbay/tests-<n>`.
+
+If a working copy's folder is deleted, Git retains the branch and its
+commits. Its record for that folder can also retain staged changes. Unstaged
+and untracked files can only come from the original folder or a backup.
+See [Build controls](#build-controls) for a missing folder that stops setup.
 
 If the assigned files and index are already installed after a stopped switch,
 Highbay lets Git finish the branch switch. A partly installed checkout requires
@@ -5470,13 +5474,19 @@ and its reason on the latest target. Resuming a paused build or restarting
 Highbay leaves that work stopped. After addressing the reason, use
 `finish_build_setup` with the latest accepted target ID.
 
-If a registered working copy's folder is missing, setup uses the existing
-registration when its index matches its checked-out commit. Setup stops if
-Git still holds staged changes, a lock, or an unfinished operation. If you
-moved the original folder, return it to the named location, finish any Git
-operation there, and choose **Retry build setup**. If a submitted Tester
-report still needs the missing folder, wait for Highbay to record the check
-failure before retrying setup.
+If a working copy's folder is missing, an
+[interrupted branch update](#interrupted-working-copy-updates) can hold its
+recovery. Otherwise, setup restores the folder in its existing Git
+registration when the index matches its checked-out commit and Git has
+no lock or unfinished operation there. If you moved the folder, return it
+to the named location and finish any Git operation there. If you deleted
+it, preserve any surviving staged changes in Git before repairing the
+checkout. Setup remains stopped while a missing folder has staged changes
+or an index Highbay cannot verify. After addressing the reason, choose
+**Retry build setup**.
+
+If a submitted Tester report still needs the missing folder, wait for
+Highbay to record the check failure before retrying setup.
 
 If Highbay could not confirm that its Go commands stopped, it keeps their
 files. The person running Highbay checks that the commands have ended before
