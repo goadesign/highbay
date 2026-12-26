@@ -568,47 +568,42 @@ func linksTo(dir, admin string) (bool, error) {
 
 // branchInUse states why MakeCopy refuses a copy of the branch h holds for
 // role: the branch, where its holder is when the path can be shown, what is
-// at that path, and the owner's shortest next step, then the Reference
-// section with the steps. A lock makes the step checking with whoever locked
-// it, since the copy may be someone else's. The message holds no command and
-// never suggests removing anything. A path is quoted, and one with a
-// character that is not printed is left out so its contents cannot imitate
-// instructions.
+// at that path, and the owner's shortest next step. A lock makes the step
+// checking with whoever locked it, since the copy may be someone else's. The
+// message holds no command and never suggests removing anything. A path is
+// quoted, and one with a character that is not printed is left out so its
+// contents cannot imitate instructions.
 func branchInUse(h branchHolder, role Role) error {
 	msg := fmt.Sprintf("branch %s, which Highbay reserves for %s, is held by another working copy",
 		h.branch, role.copyName())
 	if printableName(h.path) {
 		msg += " at " + shquote.Quote(h.path) + "."
 	} else {
-		msg += ", at a path that is not shown because it holds a line break or another character that is not printed."
+		msg += " at a path not shown because it holds a character that is not printed."
 	}
 	switch h.entry {
 	case holderNothingAtPath:
-		msg += " Nothing is at that path, and Git cannot tell whether the copy was moved or deleted. " +
-			"Its registration can still hold staged changes."
+		msg += " Nothing is there now; Git cannot tell whether it was moved or deleted, and its registration " +
+			"may still hold staged changes."
 	case holderNotAFolder:
-		msg += " Something other than a folder is at that path, and Highbay did not look inside it."
+		msg += " Something other than a folder is there; Highbay did not look inside."
 	case holderFolderWithoutGitEntry:
-		msg += " The folder there has no .git entry, so Git cannot reach the copy in it. " +
-			"Its registration can still hold staged changes."
+		msg += " The folder there has no .git entry, and its registration may still hold staged changes."
 	}
 	switch {
 	case h.locked:
-		msg += " Git has locked that copy's registration, so it may belong to someone else: check with whoever " +
-			"locked it before changing anything there."
+		msg += " Git has locked its registration, so it may be someone else's: check with whoever locked it " +
+			"before changing anything."
 	case h.entry == holderNothingAtPath:
-		msg += " If you moved the copy, reconnect it where it is now; if it was deleted, recover it before trying again."
+		msg += " If you moved it, reconnect it where it is now; if it was deleted, recover it, then try again."
 	case h.entry == holderNotAFolder:
 		msg += " Check what it is before changing anything."
 	case h.entry == holderFolderWithoutGitEntry:
-		msg += " If it is your working copy, keep its files, reconnect it to the project and switch it to another " +
-			"branch, then try again."
+		msg += " If it is your copy, keep its files, reconnect it and switch it to another branch, then try again."
 	default:
-		msg += " If that folder is your working copy of this project, save its work and switch it to another " +
-			"branch, then try again."
+		msg += " If it is your copy of this project, save its work and switch it to another branch, then try again."
 	}
-	return roleError{sentinel: ErrBranchInUse, msg: msg + ` The Reference's section "Freeing a reserved branch ` +
-		`held by an external working copy" has the steps.`}
+	return roleError{sentinel: ErrBranchInUse, msg: msg}
 }
 
 // printableName reports whether path can be shown in a message: it is valid
