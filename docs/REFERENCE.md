@@ -4961,6 +4961,12 @@ the copy is missing, `service_not_in_progress` (`409`) when the service is
 queued or finished, and `working_copy_busy` (`409`) while Highbay uses the copy
 for another operation. Reopen the list if the Builder or its copy changed
 during the read (`409`). A replaced target returns `target_changed` (`409`).
+When the copy's folder holds something Highbay can't verify as the Builder's
+copy, or Git or the file system can't read the copy, Highbay returns
+`unavailable` (`503`). Each refusal about the copy names its folder in the
+project and how to read it again: a missing copy's files open again from
+Build, and the other refusals name the control that repeats the read. The
+server trace of the read records the error Git or the file system reported.
 
 #### `get_build_working_copy_file`
 
@@ -5016,8 +5022,10 @@ or resumes checking the Tester's already submitted report. A replaced target ret
 an unfinished operation or an index lock, the response identifies it and Build
 keeps the last completed review. If the checkout or proposed update has changed,
 the check returns `conflict` and lets Highbay retry with a fresh check before
-writing. A failed Git read or record write returns
-`unavailable` (`503`).
+writing. A missing copy, a folder Highbay can't verify as the worker's copy,
+a failed Git read or a failed record write returns `unavailable` (`503`). A
+refusal about the copy names its folder in the project and the step to take
+before **Check again**. The server trace of the check records Git's error.
 
 #### `list_build_ignored_collision_paths`
 
@@ -5031,8 +5039,13 @@ current count. When present, send `next_cursor` as `cursor` for the next
 page. If the live list changes, the continuation returns `conflict`
 (`409`). Open the list again from its first page. If the saved update no
 longer matches the current checkout, use **Check again**. A closed review returns
-`not_found` (`404`). Reading these names grants no access to file contents
-and leaves the saved review and assignment untouched.
+`not_found` (`404`). When the copy is missing, its folder holds something
+Highbay can't verify as the worker's copy, or Highbay can't read it, the list
+returns `unavailable` (`503`) with the copy's folder in the project and the
+step to take before **Reopen current paths**. The server trace of the listing
+records Git's error. Reading these names
+grants no access to file contents and leaves the saved review and assignment
+untouched.
 
 #### Interrupted working copy updates
 
@@ -5645,8 +5658,11 @@ Highbay leaves that work stopped. After addressing the reason, use
 Setup stops if the working copy's folder is missing and Git still has its
 registration. That registration may contain staged work or still belong to
 a folder moved outside Git. If you moved the folder, return it to the named
-location and select **Retry build setup**. If the build shows an
-[interrupted branch update](#interrupted-working-copy-updates), open its
+location and select **Retry build setup**. If Highbay can't check the
+copy's folder or its Git registration, setup stops without a working copy
+review and asks you to check that Highbay can read the project and its Git
+files before **Retry build setup**. The server trace of the setup records the
+error. If the build shows an [interrupted branch update](#interrupted-working-copy-updates), open its
 working copy review for the actions currently available.
 
 If Highbay could not confirm that its Go commands stopped, it keeps their
