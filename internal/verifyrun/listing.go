@@ -36,6 +36,13 @@ type (
 	}
 )
 
+// ErrTargetLatestDamaged reports that a target has a damaged verification run
+// newer than its newest readable run (or no readable run remains), so
+// LatestTargetRequest cannot determine whether the target's latest check
+// passed. Callers test for it with errors.Is to distinguish per-target run
+// damage from failures reading the runs directory itself.
+var ErrTargetLatestDamaged = errors.New("target latest verification run is damaged")
+
 // List returns the saved verification runs under root whose request.json names
 // owner and changeID, ordered by AcceptedAt descending and tie-broken by RunID
 // ascending. A missing root directory returns no runs because Start creates
@@ -82,8 +89,10 @@ func ListBuild(root, owner string, number int, startedAt time.Time) ([]Run, []Da
 }
 
 // LatestTargetRequest returns the newest readable run's request for this owner
-// and target. It fails when a damaged request or result could be newer than
-// that run. Only the newest readable request needs its result inspected.
+// and target. It returns an error matching ErrTargetLatestDamaged when a
+// damaged request or result could be newer than that run, leaving runs
+// directory read failures distinct. Only the newest readable request needs its
+// result inspected.
 func LatestTargetRequest(root, owner, targetID string) (Request, bool, error) {
 	requests, damaged, err := publishedRequests(root, func(req Request) bool {
 		return req.Owner == owner && req.StoryContext.TargetID == targetID
@@ -103,7 +112,7 @@ func LatestTargetRequest(root, owner, targetID string) (Request, bool, error) {
 		}
 	}
 	if damage := targetLatestDamage(runs, damaged, targetID); damage != nil {
-		return Request{}, false, damage.Err
+		return Request{}, false, fmt.Errorf("%w: %w", ErrTargetLatestDamaged, damage.Err)
 	}
 	if len(runs) == 0 {
 		return Request{}, false, nil

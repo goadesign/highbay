@@ -171,10 +171,10 @@ var TesterCopyAssignment = Type("TesterCopyAssignment", func() {
 	Description("The held Tester working copy serves the build's acceptance tests.")
 })
 
-// WorkingCopyUpdate identifies an assigned branch update the owner can check.
+// WorkingCopyUpdate identifies a Builder or Tester working copy review.
 var WorkingCopyUpdate = Type("WorkingCopyUpdate", func() {
-	Description("The recorded update of a Builder or Tester working copy. It stays available after the build that started it closes.")
-	Attribute("id", WorkingCopyUpdateID, "The saved update to check.")
+	Description("The open review of a Builder or Tester working copy. An accepted hold stays available after the build that started it closes.")
+	Attribute("id", WorkingCopyUpdateID, "The saved working copy review to open.")
 	OneOf("role", "The assignment whose working copy is held.", func() {
 		TypeName("WorkingCopyAssignment")
 		Meta("oneof:json:flatten")
@@ -183,56 +183,135 @@ var WorkingCopyUpdate = Type("WorkingCopyUpdate", func() {
 		Attribute("test_writer", TesterCopyAssignment, "The Tester assigned to the build.")
 	})
 	Attribute("folder", String, "Repository-relative folder holding the working copy.")
-	Attribute("branch", String, "The branch checked out when the update was admitted.")
+	OneOf("subject", "The saved reason the person can review this working copy.", func() {
+		TypeName("WorkingCopyReviewSubject")
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "kind")
+		Attribute("branch_update", WorkingCopyBranchUpdate, "The working copy stopped while being updated on its branch.")
+		Attribute("missing_setup_copy", MissingSetupWorkingCopy, "Build setup found the working copy missing while Git still registered it.")
+	})
 	Attribute("busy", Boolean, "The working copy is in use. The owner can check when the operation ends.")
-	Required("id", "role", "folder", "branch", "busy")
+	Required("id", "role", "folder", "subject", "busy")
 })
 
-// WorkingCopyUpdateID identifies one admitted checkout update.
+// WorkingCopyBranchUpdate identifies the branch of an interrupted update.
+var WorkingCopyBranchUpdate = Type("WorkingCopyBranchUpdate", func() {
+	Description("The branch the Builder or Tester was on when Highbay accepted the interrupted update.")
+	Attribute("branch", String, "Name of the branch Highbay was updating.", func() { MinLength(1) })
+	Required("branch")
+})
+
+// MissingSetupWorkingCopy identifies the build setup that found a copy missing.
+var MissingSetupWorkingCopy = Type("MissingSetupWorkingCopy", func() {
+	Description("The working copy was missing when the owner’s build was being prepared. The setup stop is reviewable before the owner accepts a hold.")
+	Attribute("target_id", BuildTargetID, "The target setup that found the working copy missing.")
+	Attribute("state", String, "Offered when the open setup awaits a recovery decision, held_for_setup when an accepted hold blocks the open setup, or held when the review remains open independently of setup.", func() {
+		Enum("offered", "held_for_setup", "held")
+	})
+	Required("target_id", "state")
+})
+
+// WorkingCopyUpdateID identifies one saved working copy review.
 var WorkingCopyUpdateID = Type("WorkingCopyUpdateID", String, func() {
-	Description("Identity of one recorded Builder or Tester branch update.")
+	Description("Identity of one recorded Builder or Tester working copy review.")
 	Pattern("^[0-9a-f]{32}$")
 })
 
-// WorkingCopyPreparationID identifies a preserved attempt awaiting owner review.
+// WorkingCopyPreparationID identifies a stopped attempt awaiting owner review.
 var WorkingCopyPreparationID = Type("WorkingCopyPreparationID", String, func() {
-	Description("Identifies the attempt that stopped when Highbay could not verify its files.")
+	Description("Identifies an earlier restoration attempt that stopped before completion.")
 	Pattern("^[0-9a-f]{32}$")
 })
 
-// WorkingCopyPreparation identifies the material the owner preserves on retry.
+// WorkingCopyPreparation identifies an earlier stopped attempt the owner can inspect.
 var WorkingCopyPreparation = Type("WorkingCopyPreparation", func() {
-	Description("The stopped attempt the owner reviews before trying again with a new copy.")
-	Attribute("id", WorkingCopyPreparationID, "The attempt to name when the owner decides to try again.")
-	Attribute("folder", String, "The local folder where files from the attempt stay, when Highbay still finds that folder.", func() { MinLength(1) })
+	Description("An earlier stopped restoration attempt and its located folder path when Highbay finds one. Highbay never moves or deletes this folder.")
+	Attribute("id", WorkingCopyPreparationID, "The stopped attempt covered by this review.")
+	Attribute("folder", String, "A local folder matching the stopped attempt’s recorded name, when Highbay locates one.", func() { MinLength(1) })
 	Required("id")
 })
 
 // WorkingCopyUpdateReview reports what the owner can safely do with a copy.
 var WorkingCopyUpdateReview = Type("WorkingCopyUpdateReview", func() {
-	Description("Read-only inspection of one interrupted update and the tracked paths it affects. The status determines the next action. Inspecting the update changes no files or branch.")
-	Attribute("status", String, "Whether the update can finish, the previous files can be restored, a deleted copy can be recreated, the copy can be released, or what keeps the copy held.", func() {
+	Description("Read-only inspection of an open working copy review. For a branch update, files lists the earlier recorded committed comparison. When a missing copy has a verified Git staging source, setup_source carries its staged comparison separately. review_version binds every displayed fact for resolve_working_copy_update and restore_missing_working_copy. Inspecting changes no files or branch.")
+	Attribute("status", String, "The action the owner can take now or the condition keeping the working copy held.", func() {
 		Enum(
-			"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_recreate", "ready_to_release_deleted",
+			"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_release_report_again",
+			"ready_to_recreate", "ready_to_release_deleted", "ready_to_release_moved",
 			"restore_blocked", "mixed", "paused", "copy_replaced", "busy",
 			"git_index_locked", "evidence_missing", "registration_gone", "registration_changed",
-			"registration_locked", "staged_state_unusable", "recreation_unsupported",
+			"branch_in_use", "registration_locked", "staged_state_unusable", "recreation_unsupported",
+			"needs_reconciliation", "inspection_incomplete", "waiting_for_tester_check",
 		)
 	})
-	Attribute("previous_preparation", WorkingCopyPreparation, "The attempt that stopped, shown to the project owner before they try again with a new copy.")
-	Attribute("files", ArrayOf(WorkingCopyUpdateFile), "The next page of files changed between the recorded commits.")
-	Attribute("comparison_available", Boolean, "Whether the project repository still holds both recorded commits for inspection.")
-	Attribute("total_paths", Int, "Number of known affected tracked paths across all pages.", func() { Minimum(0) })
-	Attribute("next_offset", Int, "The next offset into this update's immutable list of affected paths.", func() {
-		Minimum(1)
-	})
-	Required("status", "files", "comparison_available", "total_paths")
+	Attribute("review_version", WorkingCopyReviewVersion, "Opaque version binding this review’s hold, active build placement, report state, Git state, and stopped-attempt evidence. Send this exact value when resolving or restoring.")
+	Attribute("previous_preparation", WorkingCopyPreparation, "An earlier stopped attempt shown to the project owner while the working copy is held.")
+	Attribute("setup_source", WorkingCopySetupSource, "The verified Git commit and staged files currently read from Git’s index (for missing-copy restoration or staged-change inspection on a present copy), paged independently of any earlier committed comparison.")
+	Attribute("reconciliation", WorkingCopyReconciliation, "The changes, commits, branch, report, or entries the owner must review or reconcile before releasing a copy.")
+	Attribute("branch_in_use_reason", String, "The observed external working copy holding this slot’s reserved branch and the owner’s next step, set when status is branch_in_use.", func() { MinLength(1) })
+	Attribute("files", ArrayOf(WorkingCopyUpdateFile), "The requested page of paths changed between the recorded commits of a branch update. Empty for a missing setup copy.")
+	Attribute("comparison_available", Boolean, "Whether the earlier committed comparison of a branch update is available for inspection.")
+	Attribute("offset", Int, "Number of paths preceding this page in the earlier committed comparison.", func() { Minimum(0) })
+	Attribute("total_paths", Int, "Number of known affected tracked paths across all pages of the earlier committed comparison.", func() { Minimum(0) })
+	Attribute("previous_page", WorkingCopyReviewPage, "Use this value to return to the preceding page of the earlier committed comparison.")
+	Attribute("next_page", WorkingCopyReviewPage, "Use this value to read the next page of the earlier committed comparison.")
+	Required("status", "review_version", "files", "comparison_available", "offset", "total_paths")
 })
 
-// WorkingCopyUpdateFile addresses a changed path in a recorded update.
+// WorkingCopySetupSource identifies the live staged Git source available to restore.
+var WorkingCopySetupSource = Type("WorkingCopySetupSource", func() {
+	Description("The working copy’s checked-out commit and verified staging area read from Git now. Its paged file listing stays independent of any earlier committed branch-update comparison.")
+	Attribute("commit", String, "The commit this working copy has checked out.", func() {
+		Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
+	})
+	Attribute("branch", String, "The checked-out local branch. Absent when the working copy is detached.", func() { MinLength(1) })
+	Attribute("staged_edits", Boolean, "Whether Git’s staged files differ from the checked-out commit. Restored staged edits keep the copy held.")
+	Attribute("files", ArrayOf(WorkingCopyUpdateFile), "The requested page of staged file differences between commit and the verified Git index.")
+	Attribute("offset", Int, "Number of staged paths preceding this page.", func() { Minimum(0) })
+	Attribute("total_paths", Int, "Total number of staged differences in this verified comparison.", func() { Minimum(0) })
+	Attribute("previous_page", WorkingCopyReviewPage, "Use this value in staged_page to return to the preceding page of the same staged comparison.")
+	Attribute("next_page", WorkingCopyReviewPage, "Use this value in staged_page to read the next page of the same staged comparison.")
+	Required("commit", "staged_edits", "files", "offset", "total_paths")
+})
+
+// WorkingCopyReconciliation describes what keeps a present working copy held.
+var WorkingCopyReconciliation = Type("WorkingCopyReconciliation", func() {
+	Description("Work, ignored files, branch mismatch, newer or unrelated commits, another pending report, or unchecked entries that prevent release.")
+	Attribute("reason", String, "What Highbay found in the working copy or open build.", func() {
+		Enum(
+			"changed_files", "ignored_files", "unchecked_files", "unkept_commit",
+			"other_branch", "later_commits", "unrelated_commits", "different_report", "additional_entries",
+		)
+	})
+	Attribute("branch", String, "The local branch currently checked out when reason is other_branch, later_commits, or unrelated_commits.", func() { MinLength(1) })
+	Attribute("paths", ArrayOf(String), "Examples of affected paths, escaped for display. An empty list means no example path is available.")
+	Required("reason", "paths")
+})
+
+// WorkingCopyReviewVersion identifies the exact Git and saved build evidence.
+var WorkingCopyReviewVersion = Type("WorkingCopyReviewVersion", String, func() {
+	Description("Opaque version of a working copy review, used to refuse an action if the reviewed Git or build facts changed.")
+	Pattern("^[0-9a-f]{64}$")
+})
+
+// WorkingCopyReviewPage identifies one page of a reviewed comparison.
+var WorkingCopyReviewPage = Type("WorkingCopyReviewPage", String, func() {
+	Description("Opaque position in one working copy review. Pass the value returned by the adjacent page.")
+	Pattern("^[A-Za-z0-9_-]+$")
+	MaxLength(128)
+})
+
+// WorkingCopyReviewFileKey identifies one path in a reviewed comparison.
+var WorkingCopyReviewFileKey = Type("WorkingCopyReviewFileKey", String, func() {
+	Description("Opaque key from a working copy review’s file listing. It selects the file and, for staged files, the exact reviewed versions.")
+	Pattern("^[A-Za-z0-9_-]+$")
+	MaxLength(8192)
+})
+
+// WorkingCopyUpdateFile addresses a changed path in a working copy review.
 var WorkingCopyUpdateFile = Type("WorkingCopyUpdateFile", func() {
-	Description("A path that changed between the two recorded commits. The key opens its committed file versions.")
-	Attribute("key", GitPathKey, "The exact Git path in the recorded comparison.")
+	Description("A path that differs in the reviewed Git versions. The key opens the versions from the same review.")
+	Attribute("key", WorkingCopyReviewFileKey, "The key selecting this file in the reviewed comparison.")
 	Attribute("name", String, "The repository-relative path escaped for display.")
 	Required("key", "name")
 })

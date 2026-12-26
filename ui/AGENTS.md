@@ -247,6 +247,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | --- | --- |
 | `Button`, `LinkButton` | Advance a task or open a view from a text action. |
 | `Badge`, `Alert` | Display an observed status or group a message with a recovery step. |
+| `ExternalBranchRecoveryLink` | Link directly to the Reference section for freeing a reserved build branch held by an external working copy. |
 | `FileInput`, `Textarea` | Keep native file selection and themed multiline editing. |
 | `Checkbox`, `TextInput` | Choose a labeled boolean or single-line text setting with themed controls. |
 | `Select`, `SelectOption` | Choose one option from a themed Radix combobox list. |
