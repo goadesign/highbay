@@ -1,7 +1,7 @@
 // Baseline check execution, captured check-output reading, isolated baseline
 // test repair, and migrate-first legacy cleanup orchestration for Discover.
 import {
-  baselineEvidenceForOperation, continueError, currentServiceImports, type BaselineLogSelection,
+  baselineEvidenceForOperation, continueError, currentServiceImports, type BaselineFailureList, type BaselineLogSelection,
   type BaselineOutputState, type CheckDetails, type FocusTargetRef,
 } from "./domain/adoption";
 import type { AffectedFilesSelection } from "./features/project/affected-files-pane";
@@ -123,10 +123,12 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   // before a newer change is dropped.
   let evidenceSeq = 0;
   let outputRead: AbortController | undefined;
+  let previewRead: AbortController | undefined;
   let reportSeq = 0;
   let sourceRead: AbortController | undefined;
   const state = {
     baseline: actionState<"start">(),
+    baselinePreview: null as { opID: string; list: BaselineFailureList } | null,
     migration: actionState<"start" | "stop" | "resume" | "continue">(),
     repair: actionState<"start" | "approve" | "discard">(),
     confirmedRepairKey: null as string | null,
@@ -146,6 +148,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     reviewDiff.resetSession();
     reportSeq += 1;
     clearEvidence();
+    clearBaselinePreview();
     state.baseline = actionState();
     state.migration = actionState();
     checks.reset();
@@ -355,18 +358,63 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     host.render();
   }
 
+  function clearBaselinePreview() {
+    previewRead?.abort();
+    previewRead = undefined;
+    state.baselinePreview = null;
+  }
+
+  // ensureBaselinePreview loads the first page of named failures for the
+  // currently displayed failed baseline check so the card can show a direct
+  // failure row without polling or duplicating page-1 reads when opened.
+  async function ensureBaselinePreview(opID: string) {
+    if (!host.canAct() || opID === "" || state.baselinePreview?.opID === opID) return;
+    clearBaselinePreview();
+    const controller = new AbortController();
+    previewRead = controller;
+    const list: BaselineFailureList = { page: null, loading: true, error: null };
+    const entry = { opID, list };
+    state.baselinePreview = entry;
+    const result = await host.request("get_baseline_test_failures", { op_id: opID, log_details: true }, controller.signal);
+    if (controller.signal.aborted || state.baselinePreview !== entry) return;
+    if (previewRead === controller) previewRead = undefined;
+    list.loading = false;
+    if (result.ok) {
+      list.page = result.result;
+    } else {
+      list.error = result.message;
+    }
+    host.render();
+  }
+
   // Open the saved check and load its failure index independently of the log.
   function openBaselineOutput(
     opID: string, title: string, opener: HTMLButtonElement, details?: CheckDetails, fallbackFocus?: FocusTargetRef,
   ) {
     if (!host.canAct()) return;
+    const cached = state.baselinePreview?.opID === opID ? state.baselinePreview.list.page : null;
     const output = {
       ...newOutput(opID, title),
       details,
-      failures: { page: null, loading: false, error: null },
+      failures: { page: cached, loading: false, error: null },
     };
     showEvidence({ kind: "output", output, opener, fallbackFocus });
-    void loadBaselineFailures();
+    if (cached === null) void loadBaselineFailures();
+  }
+
+  // openBaselineTestFailure opens one concrete failed test directly to its
+  // saved output and checked source while retaining the failure list for Back.
+  function openBaselineTestFailure(
+    opID: string, title: string, failure: BaselineTestFailure, opener: HTMLButtonElement, fallbackFocus?: FocusTargetRef,
+  ) {
+    if (!host.canAct()) return;
+    const cached = state.baselinePreview?.opID === opID ? state.baselinePreview.list.page : null;
+    const output = {
+      ...newOutput(opID, title),
+      failures: { page: cached, loading: false, error: null },
+    };
+    showEvidence({ kind: "output", output, opener, fallbackFocus });
+    openBaselineFailure(failure);
   }
 
   // openBaselineFailure reads the exact test's output and checked source.
@@ -574,6 +622,10 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   ) {
     const pendingChecks = [adoption?.unconfirmed_check?.op_id, testerCheck?.op_id];
     checks.reconcile(adoption, pendingChecks);
+    if (state.baselinePreview !== null &&
+      (adoption?.next_action !== "fix_tests" || adoption.baseline?.op_id !== state.baselinePreview.opID)) {
+      clearBaselinePreview();
+    }
     const output = shownOutput();
     if (output?.failures !== undefined && baselineEvidenceForOperation(output.opID, adoption, repair) === undefined) {
       clearEvidence();
@@ -804,7 +856,9 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     openCheckGuide,
     isCheckGuideOpen,
     openOutput,
+    ensureBaselinePreview,
     openBaselineOutput,
+    openBaselineTestFailure,
     returnToBaselineFailures,
     loadBaselineFailures,
     openBaselineFailure,

@@ -8,14 +8,14 @@ import type {
 } from "../../types";
 import {
   baselineAwaitsCleanup, baselineRecovery, baselineSummary, baselineTestsPurpose, canRunFirstBaseline, dependencyCheckFailure, designStartNotice,
-  findingBadge, hasServiceCheck, isGoRepositoryClass,
+  failedBaselineCopy, findingBadge, hasServiceCheck, isGoRepositoryClass,
   heldDesign, repositoryBlockers, repositoryCheckWaitDetail, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, restartableCheck,
   retryableBaselineCleanup, runningCheckFor, setupHeadingNamesBaseline, shortCommit, stopHoldsDesign, stoppableCheck,
-  type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineOutputState,
-  type BoundaryChoice, type BoundaryReview, type OpenCheckOutput, type OpenRequestCheck, type StartState,
+  type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineFailureList, type BaselineOutputState,
+  type BoundaryChoice, type BoundaryReview, type OpenBaselineTestFailure, type OpenCheckOutput, type OpenRequestCheck, type StartState,
 } from "../../domain/adoption";
 import { displayFilePath } from "../../domain/file-paths";
-import { BaselineTestFailures, CodeIdentifier, revealFailureRow } from "./baseline-test-failures";
+import { BaselineTestFailures, CodeIdentifier, FailedBaselinePreview, revealFailureRow } from "./baseline-test-failures";
 import { BaselineTestSourceView, type BaselineSourcePosition } from "./baseline-test-source";
 import { CheckOutputLog } from "./check-output-log";
 import type { AffectedFilesSelection } from "./affected-files-pane";
@@ -47,6 +47,10 @@ interface AdoptionPanelProps {
   repairError?: string | null;
   primaryBaselineAction?: boolean;
   discoverOpening?: boolean;
+  composerReady?: boolean;
+  migrationHeld?: boolean;
+  planActionShown?: boolean;
+  failedPreview?: BaselineFailureList;
   // importReviewEvidence replaces the separate baseline summary for the result the owner is reviewing.
   importReviewEvidence?: React.ReactNode;
   showBoundaryReviewBadge?: boolean;
@@ -73,6 +77,8 @@ interface AdoptionPanelProps {
   onStartRepair?: (commit: string) => void;
   onOpenOutput: OpenCheckOutput;
   onOpenBaselineOutput?: OpenCheckOutput;
+  onEnsureFailedPreview?: (opID: string) => void;
+  onOpenFailedTest?: OpenBaselineTestFailure;
   // onRefresh reads the workspace again, which scans the repository again. It
   // resolves true once that read, or a later read of the same page that
   // replaced it, is shown.
@@ -129,6 +135,10 @@ export function AdoptionPanel({
   repairError = null,
   primaryBaselineAction = false,
   discoverOpening = false,
+  composerReady = false,
+  migrationHeld = false,
+  planActionShown = false,
+  failedPreview,
   importReviewEvidence,
   showBoundaryReviewBadge = true,
   hideServiceNotice = false,
@@ -147,6 +157,8 @@ export function AdoptionPanel({
   onStartRepair,
   onOpenOutput,
   onOpenBaselineOutput,
+  onEnsureFailedPreview,
+  onOpenFailedTest,
   onRefresh,
   renderFindingFiles,
 }: AdoptionPanelProps) {
@@ -264,7 +276,7 @@ export function AdoptionPanel({
   const repairHelp = recovery && onStartRepair !== undefined
     ? "Prepare a fix starts a repair on a separate branch and runs the original tests. You review the changes before merging."
     : undefined;
-  const compactRecovery = inFeatureBrief && recovery;
+  const compactRecovery = inFeatureBrief && failedCheck;
   const outputPaneTitle = failedTests ? "Baseline tests failed"
     : baselineOnlyOutput ? "Baseline test output" : checkDetails?.title ?? "Baseline check output";
   const quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info");
@@ -298,7 +310,7 @@ export function AdoptionPanel({
   const openOutput = canViewOutput ? (
     <Button
       ref={recoverFocus}
-      variant={recovery && !discoverOpening ? "primary" : "secondary"}
+      variant={failedCheck && !composerReady ? "primary" : "secondary"}
       disabled={disabled}
       aria-pressed={outputOpen || undefined}
       onClick={(event) => openCheckOutput(baseline.op_id, outputPaneTitle, event.currentTarget, checkDetails, headingRef)}
@@ -391,9 +403,9 @@ export function AdoptionPanel({
         <div className="adoption-baseline" data-recovery={compactRecovery || undefined}>
           {compactRecovery ? (
             <p ref={setHeading} id={baselineNoticeID} className="adoption-baseline-copy" tabIndex={-1}>
-              {baseline === undefined ? null : <>Checked commit <code>{shortCommit(baseline.commit)}</code>.{" "}</>}
-              {requestSaved ? "Your request is saved. " : null}
-              Rerun the tests locally. Commit your fix to test it here. {continuesRequest ?? "Tests must pass before design can continue."}
+              {openRequest === "other_commit" && baseline !== undefined ? <>Checked commit <code>{shortCommit(baseline.commit)}</code>.{" "}</> : null}
+              {failedBaselineCopy(adoption, { migrationHeld, otherCommit: openRequest === "other_commit", planActionShown })}
+              {adoption.repository_check_wait === undefined ? null : ` ${repositoryCheckWaitDetail(adoption.repository_check_wait)}`}
             </p>
           ) : (
             <>
@@ -427,6 +439,16 @@ export function AdoptionPanel({
               )}
             </>
           )}
+          {failedCheck && baseline !== undefined && baseline.op_id !== "" && onOpenFailedTest !== undefined ? (
+            <FailedBaselinePreview
+              opID={baseline.op_id}
+              preview={failedPreview}
+              modulePath={repository.module_path ?? baseline.module_path}
+              disabled={disabled}
+              onEnsure={onEnsureFailedPreview}
+              onOpenTest={(failure, opener) => onOpenFailedTest(baseline.op_id, outputPaneTitle, failure, opener, headingRef)}
+            />
+          ) : null}
           {baselineError === null ? null : <p className="workspace-error" role="alert">{baselineError}</p>}
           {baselineChangeError === null ? null : (
             <p className="workspace-error" role="alert">{baselineChangeError}</p>

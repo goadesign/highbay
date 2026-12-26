@@ -99,6 +99,7 @@ export function serviceCheckRetryable(
 export function checkRecoveryOffered(workspace: Pick<WorkspaceOverview, "adoption" | "designing" | "migration">): boolean {
   const { adoption, designing, migration } = workspace;
   if (adoption?.unconfirmed_check !== undefined) return true;
+  if (checkoutSetupStep(adoption) === "fix_tests") return true;
   if (restartableCheck(adoption) !== undefined || retryableBaselineCleanup(adoption) !== undefined) return true;
   if (adoption?.next_action === "rerun_baseline" && adoption.baseline !== undefined) return true;
   const failed = adoption?.next_action === "retry_design_dependencies" || adoption?.next_action === "retry_service_imports";

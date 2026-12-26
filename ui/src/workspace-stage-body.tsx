@@ -145,7 +145,7 @@ export interface WorkspaceStageBodyProps {
   onSendBrief: (changeID: string) => void;
   onContinueDesign: WorkspaceBriefStageProps["onContinueDesign"];
   composer: (keepImportsAt?: string) => React.ReactNode;
-  hasUnsavedRequest: boolean;
+  hasUnsavedRequest: boolean; planningDraftReady?: boolean;
   adoption: AdoptionController;
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey: string | undefined;
@@ -170,7 +170,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     draftScope, projectName, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
     onAgreeProposal, onUpdateProposal, requestActions, savedServiceChoices, savedStrategyChoices,
     onChangeSavedService, onChangeSavedStrategy, onStartSavedBrief,
-    onSendBrief, onContinueDesign, composer, hasUnsavedRequest, adoption,
+    onSendBrief, onContinueDesign, composer, hasUnsavedRequest, planningDraftReady, adoption,
     reviewOpen, onToggleReview,
     serviceTitles, singleServiceKey, agents, companion, onNavigate, onReplaceNavigate, onRefresh, onRender, onUpdateBuild,
   } = props;
@@ -271,7 +271,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       disabled: buildBusy || missingAgreementTitle,
     }));
     const discover = projectDiscoverEntry({
-      scope: draftScope, projectName, workspace, activeRepair, controller: adoption, disabled, composer, hasUnsavedRequest,
+      scope: draftScope, projectName, workspace, activeRepair, controller: adoption, disabled, composer, hasUnsavedRequest, planningDraftReady,
       renderAdoptionPanel,
     });
     return (
