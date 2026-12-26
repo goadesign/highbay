@@ -7433,17 +7433,17 @@ test("a sent Set aside counts as set aside only when its reply or a later read s
     ["a lost reply the read shows landed", lost, read([agreement]), { kind: "set_aside" }],
     ["a refusal after someone else set it aside", conflict, read([agreement]), { kind: "set_aside" }],
     // The request may still arrive after the read, so the old place proves nothing.
-    ["a lost reply the read does not show", lost, read([]), { kind: "unconfirmed", reread: true }],
+    ["a lost reply the read does not show", lost, read([]), { kind: "unconfirmed" }],
     ["an earlier revision set aside", lost, read([{ ...agreement, request_revision: "refunds@1" }]),
-      { kind: "unconfirmed", reread: true }],
-    ["a lost reply without a read", lost, undefined, { kind: "unconfirmed", reread: false }],
-    ["a server failure that declares nothing", failed, read([]), { kind: "unconfirmed", reread: true }],
+      { kind: "unconfirmed" }],
+    ["a lost reply without a read", lost, undefined, { kind: "unconfirmed" }],
+    ["a server failure that declares nothing", failed, read([]), { kind: "unconfirmed" }],
     ["a refusal", conflict, read([]), { kind: "refused", message: "The build changed.", reread: true }],
     ["a declared unavailable server", declared, undefined, { kind: "refused", message: "Highbay couldn’t read the build.", reread: false }],
   ]) assert.deepEqual([name, structuredClone(settleSetAside(sent, reply, after))], [name, outcome]);
 });
 
-test("Set aside asks one fixed question about the request it names once, and a changed request offers only Close", async () => {
+test("Set aside asks one fixed question about the request it names once, and an option no longer offered leaves only Close", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
   const { createRoot } = require("react-dom/client");
@@ -7457,6 +7457,8 @@ test("Set aside asks one fixed question about the request it names once, and a c
   try {
     const { SetAsideDialog } = bundleChannelModule("src/features/build/set-aside-dialog.tsx", new Map(), runtime);
     const title = "Refunds up to $50 are instant.";
+    const gone = "This option is no longer available. Close this dialog and review the request again.";
+    const unsure = "The change may still go through. Check Set aside in Work before trying again.";
     const confirmed = [];
     const included = (fields = {}) => ({ kind: "included", id: "chg-refunds@2", title, targetID: "target-1",
       endsBuild: true, hasDependentChanges: false, confirm: () => confirmed.push("set aside"), ...fields });
@@ -7468,7 +7470,7 @@ test("Set aside asks one fixed question about the request it names once, and a c
     const shown = () => {
       const description = window.document.getElementById(dialog().getAttribute("aria-describedby"));
       return [dialog().querySelector("h2").textContent, description?.textContent, dialog().textContent.split(title).length - 1,
-        dialog().textContent.includes("This request changed."),
+        dialog().textContent.includes(gone),
         Array.from(dialog().querySelectorAll("button"), (button) => button.textContent.trim())];
     };
     await render([row(included())]);
@@ -7522,37 +7524,33 @@ test("Set aside asks one fixed question about the request it names once, and a c
       [["Close", "Setting aside…"], "true", true, 1], "pending keeps Set aside focused and busy beside the dialog's Close");
     await React.act(() => busy.click());
     await show([]);
-    assert.deepEqual([confirmed.length, buttons(), dialog().textContent.includes("This request changed.")],
+    assert.deepEqual([confirmed.length, buttons(), dialog().textContent.includes(gone)],
       [1, ["Close", "Setting aside…"], false], "a second press and a read that drops the request change nothing while pending");
     assert.equal(waiting.at(-1)(), true, "the confirmation reports the person still waiting");
 
-    // A lost reply without a fresh read claims nothing and leaves only Close,
-    // which takes the focus Set aside held.
-    await settleWith({ kind: "unconfirmed", reread: false });
-    assert.deepEqual([alert(), buttons(), dialog().textContent.includes("This request changed."),
+    // A lost reply claims nothing and leaves only Close, which takes the focus
+    // Set aside held, and says where to check: the press may still land, so
+    // nothing here keeps the request or sends it again.
+    await settleWith({ kind: "unconfirmed" });
+    assert.deepEqual([alert(), buttons(), dialog().textContent.includes(unsure), dialog().textContent.includes(gone),
       window.document.activeElement?.id, closed],
-    ["Highbay couldn’t confirm whether this request was set aside.", ["Close"], false, "build-set-aside-close", 0]);
+    ["Highbay couldn’t confirm whether this request was set aside.", ["Close"], true, false, "build-set-aside-close", 0]);
     await show(offered);
-    assert.deepEqual(buttons(), ["Close"], "without a fresh read, the page's old rows never offer Set aside again");
-
-    // A lost reply after a read that still offers the same action keeps the
-    // uncertainty and lets the person send the same action again.
-    await reopen(offered);
-    assert.deepEqual([alert(), buttons()], [undefined, ["Close", "Cancel", "Set aside"]], "reopening starts over");
-    await press();
-    await settleWith({ kind: "unconfirmed", reread: true });
-    assert.deepEqual([alert(), buttons(), window.document.activeElement === setAsideButton()],
-      ["Highbay couldn’t confirm whether this request was set aside.", ["Close", "Cancel", "Set aside"], true]);
+    assert.deepEqual(buttons(), ["Close"], "a read that still offers the request never offers Set aside again here");
 
     // A refusal shows the server's reason here. Set aside is offered again
     // only while a fresh read still offers it; pressing it clears the reason.
+    await reopen(offered);
+    assert.deepEqual([alert(), buttons()], [undefined, ["Close", "Cancel", "Set aside"]], "reopening starts over");
+    await press();
+    await settleWith({ kind: "refused", message: "Review the current Build first.", reread: true });
     await press();
     assert.deepEqual([alert(), confirmed.length], [undefined, 3], "the explicit second press sends the action again");
     await settleWith({ kind: "refused", message: "Review the current Build first.", reread: true });
     assert.deepEqual([alert(), buttons()], ["Review the current Build first.", ["Close", "Cancel", "Set aside"]]);
     await show([row(included({ targetID: "target-2" }))]);
-    assert.deepEqual([alert(), buttons(), dialog().textContent.includes("This request changed.")],
-      ["Review the current Build first.", ["Close"], true], "a refusal for a changed request offers only Close");
+    assert.deepEqual([alert(), buttons(), dialog().textContent.includes(gone)],
+      ["Review the current Build first.", ["Close"], true], "a refusal for an option no longer offered leaves only Close");
 
     // Settling as set aside closes the dialog; nothing sent settles nowhere.
     await reopen(offered);

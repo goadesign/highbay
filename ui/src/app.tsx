@@ -452,7 +452,7 @@ function openWorkspace(
     }
     pendingBuild = undefined;
     render();
-    return current ? outcome : { kind: "unconfirmed", reread: false };
+    return current ? outcome : { kind: "unconfirmed" };
   }
 
   async function agreeProposal(

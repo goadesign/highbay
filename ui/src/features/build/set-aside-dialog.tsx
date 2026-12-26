@@ -24,25 +24,27 @@ export type SetAsideSelection = {
 // SetAsideOutcome is how a confirmed Set aside settled. set_aside: the
 // server's reply, or a read after it, shows the exact request revision set
 // aside. not_sent: nothing was sent. refused: the server declared why it did
-// nothing. unconfirmed: the reply was lost, or the server failed without
-// saying it did nothing, so the request may or may not be set aside. reread
-// says whether the workspace was read again after the reply, so the
-// confirmation can compare the request's place now.
+// nothing; reread says whether the workspace was read again after the reply,
+// so the confirmation can compare the request's place now. unconfirmed: the
+// reply was lost, or the server failed without saying it did nothing, so the
+// request may be set aside even after a later read.
 export type SetAsideOutcome =
   | { kind: "set_aside" }
   | { kind: "not_sent" }
   | { kind: "refused"; message: string; reread: boolean }
-  | { kind: "unconfirmed"; reread: boolean };
+  | { kind: "unconfirmed" };
 
 // SetAsideDialog explains whether the build continues and invokes the exact
 // action shown. rows are the requests the latest workspace read shows with
 // their Set aside actions; when none still offers the selection's action and
-// consequence, the dialog says the request changed and offers only Close.
+// consequence, the dialog says that option is gone and offers only Close.
 // After the press it stays open until the action settles, so no click meant
 // for the page lands there meanwhile: Set aside keeps focus and reads busy,
 // and Close, Escape or a press outside only stop waiting, they cancel nothing.
-// A refusal or a lost reply stays here; Set aside returns only when a read
-// after the reply still offers the same action.
+// A refusal stays here, and Set aside returns only when a read after the
+// reply still offers the same action. A lost reply offers only Close and says
+// where to check: the press may still land, so nothing here can keep the
+// request or send it again; a new confirmation starts from the request's row.
 export function SetAsideDialog({ selection, rows, availability, onClose }: {
   selection: SetAsideSelection | undefined;
   rows: readonly { setAside?: SetAsideSelection }[];
@@ -62,21 +64,23 @@ export function SetAsideDialog({ selection, rows, availability, onClose }: {
   const pending = own !== undefined && own.outcome === undefined;
   const problem = own?.outcome?.kind === "refused" || own?.outcome?.kind === "unconfirmed" ? own.outcome : undefined;
   const offered = selection !== undefined && rows.some(({ setAside }) => setAside !== undefined && sameSetAside(setAside, selection));
-  // While pending, the dialog keeps what the person confirmed. After a
-  // problem, Set aside returns only when the page was read again and still
-  // offers the same action.
-  const stale = selection !== undefined && !pending && (!offered || problem?.reread === false);
+  // While pending, the dialog keeps what the person confirmed. A lost reply
+  // ends this confirmation. After a refusal, Set aside returns only when the
+  // page was read again and still offers the same action.
+  const unconfirmed = problem?.kind === "unconfirmed";
+  const closeOnly = selection !== undefined && !pending &&
+    (unconfirmed || !offered || (problem?.kind === "refused" && !problem.reread));
   // While pending or once only Close is left, the dialog's own Close is the
   // one way out, so the footer adds no second one.
-  const keep = pending || stale ? undefined
+  const keep = pending || closeOnly ? undefined
     : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build";
   const notice = problem === undefined ? undefined : problem.kind === "refused" ? problem.message
     : "Highbay couldn’t confirm whether this request was set aside.";
   // When an outcome removes the focused Set aside, the dialog's Close takes
   // its focus.
   useLayoutEffect(() => {
-    if (stale && focusLeftPage()) document.getElementById("build-set-aside-close")?.focus();
-  }, [stale]);
+    if (closeOnly && focusLeftPage()) document.getElementById("build-set-aside-close")?.focus();
+  }, [closeOnly]);
   // Closing ends this confirmation, so reopening the same request starts
   // over; a pending press keeps running and settles where the person is.
   useEffect(() => {
@@ -102,15 +106,16 @@ export function SetAsideDialog({ selection, rows, availability, onClose }: {
   const dialog = <ModalDialog id="build-set-aside" open={selection !== undefined}
     title="Set this request aside?" description={selection?.title}
     onClose={close} returnFocusTo={setAsideFocusTarget}
-    footer={stale ? undefined : <div className="build-confirm-actions">
+    footer={closeOnly ? undefined : <div className="build-confirm-actions">
       {keep === undefined ? null : <Button variant="primary" onClick={close}>{keep}</Button>}
       <Button variant="secondary" availability={availability} busy={pending} busyLabel="Setting aside…"
         onClick={() => void confirm()}>Set aside</Button>
     </div>}>
     {selection === undefined ? null : <>
       {notice === undefined ? null : <p role="alert">{notice}</p>}
-      {stale ? <p>{problem?.reread === false ? "Close this dialog and review the request again."
-        : "This request changed. Close this dialog and review the request again."}</p>
+      {closeOnly ? <p>{unconfirmed ? "The change may still go through. Check Set aside in Work before trying again."
+        : offered ? "Close this dialog and review the request again."
+        : "This option is no longer available. Close this dialog and review the request again."}</p>
         : selection.kind === "waiting" ? <>
         <p>You can resume this request from Set aside in Work.</p>
         {selection.holdsApproval ? <p>If you merge this build, it will leave out this fix.</p> : null}

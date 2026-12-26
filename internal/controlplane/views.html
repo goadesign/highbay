@@ -128623,10 +128623,7 @@ payload: { agreements, base: { kind: "current_target", target_id: target.target.
 }
 function settleSetAside(sent, reply, read) {
 let key = changeRevisionKey(sent.agreement);
-if (reply.ok || read?.set_aside_agreements.some((agreement) => changeRevisionKey(agreement) === key))
-return { kind: "set_aside" };
-let reread = read !== void 0;
-return replyUnconfirmed(reply) ? { kind: "unconfirmed", reread } : { kind: "refused", message: reply.message, reread };
+return reply.ok || read?.set_aside_agreements.some((agreement) => changeRevisionKey(agreement) === key) ? { kind: "set_aside" } : replyUnconfirmed(reply) ? { kind: "unconfirmed" } : { kind: "refused", message: reply.message, reread: read !== void 0 };
 }
 function buildWorkspaceAgreementLists(workspace, agreementTitles, missingAgreementTitle, onSetAside, onRestore) {
 let agreementRow = (agreement) => agreementRowFor(agreement, agreementTitles), activeTarget = workspace.open_build?.target_progress?.target, details2 = workspace.waiting_agreement_details, blocker = details2.order_blocker, blockerKey = blocker === void 0 ? void 0 : changeRevisionKey(blocker), blockerTitle = blockerKey === void 0 ? void 0 : agreementTitles.get(blockerKey), readyKeys = new Set(workspace.ready_agreements.map(changeRevisionKey)), approvalBlockers = new Set(details2.approval_blockers.map(changeRevisionKey)), earlierRequests = activeTarget !== void 0 && readyKeys.size === 0 ? "the requests in this build" : "the earlier requests", orderNext = "Set it aside to check which request can be added next.", waitingRow = (agreement, detail) => {
@@ -130322,10 +130319,10 @@ var import_jsx_runtime72 = __toESM(require_jsx_runtime());
 function SetAsideDialog({ selection, rows, availability, onClose }) {
 let [attempt, setAttempt] = (0, import_react49.useState)(), shown2 = (0, import_react49.useRef)(selection);
 shown2.current = selection;
-let waitingOn = (0, import_react49.useRef)(void 0), own2 = attempt !== void 0 && attempt.selection === selection ? attempt : void 0, pending = own2 !== void 0 && own2.outcome === void 0, problem = own2?.outcome?.kind === "refused" || own2?.outcome?.kind === "unconfirmed" ? own2.outcome : void 0, offered = selection !== void 0 && rows.some(({ setAside: setAside2 }) => setAside2 !== void 0 && sameSetAside(setAside2, selection)), stale = selection !== void 0 && !pending && (!offered || problem?.reread === !1), keep = pending || stale ? void 0 : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build", notice = problem === void 0 ? void 0 : problem.kind === "refused" ? problem.message : "Highbay couldn\u2019t confirm whether this request was set aside.";
+let waitingOn = (0, import_react49.useRef)(void 0), own2 = attempt !== void 0 && attempt.selection === selection ? attempt : void 0, pending = own2 !== void 0 && own2.outcome === void 0, problem = own2?.outcome?.kind === "refused" || own2?.outcome?.kind === "unconfirmed" ? own2.outcome : void 0, offered = selection !== void 0 && rows.some(({ setAside: setAside2 }) => setAside2 !== void 0 && sameSetAside(setAside2, selection)), unconfirmed = problem?.kind === "unconfirmed", closeOnly = selection !== void 0 && !pending && (unconfirmed || !offered || problem?.kind === "refused" && !problem.reread), keep = pending || closeOnly ? void 0 : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build", notice = problem === void 0 ? void 0 : problem.kind === "refused" ? problem.message : "Highbay couldn\u2019t confirm whether this request was set aside.";
 (0, import_react49.useLayoutEffect)(() => {
-stale && focusLeftPage() && document.getElementById("build-set-aside-close")?.focus();
-}, [stale]), (0, import_react49.useEffect)(() => {
+closeOnly && focusLeftPage() && document.getElementById("build-set-aside-close")?.focus();
+}, [closeOnly]), (0, import_react49.useEffect)(() => {
 selection === void 0 && setAttempt(void 0);
 }, [selection]);
 let close = () => {
@@ -130345,7 +130342,7 @@ title: "Set this request aside?",
 description: selection?.title,
 onClose: close,
 returnFocusTo: setAsideFocusTarget,
-footer: stale ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { className: "build-confirm-actions", children: [
+footer: closeOnly ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { className: "build-confirm-actions", children: [
 keep === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Button, { variant: "primary", onClick: close, children: keep }),
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(
 Button,
@@ -130361,7 +130358,7 @@ children: "Set aside"
 ] }),
 children: selection === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(import_jsx_runtime72.Fragment, { children: [
 notice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { role: "alert", children: notice }),
-stale ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { children: problem?.reread === !1 ? "Close this dialog and review the request again." : "This request changed. Close this dialog and review the request again." }) : selection.kind === "waiting" ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(import_jsx_runtime72.Fragment, { children: [
+closeOnly ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { children: unconfirmed ? "The change may still go through. Check Set aside in Work before trying again." : offered ? "Close this dialog and review the request again." : "This option is no longer available. Close this dialog and review the request again." }) : selection.kind === "waiting" ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(import_jsx_runtime72.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { children: "You can resume this request from Set aside in Work." }),
 selection.holdsApproval ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { children: "If you merge this build, it will leave out this fix." }) : null
 ] }) : selection.endsBuild ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("p", { children: [
@@ -146857,7 +146854,7 @@ pendingBuild = { operation: "set_aside_change", payload }, buildError = void 0, 
 let startedAt = visit2, owner = sessionCtrl.state.session, hadBuild = workspace?.open_build !== void 0;
 render();
 let reply = await request("set_aside_change", payload), reread = (reply.ok || reply.kind !== "session") && await refresh(), current = owner === sessionCtrl.state.session && sessionCtrl.isActive(), outcome = settleSetAside(payload, reply, current && reread ? workspace ?? void 0 : void 0);
-return current && visit2 === startedAt && (outcome.kind === "set_aside" && hadBuild && reread && workspace?.open_build === void 0 ? (waiting() && navigate({ kind: "project" }), buildOutcome = "The build ended.") : outcome.kind !== "set_aside" && !waiting() && (buildError = { message: outcome.kind === "refused" ? outcome.message : "Highbay couldn\u2019t confirm whether the request was set aside. Check the build\u2019s requests before setting it aside again." })), pendingBuild = void 0, render(), current ? outcome : { kind: "unconfirmed", reread: !1 };
+return current && visit2 === startedAt && (outcome.kind === "set_aside" && hadBuild && reread && workspace?.open_build === void 0 ? (waiting() && navigate({ kind: "project" }), buildOutcome = "The build ended.") : outcome.kind !== "set_aside" && !waiting() && (buildError = { message: outcome.kind === "refused" ? outcome.message : "Highbay couldn\u2019t confirm whether the request was set aside. Check the build\u2019s requests before setting it aside again." })), pendingBuild = void 0, render(), current ? outcome : { kind: "unconfirmed" };
 }
 async function agreeProposal(payload, addTo, approved, pending) {
 if (proposalPending || pendingBuild !== void 0 || !canAct()) return;

@@ -67,8 +67,8 @@ export function settleSetAside(
   if (reply.ok || read?.set_aside_agreements.some((agreement) => changeRevisionKey(agreement) === key)) {
     return { kind: "set_aside" };
   }
-  const reread = read !== undefined;
-  return replyUnconfirmed(reply) ? { kind: "unconfirmed", reread } : { kind: "refused", message: reply.message, reread };
+  if (replyUnconfirmed(reply)) return { kind: "unconfirmed" };
+  return { kind: "refused", message: reply.message, reread: read !== undefined };
 }
 
 // buildWorkspaceAgreementLists derives the included, waiting, preparing, and
