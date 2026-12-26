@@ -115,7 +115,7 @@ function openWorkspace(
   let verdictError: string | null = null;
   let verdictActionError: string | undefined;
   let verdictPending = false;
-  let verdictSetAside: SetAsideSelection | undefined;
+  let setAside: SetAsideSelection | undefined;
   let mergeNotice: { summary: string; branch: string; commit: string; designDocPath?: string } | undefined;
   let selected: SelectedChangeContent | null = null;
   let readError: { message: string; workspaceReplaced?: boolean } | null = null;
@@ -207,7 +207,7 @@ function openWorkspace(
     getAddress: () => address,
     setAddress: (next) => {
       visit++;
-      verdictSetAside = undefined;
+      setAside = undefined;
       if (answerDraft?.value.saveProblem === "clear_changed") answerDraft = null;
       currentDesign.selectionChanged(address.kind === "project-design", next.kind === "project-design");
       adoption.followAddress(workspaceURL(address), workspaceURL(next), showsOpenBuild(next, workspace?.open_build));
@@ -873,7 +873,7 @@ function openWorkspace(
           verdictError={verdictError}
           verdictActionError={verdictActionError}
           verdictPending={verdictPending}
-          onSelectVerdictSetAside={(selection) => { verdictSetAside = selection; render(); }}
+          onSelectSetAside={(selection) => { setAside = selection; render(); }}
           onMergeVerdict={mergeVerdict}
           onCheckTargetAgain={(targetID, before) => void checkTargetAgain(targetID, before)}
           selected={selected} changeTitle={subject}
@@ -942,8 +942,8 @@ function openWorkspace(
             buildToPause = undefined;
             render();
           }}
-          verdictSetAside={verdictSetAside}
-          onCloseVerdictSetAside={() => { verdictSetAside = undefined; render(); }}
+          setAside={setAside}
+          onCloseSetAside={() => { setAside = undefined; render(); }}
           card={card} selected={selected} mergedDesign={mergedDesign} session={session} workspace={workspace} working={working} changes={changes}
           buildStatus={heading} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey} settledWorkerHandles={settledWorkers}
           adoption={adoption} request={request} agents={agents} companion={companion} onNavigate={navigate} onRender={render}

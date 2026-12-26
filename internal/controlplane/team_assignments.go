@@ -125,7 +125,8 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			result.WorkerWorkBlocked = saved.workerWaitReason() != ""
 			checkState, _ := c.testerCheckState(buildState.TesterCheck)
 			result.ReportCheckInFlight = !result.Dropped && saved.TestWriter.State == testsReported &&
-				checkState != checkOperationUnconfirmed && !saved.testerCopyReviewBlocks()
+				checkState != checkOperationUnconfirmed && !saved.testerCopyReviewBlocks() &&
+				buildState.copyUpdate(testerCopySlot) == nil
 			target := saved.newestAcceptedTarget()
 			if target != nil {
 				result.Target = buildTargetResult(target)
@@ -225,7 +226,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		var builderWork bool
 		if !saved.TestWriterOnly {
 			for _, ws := range saved.WorkerSlots {
-				if activeSliceIndexForSlot(saved, ws.Slot) >= 0 {
+				if activeSliceIndexForSlot(saved, ws.Slot) >= 0 && buildState.copyUpdate(ws.Slot) == nil {
 					builderWork = true
 					break
 				}
@@ -236,6 +237,10 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				if err != nil {
 					return TeamAssignments{}, err
 				}
+				repairUnread = slices.DeleteFunc(repairUnread, func(notice AssignmentGeneration) bool {
+					slot, assigned := resolveBuilderSlot(saved, notice.Handle)
+					return assigned && buildState.copyUpdate(slot) != nil
+				})
 				builderWork = builderWork || len(repairUnread) > 0
 			}
 		}
@@ -247,7 +252,8 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				if ws.Handle == "" {
 					continue
 				}
-				result.WorkerHasWork[ws.Handle] = activeSliceIndexForSlot(saved, ws.Slot) >= 0
+				result.WorkerHasWork[ws.Handle] =
+					activeSliceIndexForSlot(saved, ws.Slot) >= 0 && buildState.copyUpdate(ws.Slot) == nil
 				if result.WorkerHasWork[ws.Handle] {
 					if task := saved.builderWork(ws.Slot); task != nil {
 						result.WorkerTasks[ws.Handle] = *task
@@ -274,7 +280,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 					}
 				} else {
 					for _, ws := range saved.WorkerSlots {
-						if hasBuilderOutcome(builderOutcomes, ws.Handle) {
+						if hasBuilderOutcome(builderOutcomes, ws.Handle) || buildState.copyUpdate(ws.Slot) != nil {
 							continue
 						}
 						activeIdx := activeSliceIndexForSlot(saved, ws.Slot)
@@ -296,7 +302,8 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				}
 			}
 		}
-		result.TestWriterHasWork = testWork.startup != nil || testWriterHasWork(build) && !saved.testerCopyReviewBlocks()
+		result.TestWriterHasWork = testWork.startup != nil ||
+			testWriterHasWork(build) && !saved.testerCopyReviewBlocks() && buildState.copyUpdate(testerCopySlot) == nil
 		if result.WorkerTasks == nil {
 			result.WorkerTasks = make(map[string]BuildWork, 2)
 		}

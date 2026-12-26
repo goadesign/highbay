@@ -8,6 +8,7 @@ import {
   ProjectBuildBand, ProjectSetAside, type BuildAgreementRow, type SetAsideSelection,
 } from "./features/build/build-view";
 import { WorkspaceBuildStage } from "./workspace-build-stage";
+import { WorkspaceCopyUpdates } from "./workspace-copy-updates";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
 import { waitingBuildActions } from "./workspace-build-agreements";
 import { WorkspaceDesignTab } from "./workspace-design-tab";
@@ -99,7 +100,7 @@ export interface WorkspaceStageBodyProps {
   verdictError: string | null;
   verdictActionError: string | undefined;
   verdictPending: boolean;
-  onSelectVerdictSetAside: (selection: SetAsideSelection) => void;
+  onSelectSetAside: (selection: SetAsideSelection) => void;
   onMergeVerdict: (
     operation: "approve_and_merge" | "merge_change",
     payload: Operations["merge_change"]["request"],
@@ -163,7 +164,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     heading, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
     included, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
-    mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
+    mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, proposalError, proposalPending,
     questionDraft, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
     draftScope, projectName, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
@@ -228,6 +229,15 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       onNavigate={onNavigate} />;
   }
 
+  const firstSetAside = included[0]?.setAside;
+  const endOpenBuild = targetProgress?.phase === "verification_unreadable" || firstSetAside?.kind !== "included"
+    ? undefined : {
+    title: firstSetAside.title,
+    hasDependentChanges: firstSetAside.hasDependentChanges,
+    availability: agreementAvailability,
+    open: () => onSelectSetAside(firstSetAside),
+  };
+
   if (address.kind === "project") {
     const hasBuild = heading !== undefined || waitingAgreements.length > 0 || preparingAgreements.length > 0 || missingAgreementTitle;
     const build = !hasBuild && buildError === undefined && buildOutcome === undefined ? null : (
@@ -272,8 +282,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         adoptionPanel={discover.adoptionPanel}
         composer={discover.entry}
         onNavigate={onNavigate}
-        build={workspace.tester_check_recovery === undefined || heading !== undefined ? build : <>
-          <WorkspaceTesterCheck check={workspace.tester_check_recovery} adoption={adoption} disabled={disabled} />
+        build={<>
+          <WorkspaceCopyUpdates workspace={workspace} disabled={disabled}
+            endOpenBuild={endOpenBuild} request={request} onRefresh={onRefresh} />
+          {workspace.tester_check_recovery === undefined || heading !== undefined ? null :
+            <WorkspaceTesterCheck check={workspace.tester_check_recovery} adoption={adoption} disabled={disabled} />}
           {build}
         </>}
         setAside={setAside}
@@ -309,6 +322,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         serviceTitles={serviceTitles}
         singleServiceKey={singleServiceKey}
         onPauseBuild={onPauseBuild}
+        endOpenBuild={endOpenBuild}
         onNavigate={onNavigate}
         onRefresh={onRefresh}
         adoption={adoption} request={request}
@@ -464,7 +478,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           run.state.type !== "completed" || run.state.value.report.passed ? undefined : (agreement) => {
           const index = target.agreements.findIndex((item) => changeRevisionKey(item) === changeRevisionKey(agreement));
           if (index < 0) return;
-          onSelectVerdictSetAside({
+          onSelectSetAside({
             kind: "included",
             title: agreement.summary,
             endsBuild: index === 0,

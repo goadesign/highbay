@@ -379,7 +379,7 @@ func (c *ControlPlane) prepareInitialBuildTarget(
 		}
 		role := testwriter.BuilderSlotRole(slice.WorkerSlot)
 		branch := testwriter.SliceBranch(saved.Number, slice.ServiceKey)
-		copy, err := testwriter.MakeCopy(ctx, workspace, role, branch, commit)
+		copy, err := c.prepareWorkingCopy(ctx, workspace, branch, commit, role, slice.WorkerSlot)
 		if err != nil {
 			return fmt.Errorf("prepare the working copy for %s: %w", slice.ServiceKey, err)
 		}

@@ -437,6 +437,9 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 	before := read(false)
 	assert.True(t, before.InForce)
 	assert.Equal(t, genhighbay.BuildDispositionKindDropped, before.Taking.Kind())
+	if !existingDesign {
+		useStudioTwoServiceGeneration(t, cp)
+	}
 	started, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
 		ChangeID: card.ChangeID, RequestRevision: beforeCard.RequestRevision,
 	})

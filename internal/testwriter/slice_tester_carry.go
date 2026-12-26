@@ -41,22 +41,18 @@ func (w WorkingCopy) classifyTesterUncommitted(
 	if err != nil {
 		return nil, false, false, err
 	}
-	out, err := w.git(ctx, w.dir, nil, copyStatusArgs...)
+	changes, err := w.ChangedPaths(ctx)
 	if err != nil {
-		return nil, false, false, fmt.Errorf("read the working copy's status: %w", err)
+		return nil, false, false, err
 	}
-	for _, entry := range strings.Split(out, "\x00") {
-		if len(entry) <= 3 {
-			continue
-		}
-		xy := entry[:2]
-		p := entry[3:]
+	for _, change := range changes {
+		p := change.Path
 		local, inProject := stripRepoPrefix(p, cleanPrefix)
 		if !inProject || p != path.Join(cleanPrefix, local) {
 			return nil, false, true, nil
 		}
 		if isTestOutput(local) {
-			if xy[0] != ' ' && xy[0] != '?' {
+			if change.Index != ' ' && change.Index != '?' {
 				return nil, false, true, nil
 			}
 			hasGenerated = true
@@ -86,33 +82,47 @@ func (w WorkingCopy) classifyTesterUncommitted(
 }
 
 // changedPathsBetween returns the sorted repository-relative paths whose tree
-// entries differ between oldHead and newTip.
+// entries differ between oldHead and newTip, without duplicates, as
+// overlappingPaths needs them. The list grows with the change, so it is read
+// as git prints it.
 func (w WorkingCopy) changedPathsBetween(ctx context.Context, oldHead, newTip string) ([]string, error) {
-	out, err := w.git(ctx, w.dir, nil, "diff-tree", "-r", "-z", "--name-only", "--no-renames",
-		"--ignore-submodules=none", oldHead, newTip)
+	var paths []string
+	err := w.gitEntries(ctx, w.dir, nil, func(p string) error {
+		paths = append(paths, p)
+		return nil
+	}, "diff-tree", "-r", "-z", "--name-only", "--no-renames", "--ignore-submodules=none", oldHead, newTip)
 	if err != nil {
 		return nil, fmt.Errorf("list base paths changed from %s to %s: %w", oldHead, newTip, err)
-	}
-	var paths []string
-	for _, p := range strings.Split(out, "\x00") {
-		if p != "" {
-			paths = append(paths, p)
-		}
 	}
 	slices.Sort(paths)
 	return slices.Compact(paths), nil
 }
 
 // overlappingPaths returns the sorted subset of authored paths that match or
-// collide as ancestor/descendant with any path in changedBase.
+// collide as ancestor/descendant with any path in changedBase, at "/"
+// boundaries: a/b collides with a and a/b/c, never with a/bc. changedBase
+// is sorted, as changedPathsBetween returns it, so binary searches find
+// each authored path, each of its parent folders, and the first changed
+// path at or after the path and a slash. The paths inside it start there,
+// together: a sibling such as a/b-c sorts before them and a/b0 after.
 func overlappingPaths(authored, changedBase []string) []string {
+	listed := func(name string) bool {
+		_, found := slices.BinarySearch(changedBase, name)
+		return found
+	}
 	var overlap []string
 	for _, a := range authored {
-		for _, b := range changedBase {
-			if a == b || strings.HasPrefix(a, b+"/") || strings.HasPrefix(b, a+"/") {
-				overlap = append(overlap, a)
-				break
-			}
+		hit := listed(a)
+		for i := 0; i < len(a) && !hit; i++ {
+			hit = a[i] == '/' && listed(a[:i])
+		}
+		if !hit {
+			inside := a + "/"
+			i, _ := slices.BinarySearch(changedBase, inside)
+			hit = i < len(changedBase) && strings.HasPrefix(changedBase[i], inside)
+		}
+		if hit {
+			overlap = append(overlap, a)
 		}
 	}
 	slices.Sort(overlap)
@@ -174,6 +184,7 @@ func (w WorkingCopy) rebaseTesterWithAuthoredWork(
 	ctx context.Context,
 	cleanPrefix, sliceBranch, oldHead, newTip string,
 	authored []string,
+	journal CopyAdvanceJournal,
 ) (SliceRebaseOutcome, string, CopyFacts, error) {
 	changedBase, err := w.changedPathsBetween(ctx, oldHead, newTip)
 	if err != nil {
@@ -224,13 +235,17 @@ func (w WorkingCopy) rebaseTesterWithAuthoredWork(
 	if err := w.refuseIgnoredAdvance(writeCtx, oldHead, newTip); err != nil {
 		return 0, "", CopyFacts{}, err
 	}
+	update, err := w.beginCopyAdvance(writeCtx, sliceBranch, oldHead, newTip, journal)
+	if err != nil {
+		return 0, "", CopyFacts{}, err
+	}
 	if hasGenerated {
 		ok, current, err := w.restoreTesterForCarry(writeCtx, oldHead)
 		if err != nil {
-			return 0, "", CopyFacts{}, err
+			return 0, "", CopyFacts{}, errors.Join(ErrCopyAdvanceInterrupted, err)
 		}
 		if !ok {
-			return SliceRebaseDirty, "", current, nil
+			return SliceRebaseDirty, "", current, clearCopyAdvance(writeCtx, journal)
 		}
 	}
 
@@ -243,64 +258,26 @@ func (w WorkingCopy) rebaseTesterWithAuthoredWork(
 	if _, err := w.git(writeCtx, w.dir, nil, "update-index", "-q", "--refresh"); err != nil {
 		if afterFacts, fErr := w.Facts(writeCtx); fErr == nil && afterFacts.IndexLock != "" {
 			afterFacts.Step = indexLockStep(TestsRole, afterFacts.IndexLock)
-			return SliceRebaseDirty, "", afterFacts, nil
+			return SliceRebaseDirty, "", afterFacts, clearCopyAdvance(writeCtx, journal)
 		}
-		return 0, "", CopyFacts{}, fmt.Errorf("refresh tester index before base advance: %w", err)
+		return 0, "", CopyFacts{}, errors.Join(
+			fmt.Errorf("refresh tester index before base advance: %w", err),
+			clearCopyAdvance(writeCtx, journal),
+		)
 	}
 	// Two-tree merge updates only changedBase under .git/index.lock, leaving
 	// every disjoint Tester-authored file and index entry untouched and aborting
 	// cleanly without writes if any changedBase path became dirty concurrently.
-	if _, err := w.git(writeCtx, w.dir, nil, "read-tree", "-m", "-u", oldHead, newTip); err != nil {
-		if afterFacts, fErr := w.Facts(writeCtx); fErr == nil {
-			if afterFacts.IndexLock != "" {
-				afterFacts.Step = indexLockStep(TestsRole, afterFacts.IndexLock)
-				return SliceRebaseDirty, "", afterFacts, nil
-			}
-			if isReadTreeDirtyError(err) {
-				return SliceRebaseDirty, "", afterFacts, nil
-			}
+	if err := w.installCopyAdvance(writeCtx, update, journal, beforeTesterCarryUpdateRef); err != nil {
+		facts, refusal := w.copyAdvanceRefusal(writeCtx, TestsRole, err)
+		if refusal != nil {
+			return 0, "", CopyFacts{}, refusal
 		}
-		return 0, "", CopyFacts{}, fmt.Errorf("update tester working tree to %s: %w", newTip, err)
-	}
-
-	if beforeTesterCarryUpdateRef != nil {
-		beforeTesterCarryUpdateRef()
-	}
-
-	if _, err := w.git(writeCtx, w.dir, nil, "update-ref", "refs/heads/"+sliceBranch, newTip, oldHead); err != nil {
-		return w.recoverTesterCarryAdvance(writeCtx, sliceBranch, oldHead, newTip, err)
+		return SliceRebaseDirty, "", facts, nil
 	}
 	updatedFacts, err := w.Facts(writeCtx)
 	if err != nil {
 		return 0, "", CopyFacts{}, err
 	}
 	return SliceRebased, newTip, updatedFacts, nil
-}
-
-// recoverTesterCarryAdvance checks whether the CAS ref update landed. When the
-// branch still points to oldHead, it rolls back only the base files with
-// read-tree -m -u newTip oldHead so Tester-authored files stay untouched.
-func (w WorkingCopy) recoverTesterCarryAdvance(
-	ctx context.Context, sliceBranch, oldHead, newTip string, updateErr error,
-) (SliceRebaseOutcome, string, CopyFacts, error) {
-	failure := fmt.Errorf("advance %s to %s: %w", sliceBranch, newTip, updateErr)
-	inspect := errors.New("inspect git status and git diff --cached in your working copy before retrying")
-	branch, facts, err := w.readFacts(ctx)
-	if err != nil {
-		return 0, "", CopyFacts{}, errors.Join(failure, inspect, err)
-	}
-	ref, err := w.requireCommit(ctx, "refs/heads/"+sliceBranch)
-	if err != nil {
-		return 0, "", facts, errors.Join(failure, inspect, err)
-	}
-	if branch == sliceBranch && ref == newTip {
-		return SliceRebased, newTip, facts, nil
-	}
-	if branch != sliceBranch || ref != oldHead || facts.Operation != "none" || facts.IndexLock != "" {
-		return 0, "", facts, errors.Join(failure, inspect)
-	}
-	if _, err := w.git(ctx, w.dir, nil, "read-tree", "-m", "-u", newTip, oldHead); err != nil {
-		return 0, "", facts, errors.Join(failure, inspect, err)
-	}
-	return 0, "", facts, failure
 }

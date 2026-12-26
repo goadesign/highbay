@@ -339,6 +339,26 @@ func GetWorkspaceHighbayPath() string {
 	return "/workspace/overview"
 }
 
+// GetWorkingCopyUpdateHighbayPath returns the URL path to the highbay service get_working_copy_update HTTP endpoint.
+func GetWorkingCopyUpdateHighbayPath(updateID string) string {
+	return fmt.Sprintf("/workspace/working-copy-updates/%v", updateID)
+}
+
+// GetWorkingCopyUpdateFileHighbayPath returns the URL path to the highbay service get_working_copy_update_file HTTP endpoint.
+func GetWorkingCopyUpdateFileHighbayPath(updateID string, file string) string {
+	return fmt.Sprintf("/workspace/working-copy-updates/%v/files/%v", updateID, file)
+}
+
+// ResolveWorkingCopyUpdateHighbayPath returns the URL path to the highbay service resolve_working_copy_update HTTP endpoint.
+func ResolveWorkingCopyUpdateHighbayPath(updateID string) string {
+	return fmt.Sprintf("/workspace/working-copy-updates/%v/resolve", updateID)
+}
+
+// RetryWorkingCopyRecreationHighbayPath returns the URL path to the highbay service retry_working_copy_recreation HTTP endpoint.
+func RetryWorkingCopyRecreationHighbayPath(updateID string) string {
+	return fmt.Sprintf("/workspace/working-copy-updates/%v/retry-recreation", updateID)
+}
+
 // ListChangesHighbayPath returns the URL path to the highbay service list_changes HTTP endpoint.
 func ListChangesHighbayPath() string {
 	return "/changes"

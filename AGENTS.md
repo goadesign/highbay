@@ -414,6 +414,13 @@ Close stdin (`</dev/null`) on all commands:
   machine, for example
   `lockf -k /tmp/highbay-full-gate.lock bash .github/scripts/test-root.sh controlplane-build </dev/null`
   on macOS. A timeout on an overloaded machine is not a test result.
+- **HTTP route checks.** When adding a Highbay HTTP route or changing its request
+  or permissions, run `TestProjectIdentitySessionsAndRoles` in `./internal/project`.
+  For a project-owner GET, also run `TestUserGETRoutesOnlyRead` in
+  `./internal/controlplane`. Use schema-valid inputs so the requests reach role
+  policy and the read handlers. When changing required fields in `WorkspaceOverview`,
+  update the fixtures in `ui/testing` and `ui/build_test.mjs` and run
+  `TestViewsPageGeneratedNumericBounds`.
 - **One owning test per contract:** Test each invariant once at the cheapest
   layer that observes it; forwarding layers (`verifyrun`, `controlplane`,
   `cmd/highbay`) test one passing and one refused case rather than duplicating

@@ -17339,6 +17339,188 @@ func (u *VerificationTestSource) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// WorkingCopyAssignment holds exactly one of its branch values.
+type WorkingCopyAssignment struct {
+	kind       WorkingCopyAssignmentKind
+	builder    *BuilderCopyAssignment
+	testWriter *TesterCopyAssignment
+}
+
+// WorkingCopyAssignmentKind records which WorkingCopyAssignment branch is selected.
+type WorkingCopyAssignmentKind string
+
+const (
+	// WorkingCopyAssignmentKindBuilder identifies the builder branch.
+	WorkingCopyAssignmentKindBuilder WorkingCopyAssignmentKind = "builder"
+	// WorkingCopyAssignmentKindTestWriter identifies the test_writer branch.
+	WorkingCopyAssignmentKindTestWriter WorkingCopyAssignmentKind = "test_writer"
+)
+
+// Kind returns the selected branch.
+func (u WorkingCopyAssignment) Kind() WorkingCopyAssignmentKind {
+	return u.kind
+}
+
+// NewWorkingCopyAssignmentBuilder constructs WorkingCopyAssignment with the builder branch set.
+func NewWorkingCopyAssignmentBuilder(v *BuilderCopyAssignment) WorkingCopyAssignment {
+	return WorkingCopyAssignment{
+		kind:    WorkingCopyAssignmentKindBuilder,
+		builder: v,
+	}
+}
+
+// AsBuilder returns the value when the builder branch is selected.
+func (u WorkingCopyAssignment) AsBuilder() (_ *BuilderCopyAssignment, ok bool) {
+	if u.kind != WorkingCopyAssignmentKindBuilder {
+		return
+	}
+	return u.builder, true
+}
+
+// SetBuilder selects the builder branch and stores v.
+func (u *WorkingCopyAssignment) SetBuilder(v *BuilderCopyAssignment) {
+	*u = WorkingCopyAssignment{
+		kind:    WorkingCopyAssignmentKindBuilder,
+		builder: v,
+	}
+}
+
+// NewWorkingCopyAssignmentTestWriter constructs WorkingCopyAssignment with the test_writer branch set.
+func NewWorkingCopyAssignmentTestWriter(v *TesterCopyAssignment) WorkingCopyAssignment {
+	return WorkingCopyAssignment{
+		kind:       WorkingCopyAssignmentKindTestWriter,
+		testWriter: v,
+	}
+}
+
+// AsTestWriter returns the value when the test_writer branch is selected.
+func (u WorkingCopyAssignment) AsTestWriter() (_ *TesterCopyAssignment, ok bool) {
+	if u.kind != WorkingCopyAssignmentKindTestWriter {
+		return
+	}
+	return u.testWriter, true
+}
+
+// SetTestWriter selects the test_writer branch and stores v.
+func (u *WorkingCopyAssignment) SetTestWriter(v *TesterCopyAssignment) {
+	*u = WorkingCopyAssignment{
+		kind:       WorkingCopyAssignmentKindTestWriter,
+		testWriter: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u WorkingCopyAssignment) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u WorkingCopyAssignment) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(WorkingCopyAssignmentKindBuilder),
+			string(WorkingCopyAssignmentKindTestWriter),
+		})
+	case WorkingCopyAssignmentKindBuilder:
+		if u.builder == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyAssignment")
+		}
+		return u.builder, nil
+	case WorkingCopyAssignmentKindTestWriter:
+		if u.testWriter == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyAssignment")
+		}
+		return u.testWriter, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(WorkingCopyAssignmentKindBuilder),
+			string(WorkingCopyAssignmentKindTestWriter),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u WorkingCopyAssignment) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("WorkingCopyAssignment branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *WorkingCopyAssignment) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "WorkingCopyAssignment")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(WorkingCopyAssignmentKindBuilder):
+		var v *BuilderCopyAssignment
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBuilder(v)
+	case string(WorkingCopyAssignmentKindTestWriter):
+		var v *TesterCopyAssignment
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetTestWriter(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "WorkingCopyAssignment")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(WorkingCopyAssignmentKindBuilder),
+			string(WorkingCopyAssignmentKindTestWriter),
+		})
+	}
+	return nil
+}
+
 // WorkingCopyCheckout holds exactly one of its branch values.
 type WorkingCopyCheckout struct {
 	kind     WorkingCopyCheckoutKind

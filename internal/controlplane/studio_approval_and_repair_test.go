@@ -444,7 +444,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		reassigned := pending
 		reassigned.Slices = slices.Clone(pending.Slices)
 		reassigned.BaseCommits = maps.Clone(pending.BaseCommits)
-		applyCommittedBaseGeneration(&reassigned, nextGen, strings.Repeat("b", 40), -1, nil, nil)
+		applyCommittedBaseGeneration(&reassigned, nextGen, strings.Repeat("b", 40), nil, nil)
 		saveProjectTargetFixture(t, cp, projectBuilds{Current: &reassigned})
 		published, err := studioSliceNotice(reassigned, reassigned.Slices[0], builder.Handle)
 		require.NoError(t, err)
@@ -478,7 +478,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		advanced := baseSaved
 		advanced.BaseCommits = maps.Clone(baseSaved.BaseCommits)
 		advanced.Slices = slices.Clone(baseSaved.Slices)
-		applyCommittedBaseGeneration(&advanced, 2, g2, -1, map[string]transplantedSliceOutcome{
+		applyCommittedBaseGeneration(&advanced, 2, g2, map[string]transplantedSliceOutcome{
 			"intake": {finding: "Intake needs a repair on the second dependency base."},
 		}, nil)
 		latest := baseSaved.Targets[1]
@@ -500,7 +500,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			passed: true, sliceCommit: g2, proofDigest: "second check",
 			treeDigest: productionBuildGit(t, repo, "rev-parse", g2+"^{tree}"),
 		}
-		applyCommittedBaseGeneration(&advanced, 2, g2, -1, map[string]transplantedSliceOutcome{
+		applyCommittedBaseGeneration(&advanced, 2, g2, map[string]transplantedSliceOutcome{
 			"intake": {
 				passed: true, sliceCommit: secondProof, proofDigest: "second check",
 				treeDigest: productionBuildGit(t, repo, "rev-parse", secondProof+"^{tree}"),
@@ -521,7 +521,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			passed: true, sliceCommit: g3, proofDigest: "third check",
 			treeDigest: productionBuildGit(t, repo, "rev-parse", g3+"^{tree}"),
 		}
-		applyCommittedBaseGeneration(&advanced, 3, g3, -1, map[string]transplantedSliceOutcome{
+		applyCommittedBaseGeneration(&advanced, 3, g3, map[string]transplantedSliceOutcome{
 			"intake": {finding: "Intake needs a repair on the third dependency base."},
 			"triage": g3Proof,
 			"audit":  g3Proof,

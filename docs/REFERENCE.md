@@ -1307,6 +1307,7 @@ all act for that owner.
 | [`add_to_build`](#add_to_build) | ✓ | | | | | | HTTP |
 | [`drop_build`](#drop_build) | ✓ | | | | | | HTTP |
 | [Build controls](#build-controls) | ✓ | | | | | | HTTP |
+| [Interrupted working copy updates](#interrupted-working-copy-updates) | ✓ | | | | | | HTTP |
 | [`defer_proposal`](#defer_proposal) | ✓ | | | | | | HTTP |
 | [`get_build`](#get_build) | ✓ | ✓ | | ✓ | ✓ | | MCP tool and HTTP |
 | [`get_test_findings`](#get_test_findings) | ✓ | | | | | | HTTP |
@@ -5036,6 +5037,91 @@ the server trace of the listing records Git's error. Reading these names
 grants no access to file contents and leaves the saved review and assignment
 untouched.
 
+#### Interrupted working copy updates
+
+When a branch update stops after it starts changing the checkout, Highbay
+holds the Builder or Tester copy. Open **Review working copy** in Project,
+the affected service in Build, or Build's **Acceptance tests**. Select an
+affected file to see its committed versions and diff. Highbay keeps this
+review after a restart, a replacement assignment,
+or **Drop build**. A submitted report waits while its copy is held. After
+releasing a coherent copy, the report checker resumes the report if it
+still belongs to the current assignment.
+
+- **Finish update** moves the branch for the current assignment when the
+  affected files and staged changes already match the proposed commit.
+  The files and staged changes stay in place.
+- **Restore previous files** puts the affected files and staged changes
+  back to the checked-out commit when an earlier assignment's exact update
+  is still installed. Highbay checks for ignored paths in the way before
+  writing and releases the copy once it verifies the restored files. Let
+  file saves and Git operations finish before restoring.
+- **Release working copy** clears the hold when the affected files and staged
+  changes agree with the branch. All Git refs and files stay in place. This
+  action is also available after dropping or replacing the build.
+- If the working folder was moved, return the original folder and choose
+  **Check again**. Move any unrelated file or folder at that path to safety
+  first. If you deleted the original, **Recreate from staged changes** is
+  available when Git still holds the original registration and its staging
+  area can be verified. Stop editing the copy and let Git commands finish
+  before you confirm deletion. The recreated folder contains the files Git
+  had staged, including staged edits. Unstaged edits, untracked files and
+  ignored files can only come from the original folder. Recreating a folder
+  when the original was moved would leave the two copies sharing one Git
+  staging area. After recreation, review the copy and choose the action
+  Highbay offers. The hold stays in place until that action succeeds.
+  If recreation stops partway, choosing it again can finish the folder
+  when every file already written matches what Git has staged.
+- If Highbay stopped because it could not verify files from an attempt, the
+  review shows their folder if it is still there. **Try again with a new copy**
+  makes a new copy from Git's staged files and leaves the earlier files where
+  they are. If you moved the original, return that folder.
+- When both the folder and Git's staging record are gone, choose **Stop
+  waiting for missing copy** and confirm **Stop waiting**. Committed work
+  stays in the project.
+  Highbay can create a fresh copy from committed work during build setup.
+  It cannot recover uncommitted files from the missing copy. If you moved
+  the folder, save the files you want to keep before clearing the hold.
+  If a folder is at the path and Highbay cannot open it, review its
+  contents and save the files you want to keep before moving it somewhere
+  safe. Then choose **Check again**.
+  If the current build still needs the copy, the review can offer
+  **Set aside…** to open the confirmation for the first included request.
+  Confirming ends the build, keeps its commits, and can send dependent
+  requests back for review. Reopen **Review working copy** to clear the
+  hold. Restore the request from **Set aside** in Work to build it again
+  when its design is ready.
+- If the affected paths disagree, compare the two recorded versions with
+  the files and the staged changes in the checkout. Save any versions you
+  intend to keep outside the checkout. Restore only the affected files and
+  staged changes to match the checked-out branch, then choose **Check
+  again**.
+
+The owner reads `GET /workspace/working-copy-updates/{update_id}` using the
+ID in `get_workspace.working_copy_updates`. Send `next_offset` as `offset`
+to read the next page of affected files. Open a listed file's `key` with
+`GET /workspace/working-copy-updates/{update_id}/files/{file}` to read
+bounded text and diff from the saved commits. The file read returns
+`not_found` (`404`) when the update closes or the selected path is outside
+its comparison. It returns `commit_unavailable` (`409`) if Git no longer
+has one of the two commits. Both reads leave the checkout unchanged.
+
+The owner calls `POST /workspace/working-copy-updates/{update_id}/resolve` with
+`resolution` set to `finish`, `restore`, `release`, `recreate`, or
+`release_deleted`. Send `recreate` only after confirming the original is
+deleted and edits have stopped. Send `release_deleted` only after the review
+returns `ready_to_release_deleted` and the owner confirms proceeding without
+the missing copy. That action clears only the hold.
+Highbay rechecks the exact operation and the selected action before applying
+it. A changed copy or an action that no longer applies returns `conflict`
+(`409`). After a successful recreate, read the update again for the next action.
+
+When the review includes `previous_preparation`, the owner can
+`POST /workspace/working-copy-updates/{update_id}/retry-recreation` with its
+`id` as `preparation_id`. Highbay makes a new copy from Git's staged files
+and leaves files from the named attempt in their folder. A stale ID returns
+`conflict` (`409`).
+
 #### `verify_build_target`
 
 `POST /build/target/{target_id}/verify` starts another run for the exact
@@ -5449,6 +5535,11 @@ but an agreement drafted before the drop still cannot be built. The Architect
 refreshes the draft and revises the change, then the user adopts that revision;
 [`get_build`](#get_build) reports this condition as `drafted_before_drop`. Other
 start checks still apply.
+
+An [interrupted working copy update](#interrupted-working-copy-updates)
+continues to hold that copy after Drop. The project owner can open its
+review in Project and release the copy after the affected paths agree with
+its branch.
 
 | Refusal | HTTP | Recovery |
 | --- | --- | --- |

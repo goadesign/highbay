@@ -280,6 +280,22 @@ type Client struct {
 	// get_workspace endpoint.
 	GetWorkspaceDoer goahttp.Doer
 
+	// GetWorkingCopyUpdate Doer is the HTTP client used to make requests to the
+	// get_working_copy_update endpoint.
+	GetWorkingCopyUpdateDoer goahttp.Doer
+
+	// GetWorkingCopyUpdateFile Doer is the HTTP client used to make requests to
+	// the get_working_copy_update_file endpoint.
+	GetWorkingCopyUpdateFileDoer goahttp.Doer
+
+	// ResolveWorkingCopyUpdate Doer is the HTTP client used to make requests to
+	// the resolve_working_copy_update endpoint.
+	ResolveWorkingCopyUpdateDoer goahttp.Doer
+
+	// RetryWorkingCopyRecreation Doer is the HTTP client used to make requests to
+	// the retry_working_copy_recreation endpoint.
+	RetryWorkingCopyRecreationDoer goahttp.Doer
+
 	// ListChanges Doer is the HTTP client used to make requests to the
 	// list_changes endpoint.
 	ListChangesDoer goahttp.Doer
@@ -724,6 +740,10 @@ func NewClient(
 		ListServiceImportFilesDoer:         doer,
 		GetServiceImportFileDoer:           doer,
 		GetWorkspaceDoer:                   doer,
+		GetWorkingCopyUpdateDoer:           doer,
+		GetWorkingCopyUpdateFileDoer:       doer,
+		ResolveWorkingCopyUpdateDoer:       doer,
+		RetryWorkingCopyRecreationDoer:     doer,
 		ListChangesDoer:                    doer,
 		WaitForChangesDoer:                 doer,
 		SubmitBriefDoer:                    doer,
@@ -2286,6 +2306,97 @@ func (c *Client) GetWorkspace() goa.Endpoint {
 		resp, err := c.GetWorkspaceDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "get_workspace", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetWorkingCopyUpdate returns an endpoint that makes HTTP requests to the
+// highbay service get_working_copy_update server.
+func (c *Client) GetWorkingCopyUpdate() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetWorkingCopyUpdateRequest(c.encoder)
+		decodeResponse = DecodeGetWorkingCopyUpdateResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetWorkingCopyUpdateRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetWorkingCopyUpdateDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_working_copy_update", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetWorkingCopyUpdateFile returns an endpoint that makes HTTP requests to the
+// highbay service get_working_copy_update_file server.
+func (c *Client) GetWorkingCopyUpdateFile() goa.Endpoint {
+	var (
+		decodeResponse = DecodeGetWorkingCopyUpdateFileResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetWorkingCopyUpdateFileRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetWorkingCopyUpdateFileDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_working_copy_update_file", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ResolveWorkingCopyUpdate returns an endpoint that makes HTTP requests to the
+// highbay service resolve_working_copy_update server.
+func (c *Client) ResolveWorkingCopyUpdate() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeResolveWorkingCopyUpdateRequest(c.encoder)
+		decodeResponse = DecodeResolveWorkingCopyUpdateResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildResolveWorkingCopyUpdateRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ResolveWorkingCopyUpdateDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "resolve_working_copy_update", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RetryWorkingCopyRecreation returns an endpoint that makes HTTP requests to
+// the highbay service retry_working_copy_recreation server.
+func (c *Client) RetryWorkingCopyRecreation() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeRetryWorkingCopyRecreationRequest(c.encoder)
+		decodeResponse = DecodeRetryWorkingCopyRecreationResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRetryWorkingCopyRecreationRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RetryWorkingCopyRecreationDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "retry_working_copy_recreation", err)
 		}
 		return decodeResponse(resp)
 	}

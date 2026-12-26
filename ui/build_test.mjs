@@ -1059,7 +1059,7 @@ test("dismissed notices are an array of enum values in types and results", () =>
   const overview = {
     version: "version", activity: [], designing: [], merged: [], has_current_design: false, waiting: [], unreadable: [], ready_proposals: [],
     ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [],
-    checkable_merges: [],
+    checkable_merges: [], working_copy_updates: [],
   };
   const snapshot = { team: "team", channel: "#team", roles: [], recent_messages: [], saved_choices: {},
     max_parallel_builders: 4, chorus_status: "connected" };
@@ -2664,7 +2664,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   const emptyOverview = {
     version: "version", activity: [], designing: [], merged: [], has_current_design: false, waiting: [], unreadable: [],
     ready_proposals: [], ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
-    waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], team: idleTeam,
+    waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], team: idleTeam,
   };
   for (const inFeatureBrief of [false, true]) {
     for (const [state, verdict, badge, evidence, primary] of [
@@ -2755,7 +2755,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [],
-      checkable_merges: [],
+      checkable_merges: [], working_copy_updates: [],
     },
     disconnected: false,
     actionAvailability: "available",
@@ -2784,7 +2784,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     verdictError: null,
     verdictActionError: undefined,
     verdictPending: false,
-    onSelectVerdictSetAside: noop,
+    onSelectSetAside: noop,
     onMergeVerdict: noop,
     onCheckTargetAgain: noop,
     selected: {
@@ -6676,7 +6676,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       preparing_agreements: [],
       set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
-      checkable_merges: [],
+      checkable_merges: [], working_copy_updates: [],
       agreement_summaries: [],
       merged: [],
       waiting: [],
@@ -6710,7 +6710,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     verdictError: null,
     verdictActionError: undefined,
     verdictPending: false,
-    onSelectVerdictSetAside: () => {},
+    onSelectSetAside: () => {},
     onMergeVerdict: () => {},
     onCheckTargetAgain: () => {},
     selected: null,
@@ -6848,7 +6848,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       preparing_agreements: [],
       set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
-      checkable_merges: [],
+      checkable_merges: [], working_copy_updates: [],
       agreement_summaries: [],
       merged: [],
       waiting: [],
@@ -6899,7 +6899,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     verdictError: null,
     verdictActionError: undefined,
     verdictPending: false,
-    onSelectVerdictSetAside: () => {},
+    onSelectSetAside: () => {},
     onMergeVerdict: () => {},
     onCheckTargetAgain: () => {},
     selected: null,
@@ -10281,7 +10281,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     verdictError: null,
     verdictActionError: undefined,
     verdictPending: false,
-    onSelectVerdictSetAside: noop,
+    onSelectSetAside: noop,
     onMergeVerdict: noop,
     onCheckTargetAgain: noop,
     selected: {
@@ -11187,8 +11187,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     buildAvailability: "available",
     buildToPause: undefined,
     onClosePauseBuild: () => {},
-    verdictSetAside: undefined,
-    onCloseVerdictSetAside: () => {},
+    setAside: undefined,
+    onCloseSetAside: () => {},
     card: undefined,
     selected: null,
     mergedDesign: null,
@@ -11357,7 +11357,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       designing: [], merged: [], unreadable: [], waiting: [], ready_proposals: [],
       ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
-      agreement_summaries: [], checkable_merges: [],
+      agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
     },
     disconnected: false,
     actionAvailability: "available",
@@ -11415,7 +11415,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     verdictError: null,
     verdictActionError: undefined,
     verdictPending: false,
-    onSelectVerdictSetAside: () => {},
+    onSelectSetAside: () => {},
     onMergeVerdict: () => {},
     onCheckTargetAgain: () => {},
     selected: null,
@@ -14235,7 +14235,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
       set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [],
-      checkable_merges: [],
+      checkable_merges: [], working_copy_updates: [],
     },
     disconnected: false,
     actionAvailability: "available",
@@ -14264,7 +14264,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     verdictError: null,
     verdictActionError: undefined,
     verdictPending: false,
-    onSelectVerdictSetAside: noop,
+    onSelectSetAside: noop,
     onMergeVerdict: noop,
     onCheckTargetAgain: noop,
     selected: {
@@ -17108,7 +17108,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       open_build: { ...openBuildFixture, target_progress: blockedTargetFixture },
       team: { team: "commerce", channel: "#commerce", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [blockedBuilderRole, blockedTesterRole] },
       designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [],
+      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
     },
     serviceTitles: new Map(),
     singleServiceKey: "orders",
@@ -17750,7 +17750,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       },
       open_build: { ...openBuild, target_progress: failedAutoVerifyTarget },
       designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [],
+      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
     },
     heading: buildModel.buildHeading(openBuild, failedAutoVerifyTarget),
     adoption: { state: { evidence: null }, checkNotice: () => null },
@@ -18186,7 +18186,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       roles: [crashedManagedBuilder, attachedErrorGuide, nonConfigurableRepair, terminalQuestionTester],
     },
     designing: [], merged: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-    waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [],
+    waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
     waiting: [
       { request: { type: "agent", value: { role: "builder", handle: "builder-billing", service_key: "billing", kind: "error", summary: "Agent session failed" } } },
       { request: { type: "agent", value: { role: "guide", handle: "guide-1", kind: "error", summary: "Agent session failed" } } },
@@ -18430,7 +18430,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
           },
           open_build: { ...openBuild, target_progress: failedAutoVerifyTarget },
           designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-          waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [],
+          waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
         },
         heading: buildModel.buildHeading(openBuild, failedAutoVerifyTarget),
         adoption: { state: { evidence: null }, checkNotice: () => null },
@@ -21533,7 +21533,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           team: { team: "library", channel: "#library", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {},
             dismissed_notices: [], recent_messages: [], roles },
           designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-          waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [],
+          waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
         },
         serviceTitles: new Map([["catalog", "Catalog"], ["loans", "Loans"]]),
         agents: {
@@ -21745,7 +21745,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
       set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [],
-      checkable_merges: [],
+      checkable_merges: [], working_copy_updates: [],
       team: { team: "t", channel: "#t", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
     },
     composer: null,
@@ -22640,6 +22640,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [],
+      working_copy_updates: [],
       open_build: openBuildReady,
       team: { channel: "#team", roles: [finishedCatalogBuilder], recent_messages: [] },
     },
@@ -25656,7 +25657,7 @@ export { buildStageWork } from "./src/features/build/build-model.ts";`,
     },
     designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
     waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] },
-    agreement_summaries: [], checkable_merges: [],
+    agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
   });
 
   // The server serves only its current target; any other gets target_changed.
@@ -26056,6 +26057,307 @@ test("ignored collision paths group siblings, page up front, and return focus fr
     await React.act(async () => tail().querySelector("button").click());
     assert.equal(document.activeElement.textContent, "Reopen current paths");
     assert.equal(scrolled.at(-1), "Reopen current paths");
+  } finally {
+    await React.act(async () => root.unmount());
+    dom.window.close();
+    Object.assign(globalThis, previous);
+  }
+});
+
+test("working copy recovery uses tagged roles, names the first exit request when readable, and confirms deleted-copy release", async () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { JSDOM } = uiRequire("jsdom");
+  const dom = new JSDOM("<!doctype html><html><body><div id='highbay-workspace-view' tabindex='-1'><div id='root'></div></div></body></html>");
+  // JSDOM omits HTMLDialogElement.showModal/close; emulate open state and close events.
+  dom.window.HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
+  dom.window.HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute("open");
+    this.dispatchEvent(new dom.window.Event("close"));
+  };
+  const built = buildSync({
+    stdin: {
+      contents: `
+        export { WorkspaceCopyUpdates } from "./src/workspace-copy-updates.tsx";
+        export { WorkspaceStageBody } from "./src/workspace-stage-body.tsx";
+        export { buildWorkspaceAgreementLists } from "./src/workspace-build-agreements.ts";
+      `,
+      resolveDir: dirname,
+      loader: "ts",
+    },
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*"],
+  });
+  const mod = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: mod, exports: mod.exports, AbortController, URL, URLSearchParams, Intl, TextEncoder, queueMicrotask,
+    window: dom.window, document: dom.window.document, require: uiRequire,
+    HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
+    HTMLDialogElement: dom.window.HTMLDialogElement,
+  });
+  const globals = {
+    window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true,
+    HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
+    HTMLDialogElement: dom.window.HTMLDialogElement,
+    getComputedStyle: dom.window.getComputedStyle, MutationObserver: dom.window.MutationObserver,
+    requestAnimationFrame: dom.window.requestAnimationFrame, cancelAnimationFrame: dom.window.cancelAnimationFrame,
+  };
+  const previous = Object.fromEntries(Object.keys(globals).map((name) => [name, globalThis[name]]));
+  Object.assign(globalThis, globals);
+  const document = dom.window.document;
+  const root = createRoot(document.getElementById("root"));
+
+  const file = { key: "services/shipping/service.go", name: "services/shipping/service.go" };
+  const testUpdate = {
+    id: "upd-tests", role: { kind: "test_writer" }, folder: ".highbay-tests", branch: "highbay/tests-1", busy: false,
+  };
+  const builderUpdate = {
+    id: "upd-shop", role: { kind: "builder", service_key: "shop" }, folder: ".highbay-build-shop", branch: "highbay/build-1/shop", busy: false,
+  };
+  const baseTeam = {
+    team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {},
+    dismissed_notices: [], recent_messages: [], roles: [],
+  };
+  const makeWorkspace = ({ openBuild, summaries = [], updates = [testUpdate] }) => ({
+    version: "v1", open_build: openBuild, team: baseTeam,
+    designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
+    waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
+    waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: summaries,
+    checkable_merges: [], working_copy_updates: updates,
+  });
+  const firstAgreement = { change_id: "chg-1", request_revision: 1 };
+  const secondAgreement = { change_id: "chg-2", request_revision: 1 };
+  const openBuild = (agreements, phase = "building") => ({
+    ...agreements[0], started_at: "2026-12-26T01:00:00Z", total_slices: 1, checked_slices: 0,
+    target_progress: {
+      target: { id: "tgt-1", agreements }, paused: false, phase,
+      setup: { progress: { state: "ready" } }, worker_blockers: [],
+    },
+  });
+
+  let nextReview = { status: "registration_gone", comparison_available: true, total_paths: 1, files: [file] };
+  let resolveAnswer = { ok: true, result: undefined };
+  const calls = [];
+  const request = async (op, payload) => {
+    calls.push({ op, payload });
+    if (op === "get_working_copy_update") return { ok: true, result: nextReview };
+    if (op === "get_working_copy_update_file") {
+      return { ok: true, result: {
+        before: { content: { type: "absent", value: {} } },
+        after: { content: { type: "text", value: "package shipping\n" } },
+        patch: { content: { type: "patch", value: "@@ -0,0 +1 @@\n+package shipping\n" } },
+      } };
+    }
+    if (op === "resolve_working_copy_update") return resolveAnswer;
+    throw new Error(`unexpected op ${op}`);
+  };
+  let refreshed = 0;
+  let endedBuild = 0;
+  const render = (workspace, extra = {}) => React.act(async () => root.render(
+    React.createElement(mod.exports.WorkspaceCopyUpdates, {
+      workspace, disabled: false, request, onRefresh: () => { refreshed += 1; }, ...extra,
+    }),
+  ));
+  const findBtn = (label, scope = document) => Array.from(scope.querySelectorAll("button"))
+    .find((node) => (scope.tagName === "DIALOG" || !node.closest("dialog")) && node.textContent.trim() === label);
+  const conditionText = () => document.querySelector(".dp section[aria-labelledby^='copy-update-condition-']")?.textContent ?? "";
+
+  try {
+    // 1. The Work page keeps the same Set aside action during reconnect and
+    // disables it when Build actions are unavailable. Chrome checks focus.
+    const singleSummary = [{ ...firstAgreement, summary: "Refunds up to $50 are instant." }];
+    const noop = () => {};
+    let stageSetAsideCalls = 0;
+    const renderStageBody = ({
+      workspace, actionAvailability = "available", buildAvailability = "available",
+      disconnected = false, missingAgreementTitle = false,
+    }) => {
+      const titles = new Map(workspace.agreement_summaries.map((item) => [`${item.change_id}:${item.request_revision}`, item.summary]));
+      const lists = mod.exports.buildWorkspaceAgreementLists(workspace, titles, missingAgreementTitle, noop, noop);
+      return React.act(async () => root.render(
+        React.createElement(mod.exports.WorkspaceStageBody, {
+          draftScope: "scope-test", projectName: "Shop", address: { kind: "project" }, workspace, disconnected,
+          actionAvailability, buildAvailability, subjectError: null,
+          heading: "Building", buildAddress: { kind: "build" }, missingAgreementTitle, ...lists,
+          onSelectSetAside: () => { stageSetAsideCalls += 1; },
+          request, onNavigate: noop, onRefresh: noop, onUpdateBuild: noop, composer: () => null,
+          adoption: { checkNotice: () => null },
+          agents: { state: { open: false, tab: "channel" } }, companion: { state: {} },
+        }),
+      ));
+    };
+    const stageWorkspace = makeWorkspace({ openBuild: openBuild([firstAgreement]), summaries: singleSummary, updates: [testUpdate] });
+    await renderStageBody({ workspace: stageWorkspace });
+    await React.act(async () => findBtn("Review working copy").click());
+    const stageExitBtn = findBtn("Set aside…", document.querySelector(".dp"));
+    assert.equal(stageExitBtn !== undefined, true, "WorkspaceStageBody offers direct Set aside… when available");
+    await renderStageBody({
+      workspace: stageWorkspace, actionAvailability: "reconnecting", buildAvailability: "reconnecting", disconnected: true,
+    });
+    const reconnectingBtn = findBtn("Set aside…", document.querySelector(".dp"));
+    assert.equal(reconnectingBtn === stageExitBtn, true, "reconnecting preserves the exact Set aside… button node");
+    assert.equal(reconnectingBtn.disabled, false, "reconnecting uses aria-disabled rather than native disabled");
+    assert.equal(reconnectingBtn.getAttribute("aria-disabled"), "true", "reconnecting marks Set aside… aria-disabled");
+    await React.act(async () => reconnectingBtn.click());
+    assert.equal(stageSetAsideCalls, 0, "reconnecting Set aside… does not open Set aside dialog");
+
+    // A pending Build request disables this action while the Work page stays connected.
+    await renderStageBody({
+      workspace: stageWorkspace, buildAvailability: "unavailable",
+    });
+    assert.equal(stageExitBtn.disabled, true, "lasting unavailability natively disables Set aside…");
+
+    // An unreadable title or verification record cannot offer an exit action.
+    await renderStageBody({
+      workspace: makeWorkspace({ openBuild: openBuild([firstAgreement, secondAgreement]), summaries: singleSummary }),
+      missingAgreementTitle: true,
+    });
+    assert.equal(findBtn("Set aside…", document.querySelector(".dp")) === undefined, true);
+    assert.ok(!conditionText().includes("Set aside"),
+      "missing agreement title hides Set aside and dead menu instructions");
+    await renderStageBody({
+      workspace: makeWorkspace({ openBuild: openBuild([firstAgreement], "verification_unreadable"), summaries: singleSummary }),
+    });
+    assert.equal(findBtn("Set aside…", document.querySelector(".dp")) === undefined, true);
+    assert.ok(!conditionText().includes("Set aside"),
+      "verification_unreadable hides Set aside and dead menu instructions");
+
+    // 2. Tagged role labels render Builder and Tester cleanly, and single- and multi-request direct exit copy stays exact.
+    await render(
+      makeWorkspace({ openBuild: openBuild([firstAgreement]), summaries: singleSummary, updates: [testUpdate, builderUpdate] }),
+      { endOpenBuild: {
+        title: singleSummary[0].summary, hasDependentChanges: false,
+        availability: "available", open: () => { endedBuild += 1; },
+      }, withinDetail: true },
+    );
+    const notices = Array.from(document.querySelectorAll("section.adoption-card"));
+    assert.equal(notices.length, 2);
+    assert.ok(notices[0].textContent.includes("Working copy update interrupted"));
+
+    await React.act(async () => findBtn("Review working copy", notices[0]).click());
+    assert.ok(conditionText().includes("“Refunds up to $50 are instant.”"), "single-request registration_gone names first request");
+    assert.ok(conditionText().includes("When the build ends, reopen Review working copy.") && !conditionText().includes("Dependent requests"),
+      "single-request copy tells owner to reopen Review working copy without dependent warning");
+    assert.ok(!conditionText().includes("Git registration") && !conditionText().includes("check again here") && !conditionText().includes("from Work"),
+      "copy avoids raw jargon, false in-place return, and unlabeled Work reference");
+    assert.equal(findBtn("Stop waiting for missing copy", document.querySelector(".dp")) === undefined, true, "blocked review offers no deleted-copy release");
+    const directExitBtn = findBtn("Set aside…", document.querySelector(".dp"));
+    assert.equal(directExitBtn !== undefined, true, "blocked review offers direct Set aside action");
+    assert.equal(findBtn("Check again", document.querySelector(".dp")) !== undefined, true, "blocked review keeps Check again");
+    await React.act(async () => directExitBtn.click());
+    assert.equal(endedBuild, 1, "direct Set aside opens existing Set aside callback");
+
+    // Multi-request open build names ONLY the first included request and discloses dependent review; omitting endOpenBuild falls back cleanly without dead menu instructions.
+    const multiSummaries = [
+      { ...firstAgreement, summary: "First base request" },
+      { ...secondAgreement, summary: "Second dependent request" },
+    ];
+    await render(
+      makeWorkspace({ openBuild: openBuild([firstAgreement, secondAgreement]), summaries: multiSummaries }),
+      { endOpenBuild: {
+        title: multiSummaries[0].summary, hasDependentChanges: true,
+        availability: "available", open: () => { endedBuild += 1; },
+      }, withinDetail: true },
+    );
+    assert.ok(conditionText().includes("Set “First base request” aside to end the build."));
+    assert.ok(!conditionText().includes("Second dependent request") && !conditionText().includes("Under "));
+    assert.ok(conditionText().includes("Dependent requests return for review."));
+
+    // 3. Omitting endOpenBuild suppresses direct action and never prints menu instructions.
+    await render(
+      makeWorkspace({ openBuild: openBuild([firstAgreement, secondAgreement]), summaries: multiSummaries }),
+      { withinDetail: true },
+    );
+    assert.ok(!conditionText().includes("Set aside") && !conditionText().includes("Under "));
+    assert.equal(findBtn("Set aside…", document.querySelector(".dp")) === undefined, true);
+
+    // 4. Non-recreate status with previous_preparation keeps status copy intact and shows preserved path cleanly.
+    nextReview = {
+      status: "ready_to_release_deleted", comparison_available: true, total_paths: 1, files: [file],
+      previous_preparation: { id: "prep-1", folder: "/var/tmp/highbay-recreate-123" },
+    };
+    await render(makeWorkspace({ openBuild: undefined, summaries: [], updates: [testUpdate, builderUpdate] }));
+    const workNotices = Array.from(document.querySelectorAll("section.adoption-card"));
+    assert.ok(workNotices[0].textContent.includes("Tester") && workNotices[0].textContent.includes(".highbay-tests"));
+    assert.ok(workNotices[1].textContent.includes("Builder") && workNotices[1].textContent.includes(".highbay-build-shop"));
+    assert.ok(conditionText().includes("Commits on highbay/tests-1 stay in Git."), "ready_to_release_deleted keeps status text without promising branch reuse");
+    assert.equal(document.querySelector(".dp code.change-file-text")?.textContent, "/var/tmp/highbay-recreate-123");
+    assert.equal(findBtn("Try again with a new copy", document.querySelector(".dp")) === undefined, true, "non-recreate state does not show recreate retry");
+    const releaseBtn = findBtn("Stop waiting for missing copy", document.querySelector(".dp"));
+    assert.equal(releaseBtn !== undefined && findBtn("Release working copy", document.querySelector(".dp")) === undefined, true,
+      "ready_to_release_deleted offers its distinct action");
+
+    // 5. Cancel-first confirmation is concise, spaced, sends 0 resolves, and returns focus to opener.
+    releaseBtn.focus();
+    await React.act(async () => releaseBtn.click());
+    const dialog = () => document.querySelector("dialog[id^='copy-release-deleted-'][open]");
+    assert.equal(dialog() !== null, true, "release_deleted opens confirmation dialog");
+    const cancelBtn = findBtn("Cancel", dialog());
+    assert.equal(document.activeElement === cancelBtn, true, "Cancel receives initial focus");
+    assert.ok(dialog().querySelector(".file-review-list") !== null, "confirmation paragraphs are spaced");
+    assert.ok(dialog().textContent.includes("Commits on highbay/tests-1 stay in Git."));
+    assert.ok(dialog().textContent.includes("Highbay can’t recover uncommitted work, including staged files."));
+    assert.ok(dialog().textContent.includes("If you moved this folder, save any edits first."));
+    assert.ok(dialog().textContent.includes("No files are deleted and no build starts."));
+    assert.ok(dialog().textContent.includes("Unverified files from the last attempt stay in the folder shown in the review."));
+    assert.ok(!dialog().textContent.includes("highbay-recreate-123"), "modal does not repeat absolute path");
+    const beforeCancel = calls.filter(({ op }) => op === "resolve_working_copy_update").length;
+    await React.act(async () => cancelBtn.click());
+    assert.equal(dialog() === null, true, "Cancel closes confirmation dialog");
+    assert.equal(calls.filter(({ op }) => op === "resolve_working_copy_update").length, beforeCancel);
+    assert.equal(document.activeElement === releaseBtn, true, "Cancel returns focus to opener");
+
+    // 6. Wrong-state 409 denial closes modal, shows outcome alert, and reloads into neutral copy_replaced without release button.
+    await React.act(async () => releaseBtn.click());
+    nextReview = { status: "copy_replaced", comparison_available: true, total_paths: 1, files: [file] };
+    resolveAnswer = { ok: false, status: 409, message: "Highbay kept this working copy update open." };
+    await React.act(async () => findBtn("Stop waiting", dialog()).click());
+    assert.equal(dialog() === null, true, "409 refusal closes confirmation dialog");
+    assert.equal(document.querySelector(".dp [role='alert']")?.textContent, "Highbay kept this working copy update open.");
+    assert.ok(conditionText().includes("A file or folder is now at this path without a matching Git working copy."));
+    assert.ok(!conditionText().includes("before returning the original"), "copy_replaced does not contradict a returned original");
+    assert.equal(findBtn("Stop waiting for missing copy", document.querySelector(".dp")) === undefined, true, "copy_replaced hides release button");
+    assert.equal(findBtn("Check again", document.querySelector(".dp")) !== undefined, true, "copy_replaced shows Check again");
+
+    // 7. Check again recovers ready_to_release_deleted, and confirmed release sends release_deleted and refreshes.
+    nextReview = { status: "ready_to_release_deleted", comparison_available: true, total_paths: 1, files: [file] };
+    resolveAnswer = { ok: true, result: undefined };
+    await React.act(async () => findBtn("Check again", document.querySelector(".dp")).click());
+    assert.equal(document.querySelector(".dp [role='alert']") === null, true, "Check again clears refusal alert");
+    await React.act(async () => findBtn("Stop waiting for missing copy", document.querySelector(".dp")).click());
+    await React.act(async () => findBtn("Stop waiting", dialog()).click());
+    const lastResolve = calls.filter(({ op }) => op === "resolve_working_copy_update").at(-1);
+    assert.deepEqual(JSON.parse(JSON.stringify(lastResolve.payload)), { update_id: "upd-tests", resolution: "release_deleted" });
+    assert.equal(refreshed, 1);
+
+    // 7b. Ordinary ready_to_release stays distinct from release_deleted and submits without the deleted-copy modal.
+    nextReview = { status: "ready_to_release", comparison_available: true, total_paths: 1, files: [file] };
+    await render(makeWorkspace({ openBuild: undefined, summaries: [] }));
+    await React.act(async () => findBtn("Review working copy").click());
+    const ordinaryRelease = findBtn("Release working copy", document.querySelector(".dp"));
+    assert.equal(ordinaryRelease !== undefined && findBtn("Stop waiting for missing copy", document.querySelector(".dp")) === undefined, true,
+      "ready_to_release keeps its distinct Release working copy action");
+    await React.act(async () => ordinaryRelease.click());
+    assert.equal(dialog() === null, true, "ordinary ready_to_release does not open deleted-copy dialog");
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.filter(({ op }) => op === "resolve_working_copy_update").at(-1).payload)),
+      { update_id: "upd-tests", resolution: "release" });
+    assert.equal(refreshed, 2);
+
+    // 8. git_index_locked, staged_state_unusable, registration_changed stay jargon-free without blind delete advice.
+    for (const [status, expected, forbidden] of [
+      ["git_index_locked", "inspect the checkout’s lock", "rm "],
+      ["staged_state_unusable", "still match the interrupted update or its branch", "Git registration"],
+      ["registration_changed", "moved the original folder with its Git setup", "Git registration"],
+      ["registration_locked", "locked this working copy’s setup", "Git registration"],
+    ]) {
+      nextReview = { status, comparison_available: true, total_paths: 1, files: [file] };
+      await render(makeWorkspace({ openBuild: undefined, summaries: [] }));
+      await React.act(async () => findBtn("Review working copy").click());
+      assert.ok(conditionText().includes(expected), `${status} includes expected guidance`);
+      assert.ok(!conditionText().includes(forbidden) && !conditionText().includes("ask the person who manages"), `${status} avoids forbidden phrasing`);
+      await React.act(async () => document.querySelector(".dp .dp-close").click());
+    }
   } finally {
     await React.act(async () => root.unmount());
     dom.window.close();

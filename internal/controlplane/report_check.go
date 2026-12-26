@@ -237,12 +237,16 @@ func (r *reportChecker) reported(ctx context.Context) []string {
 	}
 	r.cp.mu.RLock()
 	defer r.cp.mu.RUnlock()
-	saved, found, err := r.cp.cards.loadOpenBuild()
+	state, err := r.cp.cards.loadProjectBuilds()
 	if err != nil {
 		r.recordReadFailure(ctx, err)
 		return nil
 	}
-	if !found || !r.cp.usableBuild(saved) || saved.TestWriter.State != testsReported || saved.testerCopyReviewBlocks() {
+	if state.Current == nil || state.copyUpdate(testerCopySlot) != nil {
+		return nil
+	}
+	saved := *state.Current
+	if !r.cp.usableBuild(saved) || saved.TestWriter.State != testsReported || saved.testerCopyReviewBlocks() {
 		return nil
 	}
 	provenance, hasProvenance, err := r.cp.cards.loadMadeFrom()
@@ -303,10 +307,10 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 
 	// Phase 2: read the build.
 	r.cp.mu.RLock()
-	saved, found, err := r.cp.cards.loadOpenBuild()
+	state, err := r.cp.cards.loadProjectBuilds()
 	var provenance madeFromRecord
 	var hasProvenance bool
-	if err == nil && found {
+	if err == nil && state.Current != nil {
 		provenance, hasProvenance, err = r.cp.cards.loadMadeFrom()
 	}
 	r.cp.mu.RUnlock()
@@ -314,7 +318,11 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 		r.recordReadFailure(ctx, err)
 		return false
 	}
-	if !found || saved.ChangeID != changeID || !r.cp.usableBuild(saved) || saved.TestWriter.State != testsReported ||
+	if state.Current == nil || state.copyUpdate(testerCopySlot) != nil {
+		return false
+	}
+	saved := *state.Current
+	if saved.ChangeID != changeID || !r.cp.usableBuild(saved) || saved.TestWriter.State != testsReported ||
 		saved.testerCopyReviewBlocks() || hasProvenance && buildDropped(provenance, saved) {
 		return false
 	}
@@ -326,26 +334,8 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 	))
 	defer span.End()
 
-	operation, lock, err := r.cp.startTesterCheck(ctx, id, saved.Number)
-	if err != nil {
-		if !errors.Is(err, errTesterCheckHeld) && ctx.Err() == nil {
-			recordJudgeFailure(span, err, "save tester check admission")
-			r.retryLater(span, id)
-		}
-		return false
-	}
-	if lock == nil {
-		return false
-	}
-	defer func() {
-		if err := releaseCheckLock(lock); err != nil {
-			span.RecordError(err)
-		}
-	}()
-	span.SetAttributes(attribute.String("highbay.check.op_id", operation.ID))
-
-	// Phase 3: carry uncommitted eval/ tests onto the current target base when
-	// needed, then prepare and check within the limit.
+	// Phase 3: carry the checkout before admitting any Go commands. An
+	// interrupted checkout keeps its report and has no check to confirm stopped.
 	deadline := time.Now().Add(r.limit)
 	checkCtx, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()
@@ -353,26 +343,21 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 	testsBase := saved.testsBaseCommit()
 	var copy buildCopy
 	var v testwriter.Verdict
-	err = nil
 	if len(saved.Targets) >= 2 {
-		err = r.carryReportedTestsCopy(checkCtx, saved)
-	}
-	if err == nil {
-		copy, v, err = r.check(checkCtx, branch, testsBase, saved.Stories, saved.DesignDeps)
-	}
-	if err == nil && v.Accepted() {
-		v.Findings = coverageScenarioFindings(saved.TestWriter.CoverageStatements, v.DeclaredScenarios)
-	}
-	unconfirmed := goCommandsMayRun(err)
-	if !unconfirmed {
-		if cleanupErr := r.cp.cards.clearTesterCheckEvidence(lock); cleanupErr != nil {
-			recordJudgeFailure(span, cleanupErr, "save tester check cleanup")
-			r.retryLater(span, id)
+		if err := r.cp.requireTesterCopyAvailable(); err != nil {
+			if !errors.Is(err, errTesterCheckHeld) && ctx.Err() == nil {
+				recordJudgeFailure(span, err, "read Tester copy ownership")
+				r.retryLater(span, id)
+			}
 			return false
 		}
+		err = r.carryReportedTestsCopy(checkCtx, saved)
 	}
-	if ctx.Err() != nil && !unconfirmed {
-		span.AddEvent("stopped before a verdict; the build stays reported")
+	if errors.Is(err, testwriter.ErrCopyAdvanceInterrupted) {
+		recordJudgeFailure(span, err, "finish working copy update before checking the report")
+		return false
+	}
+	if errors.Is(err, testwriter.ErrCopyAdvanceObsolete) {
 		return false
 	}
 	var collision *testwriter.IgnoredAdvanceCollision
@@ -383,6 +368,44 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 		} else if recorded {
 			span.AddEvent("the submitted report waits for the owner's working copy review")
 		}
+		return false
+	}
+	var operationID string
+	var unconfirmed bool
+	if err == nil {
+		operation, lock, admissionErr := r.cp.startTesterCheck(ctx, id, saved.Number)
+		if admissionErr != nil {
+			if !errors.Is(admissionErr, errTesterCheckHeld) && ctx.Err() == nil {
+				recordJudgeFailure(span, admissionErr, "save tester check admission")
+				r.retryLater(span, id)
+			}
+			return false
+		}
+		if lock == nil {
+			return false
+		}
+		defer func() {
+			if err := releaseCheckLock(lock); err != nil {
+				span.RecordError(err)
+			}
+		}()
+		operationID = operation.ID
+		span.SetAttributes(attribute.String("highbay.check.op_id", operationID))
+		copy, v, err = r.check(checkCtx, branch, testsBase, saved.Stories, saved.DesignDeps)
+		unconfirmed = goCommandsMayRun(err)
+		if !unconfirmed {
+			if cleanupErr := r.cp.cards.clearTesterCheckEvidence(lock); cleanupErr != nil {
+				recordJudgeFailure(span, cleanupErr, "save tester check cleanup")
+				r.retryLater(span, id)
+				return false
+			}
+		}
+	}
+	if err == nil && v.Accepted() {
+		v.Findings = coverageScenarioFindings(saved.TestWriter.CoverageStatements, v.DeclaredScenarios)
+	}
+	if ctx.Err() != nil && !unconfirmed {
+		span.AddEvent("stopped before a verdict; the build stays reported")
 		return false
 	}
 	var verdict testWriterAssignment
@@ -449,7 +472,7 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 			}
 		}
 	}
-	saved, current, err := r.saveVerdict(id, verdict, operation.ID, unconfirmed)
+	saved, current, err := r.saveVerdict(id, verdict, operationID, unconfirmed)
 	if err != nil {
 		recordJudgeFailure(span, err, "save verdict")
 		if !current {
@@ -498,7 +521,7 @@ func (r *reportChecker) carryReportedTestsCopy(ctx context.Context, saved buildF
 	if !found {
 		return &openCopyError{err: errors.New("the test writer's working copy does not exist")}
 	}
-	if _, err := carryTesterWork(work, wc, repo, saved); err != nil {
+	if _, err := carryTesterWork(work, wc, repo, saved, r.cp.copyJournal(saved, testerCopySlot)); err != nil {
 		var offBranch *genhighbay.CopyOffBranch
 		if errors.As(err, &offBranch) {
 			return &testwriter.AuthorError{Finding: testwriter.Finding{
