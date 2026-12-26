@@ -19777,11 +19777,15 @@ test("Project channel and live workspace rows preserve reading and focus", async
         const paneBundle = paneMod.exports;
         paneBundle.reportAgentsDocked(true);
         const fallbackRef = { current: null };
+        const orderedFallback = ["[data-check-destination]", "h1[tabindex='-1'], h2[tabindex='-1']"];
         const renderPanes = ({
-          showOpener, disableOpener = false, showCard = true, showUnderlying, showTop, fallbackSelector,
+          showOpener, disableOpener = false, showCard = true, showStageDestination = true, showUnderlying, showTop, fallbackSelectors,
         }) => React.act(() => {
           root.render(React.createElement("main", null,
-            React.createElement("h1", { id: "stage-fallback", tabIndex: -1, "data-check-destination": "" }, "Stage destination"),
+            React.createElement("h1", { id: "plain-stage-heading", tabIndex: -1 }, "Plain stage heading"),
+            showStageDestination
+              ? React.createElement("h2", { id: "stage-fallback", tabIndex: -1, "data-check-destination": "" }, "Stage destination")
+              : null,
             showCard ? React.createElement("h2", { id: "card-fallback", tabIndex: -1, "data-check-destination": "",
               ref: (el) => { fallbackRef.current = el; } }, "Card heading") : null,
             React.createElement("button", { id: "outside-control" }, "Outside"),
@@ -19791,35 +19795,42 @@ test("Project channel and live workspace rows preserve reading and focus", async
             }, React.createElement("p", null, "Underlying")) : null,
             showTop ? React.createElement(paneBundle.DetailPane, {
               place: "side", title: "Top detail", returnTo: "work", onClose: () => {},
-              fallbackFocusTo: fallbackRef, fallbackFocusSelector: fallbackSelector,
+              fallbackFocusTo: fallbackRef, fallbackFocusSelectors: fallbackSelectors,
             }, React.createElement("p", null, "Top")) : null,
           ));
         });
-        for (const { description, showOpener, disableOpener, showCard = true, showUnderlying, fallbackSelector, moveFocus, expected } of [
+        for (const {
+          description, showOpener, disableOpener, showCard = true, showStageDestination = true,
+          showUnderlying, fallbackSelectors, moveFocus, expected,
+        } of [
           { description: "connected opener takes priority", showOpener: true, showUnderlying: true,
             expected: "#top-opener" },
-          { description: "underlying pane takes priority over fallbackFocusTo and fallbackFocusSelector",
-            showOpener: true, disableOpener: true, showUnderlying: true, fallbackSelector: "[data-check-destination]",
+          { description: "underlying pane takes priority over fallbackFocusTo and fallbackFocusSelectors",
+            showOpener: true, disableOpener: true, showUnderlying: true, fallbackSelectors: orderedFallback,
             expected: ".dp h2" },
           { description: "disabled opener falls back to card heading over earlier stage destination",
-            showOpener: true, disableOpener: true, showUnderlying: false, fallbackSelector: "[data-check-destination]",
+            showOpener: true, disableOpener: true, showUnderlying: false, fallbackSelectors: orderedFallback,
             expected: "#card-fallback" },
           { description: "card heading is used when both earlier targets disappear", showOpener: false,
             showUnderlying: false, expected: "#card-fallback" },
-          { description: "missing card heading falls back to fallbackFocusSelector inside main",
-            showOpener: false, showCard: false, showUnderlying: false, fallbackSelector: "[data-check-destination]",
-            expected: "#stage-fallback" },
-          { description: "pane without fallbackFocusSelector ignores stage destination when card heading is absent",
-            showOpener: false, showCard: false, showUnderlying: false, expected: "body" },
-          { description: "closing leaves focus moved outside the pane", showOpener: false, showUnderlying: false,
-            fallbackSelector: "[data-check-destination]", moveFocus: "#outside-control", expected: "#outside-control" },
+          { description: "marked stage destination outranks an earlier focusable heading",
+            showOpener: false, showCard: false, showStageDestination: true, showUnderlying: false,
+            fallbackSelectors: orderedFallback, expected: "#stage-fallback" },
+          { description: "surviving focusable heading is used only when no marked destination remains",
+            showOpener: false, showCard: false, showStageDestination: false, showUnderlying: false,
+            fallbackSelectors: orderedFallback, expected: "#plain-stage-heading" },
+          { description: "pane without fallbackFocusSelectors ignores stage destinations when card heading is absent",
+            showOpener: false, showCard: false, showStageDestination: true, showUnderlying: false, expected: "body" },
+          { description: "closing leaves focus moved outside the pane", showOpener: false, showCard: false,
+            showStageDestination: false, showUnderlying: false,
+            fallbackSelectors: orderedFallback, moveFocus: "#outside-control", expected: "#outside-control" },
         ]) {
-          renderPanes({ showOpener: true, showCard: true, showUnderlying, showTop: false, fallbackSelector });
+          renderPanes({ showOpener: true, showCard: true, showStageDestination: true, showUnderlying, showTop: false, fallbackSelectors });
           React.act(() => host.querySelector("#top-opener").focus());
-          renderPanes({ showOpener: true, showCard: true, showUnderlying, showTop: true, fallbackSelector });
+          renderPanes({ showOpener: true, showCard: true, showStageDestination: true, showUnderlying, showTop: true, fallbackSelectors });
           if (moveFocus !== undefined) React.act(() => host.querySelector(moveFocus).focus());
-          renderPanes({ showOpener, disableOpener, showCard, showUnderlying, showTop: true, fallbackSelector });
-          renderPanes({ showOpener, disableOpener, showCard, showUnderlying, showTop: false, fallbackSelector });
+          renderPanes({ showOpener, disableOpener, showCard, showStageDestination, showUnderlying, showTop: true, fallbackSelectors });
+          renderPanes({ showOpener, disableOpener, showCard, showStageDestination, showUnderlying, showTop: false, fallbackSelectors });
           const destination = expected === "body" ? dom.window.document.body : host.querySelector(expected);
           assert.ok(destination !== null, description);
           assert.equal(dom.window.document.activeElement === destination, true, description);
@@ -25058,6 +25069,10 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
       "reopening AffectedFilesPane after Escape clears the previous search draft");
 
     const embeddedOpener = document.createElement("button");
+    const plainHeading = document.createElement("h1");
+    plainHeading.tabIndex = -1;
+    plainHeading.textContent = "Request a change";
+    main.prepend(plainHeading);
     main.append(embeddedOpener);
     embeddedOpener.focus();
     await React.act(async () => root.render(null));
@@ -25069,8 +25084,25 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
     await React.act(async () => {
       document.querySelector(".dp h2").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     });
-    assert.equal(document.activeElement === stageHeading, true,
-      "closing after an embedded opener unmounts falls back to the surviving stage [data-check-destination]");
+    assert.equal(document.activeElement === stageHeading && document.activeElement !== plainHeading, true,
+      "marked stage destination beats an earlier unmarked focusable heading when an embedded opener unmounts");
+
+    // When no marked destination remains in main, AffectedFilesPane falls back to the surviving focusable heading.
+    const unmarkedOpener = document.createElement("button");
+    main.append(unmarkedOpener);
+    unmarkedOpener.focus();
+    await React.act(async () => root.render(React.createElement(view.exports.AffectedFilesPane, {
+      ...props, key: "unmarked-heading-fallback",
+      selection: { kind: "finding", selection: "warn-gen", title: "Embedded review", opening: { kind: "list" }, opener: unmarkedOpener },
+    })));
+    stageHeading.remove();
+    cardHeading.remove();
+    unmarkedOpener.remove();
+    await React.act(async () => {
+      document.querySelector(".dp h2").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    });
+    assert.equal(document.activeElement === plainHeading, true,
+      "when no marked destination survives, AffectedFilesPane focuses the surviving focusable heading in main");
   } finally {
     await React.act(async () => root.unmount());
     Object.assign(globalThis, previous);

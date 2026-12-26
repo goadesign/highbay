@@ -62,9 +62,9 @@ const narrowestStage = 320;
 //     have left keyboard focus on a different control.
 //   - fallbackFocusTo: targeted destination used on close only when the
 //     opener is no longer available and no underlying detail pane remains.
-//   - fallbackFocusSelector: caller-scoped destination selector resolved inside
-//     the opener's enclosing main landmark when fallbackFocusTo is absent or
-//     no longer visible, matching useFocusOnRemoval.
+//   - fallbackFocusSelectors: caller-scoped priority-ordered destination
+//     selectors resolved inside the opener's enclosing main landmark when
+//     fallbackFocusTo is absent or no longer visible.
 //   - back: returns to a parent view inside the pane. Back uses this action
 //     while × and Escape still close the pane.
 //   - headingRef: lets a host return focus to the heading after an internal
@@ -85,7 +85,7 @@ export interface DetailPaneProps {
   onClose: () => void;
   returnFocusTo?: HTMLElement | React.RefObject<HTMLElement | null>;
   fallbackFocusTo?: React.RefObject<HTMLElement | null>;
-  fallbackFocusSelector?: string;
+  fallbackFocusSelectors?: readonly string[];
   back?: { onClick: () => void; ref: React.Ref<HTMLButtonElement>; text?: string };
   headingRef?: React.RefObject<HTMLHeadingElement | null>;
   bodyRef?: React.Ref<HTMLDivElement>;
@@ -99,7 +99,7 @@ export interface DetailPaneProps {
 // sheet); a rail pane measures that host column's left edge so it runs
 // from the rail's left edge to the window's right edge and bottom.
 export function DetailPane({
-  place, title, returnTo, sub, onExpand, onCollapse, onClose, returnFocusTo, fallbackFocusTo, fallbackFocusSelector, back,
+  place, title, returnTo, sub, onExpand, onCollapse, onClose, returnFocusTo, fallbackFocusTo, fallbackFocusSelectors, back,
   headingRef: hostHeading, bodyRef, sourcePositionKey, readingHeader, children,
 }: DetailPaneProps) {
   const asideRef = useRef<HTMLElement | null>(null);
@@ -109,8 +109,8 @@ export function DetailPane({
   const stageRef = useRef<HTMLElement | null>(null);
   const fallbackFocusRef = useRef(fallbackFocusTo);
   fallbackFocusRef.current = fallbackFocusTo;
-  const fallbackSelectorRef = useRef(fallbackFocusSelector);
-  fallbackSelectorRef.current = fallbackFocusSelector;
+  const fallbackSelectorsRef = useRef(fallbackFocusSelectors);
+  fallbackSelectorsRef.current = fallbackFocusSelectors;
   const slotRef = useRef<number | null>(null);
   const remainingHeading = useRef<(() => HTMLElement | null) | undefined>(undefined);
   const headingID = "dp-h-" + React.useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -185,10 +185,10 @@ export function DetailPane({
       const opener = openerRef.current;
       const underlying = remainingHeading.current;
       const fallbackRef = fallbackFocusRef.current;
-      const fallbackSelector = fallbackSelectorRef.current;
-      const fallback = underlying === undefined && fallbackRef === undefined && fallbackSelector === undefined
+      const fallbackSelectors = fallbackSelectorsRef.current;
+      const fallback = underlying === undefined && fallbackRef === undefined && fallbackSelectors === undefined
         ? undefined
-        : () => underlying?.() ?? resolveFocusFallback(fallbackRef?.current ?? null, stageRef.current, fallbackSelector).target;
+        : () => underlying?.() ?? resolveFocusFallback(fallbackRef?.current ?? null, stageRef.current, fallbackSelectors).target;
       const restore = () => restoreDialogReturnFocus(document, null, opener, fallback);
       // Closing Details releases the slot before React reveals Agents.
       // Restore only after the opener is visible and focus still belongs

@@ -47172,15 +47172,16 @@ if (target === null || !target.isConnected || target.closest("[hidden], [inert]"
 let style = target.ownerDocument.defaultView?.getComputedStyle(target);
 return style === void 0 || style.display !== "none" && style.visibility !== "hidden";
 }
-function fallbackTarget(stage, selector) {
-if (selector === void 0 || !isVisibleTarget(stage)) return null;
-for (let candidate of stage.querySelectorAll(selector))
+function fallbackTarget(stage, selectors) {
+if (selectors === void 0 || !isVisibleTarget(stage)) return null;
+for (let query of selectors)
+for (let candidate of stage.querySelectorAll(query))
 if (isVisibleTarget(candidate)) return candidate;
 return null;
 }
-function resolveFocusFallback(heading, stage, fallbackSelector) {
+function resolveFocusFallback(heading, stage, fallbackSelectors) {
 if (isVisibleTarget(heading)) return { target: heading, usedFallback: !1 };
-let target = fallbackTarget(stage, fallbackSelector);
+let target = fallbackTarget(stage, fallbackSelectors);
 return { target, usedFallback: target !== null };
 }
 function useFocusOnRemoval(heading, fallbackSelector) {
@@ -47193,7 +47194,7 @@ let stage = fallbackSelector === void 0 ? null : node2.closest("main"), bounds =
 queueMicrotask(() => {
 let current = doc.activeElement;
 if (active.isConnected || current !== doc.body && current !== doc.documentElement) return;
-let { target, usedFallback } = resolveFocusFallback(heading.current, stage, fallbackSelector);
+let selectors = fallbackSelector === void 0 ? void 0 : [fallbackSelector], { target, usedFallback } = resolveFocusFallback(heading.current, stage, selectors);
 usedFallback && wasInView && target?.scrollIntoView?.({ block: "nearest" }), target?.focus({ preventScroll: !0 });
 });
 };
@@ -94912,7 +94913,7 @@ onCollapse,
 onClose,
 returnFocusTo,
 fallbackFocusTo,
-fallbackFocusSelector,
+fallbackFocusSelectors,
 back,
 headingRef: hostHeading,
 bodyRef,
@@ -94922,8 +94923,8 @@ children
 }) {
 let asideRef = (0, import_react26.useRef)(null), ownHeading = (0, import_react26.useRef)(null), headingRef = hostHeading ?? ownHeading, openerRef = (0, import_react26.useRef)(null), stageRef = (0, import_react26.useRef)(null), fallbackFocusRef = (0, import_react26.useRef)(fallbackFocusTo);
 fallbackFocusRef.current = fallbackFocusTo;
-let fallbackSelectorRef = (0, import_react26.useRef)(fallbackFocusSelector);
-fallbackSelectorRef.current = fallbackFocusSelector;
+let fallbackSelectorsRef = (0, import_react26.useRef)(fallbackFocusSelectors);
+fallbackSelectorsRef.current = fallbackFocusSelectors;
 let slotRef = (0, import_react26.useRef)(null), remainingHeading = (0, import_react26.useRef)(void 0), headingID2 = "dp-h-" + import_react26.default.useId().replace(/[^a-zA-Z0-9]/g, ""), sharesRightSlot = place === "side" || place === "overlay", sideFits = (0, import_react26.useSyncExternalStore)(subscribeToUsableWidth, sideFitsBesideStage, () => !0), shown2 = place === "side" && !sideFits ? "sheet" : place, expand = shown2 !== place ? void 0 : onExpand, collapse = place === "sheet" && !sideFits ? void 0 : onCollapse;
 return (0, import_react26.useLayoutEffect)(() => {
 if (sourcePositionKey === void 0 || typeof ResizeObserver > "u") return;
@@ -94954,7 +94955,7 @@ heading?.checkVisibility({ visibilityProperty: !0 }) && heading.focus({ preventS
 return workspace.addEventListener("focusout", returnToReading), () => workspace.removeEventListener("focusout", returnToReading);
 }, []), (0, import_react26.useEffect)(() => (headingRef.current?.focus({ preventScroll: !0 }), () => {
 if (typeof document > "u") return;
-let opener = openerRef.current, underlying = remainingHeading.current, fallbackRef = fallbackFocusRef.current, fallbackSelector = fallbackSelectorRef.current, fallback = underlying === void 0 && fallbackRef === void 0 && fallbackSelector === void 0 ? void 0 : () => underlying?.() ?? resolveFocusFallback(fallbackRef?.current ?? null, stageRef.current, fallbackSelector).target, restore = () => restoreDialogReturnFocus(document, null, opener, fallback);
+let opener = openerRef.current, underlying = remainingHeading.current, fallbackRef = fallbackFocusRef.current, fallbackSelectors = fallbackSelectorsRef.current, fallback = underlying === void 0 && fallbackRef === void 0 && fallbackSelectors === void 0 ? void 0 : () => underlying?.() ?? resolveFocusFallback(fallbackRef?.current ?? null, stageRef.current, fallbackSelectors).target, restore = () => restoreDialogReturnFocus(document, null, opener, fallback);
 if (underlying === void 0 && opener?.closest("#highbay-agents[hidden]") != null) {
 let previousFocus = document.activeElement;
 window.requestAnimationFrame(() => {
@@ -131781,7 +131782,7 @@ let marked = new Set(refused), rows = text.split("\n");
 return text.endsWith("\n") && rows.pop(), rows.map((row, index2) => marked.has(index2 + 1) ? { text: row, number: index2 + 1, mark: "finding" } : { text: row, number: index2 + 1 });
 }
 
-var import_jsx_runtime81 = __toESM(require_jsx_runtime());
+var import_jsx_runtime81 = __toESM(require_jsx_runtime()), affectedFilesFallbackSelectors = ["[data-check-destination]", "h1[tabindex='-1'], h2[tabindex='-1']"];
 function affectedFilesKey(selection) {
 let scope = selection.kind === "finding" ? [selection.selection] : [selection.opID, selection.commit];
 return JSON.stringify([selection.kind, ...scope, selection.opening]);
@@ -131822,7 +131823,7 @@ title: file2 === void 0 ? selection.kind === "finding" ? selection.title : "Affe
 returnTo: file2 === void 0 || direct ? "Discover" : selection.kind === "finding" ? "affected paths" : "affected files",
 returnFocusTo: selection.opener,
 fallbackFocusTo: selection.fallbackFocus,
-fallbackFocusSelector: "[data-check-destination]",
+fallbackFocusSelectors: affectedFilesFallbackSelectors,
 bodyRef: body,
 sourcePositionKey: file2,
 onClose,
