@@ -328,6 +328,7 @@ func TestBuilderCopyReviewChecksIgnoredFilesAtTheAssignedTip(t *testing.T) {
 		defer func() { <-cp.builderSlotTurns[0] }()
 		_, err := cp.ListBuildIgnoredCollisionPaths(user, list)
 		assertRefused(t, err, "conflict")
+		assert.NotContains(t, strings.ToLower(err.Error()), "check")
 	})
 	t.Run("copy unavailable", func(t *testing.T) {
 		asRemoved := filepath.Join(t.TempDir(), "copy")
@@ -335,6 +336,7 @@ func TestBuilderCopyReviewChecksIgnoredFilesAtTheAssignedTip(t *testing.T) {
 		t.Cleanup(func() { require.NoError(t, os.Rename(asRemoved, copy.Dir())) })
 		_, err := cp.ListBuildIgnoredCollisionPaths(user, list)
 		assertRefused(t, err, "unavailable")
+		assert.NotContains(t, strings.ToLower(err.Error()), "check")
 	})
 	page, err := cp.ListBuildIgnoredCollisionPaths(user, list)
 	require.NoError(t, err)
@@ -389,6 +391,31 @@ func TestBuilderCopyReviewChecksIgnoredFilesAtTheAssignedTip(t *testing.T) {
 		_, err = cp.ListBuildIgnoredCollisionPaths(caller, list)
 		assertRefused(t, err, "forbidden")
 	}
+	// While paused, read-only path refusals report the Git or lock reason without
+	// suggesting Check again or Resume.
+	require.NoError(t, os.WriteFile(lock, nil, 0o600))
+	_, err = cp.ListBuildIgnoredCollisionPaths(user, list)
+	assertRefused(t, err, "conflict")
+	assert.ErrorContains(t, err, "Wait for the lock to clear.")
+	assert.NotContains(t, strings.ToLower(err.Error()), "check")
+	assert.NotContains(t, strings.ToLower(err.Error()), "resume")
+	require.NoError(t, os.Remove(lock))
+
+	gitDir := productionBuildGit(t, dir, "rev-parse", "--path-format=absolute", "--git-dir")
+	mergeHead := filepath.Join(gitDir, "MERGE_HEAD")
+	require.NoError(t, os.WriteFile(mergeHead, []byte(incoming+"\n"), 0o600))
+	t.Cleanup(func() {
+		if err := os.Remove(mergeHead); err != nil && !os.IsNotExist(err) {
+			t.Error(err)
+		}
+	})
+	_, err = cp.ListBuildIgnoredCollisionPaths(user, list)
+	assertRefused(t, err, "conflict")
+	assert.ErrorContains(t, err, "unfinished Git merge. Resolve it in Git before retrying.")
+	assert.NotContains(t, strings.ToLower(err.Error()), "check")
+	assert.NotContains(t, strings.ToLower(err.Error()), "resume")
+	require.NoError(t, os.Remove(mergeHead))
+
 	page, err = cp.ListBuildIgnoredCollisionPaths(user, list)
 	require.NoError(t, err)
 	assert.Equal(t, initialCount-1, page.Total)

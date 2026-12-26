@@ -2,7 +2,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Outcome } from "../../transport";
 import type { IgnoredCollisionPage, Operations } from "../../types";
-import { FileReviewPager, LinkButton, useFocusOnRemoval } from "../../ui";
+import { Button, FileReviewPager, FileReviewRows, LinkButton, useFocusOnRemoval } from "../../ui";
 import type { WorkspaceRequest } from "../../workspace-route";
 
 interface PathPosition {
@@ -22,6 +22,7 @@ type IgnoredPathRequest = Operations["list_build_ignored_collision_paths"]["requ
 interface IgnoredCollisionPathsProps {
   targetID: IgnoredPathRequest["target_id"];
   reviewID: IgnoredPathRequest["review_id"];
+  savedCount: number;
   observation: string;
   request: WorkspaceRequest;
   busy: boolean;
@@ -43,7 +44,7 @@ export function IgnoredCollisionPaths(props: IgnoredCollisionPathsProps) {
 
 // IgnoredPathDisclosure reopens the first live page after each owner recheck.
 function IgnoredPathDisclosure({
-  targetID, reviewID, observation, request, busy, paused, checking,
+  targetID, reviewID, savedCount, observation, request, busy, paused, checking,
 }: IgnoredCollisionPathsProps) {
   const disclosureID = useId();
   const [expanded, setExpanded] = useState(false);
@@ -52,12 +53,16 @@ function IgnoredPathDisclosure({
   const content = useRef<HTMLDivElement>(null);
   const retry = useRef<HTMLButtonElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
+  const topRange = useRef<HTMLParagraphElement>(null);
   const focusInList = useRef(false);
   const restoreReadFocus = useRef(false);
+  const returnToTop = useRef(false);
+  const returnOrigin = useRef<Element | null>(null);
   const position = selection.observation === observation ? selection.position : firstPathPage;
   const loaded = read?.position === position && read.observation === observation;
   const current = read?.observation === observation ? read.outcome : undefined;
-  const previous = read?.position.previous;
+  const displayedPosition = read?.observation === observation ? read.position : firstPathPage;
+  const previous = displayedPosition.previous;
   const fetching = expanded && !loaded;
 
   useEffect(() => {
@@ -76,43 +81,90 @@ function IgnoredPathDisclosure({
 
   useLayoutEffect(() => {
     const owner = content.current?.ownerDocument;
-    if ((restoreReadFocus.current || focusInList.current) && owner?.activeElement === owner?.body) {
-      (retry.current ?? status.current)?.focus({ preventScroll: true });
+    if (owner === undefined || owner === null) return;
+    const active = owner.activeElement;
+    const lostFocus = (restoreReadFocus.current || focusInList.current) && active === owner.body;
+    const movedOutside = active !== null && active !== owner.body &&
+      active !== returnOrigin.current && !(content.current?.contains(active) ?? false);
+    const shouldReturnTop = loaded && returnToTop.current && !movedOutside;
+    if (shouldReturnTop) {
+      const target = retry.current ?? topRange.current ?? status.current;
+      target?.scrollIntoView?.({ block: "nearest" });
+      target?.focus({ preventScroll: true });
+      returnToTop.current = false;
+      returnOrigin.current = null;
+    } else if (lostFocus) {
+      const target = retry.current ?? status.current ?? topRange.current;
+      if (retry.current !== null) target?.scrollIntoView?.({ block: "nearest" });
+      target?.focus({ preventScroll: true });
+    }
+    if (loaded) {
+      returnToTop.current = false;
+      returnOrigin.current = null;
     }
     restoreReadFocus.current = false;
-  }, [read, observation]);
+  }, [loaded, read, observation]);
+
+  function turnPage(nextPosition: PathPosition, fromTail: boolean) {
+    returnToTop.current = fromTail;
+    returnOrigin.current = fromTail ? (content.current?.ownerDocument.activeElement ?? null) : null;
+    select({ observation, position: nextPosition });
+  }
+
+  const nextCursor = current?.ok ? current.result.next_cursor : undefined;
+  const nextPosition: PathPosition | undefined = current?.ok && nextCursor !== undefined ? {
+    offset: displayedPosition.offset + current.result.paths.length,
+    cursor: nextCursor,
+    previous: displayedPosition,
+  } : undefined;
+  const multiPage = previous !== undefined || nextPosition !== undefined;
+  const pagerBusy = busy || fetching;
 
   return <>
     <LinkButton variant="text" aria-controls={disclosureID} aria-expanded={expanded} disabled={busy}
       onClick={() => {
         if (!expanded) {
+          returnToTop.current = false;
+          returnOrigin.current = null;
           setRead(undefined);
           select({ observation, position: firstPathPage });
         }
         setExpanded(!expanded);
       }}>{expanded ? "Hide current ignored paths" : "Show current ignored paths"}</LinkButton>
-    <div ref={content} id={disclosureID} className="build-copy-evidence-group"
+    <div ref={content} id={disclosureID} className="build-copy-evidence-group build-copy-ignored-paths"
       hidden={!expanded} aria-busy={fetching || undefined}
       onFocus={() => { focusInList.current = true; }}
       onBlur={(event) => { focusInList.current = event.currentTarget.contains(event.relatedTarget); }}>
       {current === undefined ? <p ref={status} role="status" tabIndex={-1}>Loading current ignored paths…</p> : current.ok ? <>
-        <p ref={status} role="status" tabIndex={-1}>
-          {blockingPaths(current.result.total)}{paused ? "" : " Check again to update the saved review."}
-        </p>
-        {current.result.paths.length === 0 ? null : <IgnoredPathRows paths={current.result.paths} />}
-        {current.result.total > 0 ? <FileReviewPager
-          offset={read?.position.offset ?? 0} shown={current.result.paths.length} total={current.result.total} unit="path"
-          navigation={previous === undefined && current.result.next_cursor === undefined ? undefined : {
-            busy: busy || fetching,
-            onPrevious: previous === undefined ? undefined : () => select({ observation, position: previous }),
-            onNext: current.result.next_cursor === undefined ? undefined : () => select({ observation, position: {
-              offset: position.offset + current.result.paths.length, cursor: current.result.next_cursor, previous: position,
-            } }),
+        {current.result.total > 0 && current.result.total === savedCount ? (
+          multiPage ? null : <p ref={status} className="highbay-visually-hidden" role="status" tabIndex={-1}>
+            {current.result.total === 1 ? "1 current ignored path shown."
+              : `${current.result.total} current ignored paths shown.`}
+          </p>
+        ) : <p ref={status} role="status" tabIndex={-1}>
+          {changedIgnoredStatus(current.result.total, paused)}
+        </p>}
+        {multiPage ? <FileReviewPager rangeRef={topRange}
+          offset={displayedPosition.offset} shown={current.result.paths.length} total={current.result.total} unit="path"
+          navigation={{
+            busy: pagerBusy,
+            onPrevious: previous === undefined ? undefined : () => turnPage(previous, false),
+            onNext: nextPosition === undefined ? undefined : () => turnPage(nextPosition, false),
           }} /> : null}
+        {current.result.paths.length === 0 ? null : <FileReviewRows label="Ignored paths"
+          files={current.result.paths.map((path) => ({ key: path, name: path }))} disabled={busy} />}
+        {nextPosition === undefined ? null : <div className="build-copy-paths-tail">
+          <Button variant="secondary" aria-disabled={pagerBusy || undefined}
+            onClick={pagerBusy ? undefined : () => turnPage(nextPosition, true)}>Next paths</Button>
+        </div>}
       </> : <>
         <p role="status">{fetching ? "Loading current ignored paths…" : current.message}</p>
-        <LinkButton ref={retry} variant="text" aria-disabled={busy || fetching || undefined}
-          onClick={busy || fetching ? undefined : () => select({ observation, position: { offset: 0 } })}>
+        <LinkButton ref={retry} variant="text" aria-disabled={pagerBusy || undefined}
+          onClick={pagerBusy ? undefined : () => {
+            returnToTop.current = false;
+            returnOrigin.current = null;
+            select({ observation, position: { offset: 0 } });
+          }}>
           Reopen current paths
         </LinkButton>
       </>}
@@ -120,18 +172,12 @@ function IgnoredPathDisclosure({
   </>;
 }
 
-// blockingPaths states how many ignored files block the switch now. The
-// count comes from the live listing, which can differ from the saved review.
-function blockingPaths(total: number): string {
-  if (total === 0) return "No ignored files block the branch switch now.";
-  return total === 1 ? "1 ignored file now blocks the branch switch."
+// changedIgnoredStatus reports a live count that differs from the saved review
+// or dropped to zero, omitting Check again while the build is paused.
+function changedIgnoredStatus(total: number, paused: boolean): string {
+  const update = paused ? "" : " Check again to update the saved review.";
+  if (total === 0) return `No ignored files block the branch switch now.${update}`;
+  const count = total === 1 ? "1 ignored file now blocks the branch switch."
     : `${total} ignored files now block the branch switch.`;
-}
-
-// IgnoredPathRows shows complete copy-relative labels even for siblings, so
-// the owner can select one exact path without copying a parent directory.
-function IgnoredPathRows({ paths }: { paths: readonly string[] }) {
-  return <ul className="file-review-rows" aria-label="Ignored paths">
-    {paths.map((path) => <li className="file-review-row" key={path}><code className="file-review-name">{path}</code></li>)}
-  </ul>;
+  return count + update;
 }

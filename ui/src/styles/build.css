@@ -443,6 +443,71 @@ main:has([data-copy-review-disclosure]:focus-within) {
   overflow-anchor: none;
 }
 
+.build-copy-ignored-paths [tabindex="-1"],
+.build-copy-ignored-paths > .ui-link-button {
+  scroll-margin-block-start: calc(var(--topbar-h) + var(--s3));
+}
+
+.build-copy-ignored-paths .file-review-rows {
+  gap: 0;
+}
+
+.build-copy-ignored-paths .file-review-row {
+  gap: var(--s1);
+  padding-block: 5px;
+  border-block-end: 0;
+}
+
+.build-copy-ignored-paths .file-review-row[data-grouped-file="head"] {
+  padding-block-end: 0;
+}
+
+.build-copy-ignored-paths .file-review-row[data-grouped-file="sibling"] {
+  padding-block: 0;
+}
+
+.build-copy-ignored-paths .file-review-row:not([data-grouped-file="sibling"]):not(:first-child) {
+  margin-block-start: var(--s2);
+  padding-block-start: var(--s2);
+  border-block-start: 1px solid var(--border);
+}
+
+.build-copy-ignored-paths .file-review-row[data-grouped-file] > .file-review-name {
+  padding-block: 4px;
+  padding-inline-start: var(--s3);
+  border-inline-start: 2px solid var(--border);
+  border-radius: 0;
+}
+
+.build-copy-ignored-paths .file-review-folder {
+  user-select: none;
+  font-weight: 400;
+  overflow-wrap: break-word;
+}
+
+.build-copy-ignored-paths .file-review-name {
+  justify-self: start;
+  font-weight: 600;
+  user-select: all;
+}
+
+.build-copy-paths-tail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding-block-start: var(--s2);
+  border-block-start: 1px solid var(--border);
+}
+
+.build-copy-paths-tail .ui-button[aria-disabled="true"] {
+  background-color: var(--surface-2);
+  border-color: var(--border);
+  color: var(--muted);
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
 .build-copy-evidence h4 {
   margin: 0;
   font-size: 0.9rem;

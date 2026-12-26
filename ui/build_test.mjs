@@ -24324,7 +24324,7 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
   });
   const view = { exports: {} };
   vm.runInNewContext(built.outputFiles[0].text, {
-    module: view, exports: view.exports, AbortController, URL, URLSearchParams, Intl, TextEncoder,
+    module: view, exports: view.exports, AbortController, URL, URLSearchParams, Intl, TextEncoder, queueMicrotask,
     window: dom.window, document: dom.window.document, require: uiRequire,
     HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
   });
@@ -25267,5 +25267,96 @@ test("the Agents panel docks at the right at one window width", () => {
     });
     assert.ok(widths.length > 0 && widths.every((value) => value === width),
       `${sheet} places the panel at ${widths.join(", ")} px; pane-slot.ts at ${width} px`);
+  }
+});
+
+test("ignored collision paths group siblings, page up front, and return focus from trailing turns", async () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { JSDOM } = uiRequire("jsdom");
+  const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>");
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/features/build/ignored-collision-paths.tsx")],
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*"],
+  });
+  const view = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: view, exports: view.exports, AbortController, URL, URLSearchParams, Intl, TextEncoder, queueMicrotask,
+    window: dom.window, document: dom.window.document, require: uiRequire,
+    HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
+  });
+  const globals = { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true };
+  const previous = Object.fromEntries(Object.keys(globals).map((name) => [name, globalThis[name]]));
+  Object.assign(globalThis, globals);
+  const root = createRoot(dom.window.document.getElementById("root"));
+  const scrolled = [];
+  dom.window.HTMLElement.prototype.scrollIntoView = function scrollIntoView() { scrolled.push(this.textContent); };
+  try {
+    const document = dom.window.document;
+    const p1 = ["a/b/one.json", "a/b/two.json"];
+    const p2 = ["services/billing/config.json", "services/billing/schema.json",
+      "services/orders/config.json", "services/orders/schema.json", "services/shipments/config.json"];
+    let mode = "multi";
+    const request = async (_op, { cursor }) => {
+      if (mode === "single") return { ok: true, result: { paths: p2, total: 5 } };
+      if (mode === "conflict" && cursor !== undefined) return { ok: false, status: 409, message: "The list changed." };
+      return cursor === "p2" ? { ok: true, result: { paths: p2, total: 7 } }
+        : { ok: true, result: { paths: p1, total: 7, next_cursor: "p2" } };
+    };
+    const render = (obs = "obs-1", savedCount = 7) => React.act(async () => root.render(
+      React.createElement(view.exports.IgnoredCollisionPaths, {
+        targetID: "t", reviewID: "r", savedCount, observation: obs,
+        request, busy: false, paused: false, checking: false, returnFocusTo: { current: document.createElement("h3") },
+      }),
+    ));
+    await render();
+    const toggle = () => document.querySelector("button[aria-expanded]");
+    const pager = () => document.querySelector(".file-review-pager");
+    const list = () => document.querySelector('[aria-label="Ignored paths"]');
+    const tail = () => document.querySelector(".build-copy-paths-tail");
+
+    // Multi-page matching count: pager precedes list, no extra status line, siblings grouped, single trailing Next.
+    await React.act(async () => toggle().click());
+    assert.equal(document.querySelectorAll('[data-copy-review-disclosure] > div > [role="status"]').length, 0);
+    assert.ok(pager().compareDocumentPosition(list()) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
+    assert.equal(list().querySelectorAll("button").length, 0);
+    assert.deepEqual(Array.from(list().querySelectorAll(".file-review-folder"), (el) => el.textContent), ["a/b/"]);
+    assert.deepEqual(Array.from(list().querySelectorAll(".file-review-name"), (el) => el.textContent), p1);
+    assert.deepEqual(Array.from(tail().querySelectorAll("button"), (el) => el.textContent), ["Next paths"]);
+
+    // Trailing Next lands focus + viewport at top range (even on pointer/touch clicks that leave body focused),
+    // keeps duplicate basenames under distinct folders, and omits the tail on the last page.
+    await React.act(async () => tail().querySelector("button").click());
+    assert.equal(document.activeElement.textContent, "Paths 3–7 of 7");
+    assert.equal(scrolled.at(-1), "Paths 3–7 of 7");
+    assert.equal(tail() === null, true);
+    assert.deepEqual(Array.from(list().querySelectorAll(".file-review-folder"), (el) => el.textContent),
+      ["services/billing/", "services/orders/"]);
+    assert.deepEqual(Array.from(list().querySelectorAll(".file-review-name"), (el) => el.textContent), p2);
+
+    // Shrinking to a single page drops the pager and announces the changed count; equal single page stays visually quiet.
+    mode = "single";
+    const prevBtn = Array.from(pager().querySelectorAll("button")).find((el) => el.textContent === "Previous paths");
+    prevBtn.focus();
+    await React.act(async () => prevBtn.click());
+    assert.equal(pager() === null && tail() === null, true);
+    assert.equal(document.activeElement.textContent, "5 ignored files now block the branch switch. Check again to update the saved review.");
+    await render("obs-2", 5);
+    assert.equal(document.querySelector('[data-copy-review-disclosure] > div > [role="status"]').className, "highbay-visually-hidden");
+
+    // 409 from trailing Next focuses and scrolls Reopen current paths, then recovers.
+    mode = "multi";
+    await render("obs-3", 7);
+    mode = "conflict";
+    tail().querySelector("button").focus();
+    await React.act(async () => tail().querySelector("button").click());
+    assert.equal(document.activeElement.textContent, "Reopen current paths");
+    assert.equal(scrolled.at(-1), "Reopen current paths");
+  } finally {
+    await React.act(async () => root.unmount());
+    dom.window.close();
+    Object.assign(globalThis, previous);
   }
 });

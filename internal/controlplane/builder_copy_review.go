@@ -110,7 +110,7 @@ func (c *ControlPlane) withBuilderCopyReview(
 		defer func() { <-turn }()
 	default:
 		c.mu.RUnlock()
-		return true, genhighbay.MakeConflict(errors.New("The Builder's copy is in use. Check it again when the current operation ends."))
+		return true, genhighbay.MakeConflict(errors.New("The Builder's copy is in use. Wait for the current operation to finish."))
 	}
 	return true, read(workspace, build, review)
 }
@@ -367,7 +367,7 @@ func openBuilderReviewCopy(
 	}
 	if !found {
 		return testwriter.WorkingCopy{}, testwriter.CopyFacts{}, errors.New(
-			"The Builder's working copy is missing. Restore the copy, then check it again.",
+			"The Builder's working copy is missing. Restore the copy before retrying.",
 		)
 	}
 	facts, err := copy.Facts(ctx)
@@ -377,12 +377,12 @@ func openBuilderReviewCopy(
 	if facts.Operation != "none" {
 		operation := strings.ReplaceAll(facts.Operation, "_", "-")
 		return copy, facts, genhighbay.MakeConflict(fmt.Errorf(
-			"The Builder’s copy has an unfinished Git %s. Resolve it in Git, then check the copy again.", operation,
+			"The Builder's copy has an unfinished Git %s. Resolve it in Git before retrying.", operation,
 		))
 	}
 	if facts.IndexLock != "" {
 		return copy, facts, genhighbay.MakeConflict(errors.New(
-			"Git holds the index lock in the Builder’s copy. Check the copy again after the lock clears.",
+			"Git holds the index lock in the Builder's copy. Wait for the lock to clear.",
 		))
 	}
 	return copy, facts, nil

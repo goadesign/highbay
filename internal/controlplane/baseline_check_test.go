@@ -369,6 +369,9 @@ func TestBaselineKeepsAMissingGoWhenTheServerStops(t *testing.T) {
 				}
 			}()
 			cp.work.wait(checkWork)
+			// The check ended only after the server stopped: the helper
+			// waited at the gate until then.
+			assert.ErrorIs(t, cp.serverCtx.Err(), context.Canceled)
 			saved, err := cp.cards.loadAdoption()
 			require.NoError(t, err)
 			require.NotNil(t, saved.Baseline)
