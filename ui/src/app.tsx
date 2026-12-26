@@ -447,7 +447,7 @@ function openWorkspace(
         buildOutcome = "The build ended.";
       } else if (outcome.kind !== "set_aside" && !waiting()) {
         buildError = { message: outcome.kind === "refused" ? outcome.message
-          : "Highbay couldn’t confirm whether the request was set aside. Check the build’s requests before setting it aside again." };
+          : "Highbay couldn’t confirm whether the request was set aside. Before trying again, open the project and check whether this request appears under ‘Set aside’." };
       }
     }
     pendingBuild = undefined;

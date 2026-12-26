@@ -146854,7 +146854,7 @@ pendingBuild = { operation: "set_aside_change", payload }, buildError = void 0, 
 let startedAt = visit2, owner = sessionCtrl.state.session, hadBuild = workspace?.open_build !== void 0;
 render();
 let reply = await request("set_aside_change", payload), reread = (reply.ok || reply.kind !== "session") && await refresh(), current = owner === sessionCtrl.state.session && sessionCtrl.isActive(), outcome = settleSetAside(payload, reply, current && reread ? workspace ?? void 0 : void 0);
-return current && visit2 === startedAt && (outcome.kind === "set_aside" && hadBuild && reread && workspace?.open_build === void 0 ? (waiting() && navigate({ kind: "project" }), buildOutcome = "The build ended.") : outcome.kind !== "set_aside" && !waiting() && (buildError = { message: outcome.kind === "refused" ? outcome.message : "Highbay couldn\u2019t confirm whether the request was set aside. Check the build\u2019s requests before setting it aside again." })), pendingBuild = void 0, render(), current ? outcome : { kind: "unconfirmed" };
+return current && visit2 === startedAt && (outcome.kind === "set_aside" && hadBuild && reread && workspace?.open_build === void 0 ? (waiting() && navigate({ kind: "project" }), buildOutcome = "The build ended.") : outcome.kind !== "set_aside" && !waiting() && (buildError = { message: outcome.kind === "refused" ? outcome.message : "Highbay couldn\u2019t confirm whether the request was set aside. Before trying again, open the project and check whether this request appears under \u2018Set aside\u2019." })), pendingBuild = void 0, render(), current ? outcome : { kind: "unconfirmed" };
 }
 async function agreeProposal(payload, addTo, approved, pending) {
 if (proposalPending || pendingBuild !== void 0 || !canAct()) return;

@@ -451,6 +451,8 @@ expect(!page.$('section[aria-label="Proposals"]'), "Build relabeled waiting requ
 await openConfirmation(page, input.fixTitle);
 expect(page.text(dialog).includes("If you merge this build, it will leave out this fix."),
   "the required fix did not explain the effect on approval");
+expect(page.text(dialog).includes("You can resume this request under ‘Set aside’ on the project page."),
+  "the waiting request's confirmation did not say where to resume it");
 button(page, "Keep waiting", dialog).click();
 await until(() => !page.$(dialog), "the confirmation did not dismiss");
 expect(page.sent("POST", route).length === 0, "dismissing the confirmation changed placement");
