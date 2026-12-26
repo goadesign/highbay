@@ -1812,7 +1812,9 @@ const CHECK_STOP_LABELS = {
 // runRepositoryCheckStopScenario stops baseline tests whose dependency
 // download outlives the local test budget. The person reaches Stop with Tab,
 // stops with Enter and lands on Restart. Reload keeps the stop. A second
-// commit's tests run at once and are stopped too; checking out the first
+// commit's tests run at once and are stopped too. Restarted from the keyboard
+// there, they leave the focus on the tests' heading, from which Tab reaches
+// Stop, which stops them again. Checking out the first
 // commit again shows its own stop. A request saved there waits, through a
 // reload. With the second commit checked out again, the request's page shows
 // that commit's stop and says restarting it won't move the request there.
@@ -1881,15 +1883,18 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
       features: [{ name: "prefers-color-scheme", value: "light" }],
     }, tab.sessionId);
   };
+  const pressTab = async (target = tab) => {
+    await target.dt.send("Input.dispatchKeyEvent", {
+      type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+    }, target.sessionId);
+    await target.dt.send("Input.dispatchKeyEvent", {
+      type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+    }, target.sessionId);
+  };
   const tabTo = async (label, target = tab) => {
     for (let presses = 0; presses < 80; presses++) {
       if (await evaluate(target, `document.activeElement === (${button(label)})`)) return presses;
-      await target.dt.send("Input.dispatchKeyEvent", {
-        type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
-      }, target.sessionId);
-      await target.dt.send("Input.dispatchKeyEvent", {
-        type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
-      }, target.sessionId);
+      await pressTab(target);
     }
     throw new Error("Tab never reached " + label + ": " + JSON.stringify(await read(target)));
   };
@@ -1937,6 +1942,30 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   await waitFor("The next commit's tests did not run", running);
   await click(CHECK_STOP_LABELS.stop);
   facts.check_stop.second = await waitFor("The next commit's tests did not stop", stopped);
+
+  // Discover's opening shows the held tests without a notice, so a Restart
+  // pressed from the keyboard leaves the focus on the tests' heading, where a
+  // repeated Enter does nothing and Tab reaches Stop. Stop then holds the
+  // commit again.
+  const onHeading = `document.activeElement === document.querySelector('.adoption-baseline h2[data-check-destination]')`;
+  facts.check_stop.discover_restart_tab_presses = await tabTo(CHECK_STOP_LABELS.restart);
+  await pressEnter(tab);
+  await waitFor("A keyboard Restart on Discover did not run the next commit's tests", running);
+  if ((await until(tab, onHeading)).timed_out) {
+    throw new Error("A keyboard Restart on Discover did not leave the focus on the tests' heading: " + JSON.stringify(await read()));
+  }
+  await pressEnter(tab);
+  await sleep(300);
+  facts.check_stop.discover_keyboard_restart = await waitFor("A repeated Enter changed the tests on Discover", running);
+  if (!(await evaluate(tab, onHeading))) {
+    throw new Error("A repeated Enter on Discover moved the focus: " + JSON.stringify(facts.check_stop.discover_keyboard_restart));
+  }
+  await pressTab();
+  if (!(await evaluate(tab, `document.activeElement === (${button(CHECK_STOP_LABELS.stop)})`))) {
+    throw new Error("Tab from the tests' heading on Discover did not reach Stop: " + JSON.stringify(await read()));
+  }
+  await pressEnter(tab);
+  facts.check_stop.second_again = await waitFor("Stop from the keyboard on Discover did not stop the next commit's tests", stopped);
 
   // Back on the first commit, its own stop is shown, and nothing ran.
   await act("return");
@@ -2073,12 +2102,7 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   if (!(await evaluate(tab, onNotice))) {
     throw new Error("A repeated Enter moved the focus: " + JSON.stringify(facts.check_stop.keyboard_restart));
   }
-  await tab.dt.send("Input.dispatchKeyEvent", {
-    type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
-  }, tab.sessionId);
-  await tab.dt.send("Input.dispatchKeyEvent", {
-    type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
-  }, tab.sessionId);
+  await pressTab();
   if (!(await evaluate(tab, `document.activeElement === (${button(CHECK_STOP_LABELS.stop)})`))) {
     throw new Error("Tab from the notice did not reach Stop: " + JSON.stringify(await read()));
   }
