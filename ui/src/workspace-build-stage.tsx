@@ -24,9 +24,7 @@ import type {
 } from "./workspace-route";
 import { WorkspaceLink, WorkspaceStage } from "./ui";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
-import {
-  CopyUpdateReviews, WorkspaceCopyUpdates, type OpenBuildExit, type OpenCopyUpdateReview,
-} from "./workspace-copy-updates";
+import { WorkspaceCopyUpdates, type OpenCopyUpdateReview } from "./workspace-copy-updates";
 
 export interface WorkspaceBuildStageProps {
   workspace: WorkspaceOverview;
@@ -57,7 +55,9 @@ export interface WorkspaceBuildStageProps {
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   onPauseBuild?: () => void;
-  endOpenBuild?: OpenBuildExit;
+  // openCopyReview opens the page's working copy review, which stays open
+  // when the build ends under it.
+  openCopyReview: OpenCopyUpdateReview;
   onNavigate: (address: WorkspaceAddress) => void;
   onRefresh: () => void;
   adoption: AdoptionController;
@@ -65,27 +65,16 @@ export interface WorkspaceBuildStageProps {
   onUpdateBuild: (operation: BuildOperation) => void;
 }
 
-export function WorkspaceBuildStage(props: WorkspaceBuildStageProps) {
-  // The stage, not the Build view, owns the working copy review, so a review
-  // the person opened stays open when the build ends under it.
-  return (
-    <CopyUpdateReviews workspace={props.workspace} availability={props.actionAvailability}
-      endOpenBuild={props.endOpenBuild} request={props.request} onRefresh={props.onRefresh}>
-      {(openCopyReview) => <BuildStage {...props} openCopyReview={openCopyReview} />}
-    </CopyUpdateReviews>
-  );
-}
-
-// BuildStage shows the open build, the build being prepared, or that the
-// build ended. Its copy update notices open the stage's review.
-function BuildStage({
+// WorkspaceBuildStage shows the open build, the build being prepared, or
+// that the build ended. Its copy update notices open the page's review.
+export function WorkspaceBuildStage({
   workspace, draftScope, buildFocus, addWaiting, proposalArrival, heading, buildVerdict,
   missingAgreementTitle, agreementRow,
   included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
   buildError, subjectError, actionAvailability, buildAvailability, buildRunAction, disconnected, agents,
   serviceTitles, singleServiceKey, onPauseBuild, onNavigate, onRefresh, adoption, request, onUpdateBuild,
   openCopyReview,
-}: WorkspaceBuildStageProps & { openCopyReview: OpenCopyUpdateReview }) {
+}: WorkspaceBuildStageProps) {
   const team = workspace.team;
   const openBuild = workspace.open_build;
   // build is the open numbered Build's exact started_at text, which only a

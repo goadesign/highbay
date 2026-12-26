@@ -2996,6 +2996,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await fixtureControl("reply", {
     key: "POST /build/set-aside", status: 409, body: { name: "target_changed", message: refusedMessage },
   }, "queue the fixture's Set aside refusal");
+  await evaluate(tab, `window.highbaySetAsideOpener = (${actions}), true`);
   await openSetAside();
   await evaluate(tab, `(${confirmSetAside}).focus(), true`);
   await pressEnter(tab);
@@ -3006,15 +3007,18 @@ async function runWorkingCopyReviewScenario(dt, input) {
   // Another person moves the build to its next target before the second
   // press, and the page has not read it yet. The server refuses, and the read
   // after the refusal shows the request changed: only Close is left, and it
-  // takes Set aside's focus.
+  // takes Set aside's focus. The read replaced the request's actions, so
+  // closing takes focus to the Build heading.
   await fixtureControl("act", { key: "next-target" }, "give the fixture's build its next target");
   await pressEnter(tab);
   await wait(`${dialogButtons} === 'Close' && document.activeElement?.id === 'build-set-aside-close' && ${dialogChanged} &&
     ![${JSON.stringify(refusedMessage)}, ''].includes(${dialogAlert}) && ${included("Hold refunds for returns")}`,
     "A Set aside refused after another change did not leave only Close, focused, with the refusal");
   await tapKey("Escape", 27);
-  await wait(`!(${dialogOpen}) && document.activeElement === (${actions}) && ${shipmentsSelected} && ${earlierFiles}`,
-    "Closing a changed request's confirmation did not return focus to its actions");
+  await wait(`!(${dialogOpen}) && document.activeElement === document.querySelector("main h1")
+    && (!window.highbaySetAsideOpener.isConnected || window.highbaySetAsideOpener.disabled)
+    && ${shipmentsSelected} && ${earlierFiles}`,
+  "Closing a changed request's confirmation did not take focus to the Build heading in place of its replaced actions");
 
   // A lost reply: the press reaches no server, as when the connection drops.
   // While it is outstanding, the confirmation stays open and busy, keeps
@@ -3037,7 +3041,12 @@ async function runWorkingCopyReviewScenario(dt, input) {
     })()`, "A pending Set aside did not stay busy and focused with only the dialog's Close beside it");
     await pressEnter(tab);
     await tapKey(" ", 32, "Space");
-    late = () => fetch(params.request.url, { method: "POST", headers: params.request.headers, body: params.request.postData });
+    // The late copy goes from the page, after interception stops, so it
+    // carries the page's session as the original would have.
+    late = () => evaluate(tab, `fetch(${JSON.stringify(params.request.url)}, {
+      method: "POST", credentials: "same-origin", headers: ${JSON.stringify(params.request.headers)},
+      body: ${JSON.stringify(params.request.postData)},
+    }).then((response) => response.status)`);
     await devtools("Fetch.failRequest", { requestId: params.requestId, errorReason: "ConnectionReset" });
   } finally {
     await devtools("Fetch.disable");
@@ -3053,7 +3062,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
   // The request arrives after that read. The next read shows the request
   // gone, so the confirmation leaves only Close and still claims nothing.
   const landed = await late();
-  if (!landed.ok) throw new Error("The late Set aside did not reach the fixture: " + landed.status);
+  if (landed !== 200) throw new Error("The late Set aside did not reach the fixture: " + landed);
   await fixtureControl("reply", { key: "GET /change-updates", status: 200, body: { version: "set-aside-landed" } },
     "publish the late Set aside");
   await wait(`!(${included("Hold refunds for returns")}) && ${dialogButtons} === 'Close' &&
@@ -3233,7 +3242,7 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   const setAsideDialog = 'document.querySelector("#build-set-aside[open]")';
   const confirmSetAside = button("Set aside", "#build-set-aside[open]");
   const fileShown = `document.querySelector(".dp [role='tabpanel']")?.textContent.includes("+package shipping")`;
-  await evaluate(tab, `(${actions}).focus()`);
+  await evaluate(tab, `(window.highbaySetAsideOpener = ${actions}).focus(), true`);
   await tapKey("ArrowDown", 40);
   await wait(`document.activeElement?.getAttribute('role') === 'menuitem' && document.activeElement.textContent.trim() === 'Set aside'`,
     "The build's request did not offer Set aside");
@@ -3245,25 +3254,32 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   await gateRequest("POST /build/set-aside", "wait-held");
   await evaluate(tab, `document.getElementById("build-set-aside-close").focus()`);
   await pressEnter(tab);
-  await wait(`!(${setAsideDialog}) && document.activeElement === (${actions})`,
-    "Closing the waiting Set aside did not return focus to the request's actions");
+  // While the request waits, its actions are unavailable, so closing takes
+  // focus to the Build heading.
+  await wait(`!(${setAsideDialog}) && !window.highbaySetAsideOpener.isConnected
+    && ((${actions}) === null || (${actions}).disabled) && document.activeElement === document.querySelector("main h1")`,
+  "Closing the waiting Set aside did not take focus to the Build heading");
   await evaluate(tab, `(${openFile}).focus()`);
   await pressEnter(tab);
   await wait(`${fileShown} && document.activeElement?.textContent === ${JSON.stringify(input.affected)}`,
     "The affected file did not open while Set aside waited");
   await evaluate(tab, `window.highbayCopyReview = document.querySelector(".dp"), window.highbayCopyFile = document.activeElement, true`);
   await gateRequest("POST /build/set-aside", "release");
-  await wait(`document.querySelector("main h1")?.textContent === "The build is no longer open."
-    && new URLSearchParams(location.search).get("view") === "build"
+  // The change's address shows the change once its build ends. The page's
+  // review stays open above it, with the file and the reader's focus.
+  await wait(`document.getElementById("highbay-workspace-view").dataset.stage === "change"
+    && new URLSearchParams(location.search).get("change") === ${JSON.stringify(input.change)}
     && document.querySelector(".dp") === window.highbayCopyReview && ${fileShown}
     && document.activeElement === window.highbayCopyFile`,
   "The build ended without keeping the open file, its review and the reader's focus");
   assert.deepEqual(tab.requests.filter(({ method, url }) => method === "POST" && new URL(url).pathname === "/build/set-aside")
-    .map(({ status }) => status), [204]);
+    .map(({ status }) => status), [200]);
   await capture("build-ended-copy-update-file", backToFiles);
+  // The change's page shows no update notice, so closing focuses the stage
+  // as moving to a page does.
   await tapKey("Escape", 27);
-  await wait(`!document.querySelector(".dp") && document.activeElement === (${review})`,
-    "Closing the review did not return focus to the notice the ended build shows");
+  await wait(`!document.querySelector(".dp") && document.activeElement === document.getElementById("highbay-workspace-view")`,
+    "Closing the review did not return focus to the change's page");
   await act("delete-copy-update-folder");
   const project = input.origin + "/views";
   await navigate(tab, project);

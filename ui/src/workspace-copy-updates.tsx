@@ -1,14 +1,16 @@
 // Project and Build expose the same saved checkout updates, even when an
-// earlier Build has already closed. Each stage shows one review of an update
-// at a time, opened from that update's notice.
+// earlier Build has already closed. The page shows one review of an update
+// at a time, opened from that update's notice, and keeps it open while the
+// stage behind it changes.
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
-  FileChangeDetail, ResolveWorkingCopyUpdateRequest, WorkingCopyPreparation, WorkingCopyUpdate,
+  BrowserSession, FileChangeDetail, ResolveWorkingCopyUpdateRequest, WorkingCopyPreparation, WorkingCopyUpdate,
   WorkingCopyUpdateFile, WorkingCopyUpdateReview, WorkspaceOverview,
 } from "./types";
 import {
   Button, DetailPane, FileReviewPager, FileReviewRows, FileReviewVersions, ModalDialog, useFocusOnRemoval,
 } from "./ui";
+import type { SetAsideSelection } from "./features/build/set-aside-dialog";
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "./workspace-route";
 
 // OpenBuildExit pairs the direct Set aside action for the open build's first
@@ -18,6 +20,18 @@ export interface OpenBuildExit {
   hasDependentChanges: boolean;
   availability: WorkspaceActionAvailability;
   open: () => void;
+}
+
+// openBuildExit is the direct Set aside for the open build's first included
+// request, which a working copy review offers while the build waits on it.
+// A request without its Set aside (its title is unread) or a build whose
+// verification can't be read offers none.
+export function openBuildExit(
+  workspace: WorkspaceOverview, first: SetAsideSelection | undefined,
+  availability: WorkspaceActionAvailability, select: (selection: SetAsideSelection) => void,
+): OpenBuildExit | undefined {
+  if (workspace.open_build?.target_progress?.phase === "verification_unreadable" || first?.kind !== "included") return undefined;
+  return { title: first.title, hasDependentChanges: first.hasDependentChanges, availability, open: () => select(first) };
 }
 
 interface CopyUpdateActions {
@@ -41,25 +55,37 @@ const copyUpdateActions: Partial<Record<WorkingCopyUpdateReview["status"], {
 
 const retryCopyLabel = "Try again with a new copy";
 
-// OpenCopyUpdateReview opens the stage's review of one working copy update.
+// OpenCopyUpdateReview opens the page's review of one working copy update.
 // opener is the control the person used, which gets focus back on close.
 export type OpenCopyUpdateReview = (updateID: string, opener: HTMLElement) => void;
 
-// CopyUpdateReviews owns the one working copy review a stage shows. Notices
-// anywhere in the stage open it by update ID, so the review keeps its page,
-// its place and the file the person opened while the update exists, even
-// when the notice that opened it leaves with an ended build.
-export function CopyUpdateReviews({ workspace, endOpenBuild, children, ...actions }: CopyUpdateActions & {
+// CopyUpdateScope is where the person opened a review: the app's count of
+// the addresses they moved to, and the session that read the workspace.
+export interface CopyUpdateScope {
+  visit: number;
+  session: BrowserSession;
+}
+
+// CopyUpdateReviews owns the one working copy review the page shows, above
+// the stage it renders. Notices in any stage open it by update ID, so the
+// review keeps its page, its place and the file the person opened while the
+// update exists and the person stays where they opened it, even when the
+// build ends and the stage behind the review changes. Moving to another
+// address, a new session or the update's resolution closes it.
+export function CopyUpdateReviews({ workspace, scope, endOpenBuild, children, ...actions }: CopyUpdateActions & {
   workspace: WorkspaceOverview;
+  scope: CopyUpdateScope;
   endOpenBuild?: OpenBuildExit;
   children: (openReview: OpenCopyUpdateReview) => React.ReactNode;
 }) {
-  const [shown, setShown] = useState<{ updateID: string; opener: HTMLElement }>();
+  const { visit, session } = scope;
+  const [shown, setShown] = useState<{ updateID: string; opener: HTMLElement } & CopyUpdateScope>();
   // A resolved update leaves the workspace, and its review closes with it.
   // Update IDs are never reused.
-  const update = shown === undefined ? undefined
+  const update = shown === undefined || shown.visit !== visit || shown.session !== session ? undefined
     : workspace.working_copy_updates.find(({ id }) => id === shown.updateID);
-  const openReview = useCallback<OpenCopyUpdateReview>((updateID, opener) => setShown({ updateID, opener }), []);
+  const openReview = useCallback<OpenCopyUpdateReview>(
+    (updateID, opener) => setShown({ updateID, opener, visit, session }), [visit, session]);
   const target = workspace.open_build?.target_progress;
   const buildState = `${workspace.open_build?.started_at ?? ""} ${target?.target.id ?? ""} ${target?.paused ?? false} ${target?.setup.progress.state ?? ""}`;
   const { onRefresh, ...reviewActions } = actions;

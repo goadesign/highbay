@@ -50,6 +50,7 @@ import { createSessionController, type SessionController, type SessionController
 import { addressFromReadingEntry, createWorkspaceNavigation, latestFromEarlierProposal, replaceFollowedProposalAddress } from "./workspace-navigation";
 import { listenForPageEvents } from "./workspace-page-events";
 import { WorkspaceStageBody } from "./workspace-stage-body";
+import { CopyUpdateReviews, openBuildExit } from "./workspace-copy-updates";
 import { createVerdictActions, type MergeNotice } from "./workspace-verdict-actions";
 import { confirmServerContact, loseServerContact } from "./server-contact";
 import type { AnswerHandoff } from "./workspace-activity";
@@ -413,6 +414,12 @@ function openWorkspace(
     }
     pendingBuild = undefined;
     render(add !== undefined);
+  }
+
+  // selectSetAside opens the Set aside confirmation for one request.
+  function selectSetAside(selection: SetAsideSelection) {
+    setAside = selection;
+    render();
   }
 
   // setAsideChange sends one confirmed Set aside and settles it (settleSetAside).
@@ -821,7 +828,10 @@ function openWorkspace(
         {proposalError === null || address.kind !== "change" || address.proposal?.walk === undefined ? null : (
           <p className="recovery-banner" role="alert">{proposalError}</p>
         )}
-          <WorkspaceStageBody
+        <CopyUpdateReviews workspace={workspace} scope={{ visit, session }} availability={actionAvailability}
+          endOpenBuild={openBuildExit(workspace, included[0]?.setAside, buildAvailability, selectSetAside)}
+          request={request} onRefresh={() => void refresh()}>
+          {(openCopyReview) => <WorkspaceStageBody openCopyReview={openCopyReview}
             draftScope={draftScope}
             projectName={session.project_name}
           {...review.forSelection(address, selected, showBuild)} proposalArrival={proposalArrival}
@@ -831,7 +841,7 @@ function openWorkspace(
           }}
           address={address}
           onReplaceNavigate={replaceAddress}
-          workspace={workspace}
+          workspace={shown}
           disconnected={disconnected}
           actionAvailability={actionAvailability}
           buildAvailability={buildAvailability}
@@ -862,7 +872,7 @@ function openWorkspace(
           verdictError={verdictError}
           verdictActionError={verdictActions.state.error}
           verdictPending={verdictActions.state.pending}
-          onSelectSetAside={(selection) => { setAside = selection; render(); }}
+          onSelectSetAside={selectSetAside}
           onMergeVerdict={verdictActions.merge}
           onCheckTargetAgain={(targetID, before) => void verdictActions.checkTargetAgain(targetID, before)}
           selected={selected} changeTitle={subject}
@@ -911,7 +921,8 @@ function openWorkspace(
           }}
           onRender={render}
           onUpdateBuild={(action) => void updateBuild(action)}
-        />
+        />}
+        </CopyUpdateReviews>
         <WorkspaceOverlays
           address={address}
           displayedChangeID={subject === undefined ? null : current}

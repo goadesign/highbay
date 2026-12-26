@@ -18276,15 +18276,10 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     onUpdateBuild: (op) => sentBuildOps.push(op),
   };
   // stageElement calls the stage inside a render, where its hooks run, and
-  // returns the BuildView element it produced. The stage hands its content
-  // to the working copy review host, which passes the open action.
+  // returns the BuildView element it produced.
   const stageElement = (props) => {
     let element;
-    renderToStaticMarkup(React.createElement(() => {
-      const content = buildStage.WorkspaceBuildStage(props).props.children(() => {});
-      element = content.type(content.props);
-      return element;
-    }));
+    renderToStaticMarkup(React.createElement(() => { element = buildStage.WorkspaceBuildStage(props); return element; }));
     return element;
   };
   const stageEl = stageElement(stageProps);
@@ -26582,7 +26577,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
   const built = buildSync({
     stdin: {
       contents: `
-        export { CopyUpdateReviews, WorkspaceCopyUpdates } from "./src/workspace-copy-updates.tsx";
+        export { CopyUpdateReviews, WorkspaceCopyUpdates, openBuildExit } from "./src/workspace-copy-updates.tsx";
         export { WorkspaceStageBody } from "./src/workspace-stage-body.tsx";
         export { buildWorkspaceAgreementLists } from "./src/workspace-build-agreements.ts";
       `,
@@ -26662,9 +26657,12 @@ test("working copy recovery uses tagged roles, names the first exit request when
   };
   let refreshed = 0;
   let endedBuild = 0;
+  // scope is where the person reads: the app's count of the addresses they
+  // moved to and the session that read the workspace.
+  let scope = { visit: 1, session: { project_name: "Shop" } };
   const render = (workspace, { withinDetail, ...extra } = {}) => React.act(async () => root.render(
     React.createElement(mod.exports.CopyUpdateReviews, {
-      workspace, availability: "available", request, onRefresh: () => { refreshed += 1; }, ...extra,
+      workspace, scope, availability: "available", request, onRefresh: () => { refreshed += 1; }, ...extra,
     }, (openReview) => React.createElement(mod.exports.WorkspaceCopyUpdates, {
       updates: workspace.working_copy_updates, withinDetail, availability: extra.availability ?? "available",
       onOpenReview: openReview,
@@ -26686,16 +26684,21 @@ test("working copy recovery uses tagged roles, names the first exit request when
     }) => {
       const titles = new Map(workspace.agreement_summaries.map((item) => [`${item.change_id}:${item.request_revision}`, item.summary]));
       const lists = mod.exports.buildWorkspaceAgreementLists(workspace, titles, missingAgreementTitle, noop, noop);
+      const selectSetAside = () => { stageSetAsideCalls += 1; };
+      // The page hosts the review above the stage, as the app does.
       return React.act(async () => root.render(
-        React.createElement(mod.exports.WorkspaceStageBody, {
+        React.createElement(mod.exports.CopyUpdateReviews, {
+          workspace, scope, availability: actionAvailability, request, onRefresh: noop,
+          endOpenBuild: mod.exports.openBuildExit(workspace, lists.included[0]?.setAside, buildAvailability, selectSetAside),
+        }, (openCopyReview) => React.createElement(mod.exports.WorkspaceStageBody, {
           draftScope: "scope-test", projectName: "Shop", address, showBuild, workspace, disconnected,
           actionAvailability, buildAvailability, subjectError: null,
           heading: "Building", buildAddress: { kind: "build" }, missingAgreementTitle, ...lists,
-          onSelectSetAside: () => { stageSetAsideCalls += 1; },
+          onSelectSetAside: selectSetAside, openCopyReview,
           request, onNavigate: noop, onRefresh: noop, onUpdateBuild: noop, composer: () => null,
           adoption: { checkNotice: () => null },
           agents: { state: { open: false, tab: "channel" } }, companion: { state: {} },
-        }),
+        })),
       ));
     };
     const stageWorkspace = makeWorkspace({ openBuild: openBuild([firstAgreement]), summaries: singleSummary, updates: [testUpdate] });
@@ -26929,10 +26932,10 @@ test("working copy recovery uses tagged roles, names the first exit request when
       await React.act(async () => document.querySelector(".dp .dp-close").click());
     }
 
-    // 9. The Build stage owns its review. A review opened while the build
-    // runs keeps its page, the file the person opened and their focus when
-    // the build ends under it. Closing it returns focus to the notice the
-    // ended build shows for the same update.
+    // 9. The page owns the review above the stage. A review opened while the
+    // build runs keeps its page, the file the person opened and their focus
+    // when the build ends under it. Closing it returns focus to the notice
+    // the ended build shows for the same update.
     const reviewReadOffsets = () => calls.filter(({ op }) => op === "get_working_copy_update").map(({ payload }) => payload.offset);
     nextReview = { status: "ready_to_release", comparison_available: true, total_paths: 2, files: [file], next_offset: 1 };
     const renderBuildStage = (workspace) => renderStageBody({ workspace, address: { kind: "build" }, showBuild: true });
@@ -26966,6 +26969,17 @@ test("working copy recovery uses tagged roles, names the first exit request when
     await React.act(async () => pane.querySelector(".dp-close").click());
     assert.equal(document.querySelector(".dp") === null && document.activeElement === findBtn("Review working copy"), true,
       "closing returns focus to the notice the ended build shows for the update");
+    // Moving to another address or reading with another session closes it.
+    for (const [moved, move] of [
+      ["a new address", (from) => ({ ...from, visit: from.visit + 1 })],
+      ["a new session", (from) => ({ ...from, session: { project_name: "Shop" } })],
+    ]) {
+      await React.act(async () => findBtn("Review working copy").click());
+      assert.equal(document.querySelector(".dp") !== null, true, "the notice opens the review");
+      scope = move(scope);
+      await renderBuildStage(buildGone);
+      assert.equal(document.querySelector(".dp") === null, true, `${moved} closes the review`);
+    }
 
     // 10. A confirmation answers the read that offered it. A build change
     // closes it for good, but one already sent stays open until it settles.

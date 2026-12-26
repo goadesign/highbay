@@ -137414,15 +137414,23 @@ onConfirm: (opID) => void adoption.confirmCheckStopped(opID)
 }
 
 var import_react73 = __toESM(require_react());
-var import_jsx_runtime103 = __toESM(require_jsx_runtime()), copyUpdateActions = {
+var import_jsx_runtime103 = __toESM(require_jsx_runtime());
+function openBuildExit(workspace, first, availability, select) {
+if (!(workspace.open_build?.target_progress?.phase === "verification_unreadable" || first?.kind !== "included"))
+return { title: first.title, hasDependentChanges: first.hasDependentChanges, availability, open: () => select(first) };
+}
+var copyUpdateActions = {
 ready_to_finish: { resolution: "finish", label: "Finish update" },
 ready_to_restore: { resolution: "restore", label: "Restore previous files" },
 ready_to_release: { resolution: "release", label: "Release working copy" },
 ready_to_release_deleted: { resolution: "release_deleted", label: "Stop waiting for missing copy" },
 ready_to_recreate: { resolution: "recreate", label: "Recreate from staged changes" }
 }, retryCopyLabel = "Try again with a new copy";
-function CopyUpdateReviews({ workspace, endOpenBuild, children, ...actions }) {
-let [shown2, setShown] = (0, import_react73.useState)(), update = shown2 === void 0 ? void 0 : workspace.working_copy_updates.find(({ id }) => id === shown2.updateID), openReview = (0, import_react73.useCallback)((updateID, opener) => setShown({ updateID, opener }), []), target = workspace.open_build?.target_progress, buildState = "".concat(workspace.open_build?.started_at ?? "", " ").concat(target?.target.id ?? "", " ").concat(target?.paused ?? !1, " ").concat(target?.setup.progress.state ?? ""), { onRefresh, ...reviewActions } = actions;
+function CopyUpdateReviews({ workspace, scope, endOpenBuild, children, ...actions }) {
+let { visit: visit2, session } = scope, [shown2, setShown] = (0, import_react73.useState)(), update = shown2 === void 0 || shown2.visit !== visit2 || shown2.session !== session ? void 0 : workspace.working_copy_updates.find(({ id }) => id === shown2.updateID), openReview = (0, import_react73.useCallback)(
+(updateID, opener) => setShown({ updateID, opener, visit: visit2, session }),
+[visit2, session]
+), target = workspace.open_build?.target_progress, buildState = "".concat(workspace.open_build?.started_at ?? "", " ").concat(target?.target.id ?? "", " ").concat(target?.paused ?? !1, " ").concat(target?.setup.progress.state ?? ""), { onRefresh, ...reviewActions } = actions;
 return /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
 children(openReview),
 shown2 === void 0 || update === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
@@ -137794,20 +137802,7 @@ return "Save any files and staged changes you want to keep outside this working 
 }
 
 var import_jsx_runtime104 = __toESM(require_jsx_runtime());
-function WorkspaceBuildStage(props) {
-return /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(
-CopyUpdateReviews,
-{
-workspace: props.workspace,
-availability: props.actionAvailability,
-endOpenBuild: props.endOpenBuild,
-request: props.request,
-onRefresh: props.onRefresh,
-children: (openCopyReview) => /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(BuildStage, { ...props, openCopyReview })
-}
-);
-}
-function BuildStage({
+function WorkspaceBuildStage({
 workspace,
 draftScope,
 buildFocus,
@@ -145357,7 +145352,8 @@ onNavigate,
 onReplaceNavigate,
 onRefresh,
 onRender,
-onUpdateBuild
+onUpdateBuild,
+openCopyReview
 } = props, disabled = actionAvailability !== "available", buildBusy = buildAvailability !== "available", subjectNotice = subjectError === null ? null : subjectReadNotice(subjectError), { team, waiting } = workspace, askAboutPendingAnswer = team.roles.some((role) => role.role === "guide" && role.state === "waiting") ? agents.openChannel : void 0, roleAttention = serverRoleAttentionByHandle(waiting), workspaceAdoption = workspace.adoption, workspaceMigration = workspace.migration, activeRepair = isActiveTestRepair(workspace.test_repair) ? workspace.test_repair : void 0, renderAdoptionPanel = (options, showMigration = !0) => /* @__PURE__ */ (0, import_jsx_runtime128.jsx)(
 WorkspaceAdoptionCards,
 {
@@ -145409,12 +145405,6 @@ availability: agreementAvailability,
 onNavigate
 }
 );
-let firstSetAside = included[0]?.setAside, endOpenBuild = targetProgress?.phase === "verification_unreadable" || firstSetAside?.kind !== "included" ? void 0 : {
-title: firstSetAside.title,
-hasDependentChanges: firstSetAside.hasDependentChanges,
-availability: agreementAvailability,
-open: () => onSelectSetAside(firstSetAside)
-};
 if (address.kind === "project") {
 let build = !(heading !== void 0 || waitingAgreements.length > 0 || preparingAgreements.length > 0 || missingAgreementTitle) && buildError === void 0 && buildOutcome === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime128.jsxs)(import_jsx_runtime128.Fragment, { children: [
 buildError === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime128.jsx)("p", { role: "alert", children: buildError }),
@@ -145465,21 +145455,11 @@ composer: discover.entry,
 onNavigate,
 build: /* @__PURE__ */ (0, import_jsx_runtime128.jsxs)(import_jsx_runtime128.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime128.jsx)(
-CopyUpdateReviews,
-{
-workspace,
-availability: actionAvailability,
-endOpenBuild,
-request,
-onRefresh,
-children: (openReview) => /* @__PURE__ */ (0, import_jsx_runtime128.jsx)(
 WorkspaceCopyUpdates,
 {
 updates: workspace.working_copy_updates,
 availability: actionAvailability,
-onOpenReview: openReview
-}
-)
+onOpenReview: openCopyReview
 }
 ),
 workspace.tester_check_recovery === void 0 || heading !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime128.jsx)(WorkspaceTesterCheck, { check: workspace.tester_check_recovery, adoption, disabled }),
@@ -145521,7 +145501,7 @@ agents,
 serviceTitles,
 singleServiceKey,
 onPauseBuild,
-endOpenBuild,
+openCopyReview,
 onNavigate,
 onRefresh,
 adoption,
@@ -146363,6 +146343,9 @@ let next = addressForBuildTarget(target.agreements);
 }
 pendingBuild = void 0, render(add !== void 0);
 }
+function selectSetAside(selection) {
+setAside2 = selection, render();
+}
 async function setAsideChange(payload, waiting) {
 if (pendingBuild !== void 0 || !canAct()) return { kind: "not_sent" };
 pendingBuild = { operation: "set_aside_change", payload }, buildError = void 0, buildOutcome = void 0;
@@ -146621,8 +146604,18 @@ onNavigate: navigate
 buildErrorForView === void 0 || showBuild || address.kind === "project" ? null : /* @__PURE__ */ (0, import_jsx_runtime129.jsx)("p", { className: "recovery-banner", role: "alert", children: buildErrorForView }),
 proposalError === null || address.kind !== "change" || address.proposal?.walk === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime129.jsx)("p", { className: "recovery-banner", role: "alert", children: proposalError }),
 /* @__PURE__ */ (0, import_jsx_runtime129.jsx)(
+CopyUpdateReviews,
+{
+workspace,
+scope: { visit: visit2, session },
+availability: actionAvailability,
+endOpenBuild: openBuildExit(workspace, included[0]?.setAside, buildAvailability, selectSetAside),
+request,
+onRefresh: () => void refresh(),
+children: (openCopyReview) => /* @__PURE__ */ (0, import_jsx_runtime129.jsx)(
 WorkspaceStageBody,
 {
+openCopyReview,
 draftScope,
 projectName: session.project_name,
 ...review.forSelection(address, selected, showBuild),
@@ -146635,7 +146628,7 @@ mergeNotice = void 0, render();
 },
 address,
 onReplaceNavigate: replaceAddress,
-workspace,
+workspace: shown2,
 disconnected,
 actionAvailability,
 buildAvailability,
@@ -146668,9 +146661,7 @@ verdict,
 verdictError,
 verdictActionError: verdictActions.state.error,
 verdictPending: verdictActions.state.pending,
-onSelectSetAside: (selection) => {
-setAside2 = selection, render();
-},
+onSelectSetAside: selectSetAside,
 onMergeVerdict: verdictActions.merge,
 onCheckTargetAgain: (targetID, before) => void verdictActions.checkTargetAgain(targetID, before),
 selected,
@@ -146714,6 +146705,8 @@ onNavigate: navigate,
 onRefresh: () => (address.kind === "project-design" && currentDesign.retry(), refresh()),
 onRender: render,
 onUpdateBuild: (action) => void updateBuild(action)
+}
+)
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime129.jsx)(

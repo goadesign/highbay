@@ -9,7 +9,7 @@ import {
 } from "./features/build/build-view";
 import type { SetAsideSelection } from "./features/build/set-aside-dialog";
 import { WorkspaceBuildStage } from "./workspace-build-stage";
-import { CopyUpdateReviews, WorkspaceCopyUpdates } from "./workspace-copy-updates";
+import { WorkspaceCopyUpdates, type OpenCopyUpdateReview } from "./workspace-copy-updates";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
 import { waitingBuildActions } from "./workspace-build-agreements";
 import { WorkspaceDesignTab } from "./workspace-design-tab";
@@ -158,6 +158,9 @@ export interface WorkspaceStageBodyProps {
   onRefresh: () => Promise<boolean>;
   onRender: () => void;
   onUpdateBuild: (action: BuildOperation) => void;
+  // openCopyReview opens the page's working copy review, which stays open
+  // while the stage this body selects changes behind it.
+  openCopyReview: OpenCopyUpdateReview;
 }
 
 export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactElement {
@@ -175,6 +178,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     onSendBrief, onContinueDesign, composer, hasUnsavedRequest, adoption,
     reviewOpen, onToggleReview,
     serviceTitles, singleServiceKey, agents, companion, onNavigate, onReplaceNavigate, onRefresh, onRender, onUpdateBuild,
+    openCopyReview,
   } = props;
   const disabled = actionAvailability !== "available";
   const buildBusy = buildAvailability !== "available";
@@ -231,15 +235,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       onNavigate={onNavigate} />;
   }
 
-  const firstSetAside = included[0]?.setAside;
-  const endOpenBuild = targetProgress?.phase === "verification_unreadable" || firstSetAside?.kind !== "included"
-    ? undefined : {
-    title: firstSetAside.title,
-    hasDependentChanges: firstSetAside.hasDependentChanges,
-    availability: agreementAvailability,
-    open: () => onSelectSetAside(firstSetAside),
-  };
-
   if (address.kind === "project") {
     const hasBuild = heading !== undefined || waitingAgreements.length > 0 || preparingAgreements.length > 0 || missingAgreementTitle;
     const build = !hasBuild && buildError === undefined && buildOutcome === undefined ? null : (
@@ -285,11 +280,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         composer={discover.entry}
         onNavigate={onNavigate}
         build={<>
-          <CopyUpdateReviews workspace={workspace} availability={actionAvailability}
-            endOpenBuild={endOpenBuild} request={request} onRefresh={onRefresh}>
-            {(openReview) => <WorkspaceCopyUpdates updates={workspace.working_copy_updates}
-              availability={actionAvailability} onOpenReview={openReview} />}
-          </CopyUpdateReviews>
+          <WorkspaceCopyUpdates updates={workspace.working_copy_updates}
+            availability={actionAvailability} onOpenReview={openCopyReview} />
           {workspace.tester_check_recovery === undefined || heading !== undefined ? null :
             <WorkspaceTesterCheck check={workspace.tester_check_recovery} adoption={adoption} disabled={disabled} />}
           {build}
@@ -328,7 +320,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         serviceTitles={serviceTitles}
         singleServiceKey={singleServiceKey}
         onPauseBuild={onPauseBuild}
-        endOpenBuild={endOpenBuild}
+        openCopyReview={openCopyReview}
         onNavigate={onNavigate}
         onRefresh={onRefresh}
         adoption={adoption} request={request}
