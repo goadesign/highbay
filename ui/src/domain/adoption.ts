@@ -854,7 +854,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
   }
 }
 
-// deliveryRowLabel returns the Designing-band row label for a saved brief
+// deliveryRowLabel returns the row label shown in Requests and designs for a saved brief
 // before it has a proposal, aligned with the server's projected action.
 export function deliveryRowLabel(
   change: Pick<WorkspaceChange, "change_id" | "state" | "delivery" | "action">,

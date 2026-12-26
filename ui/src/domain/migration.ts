@@ -423,7 +423,7 @@ export function migrationHeadingForBrief(
   }
 }
 
-// migrationRowLabel returns the Designing-band row label for a feature held by
+// migrationRowLabel returns the row label shown in Requests and designs for a feature held by
 // a migrate-first repository migration.
 export function migrationRowLabel(
   migration: RepositoryMigration,

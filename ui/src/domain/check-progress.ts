@@ -1,6 +1,6 @@
 // Single semantic owner for what Highbay observed of a running repository
 // check and the page's contact with Highbay about it, shared by Discover
-// cards, Designing rows, saved-request headings, and project Activity.
+// cards, Requests and designs rows, saved-request headings, and project Activity.
 import type {
   BaselineCheck, DependencyCheck, RepositoryCheckActivity, RunningRepositoryCheck, WorkspaceActivity,
 } from "../types";
@@ -57,7 +57,7 @@ export function runningCheckBadge(
   return { variant: "accent", label: liveLabel };
 }
 
-// runningCheckWaitLabel names what a saved request awaits in a Designing row
+// runningCheckWaitLabel names what a saved request awaits in a Requests and designs row
 // or saved-request heading when the check's server state is unobserved or
 // unsaved, without claiming current activity. Returns undefined otherwise.
 export function runningCheckWaitLabel(
