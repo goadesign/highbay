@@ -1810,6 +1810,7 @@ const CHECK_STOP_LABELS = {
   holdsRequest: "Design for your request waits until you restart the tests.",
   otherCommit: "Restarting the tests won’t move your request to this commit.",
   stale: "This check changed. Discover shows its current state.",
+  sent: "Sent to the Architect. It hasn’t been opened yet.",
 };
 
 // runRepositoryCheckStopScenario stops baseline tests whose dependency
@@ -2212,8 +2213,12 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   }
   await capture("check-stop-stale");
   await click("Start designing");
-  if ((await until(tab, `!(${startDesign})`)).timed_out) {
-    throw new Error("Start designing did not advance the saved request: " + JSON.stringify(await read()));
+  // The page says the request was sent only after Highbay saved its notice as
+  // sent, so the server's check reads a settled delivery.
+  const sent = `Array.from(document.querySelectorAll('main .stage-subtitle'))
+    .some((item) => item.textContent.trim() === ${JSON.stringify(CHECK_STOP_LABELS.sent)})`;
+  if ((await until(tab, sent)).timed_out) {
+    throw new Error("Start designing did not send the saved request to the Architect: " + JSON.stringify(await read()));
   }
   await act("check-delivered");
 }

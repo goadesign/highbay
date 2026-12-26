@@ -32,8 +32,8 @@ import (
 // for the first commit, unsent. It returns to the first commit. Its Restart
 // reaches the server after another tab restarted the tests, and a stop is
 // shown while the server ends the download. A last Stop reaches the server
-// after the restarted tests passed. The saved request reaches the Architect
-// once, when those tests pass.
+// after the restarted tests passed. The saved request stays saved until the
+// person starts it, and then reaches the Architect once.
 func TestViewsPageStopsAndRestartsBaselineTestsInARealBrowser(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -286,12 +286,11 @@ func TestViewsPageStopsAndRestartsBaselineTestsInARealBrowser(t *testing.T) {
 	// The person's Start sends the request to the Architect once. Start answers
 	// once the delivery is saved and sends the notice as background work.
 	ps.act("check-delivered", func() {
-		cp.work.wait(checkWork)
 		brief, found := savedRequest()
 		if !found || !assert.NotNil(t, brief.Delivery, "the person's start authorized the request") {
 			return
 		}
-		assert.NotEqual(t, "queued", brief.Delivery.State, "the request left the queue")
+		assert.Equal(t, "sent", brief.Delivery.State, "the page showed the request as sent")
 		assert.Equal(t, 1, wakes(brief.ChangeID), "the request reaches the Architect once, after the person starts it")
 	})
 
