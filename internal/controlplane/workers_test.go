@@ -15,7 +15,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
-	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/stretchr/testify/assert"
@@ -40,7 +39,7 @@ func TestAssignmentReadJoinsCopyToBuild(t *testing.T) {
 	c1 := buildableChange(t, cp, "c1")
 	first := saveStudioWorkerBuildFixture(t, cp, c1)
 	var prepCount int
-	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+	cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 		return &buildCopyFixture{
 			folder:  filepath.Join(project, testwriter.TestsRole.Folder),
 			prepare: func(context.Context, []designeval.StorySummary) error { prepCount++; return nil },
@@ -82,7 +81,7 @@ func TestAssignmentReadJoinsCopyToBuild(t *testing.T) {
 	c2 := freshBuildableAfterDrop(t, cp, "c2")
 	cp.buildCopyFactory = nil
 	b2 := saveStudioWorkerBuildFixture(t, cp, c2).CurrentBaseCommit()
-	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+	cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 		return &buildCopyFixture{
 			folder:  testsDir,
 			prepare: func(context.Context, []designeval.StorySummary) error { prepCount++; return nil },
@@ -149,7 +148,7 @@ func TestAssignmentReadRefusesBusyAndDroppedBuilds(t *testing.T) {
 		{"working_folder_missing builder", "builder", http.MethodGet, "/assignments/builder", "", "get_builder_assignment", `{}`,
 			"working_folder_missing", "The builder's folder " + shquote.Quote(builderDir) + " is missing: ask the user to build this change again on the views page.",
 			func() {
-				cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+				cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 					return &buildCopyFixture{folder: testsDir}, nil
 				}
 				_, err := getTestWriterOutcome(cp, writer)
@@ -234,7 +233,7 @@ func TestWorkerRefusalsCoverUnreadMissingAndOffBranch(t *testing.T) {
 
 	c1 := buildableChange(t, cp, "c1")
 	started1 := saveStudioWorkerBuildFixture(t, cp, c1)
-	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+	cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 		return &buildCopyFixture{folder: filepath.Join(project, testwriter.TestsRole.Folder)}, nil
 	}
 
@@ -424,7 +423,7 @@ func TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch(t *testing.
 
 	c1 := buildableChange(t, cp, "c1")
 	b1Res := saveStudioWorkerBuildFixture(t, cp, c1)
-	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+	cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 		return &buildCopyFixture{folder: testsDir}, nil
 	}
 	_, err := getBuilderMaterial(cp, builder)
@@ -484,7 +483,7 @@ func TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch(t *testing.
 	assert.Equal(t, b2, productionBuildGit(t, repo, "rev-parse", "builder-side"))
 
 	runGitForTest(t, testsDir, "switch", "--quiet", "--detach", highbayTests1Tip)
-	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+	cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 		return &buildCopyFixture{folder: testsDir}, nil
 	}
 	twAssign2, err := getTestWriterMaterial(cp, writer)
@@ -532,7 +531,7 @@ func TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch(t *testing.
 	assertRefused(t, err, "assignment_unread")
 
 	var preparedOnRetry bool
-	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+	cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 		return &buildCopyFixture{
 			folder:  testsDir,
 			prepare: func(context.Context, []designeval.StorySummary) error { preparedOnRetry = true; return nil },
@@ -628,7 +627,7 @@ func TestReviewN1N2(t *testing.T) {
 			writer := asCaller("alice@example.com", CallerTestWriter)
 			builderDir := filepath.Join(project, testwriter.BuilderRole.Folder)
 			testsDir := filepath.Join(project, testwriter.TestsRole.Folder)
-			fixture := func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+			fixture := func(context.Context, string) (buildCopy, error) {
 				return &buildCopyFixture{
 					folder:  testsDir,
 					prepare: func(context.Context, []designeval.StorySummary) error { return nil },
@@ -735,7 +734,7 @@ func TestReviewBuilderReadDuringATestsCheck(t *testing.T) {
 
 	c1 := freshBuildableAfterDrop(t, cp, "c1")
 	started1 := saveStudioWorkerBuildFixture(t, cp, c1)
-	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+	cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 		return &buildCopyFixture{folder: testsDir}, nil
 	}
 	_, err := getBuilderMaterial(cp, builder)
@@ -779,7 +778,7 @@ func TestReviewReportRefusalsWriteNothing(t *testing.T) {
 	assertRefused(t, report(), "assignment_unread")
 	assert.Equal(t, before, readBuildFile(t, cp, "c1"))
 	assert.Empty(t, cp.reportWake)
-	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+	cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 		return &buildCopyFixture{folder: filepath.Join(project, testwriter.TestsRole.Folder)}, nil
 	}
 	_, err := getTestWriterOutcome(cp, writer)
@@ -812,7 +811,7 @@ func TestAssignmentReadQ3DropAndReplacementDuringJoinAndQ10FailedPrepare(t *test
 
 		c1 := freshBuildableAfterDrop(t, cp, "c1")
 		b1 := saveStudioWorkerBuildFixture(t, cp, c1)
-		cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+		cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 			return &buildCopyFixture{folder: testsDir}, nil
 		}
 		_, err := getBuilderMaterial(cp, builder)
@@ -840,7 +839,7 @@ func TestAssignmentReadQ3DropAndReplacementDuringJoinAndQ10FailedPrepare(t *test
 		assert.False(t, mustOpenBuildFile(t, cp).Builder.Read)
 
 		var prepRan bool
-		cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+		cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 			return &buildCopyFixture{
 				folder:  testsDir,
 				prepare: func(context.Context, []designeval.StorySummary) error { prepRan = true; return nil },
@@ -925,7 +924,7 @@ func TestAssignmentReadQ3DropAndReplacementDuringJoinAndQ10FailedPrepare(t *test
 				// read checks the exact build's startup inputs in Git.
 				cp.assignmentWait = 3 * time.Second
 				var prepCalls int
-				cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+				cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 					return &buildCopyFixture{
 						folder:  filepath.Join(project, testwriter.TestsRole.Folder),
 						prepare: func(context.Context, []designeval.StorySummary) error { prepCalls++; return tc.prepErr },

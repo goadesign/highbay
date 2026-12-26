@@ -24,7 +24,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
-	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
@@ -119,7 +118,7 @@ func TestAddingAnAgreedRevisionReassignsTheOpenBuild(t *testing.T) {
 		<-release
 		return testwriter.Verdict{Findings: []testwriter.Finding{{Kind: testwriter.FindingBuild, Message: "RefundOverLimit is not implemented"}}}, nil
 	}}
-	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return checked, nil }
+	cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) { return checked, nil }
 	_, err = cp.ReportTestsFinished(tests, &genhighbay.ReportTestsFinishedPayload{ChangeID: "chg", RequestRevision: first.RequestRevision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
 	require.NoError(t, err)
 	build = mustStartedBuild(t, cp, user, "chg")
@@ -221,7 +220,7 @@ func TestAssignmentsSayWhetherTheirBuildIsInForce(t *testing.T) {
 			}, nil
 		},
 	}
-	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }
+	cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) { return copy, nil }
 	user := asCaller("alice@example.com", CallerUser)
 	builder := asCaller("alice@example.com", CallerBuilder)
 	tests := asCaller("alice@example.com", CallerTestWriter)
@@ -594,7 +593,7 @@ func TestBuildFileDecode(t *testing.T) {
 			if tc.refusal == "" {
 				cp = newControlPlane(t, Options{WorkspaceDir: workspace})
 				// Tester reads must see saved progress without generating a suite.
-				cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+				cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 					return &buildCopyFixture{folder: filepath.Join(workspace, testwriter.TestsRole.Folder)}, nil
 				}
 				require.NoError(t, cp.cards.save(change))

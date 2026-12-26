@@ -1,5 +1,5 @@
 // This file tests Slice 2B-3 Studio verification contracts in controlplane:
-// multi-binary starterPlanAt derivation from g0 gen/highbay_imports.json,
+// multi-binary writtenTestPlanAt derivation from g0 gen/highbay_imports.json,
 // full candidate-vs-base contract verification gate (go.work, docs/design,
 // ContractFilesClosure, DesignDeps, importguard) enforced by both VerifyChange
 // and StartLiveTarget, verificationInputsCurrent Studio attempt/base_generation
@@ -83,7 +83,7 @@ func TestStudioDependencyVerificationPreservesOperatorFault(t *testing.T) {
 }
 
 // TestStudioStarterPlanMultiBinaryAndContractGate verifies:
-//   - starterPlanAt derives multi-binary Plan.Binaries and Plan.BaseCommit from
+//   - writtenTestPlanAt derives multi-binary Plan.Binaries and Plan.BaseCommit from
 //     the Studio base commit's gen/highbay_imports.json without requiring ./cmd/<mod>;
 //   - checkStudioCandidateContracts accepts a clean assembled Studio candidate
 //     and refuses candidates that add go.work, edit docs/design/, tamper with
@@ -140,11 +140,11 @@ var reply string
 	require.NotEmpty(t, g0)
 
 	// 1. Add minimal generated eval entry point on a tests branch from g0 so
-	// starterPlanAt can build a multi-binary Studio plan.
+	// writtenTestPlanAt can build a multi-binary Studio plan.
 	testsCommit := commitStudioMutation(t, repo, g0, "highbay/tests-1", map[string]string{
 		"eval/gen/cmd/studiobuild-evals/main.go": "package main\n\nfunc main() {}\n",
 	})
-	plan, err := cp.starterPlanAt(t.Context(), g0, testsCommit, g0, testWriterActs)
+	plan, err := cp.writtenTestPlanAt(t.Context(), g0, testsCommit, g0, testWriterActs)
 	require.NoError(t, err)
 	assert.Equal(t, g0, plan.BaseCommit)
 	assert.Equal(t, map[string]string{
@@ -155,7 +155,7 @@ var reply string
 
 	// Missing gen/highbay_imports.json on base is refused as no_test_layout.
 	noInvBase := commitStudioDeletion(t, repo, g0, "tmp-no-inv", importguard.InventoryPath)
-	_, err = cp.starterPlanAt(t.Context(), g0, testsCommit, noInvBase, testWriterActs)
+	_, err = cp.writtenTestPlanAt(t.Context(), g0, testsCommit, noInvBase, testWriterActs)
 	var refusal *layoutRefusal
 	require.ErrorAs(t, err, &refusal)
 	assert.Equal(t, refusedNoLayout, refusal.reason)

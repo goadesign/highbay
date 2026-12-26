@@ -53,7 +53,7 @@ const defaultCheckWait = 40 * time.Second
 
 // CheckProject copies the open build's builder working files into a protected
 // per-operation copy and runs go test ./... for every Go module in it in
-// private native check files (except the starter test module eval when the project has no
+// private native check files (except the test module eval when the project has no
 // stored verification settings, because those tests belong to the test writer),
 // never changing the workspace. The work runs in a server-owned check helper
 // process that finishes and records its verdict even if the caller disconnects
