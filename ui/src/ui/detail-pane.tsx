@@ -226,8 +226,10 @@ export function DetailPane({
     if (place !== "rail") return;
     const aside = asideRef.current;
     if (aside === null || typeof window === "undefined") return;
-    const topbarH = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0;
-    const restTop = (el: Element) => restingTop(el, topbarH);
+    const restTop = (el: Element) => {
+      const topbarH = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0;
+      return restingTop(el, topbarH);
+    };
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => placeRail());
     const observed = new Set<Element>();
     const watch = (el: Element | null | undefined) => {
@@ -243,6 +245,7 @@ export function DetailPane({
       const stageEnd = window.innerWidth -
         Number.parseFloat(getComputedStyle(aside).getPropertyValue("--workspace-dock-w"));
       const studioHead = document.querySelector(".design-studio-head");
+      watch(document.querySelector(".workspace-bar"));
       watch(slot);
       watch(studioHead);
       watch(studioHead?.nextElementSibling);

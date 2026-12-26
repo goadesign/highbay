@@ -290,6 +290,9 @@
   color: var(--warning);
 }
 
+.recovery-notice > p,
+.recovery-banner > p { overflow-wrap: anywhere; }
+
 .recovery-notice { border-radius: var(--r-md); }
 .recovery-error { background: var(--danger-soft); color: var(--danger); }
 .recovery-banner { padding-inline: clamp(16px, 5vw, 72px); }

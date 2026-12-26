@@ -81,6 +81,10 @@ const (
 // repository lists, such as one without a .git file or a copy of a checkout.
 var ErrWorktreeUnlisted = errors.New("the folder is not a linked working tree its repository lists")
 
+// errWorktreeInspectionUnconfirmed reports a Git inspection that printed
+// diagnostics and did not establish whether the checkout can be removed safely.
+var errWorktreeInspectionUnconfirmed = errors.New("Git reported diagnostics while inspecting the working tree")
+
 // InspectWorktreeRemoval reads, without changing anything, what removing the
 // linked working tree whose top folder is dir would lose. dir is a physical
 // path. Project reset refuses a working tree that would lose anything, and the
@@ -91,7 +95,8 @@ var ErrWorktreeUnlisted = errors.New("the folder is not a linked working tree it
 // step with the removal: a file written after it is not covered. It returns
 // ErrWorktreeUnlisted for a folder its repository does not list, and the error
 // of a Git query that failed, including a worktree, status or ignored-file
-// listing longer than a Git read allows.
+// listing longer than a Git read allows. Git diagnostics also stop removal
+// because a listing can omit unreadable work even when Git exits successfully.
 func InspectWorktreeRemoval(ctx context.Context, dir string) (WorktreeRemoval, error) {
 	worktrees, err := listWorktrees(ctx, dir)
 	if err != nil {
@@ -106,14 +111,15 @@ func InspectWorktreeRemoval(ctx context.Context, dir string) (WorktreeRemoval, e
 	if worktrees[at].locked {
 		return WorktreeRemoval{Main: main, Loss: WorktreeLocked}, nil
 	}
-	changes, err := readWorktreeStatus(ctx, dir)
+	changes, statusDiagnostics, err := runGitReadWithDiagnostics(ctx, dir, nil, worktreeStatusArgs...)
 	if err != nil {
 		return WorktreeRemoval{}, err
 	}
 	if len(changes) != 0 {
 		return WorktreeRemoval{Main: main, Loss: WorktreeChanged}, nil
 	}
-	ignored, err := runGitRead(ctx, dir, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
+	ignored, ignoredDiagnostics, err := runGitReadWithDiagnostics(ctx, dir, nil,
+		"ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
 	if err != nil {
 		return WorktreeRemoval{}, err
 	}
@@ -126,6 +132,9 @@ func InspectWorktreeRemoval(ctx context.Context, dir string) (WorktreeRemoval, e
 	}
 	if unchecked {
 		return WorktreeRemoval{Main: main, Loss: WorktreeUncheckedFiles}, nil
+	}
+	if statusDiagnostics != "" || ignoredDiagnostics != "" {
+		return WorktreeRemoval{}, errWorktreeInspectionUnconfirmed
 	}
 	if _, err := runGitRead(ctx, dir, "symbolic-ref", "--quiet", "HEAD"); err != nil {
 		// A detached HEAD is kept only if some ref contains its commit.
@@ -148,12 +157,15 @@ func InspectWorktreeRemoval(ctx context.Context, dir string) (WorktreeRemoval, e
 // listWorktrees reads the working trees of the repository that contains dir,
 // the main working tree first, as git worktree list --porcelain reports them.
 // A folder Git still lists after it was deleted is included. It returns the
-// error of the Git query, or of a listing that does not start each entry with
-// its folder.
+// error of the Git query, diagnostics that leave the list unconfirmed, or a
+// listing that does not start each entry with its folder.
 func listWorktrees(ctx context.Context, dir string) ([]listedWorktree, error) {
-	listing, err := runGitRead(ctx, dir, "worktree", "list", "--porcelain", "-z")
+	listing, diagnostics, err := runGitReadWithDiagnostics(ctx, dir, nil, "worktree", "list", "--porcelain", "-z")
 	if err != nil {
 		return nil, err
+	}
+	if diagnostics != "" {
+		return nil, errWorktreeInspectionUnconfirmed
 	}
 	var worktrees []listedWorktree
 	for record := range strings.SplitSeq(strings.TrimRight(string(listing), "\x00"), "\x00\x00") {
@@ -187,7 +199,7 @@ func listWorktrees(ctx context.Context, dir string) ([]listedWorktree, error) {
 // no edit. git ls-files -v tags a file marked assume-unchanged with a
 // lowercase letter and one marked skip-worktree with S, or s for both.
 func hasUncheckedFiles(ctx context.Context, dir string) (bool, error) {
-	entries, err := runGitRead(ctx, dir, "ls-files", "-z", "-v")
+	entries, diagnostics, err := runGitReadWithDiagnostics(ctx, dir, nil, "ls-files", "-z", "-v")
 	if errors.Is(err, errGitReadOutputLimit) {
 		return true, nil
 	}
@@ -198,6 +210,9 @@ func hasUncheckedFiles(ctx context.Context, dir string) (bool, error) {
 		if entry != "" && (entry[0] == 'S' || 'a' <= entry[0] && entry[0] <= 'z') {
 			return true, nil
 		}
+	}
+	if diagnostics != "" {
+		return false, errWorktreeInspectionUnconfirmed
 	}
 	return false, nil
 }

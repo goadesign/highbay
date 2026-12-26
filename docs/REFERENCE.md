@@ -649,8 +649,13 @@ is locked, if it has uncommitted, untracked or ignored files such as a local
 `.env`, if it has tracked files Highbay cannot check for changes, or if it
 holds a detached commit that no Git ref keeps. Highbay cannot check tracked
 files Git is set to skip, as in a sparse checkout, or more than 1 MiB of
-tracked file names. Save your work before trying again. If Highbay detects a change to the previewed scope, run
-the command again to review it.
+tracked file names. Save your work before trying again. If Git cannot complete
+an inspection, check that the checkout, its `.git` link, and its Git repository
+are present and readable. If Git can inspect the folder but does not list it as
+a linked working tree, and you know the folder is a spare copy, move it intact
+outside Highbay's saved state. If a move is unavailable, verify a complete copy
+outside that state before removing the spare folder. If Highbay detects a
+change to the previewed scope, run the command again to review it.
 
 Highbay can refuse to remove saved state after it has stopped the server. If
 the server finishes starting an agent while it stops, Highbay stops no agent
@@ -5053,37 +5058,77 @@ or **Drop build**. A submitted report waits while its copy is held. After
 releasing a coherent copy, the report checker resumes the report if it
 still belongs to the current assignment.
 
-- **Finish update** moves the branch for the current assignment when the
-  affected files and staged changes already match the proposed commit.
-  The files and staged changes stay in place.
-- **Restore previous files** puts the affected files and staged changes
-  back to the checked-out commit when an earlier assignment's exact update
-  is still installed. Highbay checks for ignored paths in the way before
-  writing and releases the copy once it verifies the restored files. Let
+An update saved by an older Highbay build may lack proof of its Git
+registration. The review still shows the recorded committed versions and
+diff. If you moved the original working copy, return it and check again.
+You can release a clean linked copy on the recorded branch. If you committed
+further edits on that branch, end the build first, then reopen the review.
+Release keeps those commits on the branch and clears the hold. A pending
+Tester report from that update keeps its coverage and requires a fresh
+submission. The review tells you when the Tester needs to report again.
+
+If the folder is missing and Git still holds its registration—whether build
+setup stopped on a missing copy, an interrupted branch update lost its folder,
+or an older hold was saved without a registration ID—Highbay keeps the review open
+and shows the staged differences Git currently holds under **Staged changes in
+Git now** separately from any earlier committed branch-update comparison. Older
+holds saved without a registration ID never allow finishing or restoring their
+historic update; releasing an older hold clears only Highbay's metadata without
+changing Git or files. If a hold also records an earlier stopped restoration
+attempt, the review shows a matching folder path (with **Copy stopped attempt
+path**) or says Highbay could not locate one; continuing requires explicit
+confirmation, leaves earlier files untouched, and notes that Git can still
+remove files inside a missing working copy's registration during cleanup.
+
+- **Finish update** moves the branch for the current assignment when a verified
+  branch update's affected files and staged changes already match the proposed
+  commit. The files and staged changes stay in place.
+- **Restore previous files** puts a verified branch update's affected files and
+  staged changes back to the checked-out commit when an earlier assignment's
+  exact update is still installed. Highbay checks for ignored paths in the way
+  before writing and releases the copy once it verifies the restored files. Let
   file saves and Git operations finish before restoring.
-- **Release working copy** clears the hold when the affected files and staged
-  changes agree with the branch. All Git refs and files stay in place. This
-  action is also available after dropping or replacing the build.
-- If the working folder was moved, return the original folder and choose
-  **Check again**. Move any unrelated file or folder at that path to safety
-  first. If you deleted the original, **Recreate from staged changes** is
-  available when Git still holds the original registration and its staging
-  area can be verified. Stop editing the copy and let Git commands finish
-  before you confirm deletion. The recreated folder contains the files Git
-  had staged, including staged edits. Unstaged edits, untracked files and
-  ignored files can only come from the original folder. Recreating a folder
-  when the original was moved would leave the two copies sharing one Git
-  staging area. After recreation, review the copy and choose the action
-  Highbay offers. The hold stays in place until that action succeeds.
-  If recreation stops partway, choosing it again can finish the folder
-  when every file already written matches what Git has staged.
-- If Highbay stopped because it could not verify files from an attempt, the
-  review shows their folder if it is still there. **Try again with a new copy**
-  makes a new copy from Git's staged files and leaves the earlier files where
-  they are. If you moved the original, return that folder.
-- When both the folder and Git's staging record are gone, choose **Stop
-  waiting for missing copy** and confirm **Stop waiting**. Committed work
-  stays in the project.
+- **Release working copy** clears the hold when the working copy is verified
+  clean on its branch (or when a setup copy's registration is no longer at this
+  path). All Git refs and files stay in place. On a Tester hold whose exact
+  pending report matches the open build, releasing marks only that report
+  `Could not run` while keeping its saved coverage statements.
+- If the working folder was moved, return the original folder to the shown
+  destination and choose **Check again**. Move any unrelated file or folder at
+  that path to safety first. If you deleted the original, review **Staged
+  changes in Git now** and choose **Recreate copy** (or **Create new copy**
+  when an earlier stopped attempt is listed). Close any editor still using that
+  path and let Git commands finish before confirming. Highbay restores tracked
+  files from Git's current index, including staged edits and deletions;
+  unstaged edits, untracked files, and ignored files can only come from the
+  original folder. Recreating a folder when the original was moved would leave
+  both copies sharing one Git state. Restoring a clean missing setup copy onto
+  the active build's expected local branch with no staged edits or waiting
+  Tester work clears the review while leaving build setup stopped for explicit
+  retry; restored staged edits, detached commits, wrong branches, and all
+  branch updates stay open for review.
+- When a present copy cannot yet be released, the review names the specific
+  reason—uncommitted or staged changes, ignored files, skipped index entries, a
+  detached commit, another local branch, newer or unrelated commits on the
+  recorded branch during an active build, or a different pending Tester
+  report—and explains what to do next. When a present copy has staged changes
+  in Git's index, **Staged changes in Git now** lets you inspect each staged
+  file's Diff, Before, and After versions through
+  `get_working_copy_update_file` without reading working-tree, ignored, or
+  untracked files; staged and on-disk versions can differ (including staged
+  deletions), so check the destination folder too and back up both outside the
+  folder before restoring a clean checkout on the build branch and choosing
+  **Check again**. When Git's index cannot be read safely, resolve the Git
+  error or access issue and inspect staged, unstaged, and untracked edits
+  before changing or cleaning the folder.
+- When the slot path is empty and another working copy outside `.highbay-build*`
+  or `.highbay-tests` holds the reserved branch, the review reports
+  `branch_in_use` with `branch_in_use_reason` (the same live observation build
+  setup uses) and shows **How to free the branch**, linking to
+  [Freeing a reserved branch held by an external working copy](#external-branch-recovery).
+- When the folder is absent and Git has no working copy registered for the
+  path or its branch, choose **Stop waiting for missing copy** and confirm
+  **Stop waiting**. Committed work stays in the project.
   Highbay can create a fresh copy from committed work during build setup.
   It cannot recover uncommitted files from the missing copy. If you moved
   the folder, save the files you want to keep before clearing the hold.
@@ -5096,36 +5141,140 @@ still belongs to the current assignment.
   requests back for review. Reopen **Review working copy** to clear the
   hold. Restore the request from **Set aside** in Work to build it again
   when its design is ready.
-- If the affected paths disagree, compare the two recorded versions with
-  the files and the staged changes in the checkout. Save any versions you
-  intend to keep outside the checkout. Restore only the affected files and
-  staged changes to match the checked-out branch, then choose **Check
-  again**.
+- If the affected paths of a verified branch update disagree, compare the two
+  recorded versions with the files and the staged changes in the checkout. Save
+  any versions you intend to keep outside the checkout. Restore only the
+  affected files and staged changes to match the checked-out branch, then
+  choose **Check again**.
 
 The owner reads `GET /workspace/working-copy-updates/{update_id}` using the
-ID in `get_workspace.working_copy_updates`. Send `next_offset` as `offset`
-to read the next page of affected files. Open a listed file's `key` with
-`GET /workspace/working-copy-updates/{update_id}/files/{file}` to read
-bounded text and diff from the saved commits. The file read returns
-`not_found` (`404`) when the update closes or the selected path is outside
-its comparison. It returns `commit_unavailable` (`409`) if Git no longer
-has one of the two commits. Both reads leave the checkout unchanged.
+ID in `get_workspace.working_copy_updates`. Pass `page` (`previous_page` or
+`next_page`) to move through the earlier committed comparison of a branch
+update, and pass `staged_page` (`setup_source.previous_page` or
+`setup_source.next_page`) independently to move through **Staged changes in Git
+now**. Every response includes `review_version`, binding the hold, active build
+placement, report state, Git state, and stopped-attempt visibility. Open any
+listed file's `key` with
+`GET /workspace/working-copy-updates/{update_id}/files/{file}` to read bounded
+text and diff. The file read returns `not_found` (`404`) when the review closes
+or does not change that path, `commit_unavailable` (`409`) if Git pruned a
+recorded commit, and `conflict` (`409`) if a staged comparison changed. Both
+reads leave the checkout unchanged.
+
+The owner calls `POST /workspace/working-copy-updates/{update_id}/restore-missing`
+with `review_version` to confirm deliberate restoration from the reviewed Git
+staging state (including retrying while leaving an earlier stopped attempt's
+folder in place). It returns `{"outcome": "released"}` when a clean setup copy
+was restored onto the expected branch with no staged edits or waiting Tester
+work, or `{"outcome": "held"}` when the copy remains held for review. A changed
+review or Git state returns `conflict` (`409`).
 
 The owner calls `POST /workspace/working-copy-updates/{update_id}/resolve` with
-`resolution` set to `finish`, `restore`, `release`, `recreate`, or
-`release_deleted`. Send `recreate` only after confirming the original is
-deleted and edits have stopped. Send `release_deleted` only after the review
-returns `ready_to_release_deleted` and the owner confirms proceeding without
-the missing copy. That action clears only the hold.
-Highbay rechecks the exact operation and the selected action before applying
-it. A changed copy or an action that no longer applies returns `conflict`
-(`409`). After a successful recreate, read the update again for the next action.
+`resolution` set to `finish`, `restore`, `release`, or `release_deleted`, and
+the exact `review_version` from `get_working_copy_update`. Send
+`release_deleted` only after the review returns `ready_to_release_deleted` and
+the owner confirms proceeding without the missing copy. A
+`ready_to_release_report_again` review accepts `release` and marks only that
+exact pending Tester report `Could not run`. Highbay rechecks the exact review
+state, build dependency, and `review_version` before applying the action; any
+change returns `conflict` (`409`).
 
-When the review includes `previous_preparation`, the owner can
-`POST /workspace/working-copy-updates/{update_id}/retry-recreation` with its
-`id` as `preparation_id`. Highbay makes a new copy from Git's staged files
-and leaves files from the named attempt in their folder. A stale ID returns
-`conflict` (`409`).
+<a id="external-branch-recovery"></a>
+
+##### Freeing a reserved branch held by an external working copy
+
+Git allows a local branch to be checked out in only one linked working copy at
+a time. When Highbay reports that a role's reserved build branch is held by a
+working copy outside `.highbay-build*` or `.highbay-tests`, Highbay does not
+modify that external checkout or suggest removing it. Run
+`git worktree list --porcelain` in the project folder to see the external entry's
+exact path, branch, commit, and whether Git marks it `locked` or `prunable`.
+
+- **If Git reports the working copy as locked, or you do not own it:** Stop and
+  contact the person who owns or locked it. Do not unlock, detach, or remove
+  another person's checkout.
+- **If you own the original folder and it is accessible (at its recorded path
+  or moved elsewhere):** Save any work you want to keep. If you moved the
+  original folder or only its `.git` link is missing (and you know the folder
+  is the original checkout, never an unrelated directory), reconnect it from
+  the project folder with `git worktree repair <folder>`. Then free the
+  reserved branch at its current commit with
+  `git -C <folder> switch -c <new-branch-name>` (which keeps the commit,
+  staged changes, and unstaged files intact; do not switch to an existing
+  branch, which can fail or rewrite staged and working files) or
+  `git -C <folder> switch --detach`, and return to Highbay to choose **Retry
+  build setup** or **Check again**.
+- **If you confirmed you own a newer unlocked linked working copy at
+  `.highbay-build*` or `.highbay-tests` (`copy_replaced` or
+  `registration_changed`):** Keep locked or uncertain checkouts with their
+  owner or whoever locked them—never unlock them, never pass `-f`, and never
+  delete a registration (which discards staged-only changes that are not in the
+  working folder). To keep the newer copy intact, run from the project folder:
+  1. `git worktree move <role-path> <free-folder-next-to-project>` to move the
+     newer working copy out of the slot with its commit, staged edits,
+     unstaged files, and Git link intact.
+  2. Only if that moved copy holds the reserved branch, run
+     `git -C <free-folder-next-to-project> switch -c <new-branch-name>` (or
+     `git -C <free-folder-next-to-project> switch --detach`) so it keeps its
+     commit, staged, and unstaged changes while freeing the reserved branch.
+  3. If you moved the original working copy elsewhere and reconnected it, run
+     `git worktree move <original-folder> <role-path>` to bring it back
+     intact. Return to Highbay and choose **Check again**.
+- **If you own the working copy, Git does not report it as locked, and you
+  confirmed its folder was deleted (not moved):** Follow these six steps in
+  order, stopping immediately on any lock, conflict, unexpected file, or
+  mismatch:
+  1. **Record the expected worktree state:** In the project folder, run
+     `git worktree list --porcelain` and record the external entry's exact
+     path, branch, and commit. Confirm the entry shows `prunable` and does not
+     show `locked`. Git reports a moved folder the same way as a deleted
+     folder; continue only if you know the folder was deleted.
+  2. **Create a new empty folder at the exact recorded path:** Run
+     `mkdir <recorded-path>` (without `-p` on the final component) so it
+     refuses if anything already exists there, and ensure only you control that
+     location.
+  3. **Repair the `.git` link from the project folder:** Run
+     `git worktree repair <recorded-path>` inside the project repository.
+     In Git 2.54, repairing a missing `.git` file exits with status `1` and
+     prints `error: unable to locate repository; .git file broken: <recorded-path>/.git`
+     followed by `repair: .git file broken: <recorded-path>` when the `.git`
+     link is written; running repair against the wrong repository also exits
+     `1` with only the error line. Do not rely on the exit status or dismiss a
+     failed repair—verify the linked checkout in Step 4 before reading or
+     writing any files.
+  4. **Verify the exact linked working copy before touching files:** Do not
+     rely on a bare `git rev-parse --git-dir`, which can silently resolve an
+     enclosing parent repository if the path sits inside another repository.
+     Confirm every check below and stop on any mismatch:
+     - `<recorded-path>` holds only `.git`, and `.git` is a regular file.
+     - `git -C <recorded-path> rev-parse --show-toplevel` matches
+       `<recorded-path>`.
+     - `git -C <recorded-path> rev-parse --path-format=absolute --git-common-dir`
+       matches the project repository's common Git directory.
+     - `git -C <recorded-path> rev-parse --path-format=absolute --absolute-git-dir`
+       points to that working copy's registration under `worktrees/`.
+     - `git -C <recorded-path> symbolic-ref HEAD` names
+       `refs/heads/<reserved-branch>` and `git -C <recorded-path> rev-parse HEAD`
+       matches the commit from Step 1.
+     - `git worktree list --porcelain` in the project folder lists
+       `<recorded-path>` on `<reserved-branch>` and no longer marks it
+       `prunable`.
+  5. **Save and inspect staged changes outside the repository:** Save the
+     staged diff to a new private file outside the repository without
+     overwriting existing files—for example,
+     `(umask 077 && set -C && git -C <recorded-path> diff --cached --binary HEAD > <new-file-outside-repo>.patch)`.
+     Inspect the saved patch with `git apply --numstat` and
+     `git apply --summary` before restoring files. Unstaged edits, untracked
+     files, and ignored files existed only in the deleted folder and cannot be
+     recovered from Git.
+  6. **Restore tracked and staged files, then free the reserved branch:** Run
+     `git -C <recorded-path> restore -- .` to materialize the full tracked
+     checkout including staged edits, deletions, mode changes, and binary
+     changes. Then free the reserved branch at that same commit with
+     `git -C <recorded-path> switch -c <new-branch-name>` (to stay on a new
+     branch) or `git -C <recorded-path> switch --detach`, keeping the commit
+     and all staged changes intact in `<recorded-path>`. Return to Highbay and
+     choose **Retry build setup** or **Check again**.
 
 #### `verify_build_target`
 
@@ -5378,8 +5527,9 @@ current slice's branch, and, when no verification settings are stored,
 commit `g0`. It adds `# Highbay's working copies.` and the copies' folders,
 such as `.highbay-build/` and `.highbay-tests/`, to the repository's own
 `.git/info/exclude` file, never to a tracked file, so `git status` stays
-clean. Starting a build creates any missing working copy and leaves existing
-copies where they are; when each worker first reads its assignment for a new
+clean. Build setup creates a fresh copy at a vacant path without a Git
+registration and leaves existing copies where they are. When each worker
+first reads its assignment for a new
 numbered build, Highbay switches its copy to its branch (first committing any
 uncommitted files left on an earlier build branch of that role onto that
 earlier branch with `Left uncommitted when change <id> started`). Highbay
@@ -5393,8 +5543,10 @@ differ from both the last commit and the files Highbay would record. Highbay
 keeps that staged version, names a path and stops before moving the branch.
 Save the staged work, resolve any conflict or move the ignored file before
 reading the assignment again. Highbay applies the same check when recording
-accepted tests on `highbay/tests-<n>`. Deleting a working copy loses only
-uncommitted work. The next build recreates the folder.
+accepted tests on `highbay/tests-<n>`. Git retains the branch and commits
+after a working copy's folder is deleted. The Git registration for the
+folder may still contain staged changes. Unstaged and untracked files
+can only come from the original folder or a backup.
 
 If the assigned files and index are already installed after a stopped switch,
 Highbay lets Git finish the branch switch. A partly installed checkout requires
@@ -5502,6 +5654,13 @@ setting aside an agreement saves the new selection and keeps the stopped step
 and its reason on the latest target. Resuming a paused build or restarting
 Highbay leaves that work stopped. After addressing the reason, use
 `finish_build_setup` with the latest accepted target ID.
+
+Setup stops if the working copy's folder is missing and Git still has its
+registration. That registration may contain staged work or still belong to
+a folder moved outside Git. If you moved the folder, return it to the named
+location and select **Retry build setup**. If the build shows an
+[interrupted branch update](#interrupted-working-copy-updates), open its
+working copy review for the actions currently available.
 
 If Highbay could not confirm that its Go commands stopped, it keeps their
 files. The person running Highbay checks that the commands have ended before

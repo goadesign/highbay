@@ -1082,7 +1082,7 @@ agreement revisions and the build state shown on the page.
 3. exports the build's base into a private staging folder, evaluates the design it holds, and computes the affected services; it refuses with `unprocessable` when no service contract, specification, flow or example changed, or when only flows or examples changed and stored verification settings supply the tests;
 4. synthesizes the first **base commit**, `highbay/base-<n>-g0`, from the project's base tree and the agreed design and `go.mod`. It combines the project's `go.sum` entries with those from the saved design so generation can load new design dependencies in readonly module mode. It publishes generated contracts and clients and pins each service's implementation, command and composition owner in the import inventory. Highbay generates a command and initial service code for the services it composes. An adopted service keeps its existing command, constructors and interceptors. Highbay reads the pinned project's package imports to find the implementation used by its command. The base commit keeps the project's existing `eval/` module. When an adopted project lacks one, `makeDraft` renders the test module from the scaffold before the Architect edits the design. Story refresh resolves the new test module's Go dependencies in private compiler files against the captured project design. Highbay saves those files with the evaluated revision, and the first Build copies the exact files into its base. The Tester's preparation and report check read that published base to select the module, then regenerate its Story table and `eval/gen/`. See [the Tester's working copy](#the-test-writers-working-copy-and-the-report-checker).
 5. chooses the number of Builders from the number of affected services, plans their slots, checks the agreed revision again, and saves the build;
-6. publishes `highbay/base-<n>-g0` and one slice branch `highbay/build-<n>-<service_key>` per Builder slot at that commit (on a Tester-only build, it points `highbay/build-<n>` at it), then prepares the working copies. A missing copy with an interrupted update stops setup until the owner resolves the hold. Once the copies are available, Highbay registers the roles, releases the turns and asks the server to start the missing workers.
+6. publishes `highbay/base-<n>-g0` and one slice branch `highbay/build-<n>-<service_key>` per Builder slot at that commit (on a Tester-only build, it points `highbay/build-<n>` at it), then prepares the working copies. A missing copy with an interrupted update stops setup until the owner resolves the hold. When a missing folder still has a Git registration, setup stops and keeps the registration and its index. When the path has no registration and the branch is available, Git creates the copy. Once the copies are available, Highbay registers the roles, releases the turns and asks the server to start the missing workers.
 
 | Affected services | Builders | Working copies |
 | --- | --- | --- |
@@ -1332,35 +1332,85 @@ update that is no longer current. Highbay rechecks those same conditions before 
 back the previous files and clearing the hold. A checkout that coherently
 agrees with its branch can be released without a Git write.
 
-The record also identifies the original Git registration. When the checkout
-folder is missing and the owner confirms deletion, testwriter verifies the
-registration, branch and index before it claims a private preparation folder in
-the Git administration area. The control plane saves the claimed folder's identity
-before testwriter fills it from the staging area. Testwriter rechecks the
-index and prepared files, then uses one no-replace rename to publish the
-complete folder. A returning original or unrelated folder wins the path and
-is left alone. Testwriter prepares and publishes the folder outside the card
-lock. Git locks and unverifiable staged data stop recreation. If both the
-role path and the recorded Git registration are absent, the owner can
-confirm release of the deleted copy. The control plane checks the current
-build and its use of the role before applying this decision. A build with
-work that still depends on the lost copy must end first, so a report from
-that build cannot be checked against new files. Release removes only the
-saved update. Build setup creates the next checkout from committed work.
+When build setup encounters a missing working copy whose Git registration still
+survives, pre-save inspection allows the build to save so worker preparation
+records a reviewable setup offer (`CopyOffer`) on the stopped target instead of
+discarding staged work or failing with a dead end. Accepting restoration
+converts the offer into a project-owned slot hold (`CopyHoldID`), and a
+verified replacement or unverified device/inode match cannot bypass the offer
+through `finish_build_setup`.
 
-The same identity lets a restart recognize a private preparation or a
-published folder. When the owner chooses Recreate again, testwriter compares
-each surviving entry with the verified index. If the entries match, it
-writes only the missing names and verifies the completed folder before
-publishing it. A preparation with changed or unknown files stays where it
-is. The control plane records the ambiguous attempt with an opaque ID and
-shows its location in the owner's review. A fresh retry names that attempt.
-It claims and records a new folder before writing, keeping the earlier folder.
-When the folder was already published, Highbay only records its identity
-and checks its current condition. It never repeats file writes in the
-published folder. The hold continues to block assignment and report work
-until the owner chooses an available resolution. A subsequent file edit is
-handled by that resolution's fresh inspection.
+When a missing working copy's Git registration survives—whether from stopped
+build setup, an interrupted verified branch update, or an older hold saved
+without a registration ID—`internal/testwriter` inspects the registration's
+current HEAD, branch, and verified index without modifying Git or disk state.
+The owner reviews any staged differences (`setup_source`, paged independently
+of any earlier committed branch-update comparison) and confirms restoration
+against the exact `review_version` digest. `ClaimCopyRestoration` verifies that
+today's `MissingCopyObservation` (registration device/inode, ID, and source)
+still equals the reviewed observation before opening or creating anything, then
+creates a fresh `0700` private preparation folder directly under the common Git
+directory (`highbay-preparation-*`) and holds open handles while `Restore` checks out and
+verifies every staged entry outside the card lock. Only after every entry
+matches does `Restore` invoke the control plane's `publish` callback, which
+acquires the card lock, re-validates the saved hold and active build
+dependency, performs the atomic non-replacing rename, and commits the outcome
+in the same lock hold. A clean setup restoration on the active build's expected
+local branch with no staged edits, active Tester check, or pending Tester
+report releases the hold (`outcome: "released"`) while leaving build setup
+stopped for explicit owner retry. Restored staged edits, detached commits,
+other active branches, and all branch-update holds stay held
+(`outcome: "held"`). For a verified branch update whose registration and
+registration ID still match, Highbay rebinds the saved folder identity after
+publication so the owner can finish or restore the update; legacy holds saved
+without a registration ID never rebind or run historic finish/restore actions.
+
+When a held working copy is present on disk with uncommitted changes on its
+branch or a detached commit (`changed_files` or `unkept_commit`),
+`internal/testwriter` inspects its Git staging area through
+`InspectCurrentCopyStaged` and `VisitCurrentCopyStagedChanges`, reading only
+Git's index and objects without reading working-tree files, ignored files, or
+links. Staged changes appear under `setup_source` with a separate
+`"present-staged"` comparison key so present-copy and missing-copy file keys
+never cross. Verified unstaged-only changes set `staged_edits: false`; an
+unlinked, locked, or unreadable staging area maps to `copy_replaced`,
+`registration_locked`, `git_index_locked`, or omits `setup_source` rather than
+claiming there are no staged changes. Opening a staged path rechecks the
+reviewed registration, index, and open review before and after reading so any
+intervening change is refused.
+
+Startup reconciliation (`recoverStoppedCopyPreparations`) inspects every saved
+preparation before requests and background workers start. A preparation already
+published at the role path clears its preparation record (and rebinds a
+matching verified branch update's folder identity). Any unpublished preparation
+or pre-unification recreation folder receives an opaque review ID
+(`PreparationToPreserve`) so restarts never resume writing into or removing
+earlier folders. The review displays the located folder (or notes when none can
+be located) and hashes that exact visibility into `review_version`, so retrying
+or releasing requires explicit owner confirmation while leaving earlier folders
+untouched.
+
+If both the role path and its Git registration are absent, `InspectEmptySlot`
+reads the repository's worktree listing into a value-comparable observation
+shared with `MakeCopy` and `InspectCopy`. When an external working copy outside
+the slot holds the reserved branch, the review returns `branch_in_use` with the
+exact refusal message from `EmptySlotObservation.Refusal()` (describing what is
+at that path without following links, starting with any lock, naming no shell
+commands) while the browser renders a concise **How to free the branch** link
+to the Reference section (and does the same on typed `tests_branch_in_use`
+refusals from `add_to_build`; only persisted stopped-setup reasons—after
+passing through `WithoutAbsolutePaths`—append the Reference section name). Otherwise, when
+neither the role path nor its branch is registered elsewhere, the owner can
+confirm `release_deleted` against `review_version`. A single active-build
+dependency predicate (`slotBuildDependency`) governs summary, review, release,
+and restoration across active and successor builds: a build that still depends
+on the lost copy must end first (unless stopped setup will prepare the copy on
+retry with no pending Tester report), and an active or unconfirmed Tester check
+holds review actions in `waiting_for_tester_check`. Legacy holds release
+metadata only, settling only an exact matching pending Tester report (retaining
+its saved coverage statements) and reporting actionable reconciliation reasons
+for uncommitted, ignored, unchecked, detached, wrong-branch, later-commit,
+unrelated-commit, or different-report states.
 
 Dependency updates publish the new shared base and mark editing copies as
 waiting to adopt it before attempting the requesting Builder's copy update.
