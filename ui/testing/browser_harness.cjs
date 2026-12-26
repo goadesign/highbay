@@ -1799,6 +1799,7 @@ const CHECK_STOP_LABELS = {
   restart: "Restart tests",
   restarting: "Restarting…",
   stopped: "Tests stopped",
+  stoppingHeading: "Stopping baseline tests",
   stoppedHeading: "Baseline tests stopped",
   request: "Let staff look up an order by its number.",
   save: "Save request",
@@ -2078,11 +2079,13 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   }
   await capture("check-stop-stale-restart");
 
-  // While the server ends the download of a stop, the page shows the stop
-  // under way, with no Stop or Restart.
+  // While the server ends the download of a stop, the page heading names the
+  // stopping check, the card's row repeats no Stopping badge, and no Stop or
+  // Restart is offered.
+  const stoppingUnderHeading = `document.querySelector('main h1')?.textContent.trim() ===
+    ${JSON.stringify(CHECK_STOP_LABELS.stoppingHeading)} && !head.includes('Stopping') && actions.length === 0`;
   await act("stop-window");
-  facts.check_stop.stopping = await waitFor("The page did not show the stop under way",
-    `head.includes('Stopping') && actions.length === 0`);
+  facts.check_stop.stopping = await waitFor("The page did not show the stop under way", stoppingUnderHeading);
   await capture("check-stop-stopping");
   await act("end-stop-window");
   await waitFor("The stop under way did not end in a stopped check", stoppedUnderHeading);
@@ -8051,7 +8054,8 @@ async function checkBaselineAfterDeviceChange(tab, input, savedAddress) {
   const consequence = await evaluate(tab, `(() => {
     const description = document.getElementById((${normal}).getAttribute('aria-describedby'))?.textContent;
     return description?.includes("Runs your tests locally.") &&
-      description.includes("before sending your saved request to the Architect");
+      description.includes("Once checks pass, you choose when to start design.") &&
+      !description.includes("before sending your saved request to the Architect");
   })()`);
   if (!consequence) throw new Error("Testing this saved request did not explain what follows a pass");
   await captureBriefScreens(tab, input.capture_directory, "adoption-baseline-normal-check-ready");
