@@ -2519,19 +2519,19 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await pressEnter(tab);
   await wait(`(${checkoutDetails})?.hidden && document.activeElement === (${checkout})`, "Closing checkout details moved focus");
 
-  const gateRecheck = async (action) => {
+  const gateRequest = async (key, action) => {
     const response = await fetch(input.origin + "/__test/" + action, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: input.working_copy_recheck }),
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }),
     });
-    if (!response.ok) throw new Error("The working copy recheck fixture could not " + action);
+    if (!response.ok) throw new Error("The build fixture could not " + action + " " + key);
   };
-  await gateRecheck("answer-later");
+  await gateRequest(input.working_copy_recheck, "answer-later");
   await evaluate(tab, `window.highbayRecheckOpener = (${checkAgain}), (${checkAgain}).focus(), true`);
   await pressEnter(tab);
-  await gateRecheck("wait-held");
+  await gateRequest(input.working_copy_recheck, "wait-held");
   await wait(`document.activeElement === (${checkAgain}) && (${checkAgain})?.getAttribute('aria-busy') === 'true'`,
     "A pending recheck lost focus");
-  await gateRecheck("release");
+  await gateRequest(input.working_copy_recheck, "release");
   await wait(`(${checkAgain}) === window.highbayRecheckOpener && document.activeElement === (${checkAgain}) &&
     !(${checkAgain})?.hasAttribute('aria-busy')`, "A completed recheck replaced its action or lost focus");
   const nextReviewPath = `(${savedPaths})?.querySelector('button[aria-label="Open rate.txt"]')`;
@@ -2894,6 +2894,40 @@ async function runWorkingCopyReviewScenario(dt, input) {
     document.querySelector('[aria-label="Pause build"]:not(:disabled)') !== null`,
     "Setting the added change aside closed the service's files or its selected row");
   await verifySetAsideFocus("a successful");
+
+  // Pending secondary Pause must keep full opacity over its opaque muted fill
+  // so its keyboard focus ring stays at full contrast while unavailable.
+  const pauseControl = `document.querySelector('main .build-stage-actions button[aria-label="Pause build"]')`;
+  const confirmPause = `Array.from(document.querySelectorAll('#pause-build[open] button')).find(button => button.textContent.trim() === 'Pause build')`;
+  const pauseIdleBg = await evaluate(tab, `getComputedStyle(${pauseControl}).backgroundColor`);
+  await gateRequest(input.working_copy_pause, "hold");
+  await pressEnter(tab);
+  await wait(`Boolean(${confirmPause}) && !document.querySelector('#pause-build').inert`, "Pause did not ask to confirm");
+  await evaluate(tab, `(${confirmPause}).focus(), true`);
+  await pressEnter(tab);
+  await gateRequest(input.working_copy_pause, "wait-held");
+  await wait(`(() => {
+    const button = ${pauseControl};
+    if (!button || document.querySelector('#pause-build[open]')) return false;
+    return document.activeElement === button &&
+      button.getAttribute('data-variant') === 'secondary' &&
+      button.getAttribute('aria-busy') === 'true' &&
+      button.getAttribute('aria-disabled') === 'true' &&
+      button.matches(':focus-visible');
+  })()`, "Pending secondary Pause did not keep keyboard focus");
+  const pendingPauseStyle = await evaluate(tab, `(() => {
+    const style = getComputedStyle(${pauseControl});
+    return { opacity: style.opacity, backgroundColor: style.backgroundColor, cursor: style.cursor };
+  })()`);
+  if (pendingPauseStyle.opacity !== "1" || pendingPauseStyle.backgroundColor === pauseIdleBg ||
+      pendingPauseStyle.cursor !== "not-allowed") {
+    throw new Error("Pending secondary Pause faded or kept its idle fill: " + JSON.stringify({
+      idleBackground: pauseIdleBg, pendingPauseStyle,
+    }));
+  }
+  await gateRequest(input.working_copy_pause, "release");
+  await wait(`document.querySelector('main .build-stage-actions button')?.textContent?.trim() === 'Resume build'`,
+    "Completing Pause did not settle to Resume build");
 
   // A new numbered build replaces this one while focus is in the files. The
   // files belong to the earlier build and close; the new build's heading
