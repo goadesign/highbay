@@ -62,16 +62,19 @@ func TestResetRemovesOnlyThisProjectsState(t *testing.T) {
 	unconfirmed := heldCheckOperation(t, state, "e")
 	refs := resetTestGit(t, workspace, "for-each-ref", "--format=%(objectname) %(refname)")
 
-	scope, err := state.InspectReset(t.Context())
+	plan, err := state.InspectReset(t.Context())
 	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, plan.Close()) })
 	assert.Equal(t, ResetScope{
 		Checkouts: []string{cleanup, repair}, Attachments: 1, Settings: []string{"promotion"},
 		UnconfirmedCheckFiles: []string{unconfirmed},
-	}, scope)
+	}, plan.Scope)
 	lock, err := state.Reopen(t.Context(), state.Record.ID)
 	require.NoError(t, err)
-	require.NoError(t, state.Reset(t.Context(), lock, scope))
+	require.NoError(t, state.Reset(t.Context(), lock, plan))
 	require.NoError(t, lock.Close())
+	require.NoError(t, plan.Close())
+	require.NoError(t, plan.Close(), "Close is idempotent")
 
 	assert.NoDirExists(t, state.Dir)
 	assert.NoDirExists(t, state.AttachmentsDir())
@@ -94,6 +97,67 @@ func TestResetRemovesOnlyThisProjectsState(t *testing.T) {
 	assert.Equal(t, 2, next, "the new project's first build cannot reuse the old build's branches")
 }
 
+// TestResetPreservesLinkedProjectRootsMonoreposAndSpacedPaths checks that
+// pinning live directory identity preserves valid projects whose repository's
+// main working tree lives outside the project directory (linked Git worktree
+// root or monorepo subdirectory) as well as paths containing spaces, while
+// refusing nil, zero-value, and closed ResetPlans.
+func TestResetPreservesLinkedProjectRootsMonoreposAndSpacedPaths(t *testing.T) {
+	cases := []struct {
+		name string
+		// setup creates the project workspace directory and returns both the
+		// project folder and the repository where a private checkout is added.
+		setup func(t *testing.T, base string) (workspace, repo string)
+	}{
+		{
+			name: "linked Git worktree project root with spaces",
+			setup: func(t *testing.T, base string) (string, string) {
+				mainRepo := resetTestRepository(t, filepath.Join(base, "outside main repo"))
+				linkedRoot := filepath.Join(base, "linked project root")
+				resetTestGit(t, mainRepo, "worktree", "add", "--quiet", "-b", "feature/linked", linkedRoot, "HEAD")
+				return linkedRoot, linkedRoot
+			},
+		},
+		{
+			name: "monorepo subdirectory project root",
+			setup: func(t *testing.T, base string) (string, string) {
+				mono := resetTestRepository(t, filepath.Join(base, "mono repo"))
+				sub := filepath.Join(mono, "services", "billing app")
+				require.NoError(t, os.MkdirAll(sub, 0o700))
+				return sub, mono
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := filepath.Join(physicalTempDir(t), "state root")
+			require.NoError(t, os.MkdirAll(root, 0o700))
+			workspace, repo := tc.setup(t, physicalTempDir(t))
+			state := initializedState(t, root, workspace)
+			require.NoError(t, os.MkdirAll(state.CardsDir(), 0o700))
+			repair := filepath.Join(state.CardsDir(), ".highbay-test-repair-"+strings.Repeat("a", 32))
+			resetTestGit(t, repo, "worktree", "add", "--quiet", "--detach", repair, "HEAD")
+
+			plan, err := state.InspectReset(t.Context())
+			require.NoError(t, err)
+			t.Cleanup(func() { assert.NoError(t, plan.Close()) })
+			assert.Equal(t, []string{repair}, plan.Scope.Checkouts)
+
+			lock, err := state.Reopen(t.Context(), state.Record.ID)
+			require.NoError(t, err)
+			require.ErrorContains(t, state.Reset(t.Context(), lock, nil), "nothing was removed")
+			require.ErrorContains(t, state.Reset(t.Context(), lock, &ResetPlan{Scope: plan.Scope}), "nothing was removed")
+			require.NoError(t, state.Reset(t.Context(), lock, plan))
+			require.NoError(t, lock.Close())
+			require.NoError(t, plan.Close())
+
+			assert.NoDirExists(t, state.Dir)
+			assert.NotContains(t, resetTestGit(t, repo, "worktree", "list"), repair)
+			assert.DirExists(t, workspace, "reset never removes the project folder")
+		})
+	}
+}
+
 // TestResetRefusesWithoutRemovingAnything checks each case where removing
 // the state could lose work or race other work: the reset leaves the record
 // and the checkout in place.
@@ -111,6 +175,11 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 		// kept names a file prepare writes in the checkout that the
 		// refusal must leave in place.
 		kept string
+		// otherRepo marks cases where prepare rebinds checkout to a separate
+		// repository, so checkout is listed in that repository rather than workspace.
+		otherRepo bool
+		// closePlan closes the ResetPlan before Reset runs.
+		closePlan bool
 	}{
 		{name: "an untracked file in a checkout", refusal: "has uncommitted or untracked files; nothing was removed. Commit or remove them, then run highbay reset again",
 			prepare: func(t *testing.T, _ *State, checkout string) {
@@ -218,6 +287,30 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 				later := filepath.Join(state.CardsDir(), ".highbay-cleanup-"+strings.Repeat("f", 32))
 				resetTestGit(t, state.Record.Directory, "worktree", "add", "--quiet", "--detach", later, "HEAD")
 			}},
+		{name: "a checkout replaced by another checkout in the same repository after confirmation",
+			inspected: true, refusal: ErrResetScopeChanged.Error(),
+			prepare: func(t *testing.T, state *State, checkout string) {
+				resetTestGit(t, state.Record.Directory, "worktree", "remove", "--", checkout)
+				resetTestGit(t, state.Record.Directory, "worktree", "add", "--quiet", "--detach", checkout, "HEAD")
+			}},
+		{name: "a checkout whose repository was replaced by a new common Git dir at the same path",
+			inspected: true, refusal: ErrResetScopeChanged.Error(),
+			prepare: func(t *testing.T, state *State, checkout string) {
+				resetTestGit(t, state.Record.Directory, "worktree", "remove", "--", checkout)
+				require.NoError(t, os.RemoveAll(state.Record.Directory))
+				resetTestRepository(t, state.Record.Directory)
+				resetTestGit(t, state.Record.Directory, "worktree", "add", "--quiet", "--detach", checkout, "HEAD")
+			}},
+		{name: "a checkout replaced by a different repository after confirmation",
+			inspected: true, refusal: ErrResetScopeChanged.Error(), otherRepo: true,
+			prepare: func(t *testing.T, state *State, checkout string) {
+				resetTestGit(t, state.Record.Directory, "worktree", "remove", "--", checkout)
+				other := resetTestRepository(t, filepath.Join(physicalTempDir(t), "other-repo"))
+				resetTestGit(t, other, "worktree", "add", "--quiet", "--detach", checkout, "HEAD")
+			}},
+		{name: "a closed reset plan",
+			inspected: true, closePlan: true, refusal: "reset requires an active confirmed reset plan",
+			prepare: func(*testing.T, *State, string) {}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -231,22 +324,32 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 
 			if !tc.inspected {
 				tc.prepare(t, state, checkout)
-				_, err := state.InspectReset(t.Context())
+				plan, err := state.InspectReset(t.Context())
+				assert.Nil(t, plan)
 				require.ErrorContains(t, err, tc.refusal)
 				assert.ErrorContains(t, err, "nothing was removed")
 			} else {
-				scope, err := state.InspectReset(t.Context())
+				plan, err := state.InspectReset(t.Context())
 				require.NoError(t, err)
+				t.Cleanup(func() { assert.NoError(t, plan.Close()) })
+				if tc.closePlan {
+					require.NoError(t, plan.Close())
+				}
 				tc.prepare(t, state, checkout)
 				lock, err := state.Reopen(t.Context(), state.Record.ID)
 				require.NoError(t, err)
-				err = state.Reset(t.Context(), lock, scope)
+				err = state.Reset(t.Context(), lock, plan)
 				require.NoError(t, lock.Close())
 				require.ErrorContains(t, err, tc.refusal)
 				assert.ErrorContains(t, err, "nothing was removed")
 			}
 			assert.FileExists(t, filepath.Join(state.Dir, "project.json"))
-			assert.Contains(t, resetTestGit(t, workspace, "worktree", "list"), checkout)
+			assert.DirExists(t, checkout)
+			if tc.otherRepo {
+				assert.Contains(t, resetTestGit(t, checkout, "worktree", "list"), checkout)
+			} else {
+				assert.Contains(t, resetTestGit(t, workspace, "worktree", "list"), checkout)
+			}
 			if tc.kept != "" {
 				assert.FileExists(t, filepath.Join(checkout, tc.kept))
 			}
@@ -262,11 +365,18 @@ func TestResetStopsAtACheckoutThatChangesDuringRemoval(t *testing.T) {
 	cases := []struct {
 		name string
 		// saveAfterFirst saves .env in the second checkout once Git has
-		// removed the first, and fail makes Git fail on the checkout at
+		// removed the first, replaceSameRepo replaces second with a fresh
+		// worktree of workspace, replaceOtherRepo swaps second for a linked
+		// worktree of another repository while workspace still lists it,
+		// appearAfterSecond adds a new checkout folder after both confirmed
+		// checkouts are removed, and fail makes Git fail on the checkout at
 		// that index.
-		saveAfterFirst bool
-		fail           int
-		refusal        string
+		saveAfterFirst    bool
+		replaceSameRepo   bool
+		replaceOtherRepo  bool
+		appearAfterSecond bool
+		fail              int
+		refusal           string
 		// removed is how many checkouts Reset removed before it stopped.
 		removed int
 	}{
@@ -274,6 +384,18 @@ func TestResetStopsAtACheckoutThatChangesDuringRemoval(t *testing.T) {
 			refusal: "the checkout {second} has files Git ignores, such as .env, that removing it would delete; " +
 				"reset removed the checkout {first} before it and kept this one, the project's record and the rest of " +
 				"its saved state. Move any you need out of the checkout and delete the others, then run highbay reset again"},
+		{name: "a later checkout replaced in the same repository during removal", replaceSameRepo: true, fail: -1, removed: 1,
+			refusal: "the checkout {second} was replaced after you confirmed the reset; " +
+				"reset removed the checkout {first} before it and kept this one, the project's record and the rest of " +
+				"its saved state. Review what is now at that path, then run highbay reset again"},
+		{name: "a later checkout replaced by another repository during removal", replaceOtherRepo: true, fail: -1, removed: 1,
+			refusal: "the checkout {second} was replaced after you confirmed the reset; " +
+				"reset removed the checkout {first} before it and kept this one, the project's record and the rest of " +
+				"its saved state. Review what is now at that path, then run highbay reset again"},
+		{name: "a new checkout appearing before state retirement", appearAfterSecond: true, fail: -1, removed: 2,
+			refusal: "the checkout {late} appeared after you confirmed the reset; " +
+				"reset removed the checkouts {first}, {second} before it and kept this one, the project's record and the rest of " +
+				"its saved state. Review what is now at that path, then run highbay reset again"},
 		{name: "Git failing on a later checkout", fail: 1, removed: 1,
 			refusal: "reset removed the checkout {first}, then stopped at the checkout {second}: remove the Git working tree " +
 				"{second}: exit status 1: fatal: test failure. Git may have removed part of that checkout; the project's " +
@@ -294,22 +416,39 @@ func TestResetStopsAtACheckoutThatChangesDuringRemoval(t *testing.T) {
 			for _, name := range []string{".highbay-cleanup-" + strings.Repeat("b", 32), ".highbay-test-repair-" + strings.Repeat("a", 32)} {
 				resetTestGit(t, workspace, "worktree", "add", "--quiet", "--detach", filepath.Join(state.CardsDir(), name), "HEAD")
 			}
-			scope, err := state.InspectReset(t.Context())
+			plan, err := state.InspectReset(t.Context())
 			require.NoError(t, err)
-			require.Len(t, scope.Checkouts, 2)
-			first, second := scope.Checkouts[0], scope.Checkouts[1]
+			t.Cleanup(func() { assert.NoError(t, plan.Close()) })
+			require.Len(t, plan.Scope.Checkouts, 2)
+			first, second := plan.Scope.Checkouts[0], plan.Scope.Checkouts[1]
 
 			gitPath, err := exec.LookPath("git")
 			require.NoError(t, err)
 			script := "#!/bin/sh\n"
 			if tc.fail >= 0 {
 				script += fmt.Sprintf("case \"$*\" in *\"worktree remove -- %s\") echo 'fatal: test failure' >&2; exit 1;; esac\n",
-					scope.Checkouts[tc.fail])
+					plan.Scope.Checkouts[tc.fail])
 			}
 			script += fmt.Sprintf("%q \"$@\"\ncode=$?\n", gitPath)
 			if tc.saveAfterFirst {
 				script += fmt.Sprintf("case \"$*\" in *\"worktree remove -- %s\") printf late > %q;; esac\n",
 					first, filepath.Join(second, ".env"))
+			}
+			var otherRepo string
+			if tc.replaceSameRepo {
+				script += fmt.Sprintf("case \"$*\" in *\"worktree remove -- %s\") %q -C %q worktree remove -- %q && %q -C %q worktree add --quiet --detach %q HEAD;; esac\n",
+					first, gitPath, workspace, second, gitPath, workspace, second)
+			}
+			if tc.replaceOtherRepo {
+				otherRepo = resetTestRepository(t, filepath.Join(physicalTempDir(t), "other-repo"))
+				moved := filepath.Join(physicalTempDir(t), "moved-second")
+				script += fmt.Sprintf("case \"$*\" in *\"worktree remove -- %s\") mv %q %q && %q -C %q worktree add --quiet --detach %q HEAD;; esac\n",
+					first, second, moved, gitPath, otherRepo, second)
+			}
+			late := filepath.Join(state.CardsDir(), ".highbay-cleanup-"+strings.Repeat("f", 32))
+			if tc.appearAfterSecond {
+				script += fmt.Sprintf("case \"$*\" in *\"worktree remove -- %s\") %q -C %q worktree add --quiet --detach %q HEAD;; esac\n",
+					second, gitPath, workspace, late)
 			}
 			bin := t.TempDir()
 			require.NoError(t, os.WriteFile(filepath.Join(bin, "git"), []byte(script+"exit $code\n"), 0o700))
@@ -317,13 +456,13 @@ func TestResetStopsAtACheckoutThatChangesDuringRemoval(t *testing.T) {
 
 			lock, err := state.Reopen(t.Context(), state.Record.ID)
 			require.NoError(t, err)
-			err = state.Reset(t.Context(), lock, scope)
+			err = state.Reset(t.Context(), lock, plan)
 			require.NoError(t, lock.Close())
-			require.EqualError(t, err, strings.NewReplacer("{first}", first, "{second}", second).Replace(tc.refusal))
+			require.EqualError(t, err, strings.NewReplacer("{first}", first, "{second}", second, "{late}", late).Replace(tc.refusal))
 
 			assert.FileExists(t, filepath.Join(state.Dir, "project.json"), "the project's record stays for a retry")
 			listed := resetTestGit(t, workspace, "worktree", "list")
-			for i, checkout := range scope.Checkouts {
+			for i, checkout := range plan.Scope.Checkouts {
 				if i < tc.removed {
 					assert.NotContains(t, listed, checkout)
 				} else {
@@ -332,6 +471,16 @@ func TestResetStopsAtACheckoutThatChangesDuringRemoval(t *testing.T) {
 			}
 			if tc.saveAfterFirst {
 				assert.FileExists(t, filepath.Join(second, ".env"))
+			}
+			if tc.replaceSameRepo || tc.replaceOtherRepo {
+				assert.DirExists(t, second, "the replacement checkout must stay intact")
+			}
+			if tc.replaceOtherRepo {
+				assert.Contains(t, resetTestGit(t, otherRepo, "worktree", "list"), second)
+			}
+			if tc.appearAfterSecond {
+				assert.DirExists(t, late, "a late checkout must stay intact when retirement stops")
+				assert.Contains(t, listed, late)
 			}
 		})
 	}

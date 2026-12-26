@@ -74,7 +74,10 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 	// Show the exact project, what the reset removes, stops and keeps, then
 	// ask for the folder name. Nothing changes before the answer matches.
 	inspect, cancel := context.WithTimeout(context.Background(), projectStopTimeout)
-	scope, err := state.InspectReset(inspect)
+	plan, err := state.InspectReset(inspect)
+	if err == nil {
+		defer func() { err = errors.Join(err, plan.Close()) }()
+	}
 	var running stoppedScope
 	if err == nil {
 		running, err = runtime.inspectRunning(inspect, state)
@@ -84,7 +87,7 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 		return err
 	}
 	name := filepath.Base(state.Record.Directory)
-	if _, err := fmt.Fprint(stdout, resetPreview(state.Record.Directory, scope, running)); err != nil {
+	if _, err := fmt.Fprint(stdout, resetPreview(state.Record.Directory, plan.Scope, running)); err != nil {
 		return err
 	}
 	in, interactive := runtime.consoleInput()
@@ -149,7 +152,7 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 	if err != nil {
 		return fmt.Errorf("stop the project's managed agents before the reset; nothing was removed: %w", err)
 	}
-	if err := state.Reset(ctx, lock, scope); err != nil {
+	if err := state.Reset(ctx, lock, plan); err != nil {
 		return err
 	}
 	report := "Highbay's saved state for " + state.Record.Directory + " is removed."

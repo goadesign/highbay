@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -14,6 +15,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/gitread"
@@ -48,14 +51,56 @@ type (
 		UnconfirmedCheckFiles []string
 	}
 
+	// ResetPlan pairs the previewed ResetScope with live open handles to each
+	// confirmed checkout's working tree and Git administration directories.
+	// Holding those handles in the same process prevents the operating system
+	// from reusing their directory identities between preview and removal,
+	// even if another checkout or repository takes over the exact same path
+	// spellings. Callers own the plan's lifetime and must call Close on every
+	// exit path, including failed previews and canceled confirmations.
+	ResetPlan struct {
+		// Scope is the human-facing summary shown before confirmation.
+		Scope ResetScope
+		// stateDir and projectID bind the plan to the exact State that
+		// produced it so Reset refuses zero-value or cross-project plans.
+		stateDir  string
+		projectID string
+		// checkouts holds the live pinned directory identities in Scope order.
+		checkouts []pinnedCheckout
+		// closed prevents using a plan whose directory handles were released.
+		closed bool
+	}
+
 	// stateCheckout is one Git working tree inside the private folders and
-	// the main working tree of the repository it belongs to.
+	// the Git directories that identify its registration and repository.
 	stateCheckout struct {
 		// path is the checkout's top folder.
 		path string
 		// main is the repository's main working tree, where git worktree
 		// remove runs.
 		main string
+		// gitDir is the checkout's per-worktree Git administration folder.
+		gitDir string
+		// commonDir is the repository's shared Git administration folder.
+		commonDir string
+	}
+
+	// pinnedDir holds one live O_DIRECTORY|O_NOFOLLOW handle and its fstat
+	// metadata so os.SameFile detects any same-path directory replacement.
+	pinnedDir struct {
+		path string
+		file *os.File
+		info fs.FileInfo
+	}
+
+	// pinnedCheckout holds the live directory handles for one confirmed
+	// checkout: its folder, its worktree admin dir, its repository common
+	// Git dir, and (for non-bare repos) its main working tree dir.
+	pinnedCheckout struct {
+		checkout  pinnedDir
+		gitDir    pinnedDir
+		commonDir pinnedDir
+		mainDir   *pinnedDir
 	}
 
 	// checkoutRefusal is why removing the checkout dir would lose work, and
@@ -77,35 +122,67 @@ var (
 		"the project's saved state changed after you confirmed the reset; nothing was removed. Run highbay reset again to review it")
 )
 
-// InspectReset reads what resetting s removes, without changing anything. It
+// InspectReset reads what resetting s removes, without changing anything, and
+// pins the live directory identity of every checkout it found so Reset can
+// verify the exact same checkouts and repositories before removing them. It
 // refuses when a test repair or Legacy cleanup checkout holds work that
 // removing it would lose: uncommitted, untracked or ignored files, a lock, or
 // a detached commit no ref keeps. It also refuses a checkout folder that is not
 // a working tree its repository lists, such as one Highbay kept for recovery
-// after the repository changed.
-func (s *State) InspectReset(ctx context.Context) (ResetScope, error) {
+// after the repository changed. On error, any already-opened handles are closed
+// before returning. On success, the caller must call plan.Close on every exit.
+func (s *State) InspectReset(ctx context.Context) (*ResetPlan, error) {
 	checks, err := controlplane.RecoverCheckOperations(s.CardsDir())
 	if err != nil {
-		return ResetScope{}, err
+		return nil, err
 	}
-	scope, _, err := s.inspectReset(ctx, checks)
-	return scope, err
+	scope, checkouts, err := s.inspectResetPinned(ctx, checks)
+	if err != nil {
+		return nil, err
+	}
+	return &ResetPlan{
+		Scope:     scope,
+		stateDir:  s.Dir,
+		projectID: s.Record.ID,
+		checkouts: checkouts,
+	}, nil
+}
+
+// Close releases every live directory handle held by p. Calling Close on a
+// nil plan or more than once is safe and returns nil.
+func (p *ResetPlan) Close() error {
+	if p == nil || p.closed {
+		return nil
+	}
+	p.closed = true
+	return closePinnedCheckouts(p.checkouts)
 }
 
 // Reset removes s's private state: its record, changes, verification runs,
 // settings, credentials, attachments and Skeptic folder. The caller holds
 // lock, the start lock Reopen took for the project the person confirmed, and
-// has stopped the project server and its managed agents. Reset refuses
+// has stopped the project server and its managed agents. confirmed must be
+// the live, unclosed ResetPlan returned by s.InspectReset. Reset refuses
 // without removing anything while a verification run, a check helper or a
 // started service may still be running, when a checkout now holds work that
-// removing it would lose, and when the scope differs from confirmed,
-// including the finished checks whose files it leaves. It then
-// checks each checkout again and removes it with git worktree remove. When a
-// later checkout now holds work, Reset keeps it and the rest of the saved
-// state and names the checkouts it already removed. Last it moves the state
-// out of project discovery and removes it. When that removal is interrupted,
-// the next highbay down finishes it.
-func (s *State) Reset(ctx context.Context, lock *Lock, confirmed ResetScope) (err error) {
+// removing it would lose, and when the scope or any checkout's live directory
+// or repository identity differs from confirmed, including the finished
+// checks whose files it leaves. It then checks each checkout and its pinned
+// directory identity again just before removing it with git worktree remove.
+// When a later checkout now holds work or was replaced, Reset keeps it and
+// the rest of the saved state and names the checkouts it already removed.
+// Last it verifies no new checkout directory appeared in the cards folder,
+// moves the state out of project discovery and removes it. When that removal
+// is interrupted, the next highbay down finishes it. Note that the final
+// recheck and git worktree remove, and the final directory check and state
+// retirement, are separate filesystem operations, so a swap racing after the
+// last check is not atomic with deletion.
+func (s *State) Reset(ctx context.Context, lock *Lock, confirmed *ResetPlan) (err error) {
+	if confirmed == nil || confirmed.closed || confirmed.stateDir == "" ||
+		confirmed.stateDir != s.Dir || confirmed.projectID != s.Record.ID ||
+		len(confirmed.checkouts) != len(confirmed.Scope.Checkouts) {
+		return errors.New("reset requires an active confirmed reset plan for this project; nothing was removed")
+	}
 	opened, err := os.OpenRoot(filepath.Dir(s.Dir))
 	if err != nil {
 		return fmt.Errorf("open project state root: %w", err)
@@ -116,29 +193,49 @@ func (s *State) Reset(ctx context.Context, lock *Lock, confirmed ResetScope) (er
 		if err != nil {
 			return err
 		}
-		current, checkouts, err := s.inspectReset(ctx, checks)
+		current, checkouts, err := s.inspectResetUnpinned(ctx, checks)
 		if err != nil {
 			return err
 		}
-		if !slices.Equal(current.Checkouts, confirmed.Checkouts) ||
-			current.Attachments != confirmed.Attachments || !slices.Equal(current.Settings, confirmed.Settings) ||
-			!slices.Equal(current.KeptCheckFiles, confirmed.KeptCheckFiles) ||
-			!slices.Equal(current.UnconfirmedCheckFiles, confirmed.UnconfirmedCheckFiles) {
+		if !slices.Equal(current.Checkouts, confirmed.Scope.Checkouts) ||
+			current.Attachments != confirmed.Scope.Attachments ||
+			!slices.Equal(current.Settings, confirmed.Scope.Settings) ||
+			!slices.Equal(current.KeptCheckFiles, confirmed.Scope.KeptCheckFiles) ||
+			!slices.Equal(current.UnconfirmedCheckFiles, confirmed.Scope.UnconfirmedCheckFiles) ||
+			!checkoutsMatchPinned(checkouts, confirmed.checkouts) {
 			return ErrResetScopeChanged
 		}
-		// A person can save a file in a later checkout while Git removes an
-		// earlier one, and git worktree remove deletes ignored files and
-		// commits no ref keeps without asking, so each checkout is checked
-		// again just before Git removes it. A file saved while Git removes
-		// that same checkout is not covered.
+		// A person can save a file in or replace a later checkout while Git
+		// removes an earlier one, and git worktree remove deletes ignored
+		// files and commits no ref keeps without asking, so each checkout is
+		// re-inspected and matched against its live pinned directory identity
+		// just before Git removes it.
 		for i, checkout := range checkouts {
-			_, err := inspectStateCheckout(ctx, checkout.path)
+			fresh, err := inspectStateCheckout(ctx, checkout.path)
+			if err == nil && !confirmed.checkouts[i].matches(fresh) {
+				err = &checkoutRefusal{
+					dir:      checkout.path,
+					reason:   "was replaced after you confirmed the reset",
+					recovery: "Review what is now at that path",
+				}
+			}
 			if err == nil {
 				err = removeStateCheckout(ctx, checkout)
 			}
 			if err != nil {
 				return stoppedAfterCheckouts(checkouts[:i], checkout, err)
 			}
+		}
+		// Before retiring the state directory, confirm no private checkout
+		// directory remains or appeared while earlier checkouts were removed.
+		if remaining, err := firstStateCheckoutDir(s.CardsDir()); err != nil {
+			return err
+		} else if remaining != "" {
+			return stoppedAfterCheckouts(checkouts, stateCheckout{path: remaining}, &checkoutRefusal{
+				dir:      remaining,
+				reason:   "appeared after you confirmed the reset",
+				recovery: "Review what is now at that path",
+			})
 		}
 		// The removal keeps this marker until every other entry is gone, so
 		// highbay down can finish an interrupted removal. If the move below
@@ -167,99 +264,165 @@ func (s *State) Reset(ctx context.Context, lock *Lock, confirmed ResetScope) (er
 	return nil
 }
 
-// resetInUse refuses a reset while work that outlives the project server
-// may still use the state, as the removed-project sweep does. It returns the
-// finished checks whose files recovery could not remove, which the reset
-// leaves only when the person confirmed them.
-func (s *State) resetInUse() (controlplane.CheckOperations, error) {
-	inUse, err := verifyrun.RunsInUse(filepath.Join(s.Dir, "runs"))
-	if err != nil {
-		return controlplane.CheckOperations{}, err
-	}
-	if inUse {
-		return controlplane.CheckOperations{}, errors.New(
-			"a verification run is still finishing; nothing was removed. Run highbay reset again when it ends")
-	}
-	checks, err := controlplane.RecoverCheckOperations(s.CardsDir())
-	if err != nil {
-		return controlplane.CheckOperations{}, err
-	}
-	if checks.InUse {
-		return controlplane.CheckOperations{}, errors.New(
-			"a project check is still finishing; nothing was removed. Run highbay reset again when it ends")
-	}
-	leftovers, err := verifyrun.LeftoverLiveDirs(controlplane.LiveRoot(s.CardsDir()))
-	if err != nil {
-		return controlplane.CheckOperations{}, err
-	}
-	if len(leftovers) > 0 {
-		return controlplane.CheckOperations{}, fmt.Errorf("an earlier project server left the live target folder %s, whose service may still be running; nothing was removed. Remove that folder once its processes have stopped, then run highbay reset again",
-			leftovers[0])
-	}
-	return checks, nil
-}
-
-// inspectReset reads the reset scope together with the checkouts Reset
-// removes, so the scope compared under the lock names exactly those. checks
-// is what recovery of the project's checks found.
-func (s *State) inspectReset(
-	ctx context.Context, checks controlplane.CheckOperations,
-) (ResetScope, []stateCheckout, error) {
-	checkouts, err := s.stateCheckouts(ctx)
-	if err != nil {
-		return ResetScope{}, nil, err
-	}
-	scope := ResetScope{
-		Checkouts: make([]string, 0, len(checkouts)), KeptCheckFiles: checks.Kept,
-		UnconfirmedCheckFiles: checks.Unconfirmed,
-	}
-	for _, checkout := range checkouts {
-		scope.Checkouts = append(scope.Checkouts, checkout.path)
-	}
-	entries, err := os.ReadDir(s.AttachmentsDir())
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return ResetScope{}, nil, fmt.Errorf("list the project's attachments: %w", err)
-	}
-	scope.Attachments = len(entries)
-	for _, kind := range []string{"verification", "promotion"} {
-		_, err := s.ReadSettings(kind)
-		if err == nil {
-			scope.Settings = append(scope.Settings, kind)
-		} else if !errors.Is(err, fs.ErrNotExist) {
-			return ResetScope{}, nil, fmt.Errorf("read the project's %s settings: %w", kind, err)
-		}
-	}
-	return scope, checkouts, nil
-}
-
-// stateCheckouts finds the checkouts Highbay made in the project's private
-// folders and checks that removing each loses nothing. Highbay adds working
-// trees there only for test repair and Legacy cleanup, as folders directly
-// in the cards folder named by their operation, so only those entries are
-// read. A link with such a name is never followed, and a .git file anywhere
-// else, such as in an attachment or a verification run, is removed with the
-// state without running Git in it.
-func (s *State) stateCheckouts(ctx context.Context) ([]stateCheckout, error) {
-	entries, err := os.ReadDir(s.CardsDir())
+// stateCheckoutPaths lists the private test-repair and Legacy cleanup folder
+// paths directly under cardsDir, skipping symlinks.
+func stateCheckoutPaths(cardsDir string) ([]string, error) {
+	entries, err := os.ReadDir(cardsDir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("list the project's checkouts: %w", err)
 	}
-	var found []stateCheckout
+	var paths []string
 	for _, entry := range entries {
 		name := entry.Name()
 		if !entry.IsDir() || !controlplane.IsTestRepairFolder(name) && !controlplane.IsLegacyCleanupFolder(name) {
 			continue
 		}
-		checkout, err := inspectStateCheckout(ctx, filepath.Join(s.CardsDir(), name))
-		if err != nil {
-			return nil, err
-		}
-		found = append(found, checkout)
+		paths = append(paths, filepath.Join(cardsDir, name))
 	}
-	return found, nil
+	return paths, nil
+}
+
+// firstStateCheckoutDir returns the first private checkout directory still
+// present under cardsDir, or "" when none exists.
+func firstStateCheckoutDir(cardsDir string) (string, error) {
+	paths, err := stateCheckoutPaths(cardsDir)
+	if err != nil || len(paths) == 0 {
+		return "", err
+	}
+	return paths[0], nil
+}
+
+// pinStateCheckout opens the checkout directory before running Git, inspects
+// it once via inspectStateCheckout, pins the worktree admin, common Git, and
+// main working tree directories, and confirms the live on-disk Git links still
+// connect those exact pinned directories.
+func pinStateCheckout(ctx context.Context, dir string) (pinnedCheckout, error) {
+	unconfirmed := func() error {
+		return &checkoutRefusal{
+			dir:      dir,
+			reason:   "could not be fully inspected by Git",
+			recovery: "Check that the checkout, its .git link, and its Git repository are present and readable",
+		}
+	}
+	checkoutPin, err := openPinnedDir(dir)
+	if err != nil {
+		return pinnedCheckout{}, unconfirmed()
+	}
+	checkout, err := inspectStateCheckout(ctx, dir)
+	if err != nil {
+		return pinnedCheckout{}, errors.Join(err, checkoutPin.close())
+	}
+	gitDirPin, err := openPinnedDir(checkout.gitDir)
+	if err != nil {
+		return pinnedCheckout{}, errors.Join(unconfirmed(), checkoutPin.close())
+	}
+	commonDirPin, err := openPinnedDir(checkout.commonDir)
+	if err != nil {
+		return pinnedCheckout{}, errors.Join(unconfirmed(), checkoutPin.close(), gitDirPin.close())
+	}
+	var mainDirPin *pinnedDir
+	if checkout.main != checkout.commonDir {
+		pin, err := openPinnedDir(checkout.main)
+		if err != nil {
+			return pinnedCheckout{}, errors.Join(unconfirmed(), checkoutPin.close(), gitDirPin.close(), commonDirPin.close())
+		}
+		mainDirPin = &pin
+	}
+	pinned := pinnedCheckout{
+		checkout:  checkoutPin,
+		gitDir:    gitDirPin,
+		commonDir: commonDirPin,
+		mainDir:   mainDirPin,
+	}
+	if !pinned.matches(checkout) {
+		return pinnedCheckout{}, errors.Join(unconfirmed(), pinned.close())
+	}
+	return pinned, nil
+}
+
+// openPinnedDir opens path as a physical directory without following a final
+// symlink and snapshots its fstat identity.
+func openPinnedDir(path string) (pinnedDir, error) {
+	fd, err := unix.Open(path, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return pinnedDir{}, err
+	}
+	file := os.NewFile(uintptr(fd), path)
+	info, err := file.Stat()
+	if err != nil {
+		return pinnedDir{}, errors.Join(err, file.Close())
+	}
+	return pinnedDir{path: path, file: file, info: info}, nil
+}
+
+// readPinnedGitLink reads one single-line Git link file (such as .git,
+// commondir, or gitdir) directly from dir's open handle without following a
+// symlink and resolves a relative target against dir.path.
+func readPinnedGitLink(dir pinnedDir, name, prefix string) (string, error) {
+	if dir.file == nil {
+		return "", errors.New("pinned directory handle is closed")
+	}
+	fd, err := unix.Openat(int(dir.file.Fd()), name, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return "", err
+	}
+	file := os.NewFile(uintptr(fd), filepath.Join(dir.path, name))
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return "", errors.New("expected a regular Git link file")
+	}
+	const maxLinkBytes = 8192
+	raw, err := io.ReadAll(io.LimitReader(file, maxLinkBytes+1))
+	if err != nil {
+		return "", err
+	}
+	if len(raw) > maxLinkBytes {
+		return "", errors.New("Git link file exceeds expected size")
+	}
+	line := strings.TrimSuffix(strings.TrimSuffix(string(raw), "\n"), "\r")
+	if prefix != "" {
+		var ok bool
+		line, ok = strings.CutPrefix(line, prefix)
+		if !ok {
+			return "", errors.New("missing expected Git link prefix")
+		}
+	}
+	if line == "" || strings.ContainsAny(line, "\n\r\x00") {
+		return "", errors.New("invalid Git link path")
+	}
+	if !filepath.IsAbs(line) {
+		line = filepath.Join(dir.path, line)
+	}
+	return filepath.Clean(line), nil
+}
+
+// checkoutsMatchPinned reports whether every checkout in current matches its
+// corresponding live pinned checkout in confirmed.
+func checkoutsMatchPinned(current []stateCheckout, confirmed []pinnedCheckout) bool {
+	if len(current) != len(confirmed) {
+		return false
+	}
+	for i := range current {
+		if !confirmed[i].matches(current[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+// closePinnedCheckouts closes every handle across pinned and joins any errors.
+func closePinnedCheckouts(pinned []pinnedCheckout) error {
+	var errs []error
+	for i := range pinned {
+		if err := pinned[i].close(); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // inspectStateCheckout confirms that the checkout folder dir is a linked
@@ -284,7 +447,9 @@ func inspectStateCheckout(ctx context.Context, dir string) (stateCheckout, error
 	}
 	switch removal.Loss {
 	case controlplane.WorktreeLosesNothing:
-		return stateCheckout{path: dir, main: removal.Main}, nil
+		return stateCheckout{
+			path: dir, main: removal.Main, gitDir: removal.GitDir, commonDir: removal.CommonDir,
+		}, nil
 	case controlplane.WorktreeLocked:
 		return refuse("is locked in its repository", "Once nothing uses it, unlock it with git worktree unlock")
 	case controlplane.WorktreeChanged:
@@ -353,6 +518,208 @@ func stoppedAfterCheckouts(removed []stateCheckout, at stateCheckout, err error)
 	}
 	return fmt.Errorf("%s: %w. Git may have removed part of that checkout; the project's record and the rest of its "+
 		"saved state are kept. Run highbay reset again to review what is left", stopped, err)
+}
+
+// resetInUse refuses a reset while work that outlives the project server
+// may still use the state, as the removed-project sweep does. It returns the
+// finished checks whose files recovery could not remove, which the reset
+// leaves only when the person confirmed them.
+func (s *State) resetInUse() (controlplane.CheckOperations, error) {
+	inUse, err := verifyrun.RunsInUse(filepath.Join(s.Dir, "runs"))
+	if err != nil {
+		return controlplane.CheckOperations{}, err
+	}
+	if inUse {
+		return controlplane.CheckOperations{}, errors.New(
+			"a verification run is still finishing; nothing was removed. Run highbay reset again when it ends")
+	}
+	checks, err := controlplane.RecoverCheckOperations(s.CardsDir())
+	if err != nil {
+		return controlplane.CheckOperations{}, err
+	}
+	if checks.InUse {
+		return controlplane.CheckOperations{}, errors.New(
+			"a project check is still finishing; nothing was removed. Run highbay reset again when it ends")
+	}
+	leftovers, err := verifyrun.LeftoverLiveDirs(controlplane.LiveRoot(s.CardsDir()))
+	if err != nil {
+		return controlplane.CheckOperations{}, err
+	}
+	if len(leftovers) > 0 {
+		return controlplane.CheckOperations{}, fmt.Errorf("an earlier project server left the live target folder %s, whose service may still be running; nothing was removed. Remove that folder once its processes have stopped, then run highbay reset again",
+			leftovers[0])
+	}
+	return checks, nil
+}
+
+// inspectResetPinned reads the reset scope together with live pinned checkouts
+// for InspectReset. Any error closes all already-opened handles before returning.
+func (s *State) inspectResetPinned(
+	ctx context.Context, checks controlplane.CheckOperations,
+) (ResetScope, []pinnedCheckout, error) {
+	pinned, err := s.pinnedStateCheckouts(ctx)
+	if err != nil {
+		return ResetScope{}, nil, err
+	}
+	paths := make([]string, 0, len(pinned))
+	for _, checkout := range pinned {
+		paths = append(paths, checkout.checkout.path)
+	}
+	scope, err := s.resetScopeDetails(paths, checks)
+	if err != nil {
+		return ResetScope{}, nil, errors.Join(err, closePinnedCheckouts(pinned))
+	}
+	return scope, pinned, nil
+}
+
+// inspectResetUnpinned re-reads the reset scope and live checkout metadata
+// under the card-store lock for comparison against confirmed's pinned handles.
+func (s *State) inspectResetUnpinned(
+	ctx context.Context, checks controlplane.CheckOperations,
+) (ResetScope, []stateCheckout, error) {
+	checkouts, err := s.stateCheckouts(ctx)
+	if err != nil {
+		return ResetScope{}, nil, err
+	}
+	paths := make([]string, 0, len(checkouts))
+	for _, checkout := range checkouts {
+		paths = append(paths, checkout.path)
+	}
+	scope, err := s.resetScopeDetails(paths, checks)
+	if err != nil {
+		return ResetScope{}, nil, err
+	}
+	return scope, checkouts, nil
+}
+
+// resetScopeDetails populates the attachment, settings, and check-file counts
+// beside the inspected checkout paths.
+func (s *State) resetScopeDetails(
+	checkoutPaths []string, checks controlplane.CheckOperations,
+) (ResetScope, error) {
+	scope := ResetScope{
+		Checkouts: checkoutPaths, KeptCheckFiles: checks.Kept,
+		UnconfirmedCheckFiles: checks.Unconfirmed,
+	}
+	entries, err := os.ReadDir(s.AttachmentsDir())
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return ResetScope{}, fmt.Errorf("list the project's attachments: %w", err)
+	}
+	scope.Attachments = len(entries)
+	for _, kind := range []string{"verification", "promotion"} {
+		_, err := s.ReadSettings(kind)
+		if err == nil {
+			scope.Settings = append(scope.Settings, kind)
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return ResetScope{}, fmt.Errorf("read the project's %s settings: %w", kind, err)
+		}
+	}
+	return scope, nil
+}
+
+// pinnedStateCheckouts inspects each private checkout and pins its live
+// directories so Reset can confirm the same checkout and repository remain
+// in place. Any failure closes every handle opened so far.
+func (s *State) pinnedStateCheckouts(ctx context.Context) ([]pinnedCheckout, error) {
+	paths, err := stateCheckoutPaths(s.CardsDir())
+	if err != nil {
+		return nil, err
+	}
+	var pinned []pinnedCheckout
+	for _, dir := range paths {
+		checkout, err := pinStateCheckout(ctx, dir)
+		if err != nil {
+			return nil, errors.Join(err, closePinnedCheckouts(pinned))
+		}
+		pinned = append(pinned, checkout)
+	}
+	return pinned, nil
+}
+
+// stateCheckouts finds the checkouts Highbay made in the project's private
+// folders and checks that removing each loses nothing. Highbay adds working
+// trees there only for test repair and Legacy cleanup, as folders directly
+// in the cards folder named by their operation, so only those entries are
+// read. A link with such a name is never followed, and a .git file anywhere
+// else, such as in an attachment or a verification run, is removed with the
+// state without running Git in it.
+func (s *State) stateCheckouts(ctx context.Context) ([]stateCheckout, error) {
+	paths, err := stateCheckoutPaths(s.CardsDir())
+	if err != nil {
+		return nil, err
+	}
+	var found []stateCheckout
+	for _, dir := range paths {
+		checkout, err := inspectStateCheckout(ctx, dir)
+		if err != nil {
+			return nil, err
+		}
+		found = append(found, checkout)
+	}
+	return found, nil
+}
+
+// close releases the directory handle once.
+func (d *pinnedDir) close() error {
+	if d == nil || d.file == nil {
+		return nil
+	}
+	err := d.file.Close()
+	d.file = nil
+	return err
+}
+
+// matches reports whether target resolves via Lstat to the exact live
+// directory identity held open in d.
+func (d *pinnedDir) matches(target string) bool {
+	if d == nil || d.info == nil {
+		return false
+	}
+	current, err := os.Lstat(target)
+	return err == nil && current.IsDir() && os.SameFile(d.info, current)
+}
+
+// mainPath returns the main working tree path bound to p.
+func (p *pinnedCheckout) mainPath() string {
+	if p.mainDir != nil {
+		return p.mainDir.path
+	}
+	return p.commonDir.path
+}
+
+// close releases every open handle owned by p.
+func (p *pinnedCheckout) close() error {
+	return errors.Join(p.checkout.close(), p.gitDir.close(), p.commonDir.close(), p.mainDir.close())
+}
+
+// matches reports whether fresh names the exact same checkout and repository
+// directories pinned in p, those live paths still resolve to the same open
+// directory identities, and the on-disk Git worktree links read through p's
+// pinned handles still connect them.
+func (p *pinnedCheckout) matches(fresh stateCheckout) bool {
+	if p.checkout.path != fresh.path || p.gitDir.path != fresh.gitDir ||
+		p.commonDir.path != fresh.commonDir || p.mainPath() != fresh.main {
+		return false
+	}
+	if !p.checkout.matches(p.checkout.path) || !p.gitDir.matches(p.gitDir.path) || !p.commonDir.matches(p.commonDir.path) {
+		return false
+	}
+	if p.mainDir != nil && !p.mainDir.matches(p.mainDir.path) {
+		return false
+	}
+	dotGit, err := readPinnedGitLink(p.checkout, ".git", "gitdir: ")
+	if err != nil || !p.gitDir.matches(dotGit) {
+		return false
+	}
+	common, err := readPinnedGitLink(p.gitDir, "commondir", "")
+	if err != nil || !p.commonDir.matches(common) {
+		return false
+	}
+	back, err := readPinnedGitLink(p.gitDir, "gitdir", "")
+	if err != nil || filepath.Base(back) != ".git" {
+		return false
+	}
+	return p.checkout.matches(filepath.Dir(back))
 }
 
 // Error states the refusal for a reset that has removed nothing yet.

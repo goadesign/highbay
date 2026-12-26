@@ -41,3 +41,28 @@ func TestUncheckedFilesIncludeAListingTooLongToRead(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, unchecked)
 }
+
+// TestInspectWorktreeRemovalReturnsExactDirsWithSpaces checks that
+// InspectWorktreeRemoval returns Main, GitDir, and CommonDir without splitting
+// paths on ordinary whitespace.
+func TestInspectWorktreeRemovalReturnsExactDirsWithSpaces(t *testing.T) {
+	t.Parallel()
+	base := realTempDir(t)
+	repo := filepath.Join(base, "my project repo")
+	require.NoError(t, os.MkdirAll(repo, 0o700))
+	adoptionTestGit(t, repo, "init", "--quiet", "--initial-branch=main")
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "README.md"), []byte("ok\n"), 0o600))
+	adoptionTestGit(t, repo, "add", "--", "README.md")
+	adoptionTestGit(t, repo, "commit", "--quiet", "-m", "init")
+
+	worktree := filepath.Join(base, "private state dir", ".highbay-test-repair-"+strings.Repeat("a", 32))
+	require.NoError(t, os.MkdirAll(filepath.Dir(worktree), 0o700))
+	adoptionTestGit(t, repo, "worktree", "add", "--quiet", "--detach", worktree, "HEAD")
+
+	removal, err := InspectWorktreeRemoval(t.Context(), worktree)
+	require.NoError(t, err)
+	assert.Equal(t, WorktreeLosesNothing, removal.Loss)
+	assert.Equal(t, repo, removal.Main)
+	assert.Equal(t, filepath.Join(repo, ".git"), removal.CommonDir)
+	assert.Equal(t, filepath.Join(repo, ".git", "worktrees"), filepath.Dir(removal.GitDir))
+}
