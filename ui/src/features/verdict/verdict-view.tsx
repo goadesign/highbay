@@ -11,7 +11,7 @@ import {
   Badge, BuildScopeCard, Button, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, ProgressChecklist, StageLead, StageRail,
   WorkspaceLink, WorkspaceStage, renderMessageMarkdown,
 } from "../../ui";
-import type { WorkspaceRequest } from "../../workspace-route";
+import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
 import { MergeReviewPane, useMergeReview } from "./merge-review";
 import { LiveTrialPanel, type LiveTrialDraft } from "./live-trial-panel";
 import { CheckAgainButton, VerificationEvidencePanel, VerificationGroups } from "./verification-evidence";
@@ -69,6 +69,10 @@ interface VerdictViewProps {
   onCheckAgain?: () => void;
   offline: boolean;
   onSetAside?: (agreement: AgreedChangeSummary) => void;
+  // availability is the workspace's action availability. While the workspace
+  // reconnects, each decision keeps its place and focus and runs nothing.
+  availability: WorkspaceActionAvailability;
+  // pending is true while the person's own merge or check request is outstanding.
   pending: boolean;
   error?: string;
 }
@@ -136,7 +140,7 @@ function AgreementReview({ evidence, agreementLabel, onNavigate }: {
 export function VerdictView({
   address, request, result, evidenceResult = result, history, currentResult, currentNotice, deferredProposals, merged, branch, branchCommit,
   nextProposal, buildAddress, repairing = false, previous, liveTrial, replyDraftScope,
-  onNavigate, onMerge, onCheckAgain, onSetAside, offline, pending, error,
+  onNavigate, onMerge, onCheckAgain, onSetAside, offline, availability, pending, error,
 }: VerdictViewProps) {
   const [confirmPrevious, setConfirmPrevious] = useState<PreviousVerifiedResult>();
   const [reviewPane, setReviewPane] = useState<{runID: string; opener: HTMLElement}>();
@@ -148,6 +152,12 @@ export function VerdictView({
   const preparation = useMergeReview(request, offer, offline);
   const reviewOpener = !preparation.recorded && reviewPane?.runID === offer?.runID ? reviewPane?.opener : undefined;
   const review = preparation.review;
+  // A merge waits, keeping focus, until the destination comparison is ready,
+  // and is unavailable only while that comparison is blocked.
+  const mergeControl = {
+    availability, busy: pending, disabled: preparation.message !== undefined,
+    "aria-disabled": review === undefined || undefined,
+  };
   const preparingDestination = preparation.loading && reviewOpener === undefined;
   const destinationStatus = offline ? "Reconnect to check the merge destination."
     : preparation.message ?? "The merge destination is unavailable.";
@@ -277,6 +287,7 @@ export function VerdictView({
           replyDraftScope={replyDraftScope}
           onNavigate={onNavigate}
           onCheckAgain={onCheckAgain}
+          availability={availability}
           pending={pending}
           error={error}
         />
@@ -432,7 +443,7 @@ export function VerdictView({
                   <p className="verdict-unreadable-note" role="status">
                     <span>The latest verification run couldn't be read. Check again before you approve.</span>
                     {onCheckAgain === undefined ? null : (
-                      <CheckAgainButton onCheckAgain={onCheckAgain} pending={pending}
+                      <CheckAgainButton onCheckAgain={onCheckAgain} availability={availability} pending={pending}
                         currentRunID={currentResult?.runID} resultRunID={result.run_id} />
                     )}
                   </p>
@@ -613,12 +624,12 @@ export function VerdictView({
             </p>
             {preparation.recorded ? null : <div className="verdict-decide-actions">
               {onMerge === undefined ? null : (
-                <Button variant="primary" disabled={pending || review === undefined} onClick={() => void applyReview(onMerge)}>
+                <Button variant="primary" {...mergeControl} onClick={() => void applyReview(onMerge)}>
                   {pending ? "Merging…" : approvalSaved ? "Merge" : "Approve and merge"}
                 </Button>
               )}
               {previous === undefined ? null : (
-                <Button variant="secondary" disabled={pending || review === undefined} onClick={() => setConfirmPrevious(previous)}>
+                <Button variant="secondary" {...mergeControl} onClick={() => setConfirmPrevious(previous)}>
                   Merge last verified result
                 </Button>
               )}
@@ -655,7 +666,8 @@ export function VerdictView({
                   {onSetAside === undefined ? null : (
                     <Button
                       variant="ghost"
-                      disabled={pending}
+                      availability={availability}
+                      aria-disabled={pending || undefined}
                       aria-label={`Set aside ${label}`}
                       onClick={() => onSetAside(agreement)}
                     >
@@ -684,7 +696,7 @@ export function VerdictView({
         footer={
           <>
             <Button variant="secondary" onClick={() => setConfirmPrevious(undefined)}>Cancel</Button>
-            <Button variant="primary" disabled={pending || review === undefined} onClick={() => {
+            <Button variant="primary" {...mergeControl} onClick={() => {
               const merge = previousReview?.merge;
               setConfirmPrevious(undefined);
               void applyReview(merge);

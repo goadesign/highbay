@@ -246,7 +246,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         {buildError === undefined ? null : <p role="alert">{buildError.message}{buildError.externalBranchRecovery ? <>{" "}<ExternalBranchRecoveryLink /></> : null}</p>}
         {buildOutcome === undefined ? null : <p role="status">{buildOutcome}</p>}
         {missingAgreementTitle ? (
-          <Button variant="secondary" disabled={buildBusy} onClick={onRefresh}>Retry reading request titles</Button>
+          <Button variant="secondary" availability={buildAvailability} onClick={onRefresh}>Retry reading request titles</Button>
         ) : null}
         <ProjectBuildBand
           current={heading === undefined ? undefined : {
@@ -472,7 +472,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         liveTrial={liveTrial}
         replyDraftScope={draftScope}
         offline={disconnected}
-        pending={verdictPending || buildBusy || disabled}
+        availability={buildAvailability}
+        pending={verdictPending}
         error={verdictActionError ?? buildError?.message}
         onNavigate={onNavigate}
         onCheckAgain={checkableTarget === undefined ? undefined : () => onCheckTargetAgain(checkableTarget, at)}

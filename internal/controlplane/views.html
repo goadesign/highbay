@@ -9258,6 +9258,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .project-merge-copy code {
     padding: 1px 4px;
   }
+  main[data-view=project] > .ui-button[aria-disabled=true]:not(:disabled, [aria-busy=true]) {
+    background-color: var(--surface-2);
+    border-color: var(--border-strong);
+    color: var(--muted);
+    cursor: not-allowed;
+    box-shadow: none;
+    opacity: 1;
+    transform: none;
+  }
   .project-band {
     display: grid;
     gap: 10px;
@@ -10891,6 +10900,19 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .verdict-decide-actions > .ui-button {
     inline-size: 100%;
     justify-content: center;
+  }
+  .verdict-decide-actions > .ui-button[aria-disabled=true]:not(:disabled, [aria-busy=true]),
+  .verification-evidence-toolbar > .ui-button[aria-disabled=true]:not(:disabled, [aria-busy=true]),
+  .verdict-unreadable-note > .ui-button[aria-disabled=true]:not(:disabled, [aria-busy=true]),
+  .verification-agreements li > .ui-button[aria-disabled=true]:not(:disabled, [aria-busy=true]),
+  #verification-merge-earlier .highbay-modal-footer > .ui-button[aria-disabled=true]:not(:disabled, [aria-busy=true]) {
+    background-color: var(--surface-2);
+    border-color: var(--border-strong);
+    color: var(--muted);
+    cursor: not-allowed;
+    box-shadow: none;
+    opacity: 1;
+    transform: none;
   }
   .verdict-stamp {
     margin-block-start: var(--s2);
@@ -144401,8 +144423,8 @@ error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime121.jsx)("p", 
 }
 
 var import_jsx_runtime122 = __toESM(require_jsx_runtime());
-function CheckAgainButton({ onCheckAgain, pending, currentRunID, resultRunID }) {
-return /* @__PURE__ */ (0, import_jsx_runtime122.jsx)(Button, { variant: "secondary", disabled: pending, onClick: onCheckAgain, children: pending ? "Starting check\u2026" : currentRunID !== void 0 && resultRunID !== void 0 && currentRunID !== resultRunID ? "Check current build" : "Check again" });
+function CheckAgainButton({ onCheckAgain, availability, pending, currentRunID, resultRunID }) {
+return /* @__PURE__ */ (0, import_jsx_runtime122.jsx)(Button, { variant: "secondary", availability, busy: pending, onClick: onCheckAgain, children: pending ? "Starting check\u2026" : currentRunID !== void 0 && resultRunID !== void 0 && currentRunID !== resultRunID ? "Check current build" : "Check again" });
 }
 function VerificationEvidencePanel({
 address,
@@ -144413,6 +144435,7 @@ currentResult,
 replyDraftScope: scope,
 onNavigate,
 onCheckAgain,
+availability,
 pending,
 error: error62
 }) {
@@ -144461,6 +144484,7 @@ onCheckAgain === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime122.jsx)(
 CheckAgainButton,
 {
 onCheckAgain,
+availability,
 pending,
 currentRunID: currentResult?.runID,
 resultRunID: result.run_id
@@ -144738,10 +144762,16 @@ onMerge,
 onCheckAgain,
 onSetAside,
 offline,
+availability,
 pending,
 error: error62
 }) {
-let [confirmPrevious, setConfirmPrevious] = (0, import_react92.useState)(), [reviewPane, setReviewPane] = (0, import_react92.useState)(), destination = (0, import_react92.useRef)(null), reviewAction = (0, import_react92.useRef)(null), reviewRunID = onMerge !== void 0 ? result.run_id : previous?.runID, offer = merged !== void 0 || reviewRunID === void 0 || branch === void 0 || branchCommit === void 0 ? void 0 : { runID: reviewRunID, branch, head: branchCommit }, preparation = useMergeReview(request, offer, offline), reviewOpener = !preparation.recorded && reviewPane?.runID === offer?.runID ? reviewPane?.opener : void 0, review = preparation.review, preparingDestination = preparation.loading && reviewOpener === void 0, destinationStatus = offline ? "Reconnect to check the merge destination." : preparation.message ?? "The merge destination is unavailable.", previousReview = confirmPrevious?.runID === offer?.runID ? confirmPrevious : void 0;
+let [confirmPrevious, setConfirmPrevious] = (0, import_react92.useState)(), [reviewPane, setReviewPane] = (0, import_react92.useState)(), destination = (0, import_react92.useRef)(null), reviewAction = (0, import_react92.useRef)(null), reviewRunID = onMerge !== void 0 ? result.run_id : previous?.runID, offer = merged !== void 0 || reviewRunID === void 0 || branch === void 0 || branchCommit === void 0 ? void 0 : { runID: reviewRunID, branch, head: branchCommit }, preparation = useMergeReview(request, offer, offline), reviewOpener = !preparation.recorded && reviewPane?.runID === offer?.runID ? reviewPane?.opener : void 0, review = preparation.review, mergeControl = {
+availability,
+busy: pending,
+disabled: preparation.message !== void 0,
+"aria-disabled": review === void 0 || void 0
+}, preparingDestination = preparation.loading && reviewOpener === void 0, destinationStatus = offline ? "Reconnect to check the merge destination." : preparation.message ?? "The merge destination is unavailable.", previousReview = confirmPrevious?.runID === offer?.runID ? confirmPrevious : void 0;
 function closeReview() {
 setReviewPane(void 0), preparation.loading && window.requestAnimationFrame(() => {
 document.activeElement === document.body && (reviewAction.current ?? destination.current)?.focus({ preventScroll: !0 });
@@ -144805,6 +144835,7 @@ currentResult,
 replyDraftScope,
 onNavigate,
 onCheckAgain,
+availability,
 pending,
 error: error62
 }
@@ -144937,6 +144968,7 @@ onCheckAgain === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)(
 CheckAgainButton,
 {
 onCheckAgain,
+availability,
 pending,
 currentRunID: currentResult?.runID,
 resultRunID: result.run_id
@@ -145079,8 +145111,8 @@ children: reviewOpener === void 0 && preparation.message !== void 0 ? "Retry com
 review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("small", { children: "Merging deploys nothing." })
 ] }),
 preparation.recorded ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsxs)("div", { className: "verdict-decide-actions", children: [
-onMerge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)(Button, { variant: "primary", disabled: pending || review === void 0, onClick: () => void applyReview(onMerge), children: pending ? "Merging\u2026" : approvalSaved ? "Merge" : "Approve and merge" }),
-previous === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)(Button, { variant: "secondary", disabled: pending || review === void 0, onClick: () => setConfirmPrevious(previous), children: "Merge last verified result" })
+onMerge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)(Button, { variant: "primary", ...mergeControl, onClick: () => void applyReview(onMerge), children: pending ? "Merging\u2026" : approvalSaved ? "Merge" : "Approve and merge" }),
+previous === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)(Button, { variant: "secondary", ...mergeControl, onClick: () => setConfirmPrevious(previous), children: "Merge last verified result" })
 ] })
 ]
 }
@@ -145106,7 +145138,8 @@ onSetAside === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)(
 Button,
 {
 variant: "ghost",
-disabled: pending,
+availability,
+"aria-disabled": pending || void 0,
 "aria-label": "Set aside ".concat(label),
 onClick: () => onSetAside(agreement),
 children: "Set aside"
@@ -145144,7 +145177,7 @@ title: confirmPrevious === void 0 ? "Merge the last verified result?" : "Merge t
 onClose: () => setConfirmPrevious(void 0),
 footer: /* @__PURE__ */ (0, import_jsx_runtime123.jsxs)(import_jsx_runtime123.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime123.jsx)(Button, { variant: "secondary", onClick: () => setConfirmPrevious(void 0), children: "Cancel" }),
-/* @__PURE__ */ (0, import_jsx_runtime123.jsx)(Button, { variant: "primary", disabled: pending || review === void 0, onClick: () => {
+/* @__PURE__ */ (0, import_jsx_runtime123.jsx)(Button, { variant: "primary", ...mergeControl, onClick: () => {
 let merge2 = previousReview?.merge;
 setConfirmPrevious(void 0), applyReview(merge2);
 }, children: "Merge verified result" })
@@ -145833,7 +145866,7 @@ buildError.externalBranchRecovery ? /* @__PURE__ */ (0, import_jsx_runtime127.js
 ] }) : null
 ] }),
 buildOutcome === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime127.jsx)("p", { role: "status", children: buildOutcome }),
-missingAgreementTitle ? /* @__PURE__ */ (0, import_jsx_runtime127.jsx)(Button, { variant: "secondary", disabled: buildBusy, onClick: onRefresh, children: "Retry reading request titles" }) : null,
+missingAgreementTitle ? /* @__PURE__ */ (0, import_jsx_runtime127.jsx)(Button, { variant: "secondary", availability: buildAvailability, onClick: onRefresh, children: "Retry reading request titles" }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime127.jsx)(
 ProjectBuildBand,
 {
@@ -146031,7 +146064,8 @@ proposal: { revision: waitingProposal.request_revision }
 liveTrial,
 replyDraftScope: draftScope,
 offline: disconnected,
-pending: verdictPending || buildBusy || disabled,
+availability: buildAvailability,
+pending: verdictPending,
 error: verdictActionError ?? buildError?.message,
 onNavigate,
 onCheckAgain: checkableTarget === void 0 ? void 0 : () => onCheckTargetAgain(checkableTarget, at4),

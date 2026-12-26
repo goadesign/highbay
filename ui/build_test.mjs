@@ -7470,7 +7470,7 @@ test("Set aside asks one fixed question about the request it names once, and a c
   }
 });
 
-test("a failed verdict keeps Set aside, named by its run, while a request title is unread", async () => {
+test("a failed verdict keeps Set aside, named by its run, while a request title is unread, and through a reconnect", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const { createRoot } = uiRequire("react-dom/client");
@@ -7569,7 +7569,7 @@ test("a failed verdict keeps Set aside, named by its run, while a request title 
   });
   let selected;
   const noop = () => {};
-  const renderVerdict = (run) => React.act(async () => root.render(React.createElement(WorkspaceStageBody, {
+  const renderVerdict = (run, session = {}) => React.act(async () => root.render(React.createElement(WorkspaceStageBody, {
     draftScope: "scope-test", projectName: "Shop", address: { kind: "verdict", id: refunds.change_id, runID: run.run_id },
     showBuild: false, workspace, disconnected: false, actionAvailability: "available", buildAvailability: "available",
     subjectError: null, heading: "Building", buildAddress: { kind: "build" }, missingAgreementTitle, ...lists,
@@ -7581,6 +7581,7 @@ test("a failed verdict keeps Set aside, named by its run, while a request title 
     request: async (op) => { throw new Error(`unexpected request ${op}`); },
     onNavigate: noop, onRefresh: noop, onUpdateBuild: noop, composer: () => null,
     adoption: { checkNotice: () => null }, agents: { state: { open: false, tab: "channel" } }, companion: { state: {} },
+    ...session,
   })));
 
   try {
@@ -7607,6 +7608,27 @@ test("a failed verdict keeps Set aside, named by its run, while a request title 
     await React.act(async () => Array.from(dialog.querySelectorAll("button")).at(-1).click());
     assert.equal(JSON.stringify(confirmed), JSON.stringify([{ agreement: cap, from: { kind: "current_target", target_id: "tgt-1" } }]),
       "confirming sets aside that exact revision from this build target");
+
+    // Through a reconnect, the verdict's Set aside and Project's Retry reading
+    // request titles keep focus and run nothing.
+    selected = undefined;
+    let refreshed = 0;
+    const reconnecting = { disconnected: true, actionAvailability: "reconnecting", buildAvailability: "reconnecting",
+      onRefresh: () => { refreshed += 1; } };
+    const controls = [
+      [{}, () => document.querySelector('[aria-label="Set aside Cap refunds at $500."]')],
+      [{ address: { kind: "project" } }, () => Array.from(document.querySelectorAll("button"))
+        .find((button) => button.textContent.trim() === "Retry reading request titles")],
+    ];
+    for (const [place, find] of controls) {
+      await renderVerdict(failedRun("tgt-1"), { ...reconnecting, ...place });
+      const control = find();
+      control.focus();
+      await React.act(async () => control.click());
+      assert.deepEqual([control.isConnected, control.disabled, control.getAttribute("aria-disabled"), document.activeElement === control],
+        [true, false, "true", true], `${control.textContent.trim()} keeps focus while the workspace reconnects`);
+    }
+    assert.deepEqual([selected, refreshed], [undefined, 0], "nothing opens or rereads while reconnecting");
 
     // A run of another build target has no current request to set aside.
     await renderVerdict(failedRun("tgt-0"));
@@ -7669,6 +7691,125 @@ test("Work's build band keeps Start build and Set aside through a reconnect and 
       "a lasting reason disables both natively");
   } finally {
     await React.act(() => root.unmount());
+    Object.assign(globalThis, previous);
+    window.close();
+  }
+});
+
+test("a verdict's merge decisions, Check again and Set aside keep focus through a reconnect and run once after a fresh read", async () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
+  window.HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
+  window.HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute("open");
+    this.dispatchEvent(new window.Event("close"));
+  };
+  const runtime = { window, document: window.document, HTMLElement: window.HTMLElement,
+    HTMLDialogElement: window.HTMLDialogElement, IS_REACT_ACT_ENVIRONMENT: true, queueMicrotask, AbortController };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const root = createRoot(window.document.getElementById("root"));
+  try {
+    const { VerdictView } = bundleChannelModule("src/features/verdict/verdict-view.tsx", new Map(), runtime);
+    const sent = [];
+    const agreement = { change_id: "chg-1", request_revision: "rev-1", summary: "Add refund limit" };
+    const run = {
+      run_id: "run-2", change_id: "chg-1", request_revision: "rev-1", target_id: "tgt-1", agreements: [agreement],
+      accepted_at: "2026-12-26T10:05:00Z", candidate_commit: "c".repeat(40), suite_commit: "d".repeat(40),
+      inputs_current: true, test_source: { source: "evaluator" },
+      state: { type: "completed", value: { suite_id: "suite", environment: "sim", report: {
+        report_digest: "e".repeat(64), passed: true,
+        counts: { required: 1, passed: 1, failed: 0, not_run: 0, harness_error: 0 },
+        scenarios: [{ id: "refund_cap", outcome: "passed" }],
+      } } },
+      review: { approval: { state: "available" }, binary_digests: {}, independent_reviews: [],
+        story_context: { state: "not_recorded" } },
+    };
+    // The merge comparison is read only while the page is connected; held
+    // delays the next comparison until the test releases it.
+    let held;
+    const render = (availability, decisions) => React.act(async () => root.render(React.createElement(VerdictView, {
+      address: { kind: "verdict", id: "chg-1", runID: "run-2" }, result: run,
+      request: async (operation) => {
+        if (operation !== "prepare_merge_review") throw new Error(`unexpected request ${operation}`);
+        await held;
+        return { ok: true, result: { id: "review-1", destination: { branch: "main", head_commit: "1".repeat(40) } } };
+      },
+      history: { unreadable_runs: [], unreadable_holds_approval: true, current_target_id: "tgt-1", runs: [run] },
+      deferredProposals: new Set(), branch: "main", branchCommit: "1".repeat(40), onNavigate() {},
+      onCheckAgain: () => sent.push("check"), onSetAside: () => sent.push("set aside"),
+      offline: availability === "reconnecting", availability, pending: false, ...decisions,
+    })));
+    const button = (label, scope = window.document) => Array.from(scope.querySelectorAll("button"))
+      .find((item) => item.textContent.trim() === label);
+    const state = (control) => [control.isConnected, window.document.activeElement === control, control.disabled,
+      control.getAttribute("aria-disabled")];
+    const current = { onMerge: async () => { sent.push("merge"); return "settled"; } };
+
+    await render("available", current);
+    const merge = button("Approve and merge");
+    const checkAgain = button("Check again");
+    const setAside = window.document.querySelector('[aria-label="Set aside Add refund limit"]');
+    assert.deepEqual([merge.disabled, merge.getAttribute("aria-disabled")], [false, null],
+      "Approve and merge is ready once the merge comparison is read");
+    await render("reconnecting", current);
+    for (const control of [merge, checkAgain, setAside]) {
+      control.focus();
+      await React.act(async () => control.click());
+      assert.deepEqual(state(control), [true, true, false, "true"],
+        `${control.textContent.trim()} keeps focus while the workspace reconnects`);
+    }
+    assert.deepEqual(sent, [], "nothing runs while the workspace reconnects");
+    // After the fresh read, Approve and merge waits until the comparison is read again.
+    let release;
+    held = new Promise((resolve) => { release = resolve; });
+    await render("available", current);
+    merge.focus();
+    await React.act(async () => merge.click());
+    assert.deepEqual([sent, ...state(merge)], [[], true, true, false, "true"],
+      "Approve and merge keeps focus and merges nothing until the comparison is read");
+    await React.act(async () => { release(); await held; });
+    held = undefined;
+    for (const control of [merge, checkAgain, setAside]) await React.act(async () => control.click());
+    assert.deepEqual(sent, ["merge", "check", "set aside"], "each decision runs once after the fresh read");
+
+    // The person's own merge or check request keeps both buttons busy and focused.
+    sent.length = 0;
+    await render("available", { ...current, pending: true });
+    for (const control of [merge, checkAgain]) {
+      control.focus();
+      await React.act(async () => control.click());
+      assert.deepEqual([...state(control), control.getAttribute("aria-busy")], [true, true, false, "true", "true"]);
+    }
+    assert.deepEqual(sent, [], "an outstanding request is never sent twice");
+    await render("unavailable", current);
+    assert.deepEqual([merge, checkAgain, setAside].map((control) => control.disabled), [true, true, true],
+      "a lasting reason disables every decision natively");
+
+    // Merging the earlier verified result confirms first; the confirmation waits the same way.
+    await render("available", { previous: {
+      agreements: [agreement], runID: "run-2", merge: async () => { sent.push("merge earlier"); return "settled"; },
+    } });
+    await React.act(async () => button("Merge last verified result").click());
+    const dialog = window.document.getElementById("verification-merge-earlier");
+    const confirm = button("Merge verified result", dialog);
+    confirm.focus();
+    await render("reconnecting", { previous: {
+      agreements: [agreement], runID: "run-2", merge: async () => { sent.push("merge earlier"); return "settled"; },
+    } });
+    await React.act(async () => confirm.click());
+    assert.deepEqual([sent, ...state(confirm)], [[], true, true, false, "true"],
+      "the confirmation keeps focus and merges nothing while reconnecting");
+    await render("available", { previous: {
+      agreements: [agreement], runID: "run-2", merge: async () => { sent.push("merge earlier"); return "settled"; },
+    } });
+    await React.act(async () => confirm.click());
+    assert.deepEqual(sent, ["merge earlier"], "the confirmation merges once after the fresh read");
+  } finally {
+    await React.act(async () => root.unmount());
     Object.assign(globalThis, previous);
     window.close();
   }
