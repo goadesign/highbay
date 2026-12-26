@@ -273,10 +273,14 @@ func inspectStateCheckout(ctx context.Context, dir string) (stateCheckout, error
 		return stateCheckout{}, &checkoutRefusal{dir: dir, reason: reason, recovery: recovery}
 	}
 	removal, err := controlplane.InspectWorktreeRemoval(ctx, dir)
+	if errors.Is(err, controlplane.ErrWorktreeUnlisted) {
+		return refuse("is not listed as a linked working tree in its Git repository",
+			"If this is a spare copy, move the whole folder outside Highbay's saved state or, "+
+				"if a move is unavailable, verify a complete copy there before removing the spare folder")
+	}
 	if err != nil {
-		// Such as a folder without a .git file or a copy of a checkout,
-		// which Git does not list as a linked working tree.
-		return refuse("is not a Git working tree Highbay can check", "Move anything you need out of it and delete the folder")
+		return refuse("could not be fully inspected by Git",
+			"Check that the checkout, its .git link, and its Git repository are present and readable")
 	}
 	switch removal.Loss {
 	case controlplane.WorktreeLosesNothing:

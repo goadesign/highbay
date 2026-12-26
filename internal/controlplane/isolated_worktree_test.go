@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/stretchr/testify/assert"
@@ -32,6 +33,30 @@ func TestCleanUpMergedCheckoutKeepsWhatRemovalWouldLose(t *testing.T) {
 	)
 	beside := func(checkout isolatedWorktree, name string) string {
 		return filepath.Join(filepath.Dir(checkout.Directory), name)
+	}
+	hideDraft := func(t *testing.T, checkout isolatedWorktree) {
+		t.Helper()
+		dir := filepath.Join(checkout.Directory, "private-drafts")
+		draft := filepath.Join(dir, "debug.log")
+		require.NoError(t, os.Mkdir(dir, 0o700))
+		require.NoError(t, os.WriteFile(draft, []byte("kept draft"), 0o600))
+		require.NoError(t, os.Chmod(dir, 0))
+		t.Cleanup(func() {
+			require.NoError(t, os.Chmod(dir, 0o700))
+			data, err := os.ReadFile(draft)
+			require.NoError(t, err)
+			assert.Equal(t, "kept draft", string(data))
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			listed, err := inPlaceTestGit(ctx, checkout.Repo, "worktree", "list", "--porcelain", "-z").Output()
+			require.NoError(t, err)
+			assert.Contains(t, string(listed), "worktree "+checkout.Directory+"\x00")
+		})
+		if _, err := os.ReadDir(dir); err == nil {
+			t.Skip("the test process can read directories with mode 000")
+		} else {
+			require.ErrorIs(t, err, os.ErrPermission)
+		}
 	}
 	// stopsAt runs a Git command in dir that is expected to stop part way,
 	// as a rebase does at a failing --exec step.
@@ -89,6 +114,24 @@ func TestCleanUpMergedCheckoutKeepsWhatRemovalWouldLose(t *testing.T) {
 		{
 			name: "an untracked file keeps the copy",
 			arrange: func(t *testing.T, checkout isolatedWorktree, _ string) {
+				require.NoError(t, os.WriteFile(filepath.Join(checkout.Directory, "notes.txt"), []byte("kept"), 0o600))
+			},
+			outcome: "kept_changed_files", keepsFolder: true, keepsBranch: true,
+			notice: "because the copy has uncommitted or untracked files." + checkBeforeRemoving,
+		},
+		{
+			name: "an unreadable directory leaves the removal unconfirmed",
+			arrange: func(t *testing.T, checkout isolatedWorktree, _ string) {
+				hideDraft(t, checkout)
+			},
+			outcome: "kept_unconfirmed", keepsFolder: true, keepsBranch: true,
+			notice: "because it could not confirm that removing them would lose nothing." + checkBeforeRemoving,
+			failed: "check the working copy before removing it failed",
+		},
+		{
+			name: "a reported file still explains why the copy is kept when Git warns",
+			arrange: func(t *testing.T, checkout isolatedWorktree, _ string) {
+				hideDraft(t, checkout)
 				require.NoError(t, os.WriteFile(filepath.Join(checkout.Directory, "notes.txt"), []byte("kept"), 0o600))
 			},
 			outcome: "kept_changed_files", keepsFolder: true, keepsBranch: true,
