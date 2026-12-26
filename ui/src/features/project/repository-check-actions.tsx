@@ -4,7 +4,7 @@ import React, { useId, useRef } from "react";
 import { Button, useFocusOnRemoval } from "../../ui";
 import type { WorkspaceAdoption } from "../../types";
 import {
-  dependencyCheckPurpose, designStartNotice, heldDesign, restartableCheck, runningCheckFor, stopHoldsDesign, stoppableCheck,
+  dependencyCheckPurpose, heldDesign, restartableCheck, runningCheckFor, stopHoldsDesign, stoppableCheck,
   type CheckAction, type OpenRequestCheck, type RepositoryCheck, type RepositoryCheckChange,
 } from "../../domain/adoption";
 import { RunningCheckNotice, runningCheckStopDescription } from "./running-check-status";
@@ -33,22 +33,26 @@ const checkActionLabels = {
 } as const;
 
 // RepositoryCheckButtons renders Stop for the running check and Restart for
-// the stopped one, named for the check they affect. stopDescribedBy lists
-// what describes Stop: its notice, and what stopping holds where the notice
-// shows it. The Restart of a check this page stopped takes the focus once it
-// can be used, if Stop left the focus nowhere.
+// the stopped one, named for the check they affect. describedBy names what
+// describes Restart, if anything does. stopDescribedBy lists what describes
+// Stop: its notice, and what stopping holds where the notice shows it. The
+// Restart of a check this page stopped takes the focus once it can be used,
+// if Stop left the focus nowhere.
 // Restart is replaced once the check runs again, and the server names no new
 // check to hand the focus to, so the Restart the owner just pressed moves the
-// focus to the notice describedBy names: it stays beside the check whatever
-// the check does next, Tab reaches Stop from it, and a repeated Enter there
-// does nothing.
-export function RepositoryCheckButtons({ stop, restart, controls, disabled, describedBy, stopDescribedBy, recoverFocus }: {
+// focus to restartFocusTo, the check's notice or heading: it stays beside the
+// check whatever the check does next, Tab reaches Stop from it, and a
+// repeated Enter there does nothing.
+export function RepositoryCheckButtons({
+  stop, restart, controls, disabled, describedBy, stopDescribedBy, restartFocusTo, recoverFocus,
+}: {
   stop?: RepositoryCheck;
   restart?: RepositoryCheck;
   controls: RepositoryCheckControls;
   disabled: boolean;
   describedBy?: string;
   stopDescribedBy?: string;
+  restartFocusTo: string;
   recoverFocus?: React.RefCallback<HTMLElement>;
 }) {
   const { changeFor, onStop, onRestart, takeRestartFocus } = controls;
@@ -81,8 +85,8 @@ export function RepositoryCheckButtons({ stop, restart, controls, disabled, desc
           disabled={disabled || (restarting ?? null) !== null}
           aria-describedby={describedBy}
           onClick={(event) => {
-            if (describedBy !== undefined && document.activeElement === event.currentTarget) {
-              document.getElementById(describedBy)?.focus({ preventScroll: true });
+            if (document.activeElement === event.currentTarget) {
+              document.getElementById(restartFocusTo)?.focus({ preventScroll: true });
             }
             onRestart(restart);
           }}
@@ -98,10 +102,14 @@ export function RepositoryCheckButtons({ stop, restart, controls, disabled, desc
 // requests on this commit wait for: its purpose and Stop while it runs, then
 // what its stop holds, and Restart once stopped. It owns that state on the
 // saved request's page as on Project Home. openRequest says how this check
-// bears on the saved request open on the page, if any.
-export function DependencyCheckSection({ adoption, openRequest, controls, disabled, recoverFocus }: {
+// bears on the saved request open on the page, if any. On Discover's
+// opening, which hides the repository heading and its badge, and where each
+// view states what the stop holds beside the step it offers, a stopping or
+// stopped check names its own state instead.
+export function DependencyCheckSection({ adoption, openRequest, discoverOpening, controls, disabled, recoverFocus }: {
   adoption: WorkspaceAdoption;
   openRequest: OpenRequestCheck | undefined;
+  discoverOpening: boolean;
   controls: RepositoryCheckControls;
   disabled: boolean;
   recoverFocus?: React.RefCallback<HTMLElement>;
@@ -119,10 +127,13 @@ export function DependencyCheckSection({ adoption, openRequest, controls, disabl
     adoption.dependency_check?.state !== "passed" && controls.onStop !== undefined;
   if (!running && restart === undefined) return null;
   const observation = runningCheckFor(adoption, adoption.dependency_check?.op_id);
-  const held = restart !== undefined || adoption.dependency_check?.state === "stopping";
+  const stopping = adoption.dependency_check?.state === "stopping";
+  const held = restart !== undefined || stopping;
   const shown = stop ?? restart;
   const error = shown === undefined ? null : controls.changeFor(shown.opID)?.error ?? null;
-  const notice = held ? heldDesign("dependencies", openRequest) : designStartNotice(adoption);
+  const notice = !held ? dependencyCheckPurpose
+    : !discoverOpening ? heldDesign("dependencies", openRequest)
+    : stopping ? "Stopping dependency check…" : "Dependency check stopped.";
   return (
     <div className="adoption-baseline" aria-label="Design dependency check">
       {/* A live step sentence says why the check runs; a check an earlier
@@ -136,7 +147,7 @@ export function DependencyCheckSection({ adoption, openRequest, controls, disabl
         <div className="adoption-actions">
           <RepositoryCheckButtons
             stop={stop} restart={restart} controls={controls} disabled={disabled} recoverFocus={recoverFocus ?? recoverNotice}
-            describedBy={noticeID} stopDescribedBy={runningCheckStopDescription(noticeID)}
+            describedBy={noticeID} stopDescribedBy={runningCheckStopDescription(noticeID)} restartFocusTo={noticeID}
           />
         </div>
       )}

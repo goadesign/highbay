@@ -7,11 +7,12 @@ import { BriefComposer } from "./features/brief/brief-composer";
 import { ServiceBoundaryReview, ServiceChoiceSection } from "./features/project/adoption-panel";
 import { AgentDiscoveryNotice, Checkbox, LaunchChoicesBox } from "./ui";
 import {
-  adoptionBlocksStart, baselineAwaitsCleanup, canStartRepositoryBrief, checkoutSetupStep, checkoutStoppedCheck, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
-  checkSubject, hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
+  adoptionBlocksStart, canStartRepositoryBrief, checkoutSetupStep, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
+  hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
   serviceCheckStep, shortCommit, continueError, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
   type StartState,
 } from "./domain/adoption";
+import { checkoutOwnerStep, checkRecoveryOffered, stoppedCheckName } from "./domain/checkout-recovery";
 import { agentIsRunning, installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { ROLE_TITLES } from "./domain/roles";
 import { baselineRepairUnderway } from "./domain/test-repair";
@@ -77,13 +78,6 @@ export function startState(actions: RequestActions, changeID: string | undefined
 export function startError(actions: RequestActions, changeID: string | undefined): string | null {
   const action = changeID === undefined ? undefined : actions.get(changeID);
   return action?.step === "start" ? action.error : null;
-}
-
-// stoppedCheckName names the check the owner stopped on the checked-out
-// commit, whose restart a request saved there waits for.
-function stoppedCheckName(adoption: WorkspaceAdoption | undefined): string | undefined {
-  const check = checkoutStoppedCheck(adoption)?.check;
-  return check === undefined ? undefined : checkSubject(check);
 }
 
 export function createBriefController(host: BriefControllerHost) {
@@ -172,14 +166,15 @@ export function createBriefController(host: BriefControllerHost) {
     state.draftMessage = null;
     const adoption = host.getAdoption();
     const step = checkoutSetupStep(adoption);
+    // A request saved behind a step of the checkout opens on its own page,
+    // which names that step and its next action as they are once it loads:
+    // failing tests, a cleanup, a confirmation, a stop, a failed check or an
+    // earlier check. The announcement says only what happened, and predicts
+    // nothing from the page as it was before the save.
+    const held = step === "fix_tests" || (adoption !== undefined && checkoutOwnerStep(adoption) !== undefined) ||
+      adoption?.next_action === "wait_for_repository_check";
     host.announceStatus(
-      step === "fix_tests" ? "Request saved."
-        : baselineAwaitsCleanup(adoption) ? "Request saved. Design waits for the baseline check."
-        : adoption?.next_action === "confirm_check_stopped" ? "Request saved. It will wait for confirmation."
-        : stoppedCheckName(adoption) !== undefined
-          ? `Request saved. It will wait until you restart ${stoppedCheckName(adoption)}.`
-        : adoption?.next_action === "wait_for_repository_check"
-          ? "Request saved. It will wait for the earlier repository check."
+      held ? "Request saved."
         : brief.delivery?.strategy === "migrate_first"
         ? "Request saved — Highbay will migrate existing behavior to the Golden Path first."
         : brief.delivery?.state === "queued" && !hasServiceCheck(adoption)
@@ -385,40 +380,59 @@ export function createBriefController(host: BriefControllerHost) {
     await settleAfterReread(changeID, action, result, settle);
   }
 
-  function renderComposer(disabled: boolean, savingForRepair = false, keepImportsAt?: string): React.ReactElement {
+  // renderComposer builds the request form for the workspace. While a
+  // migration runs, the person can still edit a draft but not send it, and
+  // the hint beside Save says what ends that hold. The choice to migrate
+  // first hides meanwhile, since the running migration takes its place; the
+  // draft keeps the choice for when the migration ends.
+  // keepImportsAt names the service import check the person already
+  // reviewed on Discover's opening.
+  function renderComposer(
+    workspace: WorkspaceOverview, pageDisabled: boolean, keepImportsAt?: string,
+  ): React.ReactElement {
+    const migrationHolds = workspace.migration !== undefined;
+    const disabled = pageDisabled || migrationHolds;
+    const adoption = workspace.adoption;
+    const savingForRepair = baselineRepairUnderway(workspace.test_repair, adoption) !== undefined;
     const saving = action !== null;
     const launch = launchPlan();
     const architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : undefined;
     const agentsState = host.agents.state;
-    const adoption = host.getAdoption();
     const blocked = adoptionBlocksStart(adoption);
     const review = !state.draft.attempted && adoption?.next_action === "review_service_imports"
       ? currentServiceImports(adoption) : undefined;
     const keepReviewedImports = keepImportsAt !== undefined && keepImportsAt === review?.baseline.op_id;
-    const strategyRepository = firstRequestStrategyRepository(adoption);
+    const strategyRepository = migrationHolds ? undefined : firstRequestStrategyRepository(adoption);
     const plainGo = strategyRepository?.class === "go";
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
-    // While an earlier check waits for the owner's confirmation, a request
-    // is saved with this commit and waits, where the server accepts one. A
-    // request saved on a commit whose check the owner stopped waits for that
-    // check's restart. The hint beside Save is then the form's only note.
-    const stopped = stoppedCheckName(adoption);
-    const waitsFor = adoption?.next_action === "confirm_check_stopped" ? "Your request will wait for confirmation."
-      : baselineAwaitsCleanup(adoption) ? "Your request will wait for the baseline check."
-      : stopped !== undefined ? `Your request will wait until you restart ${stopped}.`
+    // A request saved while the checks wait for the owner keeps this commit
+    // and waits for the owner's step, where the server accepts one: the
+    // hint beside Save names that step as Discover's migration preview does,
+    // and the card that offers it then names only its state. A stopped check
+    // holds every request saved on its commit, so its hint names them all.
+    // The hint beside Save is the form's only note.
+    const ownerStep = adoption === undefined ? undefined : checkoutOwnerStep(adoption);
+    const waitsFor = ownerStep !== undefined
+      ? `${stoppedCheckName(adoption) !== undefined ? "All requests saved on this commit wait" : "Your request will wait"} until you ${ownerStep}.`
       : adoption?.next_action === "wait_for_repository_check" && checkoutSetupStep(adoption) === "run_baseline"
         ? "Your request will wait while Highbay finishes the earlier repository check." : undefined;
     const saveOnly = checkoutSetupStep(adoption) === "fix_tests" || waitsFor !== undefined;
     const selectedStrategy = strategyRepository === undefined ? undefined : resolveStrategySelection(state.draft.strategy);
-    const startNotice = state.draft.attempted || waitsFor !== undefined
+    const startNotice = state.draft.attempted || waitsFor !== undefined || migrationHolds
       ? undefined
       : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" });
     const unavailableChoice = !state.draft.attempted && launch.unavailableRole !== undefined && launch.agents.length > 0
       ? `Choose an installed client for the ${ROLE_TITLES[launch.unavailableRole]} in Design agents.`
       : undefined;
+    // While a migration runs, the hint beside Save names only what ends it:
+    // stopping the migration, where Highbay still allows it, or the end of
+    // the migration. A stopped migration no longer holds the form.
+    const migrationHint = workspace.migration === undefined ? undefined : workspace.migration.can_stop
+      ? "You can send this draft once you stop the migration or it finishes."
+      : "You can send this draft once the migration finishes.";
     // A submission already on its way is checked, not sent again, so the
     // paused step adds no hint to it.
-    const submitHint = waitsFor !== undefined
+    const submitHint = migrationHint ?? (waitsFor !== undefined
       ? state.draft.attempted ? undefined
         : blocked ? "You can send this draft once the project checks allow it."
         : unavailableChoice ?? waitsFor
@@ -428,7 +442,7 @@ export function createBriefController(host: BriefControllerHost) {
         ? savingForRepair
           ? "After you merge the fix, start your request here."
           : "After you commit a fix for the failing tests, start your saved request."
-        : undefined);
+        : undefined));
     return (
       <BriefComposer
         draft={state.draft}
@@ -440,6 +454,7 @@ export function createBriefController(host: BriefControllerHost) {
         existingRepository={adoption?.repository.commit !== undefined}
         submitLabel={saveOnly ? "Save request" : selectedStrategy === "migrate_first" ? plainGo
           ? "Plan Goa design, then design" : "Migrate first, then design" : "Start designing"}
+        submitVariant={checkRecoveryOffered(workspace) ? "secondary" : "primary"}
         submittingLabel={saveOnly ? "Saving…" : "Starting…"}
         startNotice={startNotice}
         submitHint={submitHint}
@@ -501,13 +516,6 @@ export function createBriefController(host: BriefControllerHost) {
     );
   }
 
-  // projectComposer preserves editing when migration temporarily holds a draft.
-  function projectComposer(workspace: WorkspaceOverview, disabled: boolean) {
-    const canEditOnly = workspace.migration !== undefined;
-    const repairInProgress = baselineRepairUnderway(workspace.test_repair, workspace.adoption) !== undefined;
-    return (keepImportsAt?: string) => renderComposer(disabled || canEditOnly, repairInProgress, keepImportsAt);
-  }
-
   return {
     state,
     hasUnsavedDraft,
@@ -519,7 +527,6 @@ export function createBriefController(host: BriefControllerHost) {
     sendBrief,
     continueDesign,
     renderComposer,
-    projectComposer,
   };
 }
 

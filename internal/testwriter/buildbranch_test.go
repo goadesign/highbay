@@ -168,6 +168,51 @@ func TestNextNumber(t *testing.T) {
 	}
 }
 
+// TestRetainedSliceRefKeepsBuildIdentity checks that the Git proof still
+// identifies its build after the editing branches and saved number are absent.
+func TestRetainedSliceRefKeepsBuildIdentity(t *testing.T) {
+	t.Parallel()
+	project, _ := newProject(t, map[string]string{"go.mod": "module example.com/shop\n"})
+	base := revision(t, project, "HEAD")
+	checked := commitAll(t, project, "Recheck orders", map[string]string{
+		"services/orders/order.go": "package orders\n",
+	})
+	attempt := strings.Repeat("a", 32)
+	retained, err := RetainCheckedSlice(t.Context(), project, CheckedSlice{
+		Number: 2, Attempt: attempt, Generation: 1, Service: "orders",
+		Base: base, Commit: checked, Tree: runGit(t, project, "rev-parse", checked+"^{tree}"),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, checked, retained)
+	next, err := NextNumber(t.Context(), project, 0)
+	require.NoError(t, err)
+	assert.Equal(t, 3, next)
+
+	branches := [2]string{BuilderRole.Branch(2), TestsRole.Branch(2)}
+	runGit(t, project, "branch", branches[0], checked)
+	own, err := CheckBuildCommit(t.Context(), project, checked, branches[0], base, attempt, branches, nil)
+	require.NoError(t, err)
+	assert.True(t, own.OnBranch)
+	assert.Empty(t, own.Foreign)
+
+	reopened, err := CheckBuildCommit(t.Context(), project, checked, branches[0], base, strings.Repeat("b", 32), branches, nil)
+	require.NoError(t, err)
+	assert.True(t, reopened.OnBranch)
+	assert.True(t, reopened.FromBase)
+	assert.Equal(t, []ForeignWork{work(checked, checkedSliceRef(2, attempt, 1, base, "orders"), "services/orders/order.go")}, reopened.Foreign)
+
+	runGit(t, project, "tag", "-a", "retained-tag", "-m", "Tag the checked result", checked)
+	ref := checkedSliceRef(2, attempt, 2, base, "orders")
+	tag := runGit(t, project, "rev-parse", "retained-tag")
+	runGit(t, project, "update-ref", ref, tag)
+	_, err = RetainCheckedSlice(t.Context(), project, CheckedSlice{
+		Number: 2, Attempt: attempt, Generation: 2, Service: "orders",
+		Base: base, Commit: checked, Tree: runGit(t, project, "rev-parse", checked+"^{tree}"),
+	})
+	assert.ErrorContains(t, err, "must point directly to a commit")
+	assert.Equal(t, tag, runGit(t, project, "rev-parse", ref))
+}
+
 // TestCheckBuildCommitRefuses checks the commits of build 2 that hold
 // another build's commit, are off their branch, or do not start from B: each
 // is refused, and the other build's work is named with its files.
@@ -848,7 +893,7 @@ func checkBuild(t *testing.T, project string, in checkInput) (CommitCheck, error
 		folder = project
 	}
 	own := [2]string{BuilderRole.Branch(openBuild), TestsRole.Branch(openBuild)}
-	return CheckBuildCommit(t.Context(), folder, in.commit, in.role.Branch(openBuild), in.base, own, in.recorded)
+	return CheckBuildCommit(t.Context(), folder, in.commit, in.role.Branch(openBuild), in.base, "", own, in.recorded)
 }
 
 // objectFile returns the file that holds object id loose in the repository of

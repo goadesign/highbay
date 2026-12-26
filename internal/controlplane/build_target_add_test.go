@@ -16,10 +16,13 @@ import (
 )
 
 // TestAddBuildTargetKeepsTheBuilderCopy reads the accepted target while its
-// generation is blocked, refuses a stale action, and preserves an active edit.
+// generation is blocked, refuses a stale action, and preserves both an active
+// edit and a queued service's editing branch.
 func TestAddBuildTargetKeepsTheBuilderCopy(t *testing.T) {
 	t.Parallel()
-	repo, _, cp := newStudioBuildHarness(t)
+	daemon := newFakeCheckGo(t)
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) { opts.CheckHelper = daemon.checkHelper(t) })
+	useStudioTwoServiceGeneration(t, cp)
 	project := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	files, evaluated, deps, module := studioTwoServiceDesign(t)
 	first := confirmStudioChange(t, cp, "chg-first", project, files, module, deps, evaluated)
@@ -46,6 +49,12 @@ func TestAddBuildTargetKeepsTheBuilderCopy(t *testing.T) {
 		return false
 	}, time.Minute, 25*time.Millisecond)
 	require.Equal(t, genhighbay.BuildSetupStateKindReady, opened.Setup.Progress.Kind())
+	firstBuild := mustOpenBuildFile(t, cp)
+	g0 := firstBuild.CurrentBaseCommit()
+	queuedBranch := testwriter.SliceBranch(firstBuild.Number, "beta")
+	const betaFile = "services/beta/earlier.go"
+	const betaContent = "package beta\n\nconst Earlier = true\n"
+	queuedTip := commitStudioMutation(t, repo, g0, queuedBranch, map[string]string{betaFile: betaContent})
 	working := filepath.Join(repo, testwriter.BuilderSlotRole(0).Folder, "services", "alpha", "unfinished.go")
 	require.NoError(t, os.WriteFile(working, []byte("package alpha\n"), 0o600))
 	oldBranch := productionBuildGit(t, filepath.Dir(working), "rev-parse", "HEAD")
@@ -101,4 +110,31 @@ func TestAddBuildTargetKeepsTheBuilderCopy(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "package alpha\n", string(contents))
 	assert.Equal(t, oldBranch, productionBuildGit(t, filepath.Dir(working), "rev-parse", "HEAD"))
+	current := mustStartedBuild(t, cp, ctx, second.ChangeID)
+	require.Equal(t, "beta", current.Slices[1].ServiceKey)
+	assert.Equal(t, "queued", current.Slices[1].State)
+	assert.Equal(t, new(opened.Target.ID), current.Slices[1].AdoptedTargetID)
+	assert.Equal(t, new("waiting"), current.Slices[1].UpdateState)
+	assert.Equal(t, queuedTip, productionBuildGit(t, repo, "rev-parse", "refs/heads/"+queuedBranch))
+
+	// Finishing the active edit releases the slot. The queued branch must adopt
+	// the new base when the Builder reads it, with the earlier commit intact.
+	productionBuildGit(t, filepath.Dir(working), "add", "--", filepath.Base(working))
+	productionBuildGit(t, filepath.Dir(working), "commit", "-m", "Save the active Alpha edit")
+	builder := asCaller(studioOwner, CallerBuilder)
+	_, err = getBuilderMaterial(cp, builder)
+	require.NoError(t, err)
+	checked, err := cp.CheckProject(builder)
+	require.NoError(t, err)
+	require.True(t, requireCheckCompleted(t, checked).Passed)
+	assignment, err := getBuilderMaterial(cp, builder)
+	require.NoError(t, err)
+	assert.Equal(t, queuedBranch, assignment.Branch)
+	base := mustOpenBuildFile(t, cp).CurrentBaseCommit()
+	assert.Equal(t, base, assignment.BaseCommit)
+	tip := productionBuildGit(t, assignment.WorkingFolder, "rev-parse", "HEAD")
+	contains, err := buildCommitInHistory(t.Context(), repo, base, tip)
+	require.NoError(t, err)
+	assert.True(t, contains, "the queued service's checkout contains the base it was assigned")
+	assertFileContent(t, filepath.Join(assignment.WorkingFolder, betaFile), betaContent)
 }

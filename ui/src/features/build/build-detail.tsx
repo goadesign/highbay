@@ -298,15 +298,17 @@ type CopyFeedback = { kind: "copied" | "failed"; label: string } |
 // with unprintable bytes. Git branch names cannot contain the marker's spaces.
 const unshownBranch = "a name that is not shown";
 
-// BuilderCopyReview puts the recheck with its instructions so a changed list
+// BuildCopyReview puts the recheck with its instructions so a changed list
 // of saved paths cannot move the action. Only ordinary paths open current files.
-export function BuilderCopyReview({
-  review, targetID, request, builder, checkFor, paused, busy, offline, checking, onCheck, onOpenPath, onBrowse, onMessage, terminal,
+export function BuildCopyReview({
+  review, targetID, request, workerName, workerRole, checkFor, paused, busy, offline, checking,
+  onCheck, onOpenPath, onBrowse, onMessage, terminal,
 }: {
   review: WorkingCopyReview;
   targetID: BuildTargetProgress["target"]["id"];
   request: WorkspaceRequest;
-  builder?: string;
+  workerName?: string;
+  workerRole: "Builder" | "Tester";
   checkFor?: string;
   paused: boolean;
   busy: boolean;
@@ -337,12 +339,15 @@ export function BuilderCopyReview({
     : ordinaryBlocked ? detached ? "Create a branch and commit, or stash the changes, including new files."
       : "Commit or stash the changes, including new files."
     : undefined;
-  const moveIgnored = ignoredCount === undefined ? undefined : "Move the ignored files that block the switch out of the working copy.";
+  const advancesBranch = ignoredCount !== undefined && checkout.kind === "on_branch" && checkout.name === expectedBranch;
+  const moveIgnored = ignoredCount === undefined ? undefined
+    : `Move the ignored files that block the ${advancesBranch ? "update" : "switch"} out of the working copy.`;
   const instructions = [preserveWork, moveIgnored].filter(Boolean).join(" ");
   const resumeHintID = `${disclosureID}-resume`;
   const heading = staged ? "Staged versions block the branch switch"
     : incomplete ? "The working copy needs recovery" : ignoredCount === undefined
     ? ordinaryBlocked ? "Uncommitted changes block the branch switch" : "Review the working copy"
+    : advancesBranch ? "Ignored files block the update"
     : ordinaryBlocked ? "Uncommitted and ignored files block the branch switch" : "Ignored files block the branch switch";
   const folder = displayFilePath(review.folder);
   const details = [
@@ -371,14 +376,14 @@ export function BuilderCopyReview({
       <h3 ref={reviewHeading} className="build-copy-review-title" data-copy-review-heading="" tabIndex={-1}>
         {heading}
       </h3>
-      {builder === undefined ? null : <p>{builder}’s copy</p>}
+      {workerName === undefined ? null : <p>{workerName}’s copy</p>}
       {instructions === "" ? null : <p>{instructions}{paused ? "" : " Then check again to resume."}</p>}
       {paused ? <p id={resumeHintID}>Resume the build before checking again.</p> : null}
       <div className="workspace-actions">
-        <Button variant={paused ? "secondary" : "primary"} disabled={busy && !paused && !checking}
-          aria-disabled={paused || checking || undefined} aria-busy={checking || undefined}
+        <Button variant={paused ? "secondary" : "primary"} busy={paused || busy || checking}
+          aria-busy={checking || undefined}
           aria-describedby={paused ? resumeHintID : undefined} aria-label={checkLabel} data-copy-review-check=""
-          onClick={paused || busy || checking ? undefined : () => {
+          onClick={() => {
             setCheckAttempt((attempt) => attempt + 1);
             onCheck();
           }}>
@@ -389,7 +394,7 @@ export function BuilderCopyReview({
           {pathCount > paths.length ? "Browse changed files" : "Browse current files"}
         </Button>}
         {onMessage === undefined ? null : <Button ref={recoverActionFocus} variant="secondary" disabled={busy}
-          onClick={onMessage}>Message Builder</Button>}
+          onClick={onMessage}>Message {workerRole}</Button>}
         {terminal === undefined ? null : <Button ref={recoverActionFocus} variant="secondary" disabled={busy}
           onClick={(event) => terminal.toggle(event.currentTarget)}>
           {terminal.open ? "Close terminal" : "Open terminal"}
@@ -417,6 +422,7 @@ export function BuilderCopyReview({
         <p>{ignoredCount} ignored {ignoredCount === 1 ? "file" : "files"} from the last check. Other ignored files can stay.</p>
         <IgnoredCollisionPaths key={review.id} targetID={targetID} reviewID={review.id}
           savedCount={ignoredCount} observation={review.observed_at + "/" + checkAttempt} request={request}
+          operation={advancesBranch ? "update" : "branch switch"}
           busy={offline || checking} paused={paused} checking={checking} returnFocusTo={reviewHeading} />
         {copy?.label === "Working copy folder" && copy.kind !== "manual" ?
           <p role="status">{copy.kind === "copied" ? "Copied working copy folder." : "Couldn't copy working copy folder. Try again."}</p> : null}

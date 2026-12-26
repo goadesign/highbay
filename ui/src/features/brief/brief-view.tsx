@@ -7,8 +7,8 @@ import {
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
 import {
-  adoptionReadinessBadge, baselineCheckLabel, checkoutSetupStep, currentBaselineRecovery, dependencyCheckFailure, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
-  needsServiceChoice, repositorySetupHeading, runningCheckFor, shortCommit, type OpenCheckOutput, type StartState,
+  adoptionReadinessBadge, checkoutSetupStep, currentBaselineRecovery, dependencyCheckFailure, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
+  migrationBaselineHold, needsServiceChoice, repositorySetupHeading, runningCheckFor, shortCommit, type OpenCheckOutput, type StartState,
 } from "../../domain/adoption";
 import { runningCheckWaitLabel } from "../../domain/check-progress";
 import { migrationHeadingForBrief } from "../../domain/migration";
@@ -29,16 +29,11 @@ import { BriefCorrectionReceipt, briefCorrectionReceiptID, briefWordingExcerpt, 
 
 const scrollKeys = new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "]);
 
-// StageSubject is what the request page's heading names: the saved request,
-// the migration that holds it, or something else (a check, a repair, the
-// design). The request's own section and the migration's card leave out a
-// name the heading already gives.
-export type StageSubject = "request" | "migration" | "other";
-
-// StageHeading is the request page's heading and what it names.
+// StageHeading is the request page's heading. namesRequest says it names the
+// saved request itself, so the request's own section leaves out that name.
 interface StageHeading {
   text: string | undefined;
-  names: StageSubject;
+  namesRequest: boolean;
 }
 
 interface BriefViewProps {
@@ -50,9 +45,10 @@ interface BriefViewProps {
   adoption?: WorkspaceAdoption;
   testRepair?: TestRepair;
   migration?: RepositoryMigration;
-  // adoptionPanel renders the repository's cards for what the page heading
-  // names, so a card the heading already names can go by its plain name.
-  adoptionPanel?: (headingNames: StageSubject) => React.ReactNode;
+  // adoptionPanel renders the repository's cards for this request: its
+  // checks, repair and migration. checkoutNamed says the page heading names
+  // the checked-out commit's setup state, so the cards needn't repeat it.
+  adoptionPanel?: (checkoutNamed: boolean) => React.ReactNode;
   // checkNotice is the server's answer to the owner's last Confirm, Stop or
   // Restart of a repository check, if any. It comes before the first control
   // of the step the page offers next: first in the saved request's start,
@@ -288,26 +284,22 @@ export function BriefView({
   // included, so its step names the request first.
   const confirmHeld = !hasDesign && adoption?.next_action === "confirm_check_stopped";
   const migrationBaselineHeading = heldByMigration && migration.state === "waiting_for_baseline"
-    ? incompleteCheck?.title
-      ?? (adoption?.next_action === "wait_for_baseline"
-        ? runningCheckWaitLabel("baseline", runningCheckFor(adoption, adoption.baseline?.op_id))
-          ?? (adoption.baseline?.state === "stopping" ? baselineCheckLabel("stopping") : undefined)
-        : undefined)
-    : undefined;
+    ? migrationBaselineHold(adoption) : undefined;
   const setupStage: StageHeading | undefined = confirmHeld
-    ? repositoryHeading === undefined ? undefined : { text: repositoryHeading, names: "other" }
-    : waitsOnCheck ? { text: "Your request is saved", names: "request" }
+    ? repositoryHeading === undefined ? undefined : { text: repositoryHeading, namesRequest: false }
+    : waitsOnCheck ? { text: "Your request is saved", namesRequest: true }
     : underway !== undefined
-      ? { text: runningCheckWaitLabel("repair", underway.running_check) ?? "Highbay is fixing the failing tests", names: "other" }
+      ? { text: runningCheckWaitLabel("repair", underway.running_check) ?? "Highbay is fixing the failing tests", namesRequest: false }
     : check !== undefined
-      ? { text: runningCheckWaitLabel("dependencies", runningCheckFor(check, check.dependency_check?.op_id)) ?? adoptionReadinessBadge(check).label, names: "other" }
+      ? { text: runningCheckWaitLabel("dependencies", runningCheckFor(check, check.dependency_check?.op_id)) ?? adoptionReadinessBadge(check).label, namesRequest: false }
     : heldByMigration && (activeRepair === undefined || migration.state !== "waiting_for_baseline")
       ? migrationBaselineHeading !== undefined
-        ? { text: migrationBaselineHeading, names: "other" }
-        : { text: migrationHeadingForBrief(migration, brief.action, blockedByTests), names: "migration" }
-      : activeRepair !== undefined ? { text: repairHeadingForBrief(activeRepair), names: "other" }
-        : canStartSaved || repositoryHeading === undefined ? undefined : { text: repositoryHeading, names: "other" };
+        ? { text: migrationBaselineHeading, namesRequest: false }
+        : { text: migrationHeadingForBrief(migration, brief.action, blockedByTests), namesRequest: false }
+      : activeRepair !== undefined ? { text: repairHeadingForBrief(activeRepair), namesRequest: false }
+        : canStartSaved || repositoryHeading === undefined ? undefined : { text: repositoryHeading, namesRequest: false };
   const setupHeading = setupStage?.text;
+  const headingNamesCheckout = setupHeading !== undefined && setupHeading === repositoryHeading;
   const repairResult = settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor"
     ? "Dependency update merged" : "Fix merged"
     : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor"
@@ -338,8 +330,11 @@ export function BriefView({
   // the review checked, and a held request offers no action: both keep the
   // neutral wording.
   const startShown = canStartSaved && importReview === undefined;
+  // A stopping dependency check still reads as a running service check, but
+  // it holds the commit as a stopped one does, so a request saved on another
+  // commit names both commits in either state.
   const commitMoveNotice = staleDelivery && (!blockedByTests || underway !== undefined) && settledRepair === undefined &&
-    check === undefined && !migrationRestart && !migrationCheckoutChanged && !heldImportReview &&
+    (check === undefined || stopHeld) && !migrationRestart && !migrationCheckoutChanged && !heldImportReview &&
     delivery !== undefined && currentCommitShort !== undefined ? (
     <p className="stage-subtitle">
       {startShown ? (
@@ -360,8 +355,7 @@ export function BriefView({
     (canStartSaved && (startingBaseline || notice !== undefined));
   // A heading that names the repository check wait already says why the
   // request waits, and the commit notice says it was saved.
-  const waitHeadingLeads = setupHeading !== undefined && setupHeading === repositoryHeading &&
-    adoption?.next_action === "wait_for_repository_check";
+  const waitHeadingLeads = headingNamesCheckout && adoption?.next_action === "wait_for_repository_check";
   const commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === undefined &&
     (showSavedStatus || (canStartSaved && !hasArchitectProgress) || waitHeadingLeads);
   const showDeliveryStatus = requestLeads && setupHeading === undefined && !adoptionLeads &&
@@ -391,6 +385,10 @@ export function BriefView({
             : architectStopped || showManualRetry || architect?.first_turn_without_tools === true
               ? "Saved. The Architect hasn’t opened this request."
               : "Saved. Waiting to reach the Architect.";
+  // A migration waiting for its checks shows its card on this page, and the
+  // card says the request is saved. A check of the migration's own replaces
+  // that card, so the request's status says it then.
+  const migrationCardSaysSaved = heldByMigration && migration.state === "waiting_for_baseline" && check === undefined;
   const requestStatus = blockedByTests ? null : architectNeedsStart ? (
     <>
       <p className="stage-subtitle">The Architect read this request. Open Models, then choose Start Architect.</p>
@@ -404,20 +402,20 @@ export function BriefView({
     : architectReport ?? (showDeliveryStatus || commitMoveAcknowledgesSave || (waitsOnCheck && !reachedArchitect) ||
       ((continueNotice || (showManualRetry && retryingDelivery)) && !reachedArchitect) ||
       (landedMigrationReady && canStartSaved) ||
-      (heldByMigration && !showSavedStatus) ? null : <p className="stage-subtitle">{deliveryStatus}</p>);
+      (heldByMigration && (!showSavedStatus || migrationCardSaysSaved)) ? null : <p className="stage-subtitle">{deliveryStatus}</p>);
 
-  const stage: StageHeading = setupStage ?? (repairLeads ? { text: repairResult, names: "other" }
+  const stage: StageHeading = setupStage ?? (repairLeads ? { text: repairResult, namesRequest: false }
     : canStartSaved
-      ? importReview !== undefined ? { text: "Review existing service boundaries", names: "other" }
-        : hasArchitectProgress && !staleDelivery ? { text: "Your request", names: "request" }
+      ? importReview !== undefined ? { text: "Review existing service boundaries", namesRequest: false }
+        : hasArchitectProgress && !staleDelivery ? { text: "Your request", namesRequest: true }
         : staleDelivery
-        ? { text: "Repository is at a different commit", names: "other" }
+        ? { text: "Repository is at a different commit", namesRequest: false }
         : needsServiceChoice(adoption)
-          ? { text: "Choose what Highbay should design", names: "other" }
-          : { text: "Ready to start design", names: "other" }
+          ? { text: "Choose what Highbay should design", namesRequest: false }
+          : { text: "Ready to start design", namesRequest: false }
       : hasDesign
-        ? direction !== undefined ? { text: "What the design covers", names: "other" } : { text: "Your request", names: "request" }
-        : direction !== undefined ? { text: "What the proposal will cover", names: "other" } : { text: "Your request", names: "request" });
+        ? direction !== undefined ? { text: "What the design covers", namesRequest: false } : { text: "Your request", namesRequest: true }
+        : direction !== undefined ? { text: "What the proposal will cover", namesRequest: false } : { text: "Your request", namesRequest: true });
   // The rail's title names the request beside a design or proposal, except
   // where the request's own section carries its heading as a jump target.
   const railTitle = blockedByTests || underway !== undefined || savedDecision ? undefined : "Your request";
@@ -425,7 +423,7 @@ export function BriefView({
   // or the rail's title (beside it) already names it.
   const original = <OriginalBrief brief={brief} stale={staleDelivery} repairView={repairView}
     showCommit={!repairView && !reviewNamesCommit}
-    showHeading={requestInLead ? stage.names !== "request" : railTitle === undefined} />;
+    showHeading={requestInLead ? !stage.namesRequest : railTitle === undefined} />;
 
   function rowNoteFor(target: DiscoverCorrectionTarget): DesignNoteDraft | null {
     return version === undefined ? null : rowCorrection(activeNote, brief.change_id, version, target);
@@ -578,7 +576,7 @@ export function BriefView({
         {check !== undefined && !canStartSaved && !waitsOnCheck && notice !== undefined
           ? <p className="stage-subtitle" role="status">{notice}</p> : null}
         {canStartSaved ? null : checkNotice}
-        {adoptionLeads && !canStartSaved ? adoptionPanel?.(stage.names) : null}
+        {adoptionLeads && !canStartSaved ? adoptionPanel?.(headingNamesCheckout) : null}
         {requestInLead && setupHeading !== undefined && !moveRequestAfterStart ? <>{original}{requestStatus}</> : null}
         {(blockedByTests && direction !== undefined) || savedDecision ? (
           <div className="brief-request-jump">
@@ -640,7 +638,7 @@ export function BriefView({
           </div>
         ) : null}
         {requestInLead && setupHeading !== undefined && moveRequestAfterStart ? <>{original}{requestStatus}</> : null}
-        {adoptionLeads && canStartSaved ? adoptionPanel?.(stage.names) : null}
+        {adoptionLeads && canStartSaved ? adoptionPanel?.(headingNamesCheckout) : null}
         {showEarlierBaseline ? (
           <LinkButton variant="text" disabled={disabled}
             onClick={(event) => onOpenStartingOutput(previousBaseline.op_id, "Earlier baseline tests failed", event.currentTarget)}>

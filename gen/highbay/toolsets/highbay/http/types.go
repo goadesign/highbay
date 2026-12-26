@@ -6305,13 +6305,13 @@ type (
 	WorkingCopyReviewTransport struct {
 		// Identity of this request to review a working copy.
 		ID *WorkingCopyReviewIDTransport `json:"id"`
-		// Path of the Builder's working copy relative to the project.
+		// Path of the worker's working copy relative to the project.
 		Folder *string `json:"folder"`
 		// Whether the observed commit is checked out on a branch or directly.
 		Checkout *WorkingCopyCheckout `json:"checkout"`
 		// Commit checked out when Highbay observed the block.
 		Commit *RepositoryCommitTransport `json:"commit"`
-		// The branch the Builder is assigned to.
+		// The branch the worker is assigned to.
 		ExpectedBranch *string `json:"expected_branch"`
 		// The assigned branch's expected base commit.
 		ExpectedBase *RepositoryCommitTransport `json:"expected_base"`
@@ -6319,9 +6319,9 @@ type (
 		Paths []string `json:"paths"`
 		// Total ordinary uncommitted paths requiring the owner's review.
 		PathCount *int `json:"path_count"`
-		// Number of ignored files the last completed review found in the way of the
-		// assigned branch. The project owner can open the live list to locate those
-		// files.
+		// Number of ignored files the last completed check found in the way of the
+		// branch switch or update. The project owner can open the live list to locate
+		// those files.
 		IgnoredPathCount *int `json:"ignored_path_count,omitempty"`
 		// The specific recovery needed for the listed ordinary paths, when the review
 		// found one.

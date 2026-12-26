@@ -422,6 +422,15 @@ func runGitRead(ctx context.Context, dir string, args ...string) ([]byte, error)
 // runGitReadInput applies the same read limits to queries that accept an
 // explicit list of objects on standard input.
 func runGitReadInput(ctx context.Context, dir string, input io.Reader, args ...string) ([]byte, error) {
+	output, _, err := runGitReadWithDiagnostics(ctx, dir, input, args...)
+	return output, err
+}
+
+// runGitReadWithDiagnostics also returns diagnostics on success, for queries
+// where Git can omit an unreadable result and still exit successfully.
+func runGitReadWithDiagnostics(
+	ctx context.Context, dir string, input io.Reader, args ...string,
+) ([]byte, string, error) {
 	cmd := gitread.Command(ctx, dir, args...)
 	cmd.Stdin = input
 	stdout := &cappedBuffer{limit: gitReadMaxOutput}
@@ -429,26 +438,27 @@ func runGitReadInput(ctx context.Context, dir string, input io.Reader, args ...s
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	err := cmd.Run()
 	if strings.Contains(stderr.buf.String(), "unknown option: --no-lazy-fetch") {
-		return nil, errors.New("Highbay needs Git 2.45 or newer (for --no-lazy-fetch, so its reads never download objects)")
+		return nil, "", errors.New("Highbay needs Git 2.45 or newer (for --no-lazy-fetch, so its reads never download objects)")
 	}
 	if stdout.overflow {
-		return nil, fmt.Errorf("git %s %w", args[0], errGitReadOutputLimit)
+		return nil, "", fmt.Errorf("git %s %w", args[0], errGitReadOutputLimit)
 	}
 	if stderr.overflow {
-		return nil, fmt.Errorf("git %s printed more diagnostics than a layout read allows", args[0])
+		return nil, "", fmt.Errorf("git %s printed more diagnostics than a layout read allows", args[0])
 	}
+	diagnostics := strings.TrimSpace(stderr.buf.String())
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			subcmd := "git"
 			if len(args) > 0 {
 				subcmd = "git " + args[0]
 			}
-			return nil, fmt.Errorf("%s: %w", subcmd, ctxErr)
+			return nil, "", fmt.Errorf("%s: %w", subcmd, ctxErr)
 		}
-		if msg := strings.TrimSpace(stderr.buf.String()); msg != "" {
-			return nil, fmt.Errorf("%s: %w", msg, err)
+		if diagnostics != "" {
+			return nil, "", fmt.Errorf("%s: %w", diagnostics, err)
 		}
-		return nil, err
+		return nil, "", err
 	}
-	return stdout.buf.Bytes(), nil
+	return stdout.buf.Bytes(), diagnostics, nil
 }

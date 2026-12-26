@@ -497,8 +497,9 @@ func TestStudioWorkerPlanUsesTheCurrentParallelLimit(t *testing.T) {
 // TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery verifies:
 //   - |S| == 5 spawns min(|S|, 4) = 4 parallel Builder workers (.highbay-build-1..4)
 //     with s5 queued and pulled automatically by the first finishing worker;
-//   - g0 -> g1 UpdateDependencies: transplants already-"checked" s1 onto g1,
-//     rebases clean active caller s3 onto g1, leaves dirty active s2 worktree
+//   - g0 -> g1 UpdateDependencies: rechecks s1 from its saved commit and
+//     preserves its open checkout, rebases clean active caller s3 onto g1,
+//     leaves dirty active s2 worktree
 //     untouched with CopyOffBranch recovery prose until committed, and rejects
 //     DesignDeps-changing manifest edits;
 //   - PendingBaseGen startup crash recovery reconciles highbay/base-<n>-g<k+1>.
@@ -560,9 +561,19 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	assert.True(t, chk1Done.Passed)
 	assert.Contains(t, chk1Done.Message, `Assigned next queued slice "s5"`)
 
-	assignS5, err := getBuilderMaterial(cp, bCtx(1))
+	// The next assignment has not moved the checked service's open checkout.
+	s1Folder := assigns[1].WorkingFolder
+	s1Branch := testwriter.SliceBranch(1, "s1")
+	s1Head := productionBuildGit(t, s1Folder, "rev-parse", "HEAD")
+	s1Index := productionBuildGit(t, s1Folder, "rev-parse", "--path-format=absolute", "--git-path", "index")
+	s1Manifest := filepath.Join(s1Folder, "go.mod")
+	const laterPath = "services/s1/after_check.go"
+	const laterText = "package s1\n// saved after Highbay checked this service\n"
+	require.NoError(t, os.WriteFile(filepath.Join(s1Folder, laterPath), []byte(laterText), 0o600))
+	indexBefore, err := os.ReadFile(s1Index)
 	require.NoError(t, err)
-	assert.Equal(t, "s5", *assignS5.ServiceKey)
+	manifestBefore, err := os.ReadFile(s1Manifest)
+	require.NoError(t, err)
 
 	// Slot 2 owns a commit and more edits on its assigned slice branch.
 	commitSliceWork(t, assigns[2].WorkingFolder, "s2", "implementation")
@@ -609,8 +620,31 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	require.NotNil(t, startedG1.BaseGeneration)
 	assert.Equal(t, 1, *startedG1.BaseGeneration)
 	g1 := strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BaseBranch(1, 1)))
-	assert.Equal(t, "checked", startedG1.Slices[0].State, "checked s1 must be transplanted and re-verified onto g1")
+	require.Equal(t, "checked", startedG1.Slices[0].State, "s1 passed on g1 while its Builder's copy was still open")
 	assert.Equal(t, 1, startedG1.Slices[0].BaseGeneration)
+	require.NotNil(t, startedG1.Slices[0].SliceCommit)
+	s1Checked := *startedG1.Slices[0].SliceCommit
+	assert.NotEqual(t, s1Head, s1Checked)
+	assert.Equal(t, s1Branch, productionBuildGit(t, s1Folder, "branch", "--show-current"))
+	assert.Equal(t, s1Head, productionBuildGit(t, s1Folder, "rev-parse", "HEAD"))
+	indexAfter, err := os.ReadFile(s1Index)
+	require.NoError(t, err)
+	assert.Equal(t, indexBefore, indexAfter)
+	assertFileContent(t, s1Manifest, string(manifestBefore))
+	assertFileContent(t, filepath.Join(s1Folder, laterPath), laterText)
+	checkedFiles, err := cp.ListServiceCommitFiles(userCtx, &genhighbay.ListServiceCommitFilesPayload{
+		TargetID: startedG1.TargetProgress.Target.ID, ServiceKey: "s1",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, s1Checked, string(checkedFiles.Commit))
+
+	// The Builder can keep a separate commit on s1 before taking s5.
+	productionBuildGit(t, s1Folder, "add", "--", laterPath)
+	productionBuildGit(t, s1Folder, "commit", "-m", "Save separate s1 work")
+	s1Later := productionBuildGit(t, s1Folder, "rev-parse", "HEAD")
+	assignS5, err := getBuilderMaterial(cp, bCtx(1))
+	require.NoError(t, err)
+	assert.Equal(t, "s5", *assignS5.ServiceKey)
 
 	// 3. Slot 2 (dirty .highbay-build-2) calls CheckProject -> refused with CopyOffBranch, dirty file untouched!
 	_, err = cp.CheckProject(bCtx(2))
@@ -658,6 +692,8 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	anc, err := buildCommitInHistory(t.Context(), repo, g1, *finalS1.TargetProgress.AssembledCommit)
 	require.NoError(t, err)
 	assert.True(t, anc, "assembled candidate commit must descend from g1")
+	assert.Equal(t, s1Later, productionBuildGit(t, repo, "rev-parse", "refs/heads/"+s1Branch))
+	assert.Empty(t, productionBuildGit(t, repo, "ls-tree", "--name-only", *finalS1.TargetProgress.AssembledCommit, "--", laterPath))
 
 	// 4. Simulate interrupted PendingBaseGen (g2) before server crash and verify startup reconciliation.
 	cardsDir := cp.cards.dir
@@ -726,6 +762,20 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	_, err = reopened.commitManifestBaseGeneration(t.Context(), repo, "", g1, 1, 2, saved.PendingBaseGen.GoMod+"// tamper\n", saved.PendingBaseGen.GoSum)
 	require.Error(t, err)
 	assert.Equal(t, g2Commit, strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BaseBranch(1, 2))))
+
+	// Drop reports the actual editing branches and retains the checked objects.
+	beforeDrop := productionBuildGit(t, repo, "for-each-ref", "--format=%(refname) %(objectname)")
+	dropped, err := reopened.DropBuild(userCtx, &genhighbay.DropBuildPayload{
+		ChangeID: card.ChangeID, StartedAt: reconciled.StartedAt,
+	})
+	require.NoError(t, err)
+	droppedBuild, ok := dropped.Build.AsStarted()
+	require.True(t, ok)
+	disposition, ok := droppedBuild.Taking.AsDropped()
+	require.True(t, ok)
+	assert.Contains(t, disposition.KeptBranches, s1Branch)
+	assert.Contains(t, disposition.KeptBranches, testwriter.BaseBranch(1, 2))
+	assert.Equal(t, beforeDrop, productionBuildGit(t, repo, "for-each-ref", "--format=%(refname) %(objectname)"))
 }
 
 // TestStudioBuildTesterOnlyResumeAndZeroDiffRefusal verifies:

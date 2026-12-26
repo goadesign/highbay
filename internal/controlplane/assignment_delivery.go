@@ -41,8 +41,10 @@ type (
 
 	// testerDelivery records a read of the current build's test cycle.
 	testerDelivery struct {
-		// tester is the reloaded assignment or verdict to acknowledge.
-		tester *testWriterAssignment
+		// build holds the reloaded assignment or verdict to acknowledge.
+		build *buildFile
+		// material reports whether the reply carries an assignment.
+		material bool
 		// outcome reports whether the reply carries a drop or could_not_run.
 		outcome bool
 	}
@@ -74,6 +76,13 @@ func (c *ControlPlane) commitAssignmentDelivery(
 	return true, nil
 }
 
+// awaitNewBase records a newer assignment base and retires the repair notice
+// for the preceding base. The Builder still has to move the editing branch.
+func (sl *sliceAssignment) awaitNewBase(generation int) {
+	sl.PendingBaseGen = new(generation)
+	sl.RepairNoticeKind = ""
+}
+
 // markDelivered records the Studio Builder's read and retires its notices.
 func (d studioBuilderDelivery) markDelivered() bool {
 	changed := d.build.consumeBuilderCopyResume(d.before, d.slot)
@@ -102,7 +111,13 @@ func (d finishedBuilderClosureDelivery) markDelivered() bool {
 
 // markDelivered records the Tester's read in the current build.
 func (d testerDelivery) markDelivered() bool {
-	return markTesterReceipt(&d.tester.Read, &d.tester.OutcomeRead, d.outcome)
+	tester := &d.build.TestWriter
+	changed := markTesterReceipt(&tester.Read, &tester.OutcomeRead, d.outcome)
+	if review := d.build.testerCopyReview(); d.material && review != nil && review.Resumed {
+		d.build.TesterCopyReview = nil
+		changed = true
+	}
+	return changed
 }
 
 // markDelivered records the Tester's read in the finished build.

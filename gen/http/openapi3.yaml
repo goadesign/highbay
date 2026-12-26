@@ -5658,7 +5658,7 @@ paths:
             tags:
                 - highbay
             summary: check_build_working_copy highbay
-            description: Recheck the working copy the project owner reviewed without modifying its files, index or refs. A completed check returns fresh evidence or retires the request and notifies the assigned Builder. An in-use conflict leaves the previous evidence in place.
+            description: Recheck the working copy the project owner reviewed without modifying its files, index or refs. If the obstruction is gone, Highbay retires the request and resumes the assignment or the Tester's submitted report. An in-use conflict leaves the previous evidence in place. When the branch update has changed, Highbay retries it with a fresh check before writing.
             operationId: highbay#check_build_working_copy
             parameters:
                 - name: target_id
@@ -5903,7 +5903,7 @@ paths:
             tags:
                 - highbay
             summary: list_build_ignored_collision_paths highbay
-            description: List the ignored files that currently block a Builder's switch for an open working copy review, even while the build is paused. Only the project owner can read their path labels. The read changes neither the saved review nor the Builder's assignment.
+            description: List ignored files that currently block a branch switch or update for an open working copy review, even while the build is paused. Only the project owner can read their path labels. The saved review and assignment stay in place.
             operationId: highbay#list_build_ignored_collision_paths
             parameters:
                 - name: cursor
@@ -41871,12 +41871,12 @@ components:
                                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
                             expected_branch:
                                 type: string
-                                description: The branch the Builder is assigned to.
+                                description: The branch the worker is assigned to.
                                 example: p
                                 minLength: 1
                             folder:
                                 type: string
-                                description: Path of the Builder's working copy relative to the project.
+                                description: Path of the worker's working copy relative to the project.
                                 example: s
                                 minLength: 1
                             id:
@@ -41886,7 +41886,7 @@ components:
                                 pattern: ^[0-9a-f]{32}$
                             ignored_path_count:
                                 type: integer
-                                description: Number of ignored files the last completed review found in the way of the assigned branch. The project owner can open the live list to locate those files.
+                                description: Number of ignored files the last completed check found in the way of the branch switch or update. The project owner can open the live list to locate those files.
                                 example: 919384042270463742
                                 format: int64
                                 minimum: 1
@@ -50136,7 +50136,7 @@ components:
                 - submitted_at
         DetachedWorkingCopy:
             type: object
-            description: The Builder's copy is checked out directly at the observed commit.
+            description: The worker's copy is checked out directly at the observed commit.
             example: {}
         DiffPayload:
             type: object
@@ -51520,11 +51520,11 @@ components:
                     maxItems: 50
                 total:
                     type: integer
-                    description: Number of ignored paths blocking the switch in this listing.
+                    description: Number of ignored paths blocking the branch switch or update in this listing.
                     example: 430437459348659455
                     format: int64
                     minimum: 0
-            description: A page of current ignored paths a Builder's branch switch would replace. Reading it does not update the saved review.
+            description: A page of current ignored paths the assigned branch switch or update would replace. Reading it leaves the saved review in place.
             example:
                 next_cursor: 4sr
                 paths:
@@ -86957,7 +86957,7 @@ components:
                     description: Name of the branch checked out in the copy.
                     example: "8"
                     minLength: 1
-            description: The Builder's copy is checked out on a branch.
+            description: The worker's copy is checked out on a branch.
             example:
                 name: "8"
             required:

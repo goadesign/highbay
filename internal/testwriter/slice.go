@@ -70,7 +70,7 @@ var (
 func TransplantOntoBase(
 	ctx context.Context, project, oldBase, newBase, tipCommit string,
 ) (newTip string, conflictPaths []string, err error) {
-	return transplantOntoBase(ctx, project, oldBase, newBase, tipCommit, generatedReplay{})
+	return transplantOntoBase(ctx, project, newBase, tipCommit, []string{oldBase}, generatedReplay{})
 }
 
 // TransplantServiceOntoBase carries a Studio Builder's commits and takes
@@ -78,7 +78,7 @@ func TransplantOntoBase(
 func TransplantServiceOntoBase(
 	ctx context.Context, project, prefix, serviceDir, oldBase, newBase, tipCommit string,
 ) (string, []string, error) {
-	return transplantOntoBase(ctx, project, oldBase, newBase, tipCommit, generatedReplay{
+	return transplantOntoBase(ctx, project, newBase, tipCommit, []string{oldBase}, generatedReplay{
 		prefix: path.Clean(prefix), serviceDir: serviceDir,
 	})
 }
@@ -86,12 +86,8 @@ func TransplantServiceOntoBase(
 // transplantOntoBase replays each commit, or the branch's final tree when
 // it contains merge commits, with the selected generation ownership.
 func transplantOntoBase(
-	ctx context.Context, project, oldBase, newBase, tipCommit string, generated generatedReplay,
+	ctx context.Context, project, newBase, tipCommit string, priorBases []string, generated generatedReplay,
 ) (string, []string, error) {
-	oldB, err := requireCommit(ctx, project, oldBase)
-	if err != nil {
-		return "", nil, err
-	}
 	newB, err := requireCommit(ctx, project, newBase)
 	if err != nil {
 		return "", nil, err
@@ -100,12 +96,23 @@ func transplantOntoBase(
 	if err != nil {
 		return "", nil, err
 	}
-	descends, err := isAncestor(ctx, project, oldB, tip)
-	if err != nil {
-		return "", nil, fmt.Errorf("check ancestry of slice %s from base %s: %w", tip, oldB, err)
+	var oldB string
+	for _, base := range priorBases {
+		prior, err := requireCommit(ctx, project, base)
+		if err != nil {
+			return "", nil, err
+		}
+		descends, err := isAncestor(ctx, project, prior, tip)
+		if err != nil {
+			return "", nil, fmt.Errorf("check ancestry of slice %s from base %s: %w", tip, prior, err)
+		}
+		if descends {
+			oldB = prior
+			break
+		}
 	}
-	if !descends {
-		return "", nil, fmt.Errorf("slice commit %s does not descend from base %s", tip, oldB)
+	if oldB == "" {
+		return "", nil, fmt.Errorf("slice commit %s does not descend from a recorded earlier base", tip)
 	}
 	if tip == oldB || oldB == newB {
 		if oldB == newB {
@@ -550,15 +557,16 @@ func (facts CopyFacts) UncommittedBlocksSliceJoin(number int) bool {
 	return facts.UncommittedCount > 0 && !isEarlierBuilderBranch(facts.Branch, facts.Detached, number)
 }
 
-// RebaseSliceOntoBase moves w's checked-out sliceBranch from oldBase onto
-// newBase when w has no active Git operation or index lock. Builder copies
+// RebaseSliceOntoBase moves w's checked-out sliceBranch onto newBase from the
+// first of priorBases it contains, ordered newest first. Builder copies
+// must have no active Git operation or index lock. They
 // must be clean; Tester copies preserve disjoint uncommitted authored files
 // under eval/ in place via Git's two-tree merge while refreshing generated test
 // outputs. Commit replay runs in Git's object store first, so a disallowed dirty
 // path, overlapping base edit, or content conflict leaves w's authored files,
 // index, and branch ref completely untouched.
 func (w WorkingCopy) RebaseSliceOntoBase(
-	ctx context.Context, role Role, sliceBranch, oldBase, newBase, serviceDir string,
+	ctx context.Context, role Role, sliceBranch, newBase, serviceDir string, priorBases []string,
 ) (SliceRebaseOutcome, string, CopyFacts, error) {
 	if err := w.opened(); err != nil {
 		return 0, "", CopyFacts{}, err
@@ -603,7 +611,7 @@ func (w WorkingCopy) RebaseSliceOntoBase(
 		return SliceRebased, oldHead, facts, nil
 	}
 	generated := generatedReplay{prefix: cleanPrefix, serviceDir: serviceDir, tester: role == TestsRole}
-	newTip, conflict, err := transplantOntoBase(ctx, w.dir, oldBase, newBase, oldHead, generated)
+	newTip, conflict, err := transplantOntoBase(ctx, w.dir, newBase, oldHead, priorBases, generated)
 	if err != nil {
 		// CommandContext can report a killed process without its context
 		// error. Keep both and distinguish the stopped replay from a caller
@@ -628,6 +636,9 @@ func (w WorkingCopy) RebaseSliceOntoBase(
 	}
 	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), copyWriteTimeout)
 	defer cancel()
+	if err := w.refuseIgnoredAdvance(writeCtx, oldHead, newTip); err != nil {
+		return 0, "", CopyFacts{}, err
+	}
 	if facts.UncommittedCount > 0 {
 		preparedOnly, current, err := w.restorePreparedTests(writeCtx, sliceBranch, oldHead)
 		if err != nil {
@@ -675,22 +686,6 @@ func (w WorkingCopy) restorePreparedTests(ctx context.Context, branch, head stri
 		}
 	}
 	return w.restoreTesterForCarry(ctx, head)
-}
-
-// AdvanceCleanSliceToCommit moves w's checked-out sliceBranch and working tree
-// from oldHead to an already-computed commit newTip purely when w is clean on
-// sliceBranch at oldHead. Returns advanced == false without touching w when w
-// is dirty, off-branch, locked, or moved away from oldHead.
-func (w WorkingCopy) AdvanceCleanSliceToCommit(
-	ctx context.Context, role Role, sliceBranch, oldHead, newTip string,
-) (bool, error) {
-	if err := w.opened(); err != nil {
-		return false, err
-	}
-	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), copyWriteTimeout)
-	defer cancel()
-	advanced, _, err := w.advanceCleanSliceToCommit(writeCtx, role, sliceBranch, oldHead, newTip)
-	return advanced, err
 }
 
 // stripRepoPrefix returns the exact module-relative name for a path Git

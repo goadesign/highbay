@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -15,35 +16,18 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+const (
+	// studioTestRequirement and studioTestChecksums model one resolved runtime dependency.
+	studioTestRequirement = "golang.org/x/time v0.16.0"
+	studioTestChecksums   = "golang.org/x/time v0.16.0 h1:vMb6ptszcQMkcwiRTAuNNU50gom6++Q/6gY2hDM6VDE=\n" +
+		"golang.org/x/time v0.16.0/go.mod h1:rVKOqvZeKvrDKTQiAHJ7wmwP0RzleSphoEA9RcdLA0s=\n"
+)
+
 // TestStudioDependencyTargetCarriesIntoAgreedDesign checks that tidying a
 // runtime dependency creates a target and a later design carries its manifests.
 func TestStudioDependencyTargetCarriesIntoAgreedDesign(t *testing.T) {
-
 	daemon := newFakeCheckGo(t)
-
-	const requirement = "golang.org/x/time v0.16.0"
-	const checksums = "golang.org/x/time v0.16.0 h1:vMb6ptszcQMkcwiRTAuNNU50gom6++Q/6gY2hDM6VDE=\n" +
-		"golang.org/x/time v0.16.0/go.mod h1:rVKOqvZeKvrDKTQiAHJ7wmwP0RzleSphoEA9RcdLA0s=\n"
-	daemon.onRun = func(container *checkGoCommand) (string, string, int) {
-		if len(container.Args) < 2 || container.Args[0] != "list" || container.Args[1] != "-mod=mod" {
-			return "", "", 0
-		}
-		for name, extra := range map[string]string{
-			"go.mod": "\nrequire " + requirement + "\n", "go.sum": checksums,
-		} {
-			file := filepath.Join(container.Dir, name)
-			before, err := os.ReadFile(file)
-			if err != nil && (name != "go.sum" || !errors.Is(err, os.ErrNotExist)) {
-				return "", err.Error(), 1
-			}
-			if !strings.Contains(string(before), strings.TrimSpace(extra)) {
-				if err := os.WriteFile(file, append(before, []byte(extra)...), 0o600); err != nil {
-					return "", err.Error(), 1
-				}
-			}
-		}
-		return "", "", 0
-	}
+	daemon.onRun = resolveStudioTestDependency
 
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) { opts.CheckHelper = daemon.checkHelper(t) })
 	project := productionBuildGit(t, repo, "rev-parse", "HEAD")
@@ -56,8 +40,17 @@ func TestStudioDependencyTargetCarriesIntoAgreedDesign(t *testing.T) {
 	require.NoError(t, err)
 	initialID := firstTarget.Progress.Target.ID
 	initialBase := mustOpenBuildFile(t, cp).CurrentBaseCommit()
-	assert.NotContains(t, productionBuildGit(t, repo, "show", initialBase+":go.mod"), requirement)
+	assert.NotContains(t, productionBuildGit(t, repo, "show", initialBase+":go.mod"), studioTestRequirement)
 	builder := asCaller(studioOwner, CallerBuilder)
+	earlier, err := getBuilderMaterial(cp, builder)
+	require.NoError(t, err)
+	require.NotNil(t, earlier.ServiceKey)
+	commitSliceWork(t, earlier.WorkingFolder, *earlier.ServiceKey, "first")
+	checked, err := cp.CheckProject(builder)
+	require.NoError(t, err)
+	require.True(t, requireCheckCompleted(t, checked).Passed)
+	branch := earlier.Branch
+	source := productionBuildGit(t, repo, "rev-parse", "refs/heads/"+branch)
 	_, err = getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	dependencies, err := cp.UpdateDependencies(builder)
@@ -69,7 +62,7 @@ func TestStudioDependencyTargetCarriesIntoAgreedDesign(t *testing.T) {
 	require.NotEqual(t, initialID, dependencyTarget.ID)
 	assert.Equal(t, firstTarget.Progress.Target.Agreements, dependencyTarget.Agreements)
 	dependencyBase := mustOpenBuildFile(t, cp).CurrentBaseCommit()
-	assert.Contains(t, productionBuildGit(t, repo, "show", dependencyBase+":go.mod"), requirement)
+	assert.Contains(t, productionBuildGit(t, repo, "show", dependencyBase+":go.mod"), studioTestRequirement)
 
 	files["docs/design/alpha.md"] += "\nAlpha records the reason for each outcome.\n"
 	evaluated, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: files, Manifests: map[string]string{
@@ -92,8 +85,156 @@ func TestStudioDependencyTargetCarriesIntoAgreedDesign(t *testing.T) {
 		assert.Equal(c, addition.Target, view.OpenBuild.TargetProgress.Target)
 		assert.Equal(c, genhighbay.BuildSetupStateKindReady, view.OpenBuild.TargetProgress.Setup.Progress.Kind())
 	}, time.Minute, 100*time.Millisecond)
-	designBase := mustOpenBuildFile(t, cp).CurrentBaseCommit()
+	current := mustOpenBuildFile(t, cp)
+	designBase := current.CurrentBaseCommit()
 	assert.NotEqual(t, dependencyBase, designBase)
-	assert.Contains(t, productionBuildGit(t, repo, "show", designBase+":go.mod"), requirement)
-	assert.Contains(t, productionBuildGit(t, repo, "show", designBase+":go.sum"), strings.TrimSpace(checksums))
+	assert.Contains(t, productionBuildGit(t, repo, "show", designBase+":go.mod"), studioTestRequirement)
+	assert.Contains(t, productionBuildGit(t, repo, "show", designBase+":go.sum"), strings.TrimSpace(studioTestChecksums))
+	require.Equal(t, *earlier.ServiceKey, current.Slices[0].ServiceKey)
+	assert.Equal(t, "checked", current.Slices[0].State)
+	require.NotNil(t, current.Slices[0].SourceBranch)
+	assert.Equal(t, checkedSliceSource{Commit: source, BaseGeneration: 0}, *current.Slices[0].SourceBranch)
+	assert.Equal(t, source, productionBuildGit(t, repo, "rev-parse", "refs/heads/"+branch))
+}
+
+// TestStudioDependencyTargetKeepsQueuedRepairBase follows one Builder through
+// two direct checks, a failed verification that reopens both services, a
+// dependency update during the first repair, and delivery of the queued repair.
+func TestStudioDependencyTargetKeepsQueuedRepairBase(t *testing.T) {
+	daemon := newFakeCheckGo(t)
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
+		opts.CheckHelper = daemon.checkHelper(t)
+		opts.BuildCacheDir = studioFixtureBuildCache(t)
+		opts.RunsDir = t.TempDir()
+		opts.WrittenTestRuns = &WrittenTestRuns{ReportDir: t.TempDir(), Timeout: time.Minute}
+	})
+	useStudioTwoServiceGeneration(t, cp)
+	card := confirmTwoServiceBuild(t, cp, repo, "chg-queued-repair")
+	owner := asCaller(studioOwner, CallerUser)
+	builder := asCaller(studioOwner, CallerBuilder)
+	start, err := addSingleAgreement(cp, owner, &genhighbay.BuildAgreement{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err)
+	initialID := start.Progress.Target.ID
+	g0 := mustOpenBuildFile(t, cp).CurrentBaseCommit()
+
+	// The single slot checks Alpha and switches to Beta. Both editing branches remain.
+	alpha, err := getBuilderMaterial(cp, builder)
+	require.NoError(t, err)
+	require.Equal(t, new("alpha"), alpha.ServiceKey)
+	commitSliceWork(t, alpha.WorkingFolder, "alpha", "first")
+	alphaTip := productionBuildGit(t, repo, "rev-parse", "refs/heads/"+alpha.Branch)
+	const alphaFile = "services/alpha/impl_first.go"
+	alphaContent := productionBuildGit(t, repo, "show", alphaTip+":"+alphaFile)
+	alphaCheck, err := cp.CheckProject(builder)
+	require.NoError(t, err)
+	require.True(t, requireCheckCompleted(t, alphaCheck).Passed)
+	beta, err := getBuilderMaterial(cp, builder)
+	require.NoError(t, err)
+	require.Equal(t, new("beta"), beta.ServiceKey)
+	commitSliceWork(t, beta.WorkingFolder, "beta", "first")
+	betaCheck, err := cp.CheckProject(builder)
+	require.NoError(t, err)
+	require.True(t, requireCheckCompleted(t, betaCheck).Passed)
+
+	// Seed the accepted suite and its failed verification of the assembled services.
+	checked := mustOpenBuildFile(t, cp)
+	require.Len(t, checked.WorkerSlots, 1)
+	require.NotEmpty(t, checked.AssembledCommit)
+	require.Nil(t, checked.Slices[0].SourceBranch, "Alpha passed directly on its editing branch")
+	checked.TestWriter = testWriterAssignment{State: testsAccepted, Commit: g0, CheckedAt: time.Now().UTC()}
+	checked.ReportNumber = 1
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &checked})
+	failed := failingReport(t, card.RequestRevision, checked.AssembledCommit, reportSpec{
+		SuiteID: "service_acceptance", SuiteCommit: g0, Environment: "sim",
+		Artifacts: map[string]string{"alpha": "a1", "beta": "b1"},
+	})
+	writeTargetVerificationFixture(t, cp, checked, failed)
+	repair, err := getBuilderMaterial(cp, builder)
+	require.NoError(t, err)
+	require.Equal(t, beta.Branch, repair.Branch)
+	assert.Equal(t, g0, repair.BaseCommit)
+	before := mustStartedBuild(t, cp, owner, card.ChangeID).Slices[0]
+	require.Equal(t, "alpha", before.ServiceKey)
+	assert.Equal(t, "queued", before.State)
+	assert.Equal(t, new(initialID), before.AdoptedTargetID)
+	assert.Nil(t, before.UpdateState)
+
+	// Beta publishes a new base, but the queued Alpha branch still holds its old base.
+	daemon.setOnRun(resolveStudioTestDependency)
+	result, err := cp.UpdateDependencies(builder)
+	require.NoError(t, err)
+	require.Contains(t, result.FilesWritten, "go.mod", result.Message)
+	updated := mustStartedBuild(t, cp, owner, card.ChangeID)
+	latestID := updated.TargetProgress.Target.ID
+	require.NotEqual(t, initialID, latestID)
+	latest := mustOpenBuildFile(t, cp)
+	g1 := latest.CurrentBaseCommit()
+	assert.Equal(t, "queued", updated.Slices[0].State)
+	assert.Equal(t, 0, updated.Slices[0].BaseGeneration)
+	assert.Equal(t, new(initialID), updated.Slices[0].AdoptedTargetID)
+	assert.Equal(t, new("waiting"), updated.Slices[0].UpdateState)
+	assert.Equal(t, alphaTip, productionBuildGit(t, repo, "rev-parse", "refs/heads/"+alpha.Branch))
+
+	// Finishing Beta claims Alpha. Reading the repair joins its branch and carries it to g1.
+	betaRepair, err := getBuilderMaterial(cp, builder)
+	require.NoError(t, err)
+	assert.Equal(t, beta.Branch, betaRepair.Branch)
+	assert.Equal(t, g1, betaRepair.BaseCommit)
+	betaCheck, err = cp.CheckProject(builder)
+	require.NoError(t, err)
+	assert.Contains(t, requireCheckCompleted(t, betaCheck).Message, `Assigned next queued slice "alpha"`)
+	list := &genhighbay.ListBuildWorkingCopyFilesPayload{TargetID: latestID, ServiceKey: "alpha"}
+	beforeAdoption, err := cp.ListBuildWorkingCopyFiles(owner, list)
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.RepositoryCommit(g0), beforeAdoption.Base)
+	alreadyClaimed := mustStartedBuild(t, cp, owner, card.ChangeID).Slices[0]
+	assert.Equal(t, new("waiting"), alreadyClaimed.UpdateState)
+	alphaRepair, err := getBuilderMaterial(cp, builder)
+	require.NoError(t, err)
+	require.Equal(t, alpha.Branch, alphaRepair.Branch)
+	assert.Equal(t, g1, alphaRepair.BaseCommit)
+	assert.Equal(t, new(1), alphaRepair.BaseGeneration)
+	tip := productionBuildGit(t, alphaRepair.WorkingFolder, "rev-parse", "HEAD")
+	contains, err := buildCommitInHistory(t.Context(), repo, g1, tip)
+	require.NoError(t, err)
+	assert.True(t, contains, "the assignment's editing branch contains its reported base")
+	assert.Equal(t, alphaContent, productionBuildGit(t, repo, "show", tip+":"+alphaFile))
+	manifest, err := os.ReadFile(filepath.Join(alphaRepair.WorkingFolder, "go.mod"))
+	require.NoError(t, err)
+	assert.Contains(t, string(manifest), studioTestRequirement)
+	files, err := cp.ListBuildWorkingCopyFiles(owner, list)
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.RepositoryCommit(g1), files.Base)
+	assert.Equal(t, genhighbay.RepositoryCommit(tip), files.Head)
+	_, compared := files.Committed.State.AsCompared()
+	assert.True(t, compared)
+	assert.True(t, slices.ContainsFunc(files.Files, func(file *genhighbay.WorkingCopyFile) bool {
+		return file.Name == alphaFile && file.CommittedStatus == "A"
+	}), "Alpha's original committed work is listed")
+	assert.Equal(t, new(latestID), mustStartedBuild(t, cp, owner, card.ChangeID).Slices[0].AdoptedTargetID)
+}
+
+// resolveStudioTestDependency supplies a successful dependency resolution and
+// updates only the check helper's staged manifests.
+func resolveStudioTestDependency(command *checkGoCommand) (string, string, int) {
+	if len(command.Args) < 2 || command.Args[0] != "list" || command.Args[1] != "-mod=mod" {
+		return "", "", 0
+	}
+	for name, extra := range map[string]string{
+		"go.mod": "\nrequire " + studioTestRequirement + "\n", "go.sum": studioTestChecksums,
+	} {
+		file := filepath.Join(command.Dir, name)
+		before, err := os.ReadFile(file)
+		if err != nil && (name != "go.sum" || !errors.Is(err, os.ErrNotExist)) {
+			return "", err.Error(), 1
+		}
+		if !strings.Contains(string(before), strings.TrimSpace(extra)) {
+			if err := os.WriteFile(file, append(before, []byte(extra)...), 0o600); err != nil {
+				return "", err.Error(), 1
+			}
+		}
+	}
+	return "", "", 0
 }

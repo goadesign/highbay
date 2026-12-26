@@ -25,7 +25,8 @@ import (
 // TestViewsPageStopsAndRestartsBaselineTestsInARealBrowser runs the baseline
 // through the real check helper and waits for its held dependency download.
 // The script stops the tests with the keyboard and reloads. It stops a second
-// commit's tests and checks out the first commit again, where it saves a
+// commit's tests, restarts them from the keyboard on Discover and stops them
+// again, and checks out the first commit again, where it saves a
 // request. It opens that request with the second commit checked out and
 // restarts that commit's tests there; they pass, and the request stays saved
 // for the first commit, unsent. It returns to the first commit. Its Restart

@@ -537,8 +537,11 @@ verifies the assembled commit.
 A Builder that needs a new runtime library calls `update_dependencies`. Highbay
 checks that the new `go.mod` and `go.sum` keep the agreed design, the
 generated contract files and the design dependency versions unchanged, commits
-the next base commit, `highbay/base-<n>-g<k+1>`, moves clean slice copies
-onto it, and checks the already checked slices again there.
+the next base commit, `highbay/base-<n>-g<k+1>`, and moves the requesting
+Builder's clean copy onto it. Highbay replays and rechecks the saved commits
+of checked services in separate operation files. A passing recheck keeps the
+service checked and supplies the commit for assembly. The other Builders'
+editing branches and files stay where they left them until they take work.
 
 ### One operation at a time
 
@@ -853,7 +856,9 @@ of [`approve_and_merge`](REFERENCE.md#approve_and_merge) and
 and start time. Drop writes one record and changes no working copy, branch, draft or
 file of the user's: the build's commits stay on its branches, and
 `kept_branches` lists the build's branches, including its base commits and
-slice branches, that hold a commit made after the build's base. From then on
+slice branches, that hold a commit made after the build's base. A slice branch
+still holds the Builder's work as they left it. Highbay also retains any
+rechecked commit it recorded for that slice before the drop. From then on
 Highbay builds nothing on that build, no role has work for it, and the
 Builders' and the Tester's tools are refused with `no_build`. The Architect's
 next `refresh_story` makes the draft again from the project folder, so edits

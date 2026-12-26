@@ -1,4 +1,4 @@
-// This file lists path labels for ignored obstructions in a Builder's copy.
+// This file lists path labels for ignored obstructions in a worker's copy.
 package controlplane
 
 import (
@@ -14,39 +14,50 @@ import (
 
 // ListBuildIgnoredCollisionPaths reads a page of paths the owner can move out
 // of the working copy. It changes neither the saved observation nor the
-// Builder's unread assignment. It does not grant access to any file content.
+// worker's unread assignment. It does not grant access to any file content.
 func (c *ControlPlane) ListBuildIgnoredCollisionPaths(
 	ctx context.Context, p *genhighbay.ListBuildIgnoredCollisionPathsPayload,
 ) (*genhighbay.IgnoredCollisionPage, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok || principal.Kind != CallerUser || principal.ID != c.team.Owner {
-		return nil, genhighbay.MakeForbidden(errors.New("Only the project owner can read the Builder's ignored paths."))
+		return nil, genhighbay.MakeForbidden(errors.New("Only the project owner can read the ignored paths in a working copy review."))
 	}
 	work, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.ignored_collision_paths.list")
 	defer span.End()
 	work, cancel := context.WithTimeout(work, layoutReadTimeout)
 	defer cancel()
 	var page *genhighbay.IgnoredCollisionPage
-	found, err := c.withBuilderCopyReview(work, string(p.TargetID), string(p.ReviewID),
-		func(workspace string, build buildFile, review builderCopyReview) error {
-			copy, facts, err := openBuilderReviewCopy(work, workspace, testwriter.BuilderSlotRole(review.Slot))
+	found, err := c.withWorkingCopyReview(work, string(p.TargetID), string(p.ReviewID),
+		func(workspace string, build buildFile, review selectedCopyReview) error {
+			copy, facts, err := openWorkingCopyForReview(work, workspace, review)
 			if err != nil {
 				if expectedRequestRefusal(err) {
 					return err
 				}
-				return genhighbay.MakeUnavailable(recordBuildError(span, err, "read the Builder's copy"))
+				return genhighbay.MakeUnavailable(recordBuildError(span, err, "read the working copy"))
 			}
-			destination, _ := build.builderCopyDestination(review.Slot)
 			var collisions testwriter.SliceJoinCollisions
-			if facts.Detached || facts.Branch != destination.branch {
-				collisions, err = copy.SliceJoinConflicts(work, destination.branch, destination.joinBase)
+			if review.Advance != nil {
+				paths, current, readErr := review.ignoredAdvancePaths(work, copy, facts)
+				if readErr == nil && !current {
+					return genhighbay.MakeConflict(errors.New("The working copy or its proposed update changed. Use Check again to let Highbay check the next update."))
+				}
+				collisions = testwriter.SliceJoinCollisions{
+					Head: string(review.Evidence.Commit), Destination: review.Advance.Result, Paths: paths,
+				}
+				err = readErr
 			} else {
-				collisions.Head, err = copy.Head(work)
+				destination, _ := build.builderCopyDestination(review.builder.Slot)
+				if facts.Detached || facts.Branch != destination.branch {
+					collisions, err = copy.SliceJoinConflicts(work, destination.branch, destination.joinBase)
+				} else {
+					collisions.Head, err = copy.Head(work)
+				}
 			}
 			if err != nil {
-				return genhighbay.MakeUnavailable(recordBuildError(span, err, "read the Builder's ignored paths"))
+				return genhighbay.MakeUnavailable(recordBuildError(span, err, "read ignored paths"))
 			}
-			page, err = ignoredCollisionPage(review, collisions, p.Cursor)
+			page, err = ignoredCollisionPage(*review.workingCopyReview, collisions, p.Cursor)
 			if err != nil {
 				return err
 			}
@@ -60,7 +71,8 @@ func (c *ControlPlane) ListBuildIgnoredCollisionPaths(
 				return genhighbay.MakeConflict(errors.New("The build target is not ready. Reopen the working copy review when setup finishes."))
 			}
 			latest, ok := current.copyReviewByID(string(p.ReviewID))
-			if !ok || latest.Resumed || latest.Handle != review.Handle ||
+			if !ok || latest.Resumed || latest.role() != review.role() ||
+				(latest.builder != nil && latest.builder.Handle != review.builder.Handle) ||
 				latest.Evidence.ObservedAt != review.Evidence.ObservedAt {
 				return genhighbay.MakeConflict(errors.New("The working copy review changed. Reopen the list."))
 			}
@@ -78,7 +90,7 @@ func (c *ControlPlane) ListBuildIgnoredCollisionPaths(
 // ignoredCollisionPage binds continuation to this review, commit pair and
 // exact raw path list. A change requires opening the live list again.
 func ignoredCollisionPage(
-	review builderCopyReview, collisions testwriter.SliceJoinCollisions, cursor *string,
+	review workingCopyReview, collisions testwriter.SliceJoinCollisions, cursor *string,
 ) (*genhighbay.IgnoredCollisionPage, error) {
 	scope := sha256.New()
 	fmt.Fprintf(scope, "%s\x00%s\x00%s\x00%s\x00", review.TargetID, review.Evidence.ID,

@@ -292,6 +292,13 @@ func (build buildFile) targetProgress(team WorkspaceTeam) *genhighbay.BuildTarge
 		if build.Paused && role.Availability == "connected" {
 			progress.RunningAttachedWorkers = append(progress.RunningAttachedWorkers, worker)
 		}
+		if review := build.testerCopyReview(); role.Role == "test_writer" &&
+			build.TargetSetup.State == "ready" && review != nil && !review.Resumed {
+			progress.WorkerBlockers = append(progress.WorkerBlockers, &genhighbay.BuildWorkerBlocker{
+				Worker: worker, Blocker: genhighbay.NewBuildWorkerBlockWorkingCopyReview(&review.Evidence),
+			})
+			continue
+		}
 		if build.TargetSetup.State != "ready" || (role.Assignment != "unread" && role.Assignment != "nothing_owed") {
 			continue
 		}

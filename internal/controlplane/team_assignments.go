@@ -125,7 +125,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			result.WorkerWorkBlocked = saved.workerWaitReason() != ""
 			checkState, _ := c.testerCheckState(buildState.TesterCheck)
 			result.ReportCheckInFlight = !result.Dropped && saved.TestWriter.State == testsReported &&
-				checkState != checkOperationUnconfirmed
+				checkState != checkOperationUnconfirmed && !saved.testerCopyReviewBlocks()
 			target := saved.newestAcceptedTarget()
 			if target != nil {
 				result.Target = buildTargetResult(target)
@@ -296,7 +296,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				}
 			}
 		}
-		result.TestWriterHasWork = testWork.startup != nil || testWriterHasWork(build)
+		result.TestWriterHasWork = testWork.startup != nil || testWriterHasWork(build) && !saved.testerCopyReviewBlocks()
 		if result.WorkerTasks == nil {
 			result.WorkerTasks = make(map[string]BuildWork, 2)
 		}

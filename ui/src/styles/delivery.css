@@ -37,12 +37,15 @@
   color: var(--muted);
 }
 
+/* Save gives up its emphasis while a check card offers the commit's next
+   step, so the row keeps a primary button's height. */
 .brief-submit {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--s2);
+  min-block-size: var(--primary-control-block-size);
   margin-block-start: var(--s2);
 }
 .brief-submit-note {

@@ -1740,7 +1740,13 @@ with `failure_reason` `stopped` (a baseline), and `adoption.next_action` is
 The stop holds that commit: requests saved on it, before or after the stop,
 stay queued and no check starts for them, after a server restart too. Another
 commit's checks run as usual, and checking out the stopped commit again shows
-the stop. Only [`retry_repository_check`](#retry_repository_check) starts the
+the stop. While the stopped commit is checked out, from the moment the stop is
+accepted, a request with no repository scope or one saved on another commit
+has `SubmittedBrief.action` `none`, and
+[`start_saved_repository_brief`](#start_saved_repository_brief) for it returns
+`conflict` (`409`) with "Restart the dependency check before starting this
+request." or "Restart the tests before starting this request." and saves
+nothing. Only [`retry_repository_check`](#retry_repository_check) starts the
 check again; [`run_baseline_check`](#run_baseline_check) on the stopped commit
 returns `conflict` (`409`). A stop accepted before the check saves its own
 outcome replaces that outcome; once the outcome is saved, the stop returns
@@ -4416,13 +4422,18 @@ checksums using the Builder's service files (adding what the slice's
 packages need, never running `go mod tidy` on the root). It checks the
 proposed changes against the agreed design and commits them to a new shared
 base commit for all slices, `highbay/base-<n>-g<k+1>`, which changes only the
-root `go.mod` and `go.sum`. A clean working copy moves to the new base and
-reports its changed manifests in `files_written`. A working copy with
-uncommitted edits keeps its files. Commit the intended service changes, set
-other edits aside, and call `check_project` or `get_builder_assignment` to
-move it to the new base. Other Builders' active slices move on their next
-call; checked slices are replayed onto the new base and checked again, and a
-slice that no longer passes returns to the queue with a finding.
+root `go.mod` and `go.sum`. The requesting Builder's clean working copy moves
+to the new base and reports its changed manifests in `files_written`. A
+working copy with uncommitted edits keeps its files. Commit the intended
+service changes, set other edits aside, and call `check_project` or
+`get_builder_assignment` to move it to the new base. Other Builders' active
+slices move on their next call. For checked slices Highbay replays the saved
+commits onto the new base and checks them in private operation files. Build
+reviews and assembles the resulting commits while the other Builders'
+branches and folders stay in place. A slice that no longer passes returns to
+the queue with a finding.
+A later assignment carries the Builder's branch and preserves any newer
+work or reports a conflict to resolve.
 
 If Highbay cannot confirm that the Go commands validating new manifests
 stopped, it keeps the current base and returns a
@@ -4989,26 +5000,31 @@ The project owner calls
 from **Check again** in Build. The identifiers name the target and
 review returned by the workspace. Highbay preserves the copy and returns
 current `BuildTargetProgress`. The saved review shows ordinary changes that
-need review and counts the ignored files that the assigned branch would
-replace. Open the owner-only path list to locate those files. Each
-check uses the assigned branch's current tip if the branch exists. When
-both conditions clear, the review leaves Build and Needs you and the Builder
-receives a new assignment notice. A replaced target returns `target_changed`
+need review and counts ignored files the switch or update would replace.
+Open the owner-only path list to locate those files. A switch check uses the
+assigned branch's current tip when it exists. An update check uses the exact
+checkout and proposed replay from the saved review. When the obstruction
+clears, the review leaves Build and Needs you. Highbay reissues the assignment
+or resumes checking the Tester's already submitted report. A replaced target returns `target_changed`
 (`409`). A busy copy or paused build returns `conflict` (`409`). If Git has
 an unfinished operation or an index lock, the response identifies it and Build
-keeps the last completed review. A failed Git read or record write returns
+keeps the last completed review. If the checkout or proposed update has changed,
+the check returns `conflict` and lets Highbay retry with a fresh check before
+writing. A failed Git read or record write returns
 `unavailable` (`503`).
 
 #### `list_build_ignored_collision_paths`
 
 The project owner calls
 `GET /build/target/{target_id}/working-copy-reviews/{review_id}/ignored-paths`
-to locate ignored files that currently block a Builder's branch switch.
+to locate ignored files that currently block a Builder's branch switch or
+the advance of an assigned Builder or Tester branch.
 The list is available for an open review while the build is paused. The
 result contains escaped paths relative to the working copy folder and the
 current count. When present, send `next_cursor` as `cursor` for the next
 page. If the live list changes, the continuation returns `conflict`
-(`409`). Open the list again from its first page. A closed review returns
+(`409`). Open the list again from its first page. If the saved update no
+longer matches the current checkout, use **Check again**. A closed review returns
 `not_found` (`404`). Reading these names grants no access to file contents
 and leaves the saved review and assignment untouched.
 
@@ -5217,15 +5233,17 @@ committed `eval/` module files as they are and adds no generated test code:
 the Tester's preparation generates `eval/` (see **Required tests** below).
 Highbay commits it under its own identity and never changes it. When a Builder
 adds runtime requirements with [`update_dependencies`](#update_dependencies),
-Highbay commits the next generation, `highbay/base-<n>-g1`, and so on; every
-slice moves onto the latest one.
+Highbay commits the next generation, `highbay/base-<n>-g1`, and so on. In
+Build, **Review files** on a checked service shows the changes that passed
+on the latest base, even while the Builder's folder stays on the earlier base.
 
 **Slices.** Each affected service has one slice, worked on its own branch
 `highbay/build-<n>-<service_key>`, which starts at the current base commit.
 Highbay hands slices out in service-key order. A slice is `active` while a
 Builder owns it, `queued` while it waits for one, `needs_changes` after its
 last check failed, and `checked` once a
-[`check_project`](#check_project-on-a-slice) of its committed branch passed.
+[`check_project`](#check_project-on-a-slice) passes on its committed branch
+or Highbay successfully rechecks its saved commit on a new base.
 When a Builder's slice is checked, its next queued slice becomes active on
 the same Builder, which calls `get_builder_assignment` to switch to it. When
 every slice is checked, Highbay merges them onto the base commit into the
@@ -5245,11 +5263,13 @@ its flow and the services they depend on through the C4 model and Pulse; a
 failure whose checks name only `services/<svc>/` paths reopens those
 services; and any failure that cannot be attributed, a scenario that did
 not run or a harness error, or a failure of hidden scenarios only reopens
-every slice. A reopened slice becomes `active` again at the current base
-(`queued` when its Builder already holds another), keeps its branch's
-commits, and is marked unread so its Builder is told to repair it; the
-Builder reads the failure with [`get_verification`](#get_verification). The
-assembled commit is cleared until every slice is checked again.
+every slice. A reopened slice keeps its branch's commits and waits in the
+queue if its Builder already holds another service. If a newer base arrives
+first, Build shows that the repair is waiting to update. Highbay carries the
+branch onto that base when the Builder reads the assignment and the branch
+can be moved. The Builder reads the failure with
+[`get_verification`](#get_verification). The assembled commit is cleared until
+every slice is checked again.
 
 **The build working copies.** Highbay creates linked Git working copies
 inside the project folder: `.highbay-build` (one Builder) or
@@ -5411,7 +5431,10 @@ Marks the open build
 `building`, `passed`, or `merged` build. Records the build's branches that already hold commits beyond
 its starting commit in `kept_branches` (`highbay/build-<n>`,
 `highbay/tests-<n>`, and for a system every `highbay/base-<n>-g<k>` and
-`highbay/build-<n>-<service_key>` branch), stops that build's workers, refuses their tools with
+`highbay/build-<n>-<service_key>` branch). A service's editing branch may still
+be on an earlier base when Highbay retained a passing recheck separately.
+Drop leaves both the editing branch and the retained check intact. It stops
+that build's workers, refuses their tools with
 `no_build`, and causes the next [`refresh_story`](#refresh_story) to remake
 `.highbay-draft` from the project folder. The dropped build no longer blocks starting another build,
 but an agreement drafted before the drop still cannot be built. The Architect

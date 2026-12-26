@@ -1039,6 +1039,7 @@ flowchart LR
   Add --> Target["Saved target and project commit"]
   Target --> Git["Generated base and carried commits"]
   Git --> Team["Builder and Tester assignments"]
+  Git --> Checks["Retained checked commits for file review and assembly"]
 ```
 
 The current build keeps these inputs and progress fields:
@@ -1056,7 +1057,7 @@ The current build keeps these inputs and progress fields:
 | `studio_build`, `attempt_id` | Marks a Studio build, and identifies this start across base advances |
 | `base_generation`, `base_commits`, `pending_base_gen` | The current base generation `k`, the commit of each `highbay/base-<n>-g<k>`, and an advance saved before its commit was published |
 | `design_deps` | The agreed archive versions and checksums, and content digests for imported repository packages outside the authored design |
-| `worker_slots`, `slices` | Each Builder slot's handle, and each affected service's slice: its state, slot, base generation and checked commit |
+| `worker_slots`, `slices` | Each Builder slot's handle and each service slice's state, slot, base generation and checked commit. A carried check also records the editing commit and its base generation. |
 | `assembled_commit` | The candidate commit on `highbay/build-<n>` once every slice is checked; the first base commit on a Tester-only build |
 | `last_repaired_run_id` | The failed run that last reopened slices, so one run reopens them once |
 | `test_writer_only` | Marks a build with no Builder |
@@ -1152,10 +1153,26 @@ Project channel notice.
 to the control plane. The control plane verifies that they preserve the
 agreed design, the generated contract files and the design dependency
 versions, records the transition, then commits a new immutable base,
-`highbay/base-<n>-g<k+1>`. It moves clean slice copies onto it and re-checks
-checked slices there. If the command's Git outcome is uncertain, the saved
-transition lets recovery, when the server starts or before the next dependency
-update, verify or finish the same commit.
+`highbay/base-<n>-g<k+1>`. It moves the requesting Builder's clean copy to the
+new base. It replays the other checked commits and tests their contents in
+private operation files. A Git reference keeps each passing recheck reachable
+before the build record names its commit as checked. Build file review and
+candidate assembly read that saved commit. When the editing branch differs,
+the build record keeps the source commit and its base. If Highbay reopens the
+service, Build reviews its working files against that earlier base until the
+Builder's copy advances.
+A later agreement reuses that work only while the editing branch has no
+checkout and still points to the saved source. A Builder taking work carries
+its actual branch from the newest recorded base it includes, so a separate
+later commit survives the transition. When a base advances, the control plane
+reads the numbered branches of queued services. It records the new base as
+pending for each existing editing branch and keeps that branch's base for
+Build progress and file review. A new service without a branch starts on the
+new base.
+If Git's outcome is uncertain, startup or the next dependency update replays
+the saved transition and validates any retained result before using it.
+Dropping a build preserves its branches and retained checked commits. Git
+ownership checks also use those references to identify another build's work.
 
 **Repair.** When a verification run of the assembled commit fails, the
 control plane decides which slices to reopen using only the Builders' view of
@@ -1281,6 +1298,14 @@ retains the staged arrangement. See [diagram layout operations](REFERENCE.md#sav
 ### The Tester's working copy and the report checker
 
 `internal/testwriter` owns the Builders' and the Tester's working copies—linked Git working copies of the project at `.highbay-build` (or `.highbay-build-1` to `.highbay-build-4`) on slice branches and `.highbay-tests` on `highbay/tests-<n>`—joining each to its branch on the first assignment read, checking build-branch lineage, and preparing, checking and recording accepted tests as a commit on `highbay/tests-<n>`. On a Studio build, `highbay/tests-<n>` starts at `highbay/base-<n>-g0`.
+
+Before advancing an assigned Builder or Tester branch, `internal/testwriter`
+replays its commits onto the new base in Git's object store. It checks the
+files the resulting commit would replace in the current checkout before it
+cleans prepared tests or changes the working files, index, or branch. The
+control plane saves a working copy review for the project owner when ignored
+files block the update. It holds an already submitted Tester report until the
+owner rechecks the copy, then resumes that report through the report checker.
 
 The evaluation module's generated code belongs to the Tester's preparation and
 report check, not to the build start. When the Tester first reads its

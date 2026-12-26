@@ -221,6 +221,9 @@ func (w WorkingCopy) rebaseTesterWithAuthoredWork(
 		facts.ConflictPaths = conflicts
 		return SliceRebaseConflict, "", facts, nil
 	}
+	if err := w.refuseIgnoredAdvance(writeCtx, oldHead, newTip); err != nil {
+		return 0, "", CopyFacts{}, err
+	}
 	if hasGenerated {
 		ok, current, err := w.restoreTesterForCarry(writeCtx, oldHead)
 		if err != nil {

@@ -5,7 +5,7 @@ import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, WorkspaceLink,
 import type { WorkspaceAddress } from "../../domain/journey";
 import type { ReviewDiffProblem } from "../../domain/test-repair";
 import type { RepositoryInspection, RepositoryMigration, RunningRepositoryCheck } from "../../types";
-import { shortCommit, stopHoldsDesign, type AdoptionBadgeVariant, type BoundaryReview, type CheckDetails, type OpenCheckOutput, type serviceCheckStep, type StartState } from "../../domain/adoption";
+import { shortCommit, stopHoldsDesign, type AdoptionBadgeVariant, type BoundaryReview, type OpenCheckOutput, type serviceCheckStep, type StartState } from "../../domain/adoption";
 import {
   canDiscardLegacyCleanup, cleanupConfirmationKey, cleanupConfirmationLabel,
   cleanupStatusSummary, cleanupStoryCheckSummary,
@@ -19,7 +19,7 @@ import {
 import type { AffectedFilesSelection } from "./affected-files-pane";
 import { RepairCheckCard, ReviewDiffNotice, type RepairAttentionTerminal } from "./test-repair-panel";
 import { RunningCheckBadge, RunningCheckNotice, runningCheckStopDescription } from "./running-check-status";
-import { hasRepositoryLayoutReason, RepositoryLayoutReason } from "./adoption-panel";
+import { hasRepositoryLayoutReason, RepositoryLayoutReason } from "./repository-layout-reason";
 
 export interface MigrationServiceCheckState {
   label: string;
@@ -48,7 +48,6 @@ export interface RepositoryMigrationPanelProps {
   diffProblem?: ReviewDiffProblem;
   diffOpen?: boolean;
   failedBaselineCommit?: string;
-  incompleteBaseline?: Pick<CheckDetails, "title">;
   serviceCheck?: MigrationServiceCheckState;
   // repository is Highbay's inspection of the migration's starting commit,
   // when it holds one. A migration ready to plan states its layout reason.
@@ -61,9 +60,6 @@ export interface RepositoryMigrationPanelProps {
   // opens its affected files; no other card on its page shows them then.
   boundaryReview?: BoundaryReview;
   inFeatureBrief?: boolean;
-  // namedByStage: the page heading already names the migration's step, so
-  // the card goes by its plain name.
-  namedByStage?: boolean;
   placement?: "above" | "below";
   attentionTerminal?: RepairAttentionTerminal;
   // migrationActionPending is the migration action waiting for its reply:
@@ -106,13 +102,11 @@ export function RepositoryMigrationPanel({
   diffProblem,
   diffOpen = false,
   failedBaselineCommit,
-  incompleteBaseline,
   serviceCheck,
   repository,
   startingCommitShown = false,
   boundaryReview,
   inFeatureBrief = false,
-  namedByStage = false,
   placement = "above",
   attentionTerminal,
   migrationActionPending,
@@ -159,7 +153,7 @@ export function RepositoryMigrationPanel({
     candidate !== undefined && diffProblem === undefined;
   const status = activeCleanup !== undefined && migration.state === "cleanup"
     ? cleanupStatusSummary(activeCleanup, migration.target_branch, canApproveCleanup)
-    : migrationStatusSummary(migration, failedBaselineCommit, incompleteBaseline);
+    : migrationStatusSummary(migration, failedBaselineCommit);
   const showUnavailableApproval = activeCleanup !== undefined &&
     migration.state === "cleanup" &&
     activeCleanup.state === "ready_for_approval" &&
@@ -216,7 +210,7 @@ export function RepositoryMigrationPanel({
           <h2 id={headingID} ref={headingRef} tabIndex={-1}>
             {activeCleanup !== undefined && migration.state === "cleanup"
               ? "Legacy cleanup"
-              : featureChangeID === undefined || namedByStage ? "Repository migration" : "Migrate to Golden Path first"}
+              : "Repository migration"}
           </h2>
           <div className="adoption-meta">
             <span>Branch <code>{migration.target_branch}</code></span>

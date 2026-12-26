@@ -222,10 +222,7 @@ func TestOlderPassedRunCanEstablishMerged(t *testing.T) {
 	})
 	card := confirmTwoServiceBuild(t, cp, workspace, "x")
 	user := asCaller("alice@example.com", CallerUser)
-	opened, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-	})
-	require.NoError(t, err)
+	opened := startTwoServicePredecessor(t, cp, user, card)
 	plan := cfg.Plan
 	plan.Tests = verify.TestsEvaluator
 	older := assembleCheckedStudioFixture(t, cp, workspace, "old candidate")
@@ -294,8 +291,13 @@ func TestOlderPassedRunCanEstablishMerged(t *testing.T) {
 	require.ErrorAs(t, err, &closedTarget)
 	assert.Nil(t, closedTarget.Target)
 	assert.Equal(t, beforeStaleAction, readBuildFile(t, cp, card.ChangeID))
-	_, err = addSingleAgreement(cp, user, &genhighbay.BuildAgreement{ChangeID: "y", RequestRevision: y.RequestRevision})
+	followUp, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
+		ChangeID: "y", RequestRevision: y.RequestRevision,
+	})
 	require.NoError(t, err)
+	stopped, _ := followUp.Progress.Setup.Progress.AsStopped()
+	require.Equal(t, genhighbay.BuildSetupStateKindReady, followUp.Progress.Setup.Progress.Kind(),
+		"Follow-up Build setup stopped: %+v", stopped)
 	cp.mu.RLock()
 	next, found, err := cp.cards.loadOpenBuild()
 	cp.mu.RUnlock()
