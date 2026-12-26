@@ -57,7 +57,7 @@ interface AdoptionPanelProps {
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
   requestSaved?: boolean;
-  baselinePassNote?: string;
+  baselineRunNote?: string;
   hasUnsavedRequest?: boolean;
   serviceCheckAction?: ServiceCheckActionState;
   outputOpen?: boolean;
@@ -144,7 +144,7 @@ export function AdoptionPanel({
   hideServiceNotice = false,
   strategyChoiceShown = false,
   requestSaved = false,
-  baselinePassNote,
+  baselineRunNote,
   hasUnsavedRequest = false,
   serviceCheckAction,
   outputOpen = false,
@@ -231,7 +231,7 @@ export function AdoptionPanel({
   const runningCheck = summary === undefined ? undefined : runningCheckFor(adoption, baseline?.op_id);
   const currentRun = runningCheck !== undefined && adoption.repository_check_wait === undefined && !summary?.stale;
   const baselineDetail = firstCommitTest ? undefined : canRunBaseline
-    ? [summary?.detail, incompleteCheck ? undefined : "Runs your tests locally.", baselinePassNote].filter(Boolean).join(" ")
+    ? [summary?.detail, baselineRunNote ?? (incompleteCheck ? undefined : "Runs your tests locally.")].filter(Boolean).join(" ")
     : baselineHeld ? discoverOpening ? undefined : heldDesign("baseline", openRequest)
     : stopBaseline === undefined ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" ");
   const baselineButtonLabel = startingBaseline
@@ -420,6 +420,8 @@ export function AdoptionPanel({
               )}
               {runningCheck === undefined && baselineDetail === undefined ? null : (
                 <RunningCheckNotice running={runningCheck} id={baselineNoticeID}
+                  focusCheck="baseline" runningOpID={stopBaseline?.opID ?? runningCheck?.op_id}
+                  takeRestartedNoticeFocus={checkControls?.takeRestartedNoticeFocus}
                   purpose={currentRun ? baselineTestsPurpose : undefined}
                   outdated={runningCheck === undefined ? (
                     <>
@@ -427,7 +429,7 @@ export function AdoptionPanel({
                       {optionalOpeningTest ? "Run now to spot existing failures, or let Highbay check when you start." : diagnosticExcerpt === undefined ? baselineDetail : (
                         <>
                           <code className="check-diagnostic-excerpt">{diagnosticExcerpt}</code>
-                          {canRunBaseline && baselinePassNote !== undefined ? ` ${baselinePassNote}` : null}
+                          {canRunBaseline && baselineRunNote !== undefined ? ` ${baselineRunNote}` : null}
                         </>
                       )}
                     </>
@@ -654,7 +656,7 @@ export function ServiceChoiceSection({
     <div className="adoption-service" data-embedded={embedded || undefined} role="region" aria-label="Service target">
       <div className="adoption-service-head">
         {omitHeading ? null : <strong>Choose what Highbay should design</strong>}
-        <p>Highbay couldn’t identify a server or worker in this module.</p>
+        <p>Which program should Highbay use?</p>
       </div>
       <PillSwitch
         label="Adoption target"

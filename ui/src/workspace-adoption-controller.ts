@@ -850,6 +850,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     stopCheck: checks.stopCheck,
     restartCheck: checks.restartCheck,
     takeRestartFocus: checks.takeRestartFocus,
+    takeRestartedNoticeFocus: checks.takeRestartedNoticeFocus,
     checkNotice: checks.checkNotice,
     takeCheckNoticeFocus: checks.takeCheckNoticeFocus,
     checkChangeFor: checks.checkChangeFor,

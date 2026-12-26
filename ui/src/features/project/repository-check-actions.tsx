@@ -15,15 +15,19 @@ import { RunningCheckNotice, runningCheckStopDescription } from "./running-check
 // panel presents the check, as Discover's migration panel does for its
 // dependency check.
 // takeRestartFocus reports, once, that this page stopped the check with this
-// operation ID, so its Restart takes the focus Stop dropped. Discover can
-// place the stopped check's panel elsewhere than the running one, so the page,
-// not the panel, remembers the stop.
+// operation ID, so its Restart takes the focus Stop dropped.
+// takeRestartedNoticeFocus reports, once, that this page restarted this check
+// kind and a new running operation replaced it, so the running notice takes
+// focus if moving the card dropped it to document.body. Discover can place the
+// stopped check's panel elsewhere than the running one, so the page, not the
+// panel, remembers both transitions.
 export interface RepositoryCheckControls {
   changeFor: (opID: string) => CheckAction<RepositoryCheckChange> | undefined;
   onStop?: (check: RepositoryCheck) => void;
-  onRestart?: (check: RepositoryCheck) => void;
+  onRestart?: (check: RepositoryCheck, keepFocus?: boolean) => void;
   onRetryCleanup?: (opID: string) => void;
   takeRestartFocus: (opID: string) => boolean;
+  takeRestartedNoticeFocus?: (check: RepositoryCheck["check"], runningOpID: string) => boolean;
 }
 
 // checkActionLabels name the check each button affects.
@@ -85,10 +89,11 @@ export function RepositoryCheckButtons({
           disabled={disabled || (restarting ?? null) !== null}
           aria-describedby={describedBy}
           onClick={(event) => {
-            if (document.activeElement === event.currentTarget) {
+            const focused = document.activeElement === event.currentTarget;
+            if (focused) {
               document.getElementById(restartFocusTo)?.focus({ preventScroll: true });
             }
-            onRestart(restart);
+            onRestart(restart, focused);
           }}
         >
           {restarting === "restart" ? "Restarting…" : checkActionLabels[restart.check].restart}
@@ -139,6 +144,8 @@ export function DependencyCheckSection({ adoption, openRequest, discoverOpening,
       {/* A live step sentence says why the check runs; a check an earlier
           server started has none, so its card keeps the reason line. */}
       <RunningCheckNotice running={observation} id={noticeID} noticeRef={noticeRef} live={observation === undefined}
+        focusCheck="dependencies" runningOpID={stop?.opID ?? observation?.op_id}
+        takeRestartedNoticeFocus={controls.takeRestartedNoticeFocus}
         outdated={observation === undefined ? notice : undefined}
         purpose={observation?.progress.type === "unobserved" ? dependencyCheckPurpose : undefined}
         holds={stop === undefined ? undefined : stopHoldsDesign("dependencies")} />

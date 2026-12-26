@@ -8053,8 +8053,7 @@ async function checkBaselineAfterDeviceChange(tab, input, savedAddress) {
   }
   const consequence = await evaluate(tab, `(() => {
     const description = document.getElementById((${normal}).getAttribute('aria-describedby'))?.textContent;
-    return description?.includes("Runs your tests locally.") &&
-      description.includes("Once checks pass, you choose when to start design.") &&
+    return description?.includes("Runs your tests locally without starting design.") &&
       !description.includes("before sending your saved request to the Architect");
   })()`);
   if (!consequence) throw new Error("Testing this saved request did not explain what follows a pass");
