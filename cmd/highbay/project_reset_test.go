@@ -47,7 +47,7 @@ type resetReviewHerdr struct {
 // TestResetAsksForTheFolderNameBeforeRemovingTheProject checks that reset
 // shows what it removes, changes nothing until the person types the
 // project's folder name in a terminal, then ends only this project's agents
-// and removes its state so the next highbay starts a new project.
+// and removes its saved state.
 func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 	cases := []struct {
 		name        string
@@ -58,6 +58,8 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 		uninit      bool
 		// parentProject saves a project in the containing folder only.
 		parentProject bool
+		// keepParent saves a separate parent project beside the project to reset.
+		keepParent bool
 		// noRoot leaves out Highbay's folder for saved projects.
 		noRoot bool
 		// replace starts a new project in the folder while the person
@@ -70,6 +72,7 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 		refusal       string
 	}{
 		{name: "the folder name typed", answer: "shop\n", interactive: true},
+		{name: "a nested project reset keeps its parent", answer: "shop\n", interactive: true, keepParent: true},
 		{name: "another name typed", answer: "shop2\n", interactive: true, refusal: "the folder name did not match. The reset did not proceed"},
 		{name: "a space before the name", answer: " shop\n", interactive: true, refusal: "the folder name did not match. The reset did not proceed"},
 		{name: "an agent started while confirming", launch: true, answer: "shop\n", interactive: true,
@@ -121,6 +124,16 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 				require.NoError(t, lock.Close())
 				require.NoError(t, initErr)
 				require.NoError(t, state.SaveSettings("promotion", []byte(`{}`)))
+			}
+			var savedParent *project.State
+			if tc.keepParent {
+				savedParent, err = runtime.admitAndDiscover(ctx, parent)
+				require.NoError(t, err)
+				lock, err := savedParent.StartLock(ctx)
+				require.NoError(t, err)
+				_, initErr := savedParent.Initialize("uid:test")
+				require.NoError(t, lock.Close())
+				require.NoError(t, initErr)
 			}
 			ours := hc.Terminal{Address: "t1", State: hc.StateLive,
 				Labels: map[string]string{"highbay.managed": "true", "highbay.project": state.Record.ID, "highbay.role": "guide"}}
@@ -198,13 +211,18 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 				"Keeps:   the project's files, every Git branch and commit, your other projects and their agents, "+
 				"and agent sessions you started yourself (they lose access to this project).\n\n"+
 				`Type the folder name "shop" to confirm: `, strings.SplitAfter(out.String(), "to confirm: ")[0])
-			assert.Contains(t, out.String(), " Ended 1 agent. Run highbay in this folder to start a new project.\n")
+			assert.True(t, strings.HasSuffix(out.String(), "Highbay's saved state for "+workspace+" is removed. Ended 1 agent.\n"))
 			assert.Contains(t, events, "hc.kill:t1")
 			assert.NotContains(t, events, "hc.kill:t2", "another project's agent keeps running")
 			assert.NoDirExists(t, state.Dir)
-			next, err := runtime.discover()
+			next, err := runtime.admitAndDiscover(ctx, workspace)
 			require.NoError(t, err)
-			assert.Empty(t, next.Record.ID, "the next highbay starts a new project")
+			if tc.keepParent {
+				assert.Equal(t, savedParent.Record.ID, next.Record.ID)
+				assert.Equal(t, parent, next.Record.Directory)
+			} else {
+				assert.Empty(t, next.Record.ID, "there is no project record in this fixture's folder or its parents")
+			}
 		})
 	}
 }

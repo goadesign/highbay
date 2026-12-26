@@ -139,9 +139,9 @@ var (
 	ErrResetScopeChanged = errors.New("the project's saved state changed since the reset preview")
 )
 
-// InspectReset reads what resetting s removes, without changing anything, and
-// pins the live directory identity of every checkout it found so Reset can
-// verify the exact same checkouts and repositories before removing them. It
+// InspectReset can finish removing verified temporary files from idle checks.
+// It reads what a confirmed reset removes and pins the live directory identity
+// of each checkout so Reset can verify the checkout and repository. It
 // refuses when a test repair or Legacy cleanup checkout holds work that
 // removing it would lose: uncommitted, untracked or ignored files, a lock, or
 // a detached commit no ref keeps. It also refuses a checkout folder that is not
@@ -569,9 +569,10 @@ func resetRetirementFailure(removed []stateCheckout, outcome projectRetirement, 
 			"Check whether it names that exact folder and press Ctrl+C at the prompt without entering the folder name. "+
 			"If the preview does not name the original folder, cleanup is still unconfirmed.")
 	case savedProjectRetired:
-		details = append(details, "The project is reset. Run highbay down to finish removing its saved files.")
+		details = append(details, "The project is reset. When you are ready to stop all local Highbay projects "+
+			"and possibly shared Chorus and Herdr Core services, run highbay down to finish removing its saved files.")
 	case savedProjectRemoved:
-		details = append(details, "The project is reset and its saved files were removed. Run highbay in this folder to start a new project.")
+		details = append(details, "The project is reset and its saved files were removed.")
 	}
 	message := strings.Join(details, " ")
 	if err == nil {

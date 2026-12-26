@@ -51,7 +51,7 @@ var errNoProjectToReset = errors.New("this folder has no Highbay project")
 // reset removes the saved state of the project in the current folder: its
 // changes, builds, verification history, questions, settings, attachments
 // and agent credentials. The project's files and every Git branch and commit
-// stay. The next highbay in the folder starts a new project.
+// stay.
 func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error) {
 	fs := flag.NewFlagSet("reset", flag.ContinueOnError)
 	if err := fs.Parse(args); err != nil {
@@ -184,7 +184,7 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 	default:
 		report += fmt.Sprintf(" Ended %d agents.", len(ended))
 	}
-	_, err = fmt.Fprintln(stdout, report+" Run highbay in this folder to start a new project.")
+	_, err = fmt.Fprintln(stdout, report)
 	return err
 }
 

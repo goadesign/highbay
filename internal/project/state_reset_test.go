@@ -511,7 +511,7 @@ func TestResetStopsAtACheckoutThatChangesDuringRemoval(t *testing.T) {
 			if tc.markerFailure {
 				require.ErrorContains(t, err, "write reset marker")
 				assert.ErrorContains(t, err, want)
-				assert.NotContains(t, err.Error(), "Run highbay down")
+				assert.NotContains(t, err.Error(), "highbay down")
 			} else {
 				require.EqualError(t, err, want)
 			}
@@ -567,7 +567,8 @@ func TestResetReportsUnconfirmedMoveAndCompletedCleanup(t *testing.T) {
 				"Check whether it names that exact folder and press Ctrl+C at the prompt without entering the folder name. " +
 				"If the preview does not name the original folder, cleanup is still unconfirmed."},
 		{name: "cleanup still in progress", outcome: savedProjectRetired,
-			message: "The project is reset. Run highbay down to finish removing its saved files.", down: true},
+			message: "The project is reset. When you are ready to stop all local Highbay projects " +
+				"and possibly shared Chorus and Herdr Core services, run highbay down to finish removing its saved files.", down: true},
 		{name: "close failure after successful cleanup", outcome: savedProjectRemoved, cause: errClose,
 			message: "The project is reset and its saved files were removed."},
 	} {
@@ -583,7 +584,8 @@ func TestResetReportsUnconfirmedMoveAndCompletedCleanup(t *testing.T) {
 			if tc.cause != nil {
 				assert.ErrorIs(t, err, tc.cause)
 			}
-			assert.Equal(t, tc.down, strings.Contains(err.Error(), "Run highbay down"))
+			assert.Equal(t, tc.down, strings.Contains(err.Error(), "highbay down"))
+			assert.NotContains(t, err.Error(), "start a new project")
 			assert.NotContains(t, err.Error(), "reopen")
 		})
 	}

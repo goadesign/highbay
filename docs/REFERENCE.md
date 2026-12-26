@@ -623,9 +623,13 @@ Run `highbay reset` in the project folder to permanently remove the work Highbay
 saved for that project. The command takes no arguments. It previews the full
 project path and what it will remove, stop, and keep. Confirm in an interactive
 terminal by entering the exact folder name. If the prompt says `Type the folder
-name "shop" to confirm`, enter `shop`. Without an exact answer, the project is
-untouched. Run `highbay` in the same folder after a successful reset to start a
-new project with a new Project channel. Earlier messages stay in Chorus.
+name "shop" to confirm`, enter `shop`. Stopping the project server or its
+managed agents and removing the saved project work require that exact
+confirmation. The preview may finish removing verified temporary files from
+idle checks. After a successful reset, run `highbay` from the original project
+folder to start again. Startup looks for a saved project in that folder and
+its parents, so it can reopen a parent project. Earlier Project channel
+messages stay in Chorus.
 
 The reset removes the project's saved changes, designs, builds, verification
 results, questions, settings, attachments, and agent credentials. It removes
@@ -699,9 +703,10 @@ run `highbay reset` from the original project folder to see the preview. Check
 the full path: the preview may find a parent project. Press Ctrl+C at the
 prompt without entering the folder name. If the preview does not name the
 original folder, cleanup is still unconfirmed. If Highbay reports that the
-project was reset but file removal was interrupted,
-[`highbay down`](#highbay-down) finishes the removal when you are ready to stop
-all local projects.
+project was reset but file removal was interrupted, wait until you are ready
+to stop all local Highbay projects and possibly shared Chorus and Herdr Core
+services. Then run [`highbay down`](#highbay-down) to finish removing the
+project's saved files.
 
 <a id="hbay-status"></a>
 ### `highbay status`
