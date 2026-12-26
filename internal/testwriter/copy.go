@@ -93,6 +93,11 @@ type (
 		// rewrite; linkedCopy reads that file only to check that it names
 		// this folder.
 		gitDir string
+		// pin is set on the copy CopyPin.Copy returns, and nil otherwise.
+		// When set, every Git command on dir and Prepare's opening of the
+		// module first pass its Check, so a write never lands in a folder
+		// other than the one the pin's operation opened.
+		pin *CopyPin
 	}
 )
 

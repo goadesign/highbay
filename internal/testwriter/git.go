@@ -618,16 +618,24 @@ func gitEnvFrom(environ []string) []string {
 // git runs one git command on the working copy's repository, with worktree
 // (the copy, or a snapshot of it) as the work tree: --git-dir names the
 // administrative folder found from the project's side, so git never reads the
-// copy's own .git, whose configuration the copy's author could write.
+// copy's own .git, whose configuration the copy's author could write. A
+// pinned copy's own folder first passes the pin's Check.
 func (w WorkingCopy) git(ctx context.Context, worktree string, env []string, args ...string) (string, error) {
+	if err := w.checkPin(worktree); err != nil {
+		return "", err
+	}
 	return git(ctx, worktree, env, append(w.repo(worktree), args...)...)
 }
 
 // gitEntries streams one -z listing of the working copy through gitEntries,
-// naming the copy's repository and worktree as w.git does.
+// naming the copy's repository and worktree as w.git does, with the same pin
+// check.
 func (w WorkingCopy) gitEntries(
 	ctx context.Context, worktree string, env []string, visit func(string) error, args ...string,
 ) error {
+	if err := w.checkPin(worktree); err != nil {
+		return err
+	}
 	return gitEntries(ctx, worktree, env, visit, append(w.repo(worktree), args...)...)
 }
 
