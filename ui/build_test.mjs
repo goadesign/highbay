@@ -1826,7 +1826,7 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
     "There are no Go tests to check in this repository.",
   );
 
-  // Designing-band labels follow the server-projected action before state.
+  // Row labels in Requests and designs follow the server-projected action before state.
   assert.equal(
     deliveryRowLabel(
       { state: "reading", action: "start", delivery: { commit: commitA, state: "sent" } },
@@ -4899,7 +4899,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(blockedDecision.includes("Retained folder for recovery."));
   assert.doesNotMatch(blockedDecision, /Continue this migration on branch|Clean up legacy code|Keep legacy code/);
 
-  // Designing-band row label reflects migration state on the held feature.
+  // The Requests and designs row label reflects migration state on the held feature.
   assert.equal(
     deliveryRowLabel(
       { change_id: "chg-feature", state: "brief_saved", action: "none", delivery: { commit: startCommit, state: "queued", strategy: "migrate_first" } },
@@ -6437,7 +6437,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(completedHtml, /Commit <code>aaaaaaa<\/code>/);
   assert.doesNotMatch(completedHtml, /Your request is saved|Start designing your saved/);
 
-  // Baseline-failed migration copy aligns across Designing row and migration card.
+  // Baseline-failed migration copy aligns across the Requests and designs row and the migration card.
   const waitingMigration = {
     feature_change_id: "chg-feature",
     starting_commit: startCommit,
@@ -21425,7 +21425,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   assert.ok(homeHtml.includes("Read merged design doc") && homeHtml.includes("section=review-and-verification"),
     "Project Home merge banner links directly to the merged design doc verification section");
 
-  await t.test("Discover keeps the focused composer before live Designing rows", () => {
+  await t.test("Discover keeps the focused composer before live Requests and designs rows", () => {
     const { BriefComposer } = bundleModule("src/features/brief/brief-composer.tsx");
     const { createRoot } = uiRequire("react-dom/client");
     const { JSDOM } = uiRequire("jsdom");
@@ -21470,7 +21470,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
       // same control changes style without moving focus out of the draft.
       for (const [designing, submitVariant] of [[[first], "secondary"], [[second, first], "primary"]]) {
         renderHome(designing, submitVariant);
-        const band = host.querySelector('section[aria-label="Designing"]');
+        const band = host.querySelector('section[aria-label="Requests and designs"]');
         assert.ok(host.querySelector("form[data-brief-form]") === form, "a new row must keep the same form");
         assert.ok(dom.window.document.activeElement === field, "a new row must leave focus in the draft");
         assert.equal(field.selectionStart, 12);
@@ -21480,10 +21480,11 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
         assert.equal(submit.dataset.variant, submitVariant, "the submit control follows the card's step");
         assert.equal(form.querySelector("label").textContent, "What do you want to build?");
         assert.equal(band.querySelectorAll("li").length, designing.length);
+        assert.equal(band.querySelector("h2")?.textContent, "Requests and designs");
         assert.ok(form.compareDocumentPosition(readiness) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
           "Repository readiness follows the composer");
         assert.ok(readiness.compareDocumentPosition(band) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
-          "Designing follows repository readiness as its rows arrive");
+          "The list of requests and designs follows the repository checks.");
       }
     } finally {
       React.act(() => root.unmount());
@@ -22220,8 +22221,8 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   assert.deepEqual(JSON.parse(JSON.stringify(mergedLinks.Validate)), { kind: "verdict", id: "chg-m", runID: "run-m" },
     "workspaceStageAddressesFor keeps Validate clickable for merged changes");
 
-  // 6. Replacement proposal in ProjectHome Designing opens its exact request_revision (never looping back to BuildView),
-  //    while a non-building Designing change keeps the canonical ?change=<id> URL.
+  // 6. A replacement proposal listed under Requests and designs opens its exact request_revision (never looping back to BuildView),
+  //    while a listed change that is not building keeps the canonical ?change=<id> URL.
   const { ProjectHome } = bundleModule("src/features/project/project-view.tsx");
   const replacementHomeHtml = renderToStaticMarkup(React.createElement(ProjectHome, {
     workspace: {
@@ -22258,7 +22259,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   assert.ok(replacementHomeHtml.includes("?change=chg-open-build&amp;revision=rev-2"),
     "ProjectChangeRow opens open-build replacement proposals at ?change=<id>&revision=<rev> instead of looping to BuildView");
   assert.ok(replacementHomeHtml.includes('href="/views?change=chg-fresh"'),
-    "ProjectChangeRow keeps canonical ?change=<id> for Designing changes not in open_build");
+    "ProjectChangeRow keeps canonical ?change=<id> for a listed change that is not in open_build");
 
   // 7. Finished workers' terminal requests remain with Activity and Needs you.
   const { WorkspaceBuildStage } = bundleModule("src/workspace-build-stage.tsx");

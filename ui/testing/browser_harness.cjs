@@ -5796,7 +5796,7 @@ async function checkDiscoverReaderFit(tab, selector) {
 // in reading order when another saved request appears on Work.
 async function checkFirstBaselineReadingPlace(tab, input, startButton, baselineButton, words) {
   const field = "document.querySelector('textarea[name=brief]')";
-  const designing = "document.querySelector('section[aria-label=Designing]')";
+  const designing = "document.querySelector('section[aria-label=\"Requests and designs\"]')";
   await evaluate(tab, `(${field}).focus(), true`);
   await tab.dt.send("Input.insertText", { text: words }, tab.sessionId);
   const readingPlace = `({
@@ -5820,7 +5820,7 @@ async function checkFirstBaselineReadingPlace(tab, input, startButton, baselineB
     signal: AbortSignal.timeout(STEP_TIMEOUT_MS),
   });
   if (!added.ok || (await until(tab, `(${designing})?.textContent.includes('A different saved request arrived.')`)).timed_out) {
-    throw new Error("The new saved request did not appear in Designing");
+    throw new Error("The new saved request did not appear in Requests and designs");
   }
   const after = await evaluate(tab, readingPlace);
   if (JSON.stringify(before) !== JSON.stringify(after)) {
@@ -5840,7 +5840,7 @@ async function checkFirstBaselineReadingPlace(tab, input, startButton, baselineB
     if (focus.start) visitedStart = true;
     if (focus.test && visitedStart) return;
   }
-  throw new Error("Tab from the request must reach Start, then Run tests now, before Designing");
+  throw new Error("Tab from the request must reach Start, then Run tests now, before Requests and designs");
 }
 
 // runRepositoryAdoptionScenario drives Discover on an existing Go repository
@@ -5914,7 +5914,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   const baselineButton = "Array.from(document.querySelectorAll('.adoption-actions button')).find(button => /^(Test this commit|Run tests now)$/.test(button.textContent.trim()))";
   const baselinePurpose = "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits.";
   const firstCommit = await evaluate(tab, `document.querySelector('.discover-repository code[title]')?.textContent`);
-  const savedRequests = await evaluate(tab, `document.querySelectorAll('section[aria-label="Designing"] .workspace-rows > li').length`);
+  const savedRequests = await evaluate(tab, `document.querySelectorAll('section[aria-label="Requests and designs"] .workspace-rows > li').length`);
   if (savedRequests < 16) throw new Error("Discover did not show the previously saved requests");
   await captureBriefScreens(tab, input.capture_directory, "adoption-discover");
   await setViewport(tab, 390, 844, true);
@@ -6001,7 +6001,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     const verdictBesideDraft = await until(arrival, `(() => {
       const composer = document.querySelector('.project-composer-card');
       const result = document.querySelector('.adoption-baseline-head');
-      const designing = document.querySelector('section[aria-label=Designing]');
+      const designing = document.querySelector('section[aria-label="Requests and designs"]');
       return result?.textContent.includes('Tests failed') && composer !== null && designing !== null &&
         Boolean(composer.compareDocumentPosition(result) & Node.DOCUMENT_POSITION_FOLLOWING) &&
         Boolean(result.compareDocumentPosition(designing) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -6579,7 +6579,7 @@ async function checkStandaloneBaselineRecovery(tab, input) {
   const nextToRequest = `(() => {
     const composer = document.querySelector('.project-composer-card');
     const check = document.querySelector('.adoption-card');
-    const rows = document.querySelector('section[aria-label=Designing]');
+    const rows = document.querySelector('section[aria-label="Requests and designs"]');
     return composer !== null && check !== null && rows !== null &&
       rows.querySelectorAll('.workspace-rows > li').length >= 16 &&
       Boolean(composer.compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING) &&
@@ -6614,7 +6614,7 @@ async function checkStandaloneBaselineRecovery(tab, input) {
   const requestOffset = tab.requests.length;
   await activateLogControl(tab, start);
   if ((await until(tab, `${stateShown("Tests failed")} && ${nextToRequest} && ${sameDraft}`)).timed_out) {
-    throw new Error("The standalone failure did not stay between the unchanged Work draft and Designing: " +
+    throw new Error("The standalone failure did not stay between the unchanged Work draft and Requests and designs: " +
       JSON.stringify(await context()));
   }
 
@@ -6632,12 +6632,12 @@ async function checkStandaloneBaselineRecovery(tab, input) {
   if ((await until(tab, `Boolean(${testCommit}) && ${nextToRequest} && ${sameDraft} &&
     ${editorOnScreen} === ${beforeFix} && document.activeElement === (${field}) &&
     (${field}).selectionStart === (${field}).value.length`)).timed_out) {
-    throw new Error("The check for the fixed commit did not stay between the Work draft and Designing: " +
+    throw new Error("The check for the fixed commit did not stay between the Work draft and Requests and designs: " +
       JSON.stringify(await context()));
   }
   await activateLogControl(tab, testCommit);
   if ((await until(tab, `${stateShown("Passed")} && ${nextToRequest} && ${sameDraft}`)).timed_out) {
-    throw new Error("The standalone passing result did not stay between the Work draft and Designing: " +
+    throw new Error("The standalone passing result did not stay between the Work draft and Requests and designs: " +
       JSON.stringify(await context()));
   }
   const { repository, baseline } = (await readBrowserWorkspace(tab, input)).adoption;
@@ -6703,7 +6703,7 @@ async function checkBaselineEvidenceAvailability(tab, input, savedRequests) {
     if (test.mode === "incomplete") {
       // Reopen the seeded Work list before testing how its Agents surface
       // shares the viewport with the saved evidence reader.
-      const work = `({ saved: document.querySelectorAll('section[aria-label="Designing"] .workspace-rows > li').length,
+      const work = `({ saved: document.querySelectorAll('section[aria-label="Requests and designs"] .workspace-rows > li').length,
         boxPresent: Boolean(document.querySelector('.workspace-activity-panel')),
         dockState: document.getElementById('highbay-agents')?.dataset.state ?? null,
         agentsVisible: Array.from(document.querySelectorAll(${JSON.stringify(agentsSurface)}))

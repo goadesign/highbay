@@ -302,7 +302,7 @@ page.close();
 page = await openPage(origin, {link: input.link + "-2"});
 const landed = await until(() => page.$('section[aria-label="Merged"] a[href="/views' + search + '"]'),
   "Project did not retain the exact landed verdict link");
-expect(page.text('section[aria-label="Designing"]').includes(input.keptTitle),
+expect(page.text('section[aria-label="Requests and designs"]').includes(input.keptTitle),
   "Work did not keep the newer proposal beside the merged result");
 landed.click();
 await until(() => page.text("main h1") === "Merged into main", "the saved merge was lost after reopening from Project");

@@ -43,7 +43,7 @@ Commit or unstage any staged files before starting. Describe the outcome, who
 needs it, and constraints or existing systems the Architect should know
 about. You can add up to five files, each up to 5 MiB. Select **Start designing**.
 
-Highbay saves your words and files and adds the request to **Designing**. In a
+Highbay saves your words and files and adds the request to **Requests and designs**. In a
 new or established Highbay project, it then contacts the Architect and
 starts one when needed. **Discover** opens for that request and shows when the
 Architect starts, when it waits to open your request, and the checklist steps
@@ -852,7 +852,7 @@ files. In a document, choose **Save edits** or keep typing to resume saving.
 
 ## Going back
 
-Reopen a saved request from **Designing** or its address in the browser. You can
+Reopen a saved request from **Requests and designs** or its address in the browser. You can
 ask for another proposal for the same request or submit a separate request.
 The agreed design remains in use while a proposal waits. When you agree to a
 new proposal, Highbay builds and verifies the new design.

@@ -38,7 +38,7 @@ on that wording.
 | Choosing the proposal for a build | Agree, agreement |
 | Keeping a proposal for later | Not now, Kept for later |
 | Leaving one request out of a build and putting it back | Set aside, Resume |
-| Project and request navigation | Work, Current design, Discover, Design, Build, Validate, Merged |
+| Project and request navigation | Work, Requests and designs, Current design, Discover, Design, Build, Validate, Merged |
 | Parts of a design | Outcome, flow, branch, step, example, backward check, system boundary |
 | Reading the design | Overview, All flows, Walk the design, Architecture, Contracts, Goa source, Design doc, Before and after, History |
 | Editing or restoring a design | Markdown, History, Restore this version |
