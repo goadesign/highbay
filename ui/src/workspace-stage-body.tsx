@@ -721,12 +721,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const readiness = design.snapshot.agreement;
     const workProposal = workspace.designing.find((row) => row.change_id === changeID && row.request_revision === requestRevision);
     const retryReviewID = editableFeedback && workProposal?.retry_review_id === design.snapshot.retry_review_id ? workProposal?.retry_review_id : undefined;
-    const reviewStatus = workProposal !== undefined && workProposal.retry_review_id === undefined &&
-      design.snapshot.retry_review_id !== undefined ? "pending" : design.snapshot.skeptic_status;
+    const reviewStatus = design.snapshot.retry_review_id === undefined ? design.snapshot.skeptic_status : undefined;
     const navigateWithinProposal = (destination: WorkspaceAddress) => onNavigate(destination, selected);
     const reviewRecovery = retryReviewID === undefined
       ? editableFeedback && (reviewStatus === "pending" || reviewStatus === "running") ? "Waiting for the Skeptic." : undefined :
-      <>The design review couldn’t start.{" "}<WorkspaceLink variant="accent"
+      <>The independent review is incomplete.{" "}<WorkspaceLink variant="accent"
         address={{ kind: "change", id: changeID, proposal: { revision: requestRevision, focus: "review-retry" } }}
         onNavigate={navigateWithinProposal}>Retry review in Overview</WorkspaceLink></>;
     const leavesNeedsYou = workspace.waiting.some(({ request }) => (request.type === "review_retry" || request.type === "question" ||

@@ -224,7 +224,11 @@ func (s *Server) StartRole(ctx context.Context, p *genhighbay.StartTeamRolePaylo
 	if err != nil {
 		return userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 	}
-	switch s.team.observed.liveAvailability(s.now(), target, s.team.dependencies.Shell, terminals) {
+	availability, err := s.liveRoleAvailability(ctx, target, terminals)
+	if err != nil {
+		return err
+	}
+	switch availability {
 	case "running":
 		return genhighbay.MakeConflict(errors.New("this agent is already running"))
 	case "connected":
@@ -426,7 +430,11 @@ func (s *Server) restartTargetLocked(
 	if err != nil {
 		return userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 	}
-	if s.team.observed.liveAvailability(s.now(), target, s.team.dependencies.Shell, terminals) == "connected" {
+	availability, err := s.liveRoleAvailability(ctx, target, terminals)
+	if err != nil {
+		return err
+	}
+	if availability == "connected" {
 		return genhighbay.MakeRoleNotRunning(errors.New("that role runs in a session Highbay did not start; restart it there"))
 	}
 	explicit := map[string]*genhighbay.RoleAgentChoice{}
@@ -482,7 +490,11 @@ func (s *Server) startRoles(
 		if err != nil {
 			return userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 		}
-		available := s.team.observed.liveAvailability(s.now(), role, s.team.dependencies.Shell, terminals) != "stopped"
+		availability, err := s.liveRoleAvailability(ctx, role, terminals)
+		if err != nil {
+			return err
+		}
+		available := availability != "stopped"
 		switch {
 		case available && role.Role == "guide" && refuseRunningGuide:
 			return guideAlreadyRunning()

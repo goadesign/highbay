@@ -6474,12 +6474,12 @@ paths:
             tags:
                 - highbay
             summary: retry_design_review highbay
-            description: Help the owner start the Skeptic again after the current proposal's review could not start. Highbay checks the exact owed review before starting or reconnecting a Skeptic. A response confirms a listener is available. The review remains owed until the Skeptic submits its report.
+            description: Make a Skeptic available for the current proposal's incomplete review. Highbay checks the exact owed review and whether the Skeptic stopped or could not start. A response confirms a listener is available. The review remains owed until the Skeptic submits its report.
             operationId: highbay#retry_design_review
             parameters:
                 - name: change_id
                   in: path
-                  description: Change Card holding the current proposal with the failed start.
+                  description: Change Card holding the current proposal whose review needs a Skeptic.
                   required: true
                   type: string
                 - name: review_id
@@ -6504,7 +6504,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: The proposal no longer owes this failed review. Read the current proposal again.'
+                    description: 'conflict: The proposal changed, the review finished, or the team does not show that a Skeptic needs to start. Read the current proposal again.'
                     schema:
                         $ref: '#/definitions/HighbayRetryDesignReviewConflictResponseBody'
                     examples:
@@ -74014,7 +74014,7 @@ definitions:
                 example: Exercitationem modi iure qui.
             retry_review_id:
                 type: string
-                description: Exact current proposal review whose Skeptic start failed. The person can pass it to retry_design_review even while other conditions block Agreement.
+                description: Exact current proposal review that the owner can retry because its launch resolved and no Skeptic is available. The owner can pass it to retry_design_review even while other conditions block Agreement.
                 example: review_zzfyiqx5rzacotkkrchx27jrqz
                 pattern: ^review_[a-z2-7]{26}$
             service_contracts:
@@ -75099,7 +75099,7 @@ definitions:
                       title: c
             skeptic_status:
                 type: string
-                description: Skeptic review state for this revision.
+                description: Saved Skeptic review state for this revision. Running records that the Skeptic started for this review. Team availability can change before the report arrives.
                 example: did_not_run
                 enum:
                     - pending
@@ -89038,7 +89038,7 @@ definitions:
         properties:
             request:
                 type: object
-                description: The proposal ready for agreement, failed review, design question, Design update, agent request, person question, working copy review, or passing verdict.
+                description: The proposal ready for agreement, incomplete review to retry, design question, Design update, agent request, person question, working copy review, or passing verdict.
                 example:
                     type: design_update
                     value:
@@ -89173,7 +89173,7 @@ definitions:
                 example: Qui incidunt aperiam quasi modi.
             retry_review_id:
                 type: string
-                description: Exact current failed review that needs the owner's retry because no Skeptic is available. Open the proposal at request_revision.
+                description: Exact incomplete review that the owner can retry because no Skeptic is available. Open the proposal at request_revision.
                 example: review_zzfyiqx5rzacotkkrchx27jrqz
                 pattern: ^review_[a-z2-7]{26}$
             state:

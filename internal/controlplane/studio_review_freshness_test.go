@@ -537,18 +537,18 @@ const page = await openPage(origin, { link: input.link });
 const findButton = (name) => page.$$("main button").find((button) => button.textContent.trim() === name);
 const loaded = (candidate) => candidate.text("main h1") === input.title;
 const work = await until(() => page.$$("main a").find((link) =>
-  link.textContent.includes(input.title) && link.textContent.includes("Review couldn’t start")), "Work did not link to review recovery");
+  link.textContent.includes(input.title) && link.textContent.includes("Review incomplete")), "Work did not link to review recovery");
 expect(new page.win.URL(work.href).search === recoverySearch, "Work did not link to the exact proposal");
 expect(page.text(".workspace-count") === "1", "Needs you did not count the failed review");
 page.$("#highbay-needs-you-toggle").click();
 const recoveryLink = await until(() => page.$$("#highbay-needs-you-tray a").find((link) =>
-  link.textContent.includes("Review couldn’t start") && link.textContent.includes(input.title)),
+  link.textContent.includes("Review incomplete") && link.textContent.includes(input.title)),
   "Needs you did not explain the failed review");
 expect(new page.win.URL(recoveryLink.href).search === recoverySearch, "Needs you did not link to the exact proposal");
 recoveryLink.click();
 await until(() => loaded(page) && findButton("Retry review"), "the current proposal did not offer Retry");
 expect(page.sent("POST", input.start).length === 0, "opening the recovery link started the review");
-expect(page.doc.body.textContent.includes("The design review couldn’t start."), "the failed startup had no status");
+expect(page.doc.body.textContent.includes("The independent review is incomplete."), "the failed startup had no status");
 
 if (input.defects > 0) {
   expect(page.doc.body.textContent.includes("The Skeptic needs to recheck 4 repairs"), "the four repairs were not assigned to the Skeptic");

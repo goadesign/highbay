@@ -799,7 +799,10 @@ func (s *Server) startDesignRole(
 	if err != nil {
 		return false, nil, userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 	}
-	availability := s.team.observed.liveAvailability(s.now(), role, s.team.dependencies.Shell, terminals)
+	availability, err := s.liveRoleAvailability(ctx, role, terminals)
+	if err != nil {
+		return false, nil, err
+	}
 	if availability != "stopped" {
 		if availability == "running" && firstTask != nil && firstTask.key.Kind != "" {
 			var liveCount int

@@ -695,14 +695,29 @@ func (rev storedRevision) owesSkepticReview() bool {
 	return rev.skepticPass.ReviewID == "" || rev.skepticPass.ReportDigest == ""
 }
 
-// retryReviewID identifies the current attempt the owner can retry. Incomplete
-// designs may also say did_not_run, but only an owed review has an identity.
-func (rev storedRevision) retryReviewID() *genhighbay.ReviewID {
-	if rev.skepticStatus != skepticStatusDidNotRun || !rev.owesSkepticReview() ||
-		rev.skepticPass.ReviewID == "" {
+// attemptedReviewID identifies an exact owed review whose launch has resolved.
+// Pending launches and incomplete proposals do not offer recovery.
+func (rev storedRevision) attemptedReviewID() *genhighbay.ReviewID {
+	if (rev.skepticStatus != skepticStatusDidNotRun && rev.skepticStatus != skepticStatusRunning) ||
+		!rev.owesSkepticReview() || rev.skepticPass.ReviewID == "" {
 		return nil
 	}
 	return new(genhighbay.ReviewID(rev.skepticPass.ReviewID))
+}
+
+// retryableReviewID offers the attempted review after the team confirms its
+// Skeptic stopped or has no registered reviewer. A lost observation cannot
+// establish that an existing reviewer stopped.
+func retryableReviewID(reviewID *genhighbay.ReviewID, team *genhighbay.TeamSnapshot) *genhighbay.ReviewID {
+	if reviewID == nil || team == nil {
+		return nil
+	}
+	for _, role := range team.Roles {
+		if role != nil && role.Role == "skeptic" && role.Availability != "stopped" {
+			return nil
+		}
+	}
+	return reviewID
 }
 
 // newSkepticPass allocates the durable identity of a review before the card publishes it.

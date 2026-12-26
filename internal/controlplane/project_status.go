@@ -83,7 +83,7 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 		// the status names none of its steps; the stage stays.
 		if selected.shown {
 			status.Attention = attention
-			if request := c.projectStatusCardAttention(ctx, selected, team.Roles); request != "" {
+			if request := c.projectStatusCardAttention(ctx, selected, team); request != "" {
 				status.Attention = request
 			}
 		}
@@ -289,7 +289,7 @@ func (selected projectStatusSelection) agreedRevisionLanded() bool {
 // agreement read is recorded on ctx's span, and questions found before it are
 // still named, as Needs you lists them.
 func (c *ControlPlane) projectStatusCardAttention(
-	ctx context.Context, selected projectStatusSelection, roles []*genhighbay.TeamRoleState,
+	ctx context.Context, selected projectStatusSelection, team *genhighbay.TeamSnapshot,
 ) string {
 	record := selected.record
 	if len(record.designUpdatesAwaitingOwner()) > 0 {
@@ -300,7 +300,7 @@ func (c *ControlPlane) projectStatusCardAttention(
 	}
 	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
 	storyState, _ := c.storyOpStateAt(record.owner, wsDir, wsDev, wsIno)
-	request, err := c.proposalRequest(ctx, selected.readable, storyState, record, roles)
+	request, err := c.proposalRequest(ctx, selected.readable, storyState, record, team)
 	if err != nil {
 		span := trace.SpanFromContext(ctx)
 		span.RecordError(err)

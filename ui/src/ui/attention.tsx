@@ -372,7 +372,7 @@ export function NeedsYouTray({
                       ? request.value.prompt
                       : request.type === "verdict"
                         ? "Verification passed. Review result"
-                        : request.type === "review_retry" ? "Review couldn’t start. Retry review" : "Review proposal";
+                        : request.type === "review_retry" ? "Review incomplete. Retry review" : "Review proposal";
                   return (
                     <li key={itemKey} className="needs-you-tray-row">
                       <WorkspaceLink

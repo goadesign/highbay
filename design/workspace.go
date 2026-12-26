@@ -13,7 +13,7 @@ var WorkspaceChange = Type("WorkspaceChange", func() {
 		Enum("brief_saved", "reading", "proposal")
 	})
 	Attribute("request_revision", String, "The proposed revision when state is proposal.")
-	Attribute("retry_review_id", ReviewID, "Exact current failed review that needs the owner's retry because no Skeptic is available. Open the proposal at request_revision.")
+	Attribute("retry_review_id", ReviewID, "Exact incomplete review that the owner can retry because no Skeptic is available. Open the proposal at request_revision.")
 	Attribute("deferral", ProposalDeferral, "Work status for this exact proposal when the owner keeps it for later.")
 	Attribute("delivery", BriefDelivery, "Notification state for a request saved during repository setup.")
 	Attribute("action", BriefAction, "The action the workspace can offer for a saved brief. Absent on a proposal.")
@@ -119,7 +119,7 @@ var WorkspaceWorkingCopyReview = Type("WorkspaceWorkingCopyReview", func() {
 // WorkspaceAttention carries one actual request for the user's attention.
 var WorkspaceAttention = Type("WorkspaceAttention", func() {
 	Description("One request for the project owner's attention.")
-	OneOf("request", "The proposal ready for agreement, failed review, design question, Design update, agent request, person question, working copy review, or passing verdict.", func() {
+	OneOf("request", "The proposal ready for agreement, incomplete review to retry, design question, Design update, agent request, person question, working copy review, or passing verdict.", func() {
 		TypeName("WorkspaceRequest")
 		Attribute("proposal", WorkspaceProposal)
 		Attribute("question", WorkspaceQuestion)

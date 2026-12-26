@@ -1066,6 +1066,55 @@ func ensureSkepticForTest(server *Server, ctx context.Context) error {
 	})
 }
 
+// TestEnsureSkepticChecksTerminalLessReviewer distinguishes lost Chorus
+// evidence, an existing listener, and a confirmed empty swarm before launch.
+func TestEnsureSkepticChecksTerminalLessReviewer(t *testing.T) {
+	server, fakes := teamServer(t)
+	fixtureAssignments(server, false)
+	record, roles := server.currentTeam()
+	skeptic := server.skeptic(record, roles)
+	_, err := registerTestAgent(server, skeptic.Handle, skeptic.Role, skeptic.Folder)
+	require.NoError(t, err)
+	observeCore(t, server, fakes)
+	fakes.chorus.fail(context.DeadlineExceeded)
+	server.team.observed.chorusRead(nil, false)
+	require.Equal(t, genhighbay.RoleAvailability("unknown"), roleOf(t, server, "skeptic").Availability)
+	require.Equal(t, "team_unavailable", errorName(ensureSkepticForTest(server, t.Context())))
+	require.Empty(t, fakes.core.runs)
+
+	// The launch rechecks Chorus even when the cached swarm had nobody in it.
+	server.team.observed.chorusRead(&genchorus.SwarmView{}, true)
+	require.Equal(t, genhighbay.RoleAvailability("stopped"), roleOf(t, server, "skeptic").Availability)
+	fakes.chorus.fail(nil)
+	fakes.chorus.set(func(view *genchorus.SwarmView) {
+		view.Agents = []*genchorus.Agent{{Handle: skeptic.Handle, WatchingOnThisServer: true}}
+	})
+	require.NoError(t, ensureSkepticForTest(server, t.Context()))
+	require.Empty(t, fakes.core.runs)
+
+	fakes.chorus.set(func(view *genchorus.SwarmView) { view.Agents = nil })
+	require.NoError(t, ensureSkepticForTest(server, t.Context()))
+	require.Len(t, fakes.core.runs, 1)
+	role := roleOf(t, server, "skeptic")
+	require.Equal(t, genhighbay.RoleAvailability("unknown"), role.Availability)
+	require.Equal(t, "starting", role.State)
+	observeCore(t, server, fakes)
+	require.Equal(t, genhighbay.RoleAvailability("running"), roleOf(t, server, "skeptic").Availability)
+
+	// Losing Herdr's connection does not report an end. A terminal whose
+	// program finished cleanly confirms the stop even while Chorus is down.
+	server.team.observed.terminalsLost()
+	require.Equal(t, genhighbay.RoleAvailability("unknown"), roleOf(t, server, "skeptic").Availability)
+	terminal, found := fakes.core.record("t1")
+	require.True(t, found)
+	terminal.State, terminal.PID = hc.StateFinished, 0
+	server.team.observed.chorusRead(nil, false)
+	server.team.observed.applyTerminals(hc.Snapshot{Terminals: []hc.Terminal{terminal}}, record.ID)
+	ended := roleOf(t, server, "skeptic")
+	require.Equal(t, genhighbay.RoleAvailability("stopped"), ended.Availability)
+	require.Equal(t, "ended", ended.State)
+}
+
 // TestEnsureSkepticAndDistinctFamilySelection verifies that EnsureSkeptic
 // registers the read-only skeptic in the project folder, prefers a distinct
 // client family from the saved guide choice (falling back to the sole installed

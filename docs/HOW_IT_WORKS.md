@@ -506,11 +506,11 @@ failure modes, trust boundaries, and choices that need an answer. The
 are recorded, select the count in the proposal header or focused question,
 such as **1 review finding**, to read them beside the proposal. If the Skeptic
 finds a defect, the Architect repairs it and the Skeptic checks the repair on
-the current proposal. If the design review couldn’t start, choose **Retry
-review** in the proposal’s **Overview**. The Work list and design reading tabs
-link to the same proposal. You can retry while a question or an outstanding
-repair still prevents Agreement. If the Skeptic still cannot start, Highbay
-shows the reason and the recovery step when available.
+the current proposal. If the Skeptic couldn't start or stopped before submitting
+the review, choose **Retry review** in the proposal’s **Overview**. Work and
+the design reading tabs link to the same proposal. You can retry while a question
+or an outstanding repair still prevents Agreement. If the Skeptic still cannot
+start, Highbay shows the reason and the recovery step when available.
 If the Architect changes what the design does, Highbay starts a review of the
 updated proposal before Agreement. The Skeptic may need to recheck a repair
 that passed on an earlier proposal to verify it still works in the updated
@@ -556,7 +556,7 @@ or **Design doc** to read more about the design. Back returns to the link you
 opened and its place on the same revision. On the last flow of the current
 proposal, use the Agreement controls to decide what to build.
 
-If the independent reviewer (the Skeptic) couldn't start, open the proposal
+If Highbay marks the review **Review incomplete**, open the proposal
 from the retry request in **Needs you** or from **Work**. On **Overview**,
 choose **Retry review** to start the Skeptic for that revision. While the
 Skeptic reviews, **Needs you** shows any questions or other actions that

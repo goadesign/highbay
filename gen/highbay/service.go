@@ -999,10 +999,10 @@ type Service interface {
 	// nothing read. Every owed outcome carries the change, exact revision, and how
 	// to reach the original request.
 	GetSkepticAssignment(context.Context) (res *SkepticAssignmentOutcome, err error)
-	// Help the owner start the Skeptic again after the current proposal's review
-	// could not start. Highbay checks the exact owed review before starting or
-	// reconnecting a Skeptic. A response confirms a listener is available. The
-	// review remains owed until the Skeptic submits its report.
+	// Make a Skeptic available for the current proposal's incomplete review.
+	// Highbay checks the exact owed review and whether the Skeptic stopped or
+	// could not start. A response confirms a listener is available. The review
+	// remains owed until the Skeptic submits its report.
 	RetryDesignReview(context.Context, *RetryDesignReviewPayload) (err error)
 	// Save the Skeptic's findings and assigned defect rechecks for the exact
 	// revision inspected. The server issues IDs for new findings and retains the
@@ -3432,7 +3432,9 @@ type DesignOverview struct {
 	SubjectKind string
 	// Latest system design evaluation state.
 	RefreshState string
-	// Skeptic review state for this revision.
+	// Saved Skeptic review state for this revision. Running records that the
+	// Skeptic started for this review. Team availability can change before the
+	// report arrives.
 	SkepticStatus string
 	// Agreement readiness for proposals that have a current readiness verdict.
 	AgreementState *string
@@ -6492,7 +6494,7 @@ type RetryCheckCleanupPayload struct {
 // RetryDesignReviewPayload is the payload type of the highbay service
 // retry_design_review method.
 type RetryDesignReviewPayload struct {
-	// Change Card holding the current proposal with the failed start.
+	// Change Card holding the current proposal whose review needs a Skeptic.
 	ChangeID string
 	// The retry_review_id returned on that proposal's Studio snapshot.
 	ReviewID ReviewID
@@ -8411,10 +8413,13 @@ type StudioSnapshot struct {
 	DecisionRemovals []*DecisionRemoval
 	// Revision-bound Decision answer records.
 	DecisionAnswers []*DecisionAnswerState
-	// Skeptic review state for this revision.
+	// Saved Skeptic review state for this revision. Running records that the
+	// Skeptic started for this review. Team availability can change before the
+	// report arrives.
 	SkepticStatus string
-	// Exact current proposal review whose Skeptic start failed. The person can
-	// pass it to retry_design_review even while other conditions block Agreement.
+	// Exact current proposal review that the owner can retry because its launch
+	// resolved and no Skeptic is available. The owner can pass it to
+	// retry_design_review even while other conditions block Agreement.
 	RetryReviewID *ReviewID
 	// Server-owned Skeptic findings.
 	SkepticFindings []*SkepticFinding
@@ -10375,9 +10380,9 @@ type WorkspaceAgentRequest struct {
 
 // One request for the project owner's attention.
 type WorkspaceAttention struct {
-	// The proposal ready for agreement, failed review, design question, Design
-	// update, agent request, person question, working copy review, or passing
-	// verdict.
+	// The proposal ready for agreement, incomplete review to retry, design
+	// question, Design update, agent request, person question, working copy
+	// review, or passing verdict.
 	Request WorkspaceRequest
 }
 
@@ -10391,8 +10396,8 @@ type WorkspaceChange struct {
 	State string
 	// The proposed revision when state is proposal.
 	RequestRevision *string
-	// Exact current failed review that needs the owner's retry because no Skeptic
-	// is available. Open the proposal at request_revision.
+	// Exact incomplete review that the owner can retry because no Skeptic is
+	// available. Open the proposal at request_revision.
 	RetryReviewID *ReviewID
 	// Work status for this exact proposal when the owner keeps it for later.
 	Deferral *ProposalDeferral
@@ -18020,7 +18025,9 @@ type jsonDesignOverviewTransport struct {
 	SubjectKind *string `json:"subject_kind"`
 	// Latest system design evaluation state.
 	RefreshState *string `json:"refresh_state"`
-	// Skeptic review state for this revision.
+	// Saved Skeptic review state for this revision. Running records that the
+	// Skeptic started for this review. Team availability can change before the
+	// report arrives.
 	SkepticStatus *string `json:"skeptic_status"`
 	// Agreement readiness for proposals that have a current readiness verdict.
 	AgreementState *string `json:"agreement_state,omitempty"`
@@ -30925,10 +30932,13 @@ type jsonStudioSnapshotTransport struct {
 	DecisionRemovals []*jsonDecisionRemovalTransport `json:"decision_removals"`
 	// Revision-bound Decision answer records.
 	DecisionAnswers []*jsonDecisionAnswerStateTransport `json:"decision_answers"`
-	// Skeptic review state for this revision.
+	// Saved Skeptic review state for this revision. Running records that the
+	// Skeptic started for this review. Team availability can change before the
+	// report arrives.
 	SkepticStatus *string `json:"skeptic_status"`
-	// Exact current proposal review whose Skeptic start failed. The person can
-	// pass it to retry_design_review even while other conditions block Agreement.
+	// Exact current proposal review that the owner can retry because its launch
+	// resolved and no Skeptic is available. The owner can pass it to
+	// retry_design_review even while other conditions block Agreement.
 	RetryReviewID *jsonReviewIDTransport `json:"retry_review_id,omitempty"`
 	// Server-owned Skeptic findings.
 	SkepticFindings []*jsonSkepticFindingTransport `json:"skeptic_findings"`
@@ -37192,9 +37202,9 @@ func validatejsonWorkspaceAgentRequestTransport(value *jsonWorkspaceAgentRequest
 
 // jsonWorkspaceAttentionTransport stores JSON fields until they have been validated.
 type jsonWorkspaceAttentionTransport struct {
-	// The proposal ready for agreement, failed review, design question, Design
-	// update, agent request, person question, working copy review, or passing
-	// verdict.
+	// The proposal ready for agreement, incomplete review to retry, design
+	// question, Design update, agent request, person question, working copy
+	// review, or passing verdict.
 	Request *jsonWorkspaceRequestTransport `json:"request"`
 }
 
@@ -37285,8 +37295,8 @@ type jsonWorkspaceChangeTransport struct {
 	State *string `json:"state"`
 	// The proposed revision when state is proposal.
 	RequestRevision *string `json:"request_revision,omitempty"`
-	// Exact current failed review that needs the owner's retry because no Skeptic
-	// is available. Open the proposal at request_revision.
+	// Exact incomplete review that the owner can retry because no Skeptic is
+	// available. Open the proposal at request_revision.
 	RetryReviewID *jsonReviewIDTransport `json:"retry_review_id,omitempty"`
 	// Work status for this exact proposal when the owner keeps it for later.
 	Deferral *jsonProposalDeferralTransport `json:"deferral,omitempty"`
@@ -176090,7 +176100,7 @@ func validateDesignOverviewJSONValue(path string, value any, description string)
 		case "skeptic_status":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Skeptic review state for this revision.",
+				typed[key], "Saved Skeptic review state for this revision. Running records that the Skeptic started for this review. Team availability can change before the report arrives.",
 			); err != nil {
 				return err
 			}
@@ -190845,7 +190855,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 		case "retry_review_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact current proposal review whose Skeptic start failed. The person can pass it to retry_design_review even while other conditions block Agreement.",
+				typed[key], "Exact current proposal review that the owner can retry because its launch resolved and no Skeptic is available. The owner can pass it to retry_design_review even while other conditions block Agreement.",
 			); err != nil {
 				return err
 			}
@@ -190873,7 +190883,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 		case "skeptic_status":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Skeptic review state for this revision.",
+				typed[key], "Saved Skeptic review state for this revision. Running records that the Skeptic started for this review. Team availability can change before the report arrives.",
 			); err != nil {
 				return err
 			}
@@ -197254,7 +197264,7 @@ func validateWorkspaceAttentionJSONValue(path string, value any, description str
 		case "request":
 			if err := validateWorkspaceAttentionJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The proposal ready for agreement, failed review, design question, Design update, agent request, person question, working copy review, or passing verdict.",
+				typed[key], "The proposal ready for agreement, incomplete review to retry, design question, Design update, agent request, person question, working copy review, or passing verdict.",
 			); err != nil {
 				return err
 			}
@@ -197697,7 +197707,7 @@ func validateWorkspaceChangeJSONValue(path string, value any, description string
 		case "retry_review_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact current failed review that needs the owner's retry because no Skeptic is available. Open the proposal at request_revision.",
+				typed[key], "Exact incomplete review that the owner can retry because no Skeptic is available. Open the proposal at request_revision.",
 			); err != nil {
 				return err
 			}

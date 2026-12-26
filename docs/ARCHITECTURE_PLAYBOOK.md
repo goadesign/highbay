@@ -723,9 +723,13 @@ Skeptic. The server starts it in its private folder with a coding agent of a dif
 saved choice when one is installed. When both use the same family, or only one
 family is installed, the card's `skeptic_status` reads `same_model_family`.
 When the Skeptic cannot start, the card reports `did_not_run` and the review
-stays owed. The project owner can retry the exact failed review from its
-proposal. The project server serializes the review check, agent launch and
-outcome write with its existing agent launch lock. The control plane releases
+stays owed. A successful launch records `running` even if the Skeptic later
+stops before submitting the report. The project owner can retry the exact
+incomplete review when the team confirms the Skeptic stopped or has no
+registered reviewer. The project server serializes the review check, agent
+launch and outcome write with its existing agent launch lock. It checks Herdr
+Core before starting a reviewer, and checks Chorus when a registered reviewer
+could be attached outside the observed terminals. The control plane releases
 the card lock during launch and saves the outcome only while the current
 proposal still owes that review. A report accepted during launch keeps its
 result. The person can explicitly waive a review when all other Agreement

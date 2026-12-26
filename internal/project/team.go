@@ -137,6 +137,8 @@ type (
 		Handle     string
 		Folder     string
 		ServiceKey string
+		// Registered means this role has a saved project credential.
+		Registered bool
 		// ManagedStopped is the last recorded lifecycle decision for this handle.
 		ManagedStopped bool
 		// HasManagedBinding reports whether Highbay still owns a saved terminal address.
@@ -180,6 +182,7 @@ func registeredTeamRoles(agents map[string]agentRecord) []teamRole {
 					Handle:     handle,
 					Folder:     agent.Folder,
 					ServiceKey: agent.ServiceKey,
+					Registered: true,
 				})
 			}
 		}

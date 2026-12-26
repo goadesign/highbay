@@ -2,6 +2,7 @@
 package project
 
 import (
+	"context"
 	"iter"
 	"slices"
 	"time"
@@ -10,14 +11,27 @@ import (
 	"github.com/goadesign/highbay/internal/hc"
 )
 
-// liveAvailability classifies the terminals from a fresh Herdr Core read
-// before a command starts, restarts, or routes a message to a role.
-func (o *teamObservation) liveAvailability(
-	now time.Time, role teamRole, shell string, terminals []hc.Terminal,
-) genhighbay.RoleAvailability {
+// liveRoleAvailability checks the terminals from a fresh Herdr Core read.
+// If a registered Skeptic can still be attached outside those terminals,
+// read Chorus before starting a replacement. An outage proves no absence.
+func (s *Server) liveRoleAvailability(
+	ctx context.Context, role teamRole, terminals []hc.Terminal,
+) (genhighbay.RoleAvailability, error) {
+	now := s.now()
+	if len(terminals) == 0 && skepticMayBeAttached(role) {
+		view, err := s.readChorus(ctx, "")
+		if err != nil {
+			return "unknown", userTeamError(teamUnavailable(ctx, "observe_skeptic", "chorus"))
+		}
+		if chorusAgentPresent(view, now, role.Handle) {
+			return "connected", nil
+		}
+		return "stopped", nil
+	}
+	o := &s.team.observed
 	o.mu.RLock()
 	defer o.mu.RUnlock()
-	return o.roleAvailability(now, role, shell, slices.Values(terminals), true)
+	return o.roleAvailability(now, role, s.team.dependencies.Shell, slices.Values(terminals), true), nil
 }
 
 // roleAvailability uses live terminal ownership first, then the outcome of
@@ -47,12 +61,26 @@ func (o *teamObservation) roleAvailability(
 	if sawTerminal {
 		return "stopped"
 	}
-	if !role.HasManagedBinding && !role.ManagedStopped &&
-		(role.Role == "guide" || role.Role == "skeptic") && o.present(now, role.Handle) {
+	if skepticMayBeAttached(role) {
+		if !o.chorusConnected || o.view == nil {
+			return "unknown"
+		}
+		if chorusAgentPresent(o.view, now, role.Handle) {
+			return "connected"
+		}
+	}
+	if role.Role == "guide" && !role.HasManagedBinding && !role.ManagedStopped &&
+		o.chorusConnected && chorusAgentPresent(o.view, now, role.Handle) {
 		return "connected"
 	}
 	if !terminalsKnown {
 		return "unknown"
 	}
 	return "stopped"
+}
+
+// skepticMayBeAttached identifies a registered reviewer whose managed binding
+// and last managed stop cannot establish who currently holds the role.
+func skepticMayBeAttached(role teamRole) bool {
+	return role.Role == "skeptic" && role.Registered && !role.HasManagedBinding && !role.ManagedStopped
 }

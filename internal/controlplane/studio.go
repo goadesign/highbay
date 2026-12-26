@@ -65,7 +65,7 @@ type (
 const (
 	// skepticStatusPending indicates a 4-layer draft revision awaiting Skeptic review.
 	skepticStatusPending = "pending"
-	// skepticStatusRunning indicates the Skeptic is actively reviewing the revision.
+	// skepticStatusRunning records that a Skeptic became available for this review.
 	skepticStatusRunning = "running"
 	// skepticStatusReviewed indicates an independent model family completed review.
 	skepticStatusReviewed = "reviewed"

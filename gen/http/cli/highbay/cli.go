@@ -870,7 +870,7 @@ func ParseEndpoint(
 	highbayChangeDesignAnswerFlags.Var(highbayChangeDesignAnswerChangeIDFlag, "change-id", "Change Card owning the update.")
 	highbayChangeDesignAnswerFlags.Var(highbayChangeDesignAnswerUpdateIDFlag, "update-id", "Saved Design update to act on.")
 	highbayExportAgreedDesignViewFlags.Var(highbayExportAgreedDesignViewBodyFlag, "body", "")
-	highbayRetryDesignReviewFlags.Var(highbayRetryDesignReviewChangeIDFlag, "change-id", "Change Card holding the current proposal with the failed start.")
+	highbayRetryDesignReviewFlags.Var(highbayRetryDesignReviewChangeIDFlag, "change-id", "Change Card holding the current proposal whose review needs a Skeptic.")
 	highbayRetryDesignReviewFlags.Var(highbayRetryDesignReviewReviewIDFlag, "review-id", "The retry_review_id returned on that proposal's Studio snapshot.")
 	highbaySubmitDesignReviewFlags.Var(highbaySubmitDesignReviewBodyFlag, "body", "")
 	highbaySubmitDesignReviewFlags.Var(highbaySubmitDesignReviewChangeIDFlag, "change-id", "Reviewed Change Card identifier.")
@@ -2479,7 +2479,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    change-design-answer: Replace one accepted answer in its exact Design update on the proposal the person read if the choice still matches the receipt they opened. Keep the update ID and the other choices in order. Repeating an identical accepted replacement on the current proposal returns the saved update. After the person declines a proposal, return the update to the Architect once all remaining choices have been reviewed on the current design. A correction to an answer the Architect reported as blocked resumes the assignment.`)
 	fmt.Fprintln(os.Stderr, `    export-agreed-design-view: Render one diagram from the owner's exact agreed revision, including an earlier agreement. Spatial views use the saved arrangement and flow views can render as sequences. Export does not change the design.`)
 	fmt.Fprintln(os.Stderr, `    get-skeptic-assignment: Return the authenticated Skeptic's next review and the calls valid from it. The read returns when work is owed or waits up to about 30 seconds for work to appear. A waived review of a replaced Agreement is offered while the exact Agreement is in the open build's newest accepted target. A landing Highbay sees in Git closes the build for this decision. Reading it marks nothing read. Every owed outcome carries the change, exact revision, and how to reach the original request.`)
-	fmt.Fprintln(os.Stderr, `    retry-design-review: Help the owner start the Skeptic again after the current proposal's review could not start. Highbay checks the exact owed review before starting or reconnecting a Skeptic. A response confirms a listener is available. The review remains owed until the Skeptic submits its report.`)
+	fmt.Fprintln(os.Stderr, `    retry-design-review: Make a Skeptic available for the current proposal's incomplete review. Highbay checks the exact owed review and whether the Skeptic stopped or could not start. A response confirms a listener is available. The review remains owed until the Skeptic submits its report.`)
 	fmt.Fprintln(os.Stderr, `    submit-design-review: Save the Skeptic's findings and assigned defect rechecks for the exact revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A waived review is saved against the Agreement that adopted it. Highbay checks the next work before accepting a new report and returns that work in the same envelope as get_skeptic_assignment. An exact replay returns the current work or confirms prior acceptance if Highbay cannot read the next assignment.`)
 	fmt.Fprintln(os.Stderr, `    record-dissent-response: Record the Architect's reason for keeping a proposal after a dissent. The saved finding keeps the Skeptic's original observation.`)
 	fmt.Fprintln(os.Stderr, `    save-diagram-layout: Save C4 element coordinates, edge bend points, and deleted flags for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.`)
@@ -5226,10 +5226,10 @@ func highbayRetryDesignReviewUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Help the owner start the Skeptic again after the current proposal's review could not start. Highbay checks the exact owed review before starting or reconnecting a Skeptic. A response confirms a listener is available. The review remains owed until the Skeptic submits its report.`)
+	fmt.Fprintln(os.Stderr, `Make a Skeptic available for the current proposal's incomplete review. Highbay checks the exact owed review and whether the Skeptic stopped or could not start. A response confirms a listener is available. The review remains owed until the Skeptic submits its report.`)
 
 	// Flags list
-	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card holding the current proposal with the failed start.`)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card holding the current proposal whose review needs a Skeptic.`)
 	fmt.Fprintln(os.Stderr, `    -review-id STRING: The retry_review_id returned on that proposal's Studio snapshot.`)
 
 	fmt.Fprintln(os.Stderr)

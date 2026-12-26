@@ -391,7 +391,8 @@ func (f *teamServiceFixture) StartBuildWorkers(ctx context.Context, _ genhighbay
 func (f *teamServiceFixture) AssignmentNotified(AssignmentGeneration) bool { return false }
 
 // EnsureSkeptic serializes the card owner's start and status update like the
-// project service, using an optional hook in place of a terminal.
+// project service. A successful default launch registers a running Skeptic
+// when the fixture had no reviewer. A hook can model another outcome.
 func (f *teamServiceFixture) EnsureSkeptic(
 	ctx context.Context, review func(context.Context, func() error) error,
 ) error {
@@ -400,6 +401,14 @@ func (f *teamServiceFixture) EnsureSkeptic(
 	return review(ctx, func() error {
 		f.mu.Lock()
 		hook := f.ensureSkeptic
+		if hook == nil && !slices.ContainsFunc(f.snapshot.Roles, func(role *genhighbay.TeamRoleState) bool {
+			return role != nil && role.Role == "skeptic"
+		}) {
+			f.snapshot.Roles = append(f.snapshot.Roles, &genhighbay.TeamRoleState{
+				Role: "skeptic", Handle: "skeptic-1", Availability: "running",
+				State: "working", Attention: "none", Assignment: "unread",
+			})
+		}
 		f.mu.Unlock()
 		if hook != nil {
 			return hook(ctx)

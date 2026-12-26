@@ -620,7 +620,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	Attribute("decision_removals", ArrayOf(DecisionRemoval), "Previously accepted choices whose removal still needs a response.")
 	Attribute("decision_answers", ArrayOf(DecisionAnswerState), "Revision-bound Decision answer records.")
 	studioSkepticStatus()
-	Attribute("retry_review_id", ReviewID, "Exact current proposal review whose Skeptic start failed. The person can pass it to retry_design_review even while other conditions block Agreement.")
+	Attribute("retry_review_id", ReviewID, "Exact current proposal review that the owner can retry because its launch resolved and no Skeptic is available. The owner can pass it to retry_design_review even while other conditions block Agreement.")
 	Attribute("skeptic_findings", ArrayOf(SkepticFinding), "Server-owned Skeptic findings.")
 	Attribute("defects_to_recheck", ArrayOf(String), "Finding IDs the Skeptic must recheck on this proposal. Empty when no check is owed.")
 	Attribute("agreement", StudioAgreementReadiness, "Server-evaluated Agreement gate readiness, present if and only if subject_kind is proposal.")
@@ -912,13 +912,13 @@ func studioMethods() {
 	})
 
 	Method("retry_design_review", func() {
-		Description("Help the owner start the Skeptic again after the current proposal's review could not start. Highbay checks the exact owed review before starting or reconnecting a Skeptic. A response confirms a listener is available. The review remains owed until the Skeptic submits its report.")
+		Description("Make a Skeptic available for the current proposal's incomplete review. Highbay checks the exact owed review and whether the Skeptic stopped or could not start. A response confirms a listener is available. The review remains owed until the Skeptic submits its report.")
 		Payload(func() {
-			Attribute("change_id", String, "Change Card holding the current proposal with the failed start.")
+			Attribute("change_id", String, "Change Card holding the current proposal whose review needs a Skeptic.")
 			Attribute("review_id", ReviewID, "The retry_review_id returned on that proposal's Studio snapshot.")
 			Required("change_id", "review_id")
 		})
-		Error("conflict", ErrorResult, "The proposal no longer owes this failed review. Read the current proposal again.")
+		Error("conflict", ErrorResult, "The proposal changed, the review finished, or the team does not show that a Skeptic needs to start. Read the current proposal again.")
 		Error("unprocessable", ErrorResult, "A coding-agent setting must be corrected before the Skeptic can start.")
 		Error("team_unavailable", ErrorResult, "Highbay could not read the current review, start the Skeptic, or save the launch result.")
 		HTTP(func() {

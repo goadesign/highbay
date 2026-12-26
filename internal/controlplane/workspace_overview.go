@@ -331,7 +331,7 @@ func (c *ControlPlane) appendProposalRequests(
 	row *genhighbay.WorkspaceChange,
 ) error {
 	card := record.latest().card
-	request, err := c.proposalRequest(ctx, state.records, state.storyEvaluation.State, record, overview.Team.Roles)
+	request, err := c.proposalRequest(ctx, state.records, state.storyEvaluation.State, record, overview.Team)
 	row.RetryReviewID = request.retryReviewID
 	deferral := row.Deferral
 	if deferral != nil {
@@ -378,15 +378,11 @@ func (c *ControlPlane) appendProposalRequests(
 // must not hold c.mu.
 func (c *ControlPlane) proposalRequest(
 	ctx context.Context, records []storedChangeCard, storyState string, record storedChangeCard,
-	roles []*genhighbay.TeamRoleState,
+	team *genhighbay.TeamSnapshot,
 ) (proposalRequest, error) {
 	var request proposalRequest
 	revision := record.latest()
-	if retry := revision.retryReviewID(); retry != nil && !slices.ContainsFunc(roles, func(role *genhighbay.TeamRoleState) bool {
-		return role.Role == "skeptic" && (role.Availability == "running" || role.Availability == "connected")
-	}) {
-		request.retryReviewID = retry
-	}
+	request.retryReviewID = retryableReviewID(revision.attemptedReviewID(), team)
 	card := revision.card
 	workflow, err := record.revisionWorkflow(revision)
 	if err != nil {

@@ -1,4 +1,4 @@
-// The latest proposal offers one recovery action for the exact review whose start failed.
+// The latest proposal offers one recovery action for the exact incomplete review.
 import React, { useState } from "react";
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
 import { Alert, Button } from "../../ui";
@@ -40,7 +40,7 @@ export function ProposalReviewRetry({ changeID, reviewID, request, onRefresh, av
   if (available) return <p className="overview-status" role="status">Waiting for the Skeptic.</p>;
   return (
     <Alert variant="warning" data-review-retry="">
-      <p role="status">The design review couldn’t start.</p>
+      <p role="status">The independent review is incomplete.</p>
       {failure === undefined ? null : <p role="alert">{failure}</p>}
       <Button variant={secondary ? "secondary" : "primary"} availability={availability}
         busy={starting} busyLabel="Retrying review…" onClick={(event) => void retry(event.currentTarget)}>

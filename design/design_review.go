@@ -185,7 +185,7 @@ func studioRefreshState() {
 
 // studioSkepticStatus declares the same skeptic status for full and focused design reads.
 func studioSkepticStatus() {
-	Attribute("skeptic_status", String, "Skeptic review state for this revision.", func() {
+	Attribute("skeptic_status", String, "Saved Skeptic review state for this revision. Running records that the Skeptic started for this review. Team availability can change before the report arrives.", func() {
 		Enum("pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run")
 	})
 }

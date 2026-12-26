@@ -2728,7 +2728,7 @@ func (c *Client) GetSkepticAssignment(ctx context.Context) (res *SkepticAssignme
 // RetryDesignReview calls the "retry_design_review" endpoint of the "highbay"
 // service.
 // RetryDesignReview may return the following errors:
-//   - "conflict" (type *goa.ServiceError): The proposal no longer owes this failed review. Read the current proposal again.
+//   - "conflict" (type *goa.ServiceError): The proposal changed, the review finished, or the team does not show that a Skeptic needs to start. Read the current proposal again.
 //   - "unprocessable" (type *goa.ServiceError): A coding-agent setting must be corrected before the Skeptic can start.
 //   - "team_unavailable" (type *goa.ServiceError): Highbay could not read the current review, start the Skeptic, or save the launch result.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.

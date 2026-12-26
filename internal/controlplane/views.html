@@ -95877,7 +95877,7 @@ focus: "review-retry"
 revision: request.value.request_revision,
 decision: request.type === "question" ? request.value.decision_key : void 0
 }
-}, badgeVariant = request.type === "design_update" || request.type === "review_retry" ? "warning" : request.type === "question" ? "accent" : request.type === "verdict" ? "success" : "default", badgeLabel = request.type === "design_update" ? "Design update" : request.type === "question" ? "Question" : request.type === "verdict" ? "Validate" : "Design", detailText = request.type === "design_update" ? "Needs your decision" : request.type === "question" ? request.value.prompt : request.type === "verdict" ? "Verification passed. Review result" : request.type === "review_retry" ? "Review couldn\u2019t start. Retry review" : "Review proposal";
+}, badgeVariant = request.type === "design_update" || request.type === "review_retry" ? "warning" : request.type === "question" ? "accent" : request.type === "verdict" ? "success" : "default", badgeLabel = request.type === "design_update" ? "Design update" : request.type === "question" ? "Question" : request.type === "verdict" ? "Validate" : "Design", detailText = request.type === "design_update" ? "Needs your decision" : request.type === "question" ? request.value.prompt : request.type === "verdict" ? "Verification passed. Review result" : request.type === "review_retry" ? "Review incomplete. Retry review" : "Review proposal";
 return /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("li", { className: "needs-you-tray-row", children: /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)(
 WorkspaceLink,
 {
@@ -124242,18 +124242,18 @@ children: [
 workspace.designing.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("section", { className: "project-band", "aria-label": "Requests and designs", children: [
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("h2", { children: "Requests and designs" }),
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("ul", { className: "workspace-rows", children: workspace.designing.map((change) => {
-let reviewFailed = change.retry_review_id !== void 0, proposalRequest = workspace.waiting.find(({ request: request2 }) => (request2.type === "proposal" || request2.type === "question") && request2.value.change_id === change.change_id && request2.value.request_revision === change.request_revision)?.request.type, kept = change.deferral, count3 = kept?.question_keys.length ?? 0, keptLabel = kept === void 0 ? void 0 : [
+let reviewNeedsRetry = change.retry_review_id !== void 0, proposalRequest = workspace.waiting.find(({ request: request2 }) => (request2.type === "proposal" || request2.type === "question") && request2.value.change_id === change.change_id && request2.value.request_revision === change.request_revision)?.request.type, kept = change.deferral, count3 = kept?.question_keys.length ?? 0, keptLabel = kept === void 0 ? void 0 : [
 "Kept for later",
 ...count3 === 0 ? [] : ["".concat(count3, " ").concat(count3 === 1 ? "question" : "questions")],
-...reviewFailed ? ["Review couldn\u2019t start"] : kept.agreement_ready ? ["Ready to review"] : []
-].join(" \xB7 "), inOpenBuild = workspace.open_build?.change_id === change.change_id || workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === !0, review = change.state === "proposal" && kept === void 0 && !reviewFailed && !inOpenBuild && proposalRequest === void 0 ? workspace.ready_proposals.find((proposal) => proposal.change_id === change.change_id && proposal.request_revision === change.request_revision) : void 0, rowState = change.state !== "proposal" ? deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration) ?? changeStates[change.state] : reviewFailed ? "Review couldn\u2019t start" : proposalRequest === "question" ? "Question open" : proposalRequest === "proposal" ? "Review design" : "Design";
+...reviewNeedsRetry ? ["Review incomplete"] : kept.agreement_ready ? ["Ready to review"] : []
+].join(" \xB7 "), inOpenBuild = workspace.open_build?.change_id === change.change_id || workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === !0, review = change.state === "proposal" && kept === void 0 && !reviewNeedsRetry && !inOpenBuild && proposalRequest === void 0 ? workspace.ready_proposals.find((proposal) => proposal.change_id === change.change_id && proposal.request_revision === change.request_revision) : void 0, rowState = change.state !== "proposal" ? deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration) ?? changeStates[change.state] : reviewNeedsRetry ? "Review incomplete" : proposalRequest === "question" ? "Question open" : proposalRequest === "proposal" ? "Review design" : "Design";
 return /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
 ProjectChangeRow,
 {
 change,
 state: keptLabel ?? rowState,
 kept: kept !== void 0,
-proposalRevision: reviewFailed || inOpenBuild || kept !== void 0 ? change.request_revision : void 0,
+proposalRevision: reviewNeedsRetry || inOpenBuild || kept !== void 0 ? change.request_revision : void 0,
 review,
 onNavigate
 },
@@ -144154,7 +144154,7 @@ setStarting(!1);
 }
 }
 return available ? /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { className: "overview-status", role: "status", children: "Waiting for the Skeptic." }) : /* @__PURE__ */ (0, import_jsx_runtime123.jsxs)(Alert, { variant: "warning", "data-review-retry": "", children: [
-/* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { role: "status", children: "The design review couldn\u2019t start." }),
+/* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { role: "status", children: "The independent review is incomplete." }),
 failure2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { role: "alert", children: failure2 }),
 /* @__PURE__ */ (0, import_jsx_runtime123.jsx)(
 Button,
@@ -146352,8 +146352,8 @@ checking: agentsState.waitingForInstalledChoices,
 error: agentsState.installedChoicesError,
 onRefresh: () => void agents.refreshInstalledChoices()
 }
-), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, readiness = design.snapshot.agreement, workProposal = workspace.designing.find((row) => row.change_id === changeID && row.request_revision === requestRevision), retryReviewID = editableFeedback && workProposal?.retry_review_id === design.snapshot.retry_review_id ? workProposal?.retry_review_id : void 0, reviewStatus = workProposal !== void 0 && workProposal.retry_review_id === void 0 && design.snapshot.retry_review_id !== void 0 ? "pending" : design.snapshot.skeptic_status, navigateWithinProposal = (destination) => onNavigate(destination, selected), reviewRecovery = retryReviewID === void 0 ? editableFeedback && (reviewStatus === "pending" || reviewStatus === "running") ? "Waiting for the Skeptic." : void 0 : /* @__PURE__ */ (0, import_jsx_runtime129.jsxs)(import_jsx_runtime129.Fragment, { children: [
-"The design review couldn\u2019t start.",
+), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, readiness = design.snapshot.agreement, workProposal = workspace.designing.find((row) => row.change_id === changeID && row.request_revision === requestRevision), retryReviewID = editableFeedback && workProposal?.retry_review_id === design.snapshot.retry_review_id ? workProposal?.retry_review_id : void 0, reviewStatus = design.snapshot.retry_review_id === void 0 ? design.snapshot.skeptic_status : void 0, navigateWithinProposal = (destination) => onNavigate(destination, selected), reviewRecovery = retryReviewID === void 0 ? editableFeedback && (reviewStatus === "pending" || reviewStatus === "running") ? "Waiting for the Skeptic." : void 0 : /* @__PURE__ */ (0, import_jsx_runtime129.jsxs)(import_jsx_runtime129.Fragment, { children: [
+"The independent review is incomplete.",
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime129.jsx)(
 WorkspaceLink,

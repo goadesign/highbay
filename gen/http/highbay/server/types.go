@@ -4212,10 +4212,13 @@ type GetStudioSnapshotResponseBody struct {
 	DecisionRemovals []*DecisionRemovalResponseBody `form:"decision_removals" json:"decision_removals" xml:"decision_removals"`
 	// Revision-bound Decision answer records.
 	DecisionAnswers []*DecisionAnswerStateResponseBody `form:"decision_answers" json:"decision_answers" xml:"decision_answers"`
-	// Skeptic review state for this revision.
+	// Saved Skeptic review state for this revision. Running records that the
+	// Skeptic started for this review. Team availability can change before the
+	// report arrives.
 	SkepticStatus string `form:"skeptic_status" json:"skeptic_status" xml:"skeptic_status"`
-	// Exact current proposal review whose Skeptic start failed. The person can
-	// pass it to retry_design_review even while other conditions block Agreement.
+	// Exact current proposal review that the owner can retry because its launch
+	// resolved and no Skeptic is available. The owner can pass it to
+	// retry_design_review even while other conditions block Agreement.
 	RetryReviewID *string `form:"retry_review_id,omitempty" json:"retry_review_id,omitempty" xml:"retry_review_id,omitempty"`
 	// Server-owned Skeptic findings.
 	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings" json:"skeptic_findings" xml:"skeptic_findings"`
@@ -18970,8 +18973,8 @@ type WorkspaceChangeResponseBody struct {
 	State string `form:"state" json:"state" xml:"state"`
 	// The proposed revision when state is proposal.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
-	// Exact current failed review that needs the owner's retry because no Skeptic
-	// is available. Open the proposal at request_revision.
+	// Exact incomplete review that the owner can retry because no Skeptic is
+	// available. Open the proposal at request_revision.
 	RetryReviewID *string `form:"retry_review_id,omitempty" json:"retry_review_id,omitempty" xml:"retry_review_id,omitempty"`
 	// Work status for this exact proposal when the owner keeps it for later.
 	Deferral *ProposalDeferralResponseBody `form:"deferral,omitempty" json:"deferral,omitempty" xml:"deferral,omitempty"`
@@ -19078,9 +19081,9 @@ type CurrentDesignSourceResponseBody struct {
 // WorkspaceAttentionResponseBody is used to define fields on response body
 // types.
 type WorkspaceAttentionResponseBody struct {
-	// The proposal ready for agreement, failed review, design question, Design
-	// update, agent request, person question, working copy review, or passing
-	// verdict.
+	// The proposal ready for agreement, incomplete review to retry, design
+	// question, Design update, agent request, person question, working copy
+	// review, or passing verdict.
 	Request WorkspaceRequestResponseBody `form:"request" json:"request" xml:"request"`
 }
 
