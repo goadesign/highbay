@@ -1,11 +1,13 @@
-// This file owns build-setup missing-copy offers, accepted setup holds, and
-// the single active-build dependency predicate shared across review, release,
+// This file owns build-setup missing-copy offers, the refusal when Highbay
+// cannot inspect a missing copy to offer one, accepted setup holds, and the
+// single active-build dependency predicate shared across review, release,
 // and restoration.
 package controlplane
 
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -23,6 +25,17 @@ type (
 	// setupCopyHeld identifies the existing project hold blocking preparation.
 	setupCopyHeld struct {
 		id string
+	}
+
+	// setupCopyUninspected reports a missing copy whose surviving Git
+	// registration Highbay could not inspect, so build setup has no review to
+	// offer. The inspection's span keeps the error; Error is the owner's step.
+	setupCopyUninspected struct {
+		// refusal is MakeCopy's ErrFolderInUse refusal for the empty path.
+		refusal error
+		// worker names the role the copy belongs to, and folder is the copy's
+		// path relative to the project.
+		worker, folder string
 	}
 
 	// setupCopyOffer identifies a setup failure the project owner can review.
@@ -89,6 +102,17 @@ func (held *setupCopyHeld) Error() string {
 	return "Release the working copy from review before retrying build setup."
 }
 
+// Error says why build setup offers no review and how the owner continues.
+func (uninspected *setupCopyUninspected) Error() string {
+	return fmt.Sprintf("Highbay can't find the %s's working copy at %s, and it couldn't read the registration "+
+		"Git still keeps for it, so it can't offer Review working copy. Put the original folder back at %s, "+
+		"or fix what this build setup's server trace says Highbay couldn't read, then choose Retry build setup.",
+		uninspected.worker, uninspected.folder, uninspected.folder)
+}
+
+// Unwrap keeps MakeCopy's refusal available to the setup caller.
+func (uninspected *setupCopyUninspected) Unwrap() error { return uninspected.refusal }
+
 // stoppedBuildReason scrubs absolute paths from a build-setup refusal and
 // adds the Reference section name when an external working copy holds a
 // reserved branch (where the stopped banner has no typed link).
@@ -113,6 +137,10 @@ func stoppedBuildSetup(targetID, step string, failure error) buildTargetSetup {
 			ID: newOperationID(), TargetID: targetID, Slot: copyFailure.slot, Copy: copyFailure.copy,
 		}
 		setup.Reason = "The working copy is missing, but Git still has its registration. Open Review working copy to inspect staged files or clear the review after returning the original."
+	}
+	var uninspected *setupCopyUninspected
+	if errors.As(failure, &uninspected) {
+		setup.Reason = uninspected.Error()
 	}
 	var held *setupCopyHeld
 	if errors.As(failure, &held) {

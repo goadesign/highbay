@@ -5658,8 +5658,11 @@ Highbay leaves that work stopped. After addressing the reason, use
 Setup stops if the working copy's folder is missing and Git still has its
 registration. That registration may contain staged work or still belong to
 a folder moved outside Git. If you moved the folder, return it to the named
-location and select **Retry build setup**. If the build shows an
-[interrupted branch update](#interrupted-working-copy-updates), open its
+location and select **Retry build setup**. If Highbay can't read that
+registration, the stopped setup says so and offers no working copy review.
+The server trace of the setup records what Highbay couldn't read. Return the
+original folder or fix that cause, then select **Retry build setup**. If the
+build shows an [interrupted branch update](#interrupted-working-copy-updates), open its
 working copy review for the actions currently available.
 
 If Highbay could not confirm that its Go commands stopped, it keeps their

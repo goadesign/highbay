@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 
+	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -272,8 +273,8 @@ func (c *ControlPlane) requireWorkingCopyAvailable(slot int) error {
 // MakeCopy refuses because the folder is missing while a Git registration
 // survives, it wraps the registration in setupCopyFailure so build setup saves
 // a reviewable offer instead of trapping the owner. When Highbay cannot
-// inspect what Git keeps for the path, the refusal keeps its step and adds
-// the inspection's error, which says why build setup offers no review.
+// inspect that registration, the inspection's span keeps the error and
+// setupCopyUninspected tells the owner why setup offers no review.
 func (c *ControlPlane) prepareWorkingCopy(
 	ctx context.Context, workspace, branch, base string, role testwriter.Role, slot int, serviceKey string,
 ) (testwriter.WorkingCopy, error) {
@@ -287,10 +288,17 @@ func (c *ControlPlane) prepareWorkingCopy(
 	if update == nil {
 		copy, err := testwriter.MakeCopy(ctx, workspace, role, branch, base)
 		if errors.Is(err, testwriter.ErrFolderInUse) {
-			missing, inspectErr := testwriter.InspectMissingCopy(ctx, workspace, role)
+			inspect, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.missing_working_copy.inspect")
+			defer span.End()
+			missing, inspectErr := testwriter.InspectMissingCopy(inspect, workspace, role)
 			if inspectErr != nil {
-				return testwriter.WorkingCopy{}, fmt.Errorf(
-					"%w Highbay could not inspect what Git keeps for this path, so it offers no review: %w", err, inspectErr)
+				span.RecordError(inspectErr)
+				span.SetStatus(codes.Error, "inspect the missing working copy")
+				worker := "Builder"
+				if slot == testerCopySlot {
+					worker = "Tester"
+				}
+				return testwriter.WorkingCopy{}, &setupCopyUninspected{refusal: err, worker: worker, folder: role.Folder}
 			}
 			if missing.Registration.Inode != 0 &&
 				missing.State != testwriter.MissingCopyPresent &&

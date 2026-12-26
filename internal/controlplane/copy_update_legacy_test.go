@@ -9,11 +9,15 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/scaffold"
@@ -440,10 +444,13 @@ func TestBuildSetupKeepsStagedWorkInAMissingCopy(t *testing.T) {
 
 // TestBuildSetupNamesWhyAMissingCopyHasNoReview verifies that when Highbay
 // cannot inspect the Git registration a missing copy left, the first setup
-// and a later target's setup both keep the refusal's step and add the
-// inspection's error, and neither offers a review.
+// and a later target's setup both tell the owner why no review is offered
+// and how to continue, keep the inspection's error on its span only, and
+// keep MakeCopy's refusal for their callers.
 func TestBuildSetupNamesWhyAMissingCopyHasNoReview(t *testing.T) {
-	cp := newBuildControlPlane(t, Options{})
+	spans := tracetest.NewSpanRecorder()
+	tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans))
+	cp := newBuildControlPlane(t, Options{TracerProvider: tracer})
 	ctx := asCaller("alice@example.com", CallerUser)
 	card := buildableChange(t, cp, "chg")
 	build := numberedTargetFixture(t, cp, card, 1)
@@ -463,8 +470,21 @@ func TestBuildSetupNamesWhyAMissingCopyHasNoReview(t *testing.T) {
 	require.NoError(t, os.Remove(index))
 	require.NoError(t, os.Mkdir(index, 0o700))
 	require.NoError(t, os.Rename(copy.Dir(), filepath.Join(t.TempDir(), "moved-tester")))
-	const step = "return it there before choosing Retry build setup"
-	const cause = "so it offers no review: read the working copy's index"
+	const reason = "Highbay can't find the Tester's working copy at .highbay-tests, and it couldn't read the " +
+		"registration Git still keeps for it, so it can't offer Review working copy. Put the original folder back " +
+		"at .highbay-tests, or fix what this build setup's server trace says Highbay couldn't read, then choose " +
+		"Retry build setup."
+	// assertInspections checks that each inspection so far kept its error.
+	assertInspections := func(count int) {
+		t.Helper()
+		inspected := endedSpansByName(spans, "highbay.controlplane.missing_working_copy.inspect")
+		if assert.Len(t, inspected, count) {
+			for _, span := range inspected {
+				assert.Equal(t, codes.Error, span.Status().Code)
+				assert.Contains(t, strings.Join(exceptionMessages(span), "\n"), "read the working copy's index: read ")
+			}
+		}
+	}
 
 	result, err := cp.FinishBuildSetup(ctx, &genhighbay.FinishBuildSetupPayload{
 		TargetID: genhighbay.BuildTargetID(build.Targets[0].ID),
@@ -473,21 +493,21 @@ func TestBuildSetupNamesWhyAMissingCopyHasNoReview(t *testing.T) {
 	stopped, ok := result.Setup.Progress.AsStopped()
 	require.True(t, ok)
 	assert.Equal(t, "prepare_workers", stopped.Step)
-	assert.Contains(t, stopped.Reason, step)
-	assert.Contains(t, stopped.Reason, cause)
+	assert.Equal(t, reason, stopped.Reason)
 	overview, err := cp.GetWorkspace(ctx)
 	require.NoError(t, err)
 	assert.Empty(t, overview.WorkingCopyUpdates)
+	assertInspections(1)
 
 	release, err := cp.holdTargetCopies(t.Context())
 	require.NoError(t, err)
 	_, err = cp.preparePublishedTargetFolders(ctx, build, nil, workspace, "", base)
 	release()
 	require.ErrorIs(t, err, testwriter.ErrFolderInUse)
-	assert.ErrorContains(t, err, step)
-	assert.ErrorContains(t, err, cause)
+	assert.EqualError(t, err, "prepare the Tester's working copy: "+reason)
 	var failure *setupCopyFailure
 	assert.NotErrorAs(t, err, &failure)
+	assertInspections(2)
 }
 
 // newLegacyReportCopy prepares the older comparison against real commits and
