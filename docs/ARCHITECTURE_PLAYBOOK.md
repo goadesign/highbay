@@ -1616,9 +1616,12 @@ receipt whose folder recovery cannot remove keeps the project out of the
 removed-project sweep, and a reset leaves its files only when the person
 confirmed the preview that counted them.
 For the design dependency check, the helper marks the operation directory
-before Go starts and unlinks that marker first when it cleans up. A restarted
-server that finds the directory unlocked with its marker cannot confirm that
-the Go commands ended. It saves the check as unconfirmed, keeps every other
+before Go starts and unlinks that marker first when it cleans up. If the
+evaluator cannot parse the committed `go.mod`, the helper reports only the
+verified line. The project server saves the outcome for that checkout and
+derives the same finding for Discover and for opening its committed file.
+A restarted server that finds the unlocked directory with its marker cannot
+confirm that the Go commands ended. It saves the check as unconfirmed, keeps every other
 first-use check waiting, and lets only the owner's
 [confirmation](REFERENCE.md#confirm_check_stopped) remove the marker and the
 scratch. It never signals the earlier processes. While a helper from an

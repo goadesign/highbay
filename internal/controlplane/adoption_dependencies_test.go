@@ -101,7 +101,8 @@ func TestSavedDependencyCheckResumesOnlyWhenItsGoCommandsStopped(t *testing.T) {
 		require.NotNil(t, resumed)
 		assert.NotEqual(t, s.pending.OpID, resumed.OpID, "the request starts the check afresh")
 		assert.Equal(t, "failed", resumed.State, "the controlled Go cannot list the module graph")
-		assert.Equal(t, "Highbay could not resolve the committed design dependencies. Check go.mod and go.sum, then retry.",
+		assert.Equal(t, "Highbay couldn’t load this commit’s Go dependencies. "+
+			"Check that Go can load them on the machine running Highbay, then retry on this commit.",
 			resumed.Message)
 	})
 	t.Run("a helper still holds the folder of another commit", func(t *testing.T) {

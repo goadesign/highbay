@@ -125,9 +125,13 @@ observed repository class, module path, commit, and any readiness findings:
   it, and updates once the check ends.
   A stopped check holds the requests saved on that commit, through server
   restarts and checkouts of other commits, until you select **Restart
-  dependency check** or **Restart tests**. If Highbay cannot
-  resolve the dependencies, open the saved request and select **Retry
-  dependency check**. If the server restarted while that check's Go commands
+  dependency check** or **Restart tests**. If Discover names a line in the
+  committed `go.mod`, open the file from the finding. Fix the line, commit the
+  change, and select **Check again** in Discover. Continue with your saved
+  request or migration on the corrected commit. If Highbay cannot resolve the
+  dependencies, check that Go can load them in the environment where Highbay
+  runs. **Retry dependency check** runs the check again on the same commit.
+  If the server restarted while that check's Go commands
   may still have been running, Discover asks you to check that they ended and
   select **Confirm commands stopped** before any other repository check
   starts. Highbay checks service boundaries using the committed list
