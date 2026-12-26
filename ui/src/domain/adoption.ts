@@ -432,6 +432,22 @@ export function checkSubject(check: RepositoryCheck["check"]): string {
   return check === "dependencies" ? "the dependency check" : "the tests";
 }
 
+// stoppedCheckName names the check the owner stopped on the checked-out
+// commit, from the moment the stop is accepted: nothing starts there until
+// the owner restarts it, so a request or migration started there waits for
+// that restart. The request form and Discover's opening state this beside
+// the step each offers.
+export function stoppedCheckName(adoption: WorkspaceAdoption | undefined): string | undefined {
+  switch (checkoutSetupStep(adoption)) {
+    case "checking_design_dependencies":
+      return adoption?.dependency_check?.state === "stopping" ? checkSubject("dependencies") : undefined;
+    case "wait_for_baseline":
+      return adoption?.baseline?.state === "stopping" ? checkSubject("baseline") : undefined;
+  }
+  const check = checkoutStoppedCheck(adoption)?.check;
+  return check === undefined ? undefined : checkSubject(check);
+}
+
 // stopHoldsDesign tells the owner, beside Stop, that design waits for the
 // restart for every request saved on the commit, the open one included.
 // Design is what a stop holds for each of them: a request started while the

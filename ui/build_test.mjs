@@ -5554,9 +5554,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       for (const id of ids.split(" ")) assert.match(html, new RegExp(`id="${id}"`), `${name}: ${id}`);
     }
   }
-  // Discover's opening hides the repository heading and its badge, and the
-  // hint beside Save states what a stop holds, so a held check names only
-  // its state: the dependency check in its notice, the tests in their badge.
+  // Discover's opening hides the repository heading and its badge, and each
+  // of its views states what a stop holds beside the step it offers, so a
+  // held check names only its state: the dependency check in its notice, the
+  // tests in their badge.
   for (const [name, adoption, state, action] of [
     ["a stopping dependency check", stopAdoption("checking_design_dependencies", dependencyCheck("stopping")),
       "Stopping dependency check…", undefined],
@@ -5572,7 +5573,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       options: { ...homeHeldProps.options, discoverOpening: true },
     }));
     assert.equal(html.split(`>${state}<`).length - 1, 1, `${name}: its state once`);
-    assert.doesNotMatch(html, /on hold|wait until|adoption-head/, `${name}: the hint beside Save states the hold`);
+    assert.doesNotMatch(html, /on hold|wait until|adoption-head/, `${name}: the opening's view states the hold`);
     if (action === undefined) assert.doesNotMatch(html, />Restart/, name);
     else assert.ok(html.includes(`>${action}<`), `${name}: ${action}`);
     for (const [, ids] of html.matchAll(/aria-describedby="([^"]+)"/g)) {
@@ -5960,7 +5961,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   // request where it was saved. From the moment the owner stops the check,
   // the server offers the request no start, which would only move it to wait
   // for the restart, so the page heading names the stop, the same words as
-  // the request's row, and the card repeats no badge for it.
+  // the request's row, and the card repeats no badge for it. Stopping and
+  // stopped alike, the subtitle names both commits and says the request is
+  // saved, so no line below the request repeats that.
   for (const [name, html, subject, heading, action] of [
     ["stopping tests", movedCheck("wait_for_baseline", testsCheck({ state: "stopping", commit: movedCommit }), "none"),
       "the tests", "Stopping baseline tests", undefined],
@@ -5980,6 +5983,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     assert.equal(html.split(`Restarting ${subject} won’t move your request to this commit.`).length - 1, 1, name);
     assert.doesNotMatch(html, /Design for your request|on hold for all requests/, name);
     assert.match(html, /<span>Commit <code>9999999<\/code><\/span>/, `${name}: the card names the checkout's commit`);
+    assert.equal(html.split(new RegExp(`saved for commit ${savedShort}, and the repository is now at <code>9999999</code>`)).length - 1, 1,
+      `${name}: the subtitle names both commits`);
+    assert.doesNotMatch(html, /Your request is saved\./, `${name}: the subtitle already says the request is saved`);
     if (action === undefined) assert.doesNotMatch(html, />Restart (tests|dependency check)</, name);
     else assert.ok(html.includes(`>${action}<`), `${name}: ${action}`);
   }
@@ -7820,6 +7826,119 @@ test("a Restart pressed from the keyboard leaves the focus on its check's notice
       await show({ next_action: "send_request" });
       assert.equal(notice(), null, "a check that ended before the page read it leaves no notice");
       assert.equal(focused(), "body", "a check that ended hands the focus to no other control");
+    } finally {
+      await React.act(async () => root.unmount());
+    }
+
+    // Discover's opening shows held tests without a notice: their heading
+    // names the check, so Restart tests hands the focus to that heading,
+    // which stays as the tests run again, and Tab from it reaches Stop.
+    const { AdoptionPanel } = bundleChannelModule("src/features/project/adoption-panel.tsx", new Map(), runtime);
+    const commit = "e".repeat(40);
+    const repository = {
+      class: "goa_off_path", source: "committed_tree", commit, branch: "main", dirty: false,
+      module_path: "example.com/orders", main_packages: [], findings: [],
+    };
+    const tests = (op, fields) => ({ op_id: op, commit, module_path: repository.module_path, ...fields });
+    const stoppedTests = (op) => ({
+      repository, next_action: "restart_check",
+      baseline: tests(op, { state: "interrupted", failure_reason: "stopped", message: "You stopped this baseline check." }),
+    });
+    const runningTests = (op) => ({
+      repository, next_action: "wait_for_baseline", baseline: tests(op, { state: "running" }),
+      running_check: { op_id: op, progress: { type: "preparing", value: { step: "source" } } },
+    });
+    const panelRoot = createRoot(document.getElementById("root"));
+    const showPanel = (adoption) => React.act(async () => panelRoot.render(React.createElement(AdoptionPanel, {
+      adoption, disabled: false, startingBaseline: false, baselineError: null, checkControls: controls, discoverOpening: true,
+      onRunBaseline() {}, onRerunBaseline() {}, onOpenOutput() {}, onRefresh: async () => true, renderFindingFiles: () => null,
+    })));
+    const restartTests = () => [...document.querySelectorAll("#root button")].find((item) => item.textContent === "Restart tests");
+    const heading = () => document.querySelector("#root h2[data-check-destination]");
+    try {
+      await showPanel(stoppedTests(opID));
+      assert.equal(document.querySelector("#root .adoption-baseline-copy"), null, "Discover's held tests show no notice");
+      restartTests().focus();
+      await React.act(async () => restartTests().click());
+      assert.equal(document.activeElement === heading(), true, "the pressed Restart tests hands the focus to the tests' heading");
+      await showPanel(runningTests("b".repeat(32)));
+      assert.equal(document.activeElement === heading(), true, "the heading keeps the focus as the tests run");
+      const next = [...document.querySelectorAll("#root button:not([disabled]), #root a[href]")]
+        .find((item) => heading().compareDocumentPosition(item) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+      assert.equal(next?.textContent, "Stop tests", "Tab from the heading reaches Stop");
+    } finally {
+      await React.act(async () => panelRoot.unmount());
+    }
+  } finally {
+    Object.assign(globalThis, previous);
+    dom.window.close();
+  }
+});
+
+// A check the owner stopped holds anything started on its commit. Each view
+// of Discover's opening says so beside the step it offers: the goals on the
+// landing view and What starts on the migration preview. The request form
+// states it beside Save, so the direct opening adds nothing.
+test("Discover's opening states a stopped check's hold beside the step each view offers", async () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/", pretendToBeVisual: true });
+  const { window } = dom;
+  const { document } = window;
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const runtime = {
+    window, document, HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node,
+    MutationObserver: window.MutationObserver, getComputedStyle: window.getComputedStyle,
+    requestAnimationFrame: window.requestAnimationFrame, cancelAnimationFrame: window.cancelAnimationFrame,
+    AbortController, TextEncoder, IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  try {
+    const { ExistingRepositoryOpening } = bundleChannelModule("src/features/project/discover-opening.tsx", new Map(), runtime);
+    const commit = "e".repeat(40);
+    const op = "f".repeat(32);
+    const repository = (repositoryClass) => ({
+      class: repositoryClass, source: "committed_tree", commit, branch: "main", dirty: false,
+      module_path: "example.com/orders", main_packages: [], findings: [],
+    });
+    const controller = {
+      state: { migration: { pending: null, error: null } }, startMigration: async () => undefined,
+      isOutputOpen: () => false, openAffectedFiles() {}, openOutput() {},
+    };
+    const root = createRoot(document.getElementById("root"));
+    const text = () => document.getElementById("root").textContent;
+    try {
+      for (const [name, held, subject] of [
+        ["stopped tests", { next_action: "restart_check", baseline: {
+          op_id: op, commit, module_path: "example.com/orders", state: "interrupted", failure_reason: "stopped",
+        } }, "the tests"],
+        ["a stopping dependency check", { next_action: "checking_design_dependencies",
+          dependency_check: { op_id: op, commit, state: "stopping" } }, "the dependency check"],
+      ]) {
+        for (const repositoryClass of ["go", "goa_off_path", "goa_golden_path"]) {
+          const label = `${repositoryClass}, ${name}`;
+          window.localStorage.clear();
+          await React.act(async () => root.render(React.createElement(ExistingRepositoryOpening, {
+            key: label, scope: "orders", projectName: "Orders", adoption: { repository: repository(repositoryClass), ...held },
+            controller, disabled: false, renderComposer: () => React.createElement("p", null, "Request form"),
+          })));
+          const landing = `Anything you start on this commit waits until you restart ${subject}.`;
+          if (repositoryClass === "goa_golden_path") {
+            assert.match(text(), /Request form/, `${label}: opens on the request form`);
+            assert.doesNotMatch(text(), /until you restart/, `${label}: the form's hint beside Save states the hold`);
+            continue;
+          }
+          assert.equal(text().split(landing).length - 1, 1, `${label}: the goals name the hold once`);
+          const migrationGoal = [...document.querySelectorAll("#root .discover-goals button")][0];
+          await React.act(async () => migrationGoal.click());
+          assert.match(text(), new RegExp(`What startsHighbay waits until you restart ${subject} on commit eeeeeee\\.`),
+            `${label}: What starts names the hold`);
+          assert.doesNotMatch(text(), /passing repository checks|Anything you start/, `${label}: one statement of the hold`);
+        }
+      }
     } finally {
       await React.act(async () => root.unmount());
     }

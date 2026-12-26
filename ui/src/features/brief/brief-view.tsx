@@ -330,8 +330,11 @@ export function BriefView({
   // the review checked, and a held request offers no action: both keep the
   // neutral wording.
   const startShown = canStartSaved && importReview === undefined;
+  // A stopping dependency check still reads as a running service check, but
+  // it holds the commit as a stopped one does, so a request saved on another
+  // commit names both commits in either state.
   const commitMoveNotice = staleDelivery && (!blockedByTests || underway !== undefined) && settledRepair === undefined &&
-    check === undefined && !migrationRestart && !migrationCheckoutChanged && !heldImportReview &&
+    (check === undefined || stopHeld) && !migrationRestart && !migrationCheckoutChanged && !heldImportReview &&
     delivery !== undefined && currentCommitShort !== undefined ? (
     <p className="stage-subtitle">
       {startShown ? (

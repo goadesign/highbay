@@ -23,6 +23,7 @@ import {
   DependencyCheckSection, RepositoryCheckButtons, type RepositoryCheckControls,
 } from "./repository-check-actions";
 import { RepositoryBlockers, type FindingFilesRenderer } from "./repository-blockers";
+import { hasRepositoryLayoutReason, RepositoryLayoutReason } from "./repository-layout-reason";
 import { RepositoryReadinessBadge, RunningCheckBadge, RunningCheckNotice, runningCheckStopDescription } from "./running-check-status";
 
 export interface ServiceCheckActionState {
@@ -150,6 +151,7 @@ export function AdoptionPanel({
   const recoverFocus = useFocusOnRemoval(headingRef, "[data-check-destination]");
   const serviceNoticeID = useId();
   const baselineNoticeID = useId();
+  const baselineHeadingID = useId();
   const { repository, baseline, next_action: next } = adoption;
   if (repository.dependency_floor_block !== undefined) {
     const commit = repository.commit;
@@ -203,7 +205,8 @@ export function AdoptionPanel({
   const continuesRequest = baselineContinuesRequest
     ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
     : undefined;
-  // Tests stopping or stopped on this commit hold its requests, as Discover's opening says beside Save.
+  // Tests stopping or stopped on this commit hold anything started there. Each
+  // view of Discover's opening says so beside the step it offers.
   const baselineHeld = restartBaseline !== undefined || (!summary?.stale && baseline?.state === "stopping");
   // A running baseline's notice follows the page's contact with Highbay. On
   // its own commit the notice says what the check reported; a check another
@@ -393,7 +396,7 @@ export function AdoptionPanel({
               </div> : summary === undefined ? null : (
                 <div className="adoption-baseline-head">
                   {discoverOpening && !servicePending
-                    ? <h2 ref={setHeading} tabIndex={-1} data-check-destination="">{summary.heading}</h2>
+                    ? <h2 ref={setHeading} id={baselineHeadingID} tabIndex={-1} data-check-destination="">{summary.heading}</h2>
                     : <strong>{summary.heading}</strong>}
                   {currentRun ? <RunningCheckBadge running={runningCheck} /> : headingNamesBaseline ? null : <Badge variant={summary.badgeVariant}>{summary.badgeLabel}</Badge>}
                 </div>
@@ -438,6 +441,9 @@ export function AdoptionPanel({
               <RepositoryCheckButtons
                 stop={stopBaseline} restart={restartBaseline} controls={checkControls} disabled={disabled} recoverFocus={recoverFocus}
                 describedBy={baselineDetail === undefined ? undefined : baselineNoticeID}
+                // Discover's opening shows held tests without a notice: their
+                // heading stays on the page as the tests restart.
+                restartFocusTo={baselineDetail === undefined ? baselineHeadingID : baselineNoticeID}
                 stopDescribedBy={baselineDetail === undefined ? undefined
                   : currentRun ? runningCheckStopDescription(baselineNoticeID) : baselineNoticeID}
               />
@@ -703,46 +709,6 @@ export function StrategyChoiceSection({
         </Button>
       </div>
     </div>
-  );
-}
-
-// hasRepositoryLayoutReason reports whether the inspection recorded why this
-// module needs a Goa design or a layout move: designs outside the service
-// layout, no Goa design at all, or a missing project or service design.
-export function hasRepositoryLayoutReason(repository: RepositoryInspection): boolean {
-  return repository.outside_service_design_packages !== undefined || repository.class === "go" ||
-    repository.findings.some(({ code }) => code === "missing_goa_project_design" || code === "missing_goa_service_design");
-}
-
-// RepositoryLayoutReason states the reason hasRepositoryLayoutReason found,
-// in the inspection's own counts and folders. The start choice and a
-// migration that is ready to plan put the same sentence in their own
-// paragraph, only when hasRepositoryLayoutReason holds.
-export function RepositoryLayoutReason({ repository }: { repository: RepositoryInspection }) {
-  const outside = repository.outside_service_design_packages;
-  const missingProjectDesign = repository.findings.some(({ code }) => code === "missing_goa_project_design");
-  const missingServiceDesign = repository.findings.some(({ code }) => code === "missing_goa_service_design");
-  if (outside !== undefined) {
-    return (
-      <>
-        {outside.count === 1
-          ? "Your Goa service design is in "
-          : `Highbay found Goa service designs in ${outside.count} folders outside the service layout, including `}
-        {outside.example_dir === "." ? "the module root" : <code>{outside.example_dir}/</code>}.
-        {" "}Highbay looks for each service design in <code>services/&lt;service&gt;/design/</code>.
-      </>
-    );
-  }
-  if (repository.class === "go") {
-    return <>This module has no Goa v3 design. Highbay needs a design to generate API code.</>;
-  }
-  return (
-    <>
-      This module is missing {missingProjectDesign ? <>a project design in <code>design/</code></> : null}
-      {missingProjectDesign && missingServiceDesign ? " and " : null}
-      {missingServiceDesign ? <>a service design in <code>services/&lt;service&gt;/design/</code></> : null}.
-      {" "}Highbay uses Goa designs to generate API code.
-    </>
   );
 }
 

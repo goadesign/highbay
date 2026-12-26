@@ -7,9 +7,9 @@ import { BriefComposer } from "./features/brief/brief-composer";
 import { ServiceBoundaryReview, ServiceChoiceSection } from "./features/project/adoption-panel";
 import { AgentDiscoveryNotice, Checkbox, LaunchChoicesBox } from "./ui";
 import {
-  adoptionBlocksStart, baselineAwaitsCleanup, canStartRepositoryBrief, checkoutSetupStep, checkoutStoppedCheck, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
-  checkSubject, hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
-  serviceCheckStep, shortCommit, continueError, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
+  adoptionBlocksStart, baselineAwaitsCleanup, canStartRepositoryBrief, checkoutSetupStep, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
+  hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
+  serviceCheckStep, shortCommit, stoppedCheckName, continueError, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
   type StartState,
 } from "./domain/adoption";
 import { agentIsRunning, installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
@@ -77,20 +77,6 @@ export function startState(actions: RequestActions, changeID: string | undefined
 export function startError(actions: RequestActions, changeID: string | undefined): string | null {
   const action = changeID === undefined ? undefined : actions.get(changeID);
   return action?.step === "start" ? action.error : null;
-}
-
-// stoppedCheckName names the check the owner stopped on the checked-out
-// commit, from the moment the stop is accepted: nothing starts there until
-// the owner restarts it, so a request saved there waits for that restart.
-function stoppedCheckName(adoption: WorkspaceAdoption | undefined): string | undefined {
-  switch (checkoutSetupStep(adoption)) {
-    case "checking_design_dependencies":
-      return adoption?.dependency_check?.state === "stopping" ? checkSubject("dependencies") : undefined;
-    case "wait_for_baseline":
-      return adoption?.baseline?.state === "stopping" ? checkSubject("baseline") : undefined;
-  }
-  const check = checkoutStoppedCheck(adoption)?.check;
-  return check === undefined ? undefined : checkSubject(check);
 }
 
 // failedCheckName names the failed check whose Retry a request saved on the
@@ -415,12 +401,12 @@ export function createBriefController(host: BriefControllerHost) {
   ): React.ReactElement {
     const migrationHolds = workspace.migration !== undefined;
     const disabled = pageDisabled || migrationHolds;
-    const savingForRepair = baselineRepairUnderway(workspace.test_repair, workspace.adoption) !== undefined;
+    const adoption = workspace.adoption;
+    const savingForRepair = baselineRepairUnderway(workspace.test_repair, adoption) !== undefined;
     const saving = action !== null;
     const launch = launchPlan();
     const architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : undefined;
     const agentsState = host.agents.state;
-    const adoption = host.getAdoption();
     const blocked = adoptionBlocksStart(adoption);
     const review = !state.draft.attempted && adoption?.next_action === "review_service_imports"
       ? currentServiceImports(adoption) : undefined;
@@ -431,7 +417,7 @@ export function createBriefController(host: BriefControllerHost) {
     // While an earlier check waits for the owner's confirmation, a request
     // is saved with this commit and waits, where the server accepts one. A
     // stopped check holds every request saved on its commit until its
-    // restart, which the hint beside Save states for the whole page: the
+    // restart, which the hint beside Save states where the form shows: the
     // check's card then names only its state. A request saved after a check
     // failed waits for its Retry. The hint beside Save is the form's only
     // note.

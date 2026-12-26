@@ -19,7 +19,7 @@ import {
 import type { AffectedFilesSelection } from "./affected-files-pane";
 import { RepairCheckCard, ReviewDiffNotice, type RepairAttentionTerminal } from "./test-repair-panel";
 import { RunningCheckBadge, RunningCheckNotice, runningCheckStopDescription } from "./running-check-status";
-import { hasRepositoryLayoutReason, RepositoryLayoutReason } from "./adoption-panel";
+import { hasRepositoryLayoutReason, RepositoryLayoutReason } from "./repository-layout-reason";
 
 export interface MigrationServiceCheckState {
   label: string;
