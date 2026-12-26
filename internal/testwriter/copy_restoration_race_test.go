@@ -178,6 +178,14 @@ func TestRestoreCopyRefusesWhatChangedSinceTheClaim(t *testing.T) {
 				require.NoError(t, os.Remove(filepath.Join(f.wc.gitDir, registrationIDFile)))
 			},
 		},
+		{
+			// Git moves the registration's HEAD to the new name and leaves its
+			// index as it was, so only the claim's own comparison sees it.
+			name: "the branch renamed after the review",
+			change: func(t *testing.T, f recreationFixture) {
+				runGit(t, f.repo, "branch", "--move", TestsRole.Branch(1), "renamed")
+			},
+		},
 	} {
 		t.Run(stale.name, func(t *testing.T) {
 			t.Parallel()
