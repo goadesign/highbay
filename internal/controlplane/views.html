@@ -46728,6 +46728,11 @@ function returningProposalLink(proposal) {
 return returning?.proposal === proposal ? returning.href : void 0;
 }
 function restoreWorkReadingPlace() {
+if (returning?.proposal !== void 0) {
+let proposal = returning.proposal, row = Array.from(document.querySelectorAll("main[data-view=project] [data-proposal-reading]")).find((element) => element.dataset.proposalReading === proposal) ?? null;
+restoreDocumentReadingPlace(row) || (returning = void 0);
+return;
+}
 if (returning?.waiting !== !0) return;
 let waiting = document.querySelector("main[data-view=project] [data-waiting-reading]");
 restoreDocumentReadingPlace(waiting) || (returning = void 0);
@@ -124241,7 +124246,7 @@ let reviewFailed = change.retry_review_id !== void 0, proposalRequest = workspac
 "Kept for later",
 ...count3 === 0 ? [] : ["".concat(count3, " ").concat(count3 === 1 ? "question" : "questions")],
 ...reviewFailed ? ["Review couldn\u2019t start"] : kept.agreement_ready ? ["Ready to review"] : []
-].join(" \xB7 "), inOpenBuild = workspace.open_build?.change_id === change.change_id || workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === !0, rowState = change.state !== "proposal" ? deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration) ?? changeStates[change.state] : reviewFailed ? "Review couldn\u2019t start" : proposalRequest === "question" ? "Question open" : proposalRequest === "proposal" ? "Review design" : "Design";
+].join(" \xB7 "), inOpenBuild = workspace.open_build?.change_id === change.change_id || workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === !0, review = change.state === "proposal" && kept === void 0 && !reviewFailed && !inOpenBuild && proposalRequest === void 0 ? workspace.ready_proposals.find((proposal) => proposal.change_id === change.change_id && proposal.request_revision === change.request_revision) : void 0, rowState = change.state !== "proposal" ? deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration) ?? changeStates[change.state] : reviewFailed ? "Review couldn\u2019t start" : proposalRequest === "question" ? "Question open" : proposalRequest === "proposal" ? "Review design" : "Design";
 return /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
 ProjectChangeRow,
 {
@@ -124249,6 +124254,7 @@ change,
 state: keptLabel ?? rowState,
 kept: kept !== void 0,
 proposalRevision: reviewFailed || inOpenBuild || kept !== void 0 ? change.request_revision : void 0,
+review,
 onNavigate
 },
 change.change_id
@@ -124275,14 +124281,15 @@ title
 setAside2
 ] });
 }
-function ProjectChangeRow({ change, state, proposalRevision, verdictRunID, kept, onNavigate }) {
-let address = verdictRunID !== void 0 ? { kind: "verdict", id: change.change_id, runID: verdictRunID } : proposalRevision !== void 0 ? { kind: "change", id: change.change_id, proposal: change.retry_review_id === void 0 ? { revision: proposalRevision } : { revision: proposalRevision, focus: "review-retry" } } : { kind: "change", id: change.change_id };
+function ProjectChangeRow({ change, state, proposalRevision, review, verdictRunID, kept, onNavigate }) {
+let revision = review?.request_revision ?? proposalRevision, address = verdictRunID !== void 0 ? { kind: "verdict", id: change.change_id, runID: verdictRunID } : revision !== void 0 ? { kind: "change", id: change.change_id, proposal: change.retry_review_id === void 0 ? { revision } : { revision, focus: "review-retry" } } : { kind: "change", id: change.change_id };
 return /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
 "li",
 {
 tabIndex: kept ? -1 : void 0,
+"data-proposal-reading": review === void 0 ? void 0 : changeRevisionKey(review),
 "data-proposal-arrival": kept && proposalRevision !== void 0 ? "deferred:".concat(changeRevisionKey({ change_id: change.change_id, request_revision: proposalRevision })) : void 0,
-children: /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(WorkspaceLink, { address, onNavigate, children: kept ? /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)(import_jsx_runtime57.Fragment, { children: [
+children: /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(WorkspaceLink, { address, proposalLink: review !== void 0, onNavigate: (next) => onNavigate(next, review), children: kept ? /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)(import_jsx_runtime57.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("span", { className: "project-kept-proposal", children: [
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("strong", { children: change.summary }),
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("span", { children: state })
@@ -125828,6 +125835,9 @@ return JSON.stringify([address.id, address.runID, selectedRun, address.checkLink
 function verdictAgreementFor(address, verdict) {
 if (verdict?.runKey === verdictRunKey(address))
 return verdict.result.agreements.find((item) => item.change_id === address.id);
+}
+function proposalReviewArrival(proposal) {
+return proposal === void 0 ? void 0 : { kind: "review", changeID: proposal.change_id, revision: proposal.request_revision };
 }
 function completedProposalArrival(operation, before, next, proposal, openBuild, from) {
 if (before.kind !== "change" || proposal === void 0) return;
@@ -135754,9 +135764,7 @@ showChannelLink,
 serviceTitles,
 singleServiceKey,
 questionDismissals: agents.state.questionDismissals,
-onNavigate: (next, proposal) => onNavigate(next, null, proposal === void 0 ? void 0 : {
-arrival: { kind: "review", changeID: proposal.change_id, revision: proposal.request_revision }
-}),
+onNavigate: (next, proposal) => onNavigate(next, null, { arrival: proposalReviewArrival(proposal) }),
 onOpenAgent: agents.openTerminal,
 onFocusAgent: (role, id) => agents.focusAgentInChannel(role, id, team.recent_messages),
 onOpenRecovery: agents.focusActivityRole,
@@ -146002,7 +146010,7 @@ workspace,
 adoptionFirst: discover.adoptionFirst,
 adoptionPanel: discover.adoptionPanel,
 composer: discover.entry,
-onNavigate,
+onNavigate: (next, review) => onNavigate(next, null, { arrival: proposalReviewArrival(review) }),
 build: /* @__PURE__ */ (0, import_jsx_runtime129.jsxs)(import_jsx_runtime129.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime129.jsx)(
 WorkspaceCopyUpdates,

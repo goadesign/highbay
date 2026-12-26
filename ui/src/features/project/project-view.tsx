@@ -4,7 +4,7 @@ import { Button, Icon, StageLead, WorkspaceLink, WorkspaceStage, restoreWorkRead
 import { deliveryRowLabel } from "../../domain/adoption";
 import { changeRevisionKey, type WorkspaceAddress } from "../../domain/journey";
 import { baselineRepairUnderway, discardedRepairNotice } from "../../domain/test-repair";
-import type { StudioSnapshot, WorkspaceChange, WorkspaceOverview } from "../../types";
+import type { StudioSnapshot, WorkspaceChange, WorkspaceOverview, WorkspaceProposal } from "../../types";
 
 // WorkspaceReference explains the design stages and when the agents need the user.
 export function WorkspaceReference({ snapshot }: { snapshot?: StudioSnapshot }) {
@@ -123,7 +123,7 @@ interface ProjectHomeProps {
   build: React.ReactNode;
   setAside: React.ReactNode;
   mergeChecks: readonly { id: string; title: string; run: () => void; disabled: boolean }[];
-  onNavigate: (address: WorkspaceAddress) => void;
+  onNavigate: (address: WorkspaceAddress, review?: WorkspaceProposal) => void;
   onRetry: () => void;
 }
 
@@ -198,6 +198,13 @@ export function ProjectHome({
           ].join(" · ");
           const inOpenBuild = workspace.open_build?.change_id === change.change_id ||
             workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === true;
+          // When a review is available without a request in Needs you, its
+          // Work row opens the revision that offers it.
+          const review = change.state === "proposal" && kept === undefined && !reviewFailed &&
+            !inOpenBuild && proposalRequest === undefined
+            ? workspace.ready_proposals.find((proposal) => proposal.change_id === change.change_id &&
+              proposal.request_revision === change.request_revision)
+            : undefined;
           const rowState = change.state !== "proposal"
             ? deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration) ?? changeStates[change.state]
             : reviewFailed ? "Review couldn’t start" : proposalRequest === "question" ? "Question open" :
@@ -209,6 +216,7 @@ export function ProjectHome({
               state={keptLabel ?? rowState}
               kept={kept !== undefined}
               proposalRevision={reviewFailed || inOpenBuild || kept !== undefined ? change.request_revision : undefined}
+              review={review}
               onNavigate={onNavigate}
             />
           );
@@ -231,27 +239,30 @@ export function ProjectHome({
   );
 }
 
-// ProjectChangeRow opens the current change, a replacement proposal revision on
-// an active build, or its exact merged verdict.
-function ProjectChangeRow({ change, state, proposalRevision, verdictRunID, kept, onNavigate }: {
+// ProjectChangeRow opens the current change, the proposal named by its Work
+// row, or the exact merged verdict. Opening a review records the return link.
+function ProjectChangeRow({ change, state, proposalRevision, review, verdictRunID, kept, onNavigate }: {
   change: Pick<WorkspaceChange, "change_id" | "summary" | "retry_review_id">;
   state?: string;
   proposalRevision?: string;
+  review?: WorkspaceProposal;
   verdictRunID?: string;
   kept?: boolean;
-  onNavigate: (address: WorkspaceAddress) => void;
+  onNavigate: (address: WorkspaceAddress, review?: WorkspaceProposal) => void;
 }) {
+  const revision = review?.request_revision ?? proposalRevision;
   const address: WorkspaceAddress = verdictRunID !== undefined
     ? { kind: "verdict", id: change.change_id, runID: verdictRunID }
-    : proposalRevision !== undefined
+    : revision !== undefined
       ? { kind: "change", id: change.change_id, proposal: change.retry_review_id === undefined
-        ? { revision: proposalRevision } : { revision: proposalRevision, focus: "review-retry" } }
+        ? { revision } : { revision, focus: "review-retry" } }
       : { kind: "change", id: change.change_id };
   return (
     <li tabIndex={kept ? -1 : undefined}
+      data-proposal-reading={review === undefined ? undefined : changeRevisionKey(review)}
       data-proposal-arrival={kept && proposalRevision !== undefined
         ? `deferred:${changeRevisionKey({ change_id: change.change_id, request_revision: proposalRevision })}` : undefined}>
-      <WorkspaceLink address={address} onNavigate={onNavigate}>
+      <WorkspaceLink address={address} proposalLink={review !== undefined} onNavigate={(next) => onNavigate(next, review)}>
         {kept ? <>
           <span className="project-kept-proposal"><strong>{change.summary}</strong><span>{state}</span></span>
           <span className="project-kept-open">Open</span>

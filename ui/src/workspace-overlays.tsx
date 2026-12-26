@@ -39,7 +39,7 @@ import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
 import type { WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
-  stageKeyFor,
+  proposalReviewArrival, stageKeyFor,
   type ProposalArrival, type SelectedChangeContent, type SessionStatus, type WorkspaceActionAvailability,
 } from "./workspace-route";
 
@@ -867,9 +867,7 @@ export function WorkspaceNeedsYouTray({
       serviceTitles={serviceTitles}
       singleServiceKey={singleServiceKey}
       questionDismissals={agents.state.questionDismissals}
-      onNavigate={(next, proposal) => onNavigate(next, null, proposal === undefined ? undefined : {
-        arrival: { kind: "review", changeID: proposal.change_id, revision: proposal.request_revision },
-      })}
+      onNavigate={(next, proposal) => onNavigate(next, null, { arrival: proposalReviewArrival(proposal) })}
       onOpenAgent={agents.openTerminal}
       onFocusAgent={(role, id) => agents.focusAgentInChannel(role, id, team.recent_messages)}
       onOpenRecovery={agents.focusActivityRole}

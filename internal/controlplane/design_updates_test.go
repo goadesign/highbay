@@ -730,8 +730,8 @@ var _ = Story("starter", func() {
 	assert.Equal(t, decision, qUpdated.DecisionKey)
 	assert.Equal(t, "Answer the proposal’s questions.", statusAttention())
 
-	// Confirming the finalized NoStructuralChange option confirms immediately;
-	// with zero open questions or blockers left, the proposal is ready to walk or agree.
+	// The finalized NoStructuralChange option confirms immediately. The owner
+	// can walk the proposal or waive the review while the Skeptic works.
 	_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        revised.ChangeID,
 		RequestRevision: revised.RequestRevision,
@@ -750,10 +750,11 @@ var _ = Story("starter", func() {
 	wsSkepticRunning, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Len(t, wsSkepticRunning.ReadyProposals, 1)
-	require.Len(t, wsSkepticRunning.Waiting, 1)
-	assert.Equal(t, "Review and confirm the change.", statusAttention())
+	assert.Equal(t, revised.RequestRevision, wsSkepticRunning.ReadyProposals[0].RequestRevision)
+	assert.Empty(t, wsSkepticRunning.Waiting, "the waiver is optional while the Skeptic works")
+	assert.Empty(t, statusAttention())
 
-	// Once Skeptic review completes cleanly, the proposal enters ReadyProposals and Waiting.
+	// A clean report asks the owner to review and confirm the proposal.
 	_, err = submitDesignReviewFixture(t, cp, skeptic, &genhighbay.SubmitDesignReviewPayload{
 		ChangeID:         revised.ChangeID,
 		ReviewedRevision: revised.RequestRevision,
@@ -775,6 +776,7 @@ var _ = Story("starter", func() {
 	readyReq, ok := wsReady.Waiting[0].Request.AsProposal()
 	require.True(t, ok)
 	assert.Equal(t, revised.RequestRevision, readyReq.RequestRevision)
+	assert.Equal(t, "Review and confirm the change.", statusAttention())
 
 	agreed1, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        revised.ChangeID,

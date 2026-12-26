@@ -55,7 +55,7 @@ import type { BuildErrorNotice, designBuildRecovery } from "./workspace-build-ad
 import type { CompanionController } from "./workspace-companion-controller";
 import { latestFromEarlierProposal, type WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
-  confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage, selectedDesignRevisionFor,
+  confirmationFor, lastDocumentEdit, pendingDocumentEdit, proposalReviewArrival, reviseAnswersMessage, selectedDesignRevisionFor,
   type AddAgreements, type BuildOperation, type BuildRunActionState,
   type ProposalArrival, type SelectedChangeContent, type VerdictRead, type WorkspaceActionAvailability,
 } from "./workspace-route";
@@ -282,7 +282,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         adoptionFirst={discover.adoptionFirst}
         adoptionPanel={discover.adoptionPanel}
         composer={discover.entry}
-        onNavigate={onNavigate}
+        onNavigate={(next, review) => onNavigate(next, null, { arrival: proposalReviewArrival(review) })}
         build={<>
           <WorkspaceCopyUpdates workspace={workspace} availability={actionAvailability}
             endOpenBuild={endOpenBuild} request={request} onRefresh={onRefresh} />

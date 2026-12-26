@@ -125,6 +125,12 @@ export type ProposalArrival = {
   { kind: "discarded"; title: string; buildStartedAt: string } |
   { kind: "agreement-comparison"; agreedRevision: string });
 
+// proposalReviewArrival focuses the exact proposal opened from Work or Needs you.
+export function proposalReviewArrival(proposal?: ChangeRevision): ProposalArrival | undefined {
+  return proposal === undefined ? undefined :
+    { kind: "review", changeID: proposal.change_id, revision: proposal.request_revision };
+}
+
 // completedProposalArrival names a saved deferral or the discard receipt for this Build visit.
 export function completedProposalArrival(
   operation: OperationName, before: WorkspaceAddress, next: WorkspaceAddress,

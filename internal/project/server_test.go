@@ -762,6 +762,8 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"report_tests_finished", "POST", "/assignments/test-writer/change/finished", fmt.Sprintf(`{"request_revision":%q,"coverage_statements":[]}`, revision)},
 		{"decline_revision", "POST", "/changes/decline", fmt.Sprintf(`{"change_id":"change","request_revision":%q}`, revision)},
 		{"get_studio_snapshot", "GET", "/studio/snapshot", ""},
+		{"retry_design_review", http.MethodPost,
+			genhighbayhttp.RetryDesignReviewHighbayPath(card.ChangeID, "review_aaaaaaaaaaaaaaaaaaaaaaaaaa"), ""},
 		{"get_repository_document", "GET", "/studio/repository-document?commit=" + commit + "&path=README.md", ""},
 		{"get_revision_repository_document", "GET", "/changes/change/studio/repository-document?request_revision=" + revision + "&expected_commit=" + commit + "&path=README.md", ""},
 		{"list_proposal_command_files", http.MethodGet, "/changes/change/revisions/" + revision + "/command-files?service_key=shop", ""},
