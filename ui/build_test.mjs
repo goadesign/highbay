@@ -11754,6 +11754,18 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.ok(agentsMarkup.includes(">Models</button>"), "the shared Agents panel keeps the labeled Models action");
   assert.ok(agentsMarkup.includes('aria-label="Switch terminal"'), "the terminal body offers a switcher for eligible agents");
 
+  // A terminal role that disappeared from GetWorkspace must render the stopped
+  // empty state instead of clinging to a stale has_terminal snapshot.
+  const staleOverlayProps = {
+    ...overlayProps,
+    workspace: { ...overlayProps.workspace, team: { ...overlayProps.workspace.team, roles: [] } },
+  };
+  const staleTerminalMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, staleOverlayProps));
+  assert.ok(staleTerminalMarkup.includes('class="highbay-terminal-empty"'),
+    "a vanished terminal handle renders the stopped empty state rather than stale has_terminal");
+  assert.equal(staleTerminalMarkup.includes('class="highbay-terminal-pane"'), false,
+    "a vanished terminal handle must not mount a live terminal pane");
+
   // The reference opens as a side detail pane beside the work, never a modal:
   // nothing covers the stage, and the term list renders inside the pane.
   companion.state.referenceOpen = true;
@@ -16574,6 +16586,58 @@ test("early agreement closes when the review finishes or its assignment changes"
     agreeing();
     React.act(() => agree.click());
     assert.deepEqual(agreed, ["agree"], "only the press after the fresh read agrees, once");
+
+    // Reconnect recovery only names actions the owner can actually take in the
+    // observed terminal state (managed, user-owned attached, or absent).
+    const { ProposalReviewRecovery, reviewRecoveryTerminal } = bundleChannelModule(
+      "src/features/proposal/proposal-review-recovery.tsx", new Map(), runtime,
+    );
+    const openedTerminals = [];
+    const managedSkeptic = {
+      role: "skeptic", handle: "skeptic-1", availability: "running", state: "unknown",
+      attention: "none", assignment: "unread", has_terminal: true, terminal_managed: true, review_delivery: "unconfirmed",
+    };
+    const attachedSkeptic = { ...managedSkeptic, availability: "connected", terminal_managed: false };
+    const terminalLessSkeptic = { ...managedSkeptic, availability: "unknown", has_terminal: false, terminal_managed: false };
+    const renderRecovery = (roles, overrides = {}) => React.act(() => root.render(React.createElement(ProposalReviewRecovery, {
+      action: { kind: "reconnect" }, changeID: "alerts", revision: "revision-one",
+      request: async () => ({ ok: true }), onRefresh: async () => true, availability: "available", secondary: false,
+      terminal: reviewRecoveryTerminal(roles, (role, opener) => openedTerminals.push({ handle: role.handle, opener })),
+      ...overrides,
+    })));
+    renderRecovery([managedSkeptic]);
+    const openBtn = host.querySelector("[data-review-recovery] button");
+    assert.ok(openBtn !== null, "managed terminal offers Open Skeptic terminal");
+    assert.equal(openBtn.textContent, "Open Skeptic terminal");
+    assert.equal(openBtn.getAttribute("data-variant"), "primary");
+    assert.match(host.textContent, /Open the Skeptic’s terminal and ask it to join Project channel and check for a design review\./);
+    React.act(() => openBtn.click());
+    assert.equal(openedTerminals.length, 1);
+    assert.equal(openedTerminals[0].handle, "skeptic-1");
+    assert.equal(openedTerminals[0].opener === openBtn, true, "openTerminal receives the clicked button for focus return");
+
+    renderRecovery([managedSkeptic], { secondary: true, availability: "reconnecting" });
+    const waitingBtn = host.querySelector("[data-review-recovery] button");
+    assert.equal(waitingBtn.getAttribute("data-variant"), "secondary", "active question demotes Open Skeptic terminal");
+    assert.equal(waitingBtn.getAttribute("aria-disabled"), "true", "reconnecting pauses Open Skeptic terminal");
+    React.act(() => waitingBtn.click());
+    assert.equal(openedTerminals.length, 1, "reconnecting click must not open a terminal");
+
+    renderRecovery([attachedSkeptic]);
+    assert.equal(host.querySelector("[data-review-recovery] button") === null, true,
+      "user-owned view-only terminal does not show a write button");
+    assert.match(host.textContent, /In the terminal where you started the Skeptic, ask it to join Project channel and check for a design review\./);
+
+    renderRecovery([terminalLessSkeptic]);
+    assert.equal(host.querySelector("[data-review-recovery] button") === null, true,
+      "terminal-less Skeptic does not show a button");
+    assert.match(host.textContent, /If the existing Skeptic session is still running, ask it to join Project channel and check for a design review\./);
+    assert.doesNotMatch(host.textContent, /terminal|Agents|reopen/);
+
+    renderRecovery([]);
+    assert.equal(host.querySelector("[data-review-recovery] button") === null, true,
+      "absent Skeptic role does not show a button");
+    assert.match(host.textContent, /If the existing Skeptic session is still running, ask it to join Project channel and check for a design review\./);
   } finally {
     React.act(() => root.unmount());
     window.close();
@@ -23757,6 +23821,21 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     flushRAF();
     assert.ok(dom.window.document.activeElement === otherBtn,
       "switching to Project channel must not restore focus back to Cmd+J opener");
+
+    // Opening a terminal from a stage button while the dock is already open
+    // replaces the earlier dock opener so close returns focus to that stage button.
+    ctrl.close();
+    flushRAF();
+    otherBtn.focus();
+    ctrl.openActivity(otherBtn);
+    ctrl.selectTab("channel");
+    ctrl.openTerminal(guideRole, openerBtn);
+    assert.equal(ctrl.state.visibleTerminalHandle, guideRole.handle);
+    dom.window.document.body.focus();
+    ctrl.close();
+    flushRAF();
+    assert.equal(dom.window.document.activeElement === openerBtn, true,
+      "closing a terminal opened from a stage button while the dock was open returns focus to that stage button");
 
     // 3. Mounted ArrivalToast: 7s auto-tuck timer pauses on pointerenter / focus and resumes on leave / blur.
     const host = dom.window.document.getElementById("root");

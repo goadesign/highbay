@@ -24,7 +24,7 @@ import { unsentAnswerMessage, type UnsentProposalAnswer } from "./features/propo
 import { answerPostsToChannel } from "./features/proposal/decision-stepper";
 import { ProposalReadFallback, ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
 import { ProposalView } from "./features/proposal/proposal-view";
-import { ProposalReviewRecoveryLink, currentReviewRecovery } from "./features/proposal/proposal-review-recovery";
+import { ProposalReviewRecoveryLink, currentReviewRecovery, reviewRecoveryTerminal } from "./features/proposal/proposal-review-recovery";
 import { SavedProposalOverview } from "./features/proposal/proposal-preview";
 import { agreementUnfinishedFlows, pendingReviewText, ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./features/proposal/answer-receipt";
@@ -869,7 +869,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         privateSources={<BriefSources sources={brief.outcomes?.direction.source_reads} />}
         agreement={agreement}
         reviewRecovery={recovery === undefined ? undefined : {
-          action: recovery, request, onRefresh,
+          action: recovery, request, onRefresh, terminal: reviewRecoveryTerminal(workspace.team.roles, agents.openTerminal),
           availability: subjectError !== null || selected.newerProposal !== undefined ? "unavailable" : actionAvailability,
         }}
         walkFlows={walkFlows}

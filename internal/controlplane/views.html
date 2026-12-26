@@ -121805,7 +121805,7 @@ onFocusEscape
 }) {
 let hostRef = (0, import_react32.useRef)(null), termRef = (0, import_react32.useRef)(null), copyField = (0, import_react32.useRef)(null), copyHelpId = (0, import_react32.useId)(), escapeHelpId = (0, import_react32.useId)(), followLiveRef = (0, import_react32.useRef)(!0), autoFocusRef = (0, import_react32.useRef)(autoFocus), onConsumeAutoFocusRef = (0, import_react32.useRef)(onConsumeAutoFocus), onCreateTicketRef = (0, import_react32.useRef)(onCreateTicket), onFocusEscapeRef = (0, import_react32.useRef)(onFocusEscape);
 autoFocusRef.current = autoFocus, onConsumeAutoFocusRef.current = onConsumeAutoFocus, onCreateTicketRef.current = onCreateTicket, onFocusEscapeRef.current = onFocusEscape;
-let [status, setStatus] = (0, import_react32.useState)("connecting"), [connectError, setConnectError] = (0, import_react32.useState)(null), [closedDetails, setClosedDetails] = (0, import_react32.useState)(null), [scrolledUp, setScrolledUp] = (0, import_react32.useState)(!1), [reconnectNonce, setReconnectNonce] = (0, import_react32.useState)(0), [copyRecovery, setCopyRecovery] = (0, import_react32.useState)(), hasTerminal = roleState?.has_terminal ?? !1, isManaged = roleState?.terminal_managed ?? !1, isReadOnly = hasTerminal && !isManaged, needsInput = hasTerminal && isManaged && roleState !== void 0 && roleNeedsUserInput(roleState, roleAttention), chip = describeRoleChip(roleState, role, changes, roleAttention), pulseWorking = !disabled && isManaged && working;
+let [status, setStatus] = (0, import_react32.useState)("connecting"), [connectError, setConnectError] = (0, import_react32.useState)(null), [closedDetails, setClosedDetails] = (0, import_react32.useState)(null), [scrolledUp, setScrolledUp] = (0, import_react32.useState)(!1), [reconnectNonce, setReconnectNonce] = (0, import_react32.useState)(0), [copyRecovery, setCopyRecovery] = (0, import_react32.useState)(), hasTerminal = roleState?.has_terminal ?? !1, hadTerminalRef = (0, import_react32.useRef)(hasTerminal), isManaged = roleState?.terminal_managed ?? !1, isReadOnly = hasTerminal && !isManaged, needsInput = hasTerminal && isManaged && roleState !== void 0 && roleNeedsUserInput(roleState, roleAttention), chip = describeRoleChip(roleState, role, changes, roleAttention), pulseWorking = !disabled && isManaged && working;
 (0, import_react32.useEffect)(() => {
 copyRecovery !== void 0 && copyField.current?.focus({ preventScroll: !0 });
 }, [copyRecovery]);
@@ -121814,9 +121814,11 @@ setCopyRecovery(void 0), termRef.current?.focus();
 }
 (0, import_react32.useEffect)(() => {
 if (!hasTerminal) {
-autoFocusRef.current && onConsumeAutoFocusRef.current();
+let lostTerminal = hadTerminalRef.current;
+hadTerminalRef.current = !1, autoFocusRef.current ? (onConsumeAutoFocusRef.current(), onFocusEscapeRef.current()) : lostTerminal && document.activeElement === document.body && onFocusEscapeRef.current();
 return;
 }
+hadTerminalRef.current = !0;
 let host = hostRef.current;
 if (host === null)
 return;
@@ -121849,7 +121851,7 @@ try {
 fitAddon.fit();
 } catch {
 }
-if (term.onScroll(() => {
+term.onScroll(() => {
 syncScrollPosition();
 }), term.attachCustomKeyEventHandler((event) => {
 if (event.type === "keydown" && event.ctrlKey && event.shiftKey && event.key === "Escape")
@@ -121885,11 +121887,7 @@ try {
 fitAddon.fit(), followLiveRef.current && term !== null && term.scrollToBottom();
 } catch {
 }
-}), resizeObserver.observe(host)), autoFocusRef.current) {
-onConsumeAutoFocusRef.current();
-let activeEl = document.activeElement, userTypingOutside = activeEl instanceof HTMLElement && activeEl.closest(".workspace-terminal") === null && (activeEl instanceof HTMLInputElement || activeEl instanceof HTMLTextAreaElement || activeEl instanceof HTMLSelectElement || activeEl.isContentEditable);
-!isReadOnly && !userTypingOutside && term.focus();
-}
+}), resizeObserver.observe(host));
 } catch {
 autoFocusRef.current && (onConsumeAutoFocusRef.current(), onFocusEscapeRef.current());
 }
@@ -121966,7 +121964,12 @@ disposed || setStatus((prev) => prev === "error" ? prev : "closed");
 })(), () => {
 disposed = !0, termRef.current = null, abortController.abort(), host.removeEventListener("focusin", handleFocusIn), host.removeEventListener("focusout", handleFocusOut), resizeObserver?.disconnect(), socket !== null && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) && socket.close(), term?.dispose();
 };
-}, [role, hasTerminal, isReadOnly, reconnectNonce, restartSeq, escapeHelpId]);
+}, [role, hasTerminal, isReadOnly, reconnectNonce, restartSeq, escapeHelpId]), (0, import_react32.useEffect)(() => {
+if (!autoFocus || !hasTerminal || isReadOnly || termRef.current === null) return;
+onConsumeAutoFocusRef.current();
+let activeEl = document.activeElement;
+activeEl instanceof HTMLElement && activeEl.closest(".workspace-terminal") === null && (activeEl instanceof HTMLInputElement || activeEl instanceof HTMLTextAreaElement || activeEl instanceof HTMLSelectElement || activeEl.isContentEditable) || termRef.current.focus();
+}, [autoFocus, hasTerminal, isReadOnly]);
 let panelSemantics = labelledByTab ? {
 id: "highbay-terminal-panel-" + role,
 role: "tabpanel",
@@ -126663,7 +126666,7 @@ channel.finishSend(wasPosted), host.render(), wasPosted && host.refresh();
 }
 function openTerminal(role, opener) {
 let previousFocus = typeof document > "u" ? null : document.activeElement, trigger = opener ?? (previousFocus !== null && previousFocus instanceof HTMLElement ? previousFocus : void 0), switching = trigger?.closest(".workspace-terminal") != null;
-switching || (terminalOpener = trigger), (!state.open || state.terminal === null) && (state.terminalExpanded = !1), state.terminal = role, state.focusTerminalHandle = !switching && role.has_terminal && role.terminal_managed ? role.handle : null, reveal("activity", trigger), !switching && state.focusTerminalHandle === null && typeof window < "u" && window.requestAnimationFrame(() => {
+switching || (terminalOpener = trigger, state.open && trigger !== void 0 && trigger.closest("#highbay-agents") === null && (state.opener = trigger)), (!state.open || state.terminal === null) && (state.terminalExpanded = !1), state.terminal = role, state.focusTerminalHandle = !switching && role.has_terminal && role.terminal_managed ? role.handle : null, reveal("activity", trigger), !switching && state.focusTerminalHandle === null && typeof window < "u" && window.requestAnimationFrame(() => {
 state.visibleTerminalHandle === role.handle && stillOwnsFocus(previousFocus) && document.getElementById("highbay-terminal-back")?.focus({ preventScroll: !0 });
 });
 }
@@ -135732,7 +135735,12 @@ disabled,
 serviceTitles,
 singleServiceKey
 }) {
-let switcher = import_react66.default.useRef(null), agentsState = agents.state, terminalRole = roles.find((item) => item.handle === agentsState.terminal?.handle) ?? agentsState.terminal;
+let switcher = import_react66.default.useRef(null), agentsState = agents.state, terminalRole = roles.find((item) => item.handle === agentsState.terminal?.handle) ?? (agentsState.terminal === null ? null : {
+...agentsState.terminal,
+has_terminal: !1,
+availability: "stopped",
+state: "ended"
+});
 if (terminalRole === null) return null;
 let eligibleTerminals = roles.filter((item) => item.handle === terminalRole.handle || canInspectTerminal(item));
 eligibleTerminals.some((item) => item.handle === terminalRole.handle) || eligibleTerminals.push(terminalRole);
@@ -144206,6 +144214,11 @@ flow.examples.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime122.js
 
 var import_react91 = __toESM(require_react());
 var import_jsx_runtime123 = __toESM(require_jsx_runtime());
+function reviewRecoveryTerminal(roles, openTerminal) {
+let skeptic = roles.find((role) => role.role === "skeptic");
+if (skeptic?.has_terminal)
+return skeptic.terminal_managed ? { kind: "managed", open: (opener) => openTerminal(skeptic, opener) } : { kind: "attached" };
+}
 function currentReviewRecovery(work, proposal) {
 let current = proposal?.action, listed = work?.action;
 if (!(current === void 0 || listed === void 0 || current.kind !== listed.kind) && !(current.kind === "retry" && listed.kind === "retry" && current.review_id !== listed.review_id))
@@ -144226,7 +144239,16 @@ children: action.kind === "retry" ? "Retry review in Overview" : "Check connecti
 )
 ] });
 }
-function ProposalReviewRecovery({ action, changeID, revision, request, onRefresh, availability, secondary }) {
+function ProposalReviewRecovery({
+action,
+changeID,
+revision,
+request,
+onRefresh,
+availability,
+secondary,
+terminal
+}) {
 let [starting, setStarting] = (0, import_react91.useState)(!1), [requested, setRequested] = (0, import_react91.useState)(!1), [failure2, setFailure] = (0, import_react91.useState)();
 async function retry(button, reviewID) {
 setStarting(!0), setFailure(void 0);
@@ -144246,7 +144268,18 @@ setStarting(!1);
 }
 return action.kind === "reconnect" ? /* @__PURE__ */ (0, import_jsx_runtime123.jsxs)(Alert, { variant: "warning", "data-review-recovery": "", children: [
 /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { role: "status", children: "Highbay cannot confirm that the Skeptic can receive this review." }),
-/* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { children: "Open the Skeptic\u2019s terminal from Agents, or check the current Skeptic session, and connect it to Project channel." })
+terminal?.kind === "managed" ? /* @__PURE__ */ (0, import_jsx_runtime123.jsxs)(import_jsx_runtime123.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { children: "Open the Skeptic\u2019s terminal and ask it to join Project channel and check for a design review." }),
+/* @__PURE__ */ (0, import_jsx_runtime123.jsx)(
+Button,
+{
+variant: secondary ? "secondary" : "primary",
+availability,
+onClick: (event) => terminal.open(event.currentTarget),
+children: "Open Skeptic terminal"
+}
+)
+] }) : terminal?.kind === "attached" ? /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { children: "In the terminal where you started the Skeptic, ask it to join Project channel and check for a design review." }) : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { children: "If the existing Skeptic session is still running, ask it to join Project channel and check for a design review." })
 ] }) : requested ? /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { className: "overview-status", role: "status", children: "Review retry requested." }) : /* @__PURE__ */ (0, import_jsx_runtime123.jsxs)(Alert, { variant: "warning", "data-review-recovery": "", children: [
 /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { role: "status", children: "The independent review is incomplete." }),
 failure2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)("p", { role: "alert", children: failure2 }),
@@ -146596,6 +146629,7 @@ reviewRecovery: recovery === void 0 ? void 0 : {
 action: recovery,
 request,
 onRefresh,
+terminal: reviewRecoveryTerminal(workspace.team.roles, agents.openTerminal),
 availability: subjectError !== null || selected.newerProposal !== void 0 ? "unavailable" : actionAvailability
 },
 walkFlows,

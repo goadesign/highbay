@@ -792,6 +792,9 @@ export function createAgentsController(host: AgentsControllerHost) {
     const switching = trigger?.closest(".workspace-terminal") != null;
     if (!switching) {
       terminalOpener = trigger;
+      if (state.open && trigger !== undefined && trigger.closest("#highbay-agents") === null) {
+        state.opener = trigger;
+      }
     }
     if (!state.open || state.terminal === null) state.terminalExpanded = false;
     state.terminal = role;

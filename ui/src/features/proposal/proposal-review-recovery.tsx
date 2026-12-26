@@ -1,9 +1,15 @@
 // The latest proposal offers one recovery action for the exact incomplete review.
 import React, { useState } from "react";
 import type { WorkspaceAddress } from "../../domain/journey";
-import type { ReviewRecovery } from "../../types";
+import type { ReviewRecovery, TeamRoleState } from "../../types";
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
 import { Alert, Button, WorkspaceLink } from "../../ui";
+
+// ReviewRecoveryTerminal describes the browser's observed access to the
+// current Skeptic terminal so reconnect guidance only names reachable actions.
+export type ReviewRecoveryTerminal =
+  | { kind: "managed"; open: (opener: HTMLButtonElement) => void }
+  | { kind: "attached" };
 
 export type ProposalReviewRecoveryProps = {
   action: ReviewRecovery["action"];
@@ -13,7 +19,21 @@ export type ProposalReviewRecoveryProps = {
   onRefresh: () => Promise<boolean>;
   availability: WorkspaceActionAvailability;
   secondary: boolean;
+  terminal?: ReviewRecoveryTerminal;
 };
+
+// reviewRecoveryTerminal derives the reachable Skeptic terminal action from
+// GetWorkspace's role state without introducing parallel eligibility rules.
+export function reviewRecoveryTerminal(
+  roles: readonly TeamRoleState[],
+  openTerminal: (role: TeamRoleState, opener: HTMLElement) => void,
+): ReviewRecoveryTerminal | undefined {
+  const skeptic = roles.find((role) => role.role === "skeptic");
+  if (!skeptic?.has_terminal) return undefined;
+  return skeptic.terminal_managed
+    ? { kind: "managed", open: (opener) => openTerminal(skeptic, opener) }
+    : { kind: "attached" };
+}
 
 // The Work row and proposal must agree before showing a recovery action.
 export function currentReviewRecovery(
@@ -38,9 +58,11 @@ export function ProposalReviewRecoveryLink({ action, changeID, revision, onNavig
     onNavigate={onNavigate}>{action.kind === "retry" ? "Retry review in Overview" : "Check connection in Overview"}</WorkspaceLink></>;
 }
 
-// The latest proposal offers a retry for a confirmed stop or a way to check
-// the existing session when Highbay cannot confirm its connection.
-export function ProposalReviewRecovery({ action, changeID, revision, request, onRefresh, availability, secondary }: ProposalReviewRecoveryProps) {
+// The latest proposal offers a retry for a confirmed stop or a reachable way
+// to reconnect the Skeptic when Highbay cannot confirm its connection.
+export function ProposalReviewRecovery({
+  action, changeID, revision, request, onRefresh, availability, secondary, terminal,
+}: ProposalReviewRecoveryProps) {
   const [starting, setStarting] = useState(false);
   const [requested, setRequested] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -68,7 +90,17 @@ export function ProposalReviewRecovery({ action, changeID, revision, request, on
   if (action.kind === "reconnect") {
     return <Alert variant="warning" data-review-recovery="">
       <p role="status">Highbay cannot confirm that the Skeptic can receive this review.</p>
-      <p>Open the Skeptic’s terminal from Agents, or check the current Skeptic session, and connect it to Project channel.</p>
+      {terminal?.kind === "managed" ? <>
+        <p>Open the Skeptic’s terminal and ask it to join Project channel and check for a design review.</p>
+        <Button variant={secondary ? "secondary" : "primary"} availability={availability}
+          onClick={(event) => terminal.open(event.currentTarget)}>
+          Open Skeptic terminal
+        </Button>
+      </> : terminal?.kind === "attached" ? (
+        <p>In the terminal where you started the Skeptic, ask it to join Project channel and check for a design review.</p>
+      ) : (
+        <p>If the existing Skeptic session is still running, ask it to join Project channel and check for a design review.</p>
+      )}
     </Alert>;
   }
   if (requested) return <p className="overview-status" role="status">Review retry requested.</p>;

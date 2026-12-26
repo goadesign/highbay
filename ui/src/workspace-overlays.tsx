@@ -778,7 +778,10 @@ function WorkspaceTerminals({
 }) {
   const switcher = React.useRef<HTMLButtonElement>(null);
   const agentsState = agents.state;
-  const terminalRole = roles.find((item) => item.handle === agentsState.terminal?.handle) ?? agentsState.terminal;
+  const liveRole = roles.find((item) => item.handle === agentsState.terminal?.handle);
+  const terminalRole = liveRole ?? (agentsState.terminal === null ? null : {
+    ...agentsState.terminal, has_terminal: false, availability: "stopped" as const, state: "ended" as const,
+  });
   if (terminalRole === null) return null;
   const eligibleTerminals = roles.filter((item) => item.handle === terminalRole.handle || canInspectTerminal(item));
   if (!eligibleTerminals.some((item) => item.handle === terminalRole.handle)) eligibleTerminals.push(terminalRole);

@@ -183,6 +183,7 @@ export function TerminalPane({
   const [copyRecovery, setCopyRecovery] = useState<{ text: string }>();
 
   const hasTerminal = roleState?.has_terminal ?? false;
+  const hadTerminalRef = useRef(hasTerminal);
   const isManaged = roleState?.terminal_managed ?? false;
   const isReadOnly = hasTerminal && !isManaged;
   const needsInput = hasTerminal && isManaged && roleState !== undefined && roleNeedsUserInput(roleState, roleAttention);
@@ -200,11 +201,17 @@ export function TerminalPane({
 
   useEffect(() => {
     if (!hasTerminal) {
+      const lostTerminal = hadTerminalRef.current;
+      hadTerminalRef.current = false;
       if (autoFocusRef.current) {
         onConsumeAutoFocusRef.current();
+        onFocusEscapeRef.current();
+      } else if (lostTerminal && document.activeElement === document.body) {
+        onFocusEscapeRef.current();
       }
       return;
     }
+    hadTerminalRef.current = true;
     const host = hostRef.current;
     if (host === null) {
       return;
@@ -353,21 +360,6 @@ export function TerminalPane({
           }
         });
         resizeObserver.observe(host);
-      }
-
-      if (autoFocusRef.current) {
-        onConsumeAutoFocusRef.current();
-        const activeEl = document.activeElement;
-        const userTypingOutside =
-          activeEl instanceof HTMLElement &&
-          activeEl.closest(".workspace-terminal") === null &&
-          (activeEl instanceof HTMLInputElement ||
-            activeEl instanceof HTMLTextAreaElement ||
-            activeEl instanceof HTMLSelectElement ||
-            activeEl.isContentEditable);
-        if (!isReadOnly && !userTypingOutside) {
-          term.focus();
-        }
       }
     } catch {
       if (autoFocusRef.current) {
@@ -524,6 +516,22 @@ export function TerminalPane({
       term?.dispose();
     };
   }, [role, hasTerminal, isReadOnly, reconnectNonce, restartSeq, escapeHelpId]);
+
+  useEffect(() => {
+    if (!autoFocus || !hasTerminal || isReadOnly || termRef.current === null) return;
+    onConsumeAutoFocusRef.current();
+    const activeEl = document.activeElement;
+    const userTypingOutside =
+      activeEl instanceof HTMLElement &&
+      activeEl.closest(".workspace-terminal") === null &&
+      (activeEl instanceof HTMLInputElement ||
+        activeEl instanceof HTMLTextAreaElement ||
+        activeEl instanceof HTMLSelectElement ||
+        activeEl.isContentEditable);
+    if (!userTypingOutside) {
+      termRef.current.focus();
+    }
+  }, [autoFocus, hasTerminal, isReadOnly]);
 
   const panelSemantics = labelledByTab
     ? {

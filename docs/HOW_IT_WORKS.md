@@ -510,9 +510,12 @@ the current proposal. Open an incomplete review from Work or the design
 reading tabs. When Highbay can confirm that the Skeptic stopped or never started,
 choose **Retry review** in **Overview**. You can retry even while a question
 or a repair prevents Agreement. When Highbay observes that the current
-Skeptic session is not connected to Project channel, open the Skeptic’s
-terminal from **Agents** or check the current Skeptic session, then connect it
-to Project channel. While Highbay cannot check the Skeptic’s status, **Overview**
+Skeptic session is not connected to Project channel, **Overview** explains how
+to reach it: select **Open Skeptic terminal** when Highbay manages a live
+Skeptic terminal, use your original terminal for a user-started session, or
+check an existing Skeptic session when no terminal is attached, and ask it to
+join Project channel and check for a design review. While Highbay cannot check
+the Skeptic’s status, **Overview**
 reports that status without asking you to reconnect or retry.
 If the Architect changes what the design does, Highbay starts a review of the
 updated proposal before Agreement. The Skeptic may need to recheck a repair

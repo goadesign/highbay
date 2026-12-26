@@ -88,6 +88,8 @@ type teamServiceFixture struct {
 	typed int
 	// restartErr is what RestartRole returns.
 	restartErr error
+	// ticketErr, when set, makes CreateTerminalTicket refuse with that error.
+	ticketErr error
 	// wakeErr is returned when a saved brief cannot reach the Architect.
 	wakeErr error
 	// stoppedRepositoryWorker identifies the repository worker whose terminal ended.
@@ -454,6 +456,9 @@ func (f *teamServiceFixture) CreateTerminalTicket(
 ) (*genhighbay.TerminalTicketResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.ticketErr != nil {
+		return nil, f.ticketErr
+	}
 	if p.ServiceKey == nil {
 		f.calls = append(f.calls, "ticket:"+p.Role)
 	} else {

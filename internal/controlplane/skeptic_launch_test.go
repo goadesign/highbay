@@ -141,13 +141,20 @@ func TestReviewLaunchCannotReplaceAReport(t *testing.T) {
 // after a reviewer starts, then ends without submitting the current report.
 func TestViewsPageRetriesAnInterruptedReview(t *testing.T) {
 	team := &teamServiceFixture{}
-	setSkeptic := func(availability genhighbay.RoleAvailability, state, attention string, delivery genhighbay.ReviewDelivery) {
+	setSkepticWithTerminal := func(
+		availability genhighbay.RoleAvailability, state, attention string,
+		delivery genhighbay.ReviewDelivery, hasTerminal, managed bool,
+	) {
 		team.mu.Lock()
 		defer team.mu.Unlock()
 		team.snapshot.Roles = []*genhighbay.TeamRoleState{{
 			Role: "skeptic", Handle: "skeptic-1", Availability: availability,
-			State: state, Attention: attention, Assignment: "unread", ReviewDelivery: &delivery,
+			State: state, Attention: attention, Assignment: "unread",
+			HasTerminal: hasTerminal, TerminalManaged: managed, ReviewDelivery: &delivery,
 		}}
+	}
+	setSkeptic := func(availability genhighbay.RoleAvailability, state, attention string, delivery genhighbay.ReviewDelivery) {
+		setSkepticWithTerminal(availability, state, attention, delivery, false, false)
 	}
 	attempts := 0
 	team.ensureSkeptic = func(context.Context) error {
@@ -265,13 +272,31 @@ func TestViewsPageRetriesAnInterruptedReview(t *testing.T) {
 	require.Equal(t, 1, attempts)
 
 	// Delayed startup transitions cleanly from starting -> working (joining) ->
-	// subscribed -> missing observation -> established unconfirmed connection.
-	setSkeptic("running", "starting", "none", "joining")
+	// subscribed -> missing observation -> reconnect (managed writable terminal,
+	// user-owned terminal, terminal-less session, and stale terminal end).
+	setSkepticWithTerminal("running", "starting", "none", "joining", true, true)
 	page := startPageServer(t, cp)
-	page.act("working before join", func() { setSkeptic("running", "working", "none", "joining") })
-	page.act("joined channel", func() { setSkeptic("running", "working", "none", "subscribed") })
+	page.act("working before join", func() { setSkepticWithTerminal("running", "working", "none", "joining", true, true) })
+	page.act("joined channel", func() { setSkepticWithTerminal("running", "working", "none", "subscribed", true, true) })
 	page.act("observation lost", func() { setSkeptic("unknown", "unknown", "none", "unknown") })
-	page.act("connection unconfirmed", func() { setSkeptic("running", "unknown", "none", "unconfirmed") })
+	page.act("connection unconfirmed managed", func() {
+		team.mu.Lock()
+		team.ticketErr = nil
+		team.mu.Unlock()
+		setSkepticWithTerminal("running", "unknown", "none", "unconfirmed", true, true)
+	})
+	page.act("connection unconfirmed attached", func() {
+		setSkepticWithTerminal("connected", "waiting", "none", "unconfirmed", true, false)
+	})
+	page.act("connection unconfirmed no terminal", func() {
+		setSkeptic("unknown", "unknown", "none", "unconfirmed")
+	})
+	page.act("terminal ended stale", func() {
+		team.mu.Lock()
+		team.ticketErr = genhighbay.MakeTerminalUnavailable(errors.New("The Skeptic has no live terminal."))
+		team.mu.Unlock()
+		setSkeptic("stopped", "ended", "none", "unconfirmed")
+	})
 	const openRecovery = `
 const search = "?change=" + input.change + "&revision=" + input.revision + "&focus=review-recovery";
 const page = await openPage(origin, { link: input.link + "-" + input.fixture, search });
@@ -294,16 +319,71 @@ await control(origin, "act", { key: "observation lost" });
 await until(() => page.text("main").includes("Highbay cannot check the Skeptic’s status right now."),
   "missing observation should show truthful uncertainty");
 expect(!page.$("[data-review-recovery]"), "missing observation must not ask to reconnect or retry");
-await control(origin, "act", { key: "connection unconfirmed" });
-await until(() => page.$("[data-review-recovery]"), "the proposal did not offer connection help");
-const reconnectText = page.text("[data-review-recovery]");
-expect(reconnectText.includes("check the current Skeptic session, and connect it to Project channel"),
-  "the owner did not get an accurate current-session action");
-expect(!reconnectText.includes("reopen their original session"),
-  "the owner must not be told to reopen a stopped original session");
-expect(!page.$("[data-review-recovery] button"), "an unresolved reviewer offered Retry");
+
+await control(origin, "act", { key: "connection unconfirmed managed" });
+const openTerminalBtn = await until(() => page.$("[data-review-recovery] button"),
+  "a managed live Skeptic terminal should offer Open Skeptic terminal");
+const managedText = page.text("[data-review-recovery]");
+expect(openTerminalBtn.textContent.trim() === "Open Skeptic terminal",
+  "writable reconnect button should open the Skeptic terminal directly");
+expect(managedText.includes("Open the Skeptic’s terminal and ask it to join Project channel and check for a design review."),
+  "managed reconnect copy should give a direct plain-language request");
+expect(page.$$("main button").some((button) => button.textContent.trim() === "Agree without review"),
+  "managed reconnect must preserve Agree without review");
+openTerminalBtn.focus();
+openTerminalBtn.click();
+await until(() => page.$('#highbay-agents[data-state="open"] #highbay-terminal-split-panel-skeptic'),
+  "Open Skeptic terminal should open the Skeptic terminal panel");
+const dockClose = await until(() => page.$("#highbay-dock-close"), "dock close button missing");
+dockClose.focus();
+dockClose.click();
+await until(() => !page.$('#highbay-agents[data-state="open"]') && page.doc.activeElement === openTerminalBtn,
+  "closing the Skeptic terminal should return focus to Open Skeptic terminal");
+
+await control(origin, "act", { key: "connection unconfirmed attached" });
+await until(() => page.text("[data-review-recovery]").includes("In the terminal where you started the Skeptic"),
+  "user-owned reconnect should direct the owner to their original terminal");
+expect(!page.$("[data-review-recovery] button"),
+  "user-owned read-only terminal must not offer a write button in reconnect");
+expect(page.$$("main button").some((button) => button.textContent.trim() === "Agree without review"),
+  "user-owned reconnect must preserve Agree without review");
+
+await control(origin, "act", { key: "connection unconfirmed no terminal" });
+await until(() => page.text("[data-review-recovery]").includes("If the existing Skeptic session is still running"),
+  "terminal-less reconnect should reference an existing session without assuming a terminal exists");
+const noTerminalText = page.text("[data-review-recovery]");
+expect(!noTerminalText.includes("terminal") && !noTerminalText.includes("Agents") && !noTerminalText.includes("reopen"),
+  "terminal-less reconnect must not mention terminals, Agents, or reopening a stopped session");
+expect(!page.$("[data-review-recovery] button"), "terminal-less reconnect must not offer a button");
+expect(page.$$("main button").some((button) => button.textContent.trim() === "Agree without review"),
+  "terminal-less reconnect must preserve Agree without review");
+
+// Stale terminal: open the managed terminal, then end it on the server.
+await control(origin, "act", { key: "connection unconfirmed managed" });
+const staleTrigger = await until(() => page.$("[data-review-recovery] button"),
+  "managed reconnect button should return before stale-terminal transition");
+staleTrigger.focus();
+staleTrigger.click();
+await until(() => page.$('#highbay-agents[data-state="open"] #highbay-terminal-split-panel-skeptic'),
+  "managed terminal should open before ending");
+await control(origin, "act", { key: "terminal ended stale" });
+await until(() => page.$('#highbay-agents .highbay-terminal-empty[data-role="skeptic"]'),
+  "ending a live terminal should switch the terminal pane to its stopped empty state");
+await until(() => page.$("[data-review-recovery] button")?.textContent.trim() === "Retry review",
+  "ending the Skeptic terminal should replace Open Skeptic terminal with Retry review");
+const staleClose = page.$("#highbay-dock-close");
+staleClose.focus();
+staleClose.click();
+await until(() => !page.$('#highbay-agents[data-state="open"]'), "stale terminal dock should close cleanly");
+expect(page.doc.activeElement !== page.doc.body && page.doc.activeElement !== staleTrigger,
+  "closing after a stale trigger unmounts must land focus on a live control");
 page.close();
 `)
+	team.mu.Lock()
+	sawSkepticTicket := slices.Contains(team.calls, "ticket:skeptic")
+	team.ticketErr = nil
+	team.mu.Unlock()
+	require.True(t, sawSkepticTicket, "Open Skeptic terminal should request a skeptic terminal ticket")
 
 	// A saved launch result cannot stand in for a registered reviewer on reopen.
 	team.mu.Lock()
