@@ -19792,7 +19792,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
           renderPanes({ showOpener, showUnderlying, showTop: false });
           const destination = host.querySelector(expected);
           assert.ok(destination !== null, description);
-          assert.equal(dom.window.document.activeElement, destination, description);
+          assert.equal(dom.window.document.activeElement === destination, true, description);
         }
       } finally {
         dom.window.matchMedia = prevMatchMedia;

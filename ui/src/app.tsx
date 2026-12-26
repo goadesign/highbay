@@ -799,7 +799,7 @@ function openWorkspace(
           buildAddress={!showBuild ? buildAddress : undefined}
           onPauseBuild={!showBuild ? pauseBuildHandler : undefined}
           pauseBuildDisabled={buildBusy || missingAgreementTitle}
-          pauseBuildPending={!disabled && !missingAgreementTitle && pendingBuild?.operation === "pause_build"}
+          pauseBuildPending={actionAvailability !== "unavailable" && !missingAgreementTitle && pendingBuild?.operation === "pause_build"}
           pausedBuild={targetProgress?.paused && !showBuild ? buildAddress : undefined}
           disconnected={disconnected}
           onNavigate={navigate}
