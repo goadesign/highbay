@@ -684,10 +684,14 @@ the Tester reads their text in its assignment, and the user reads them
 with `get_test_findings`.
 
 When the server stops during a judgment, nothing is saved and the build
-stays `reported`; the next server start judges every reported build. A
-verdict that could not be saved, or a build that could not be read at a
-start or before a judgment, is tried again a minute later, up to three times
-in a row; then the build waits for the next report or server start.
+stays `reported`. The next server does not run its checks: it no longer
+holds the folders the report was made in, so it saves `could_not_run` and
+keeps the report's coverage statements, or first waits for the owner to
+confirm an earlier check stopped, as
+[judging reports](REFERENCE.md#judging-reports) describes. A verdict that
+could not be saved, or a build that could not be read at a start or before
+a judgment, is tried again a minute later, up to three times in a row; then
+the build waits for the next report or server start.
 
 This is a separation of duties, not isolation. Every agent runs as the user
 on one machine, so another program of the user's can move a branch or read

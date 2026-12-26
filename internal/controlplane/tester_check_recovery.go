@@ -179,13 +179,48 @@ func (c *ControlPlane) requireTesterCopyAvailable() error {
 	return c.checkTesterCopyAvailable(state.TesterCheck)
 }
 
-// makeTesterCopy prepares the numbered copy after checking operation ownership.
-// The caller holds the Tester's working-copy turn through preparation.
+// makeTesterCopy prepares the numbered copy after checking its saved report
+// and check. The caller holds the Tester's working-copy turn through setup.
+// While a report of this build waits for its check, setup keeps the copy at
+// the Tester's path as it is, and never makes a new one there. With nothing
+// at the path it refuses: it wakes the report checker, which records that it
+// could not check the report, or, while the owner's review of the Tester's
+// copy holds the report, names that review's Check again, which records it.
 func (c *ControlPlane) makeTesterCopy(
 	ctx context.Context, workspace string, number int, commit string,
 ) (testwriter.WorkingCopy, error) {
-	if err := c.requireTesterCopyAvailable(); err != nil {
+	// Report admission rereads the build under the card lock before saving.
+	// Setup is already marked as preparing, so this state includes every
+	// report that was accepted for the preceding assignment.
+	c.mu.RLock()
+	state, err := c.cards.loadProjectBuilds()
+	if err == nil {
+		err = c.checkTesterCopyAvailable(state.TesterCheck)
+	}
+	c.mu.RUnlock()
+	if err != nil {
 		return testwriter.WorkingCopy{}, err
+	}
+	current := state.Current
+	if current != nil && current.Number == number && current.TestWriter.State == testsReported &&
+		state.copyUpdate(testerCopySlot) == nil {
+		copy, found, err := testwriter.OpenCopy(ctx, workspace, testwriter.TestsRole)
+		if err != nil || found {
+			return copy, err
+		}
+		if current.testerCopyReviewBlocks() {
+			return testwriter.WorkingCopy{}, errors.New(
+				"The Tester's working copy is missing while it waits for your review in Needs you. " +
+					"Select Check again there, then retry build setup.",
+			)
+		}
+		select {
+		case c.reportWake <- struct{}{}:
+		default: // The checker already has work to read after setup releases the copy.
+		}
+		return testwriter.WorkingCopy{}, errors.New(
+			"The Tester's working copy is missing. Wait for Highbay to record that it could not check the earlier report, then retry build setup.",
+		)
 	}
 	return c.prepareWorkingCopy(ctx, workspace, testwriter.TestsRole.Branch(number), commit, testwriter.TestsRole, testerCopySlot, "")
 }

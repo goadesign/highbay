@@ -131,6 +131,7 @@ func (c *ControlPlane) DropBuild(ctx context.Context, p *genhighbay.DropBuildPay
 	provenance.Pending = nil
 	provenance.Request = nil
 	err = c.cards.saveMadeFrom(provenance)
+	c.reports.releaseEndedReportCopy()
 	c.mu.Unlock()
 	c.draftMu.Unlock()
 	if err != nil {

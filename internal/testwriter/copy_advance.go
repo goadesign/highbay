@@ -127,7 +127,7 @@ func (w WorkingCopy) BeginCopyAdvance(
 	if err := w.opened(); err != nil {
 		return CopyAdvance{}, err
 	}
-	folder, err := folderIdentity(w.dir)
+	folder, err := w.copyFolderIdentity()
 	if err != nil {
 		return CopyAdvance{}, err
 	}
@@ -316,6 +316,9 @@ func (w WorkingCopy) copyAdvanceFileChanges(ctx context.Context, changes []CopyP
 		if change.Worktree != ' ' {
 			changed = append(changed, change.Path)
 		}
+	}
+	if err := w.checkPin(w.dir); err != nil {
+		return nil, err
 	}
 	err := listIndex(ctx, w.dir, w.repo(w.dir), func(entry indexEntry) error {
 		if entry.tag == 'S' || entry.tag >= 'a' && entry.tag <= 'z' {

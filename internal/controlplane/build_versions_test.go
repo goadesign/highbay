@@ -77,6 +77,7 @@ func TestChangeVersionFollowsBuildReadsAndReports(t *testing.T) {
 		// Reporting comes last: the real worker then owns the copy turn while
 		// this test's stand-in waits for Close; restarting is proved above.
 		{name: "report", changed: true, run: func() error {
+			makeBuildFixtureTesterCopy(t, cp)
 			_, err := cp.ReportTestsFinished(writer, &genhighbay.ReportTestsFinishedPayload{ChangeID: "chg", RequestRevision: card.RequestRevision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
 			return err
 		}},

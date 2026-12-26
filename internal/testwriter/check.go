@@ -804,40 +804,6 @@ func resolveToolchain(ctx context.Context, dir string) (toolchain, error) {
 	return toolchain{goroot: goroot, modCache: lines[1]}, nil
 }
 
-// openModule opens the folder at the slash path rel below the copy's root,
-// which is the slash path copyDir below the real folder top, one folder at a
-// time, each through the folder above it. Each step is checked with Lstat and
-// then opened, and the opened folder must be the one checked, so a symbolic
-// link anywhere on the way, even one swapped in meanwhile, is refused with
-// ErrLinkedFolder naming it, and nothing outside top is opened. A message
-// names a folder on rel relative to the copy's root, which is how the copy's
-// author sees it, and a folder on copyDir, the copy's own folder, relative to
-// top. The caller closes the result.
-func openModule(top, copyDir, rel string) (_ *os.Root, err error) {
-	cur, err := os.OpenRoot(top)
-	if err != nil {
-		return nil, err
-	}
-	for _, part := range []string{copyDir, rel} {
-		walked := ""
-		for _, name := range strings.Split(path.Clean(part), "/") {
-			if name == "." {
-				continue
-			}
-			walked = path.Join(walked, name)
-			next, err := openFolder(cur, name, walked)
-			if err := errors.Join(err, cur.Close()); err != nil {
-				if next != nil {
-					err = errors.Join(err, next.Close())
-				}
-				return nil, err
-			}
-			cur = next
-		}
-	}
-	return cur, nil
-}
-
 // openFolder opens the folder name inside dir, which walked names for
 // messages, refusing a symbolic link or anything but a folder.
 func openFolder(dir *os.Root, name, walked string) (*os.Root, error) {
@@ -896,7 +862,10 @@ func (c *Checker) generate(
 	author := func(cause error, message string) error {
 		return &AuthorError{Finding: Finding{Kind: FindingGeneration, Message: forAuthor(message, copyRoot)}, cause: cause}
 	}
-	root, err := openModule(top, copyDir, modulePath)
+	root, err := openModule(wc, top, copyDir, modulePath)
+	if errors.Is(err, ErrCopyReplaced) {
+		return nil, err
+	}
 	if err != nil {
 		return nil, author(err, fmt.Sprintf("The suite module %s could not be opened: %v", modulePath, err))
 	}

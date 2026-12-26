@@ -207,6 +207,8 @@ func TestTesterCheckRecoveryAfterFailedSave(t *testing.T) {
 	}()
 	waitForTesterJudgments(t, exporter, 3)
 	require.Equal(t, 1, copy.checked(), "startup cannot launch another check")
+	assert.Equal(t, testsReported, mustOpenBuildFile(t, reopened).TestWriter.State,
+		"the report waits for the owner to confirm the earlier check stopped")
 	workspace, err := reopened.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Equal(t, blocked.TesterCheckRecovery, workspace.TesterCheckRecovery)

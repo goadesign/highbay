@@ -811,6 +811,7 @@ func (s *cardStore) commitProjectBuilds(ctx context.Context, state projectBuilds
 	}
 	syncErr := s.syncBuildRecord()
 	notifyAssignmentsChanged(s.assignmentsChanged)
+	s.buildsSaved(state)
 	if syncErr != nil {
 		return &unflushedSaveError{err: fmt.Errorf("sync project builds: %w", syncErr)}
 	}

@@ -389,6 +389,7 @@ func TestReportForAnotherRevisionIsRefused(t *testing.T) {
 	card := buildableChange(t, cp, "chg")
 	buildableChange(t, cp, "unbuilt")
 	saveAssignedBuildFixture(t, cp, card)
+	makeBuildFixtureTesterCopy(t, cp)
 	_, err := getTestWriterOutcome(cp, tests)
 	require.NoError(t, err)
 	before := readBuildFile(t, cp, "chg")
@@ -682,6 +683,7 @@ func TestBuildOperationsFollowTheRoleTable(t *testing.T) {
 
 	saveAssignedBuildFixture(t, cp, card)
 	makeBuildFixtureBuilderCopy(t, cp)
+	makeBuildFixtureTesterCopy(t, cp)
 	// callers lists the fixture tokens the contract allows, independently of
 	// the policy table under test.
 	operations := []struct {

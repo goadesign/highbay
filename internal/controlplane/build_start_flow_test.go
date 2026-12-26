@@ -141,6 +141,7 @@ func TestStartBuildPreparationFailureKeepsALaterTesterReport(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	card := saveMarkingReadBuild(t, cp, buildableChange(t, cp, "chg"))
+	makeBuildFixtureTesterCopy(t, cp)
 	writer := asCaller("alice@example.com", CallerTestWriter)
 	_, err := getTestWriterMaterial(cp, writer)
 	require.NoError(t, err)

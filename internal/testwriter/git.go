@@ -9,6 +9,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -17,6 +18,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/goadesign/highbay/internal/gitenv"
 )
@@ -392,30 +395,41 @@ func commitTree(
 }
 
 // reserveIndex holds the copy's ordinary Git index lock while fn runs, so no
-// Git command changes the index between fn's checks and its replacement. A
-// lock another actor replaced while fn ran is left intact.
+// Git command changes the index between fn's checks and its replacement. The
+// lock is made and removed in one handle on the registration folder
+// (registrationFolder), the one a pinned copy holds. A lock another actor
+// replaced while fn ran is left intact.
 func reserveIndex(wc WorkingCopy, fn func() error) (err error) {
 	lockPath := filepath.Join(wc.gitDir, "index.lock")
-	lock, err := os.OpenFile(lockPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	admin, _, done, err := wc.registrationFolder()
 	if err != nil {
-		wrapped := fmt.Errorf("lock the working copy's index: %w", err)
-		if errors.Is(err, os.ErrExist) {
+		return fmt.Errorf("lock the working copy's index: %w", err)
+	}
+	defer func() { err = errors.Join(err, done()) }()
+	adminFD := int(admin.Fd())
+	flags := unix.O_WRONLY | unix.O_CREAT | unix.O_EXCL | unix.O_NOFOLLOW | unix.O_CLOEXEC
+	fd, err := unix.Openat(adminFD, "index.lock", flags, 0o600)
+	if err != nil {
+		wrapped := fmt.Errorf("lock the working copy's index: %w", &os.PathError{Op: "open", Path: lockPath, Err: err})
+		if errors.Is(err, unix.EEXIST) {
 			return &IndexLockError{Path: lockPath, Err: wrapped}
 		}
 		return wrapped
 	}
+	lock := os.NewFile(uintptr(fd), lockPath)
 	defer func() {
-		owned, ownedErr := lock.Stat()
-		current, currentErr := os.Lstat(lockPath)
+		var owned, current unix.Stat_t
+		ownedErr := unix.Fstat(fd, &owned)
+		currentErr := unix.Fstatat(adminFD, "index.lock", &current, unix.AT_SYMLINK_NOFOLLOW)
 		var removeErr error
 		switch {
-		case errors.Is(currentErr, os.ErrNotExist):
+		case errors.Is(currentErr, unix.ENOENT):
 		case ownedErr != nil:
 			removeErr = ownedErr
 		case currentErr != nil:
 			removeErr = currentErr
-		case os.SameFile(owned, current):
-			removeErr = os.Remove(lockPath)
+		case owned.Dev == current.Dev && owned.Ino == current.Ino:
+			removeErr = unix.Unlinkat(adminFD, "index.lock", 0)
 		default:
 			removeErr = errors.New("the working copy's index lock was replaced; it was left intact")
 		}
@@ -428,32 +442,86 @@ func reserveIndex(wc WorkingCopy, fn func() error) (err error) {
 // over the copy's own after beforeRename succeeds. With fromCurrent the private
 // index starts as a copy of the current one, as a command that compares with
 // the existing entries or working files needs; otherwise it starts empty. The
-// caller holds the index lock through reserveIndex.
+// private index's folder, the copy of the current index and the final move
+// go through one handle on the registration folder (registrationFolder);
+// Git writes the private index by its path. The caller holds the index lock
+// through reserveIndex.
 func publishIndex(
 	ctx context.Context, wc WorkingCopy, fromCurrent bool, args []string, beforeRename func() error,
 ) (err error) {
-	tmp, err := os.MkdirTemp(wc.gitDir, "highbay-index-*")
+	admin, _, done, err := wc.registrationFolder()
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, os.RemoveAll(tmp)) }()
-	index := filepath.Join(tmp, "index")
+	defer func() { err = errors.Join(err, done()) }()
+	adminFD := int(admin.Fd())
+	name := "highbay-index-" + strings.ToLower(rand.Text())
+	if err := unix.Mkdirat(adminFD, name, 0o700); err != nil {
+		return fmt.Errorf("create the working copy's private index: %w", err)
+	}
+	tmpFD, err := unix.Openat(adminFD, name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return errors.Join(
+			fmt.Errorf("open the working copy's private index: %w", err),
+			unix.Unlinkat(adminFD, name, unix.AT_REMOVEDIR),
+		)
+	}
+	tmp := os.NewFile(uintptr(tmpFD), name)
+	defer func() { err = errors.Join(err, removePrivateIndex(adminFD, tmp)) }()
 	if fromCurrent {
-		current, err := os.ReadFile(filepath.Join(wc.gitDir, "index"))
-		if err != nil {
-			return fmt.Errorf("read the working copy's index: %w", err)
-		}
-		if err := os.WriteFile(index, current, 0o600); err != nil {
+		if err := copyIndexInto(adminFD, tmpFD); err != nil {
 			return err
 		}
 	}
+	index := filepath.Join(wc.gitDir, name, "index")
 	if _, err := wc.git(ctx, wc.dir, []string{"GIT_INDEX_FILE=" + index}, args...); err != nil {
 		return fmt.Errorf("prepare the working copy's index: %w", err)
 	}
 	if err := beforeRename(); err != nil {
 		return err
 	}
-	return os.Rename(index, filepath.Join(wc.gitDir, "index"))
+	if err := unix.Renameat(tmpFD, "index", adminFD, "index"); err != nil {
+		return &os.LinkError{Op: "rename", Old: index, New: filepath.Join(wc.gitDir, "index"), Err: err}
+	}
+	return nil
+}
+
+// copyIndexInto copies the index in the registration folder adminFD into a
+// new file named index in the private folder tmpFD, reading and writing
+// neither through a link.
+func copyIndexInto(adminFD, tmpFD int) error {
+	from, err := unix.Openat(adminFD, "index", unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return fmt.Errorf("read the working copy's index: %w", err)
+	}
+	src := os.NewFile(uintptr(from), "index")
+	to, err := unix.Openat(tmpFD, "index", unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0o600)
+	if err != nil {
+		return errors.Join(fmt.Errorf("copy the working copy's index: %w", err), src.Close())
+	}
+	dst := os.NewFile(uintptr(to), "index")
+	_, err = io.Copy(dst, src)
+	if err := errors.Join(err, dst.Close(), src.Close()); err != nil {
+		return fmt.Errorf("copy the working copy's index: %w", err)
+	}
+	return nil
+}
+
+// removePrivateIndex removes the private index folder tmp, inside the
+// registration folder adminFD, with the files Git left in it, and closes it.
+func removePrivateIndex(adminFD int, tmp *os.File) error {
+	names, err := tmp.Readdirnames(-1)
+	for _, name := range names {
+		err = errors.Join(err, unix.Unlinkat(int(tmp.Fd()), name, 0))
+	}
+	err = errors.Join(err, tmp.Close())
+	if err != nil {
+		return fmt.Errorf("remove the working copy's private index: %w", err)
+	}
+	if err := unix.Unlinkat(adminFD, tmp.Name(), unix.AT_REMOVEDIR); err != nil {
+		return fmt.Errorf("remove the working copy's private index: %w", err)
+	}
+	return nil
 }
 
 // checkIndexHead verifies the commit used to prepare an index just before
@@ -618,16 +686,24 @@ func gitEnvFrom(environ []string) []string {
 // git runs one git command on the working copy's repository, with worktree
 // (the copy, or a snapshot of it) as the work tree: --git-dir names the
 // administrative folder found from the project's side, so git never reads the
-// copy's own .git, whose configuration the copy's author could write.
+// copy's own .git, whose configuration the copy's author could write. A
+// pinned copy's own folder first passes the pin's Check.
 func (w WorkingCopy) git(ctx context.Context, worktree string, env []string, args ...string) (string, error) {
+	if err := w.checkPin(worktree); err != nil {
+		return "", err
+	}
 	return git(ctx, worktree, env, append(w.repo(worktree), args...)...)
 }
 
 // gitEntries streams one -z listing of the working copy through gitEntries,
-// naming the copy's repository and worktree as w.git does.
+// naming the copy's repository and worktree as w.git does, with the same pin
+// check.
 func (w WorkingCopy) gitEntries(
 	ctx context.Context, worktree string, env []string, visit func(string) error, args ...string,
 ) error {
+	if err := w.checkPin(worktree); err != nil {
+		return err
+	}
 	return gitEntries(ctx, worktree, env, visit, append(w.repo(worktree), args...)...)
 }
 

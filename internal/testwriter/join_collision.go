@@ -80,11 +80,12 @@ func (w WorkingCopy) SliceJoinConflicts(ctx context.Context, branch, base string
 
 // IgnoredAdvancePaths lists the exact ignored obstructions for a recorded
 // update. A false current result means the recorded checkout or the replayed
-// commit is gone. The caller already inspected the Git operation and index lock.
+// commit is gone. The caller already inspected the Git operation and index
+// lock. A pinned copy is identified by the folder its pin holds.
 func (w WorkingCopy) IgnoredAdvancePaths(
 	ctx context.Context, head, result string, folder WorkingCopyFolder,
 ) (paths []string, current bool, err error) {
-	observed, err := folderIdentity(w.dir)
+	observed, err := w.copyFolderIdentity()
 	if err != nil || observed != folder {
 		return nil, false, err
 	}

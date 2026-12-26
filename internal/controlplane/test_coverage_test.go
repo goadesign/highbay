@@ -27,6 +27,7 @@ func TestReportCoverageValidatesBeforeMutation(t *testing.T) {
 	cp := newBuildControlPlane(t, Options{})
 	card := confirmAgreedTerms(t, cp, "chg")
 	saveAssignedBuildFixture(t, cp, card)
+	makeBuildFixtureTesterCopy(t, cp)
 	_, err := getTestWriterOutcome(cp, agreedTestWriter)
 	require.NoError(t, err)
 	server := roleServer(t, cp)
