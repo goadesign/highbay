@@ -465,9 +465,38 @@ button(page, "Close", dialog).click();
 await control(origin, "act", {key: "restore-in-another-tab"});
 await until(() => page.text(waiting).includes('Waiting behind “' + input.olderTitle + '”'),
   "Build did not pick up the restored blocker through the workspace wait");
+// Closing a pending Set aside stops waiting and cancels nothing. When its
+// reply then fails, the outcome shows on the page instead, with focus and
+// the view where the person left them, and nothing is sent again.
+const closedWhilePending = async (reply, notice, problem) => {
+  const posted = page.sent("POST", route).length;
+  await openConfirmation(page, input.olderTitle);
+  await control(origin, "hold", {key: "POST " + route});
+  button(page, "Set aside", dialog).click();
+  await control(origin, "wait-held", {key: "POST " + route});
+  button(page, "Close", dialog).click();
+  await until(() => !page.$(dialog), "Close did not dismiss the pending confirmation");
+  const focused = page.win.document.activeElement;
+  const view = page.win.location.search;
+  await control(origin, "reply", {key: "POST " + route, ...reply});
+  await control(origin, "release", {key: "POST " + route});
+  await until(() => page.$$('main [role="alert"]').some(item => item.textContent === notice), problem);
+  expect(page.sent("POST", route).length === posted + 1, "a closed Set aside was sent again");
+  expect(page.win.document.activeElement === focused && page.win.location.search === view && !page.$(dialog),
+    "the page notice moved focus, changed the view or reopened the confirmation");
+  expect(setAsideButton(page, input.olderTitle) !== undefined, "the request left Waiting after a failed Set aside");
+};
+await closedWhilePending({
+  status: 500, body: {name: "fault", id: "x", message: "Disconnected.", temporary: false, timeout: false, fault: true},
+}, "Highbay couldn’t confirm whether the request was set aside. Before trying again, open the project and check whether this request appears under ‘Set aside’.",
+  "a lost reply after Close did not say on the page where to check");
+await closedWhilePending({
+  status: 409, body: {name: "conflict", id: "x", message: "Refused for the test.", temporary: false, timeout: false, fault: false},
+}, "Refused for the test.", "a refusal after Close did not show the server's reason on the page");
+const posted = page.sent("POST", route).length;
 await openConfirmation(page, input.olderTitle);
 button(page, "Set aside", dialog).click();
-const action = await until(() => page.sent("POST", route).find(item => item.status !== undefined),
+const action = await until(() => page.sent("POST", route).slice(posted).find(item => item.status !== undefined),
   "the Set aside request did not finish");
 expect(action.body.agreement.change_id === input.older.ChangeID &&
   action.body.agreement.request_revision === input.older.RequestRevision &&
