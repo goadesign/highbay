@@ -3,7 +3,8 @@ import "./zod-jitless";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { buildBarStatus, buildHeading, buildStageStatus, settledBuildWorkerHandles } from "./features/build/build-model";
-import type { PausableBuild, SetAsideSelection } from "./features/build/build-view";
+import type { PausableBuild } from "./features/build/build-view";
+import type { SetAsideOutcome, SetAsideSelection } from "./features/build/set-aside-dialog";
 import { SignedOutView } from "./features/project/session-view";
 import { unsentProposalAnswers } from "./features/proposal/proposal-answer-drafts";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
@@ -29,7 +30,7 @@ import { createAdoptionController, workspaceAfterDiscard } from "./workspace-ado
 import { createAgentsController } from "./workspace-agents-controller";
 import { createBriefController } from "./workspace-brief-controller";
 import { admissionNotice, confirmBuildAgreements, designBuildRecovery, visibleAddition, type BuildAdmissionNotice } from "./workspace-build-admission";
-import { buildWorkspaceAgreementLists, hasMissingAgreementTitle } from "./workspace-build-agreements";
+import { buildWorkspaceAgreementLists, hasMissingAgreementTitle, settleSetAside } from "./workspace-build-agreements";
 import { createCompanionController } from "./workspace-companion-controller";
 import { createCurrentDesignReader } from "./workspace-current-design";
 import { announceProposalUpdate, WorkspaceNeedsYouTray, WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
@@ -376,7 +377,6 @@ function openWorkspace(
     const { operation, payload } = action;
     const add = action.operation === "add_to_build" ? action.payload : undefined;
     const fromAgreement = add !== undefined && (agreementAction?.visit === startedAt || buildAdmission?.request === add);
-    const hadBuild = workspace?.open_build !== undefined;
     render();
     const updated = await request(operation, payload);
     const refreshed = updated.ok || updated.status === 409 || (add !== undefined && updated.kind !== "session")
@@ -403,9 +403,6 @@ function openWorkspace(
             replaceFollowedProposalAddress(address);
           }
         } else if (!updated.ok) buildError = updated.message;
-      } else if (refreshed && updated.ok && operation === "set_aside_change" && hadBuild && open === undefined) {
-        if (sameVisit) navigate({ kind: "project" });
-        buildOutcome = "The build ended.";
       } else if (sameVisit && updated.ok && operation === "run_checks_again") {
         const target = refreshed ? open?.target_progress?.target : accepted;
         if (target !== undefined) {
@@ -416,6 +413,39 @@ function openWorkspace(
     }
     pendingBuild = undefined;
     render(add !== undefined);
+  }
+
+  // setAsideChange sends one confirmed Set aside and settles it (settleSetAside).
+  // waiting reports whether the person still waits on the confirmation: only
+  // then does a build it ended move the page to Work, and otherwise a problem
+  // shows on the page. Both apply only to the visit and session that sent it.
+  async function setAsideChange(
+    payload: Operations["set_aside_change"]["request"], waiting: () => boolean,
+  ): Promise<SetAsideOutcome> {
+    if (pendingBuild !== undefined || !canAct()) return { kind: "not_sent" };
+    pendingBuild = { operation: "set_aside_change", payload };
+    buildError = undefined;
+    buildOutcome = undefined;
+    const startedAt = visit;
+    const owner = sessionCtrl.state.session;
+    const hadBuild = workspace?.open_build !== undefined;
+    render();
+    const reply = await request("set_aside_change", payload);
+    const reread = (reply.ok || reply.kind !== "session") && await refresh();
+    const current = owner === sessionCtrl.state.session && sessionCtrl.isActive();
+    const outcome = settleSetAside(payload, reply, current && reread ? workspace ?? undefined : undefined);
+    if (current && visit === startedAt) {
+      if (outcome.kind === "set_aside" && hadBuild && reread && workspace?.open_build === undefined) {
+        if (waiting()) navigate({ kind: "project" });
+        buildOutcome = "The build ended.";
+      } else if (outcome.kind !== "set_aside" && !waiting()) {
+        buildError = outcome.kind === "refused" ? outcome.message
+          : "Highbay couldn’t confirm whether the request was set aside. Check the build’s requests before setting it aside again.";
+      }
+    }
+    pendingBuild = undefined;
+    render();
+    return current ? outcome : { kind: "unconfirmed", reread: false };
   }
 
   async function agreeProposal(
@@ -668,7 +698,7 @@ function openWorkspace(
       workspace,
       agreementTitles,
       missingAgreementTitle,
-      (payload) => void updateBuild({ operation: "set_aside_change", payload }),
+      setAsideChange,
       (agreement) => void updateBuild({ operation: "restore_set_aside_change", payload: agreement }),
     );
     const buildAvailability = pendingBuild !== undefined || proposalPending ? "unavailable" : actionAvailability;

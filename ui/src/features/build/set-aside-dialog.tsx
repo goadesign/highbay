@@ -1,0 +1,140 @@
+// The confirmation that sets one request aside, from waiting or from the
+// build, states the consequence and stays open until the press settles.
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import type { WorkspaceActionAvailability } from "../../workspace-route";
+import { Button, ModalDialog } from "../../ui";
+import { focusLeftPage, setAsideFocusTarget } from "./build-row-focus";
+
+// The confirmation retains the exact action and consequence shown when the
+// menu opened: id names the agreed request revision, an included request
+// names the build target its confirm sets it aside from, and the remaining
+// fields decide the consequence the dialog states. confirm sends that exact
+// action and resolves once it settles; waiting reports whether the person is
+// still waiting on this confirmation, which decides where the outcome shows.
+export type SetAsideSelection = {
+  id: string;
+  title: string;
+  confirm: (waiting: () => boolean) => Promise<SetAsideOutcome>;
+} & (
+  { kind: "included"; targetID: string; endsBuild: boolean; hasDependentChanges: boolean } |
+  { kind: "waiting"; holdsApproval: boolean; blocksOrder: boolean }
+);
+
+// SetAsideOutcome is how a confirmed Set aside settled. set_aside: the
+// server's reply, or a read after it, shows the exact request revision set
+// aside. not_sent: nothing was sent. refused: the server declared why it did
+// nothing. unconfirmed: the reply was lost, or the server failed without
+// saying it did nothing, so the request may or may not be set aside. reread
+// says whether the workspace was read again after the reply, so the
+// confirmation can compare the request's place now.
+export type SetAsideOutcome =
+  | { kind: "set_aside" }
+  | { kind: "not_sent" }
+  | { kind: "refused"; message: string; reread: boolean }
+  | { kind: "unconfirmed"; reread: boolean };
+
+// SetAsideDialog explains whether the build continues and invokes the exact
+// action shown. rows are the requests the latest workspace read shows with
+// their Set aside actions; when none still offers the selection's action and
+// consequence, the dialog says the request changed and offers only Close.
+// After the press it stays open until the action settles, so no click meant
+// for the page lands there meanwhile: Set aside keeps focus and reads busy,
+// and Close, Escape or a press outside only stop waiting, they cancel nothing.
+// A refusal or a lost reply stays here; Set aside returns only when a read
+// after the reply still offers the same action.
+export function SetAsideDialog({ selection, rows, availability, onClose }: {
+  selection: SetAsideSelection | undefined;
+  rows: readonly { setAside?: SetAsideSelection }[];
+  availability: WorkspaceActionAvailability;
+  onClose: () => void;
+}) {
+  // attempt is the press on one selection: pending until confirm settles,
+  // then its refused or unconfirmed outcome. Another selection has none.
+  const [attempt, setAttempt] = useState<{ selection: SetAsideSelection; outcome?: SetAsideOutcome }>();
+  // shown is the selection on screen now, which a settling press compares
+  // with its own. waitingOn is the press the person still waits on: closing
+  // the dialog stops waiting, and the dialog leaving with its page does not.
+  const shown = useRef(selection);
+  shown.current = selection;
+  const waitingOn = useRef<SetAsideSelection | undefined>(undefined);
+  const own = attempt !== undefined && attempt.selection === selection ? attempt : undefined;
+  const pending = own !== undefined && own.outcome === undefined;
+  const problem = own?.outcome?.kind === "refused" || own?.outcome?.kind === "unconfirmed" ? own.outcome : undefined;
+  const offered = selection !== undefined && rows.some(({ setAside }) => setAside !== undefined && sameSetAside(setAside, selection));
+  // While pending, the dialog keeps what the person confirmed. After a
+  // problem, Set aside returns only when the page was read again and still
+  // offers the same action.
+  const stale = selection !== undefined && !pending && (!offered || problem?.reread === false);
+  // While pending or once only Close is left, the dialog's own Close is the
+  // one way out, so the footer adds no second one.
+  const keep = pending || stale ? undefined
+    : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build";
+  const notice = problem === undefined ? undefined : problem.kind === "refused" ? problem.message
+    : "Highbay couldn’t confirm whether this request was set aside.";
+  // When an outcome removes the focused Set aside, the dialog's Close takes
+  // its focus.
+  useLayoutEffect(() => {
+    if (stale && focusLeftPage()) document.getElementById("build-set-aside-close")?.focus();
+  }, [stale]);
+  // Closing ends this confirmation, so reopening the same request starts
+  // over; a pending press keeps running and settles where the person is.
+  useEffect(() => {
+    if (selection === undefined) setAttempt(undefined);
+  }, [selection]);
+  const close = () => {
+    waitingOn.current = undefined;
+    onClose();
+  };
+  const confirm = async () => {
+    const pressed = selection;
+    if (pressed === undefined) return;
+    waitingOn.current = pressed;
+    setAttempt({ selection: pressed });
+    const outcome = await pressed.confirm(() => waitingOn.current === pressed);
+    if (shown.current !== pressed) return;
+    if (outcome.kind === "set_aside") close();
+    else setAttempt(outcome.kind === "not_sent" ? undefined : { selection: pressed, outcome });
+  };
+  // The heading stays one short question; the request is named once, as the
+  // dialog's description, so it is announced with the dialog when focus
+  // lands on Close.
+  const dialog = <ModalDialog id="build-set-aside" open={selection !== undefined}
+    title="Set this request aside?" description={selection?.title}
+    onClose={close} returnFocusTo={setAsideFocusTarget}
+    footer={stale ? undefined : <div className="build-confirm-actions">
+      {keep === undefined ? null : <Button variant="primary" onClick={close}>{keep}</Button>}
+      <Button variant="secondary" availability={availability} busy={pending} busyLabel="Setting aside…"
+        onClick={() => void confirm()}>Set aside</Button>
+    </div>}>
+    {selection === undefined ? null : <>
+      {notice === undefined ? null : <p role="alert">{notice}</p>}
+      {stale ? <p>{problem?.reread === false ? "Close this dialog and review the request again."
+        : "This request changed. Close this dialog and review the request again."}</p>
+        : selection.kind === "waiting" ? <>
+        <p>You can resume this request from Set aside in Work.</p>
+        {selection.holdsApproval ? <p>If you merge this build, it will leave out this fix.</p> : null}
+      </> : selection.endsBuild ? <p>
+        This ends the build. Existing project files and Git commits stay in place.
+        {selection.hasDependentChanges ? " You’ll review the requests that depend on it before building them again." : null}
+      </p>
+        : <p>The Builders will remove this from the code already written, and any dependent requests will return for agreement. Highbay will check every service, then verify the build again.</p>}
+    </>}
+  </ModalDialog>;
+  return typeof document === "undefined" ? dialog : createPortal(dialog, document.body);
+}
+
+// sameSetAside reports whether a row's current Set aside action is the one a
+// confirmation was opened for: the same request revision, from the same
+// place, with the same stated consequence.
+function sameSetAside(current: SetAsideSelection, selection: SetAsideSelection): boolean {
+  if (current.id !== selection.id) return false;
+  if (current.kind === "included" && selection.kind === "included") {
+    return current.targetID === selection.targetID && current.endsBuild === selection.endsBuild &&
+      current.hasDependentChanges === selection.hasDependentChanges;
+  }
+  if (current.kind === "waiting" && selection.kind === "waiting") {
+    return current.holdsApproval === selection.holdsApproval && current.blocksOrder === selection.blocksOrder;
+  }
+  return false;
+}

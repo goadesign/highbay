@@ -1,6 +1,8 @@
 // Workspace agreement rows bind the exact saved revision to its available actions.
 import { changeRevisionKey, type WorkspaceAddress } from "./domain/journey";
-import type { BuildAgreementRow, BuildWaitingAction, SetAsideSelection } from "./features/build/build-view";
+import type { BuildAgreementRow, BuildWaitingAction } from "./features/build/build-view";
+import type { SetAsideOutcome, SetAsideSelection } from "./features/build/set-aside-dialog";
+import { replyUnconfirmed, type Outcome } from "./transport";
 import type { BuildAgreement, Operations, WorkspaceOverview } from "./types";
 import type { BuildOperation } from "./workspace-route";
 
@@ -52,13 +54,30 @@ export function waitingBuildActions(
   };
 }
 
+// settleSetAside says what one sent Set aside did, from its reply and the
+// workspace read after it; read is undefined when that read failed. A refused
+// or lost reply counts as set aside only when the read lists the exact request
+// revision as set aside, whether this request landed or someone else's did.
+// Otherwise a lost reply stays unconfirmed: the request may still arrive after
+// the read, so the old placement proves nothing.
+export function settleSetAside(
+  sent: Operations["set_aside_change"]["request"], reply: Outcome<WorkspaceOverview>, read: WorkspaceOverview | undefined,
+): Exclude<SetAsideOutcome, { kind: "not_sent" }> {
+  const key = changeRevisionKey(sent.agreement);
+  if (reply.ok || read?.set_aside_agreements.some((agreement) => changeRevisionKey(agreement) === key)) {
+    return { kind: "set_aside" };
+  }
+  const reread = read !== undefined;
+  return replyUnconfirmed(reply) ? { kind: "unconfirmed", reread } : { kind: "refused", message: reply.message, reread };
+}
+
 // buildWorkspaceAgreementLists derives the included, waiting, preparing, and
 // set-aside build membership rows from the saved workspace overview.
 export function buildWorkspaceAgreementLists(
   workspace: WorkspaceOverview,
   agreementTitles: ReadonlyMap<string, string>,
   missingAgreementTitle: boolean,
-  onSetAside: (payload: Operations["set_aside_change"]["request"]) => void,
+  onSetAside: (payload: Operations["set_aside_change"]["request"], waiting: () => boolean) => Promise<SetAsideOutcome>,
   onRestore: (agreement: BuildAgreement) => void,
 ) {
   const agreementRow = (agreement: BuildAgreement) => agreementRowFor(agreement, agreementTitles);
@@ -81,7 +100,7 @@ export function buildWorkspaceAgreementLists(
       ...row, detail: [detail, approval].filter(Boolean).join(" ") || undefined,
       setAside: missingAgreementTitle ? undefined : {
         kind: "waiting", id: row.id, title: row.title, holdsApproval, blocksOrder: row.id === blockerKey,
-        confirm: () => onSetAside({ agreement, from: { kind: "waiting" } }),
+        confirm: (waiting) => onSetAside({ agreement, from: { kind: "waiting" } }, waiting),
       },
     };
   };
@@ -112,7 +131,7 @@ export function buildWorkspaceAgreementLists(
     (agreement, index): SetAsideSelection => ({
       kind: "included", id: changeRevisionKey(agreement), title: agreementRow(agreement).title, targetID: activeTarget.id,
       endsBuild: index === 0, hasDependentChanges: index < activeTarget.agreements.length - 1,
-      confirm: () => onSetAside({ agreement, from: { kind: "current_target", target_id: activeTarget.id } }),
+      confirm: (waiting) => onSetAside({ agreement, from: { kind: "current_target", target_id: activeTarget.id } }, waiting),
     }),
   );
 

@@ -1428,12 +1428,12 @@ test("workspace reads explain known recovery failures and preserve other errors"
       const sent = [];
       const titles = new Map([['["pickup","pickup@2"]', title], ['["reminder","reminder@1"]', "Send a reminder"]]);
       const rows = buildWorkspaceAgreementLists(workspace, titles, false,
-        payload => sent.push({ operation: "set_aside_change", payload }), () => {});
+        async (payload) => { sent.push({ operation: "set_aside_change", payload }); return { kind: "set_aside" }; }, () => {});
       assert.equal(rows.waitingAgreements[0].title, title);
       assert.equal(rows.waitingAgreements[0].detail, "Ready to add. Before approval, include this fix or set it aside.");
       assert.deepEqual(structuredClone(rows.waitingAgreements[0].address), structuredClone(address));
       waitingBuildActions(workspace, false, action => sent.push(action)).addWaiting.run();
-      rows.waitingAgreements[0].setAside.confirm();
+      await rows.waitingAgreements[0].setAside.confirm(() => true);
       assert.deepEqual(structuredClone(sent), [
         { operation: "add_to_build", payload: { agreements: ready, base: { kind: "current_target", target_id: "current-build" } } },
         { operation: "set_aside_change", payload: { agreement, from: { kind: "waiting" } } },
@@ -7412,6 +7412,30 @@ test("Button keeps the person's place: a reconnect or their own request ignores 
   }
 });
 
+test("a sent Set aside counts as set aside only when its reply or a later read shows that revision set aside", () => {
+  const { settleSetAside } = bundleChannelModule("src/workspace-build-agreements.ts");
+  const agreement = { change_id: "refunds", request_revision: "refunds@2" };
+  const sent = { agreement, from: { kind: "current_target", target_id: "target-1" } };
+  const read = (setAside) => ({ set_aside_agreements: setAside });
+  const lost = { ok: false, kind: "network", status: 0, message: "Failed to fetch" };
+  const conflict = { ok: false, kind: "server", status: 409, message: "The build changed.", body: { name: "conflict" } };
+  const declared = { ok: false, kind: "server", status: 503, message: "Highbay couldn’t read the build.", body: { name: "unavailable" } };
+  const failed = { ok: false, kind: "server", status: 500, message: "Internal error." };
+  for (const [name, reply, after, outcome] of [
+    ["the server's reply", { ok: true, result: read([]) }, undefined, { kind: "set_aside" }],
+    ["a lost reply the read shows landed", lost, read([agreement]), { kind: "set_aside" }],
+    ["a refusal after someone else set it aside", conflict, read([agreement]), { kind: "set_aside" }],
+    // The request may still arrive after the read, so the old place proves nothing.
+    ["a lost reply the read does not show", lost, read([]), { kind: "unconfirmed", reread: true }],
+    ["an earlier revision set aside", lost, read([{ ...agreement, request_revision: "refunds@1" }]),
+      { kind: "unconfirmed", reread: true }],
+    ["a lost reply without a read", lost, undefined, { kind: "unconfirmed", reread: false }],
+    ["a server failure that declares nothing", failed, read([]), { kind: "unconfirmed", reread: true }],
+    ["a refusal", conflict, read([]), { kind: "refused", message: "The build changed.", reread: true }],
+    ["a declared unavailable server", declared, undefined, { kind: "refused", message: "Highbay couldn’t read the build.", reread: false }],
+  ]) assert.deepEqual([name, structuredClone(settleSetAside(sent, reply, after))], [name, outcome]);
+});
+
 test("Set aside asks one fixed question about the request it names once, and a changed request offers only Close", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
@@ -7424,7 +7448,7 @@ test("Set aside asks one fixed question about the request it names once, and a c
   Object.assign(globalThis, runtime);
   const root = createRoot(window.document.getElementById("root"));
   try {
-    const { SetAsideDialog } = bundleChannelModule("src/features/build/build-view.tsx", new Map(), runtime);
+    const { SetAsideDialog } = bundleChannelModule("src/features/build/set-aside-dialog.tsx", new Map(), runtime);
     const title = "Refunds up to $50 are instant.";
     const confirmed = [];
     const included = (fields = {}) => ({ kind: "included", id: "chg-refunds@2", title, targetID: "target-1",
@@ -7453,9 +7477,95 @@ test("Set aside asks one fixed question about the request it names once, and a c
       ["it left the build", []],
     ]) {
       await render(rows);
-      assert.deepEqual([reason, ...shown()], [reason, "Set this request aside?", title, 1, true, ["Close", "Close"]]);
+      assert.deepEqual([reason, ...shown()], [reason, "Set this request aside?", title, 1, true, ["Close"]]);
     }
     assert.deepEqual(confirmed, []);
+
+    // After the press the dialog stays open until confirm settles. Set aside
+    // keeps focus and reads busy, and the dialog's own Close is the only other
+    // control: closing stops waiting and cancels nothing.
+    let settle;
+    const waiting = [];
+    const selection = included({ confirm(isWaiting) {
+      confirmed.push("set aside");
+      waiting.push(isWaiting);
+      return new Promise((resolve) => { settle = resolve; });
+    } });
+    let closed = 0;
+    const show = (rows, shown = selection) => React.act(() => root.render(React.createElement(SetAsideDialog, {
+      selection: shown ?? undefined, rows, availability: "available", onClose() { closed++; },
+    })));
+    const buttons = () => Array.from(dialog().querySelectorAll("button"), (button) => button.textContent.trim());
+    const setAsideButton = () => Array.from(dialog().querySelectorAll("button")).at(-1);
+    const press = async () => {
+      setAsideButton().focus();
+      await React.act(() => setAsideButton().click());
+    };
+    const settleWith = (outcome) => React.act(async () => settle(outcome));
+    const alert = () => dialog().querySelector('[role="alert"]')?.textContent;
+    const reopen = async (rows) => {
+      await show(rows, null);
+      await show(rows);
+    };
+    const offered = [row(selection)];
+    await show(offered);
+    await press();
+    const busy = setAsideButton();
+    assert.deepEqual([buttons(), busy.getAttribute("aria-busy"), window.document.activeElement === busy, confirmed.length],
+      [["Close", "Setting aside…"], "true", true, 1], "pending keeps Set aside focused and busy beside the dialog's Close");
+    await React.act(() => busy.click());
+    await show([]);
+    assert.deepEqual([confirmed.length, buttons(), dialog().textContent.includes("This request changed.")],
+      [1, ["Close", "Setting aside…"], false], "a second press and a read that drops the request change nothing while pending");
+    assert.equal(waiting.at(-1)(), true, "the confirmation reports the person still waiting");
+
+    // A lost reply without a fresh read claims nothing and leaves only Close,
+    // which takes the focus Set aside held.
+    await settleWith({ kind: "unconfirmed", reread: false });
+    assert.deepEqual([alert(), buttons(), dialog().textContent.includes("This request changed."),
+      window.document.activeElement?.id, closed],
+    ["Highbay couldn’t confirm whether this request was set aside.", ["Close"], false, "build-set-aside-close", 0]);
+    await show(offered);
+    assert.deepEqual(buttons(), ["Close"], "without a fresh read, the page's old rows never offer Set aside again");
+
+    // A lost reply after a read that still offers the same action keeps the
+    // uncertainty and lets the person send the same action again.
+    await reopen(offered);
+    assert.deepEqual([alert(), buttons()], [undefined, ["Close", "Cancel", "Set aside"]], "reopening starts over");
+    await press();
+    await settleWith({ kind: "unconfirmed", reread: true });
+    assert.deepEqual([alert(), buttons(), window.document.activeElement === setAsideButton()],
+      ["Highbay couldn’t confirm whether this request was set aside.", ["Close", "Cancel", "Set aside"], true]);
+
+    // A refusal shows the server's reason here. Set aside is offered again
+    // only while a fresh read still offers it; pressing it clears the reason.
+    await press();
+    assert.deepEqual([alert(), confirmed.length], [undefined, 3], "the explicit second press sends the action again");
+    await settleWith({ kind: "refused", message: "Review the current Build first.", reread: true });
+    assert.deepEqual([alert(), buttons()], ["Review the current Build first.", ["Close", "Cancel", "Set aside"]]);
+    await show([row(included({ targetID: "target-2" }))]);
+    assert.deepEqual([alert(), buttons(), dialog().textContent.includes("This request changed.")],
+      ["Review the current Build first.", ["Close"], true], "a refusal for a changed request offers only Close");
+
+    // Settling as set aside closes the dialog; nothing sent settles nowhere.
+    await reopen(offered);
+    await press();
+    await settleWith({ kind: "set_aside" });
+    assert.equal(closed, 1, "a settled Set aside closes the confirmation");
+    await reopen(offered);
+    await press();
+    await settleWith({ kind: "not_sent" });
+    assert.deepEqual([alert(), buttons(), closed], [undefined, ["Close", "Cancel", "Set aside"], 1]);
+
+    // Closing while pending stops waiting: the outcome no longer belongs here.
+    await press();
+    await React.act(() => window.document.getElementById("build-set-aside-close").click());
+    await show(offered, null);
+    assert.equal(waiting.at(-1)(), false, "a closed confirmation is no longer waiting");
+    await settleWith({ kind: "refused", message: "Review the current Build first.", reread: true });
+    await show(offered);
+    assert.deepEqual([closed, alert(), buttons()], [2, undefined, ["Close", "Cancel", "Set aside"]],
+      "the closed press's outcome does not reappear when the request is opened again");
   } finally {
     await React.act(() => root.unmount());
     Object.assign(globalThis, previous);
@@ -7479,7 +7589,7 @@ test("a failed verdict keeps Set aside, named by its run, while a request title 
     stdin: {
       contents: `
         export { WorkspaceStageBody } from "./src/workspace-stage-body.tsx";
-        export { SetAsideDialog } from "./src/features/build/build-view.tsx";
+        export { SetAsideDialog } from "./src/features/build/set-aside-dialog.tsx";
         export { buildWorkspaceAgreementLists, hasMissingAgreementTitle } from "./src/workspace-build-agreements.ts";
         export { changeRevisionKey } from "./src/domain/journey.ts";
       `,
@@ -7534,7 +7644,8 @@ test("a failed verdict keeps Set aside, named by its run, while a request title 
   const titles = new Map(workspace.agreement_summaries.map((item) => [changeRevisionKey(item), item.summary]));
   const missingAgreementTitle = hasMissingAgreementTitle(workspace, [refunds, cap], titles);
   const confirmed = [];
-  const lists = buildWorkspaceAgreementLists(workspace, titles, missingAgreementTitle, (payload) => confirmed.push(payload), () => {});
+  const lists = buildWorkspaceAgreementLists(workspace, titles, missingAgreementTitle,
+    async (payload) => { confirmed.push(payload); return { kind: "set_aside" }; }, () => {});
   assert.deepEqual([missingAgreementTitle, lists.included.map((row) => row.setAside)], [true, [undefined, undefined]],
     "Build rows still offer Set aside only once every title is read");
 
@@ -7628,7 +7739,7 @@ test("Work's build band keeps Start build and Set aside through a reconnect and 
     const sent = [];
     const title = "Hold refunds for returns";
     const setAside = { kind: "waiting", id: "chg-hold@1", title, holdsApproval: false, blocksOrder: true,
-      confirm: () => sent.push("set aside") };
+      confirm: async () => { sent.push("set aside"); return { kind: "set_aside" }; } };
     const row = { id: "chg-hold@1", title, address: { kind: "project" }, setAside };
     const render = (availability) => React.act(() => root.render(React.createElement(ProjectBuildBand, {
       waiting: [row], preparing: [], onNavigate() {}, availability, onStart: () => sent.push("start"),

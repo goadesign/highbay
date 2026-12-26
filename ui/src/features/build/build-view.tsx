@@ -3,7 +3,6 @@
 // calm right detail pane that keeps failed
 // verification reasons visible through repair, and shows an in-place completion hero.
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import type { BuildAddress, WorkspaceAddress } from "../../domain/journey";
 import { serviceBuilderTitle } from "../../domain/roles";
 import { compareStartup } from "../../domain/service-startup";
@@ -21,7 +20,8 @@ import {
   buildVerifySummary, buildWorkerStep, buildWorkerSummary, defaultSelectedBuildRow, serviceFilesSource,
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus,
 } from "./build-model";
-import { focusLeftPage, setAsideFocusTarget, useBuildRowFocus } from "./build-row-focus";
+import { focusLeftPage, useBuildRowFocus } from "./build-row-focus";
+import { SetAsideDialog, type SetAsideSelection } from "./set-aside-dialog";
 import {
   Alert, Badge, BuildScopeCard, Button, DropdownItem, DropdownMenu, Icon, LinkButton, ModalDialog,
   StageLead, WorkspaceLink, WorkspaceStage,
@@ -37,19 +37,6 @@ export interface BuildAgreementRow {
   setAside?: SetAsideSelection;
   restore?: () => void;
 }
-
-// The confirmation retains the exact action and consequence shown when the
-// menu opened: id names the agreed request revision, an included request
-// names the build target its confirm sets it aside from, and the remaining
-// fields decide the consequence the dialog states.
-export type SetAsideSelection = {
-  id: string;
-  title: string;
-  confirm: () => void;
-} & (
-  { kind: "included"; targetID: string; endsBuild: boolean; hasDependentChanges: boolean } |
-  { kind: "waiting"; holdsApproval: boolean; blocksOrder: boolean }
-);
 
 // A service row displays its latest observed progress, pinned slice owner, and any active blocker.
 export type BuildServiceRow = BuildServiceDetailRow;
@@ -897,60 +884,6 @@ function SetAsideMenu({ label, disabled, onSelect }: {
     }}>
     <DropdownItem onSelect={() => { pending.current = onSelect; }}>Set aside</DropdownItem>
   </DropdownMenu>;
-}
-
-// SetAsideDialog explains whether the build continues and invokes the exact
-// action shown. rows are the requests the latest workspace read shows with
-// their Set aside actions; when none still offers the selection's action and
-// consequence, the dialog says the request changed and offers only Close.
-export function SetAsideDialog({ selection, rows, availability, onClose }: {
-  selection: SetAsideSelection | undefined;
-  rows: readonly Pick<BuildAgreementRow, "setAside">[];
-  availability: WorkspaceActionAvailability;
-  onClose: () => void;
-}) {
-  const stale = selection !== undefined && !rows.some(({ setAside }) => setAside !== undefined && sameSetAside(setAside, selection));
-  const keep = stale ? "Close" : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build";
-  // The heading stays one short question; the request is named once, as the
-  // dialog's description, so it is announced with the dialog when focus
-  // lands on Close.
-  const dialog = <ModalDialog id="build-set-aside" open={selection !== undefined}
-    title="Set this request aside?" description={selection?.title}
-    onClose={onClose} returnFocusTo={setAsideFocusTarget}
-    footer={<div className="build-confirm-actions">
-      <Button variant="primary" onClick={onClose}>{keep}</Button>
-      {stale ? null : <Button variant="secondary" availability={availability} onClick={() => {
-        onClose();
-        selection?.confirm();
-      }}>Set aside</Button>}
-    </div>}>
-    {selection === undefined ? null : <>
-      {stale ? <p>This request changed. Close this dialog and review the request again.</p> : selection.kind === "waiting" ? <>
-        <p>You can resume this request from Set aside in Work.</p>
-        {selection.holdsApproval ? <p>If you merge this build, it will leave out this fix.</p> : null}
-      </> : selection.endsBuild ? <p>
-        This ends the build. Existing project files and Git commits stay in place.
-        {selection.hasDependentChanges ? " You’ll review the requests that depend on it before building them again." : null}
-      </p>
-        : <p>The Builders will remove this from the code already written, and any dependent requests will return for agreement. Highbay will check every service, then verify the build again.</p>}
-    </>}
-  </ModalDialog>;
-  return typeof document === "undefined" ? dialog : createPortal(dialog, document.body);
-}
-
-// sameSetAside reports whether a row's current Set aside action is the one a
-// confirmation was opened for: the same request revision, from the same
-// place, with the same stated consequence.
-function sameSetAside(current: SetAsideSelection, selection: SetAsideSelection): boolean {
-  if (current.id !== selection.id) return false;
-  if (current.kind === "included" && selection.kind === "included") {
-    return current.targetID === selection.targetID && current.endsBuild === selection.endsBuild &&
-      current.hasDependentChanges === selection.hasDependentChanges;
-  }
-  if (current.kind === "waiting" && selection.kind === "waiting") {
-    return current.holdsApproval === selection.holdsApproval && current.blocksOrder === selection.blocksOrder;
-  }
-  return false;
 }
 
 // detailStacked reports whether the Build detail sits below the list, as

@@ -5,8 +5,9 @@ import { BriefSources, OriginalBrief } from "./features/brief/brief-view";
 import { ArchitectWork, ArchitectWorkSummary } from "./features/brief/architect-work";
 import {
   BuildRequestsView,
-  ProjectBuildBand, ProjectSetAside, type BuildAgreementRow, type SetAsideSelection,
+  ProjectBuildBand, ProjectSetAside, type BuildAgreementRow,
 } from "./features/build/build-view";
+import type { SetAsideSelection } from "./features/build/set-aside-dialog";
 import { WorkspaceBuildStage } from "./workspace-build-stage";
 import { WorkspaceCopyUpdates } from "./workspace-copy-updates";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";

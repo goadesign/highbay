@@ -1,8 +1,7 @@
 // Global notices, modal dialogs, and the docked Agents room rendered across /views.
 import React, { useEffect, useLayoutEffect, useRef } from "react";
-import {
-  PauseBuildDialog, SetAsideDialog, type PausableBuild, type SetAsideSelection,
-} from "./features/build/build-view";
+import { PauseBuildDialog, type PausableBuild } from "./features/build/build-view";
+import { SetAsideDialog, type SetAsideSelection } from "./features/build/set-aside-dialog";
 import { BaselineOutputPane } from "./features/project/adoption-panel";
 import { CleanupStoryReportDialog } from "./features/project/migration-panel";
 import { RepairFilePane } from "./features/project/repair-file-pane";
