@@ -56,6 +56,19 @@ type (
 	// the project's repository registers for the role's path.
 	EmptySlotState int
 
+	// EmptySlotObservation is what InspectEmptySlot found for a role's copy
+	// path that holds nothing: what MakeCopy would do there and, when
+	// another working copy holds the branch, what is at that copy's path. It
+	// is comparable, so two readings of an unchanged repository are equal.
+	EmptySlotObservation struct {
+		// State is what MakeCopy would do.
+		State EmptySlotState
+		// role is the copy's role, and holder the working copy that holds the
+		// branch when State is EmptySlotBranchElsewhere.
+		role   Role
+		holder branchHolder
+	}
+
 	// CopyRecreation names the private folder an earlier attempt to recreate
 	// a deleted copy made inside the copy's registration, as a hold saved
 	// before CopyPreparation records it. RecordedStage still finds that
@@ -230,30 +243,23 @@ func RelateCopyTip(ctx context.Context, projectDir, tip string, update CopyAdvan
 // listing of the repository's working copies MakeCopy acts on, so
 // EmptySlotFree means MakeCopy removes no registration. A path that holds
 // anything is EmptySlotOccupied, and a branch checked out elsewhere comes
-// before a registration that still names the path.
+// before a registration that still names the path. The result's Refusal is
+// the error MakeCopy gives from the same reading, so setup and review say
+// the same thing.
 func InspectEmptySlot(
 	ctx context.Context, projectDir string, role Role, branch string,
-) (EmptySlotState, error) {
+) (EmptySlotObservation, error) {
 	project, _, err := resolveProject(ctx, projectDir)
 	if err != nil {
-		return 0, err
+		return EmptySlotObservation{}, err
 	}
 	dir := filepath.Join(project, role.Folder)
 	if _, err := os.Lstat(dir); err == nil {
-		return EmptySlotOccupied, nil
+		return EmptySlotObservation{State: EmptySlotOccupied, role: role}, nil
 	} else if !errors.Is(err, fs.ErrNotExist) {
-		return 0, fmt.Errorf("inspect %s: %w", dir, err)
+		return EmptySlotObservation{}, fmt.Errorf("inspect %s: %w", dir, err)
 	}
-	slot, err := readEmptySlot(ctx, project, dir, branch)
-	switch {
-	case err != nil:
-		return 0, err
-	case slot.holder != nil:
-		return EmptySlotBranchElsewhere, nil
-	case slot.registered:
-		return EmptySlotRegistered, nil
-	}
-	return EmptySlotFree, nil
+	return observeEmptySlot(ctx, project, dir, role, branch)
 }
 
 // RecordedStage returns the path of the private folder named stage in the
@@ -291,6 +297,27 @@ func RecordedStage(
 		return "", false, nil
 	}
 	return path, true, nil
+}
+
+// Refusal returns the error MakeCopy refuses with at the empty path, built
+// from the same facts: for EmptySlotRegistered, ErrFolderInUse saying Git
+// still holds the registration and its staged changes; for
+// EmptySlotBranchElsewhere, ErrBranchInUse naming the branch, where its
+// holder is when the path can be shown, what is there, and the owner's next
+// step. It returns nil for EmptySlotFree, and for EmptySlotOccupied, which
+// InspectCurrentCopy describes.
+func (o EmptySlotObservation) Refusal() error {
+	switch o.State {
+	case EmptySlotRegistered:
+		return roleError{
+			sentinel: ErrFolderInUse,
+			msg: fmt.Sprintf("Highbay could not find the working copy at %s. Git still holds its registration and any staged changes. "+
+				"If you moved the folder, return it there before choosing Retry build setup.", o.role.Folder),
+		}
+	case EmptySlotBranchElsewhere:
+		return branchInUse(o.holder, o.role)
+	}
+	return nil
 }
 
 // hiddenChange returns the first change git status does not list, with its

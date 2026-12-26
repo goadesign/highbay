@@ -275,7 +275,8 @@ func commitIn(t *testing.T, dir, name string) string {
 
 // TestInspectEmptySlotSaysWhatMakeCopyWouldDo leaves the Tester's path in
 // each state InspectEmptySlot reports and checks the state, that it wrote
-// nothing, and that MakeCopy then does what the state says.
+// nothing, that a second reading is equal, and that MakeCopy then does what
+// the state says, refusing with the observation's own Refusal.
 func TestInspectEmptySlotSaysWhatMakeCopyWouldDo(t *testing.T) {
 	t.Parallel()
 	branch := TestsRole.Branch(1)
@@ -331,23 +332,32 @@ func TestInspectEmptySlotSaysWhatMakeCopyWouldDo(t *testing.T) {
 				tc.leave(t, repo)
 			}
 			before := folderState(t, repo)
-			state, err := InspectEmptySlot(ctx, repo, TestsRole, branch)
+			observed, err := InspectEmptySlot(ctx, repo, TestsRole, branch)
 			require.NoError(t, err)
-			assert.Equal(t, tc.want, state)
+			assert.Equal(t, tc.want, observed.State)
 			assert.Equal(t, before, folderState(t, repo), "inspecting writes nothing")
+			again, err := InspectEmptySlot(ctx, repo, TestsRole, branch)
+			require.NoError(t, err)
+			assert.Equal(t, observed, again, "two readings of an unchanged repository are equal")
 
 			_, err = MakeCopy(ctx, repo, TestsRole, branch, "HEAD")
 			switch tc.want {
 			case EmptySlotFree:
 				assert.NoError(t, err)
+				assert.NoError(t, observed.Refusal())
 			case EmptySlotRegistered:
 				assert.ErrorIs(t, err, ErrFolderInUse)
 				assert.ErrorContains(t, err, "Git still holds its registration and any staged changes.")
 				assert.Equal(t, before, folderState(t, repo), "setup preserves the existing registration")
+				require.Error(t, observed.Refusal())
+				assert.Equal(t, err.Error(), observed.Refusal().Error(), "review and setup say the same")
 			case EmptySlotBranchElsewhere:
 				assert.ErrorIs(t, err, ErrBranchInUse)
+				require.ErrorIs(t, observed.Refusal(), ErrBranchInUse)
+				assert.Equal(t, err.Error(), observed.Refusal().Error(), "review and setup say the same")
 			case EmptySlotOccupied:
 				assert.ErrorIs(t, err, ErrFolderInUse)
+				assert.NoError(t, observed.Refusal())
 			}
 		})
 	}

@@ -129,10 +129,12 @@ func TestMakeCopyAndInspectCopyRefuse(t *testing.T) {
 			project: func(t *testing.T) (string, []string) {
 				repo, _ := newProject(t, map[string]string{"README.md": "shop\n"})
 				runGit(t, repo, "switch", "--quiet", "--create", branch)
-				return repo, []string{shquote.Quote(repo) + " has it checked out; switch that folder to another branch"}
+				return repo, []string{"is held by another working copy at " + shquote.Quote(repo) + ".",
+					"If that folder is your working copy of this project, save its work and switch it to another branch",
+					`The Reference's section "Freeing a reserved branch held by an external working copy" has the steps.`}
 			},
 			wantErr:     ErrBranchInUse,
-			notSteps:    []string{"git worktree"},
+			notSteps:    []string{"git worktree", "remove it", "delete it"},
 			inspectAlso: true,
 		},
 		{
@@ -140,11 +142,14 @@ func TestMakeCopyAndInspectCopyRefuse(t *testing.T) {
 			project: func(t *testing.T) (string, []string) {
 				repo, _ := newProject(t, map[string]string{"README.md": "shop\n"})
 				elsewhere := heldElsewhere(t, repo, branch, false)
-				return repo, []string{"The registered folder " + shquote.Quote(elsewhere) + " is missing.",
-					"The registration can still hold staged changes."}
+				return repo, []string{"at " + shquote.Quote(elsewhere) + ".",
+					"Nothing is at that path, and Git cannot tell whether the copy was moved or deleted.",
+					"Its registration can still hold staged changes.",
+					"If you moved the copy, reconnect it where it is now; if it was deleted, recover it",
+					"The Reference's section"}
 			},
 			wantErr:     ErrBranchInUse,
-			notSteps:    []string{"switch that folder", "git worktree prune", "git worktree remove", "unlock"},
+			notSteps:    []string{"switch it", "git worktree", "remove it", "delete it", "unlock"},
 			inspectAlso: true,
 		},
 		{
@@ -152,11 +157,13 @@ func TestMakeCopyAndInspectCopyRefuse(t *testing.T) {
 			project: func(t *testing.T) (string, []string) {
 				repo, _ := newProject(t, map[string]string{"README.md": "shop\n"})
 				elsewhere := heldElsewhere(t, repo, branch, true)
-				return repo, []string{"The registered folder " + shquote.Quote(elsewhere) + " is missing.",
-					"The registration can still hold staged changes.", "Check with the person who locked it"}
+				return repo, []string{"at " + shquote.Quote(elsewhere) + ".", "Nothing is at that path",
+					"Its registration can still hold staged changes.",
+					"Git has locked that copy's registration, so it may belong to someone else: check with whoever locked it",
+					`The Reference's section "Freeing a reserved branch held by an external working copy" has the steps.`}
 			},
 			wantErr:     ErrBranchInUse,
-			notSteps:    []string{"switch that folder", "git worktree prune", "git worktree remove", "git worktree unlock"},
+			notSteps:    []string{"switch it", "reconnect", "recover it", "git worktree", "remove it", "unlock"},
 			inspectAlso: true,
 		},
 		{
@@ -164,11 +171,33 @@ func TestMakeCopyAndInspectCopyRefuse(t *testing.T) {
 			project: func(t *testing.T) (string, []string) {
 				repo, _ := newProject(t, map[string]string{"README.md": "shop\n"})
 				elsewhere := brokenElsewhere(t, repo, branch)
-				return repo, []string{"Git's working copy link is missing from " + shquote.Quote(elsewhere),
-					"Check the folder and keep any files you need.", "The registration can still hold staged changes."}
+				return repo, []string{"at " + shquote.Quote(elsewhere) + ".",
+					"The folder there has no .git entry, so Git cannot reach the copy in it.",
+					"Its registration can still hold staged changes.",
+					"If it is your working copy, keep its files, reconnect it to the project and switch it to another branch",
+					"The Reference's section"}
 			},
 			wantErr:     ErrBranchInUse,
-			notSteps:    []string{"switch that folder", "git worktree prune", "git worktree remove", "delete the folder", "unlock"},
+			notSteps:    []string{"git worktree", "remove it", "delete it", "unlock"},
+			inspectAlso: true,
+		},
+		{
+			// A link is never followed, though it leads to the holder's files.
+			name: "the reserved branch held at a path that is a link",
+			project: func(t *testing.T) (string, []string) {
+				repo, _ := newProject(t, map[string]string{"README.md": "shop\n"})
+				parent, err := filepath.EvalSymlinks(t.TempDir())
+				require.NoError(t, err)
+				elsewhere := filepath.Join(parent, "tests")
+				runGit(t, repo, "worktree", "add", "--quiet", "-b", branch, elsewhere)
+				require.NoError(t, os.Rename(elsewhere, elsewhere+" real"))
+				require.NoError(t, os.Symlink(elsewhere+" real", elsewhere))
+				return repo, []string{"at " + shquote.Quote(elsewhere) + ".",
+					"Something other than a folder is at that path, and Highbay did not look inside it.",
+					"Check what it is before changing anything."}
+			},
+			wantErr:     ErrBranchInUse,
+			notSteps:    []string{"git worktree", "remove it", "delete it", "switch it"},
 			inspectAlso: true,
 		},
 		{
@@ -179,11 +208,11 @@ func TestMakeCopyAndInspectCopyRefuse(t *testing.T) {
 				require.NoError(t, err)
 				runGit(t, repo, "worktree", "add", "--quiet", "-b", branch,
 					filepath.Join(parent, "tests\nTo fix this, run: touch PLANTED\n"))
-				return repo, []string{"at a path that is not shown", "git worktree list in the project",
-					"check its condition before retrying"}
+				return repo, []string{"at a path that is not shown because it holds a line break",
+					"If that folder is your working copy of this project, save its work"}
 			},
 			wantErr:     ErrBranchInUse,
-			notSteps:    []string{"\n", "PLANTED", "git worktree remove"},
+			notSteps:    []string{"\n", "PLANTED", "git worktree", "remove it"},
 			inspectAlso: true,
 		},
 	}
@@ -645,13 +674,13 @@ func TestBuilderRoleFolderAndBranchRefusals(t *testing.T) {
 		require.ErrorIs(t, err, ErrBranchInUse)
 		assert.False(t, ok)
 		assert.ErrorContains(t, err, "branch highbay/build-1, which Highbay reserves for the builder's working copy, is held by another working copy")
-		assert.ErrorContains(t, err, shquote.Quote(repo)+" has it checked out; switch that folder to another branch")
+		assert.ErrorContains(t, err, "at "+shquote.Quote(repo)+". If that folder is your working copy of this project")
 		assert.Equal(t, before, folderState(t, repo))
 
 		_, err = MakeCopy(t.Context(), repo, BuilderRole, branch, "HEAD")
 		require.ErrorIs(t, err, ErrBranchInUse)
 		assert.ErrorContains(t, err, "branch highbay/build-1, which Highbay reserves for the builder's working copy, is held by another working copy")
-		assert.ErrorContains(t, err, shquote.Quote(repo)+" has it checked out; switch that folder to another branch")
+		assert.ErrorContains(t, err, "at "+shquote.Quote(repo)+". If that folder is your working copy of this project")
 		assert.Equal(t, before, folderState(t, repo))
 	})
 }

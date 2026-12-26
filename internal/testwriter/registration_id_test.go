@@ -342,7 +342,7 @@ func TestCopyAdvanceChecksTheRegistrationID(t *testing.T) {
 		assert.Empty(t, missing.RegistrationID, "the observation gives no ID either")
 		slot, err := InspectEmptySlot(ctx, repo, TestsRole, branch)
 		require.NoError(t, err)
-		assert.Equal(t, EmptySlotRegistered, slot)
+		assert.Equal(t, EmptySlotRegistered, slot.State)
 		assert.NoFileExists(t, filepath.Join(wc.gitDir, registrationIDFile), "no check gives an ID")
 	})
 }
