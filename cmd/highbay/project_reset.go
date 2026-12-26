@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	genproject "github.com/goadesign/highbay/gen/project"
@@ -245,6 +246,14 @@ func resetPreview(directory string, scope project.ResetScope, running stoppedSco
 	if len(scope.Checkouts) > 0 {
 		removes = append(removes, countNoun(len(scope.Checkouts), "checkout")+" Highbay made (the commits stay in Git)")
 	}
+	if n := len(scope.WorkingCopyReviews.Reviews); n > 0 {
+		pronoun := "them"
+		if n == 1 {
+			pronoun = "it"
+		}
+		removes = append(removes, countNoun(n, "saved working-copy review")+
+			" (Highbay recovery actions for "+pronoun+" won't be available after reset)")
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Reset Highbay for the project in %s. This cannot be undone.\n\n", directory)
 	fmt.Fprintf(&b, "Removes: %s.\n", strings.Join(removes, "; "))
@@ -253,7 +262,9 @@ func resetPreview(directory string, scope project.ResetScope, running stoppedSco
 	}
 	// Files a finished check left outside the project's private folders stay:
 	// those Highbay verified but could not remove, and any that remain where
-	// Highbay could not confirm the removal.
+	// Highbay could not confirm the removal. Saved working-copy reviews also
+	// leave any referenced working copies, Git staging state, and earlier
+	// restoration-attempt folders untouched inside the repository.
 	var leaves []string
 	if n := len(scope.KeptCheckFiles); n > 0 {
 		leaves = append(leaves, "temporary files from "+countNoun(n, "check")+" that Highbay couldn't remove")
@@ -261,6 +272,45 @@ func resetPreview(directory string, scope project.ResetScope, running stoppedSco
 	if n := len(scope.UnconfirmedCheckFiles); n > 0 {
 		leaves = append(leaves, "any temporary files that remain from "+countNoun(n, "check")+
 			" whose removal Highbay couldn't confirm")
+	}
+	if n := len(scope.WorkingCopyReviews.Reviews); n > 0 {
+		var roleFolders, prepFolders []string
+		unlocated := 0
+		for _, review := range scope.WorkingCopyReviews.Reviews {
+			if review.Folder != "" && !slices.Contains(roleFolders, review.Folder) {
+				roleFolders = append(roleFolders, review.Folder)
+			}
+			if review.PreparationFolder != "" && !slices.Contains(prepFolders, review.PreparationFolder) {
+				prepFolders = append(prepFolders, review.PreparationFolder)
+			}
+			if review.PreparationUnlocated {
+				unlocated++
+			}
+		}
+		slices.Sort(roleFolders)
+		slices.Sort(prepFolders)
+		if len(roleFolders) > 0 {
+			leaves = append(leaves, "any working copy or Git staging state referenced by "+
+				countNoun(n, "open working-copy review")+
+				" (Git may still hold staged edits for "+quotedPaths(roleFolders)+
+				" inside the repository's Git directory, and Git cleanup can remove missing worktree records)")
+		} else {
+			leaves = append(leaves, "any working copy or Git staging state referenced by "+
+				countNoun(n, "open working-copy review")+
+				" (Git may still hold staged edits inside the repository's Git directory, and Git cleanup can remove missing worktree records)")
+		}
+		if len(prepFolders) > 0 {
+			leaves = append(leaves, countNoun(len(prepFolders), "earlier restoration attempt folder")+
+				" left in place: "+quotedPaths(prepFolders))
+		}
+		if unlocated > 0 {
+			leaves = append(leaves, "any files remaining from "+countNoun(unlocated, "earlier restoration attempt")+
+				" whose folder Highbay couldn't locate")
+		}
+	}
+	if scope.WorkingCopyReviews.Unreadable {
+		leaves = append(leaves, "saved build state that Highbay couldn't read "+
+			"(couldn't check for open working-copy reviews or earlier restoration attempt folders inside the repository's Git directory)")
 	}
 	if len(leaves) > 0 {
 		fmt.Fprintf(&b, "Leaves:  %s.\n", strings.Join(leaves, "; "))
@@ -312,6 +362,16 @@ func countNoun(n int, noun string) string {
 		return "1 " + noun
 	}
 	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+// quotedPaths formats filesystem paths with strconv.Quote so spaces, quotes,
+// newlines, and terminal control characters cannot spoof prompt lines.
+func quotedPaths(paths []string) string {
+	quoted := make([]string, len(paths))
+	for i, p := range paths {
+		quoted[i] = strconv.Quote(p)
+	}
+	return strings.Join(quoted, ", ")
 }
 
 // terminalConsoleInput opens a foreground question only on a real terminal.

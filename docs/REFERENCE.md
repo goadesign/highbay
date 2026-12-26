@@ -635,12 +635,23 @@ their Git branches and commits. The reset stops this project's server and the
 local Herdr agents Highbay started for it. Other projects and agent sessions you
 started yourself keep running. Those sessions lose access to the reset project.
 
-When a finished check left temporary files that Highbay could not remove, the
-preview adds a `Leaves:` line. It counts the checks whose files Highbay found
-but could not remove, and separately the checks whose removal Highbay could
-not confirm. The reset leaves those files, and it never removes a folder it
-could not verify as the check's own. If that list changes before the reset
-starts, Highbay removes nothing; run the command again to review it.
+When a finished check left temporary files that Highbay could not remove, or
+when saved build state holds open working-copy reviews or earlier restoration
+attempt folders, the preview adds a `Leaves:` line. For checks, it counts the
+checks whose files Highbay found but could not remove, and separately the
+checks whose removal Highbay could not confirm. For open working-copy reviews,
+`Removes:` warns that Highbay's recovery actions for them will no longer be
+available after reset, while `Leaves:` lists the referenced working-copy
+folders (where Git may still hold staged edits inside the repository's Git
+directory and where Git cleanup can remove missing worktree records) together
+with any located earlier restoration attempt folder paths or unlocated earlier
+attempts. If saved build state cannot be read, `Leaves:` warns that Highbay
+could not check for open working-copy reviews or earlier restoration attempt
+folders while still allowing reset to recover corrupt state. The reset leaves
+those files and folders untouched, and it never removes a folder it could not
+verify as a check's own. If the previewed reviews, attempt folders, or check
+lists change before the reset starts, Highbay removes nothing; run the command
+again to review them.
 
 Use an existing project folder or an ordinary subfolder. Highbay refuses the
 command from a working folder it keeps for an agent. It also refuses to remove

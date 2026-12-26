@@ -46,6 +46,12 @@ type (
 		// Reset leaves whatever remains of them, and never touches a folder
 		// it could not verify.
 		UnconfirmedCheckFiles []string
+		// WorkingCopyReviews records saved working-copy reviews and earlier
+		// restoration-attempt pointers read from build.json without mutating
+		// state or scanning Git registrations. Reset removes the saved review
+		// records while leaving any working copies, Git staging state, and
+		// private preparation folders untouched.
+		WorkingCopyReviews controlplane.WorkingCopyResetSummary
 	}
 
 	// stateCheckout is one Git working tree inside the private folders and
@@ -120,10 +126,7 @@ func (s *State) Reset(ctx context.Context, lock *Lock, confirmed ResetScope) (er
 		if err != nil {
 			return err
 		}
-		if !slices.Equal(current.Checkouts, confirmed.Checkouts) ||
-			current.Attachments != confirmed.Attachments || !slices.Equal(current.Settings, confirmed.Settings) ||
-			!slices.Equal(current.KeptCheckFiles, confirmed.KeptCheckFiles) ||
-			!slices.Equal(current.UnconfirmedCheckFiles, confirmed.UnconfirmedCheckFiles) {
+		if !sameResetScope(current, confirmed) {
 			return ErrResetScopeChanged
 		}
 		// A person can save a file in a later checkout while Git removes an
@@ -229,7 +232,25 @@ func (s *State) inspectReset(
 			return ResetScope{}, nil, fmt.Errorf("read the project's %s settings: %w", kind, err)
 		}
 	}
+	workingCopies, err := controlplane.InspectResetWorkingCopies(ctx, s.Record.Directory, s.CardsDir())
+	if err != nil {
+		return ResetScope{}, nil, err
+	}
+	scope.WorkingCopyReviews = workingCopies
 	return scope, checkouts, nil
+}
+
+// sameResetScope reports whether two reset previews describe the same paths,
+// counts, settings, kept check files, and exact working-copy review and
+// restoration-attempt identities.
+func sameResetScope(a, b ResetScope) bool {
+	return slices.Equal(a.Checkouts, b.Checkouts) &&
+		a.Attachments == b.Attachments &&
+		slices.Equal(a.Settings, b.Settings) &&
+		slices.Equal(a.KeptCheckFiles, b.KeptCheckFiles) &&
+		slices.Equal(a.UnconfirmedCheckFiles, b.UnconfirmedCheckFiles) &&
+		a.WorkingCopyReviews.Unreadable == b.WorkingCopyReviews.Unreadable &&
+		slices.Equal(a.WorkingCopyReviews.Reviews, b.WorkingCopyReviews.Reviews)
 }
 
 // stateCheckouts finds the checkouts Highbay made in the project's private

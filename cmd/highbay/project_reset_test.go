@@ -14,6 +14,7 @@ import (
 
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/goadesign/highbay/internal/project"
 	"github.com/stretchr/testify/assert"
@@ -213,6 +214,58 @@ func TestResetPreviewNamesWhatItRemovesStopsAndKeeps(t *testing.T) {
 		{name: "only unconfirmed check files", scope: project.ResetScope{UnconfirmedCheckFiles: []string{"b"}},
 			removes: "the credentials its agents use.\n",
 			leaves:  "Leaves:  any temporary files that remain from 1 check whose removal Highbay couldn't confirm.\n"},
+		{name: "one working-copy review with escaped preparation path",
+			scope: project.ResetScope{WorkingCopyReviews: controlplane.WorkingCopyResetSummary{
+				Reviews: []controlplane.WorkingCopyResetReview{{
+					ID:                "rev-1",
+					Kind:              "setup_hold",
+					Folder:            ".highbay-tests",
+					PreparationStage:  "highbay-preparation-1",
+					PreparationFolder: "/work/my \"shop\"\nrepo/.git/highbay-preparation-1",
+				}},
+			}},
+			removes: "the credentials its agents use; 1 saved working-copy review (Highbay recovery actions for it won't be available after reset).\n",
+			leaves: `Leaves:  any working copy or Git staging state referenced by 1 open working-copy review ` +
+				`(Git may still hold staged edits for ".highbay-tests" inside the repository's Git directory, ` +
+				`and Git cleanup can remove missing worktree records); 1 earlier restoration attempt folder ` +
+				`left in place: "/work/my \"shop\"\nrepo/.git/highbay-preparation-1".` + "\n"},
+		{name: "multiple working-copy reviews with located and unlocated attempts",
+			scope: project.ResetScope{WorkingCopyReviews: controlplane.WorkingCopyResetSummary{
+				Reviews: []controlplane.WorkingCopyResetReview{
+					{
+						ID:                "rev-1",
+						Kind:              "setup_hold",
+						Folder:            ".highbay-tests",
+						PreparationStage:  "highbay-preparation-1",
+						PreparationFolder: "/work/shop/.git/highbay-preparation-1",
+					},
+					{
+						ID:                   "rev-2",
+						Kind:                 "branch_update",
+						Folder:               ".highbay-build",
+						PreparationStage:     "highbay-recreate-2",
+						PreparationUnlocated: true,
+					},
+				},
+			}},
+			removes: "the credentials its agents use; 2 saved working-copy reviews (Highbay recovery actions for them won't be available after reset).\n",
+			leaves: `Leaves:  any working copy or Git staging state referenced by 2 open working-copy reviews ` +
+				`(Git may still hold staged edits for ".highbay-build", ".highbay-tests" inside the repository's Git directory, ` +
+				`and Git cleanup can remove missing worktree records); 1 earlier restoration attempt folder ` +
+				`left in place: "/work/shop/.git/highbay-preparation-1"; any files remaining from 1 earlier restoration attempt ` +
+				`whose folder Highbay couldn't locate.` + "\n"},
+		{name: "working-copy review with empty folder avoids double spaces",
+			scope: project.ResetScope{WorkingCopyReviews: controlplane.WorkingCopyResetSummary{
+				Reviews: []controlplane.WorkingCopyResetReview{{ID: "rev-empty", Kind: "setup_offer"}},
+			}},
+			removes: "the credentials its agents use; 1 saved working-copy review (Highbay recovery actions for it won't be available after reset).\n",
+			leaves: "Leaves:  any working copy or Git staging state referenced by 1 open working-copy review " +
+				"(Git may still hold staged edits inside the repository's Git directory, and Git cleanup can remove missing worktree records).\n"},
+		{name: "unreadable build state warns explicitly without claiming reviews exist",
+			scope:   project.ResetScope{WorkingCopyReviews: controlplane.WorkingCopyResetSummary{Unreadable: true}},
+			removes: "the credentials its agents use.\n",
+			leaves: "Leaves:  saved build state that Highbay couldn't read " +
+				"(couldn't check for open working-copy reviews or earlier restoration attempt folders inside the repository's Git directory).\n"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
