@@ -353,35 +353,37 @@ func TestInspectEmptySlotSaysWhatMakeCopyWouldDo(t *testing.T) {
 	}
 }
 
-// TestRecordedStageFindsAFolderByName claims a private folder for a deleted
-// copy and checks that RecordedStage finds it by name in today's
-// registration without writing, finds nothing for a file of such a name,
-// a name nothing has, or a pruned registration, and refuses a name Highbay
-// never gives a private folder.
+// TestRecordedStageFindsAFolderByName gives a deleted copy's registration
+// the private folder an earlier recreation attempt made there, and checks
+// that RecordedStage finds it by name in today's registration without
+// writing, finds nothing for a file of such a name, a name nothing has, or a
+// pruned registration, and refuses a name Highbay never gave such a folder.
 func TestRecordedStageFindsAFolderByName(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	f := newRecreationFixture(t, false, nil)
 	f.deleteCopy(t)
-	recreation, err := ClaimCopyRecreation(ctx, f.repo, TestsRole, f.update)
-	require.NoError(t, err)
+	stage := recreationPrefix + "recorded"
+	require.NoError(t, os.Mkdir(filepath.Join(f.wc.gitDir, stage), 0o755))
 	before := folderState(t, f.repo)
-	path, found, err := RecordedStage(ctx, f.repo, TestsRole, recreation.Stage)
+	path, found, err := RecordedStage(ctx, f.repo, TestsRole, stage)
 	require.NoError(t, err)
 	assert.True(t, found)
-	assert.Equal(t, filepath.Join(f.wc.gitDir, recreation.Stage), path)
+	assert.Equal(t, filepath.Join(f.wc.gitDir, stage), path)
 	assert.Equal(t, before, folderState(t, f.repo), "finding writes nothing")
 
-	writeFiles(t, f.wc.gitDir, map[string]string{stagePrefix + "file": "not a folder\n"})
-	for _, stage := range []string{stagePrefix + "file", stagePrefix + "absent"} {
+	writeFiles(t, f.wc.gitDir, map[string]string{recreationPrefix + "file": "not a folder\n"})
+	for _, stage := range []string{recreationPrefix + "file", recreationPrefix + "absent"} {
 		_, found, err = RecordedStage(ctx, f.repo, TestsRole, stage)
 		require.NoError(t, err)
 		assert.False(t, found, stage)
 	}
-	_, _, err = RecordedStage(ctx, f.repo, TestsRole, "../"+recreation.Stage)
-	assert.Error(t, err)
+	for _, name := range []string{"../" + stage, preparationPrefix + "recorded"} {
+		_, _, err = RecordedStage(ctx, f.repo, TestsRole, name)
+		assert.Error(t, err, name)
+	}
 	runGit(t, f.repo, "worktree", "prune")
-	_, found, err = RecordedStage(ctx, f.repo, TestsRole, recreation.Stage)
+	_, found, err = RecordedStage(ctx, f.repo, TestsRole, stage)
 	require.NoError(t, err)
 	assert.False(t, found, "no registration names the path")
 }

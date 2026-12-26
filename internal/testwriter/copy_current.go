@@ -3,8 +3,9 @@
 // and whether it is strictly clean (InspectCurrentCopy), how its tip relates
 // to a recorded update (RelateCopyTip), what making the copy again would do
 // to an empty path (InspectEmptySlot), and where a recorded private folder is
-// (RecordedStage). None of them writes, and none says that what it finds is
-// the folder a hold was recorded in.
+// (RecordedStage), named in a hold saved before restorations made their
+// folders in the common Git folder. None of them writes, and none says that
+// what it finds is the folder a hold was recorded in.
 package testwriter
 
 import (
@@ -54,6 +55,18 @@ type (
 	// EmptySlotState is what making a role's copy again would do with what
 	// the project's repository registers for the role's path.
 	EmptySlotState int
+
+	// CopyRecreation names the private folder an earlier attempt to recreate
+	// a deleted copy made inside the copy's registration, as a hold saved
+	// before CopyPreparation records it. RecordedStage still finds that
+	// folder for the owner; nothing writes into it.
+	CopyRecreation struct {
+		// Stage is the folder's name inside the registration: one
+		// highbay-recreate-* path element.
+		Stage string `json:"stage"`
+		// Folder identifies the folder as the attempt made it.
+		Folder WorkingCopyFolder `json:"folder"`
+	}
 )
 
 const (
@@ -102,6 +115,9 @@ const (
 	// CopyTipUnrelated means the tip is neither, nor descends from either.
 	CopyTipUnrelated
 )
+
+// recreationPrefix starts the name of every folder a CopyRecreation names.
+const recreationPrefix = "highbay-recreate-"
 
 // ErrCopyInspectionIncomplete means Git ran on the checkout but could not
 // finish reading its status, ignored files or index, so InspectCurrentCopy
@@ -250,7 +266,7 @@ func InspectEmptySlot(
 func RecordedStage(
 	ctx context.Context, projectDir string, role Role, stage string,
 ) (string, bool, error) {
-	if err := (CopyRecreation{Stage: stage}).check(); err != nil {
+	if err := checkStageName(stage, recreationPrefix); err != nil {
 		return "", false, err
 	}
 	c, err := locateMissingCopy(ctx, projectDir, role)
