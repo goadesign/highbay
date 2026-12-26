@@ -562,7 +562,10 @@ func TestResetReportsUnconfirmedMoveAndCompletedCleanup(t *testing.T) {
 		{name: "marker fails with no checkout removals", outcome: savedProjectKept, cause: errors.New("write reset marker"), zero: true,
 			message: "Reset kept the saved project."},
 		{name: "unconfirmed move", outcome: savedProjectMoveUnconfirmed, cause: errMove,
-			message: "could not confirm whether the saved project was moved. Run highbay status"},
+			message: "could not confirm whether the saved project was moved. " +
+				"Run highbay reset from the original project folder to see the preview. " +
+				"Check whether it names that exact folder and press Ctrl+C at the prompt without entering the folder name. " +
+				"If the preview does not name the original folder, cleanup is still unconfirmed."},
 		{name: "cleanup still in progress", outcome: savedProjectRetired,
 			message: "The project is reset. Run highbay down to finish removing its saved files.", down: true},
 		{name: "close failure after successful cleanup", outcome: savedProjectRemoved, cause: errClose,

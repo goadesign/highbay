@@ -694,9 +694,12 @@ retrying. Highbay checks each private working tree again before removing it. If
 Highbay finds new work, a replacement at the same path, or a new private
 working tree, it keeps the project so you can review the changes before trying
 again. If the reset stops after removing working trees, it lists the removals
-Git confirmed. Run `highbay status` in the project folder if Highbay could not
-confirm whether its saved state was moved. If Highbay reports that the project
-was reset but file removal was interrupted,
+Git confirmed. If Highbay could not confirm whether its saved state was moved,
+run `highbay reset` from the original project folder to see the preview. Check
+the full path: the preview may find a parent project. Press Ctrl+C at the
+prompt without entering the folder name. If the preview does not name the
+original folder, cleanup is still unconfirmed. If Highbay reports that the
+project was reset but file removal was interrupted,
 [`highbay down`](#highbay-down) finishes the removal when you are ready to stop
 all local projects.
 

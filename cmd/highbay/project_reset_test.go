@@ -56,6 +56,8 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 		answer      string
 		interactive bool
 		uninit      bool
+		// parentProject saves a project in the containing folder only.
+		parentProject bool
 		// noRoot leaves out Highbay's folder for saved projects.
 		noRoot bool
 		// replace starts a new project in the folder while the person
@@ -73,6 +75,8 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 		{name: "an agent started while confirming", launch: true, answer: "shop\n", interactive: true,
 			refusal: "Highbay or one of its agents started for this project while you confirmed; nothing was stopped or removed. Run highbay reset again to review it"},
 		{name: "no terminal", interactive: false, refusal: "the reset did not proceed. Run highbay reset in a terminal to confirm it"},
+		{name: "preview finds only the parent project", parentProject: true,
+			refusal: "the reset did not proceed. Run highbay reset in a terminal to confirm it"},
 		{name: "an argument", args: []string{"shop"}, interactive: true, refusal: "reset takes no arguments"},
 		{name: "a Builder copy", folder: ".highbay-build", answer: "shop\n", interactive: true, refusal: "run highbay reset in the project folder {workspace}, not in a folder Highbay keeps for its agents"},
 		{name: "a new project while confirming", replace: true, answer: "shop\n", interactive: true,
@@ -104,7 +108,11 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 				assert.NoDirExists(t, filepath.Join(config, "highbay"), "the reset never creates Highbay's folder")
 				return
 			}
-			state, err := runtime.admitAndDiscover(ctx, ".")
+			projectFolder := workspace
+			if tc.parentProject {
+				projectFolder = parent
+			}
+			state, err := runtime.admitAndDiscover(ctx, projectFolder)
 			require.NoError(t, err)
 			if !tc.uninit {
 				lock, err := state.StartLock(ctx)
@@ -164,6 +172,12 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 			if tc.refusal != "" {
 				require.EqualError(t, err, strings.ReplaceAll(tc.refusal, "{workspace}", workspace))
 				assert.NotContains(t, strings.Join(events, " "), "hc.kill", "nothing is stopped")
+				if tc.uninit {
+					assert.Empty(t, out.String())
+				} else if !tc.interactive {
+					assert.True(t, strings.HasPrefix(out.String(), "Reset Highbay for the project in "+projectFolder+"."))
+					assert.NotContains(t, out.String(), "to confirm:")
+				}
 				if !tc.uninit {
 					assert.FileExists(t, filepath.Join(state.Dir, "project.json"))
 				}

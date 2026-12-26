@@ -564,7 +564,10 @@ func resetRetirementFailure(removed []stateCheckout, outcome projectRetirement, 
 	case savedProjectKept:
 		details = append(details, "Reset kept the saved project. To try the reset again, run highbay reset and review what remains.")
 	case savedProjectMoveUnconfirmed:
-		details = append(details, "Highbay could not confirm whether the saved project was moved. Run highbay status in the project folder to check its current state.")
+		details = append(details, "Highbay could not confirm whether the saved project was moved. "+
+			"Run highbay reset from the original project folder to see the preview. "+
+			"Check whether it names that exact folder and press Ctrl+C at the prompt without entering the folder name. "+
+			"If the preview does not name the original folder, cleanup is still unconfirmed.")
 	case savedProjectRetired:
 		details = append(details, "The project is reset. Run highbay down to finish removing its saved files.")
 	case savedProjectRemoved:
