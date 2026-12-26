@@ -91,6 +91,10 @@ func TestBeginCopyAdvanceGivesTheRegistrationOneID(t *testing.T) {
 		dir, _, err := openRegistration(wc.gitDir)
 		require.NoError(t, err)
 		t.Cleanup(func() { assert.NoError(t, dir.Close()) })
+		// A read that finds no ID fails, so a winner's ID removed before the
+		// loser reads it back refuses the loser's update.
+		_, err = readRegistrationID(dir)
+		require.ErrorIs(t, err, errNoRegistrationID)
 		require.NoError(t, os.WriteFile(filepath.Join(wc.gitDir, registrationIDFile), []byte(published), 0o644))
 		id, err := publishRegistrationID(dir)
 		require.NoError(t, err)

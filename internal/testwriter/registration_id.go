@@ -60,12 +60,11 @@ var (
 	// content. Highbay writes the ID whole with a rename, so it never
 	// leaves such a file there itself.
 	errRegistrationIDForeign = errors.New("the registration's ID file holds something Highbay did not write")
-	// errRegistrationIDRemoved means the ID another admission published
-	// was removed before this one could read it, as when Git removes the
-	// registration meanwhile. The update is refused rather than saved
-	// without an ID.
-	errRegistrationIDRemoved = errors.New("the working copy's registration ID was removed while Highbay was adding " +
-		"it, so Highbay changed nothing; try again")
+	// errNoRegistrationID means nothing is at the ID's name. Only the first
+	// read of an admission, which then publishes an ID, and read-only
+	// observations take it as the expected absence; anywhere else it
+	// refuses the update.
+	errNoRegistrationID = errors.New("the working copy's registration has no ID")
 	// errRegistrationNotTheCopys means the folder at the copy's
 	// registration path is not, or is no longer, the registration Git keeps
 	// for the copy: its gitdir file does not name the copy, or the copy's
@@ -175,7 +174,7 @@ func (w WorkingCopy) linkedThrough(dir *os.File) error {
 // concurrent admission published it.
 func giveRegistrationID(dir *os.File) (string, error) {
 	id, err := readRegistrationID(dir)
-	if err == nil && id == "" {
+	if errors.Is(err, errNoRegistrationID) {
 		id, err = publishRegistrationID(dir)
 	}
 	if errors.Is(err, errRegistrationIDForeign) {
@@ -200,7 +199,7 @@ func currentRegistration(path string) (WorkingCopyFolder, string, error) {
 		return WorkingCopyFolder{}, "", err
 	}
 	id, err := readRegistrationID(dir)
-	if errors.Is(err, errRegistrationIDForeign) {
+	if errors.Is(err, errNoRegistrationID) || errors.Is(err, errRegistrationIDForeign) {
 		id, err = "", nil
 	}
 	if err := errors.Join(err, dir.Close()); err != nil {
@@ -228,18 +227,18 @@ func openRegistration(path string) (*os.File, WorkingCopyFolder, error) {
 	return dir, WorkingCopyFolder{Device: uint64(st.Dev), Inode: uint64(st.Ino)}, nil
 }
 
-// readRegistrationID reads the ID in the registration folder dir: "" when
-// there is none, and errRegistrationIDForeign when anything but a regular
-// file holding exactly one ID is at its name. It never follows a link or
-// waits on a FIFO. Any other failure is returned as it is, never as a
-// mismatch.
+// readRegistrationID returns the ID in the registration folder dir, which
+// is never "": errNoRegistrationID when nothing is at its name, and
+// errRegistrationIDForeign when anything but a regular file holding exactly
+// one ID is there. It never follows a link or waits on a FIFO. Any other
+// failure is returned as it is, never as a mismatch.
 func readRegistrationID(dir *os.File) (string, error) {
 	dirFD := int(dir.Fd())
 	var named unix.Stat_t
 	err := unix.Fstatat(dirFD, registrationIDFile, &named, unix.AT_SYMLINK_NOFOLLOW)
 	switch {
 	case errors.Is(err, unix.ENOENT):
-		return "", nil
+		return "", errNoRegistrationID
 	case err != nil:
 		return "", fmt.Errorf("inspect the registration's ID: %w", err)
 	case named.Mode&unix.S_IFMT != unix.S_IFREG:
@@ -280,9 +279,11 @@ func readOneID(f *os.File, named unix.Stat_t) (string, error) {
 
 // publishRegistrationID writes a new ID into the registration folder dir
 // and returns the ID the folder holds afterwards: the new one, or one a
-// concurrent admission published first. The ID is written whole to a new
-// temporary file and synced, then renamed to its name by a rename that
-// never replaces what is there, so the name only ever holds a complete ID.
+// concurrent admission published first, read back as readRegistrationID
+// reads it, so an ID removed meanwhile is an error. The ID is written whole
+// to a new temporary file and synced, then renamed to its name by a rename
+// that never replaces what is there, so the name only ever holds a complete
+// ID.
 // A crash before the rename leaves the small temporary file, which blocks
 // nothing and goes with the folder. The caller syncs dir.
 func publishRegistrationID(dir *os.File) (string, error) {
@@ -316,10 +317,11 @@ func publishRegistrationID(dir *os.File) (string, error) {
 				return "", fmt.Errorf("remove the unused registration ID: %w", err)
 			}
 			id, err := readRegistrationID(dir)
-			if err == nil && id == "" {
-				err = errRegistrationIDRemoved
+			if err != nil {
+				return "", fmt.Errorf("Highbay changed nothing because it could not read the ID another update gave "+
+					"the working copy's registration: %w", err)
 			}
-			return id, err
+			return id, nil
 		case errors.Is(err, renameat.ErrUnsupported):
 			err = fmt.Errorf("the file system cannot add a file without replacing what may be there, which Highbay needs "+
 				"to give the working copy's registration an ID: %w", err)
