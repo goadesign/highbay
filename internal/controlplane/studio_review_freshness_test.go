@@ -316,6 +316,13 @@ func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
 			cp.mu.Unlock()
 			require.NoError(t, err)
 			require.NoError(t, cp.Close())
+			stoppedSkeptic := &genhighbay.TeamRoleState{
+				Role: "skeptic", Handle: "skeptic-1", Availability: "stopped",
+				State: "ended", Attention: "none", Assignment: "unread",
+			}
+			team.mu.Lock()
+			team.snapshot.Roles = []*genhighbay.TeamRoleState{stoppedSkeptic}
+			team.mu.Unlock()
 
 			// Wait until startup attempted the launch and the supervisor took
 			// over. No live agent exists to clear the pending state.
@@ -371,7 +378,8 @@ func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
 			}
 			roleStatus, err := team.ReadTeam(owner)
 			require.NoError(t, err)
-			require.Empty(t, roleStatus.Roles)
+			require.Len(t, roleStatus.Roles, 1)
+			require.Equal(t, stoppedSkeptic.Availability, roleStatus.Roles[0].Availability)
 			recovered := loadMetadataRecord(t, reopened, proposal.ChangeID)
 			require.Equal(t, legacy.savedAt, recovered.savedAt)
 			require.Equal(t, legacy.skepticFindings, recovered.skepticFindings)
@@ -436,7 +444,7 @@ func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, "The Architect needs your attention.", status.Attention)
 			team.mu.Lock()
-			team.snapshot.Roles = nil
+			team.snapshot.Roles = []*genhighbay.TeamRoleState{stoppedSkeptic}
 			team.personQuestions = nil
 			team.mu.Unlock()
 
