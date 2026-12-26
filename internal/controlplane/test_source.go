@@ -16,8 +16,8 @@ type testSource string
 const (
 	// testSourceStoredEvaluator selects the configured operator-run evaluator.
 	testSourceStoredEvaluator testSource = "stored_evaluator"
-	// testSourceStarterLayout selects the eval/ module in the exact Build base.
-	testSourceStarterLayout testSource = "starter_layout"
+	// testSourceWrittenSuite selects the eval/ module in the exact Build base.
+	testSourceWrittenSuite testSource = "written_suite"
 	// maxLayoutFileBytes bounds individual authored module files.
 	maxLayoutFileBytes = 1 << 20
 )
@@ -30,8 +30,8 @@ func (c *ControlPlane) buildTestSource(
 	if c.storedEvaluator() {
 		return testSourceStoredEvaluator, nil
 	}
-	if _, err := starterLayoutAt(ctx, repo, projectCommit, prefix, path.Join(prefix, scaffold.SuiteDir), testWriterActs); err == nil {
-		return testSourceStarterLayout, nil
+	if _, err := suiteCommandAt(ctx, repo, projectCommit, prefix, testWriterActs); err == nil {
+		return testSourceWrittenSuite, nil
 	} else if !isLayoutRefusal(err) {
 		return "", err
 	}
@@ -44,8 +44,8 @@ func (c *ControlPlane) buildTestSource(
 	}
 	if designCommit != "" {
 		designRepo := filepath.Join(c.cards.dir, designRepoName)
-		if _, err := starterLayoutAt(ctx, designRepo, designCommit, ".", scaffold.SuiteDir, testWriterActs); err == nil {
-			return testSourceStarterLayout, nil
+		if _, err := suiteCommandAt(ctx, designRepo, designCommit, ".", testWriterActs); err == nil {
+			return testSourceWrittenSuite, nil
 		} else if !isLayoutRefusal(err) {
 			return "", err
 		}
@@ -53,17 +53,17 @@ func (c *ControlPlane) buildTestSource(
 	return "", genhighbay.MakeNoTestLayout(errors.New("This project has neither stored verification settings nor Highbay's test layout. Refresh the draft and agree to the updated design, or configure an evaluator with highbay verification set, then build again."))
 }
 
-// buildSuiteLayout reads a published Build base for both preparing and checking
+// buildSuiteCommand reads a published Build base for both preparing and checking
 // Tester work. The owner's checkout only locates the repository.
-func (c *ControlPlane) buildSuiteLayout(
+func (c *ControlPlane) buildSuiteCommand(
 	ctx context.Context, base string,
-) (scaffold.Layout, string, error) {
+) (string, string, error) {
 	workspace, repo, prefix, err := c.boundBuildRepository(ctx)
 	if err != nil {
-		return scaffold.Layout{}, workspace, err
+		return "", workspace, err
 	}
-	layout, err := starterLayoutAt(ctx, repo, base, prefix, path.Join(prefix, scaffold.SuiteDir), testWriterActs)
-	return layout, workspace, err
+	command, err := suiteCommandAt(ctx, repo, base, prefix, testWriterActs)
+	return command, workspace, err
 }
 
 // boundBuildRepository locates project Git objects after verifying the

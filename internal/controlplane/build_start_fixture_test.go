@@ -72,7 +72,7 @@ func newBuildControlPlane(t *testing.T, opts Options) *ControlPlane {
 	_, prefix, err := resolveStarterRepo(t.Context(), cp.activeWorkspaceDir)
 	require.NoError(t, err)
 	copy := &buildCopyFixture{folder: filepath.Join(cp.activeWorkspaceDir, testwriter.Folder, filepath.FromSlash(prefix))}
-	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+	cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 		return copy, nil
 	}
 	return cp

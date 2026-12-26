@@ -144,7 +144,7 @@ func TestInitCreatesAProjectWhoseSuitePasses(t *testing.T) {
 			require.Empty(t, evaluated.Diagnostics)
 			story := evaluated.Stories
 			suite := testwriter.Suite{
-				Module: SuiteDir, Command: designeval.SuiteCommandPackage(name),
+				Module: SuiteDir, Command: designeval.SuiteCommandPackage("example.com/" + name),
 				DesignDeps: evaluated.DesignDeps,
 			}
 			var stories []string

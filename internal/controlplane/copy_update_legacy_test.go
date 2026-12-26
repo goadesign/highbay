@@ -20,7 +20,6 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
@@ -51,7 +50,7 @@ func TestLegacyCopyUpdateLeavesStagingWithGit(t *testing.T) {
 			opts := Options{WorkspaceDir: t.TempDir(), CardsDir: t.TempDir()}
 			cp := newBuildControlPlane(t, opts)
 			tests := &standInCopy{check: accepting}
-			cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+			cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 				return tests, nil
 			}
 			owner := asCaller("alice@example.com", CallerUser)
