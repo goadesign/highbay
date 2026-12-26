@@ -107,6 +107,8 @@ jobs:
           go test -count=1 ./.github/scripts/archcheck </dev/null
           go test -count=1 -timeout 1m ./.github/scripts/testcheck </dev/null
           go test -count=1 -timeout 1m ./.github/scripts/modprime </dev/null
+          # Compile the helper that the main-branch archive producer runs on cache misses.
+          go build -o /dev/null ./.github/scripts/browserprime </dev/null
       - name: Check formatting
         if: ${{ !cancelled() && matrix.group == 'other-plain' && steps.go.outcome == 'success' }}
         run: |

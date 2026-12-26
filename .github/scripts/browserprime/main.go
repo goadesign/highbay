@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/gomod"
 	"github.com/goadesign/highbay/internal/uxplayer"
 )
 
@@ -36,7 +37,7 @@ func prime() (err error) {
 
 	// Compile with verification's flags. Any missing download must fail
 	// preparation before Integration restores the archive for offline builds.
-	for _, module := range []string{dir, filepath.Join(dir, designeval.TestModuleDir)} {
+	for _, module := range []string{dir, filepath.Join(dir, gomod.TestModuleDir)} {
 		cmd := exec.Command("go", "build", "-mod=readonly", "./...")
 		cmd.Dir = module
 		cmd.Env = append(designeval.GoEnv(), "GOPROXY=off")
