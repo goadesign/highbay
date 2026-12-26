@@ -204,8 +204,11 @@ func TestStartedRequestReachesArchitectWhileChecksRun(t *testing.T) {
 	t.Run("a request recovered at startup waits for its test", func(t *testing.T) {
 		p := newHeldBaselineProject(t)
 		const recovered = "recovered-request"
+		_, checkout, err := p.cp.inspectAdoption(p.user)
+		require.NoError(t, err)
 		delivery := queuedRepositoryDelivery(p.commit, genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}))
 		delivery.Strategy = new(genhighbay.RepositoryStrategy("adopt_with_request"))
+		delivery.DesignTarget = &checkout
 		require.NoError(t, p.cp.cards.saveBrief(briefRecord{
 			ChangeID: recovered, Owner: p.cp.team.Owner, SubmissionKey: recovered, Brief: "Add a status page.",
 			SubmittedAt: time.Now().UTC(), Attachments: []briefAttachment{}, Delivery: delivery,
@@ -270,6 +273,7 @@ func TestKeepingServiceImportsResumesSavedBrief(t *testing.T) {
 			}
 			id := briefIdentity(p.cp.team.Owner, "browser", original.SubmissionKey, 0)
 			delivery := queuedRepositoryDelivery(original.Commit, original.Service)
+			delivery.DesignTarget = &target
 			if tc.renewed {
 				original.Strategy = new(genhighbay.RepositoryStrategy("leave_as_is"))
 				priorCheck := newOperationID()
@@ -533,8 +537,9 @@ func (p *heldBaselineProject) setWakeErr(err error) {
 // saved record of the operation holding the check slot: a check of the
 // request's own checkout counts, including one that moved on to its next
 // check, while another module or folder on the same commit, a free slot, a
-// check that waits for the owner to confirm its commands ended, or a request
-// saved earlier with a migration strategy does not.
+// check that waits for the owner to confirm its commands ended, a request
+// saved earlier with a migration strategy, or a Start saved without a folder
+// does not.
 func TestEarlyNoticeJoinsOnlyTheRequestsOwnCheck(t *testing.T) {
 	t.Parallel()
 	const commit genhighbay.RepositoryCommit = "1111111111111111111111111111111111111111"
@@ -587,10 +592,12 @@ func TestEarlyNoticeJoinsOnlyTheRequestsOwnCheck(t *testing.T) {
 			saved: runningOn(design)},
 		{name: "a migration first", target: &design, strategy: "migrate_first", slot: baseline,
 			saved: runningOn(design)},
-		{name: "the bound folder's check for a service without a design", slot: baseline, claims: true,
+		{name: "the bound folder's check for a service without a design", target: &bound, slot: baseline, claims: true,
 			saved: runningOn(bound)},
-		{name: "another folder's check for a service without a design", slot: baseline,
+		{name: "another folder's check for a service without a design", target: &bound, slot: baseline,
 			saved: runningOn(otherFolder)},
+		{name: "a Start saved without a folder", slot: baseline,
+			saved: runningOn(bound)},
 	} {
 		changeID := "request-" + string(rune('a'+i))
 		delivery := queuedRepositoryDelivery(commit, genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}))

@@ -87,7 +87,7 @@ func (c *ControlPlane) SendBriefToArchitect(
 	if err != nil {
 		return err
 	}
-	adoption, err := c.briefNoticeAdoption(ctx, brief)
+	reading, err := c.briefNoticeAdoption(ctx, brief)
 	if err != nil {
 		return err
 	}
@@ -100,10 +100,10 @@ func (c *ControlPlane) SendBriefToArchitect(
 		return c.deliverMigratedFeature(ctx, brief, true)
 	}
 	// A retry offered while checks still run sends the notice before drafting is allowed.
-	if brief.Delivery != nil && c.briefNextAction(brief, adoption, nil) == "retry" {
-		return c.deliverRepositoryBrief(ctx, brief.ChangeID, brief.Delivery.Commit, adoption, true)
+	if brief.Delivery != nil && c.briefNextAction(brief, reading, nil) == "retry" {
+		return c.deliverRepositoryBrief(ctx, brief.ChangeID, brief.Delivery.Commit, reading.adoption, true)
 	}
-	return c.deliverBriefWhenReady(ctx, brief, adoption, true)
+	return c.deliverBriefWhenReady(ctx, brief, reading.adoption, true)
 }
 
 // BeginChange accepts a new brief given to the Architect in the user's coding session.
@@ -114,10 +114,11 @@ func (c *ControlPlane) BeginChange(ctx context.Context, p *genhighbay.BeginChang
 	if !ok || principal.CallerID == "" || principal.Kind != CallerGuide {
 		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
 	}
-	adoption, err := c.readWorkspaceAdoption(ctx)
+	reading, err := c.readWorkspaceAdoption(ctx)
 	if err != nil {
 		return nil, err
 	}
+	adoption := reading.adoption
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	// The authenticated session and exact normalized request narrow the replay check
@@ -560,23 +561,23 @@ func checkBriefSourcePrivacy(brief briefRecord, authored map[string]string) erro
 // sendInitialBriefNotice tells the Architect about a newly saved browser brief.
 // An equivalent delivery can satisfy this first notice.
 func (c *ControlPlane) sendInitialBriefNotice(ctx context.Context, brief briefRecord) error {
-	adoption, err := c.briefNoticeAdoption(ctx, brief)
+	reading, err := c.briefNoticeAdoption(ctx, brief)
 	if err != nil {
 		return err
 	}
-	return c.deliverBriefWhenReady(ctx, brief, adoption, false)
+	return c.deliverBriefWhenReady(ctx, brief, reading.adoption, false)
 }
 
 // briefNoticeAdoption authorizes delivery for the project team and reads the
 // workspace step. Migration delivery checks its own saved checkout instead.
 func (c *ControlPlane) briefNoticeAdoption(
 	ctx context.Context, brief briefRecord,
-) (*genhighbay.WorkspaceAdoption, error) {
+) (adoptionReading, error) {
 	if _, err := c.ownedTeam(ctx); err != nil {
-		return nil, err
+		return adoptionReading{}, err
 	}
 	if brief.Delivery != nil && brief.Delivery.Migration != nil {
-		return nil, nil
+		return adoptionReading{}, nil
 	}
 	return c.readWorkspaceAdoption(ctx)
 }
@@ -627,7 +628,7 @@ func (c *ControlPlane) notifyArchitect(
 // reading the checkout for it: a replayed submission, a saved request's
 // start, or a later read of the request can come long after it was accepted.
 func (c *ControlPlane) submittedBriefResponse(ctx context.Context, brief briefRecord) *genhighbay.SubmittedBrief {
-	return c.briefResponse(ctx, brief, func() (*genhighbay.WorkspaceAdoption, error) {
+	return c.briefResponse(ctx, brief, func() (adoptionReading, error) {
 		return c.readWorkspaceAdoption(ctx)
 	})
 }
@@ -637,7 +638,7 @@ func (c *ControlPlane) submittedBriefResponse(ctx context.Context, brief briefRe
 // reflects, and runs only when that action depends on it. A proposal closes
 // the brief's actions.
 func (c *ControlPlane) briefResponse(
-	ctx context.Context, brief briefRecord, readiness func() (*genhighbay.WorkspaceAdoption, error),
+	ctx context.Context, brief briefRecord, readiness func() (adoptionReading, error),
 ) *genhighbay.SubmittedBrief {
 	action := genhighbay.BriefAction("none")
 	c.mu.RLock()
@@ -650,17 +651,17 @@ func (c *ControlPlane) briefResponse(
 	}
 	if err == nil && !proposed {
 		var (
-			adoption  *genhighbay.WorkspaceAdoption
+			reading   adoptionReading
 			migration *genhighbay.RepositoryMigration
 		)
 		if briefNeedsMigration(brief) {
 			migration, err = c.readRepositoryMigrationProgress(ctx, migrationChangeID(brief))
 		}
 		if err == nil && (migration == nil || migration.State == "waiting_for_baseline") {
-			adoption, err = readiness()
+			reading, err = readiness()
 		}
 		if err == nil {
-			action = c.briefNextAction(brief, adoption, migration)
+			action = c.briefNextAction(brief, reading, migration)
 		}
 	}
 	if err != nil {

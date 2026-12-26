@@ -79,7 +79,8 @@ func TestSavedDependencyCheckResumesOnlyWhenItsGoCommandsStopped(t *testing.T) {
 		assert.Equal(t, s.pending.OpID, s.slot())
 		saved := s.load(t)
 		assert.Equal(t, s.pending, *saved.Dependencies)
-		shown, err := s.cp.readWorkspaceAdoption(s.user)
+		reading, err := s.cp.readWorkspaceAdoption(s.user)
+		shown := reading.adoption
 		require.NoError(t, err)
 		assert.EqualValues(t, "checking_design_dependencies", shown.NextAction)
 		if assert.NotNil(t, shown.RunningCheck) {
@@ -261,7 +262,8 @@ func TestUnconfirmedDependencyCheckIsSavedOnceStorageRecovers(t *testing.T) {
 			assert.Equal(t, op, s.slot())
 			// The restarted server reports its own save retry, not a check
 			// an earlier server still runs, and refuses Stop for it.
-			shown, err := s.cp.readWorkspaceAdoption(s.user)
+			reading, err := s.cp.readWorkspaceAdoption(s.user)
+			shown := reading.adoption
 			require.NoError(t, err)
 			if assert.NotNil(t, shown.RunningCheck) {
 				_, unsaved := shown.RunningCheck.Progress.AsUnsaved()

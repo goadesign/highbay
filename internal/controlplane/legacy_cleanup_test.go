@@ -708,6 +708,10 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	assert.Equal(t, feature.Brief, released.Brief)
 	cp.work.wait(checkWork)
 	assert.Contains(t, fixture.calls, "wake:"+feature.ChangeID)
+	// The landed migration gave the project its design, so the sent feature
+	// offers no second Start, also after a restart.
+	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "none")
+	sent := slicesCount(fixture.calls, "wake:"+feature.ChangeID)
 
 	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerGuide, CallerID: "architect"})
 	replayed, err := cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{
@@ -715,6 +719,11 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, migrationID, replayed.ChangeID)
+	require.NoError(t, cp.Close())
+	cp = newControlPlane(t, opts)
+	cp.work.wait(checkWork)
+	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "none")
+	assert.Equal(t, sent, slicesCount(fixture.calls, "wake:"+feature.ChangeID), "reopening sends the request once")
 }
 
 // writePassedCleanupStory records the evaluator verdict at the existing run-store seam.

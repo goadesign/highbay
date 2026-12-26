@@ -720,6 +720,9 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	cp.work.wait(checkWork)
 	assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+feature.ChangeID))
 	assert.NotContains(t, fixture.calls, "wake-migration")
+	// The one Start authorized the feature on this checkout, so the sent
+	// request offers no second Start.
+	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "none")
 	starts, err = cp.migrationAuthorizations()
 	require.NoError(t, err)
 	assert.Empty(t, starts)
@@ -737,4 +740,9 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Nil(t, workspace.Migration)
+	require.NoError(t, cp.Close())
+	cp = newControlPlane(t, opts)
+	cp.work.wait(checkWork)
+	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "none")
+	assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+feature.ChangeID), "reopening sends the request once")
 }

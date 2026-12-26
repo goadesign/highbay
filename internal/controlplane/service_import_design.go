@@ -63,7 +63,7 @@ func (c *ControlPlane) startAcceptedBrief(ctx context.Context, brief briefRecord
 // still holds the card lock. The brief already stores the owner's authorization.
 // Startup can resume it even if the server stops before the worker is scheduled.
 func (c *ControlPlane) acceptDesignCheckRetry(delivery *briefDelivery) error {
-	if delivery == nil || delivery.DesignTarget == nil {
+	if delivery == nil || delivery.DesignTarget == nil || !delivery.DesignTarget.Class.IsGoa() {
 		return nil
 	}
 	return c.clearDesignCheckFailure(*delivery.DesignTarget)
@@ -363,13 +363,21 @@ func (c *ControlPlane) requireDesignStart(ctx context.Context, target adoptionTa
 	if err != nil {
 		return err
 	}
-	if !slices.ContainsFunc(briefs.pending, func(brief briefRecord) bool {
-		d := brief.Delivery
-		return d != nil && d.DesignTarget != nil && c.sameAdoptionTarget(*d.DesignTarget, target)
-	}) {
+	if !slices.ContainsFunc(briefs.pending, func(brief briefRecord) bool { return c.startedOn(brief.Delivery, target) }) {
 		return adoptionNotReady()
 	}
 	return nil
+}
+
+// startedOn reports whether the person's Start of delivery authorized design
+// on checkout: an unplanned start that saved checkout's folder, module, class
+// and commit as its design target. It is the one test of a first-use Start on
+// a checkout. A started request that fails it, because it was started before
+// Highbay saved the folder of every Go request or on a folder since replaced
+// at the same path, offers the person Start again.
+func (c *ControlPlane) startedOn(delivery *briefDelivery, checkout adoptionTarget) bool {
+	return delivery != nil && !delivery.Planning && delivery.DesignTarget != nil &&
+		c.sameAdoptionTarget(*delivery.DesignTarget, checkout)
 }
 
 // generateDesignImports loads package ownership from a private export. The

@@ -98,7 +98,8 @@ func TestRenewReviewForReadBrief(t *testing.T) {
 	writeWorkspaceFiles(t, draft.DraftFolder, map[string]string{design: draftText})
 
 	// A remount can leave an earlier design target without a verified volume.
-	// The new baseline authorizes only the directory and commit bound by the server.
+	// The new baseline authorizes only the directory and commit bound by the
+	// server, so the renewed choice saves that folder for the request.
 	record, found, err := cp.cards.loadBrief(brief.ChangeID)
 	require.NoError(t, err)
 	require.True(t, found)
@@ -149,7 +150,7 @@ func TestRenewReviewForReadBrief(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	assert.Equal(t, rerun.OpID, approved.Delivery.ImportCheck)
-	assert.Equal(t, &oldTarget, approved.Delivery.DesignTarget)
+	assert.Equal(t, &target, approved.Delivery.DesignTarget)
 	assert.Equal(t, genhighbay.BriefAction("none"), continued.Action)
 	_, err = cp.StartSavedRepositoryBrief(user, choose)
 	require.NoError(t, err, "replaying the same accepted decision is safe")
@@ -245,6 +246,7 @@ func TestPublishedStaticImportScanNotifiesSavedRequest(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	brief.Delivery = queuedRepositoryDelivery(pass.target.Commit, genhighbay.AdoptionService{})
+	brief.Delivery.DesignTarget = &pass.target
 	require.NoError(t, cp.cards.replaceBriefManifest(brief))
 	cp.mu.Unlock()
 	team := pass.opts.Team.Service.(*teamServiceFixture)

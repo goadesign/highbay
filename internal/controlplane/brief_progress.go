@@ -475,7 +475,7 @@ func (c *ControlPlane) postFirstNotice(ctx context.Context, changeID string, com
 
 // claimEarlyNotice claims the first notice of a queued request while the
 // operation holding the check slot is a saved check of the request's commit
-// and checkout; see checkSlotTarget and checksRequestCheckout. A free slot,
+// and checkout; see checkSlotTarget and startedOn. A free slot,
 // another checkout or module on the same commit, a migration or any other
 // state leaves the request to the step that follows its checks.
 func (c *ControlPlane) claimEarlyNotice(changeID string) (genhighbay.RepositoryCommit, bool, error) {
@@ -499,7 +499,7 @@ func (c *ControlPlane) claimEarlyNotice(changeID string) (genhighbay.RepositoryC
 		return "", false, err
 	}
 	target, running := checkSlotTarget(saved, c.activeAdoptionBaseline)
-	if !running || delivery.Commit != target.Commit || !c.checksRequestCheckout(brief, target) {
+	if !running || delivery.Commit != target.Commit || !c.startedOn(delivery, target) {
 		return "", false, nil
 	}
 	if _, proposed, err := c.cards.load(changeID); err != nil || proposed {
@@ -508,18 +508,6 @@ func (c *ControlPlane) claimEarlyNotice(changeID string) (genhighbay.RepositoryC
 	delivery.State = "sending"
 	delivery.Resume = "checking"
 	return delivery.Commit, true, c.cards.replaceBriefManifest(brief)
-}
-
-// checksRequestCheckout reports whether target is the checkout the owner
-// accepted the request on. A request saved with a design target names it. A
-// request without one (a service that is not a Goa design) was accepted on
-// the bound project folder, so only that folder's checks are its own. The
-// caller holds the card lock.
-func (c *ControlPlane) checksRequestCheckout(brief briefRecord, target adoptionTarget) bool {
-	if design := brief.Delivery.DesignTarget; design != nil {
-		return c.sameAdoptionTarget(*design, target)
-	}
-	return c.matchesStartupAdoption(target)
 }
 
 // finishBriefNotice saves the result of the message a claim sent. It writes

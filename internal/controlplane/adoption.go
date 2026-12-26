@@ -38,6 +38,10 @@ type (
 	// nil once the workspace has an established design.
 	adoptionReading struct {
 		adoption *genhighbay.WorkspaceAdoption
+		// checkout is the inspected folder, module, class and commit the
+		// reading describes, compared with a request's Start by startedOn.
+		// It is zero when the adoption is nil.
+		checkout adoptionTarget
 		// stop is the owner's stop of a check on the reading's checkout, from
 		// the same saved state, or nil. Discover shows a project blocker in
 		// place of its restart, so the next action alone can hide it.
@@ -287,16 +291,16 @@ func (c *ControlPlane) requirePendingAdoption() error {
 	return nil
 }
 
-// readWorkspaceAdoption returns first-use readiness and the selected baseline outcome.
-func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (*genhighbay.WorkspaceAdoption, error) {
+// readWorkspaceAdoption returns first-use readiness and the selected baseline
+// outcome, with the checkout it inspected.
+func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (adoptionReading, error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	insp, target, err := c.inspectFirstUseRepository(ctx)
 	if err != nil {
-		return nil, err
+		return adoptionReading{}, err
 	}
-	reading, err := c.inspectedWorkspaceAdoption(insp, target)
-	return reading.adoption, err
+	return c.inspectedWorkspaceAdoption(insp, target)
 }
 
 // inspectFirstUseRepository reads the checkout before the caller locks the
@@ -336,7 +340,7 @@ func (c *ControlPlane) currentInspectedAdoption(
 	if err != nil {
 		return adoptionReading{}, err
 	}
-	reading := adoptionReading{adoption: c.adoptionForDesign(insp, target, saved, c.activeAdoptionBaseline)}
+	reading := adoptionReading{adoption: c.adoptionForDesign(insp, target, saved, c.activeAdoptionBaseline), checkout: target}
 	if entry, stopped := c.stoppedCheckOf(saved, target); stopped {
 		reading.stop = &entry
 	}
@@ -766,14 +770,14 @@ func (c *ControlPlane) workspaceAdoption(
 // requireAdoptionReady holds design work until the currently bound repository
 // is ready. Saving or reading the user's words remains available during setup.
 func (c *ControlPlane) requireAdoptionReady(ctx context.Context) error {
-	state, err := c.readWorkspaceAdoption(ctx)
+	reading, err := c.readWorkspaceAdoption(ctx)
 	if errors.Is(err, errCardsClosed) {
 		return genhighbay.MakeUnavailable(errors.New("the control plane is shutting down"))
 	}
 	if err != nil {
 		return err
 	}
-	if adoptionReady(state) {
+	if adoptionReady(reading.adoption) {
 		return nil
 	}
 	return adoptionNotReady()

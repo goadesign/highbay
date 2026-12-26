@@ -63,10 +63,11 @@ func (c *ControlPlane) admitSavedPlan(
 		// The Architect was already told about this scope on this commit.
 		return brief, false, nil
 	}
-	adoption, err := c.repositoryBriefAdoption(ctx, delivery, p.ImportCheckOpID)
+	reading, err := c.repositoryBriefAdoption(ctx, delivery, p.ImportCheckOpID)
 	if err != nil {
 		return briefRecord{}, false, err
 	}
+	adoption := reading.adoption
 	if prior != nil && !prior.Planning && prior.Commit == p.Commit {
 		// A start on this commit stays authorized; only its first notice is sent early.
 		if !reflect.DeepEqual(prior.briefRepositoryScope, delivery.briefRepositoryScope) {

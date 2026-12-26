@@ -298,7 +298,8 @@ func newHeldBaseline(t *testing.T, fault string) *heldBaseline {
 // view reads the owner's Discover state.
 func (h *heldBaseline) view(t *testing.T) *genhighbay.WorkspaceAdoption {
 	t.Helper()
-	shown, err := h.cp.readWorkspaceAdoption(h.owner)
+	reading, err := h.cp.readWorkspaceAdoption(h.owner)
+	shown := reading.adoption
 	require.NoError(t, err)
 	return shown
 }

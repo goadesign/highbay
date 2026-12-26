@@ -13,11 +13,12 @@ import (
 // checks still run, or the follow-up that its checks passed. A delivery state
 // of "retry" names the first; any other state with this action names the
 // follow-up. Continue sends a notice the request's checks left due; see
-// awaitsReadinessNotice.
+// awaitsReadinessNotice. A Start that authorized no design on the reading's
+// checkout (startedOn) offers Start again on the same commit.
 func (c *ControlPlane) briefNextAction(
-	brief briefRecord, adoption *genhighbay.WorkspaceAdoption, migration *genhighbay.RepositoryMigration,
+	brief briefRecord, reading adoptionReading, migration *genhighbay.RepositoryMigration,
 ) genhighbay.BriefAction {
-	delivery := brief.Delivery
+	adoption, delivery := reading.adoption, brief.Delivery
 	if delivery != nil && delivery.Resume == "sending" {
 		// A claimed notice still names the current scope until the post settles.
 		return "none"
@@ -97,8 +98,10 @@ func (c *ControlPlane) briefNextAction(
 		}
 		return "none"
 	}
-	if delivery.Planning {
-		// Planning authorized nothing more; only the person's start continues.
+	if delivery.Planning || !c.startedOn(delivery, reading.checkout) {
+		// Planning authorized nothing more, and a Start saved before Highbay
+		// recorded its folder, or on a folder since replaced at the same path,
+		// authorized nothing here; only the person's start continues.
 		if delivery.State == "sending" {
 			return "none"
 		}

@@ -57,10 +57,14 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 	}
 	overview := c.workspaceOverview(ctx, state)
 	overview.ConversationActivity = state.workspaceTeam.ConversationActivity
+	// reading is the first-use readiness each row's action uses; it is empty
+	// for an established design.
+	var reading adoptionReading
 	if state.list.InitializingPhase == nil && !hasSavedWorkspaceDesign(state.records) {
 		c.initGate.RLock()
 		if c.initPhase.Load() == nil {
-			overview.Adoption, err = c.readWorkspaceAdoption(ctx)
+			reading, err = c.readWorkspaceAdoption(ctx)
+			overview.Adoption = reading.adoption
 		}
 		c.initGate.RUnlock()
 	}
@@ -85,7 +89,7 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 			if overview.Migration != nil && overview.Migration.FeatureChangeID != nil && *overview.Migration.FeatureChangeID == row.ChangeID {
 				migration = overview.Migration
 			}
-			action = c.briefNextAction(brief, overview.Adoption, migration)
+			action = c.briefNextAction(brief, reading, migration)
 		}
 		row.Action = &action
 	}
