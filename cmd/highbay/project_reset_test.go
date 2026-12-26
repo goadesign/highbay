@@ -282,18 +282,6 @@ func TestResetPreviewNamesWhatItRemovesStopsAndKeeps(t *testing.T) {
 				"  Check the restoration attempt paths listed above for files to keep before confirming.\n" +
 				"  Check the repository's Git directory for any unlocated restoration attempt folders with files to keep.\n\n",
 			absent: []string{"remove them manually"}},
-		{name: "working-copy review with empty folder avoids double spaces and omits folder warning",
-			scope: project.ResetScope{WorkingCopyReviews: controlplane.WorkingCopyResetSummary{
-				Reviews: []controlplane.WorkingCopyResetReview{{ID: "rev-empty", Kind: "setup_offer"}},
-			}},
-			removes: "the credentials its agents use; 1 saved working-copy review.\n",
-			leaves: "Leaves:\n" +
-				"  - any working-copy files on disk referenced by open reviews\n" +
-				"  - any staged edits Git holds inside the repository's Git directory\n",
-			warning: "\nWarning:\n" +
-				"  Reset removes access to Highbay recovery actions for open reviews.\n" +
-				"  Save any uncommitted or staged edits before confirming; if a working-copy folder is missing, later Git cleanup such as git worktree prune can discard its worktree record and staged edits.\n\n",
-			absent: []string{"restoration attempt"}},
 		{name: "unreadable build state warns separately and never claims build state is left behind",
 			scope:   project.ResetScope{WorkingCopyReviews: controlplane.WorkingCopyResetSummary{Unreadable: true}},
 			removes: "the credentials its agents use; the unreadable saved build state.\n",

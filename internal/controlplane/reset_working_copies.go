@@ -1,6 +1,6 @@
-// This file inspects saved working-copy reviews and earlier restoration
-// attempt pointers for highbay reset without starting a project server,
-// acquiring card-store locks, mutating files, or scanning Git registrations.
+// This file reads saved working-copy reviews and earlier restoration attempt
+// pointers from build.json for highbay reset without starting a project
+// server, acquiring card-store locks, or mutating disk or Git state.
 package controlplane
 
 import (
@@ -58,11 +58,12 @@ type (
 
 // InspectResetWorkingCopies reads saved working-copy reviews and any recorded
 // earlier restoration-attempt pointers from cardsDir/build.json without
-// starting a server, mutating state, reading file contents, or scanning Git
-// worktree registrations. It calls testwriter only for holds that already
-// record a saved preparation or recreation stage. When build.json cannot be
-// read or validated, it returns WorkingCopyResetSummary{Unreadable: true} and
-// a nil error so corrupt state remains resettable with an explicit warning.
+// starting a server, acquiring card-store locks, or mutating disk or Git
+// state. For holds that record a saved preparation or recreation stage, it
+// calls testwriter to locate that stage read-only (which may inspect Git
+// worktree registrations). When build.json cannot be read or validated, it
+// returns WorkingCopyResetSummary{Unreadable: true} and a nil error so
+// corrupt state remains resettable with an explicit warning.
 func InspectResetWorkingCopies(
 	ctx context.Context, workspace, cardsDir string,
 ) (WorkingCopyResetSummary, error) {

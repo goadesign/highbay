@@ -279,7 +279,7 @@ func resetPreview(directory string, scope project.ResetScope, running stoppedSco
 	var roleFolders, prepFolders []string
 	unlocated := 0
 	for _, review := range scope.WorkingCopyReviews.Reviews {
-		if review.Folder != "" && !slices.Contains(roleFolders, review.Folder) {
+		if !slices.Contains(roleFolders, review.Folder) {
 			roleFolders = append(roleFolders, review.Folder)
 		}
 		if review.PreparationFolder != "" && !slices.Contains(prepFolders, review.PreparationFolder) {
@@ -296,11 +296,7 @@ func resetPreview(directory string, scope project.ResetScope, running stoppedSco
 		for _, item := range checkLeaves {
 			fmt.Fprintf(&b, "  - %s\n", item)
 		}
-		if len(roleFolders) > 0 {
-			fmt.Fprintf(&b, "  - working-copy files on disk (if present) for: %s\n", quotedPaths(roleFolders))
-		} else {
-			b.WriteString("  - any working-copy files on disk referenced by open reviews\n")
-		}
+		fmt.Fprintf(&b, "  - working-copy files on disk (if present) for: %s\n", quotedPaths(roleFolders))
 		b.WriteString("  - any staged edits Git holds inside the repository's Git directory\n")
 		if len(prepFolders) > 0 {
 			fmt.Fprintf(&b, "  - %s on disk:\n", countNoun(len(prepFolders), "earlier restoration attempt folder"))

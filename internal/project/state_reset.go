@@ -51,9 +51,10 @@ type (
 		UnconfirmedCheckFiles []string
 		// WorkingCopyReviews records saved working-copy reviews and earlier
 		// restoration-attempt pointers read from build.json without mutating
-		// state or scanning Git registrations. Reset removes the saved review
-		// records while leaving any working copies, Git staging state, and
-		// private preparation folders untouched.
+		// disk or Git state (locating a saved stage may inspect Git worktree
+		// registrations read-only). Reset removes the saved review records
+		// while leaving any working copies, Git staging state, and private
+		// preparation folders untouched.
 		WorkingCopyReviews controlplane.WorkingCopyResetSummary
 	}
 
