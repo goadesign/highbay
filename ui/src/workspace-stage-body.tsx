@@ -229,9 +229,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       onNavigate={onNavigate} />;
   }
 
-  const firstSetAside = workspace.open_build?.target_progress?.phase === "verification_unreadable"
-    ? undefined : included[0]?.setAside;
-  const endOpenBuild = firstSetAside === undefined ? undefined : {
+  const firstSetAside = included[0]?.setAside;
+  const endOpenBuild = targetProgress?.phase === "verification_unreadable" || firstSetAside?.kind !== "included"
+    ? undefined : {
+    title: firstSetAside.title,
+    hasDependentChanges: firstSetAside.hasDependentChanges,
     availability: agreementAvailability,
     open: () => onSelectSetAside(firstSetAside),
   };

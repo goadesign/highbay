@@ -5077,7 +5077,7 @@ still belongs to the current assignment.
   If a folder is at the path and Highbay cannot open it, review its
   contents and save the files you want to keep before moving it somewhere
   safe. Then choose **Check again**.
-  If the review says the current build still needs the copy, choose
+  If the current build still needs the copy, the review can offer
   **Set aside…** to open the confirmation for the first included request.
   Confirming ends the build, keeps its commits, and can send dependent
   requests back for review. Reopen **Review working copy** to clear the

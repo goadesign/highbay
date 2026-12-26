@@ -3291,11 +3291,9 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   await pressEnter(tab);
   await wait(`document.activeElement === (${openFile})`, "Back did not return focus to the affected file row");
 
-  // Step 2: Open existing Set aside confirmation directly from the blocked review;
-  // capture the dialog after its entry animation, verify Cancel on desktop and
-  // Escape on phone return focus to Set aside… inside the exact open review pane,
-  // verify reconnect keeps the button node/focus/copy with aria-disabled and lets
-  // Escape dismiss Set aside back to Set aside… before reopening and confirming.
+  // Step 2: Cancel on desktop, then dismiss on the phone during reconnect.
+  // Escape returns to the same review action, which can reopen the dialog
+  // after recovery.
   await evaluate(tab, `(${endBuildDirect}).focus()`);
   await pressEnter(tab);
   await wait(`Boolean(${confirmSetAside}) && Boolean(${cancelSetAside}) && (${setAsideDialog})?.textContent.includes(${JSON.stringify(firstTitle)})
@@ -3307,32 +3305,27 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   await wait(`!(${setAsideDialog}) && Boolean(document.querySelector(".dp")) && document.activeElement === (${endBuildDirect})`,
     "Canceling Set aside on desktop did not return focus to Set aside… inside the review");
   await setViewport(tab, 390, 844);
-  await evaluate(tab, `(${endBuildDirect}).focus()`);
+  const idleEndBuildBg = await evaluate(tab, `(() => {
+    const button = (${endBuildDirect});
+    button.focus();
+    window.highbayEndBuildDirect = button;
+    return getComputedStyle(button).backgroundColor;
+  })()`);
   await pressEnter(tab);
   await wait(`Boolean(${confirmSetAside}) && Boolean(${cancelSetAside}) && (${setAsideDialog})?.textContent.includes(${JSON.stringify(firstTitle)})`,
     "Direct Set aside action did not open the confirmation dialog on phone");
   const blockedUnderBackdrop = await evaluate(tab, `document.elementFromPoint(24, 24)?.closest("#build-set-aside") !== null`);
   assert.equal(blockedUnderBackdrop, true, "Modal backdrop did not intercept background pointer hits on phone");
-  await tapKey("Escape", 27);
-  await wait(`!(${setAsideDialog}) && Boolean(document.querySelector(".dp")) && document.activeElement === (${endBuildDirect})`,
-    "Escape from Set aside on phone did not return focus to Set aside… inside the review");
-  await setViewport(tab, 1440, 900);
-
-  // Reconnect while Set aside… is focused: preserve exact node, focus, visual
-  // muted contrast, and direct copy with aria-disabled="true" and no action.
-  const idleEndBuildBg = await evaluate(tab, `(() => {
-    const button = (${endBuildDirect});
-    window.highbayEndBuildDirect = button;
-    return getComputedStyle(button).backgroundColor;
-  })()`);
   await beginBuildReconnect();
+  await wait(`(${confirmSetAside})?.getAttribute("aria-disabled") === "true" && !(${confirmSetAside})?.disabled`,
+    "Set aside confirmation did not enter aria-disabled reconnect state");
+  await tapKey("Escape", 27);
   await wait(`(() => {
     const button = (${endBuildDirect});
-    return button && button === window.highbayEndBuildDirect && document.activeElement === button &&
+    return !(${setAsideDialog}) && button && button === window.highbayEndBuildDirect && document.activeElement === button &&
       !button.disabled && button.getAttribute("aria-disabled") === "true" && button.matches(":focus-visible") &&
-      (${paneCondition})?.textContent.includes(${JSON.stringify(`Set “${firstTitle}” aside to end the build.`)}) &&
-      !(${paneCondition})?.textContent.includes("Under ");
-  })()`, "Set aside… lost its node, focus, aria-disabled, or wording during reconnect");
+      (${paneCondition})?.textContent.includes(${JSON.stringify(`Set “${firstTitle}” aside to end the build.`)});
+  })()`, "Escape during reconnect did not return focus to the same Set aside… action and wording");
   const reconnectingEndBuildStyle = await evaluate(tab, `(() => {
     const style = getComputedStyle(${endBuildDirect});
     return { opacity: style.opacity, backgroundColor: style.backgroundColor, cursor: style.cursor };
@@ -3344,9 +3337,7 @@ async function runDeletedCopyReleaseScenario(dt, input) {
     }));
   }
   await pressEnter(tab);
-  await evaluate(tab, `(${endBuildDirect}).click(), true`);
-  if (await evaluate(tab, `Boolean(${setAsideDialog})`) ||
-      !await evaluate(tab, `document.activeElement === window.highbayEndBuildDirect`)) {
+  if (await evaluate(tab, `Boolean(${setAsideDialog}) || document.activeElement !== window.highbayEndBuildDirect`)) {
     throw new Error("Reconnecting Set aside… opened the dialog or lost focus");
   }
   await returnToBuildTab();
@@ -3354,25 +3345,7 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   await wait(`document.activeElement === window.highbayEndBuildDirect && !window.highbayEndBuildDirect.hasAttribute("aria-disabled")`,
     "Fresh overview did not restore the focused Set aside… action");
 
-  // Open Set aside, reconnect, press Escape back to the focused Set aside…
-  // control inside the review, recover, then reopen and confirm.
-  await pressEnter(tab);
-  await wait(`Boolean(${confirmSetAside}) && !(${setAsideDialog}).inert`,
-    "Pressing Enter on restored Set aside… did not open its confirmation dialog");
-  await beginBuildReconnect();
-  await wait(`(${confirmSetAside})?.getAttribute("aria-disabled") === "true" && !(${confirmSetAside})?.disabled`,
-    "Set aside confirmation did not enter aria-disabled reconnect state");
-  await tapKey("Escape", 27);
-  await wait(`!(${setAsideDialog}) && Boolean(document.querySelector(".dp")) &&
-    document.activeElement === window.highbayEndBuildDirect &&
-    !window.highbayEndBuildDirect.disabled &&
-    window.highbayEndBuildDirect.getAttribute("aria-disabled") === "true" &&
-    window.highbayEndBuildDirect.matches(":focus-visible")`,
-  "Escape from Set aside during reconnect did not return focus to the aria-disabled Set aside… button");
-  await returnToBuildTab();
-  await finishBuildReconnect();
-  await wait(`document.activeElement === window.highbayEndBuildDirect && !window.highbayEndBuildDirect.hasAttribute("aria-disabled")`,
-    "Fresh overview after Escape did not restore the focused Set aside… button");
+  await setViewport(tab, 1440, 900);
   await pressEnter(tab);
   await wait(`Boolean(${confirmSetAside}) && !(${setAsideDialog}).inert`,
     "Reopening Set aside after reconnect did not open its confirmation dialog");

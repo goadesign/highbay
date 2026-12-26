@@ -29,23 +29,6 @@ export function hasMissingAgreementTitle(
   ].some((agreement) => !titles.has(changeRevisionKey(agreement)));
 }
 
-// openBuildExitRequest returns the first included request when the owner can
-// end the open build from Set aside, along with whether later requests depend on it.
-export function openBuildExitRequest(
-  workspace: WorkspaceOverview,
-): { title: string; hasDependents: boolean } | undefined {
-  const progress = workspace.open_build?.target_progress;
-  if (progress === undefined || progress.phase === "verification_unreadable") return undefined;
-  const agreements = progress.target.agreements;
-  const first = agreements[0];
-  if (first === undefined) return undefined;
-  const titles = new Map(workspace.agreement_summaries.map((item) => [changeRevisionKey(item), item.summary]));
-  if (hasMissingAgreementTitle(workspace, agreements, titles)) return undefined;
-  const title = titles.get(changeRevisionKey(first));
-  if (title === undefined) return undefined;
-  return { title, hasDependents: agreements.length > 1 };
-}
-
 // waitingBuildActions binds the ready group to the existing start or add
 // operation. Work and Build use the same availability for adding a group.
 export function waitingBuildActions(

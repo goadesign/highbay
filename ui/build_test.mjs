@@ -26164,8 +26164,8 @@ test("working copy recovery uses tagged roles, names the first exit request when
   const conditionText = () => document.querySelector(".dp section[aria-labelledby^='copy-update-condition-']")?.textContent ?? "";
 
   try {
-    // 1. Real WorkspaceStageBody wiring preserves Set aside… node, focus, and copy across reconnect,
-    //    natively disables it on lasting unavailability, and hides unavailable routes without dead menu fallbacks.
+    // 1. The Work page keeps the same Set aside action during reconnect and
+    // disables it when Build actions are unavailable. Chrome checks focus.
     const singleSummary = [{ ...firstAgreement, summary: "Refunds up to $50 are instant." }];
     const noop = () => {};
     let stageSetAsideCalls = 0;
@@ -26177,45 +26177,13 @@ test("working copy recovery uses tagged roles, names the first exit request when
       const lists = mod.exports.buildWorkspaceAgreementLists(workspace, titles, missingAgreementTitle, noop, noop);
       return React.act(async () => root.render(
         React.createElement(mod.exports.WorkspaceStageBody, {
-          draftScope: "scope-test", projectName: "Shop", reviewOpen: false, onToggleReview: noop,
-          address: { kind: "project" }, onReplaceNavigate: noop, workspace, disconnected,
-          actionAvailability, buildAvailability, buildRunAction: "available", showBuild: false,
-          heading: workspace.open_build === undefined ? undefined : "Building",
-          buildAddress: { kind: "build" }, buildVerdict: undefined, building: workspace.open_build !== undefined,
-          missingAgreementTitle, ...lists, buildWork: null, guideWork: null, buildDesign: null,
-          testFindings: null, testFindingsError: undefined, buildError: undefined, buildOutcome: undefined,
-          buildRecovery: undefined, agreementPhase: undefined, mergedDesign: null, verdict: null,
-          verdictError: null, verdictActionError: undefined, verdictPending: false,
+          draftScope: "scope-test", projectName: "Shop", address: { kind: "project" }, workspace, disconnected,
+          actionAvailability, buildAvailability, subjectError: null,
+          heading: "Building", buildAddress: { kind: "build" }, missingAgreementTitle, ...lists,
           onSelectSetAside: () => { stageSetAsideCalls += 1; },
-          onMergeVerdict: noop, onCheckTargetAgain: noop, selected: null, changeTitle: undefined,
-          subjectError: null, proposalError: null, proposalPending: false,
-          questionDraft: { choice: "", words: "" }, unsentAnswers: [], onDraftAnswer: noop,
-          historyButton: undefined, exportAgreed: async () => ({ ok: false, kind: "network", status: 0, message: "" }),
-          request, documentDrafts: { read: () => ({ markdown: "", write: noop }), status: () => ({ sending: false, accepted: false, error: null, retry: noop }), unsent: () => [], observe: noop, resume: noop, discard: noop },
-          buildLaunchDraft: null, onChangeBuildLaunchChoice: noop, onAgreeProposal: noop, onUpdateProposal: noop,
-          requestActions: new Map(), savedServiceChoices: {}, savedStrategyChoices: {},
-          onChangeSavedService: noop, onChangeSavedStrategy: noop, onStartSavedBrief: noop,
-          onSendBrief: noop, onContinueDesign: noop, composer: () => null, hasUnsavedRequest: false,
-          adoption: {
-            state: {
-              baseline: { pending: null, error: null }, repair: { pending: null, error: null },
-              confirmedRepairKey: null, cleanup: { pending: null, error: null }, confirmedCleanupKey: null,
-              evidence: null, diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, checkOpID: null, moduleDirectory: null, files: [], source: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
-              storyReport: { open: false, runID: null, loading: false, run: null, error: null },
-            },
-            checkChangeFor: () => undefined, checkNotice: () => null, runBaseline: noop, openOutput: noop,
-            closeEvidence: noop, isOutputOpen: () => false, openImportFile: noop, openImportPath: () => undefined,
-            loadMoreOutput: noop, startTestRepair: noop, approveTestRepair: noop, discardTestRepair: noop,
-            setRepairConfirmed: noop, startLegacyCleanup: noop, skipLegacyCleanup: noop, approveLegacyCleanup: noop,
-            discardLegacyCleanup: noop, setCleanupConfirmed: noop, openCleanupStoryReport: noop,
-            closeCleanupStoryReport: noop, openRepairDiff: noop, openCleanupDiff: noop, openDiffFile: noop,
-            closeDiffFile: noop, loadMoreRepairDiff: noop, reloadRepairDiff: noop, closeRepairDiff: noop,
-            resetSession: noop,
-          },
-          serviceTitles: new Map(), singleServiceKey: undefined,
-          agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: noop, openTerminal: noop, toggleChannel: noop, toggleTerminal: noop, replyToMessage: noop, askArchitect: noop, refreshOptions: noop },
-          companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: undefined, changeDiagramLayout: noop, saveDiagramLayout: noop },
-          onNavigate: noop, onRefresh: noop, onRender: noop, onUpdateBuild: noop,
+          request, onNavigate: noop, onRefresh: noop, onUpdateBuild: noop, composer: () => null,
+          adoption: { checkNotice: () => null },
+          agents: { state: { open: false, tab: "channel" } }, companion: { state: {} },
         }),
       ));
     };
@@ -26224,62 +26192,44 @@ test("working copy recovery uses tagged roles, names the first exit request when
     await React.act(async () => findBtn("Review working copy").click());
     const stageExitBtn = findBtn("Set aside…", document.querySelector(".dp"));
     assert.equal(stageExitBtn !== undefined, true, "WorkspaceStageBody offers direct Set aside… when available");
-    stageExitBtn.focus();
-    assert.equal(document.activeElement === stageExitBtn, true);
-
-    // Reconnecting keeps the exact button node, keyboard focus, and direct wording with aria-disabled="true" and no action.
     await renderStageBody({
       workspace: stageWorkspace, actionAvailability: "reconnecting", buildAvailability: "reconnecting", disconnected: true,
     });
     const reconnectingBtn = findBtn("Set aside…", document.querySelector(".dp"));
     assert.equal(reconnectingBtn === stageExitBtn, true, "reconnecting preserves the exact Set aside… button node");
-    assert.equal(document.activeElement === stageExitBtn, true, "reconnecting keeps keyboard focus on Set aside…");
     assert.equal(reconnectingBtn.disabled, false, "reconnecting uses aria-disabled rather than native disabled");
     assert.equal(reconnectingBtn.getAttribute("aria-disabled"), "true", "reconnecting marks Set aside… aria-disabled");
-    assert.ok(conditionText().includes("Set “Refunds up to $50 are instant.” aside to end the build.") && !conditionText().includes("Under "),
-      "reconnecting keeps direct Set aside copy without switching to menu instructions");
     await React.act(async () => reconnectingBtn.click());
     assert.equal(stageSetAsideCalls, 0, "reconnecting Set aside… does not open Set aside dialog");
 
-    // Returning to available clears aria-disabled on the same focused button and restores its action.
+    // A pending Build request disables this action while the Work page stays connected.
     await renderStageBody({
-      workspace: stageWorkspace, actionAvailability: "available", buildAvailability: "available", disconnected: false,
+      workspace: stageWorkspace, buildAvailability: "unavailable",
     });
-    assert.equal(document.activeElement === stageExitBtn, true, "restoring availability keeps focus on Set aside…");
-    assert.equal(stageExitBtn.hasAttribute("aria-disabled"), false);
-    await React.act(async () => stageExitBtn.click());
-    assert.equal(stageSetAsideCalls, 1, "restored Set aside… opens Set aside dialog");
+    assert.equal(stageExitBtn.disabled, true, "lasting unavailability natively disables Set aside…");
 
-    // Lasting unavailability (pending build / ended session) uses native disabled without removing the control.
-    await renderStageBody({
-      workspace: stageWorkspace, actionAvailability: "unavailable", buildAvailability: "unavailable", disconnected: true,
-    });
-    const unavailableBtn = findBtn("Set aside…", document.querySelector(".dp"));
-    assert.equal(unavailableBtn === stageExitBtn, true);
-    assert.equal(unavailableBtn.disabled, true, "lasting unavailability natively disables Set aside…");
-    assert.equal(unavailableBtn.hasAttribute("aria-disabled"), false);
-    await React.act(async () => unavailableBtn.click());
-    assert.equal(stageSetAsideCalls, 1, "unavailable Set aside… does not act");
-
-    // Unreadable title or verification_unreadable hides the direct action and never prints dead menu instructions.
+    // An unreadable title or verification record cannot offer an exit action.
     await renderStageBody({
       workspace: makeWorkspace({ openBuild: openBuild([firstAgreement, secondAgreement]), summaries: singleSummary }),
       missingAgreementTitle: true,
     });
     assert.equal(findBtn("Set aside…", document.querySelector(".dp")) === undefined, true);
-    assert.ok(!conditionText().includes("Set aside") && !conditionText().includes("Under "),
+    assert.ok(!conditionText().includes("Set aside"),
       "missing agreement title hides Set aside and dead menu instructions");
     await renderStageBody({
       workspace: makeWorkspace({ openBuild: openBuild([firstAgreement], "verification_unreadable"), summaries: singleSummary }),
     });
     assert.equal(findBtn("Set aside…", document.querySelector(".dp")) === undefined, true);
-    assert.ok(!conditionText().includes("Set aside") && !conditionText().includes("Under "),
+    assert.ok(!conditionText().includes("Set aside"),
       "verification_unreadable hides Set aside and dead menu instructions");
 
     // 2. Tagged role labels render Builder and Tester cleanly, and single- and multi-request direct exit copy stays exact.
     await render(
       makeWorkspace({ openBuild: openBuild([firstAgreement]), summaries: singleSummary, updates: [testUpdate, builderUpdate] }),
-      { endOpenBuild: { availability: "available", open: () => { endedBuild += 1; } }, withinDetail: true },
+      { endOpenBuild: {
+        title: singleSummary[0].summary, hasDependentChanges: false,
+        availability: "available", open: () => { endedBuild += 1; },
+      }, withinDetail: true },
     );
     const notices = Array.from(document.querySelectorAll("section.adoption-card"));
     assert.equal(notices.length, 2);
@@ -26305,7 +26255,10 @@ test("working copy recovery uses tagged roles, names the first exit request when
     ];
     await render(
       makeWorkspace({ openBuild: openBuild([firstAgreement, secondAgreement]), summaries: multiSummaries }),
-      { endOpenBuild: { availability: "available", open: () => { endedBuild += 1; } }, withinDetail: true },
+      { endOpenBuild: {
+        title: multiSummaries[0].summary, hasDependentChanges: true,
+        availability: "available", open: () => { endedBuild += 1; },
+      }, withinDetail: true },
     );
     assert.ok(conditionText().includes("Set “First base request” aside to end the build."));
     assert.ok(!conditionText().includes("Second dependent request") && !conditionText().includes("Under "));
