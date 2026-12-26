@@ -6,10 +6,12 @@ import { Button, WorkspaceLink } from "../../ui";
 
 // SetAsideNotice is how one press settled, named as the person confirmed it.
 // id is the request revision the press sent, from says whether it left the
-// build or the waiting requests, and build says what a request leaving the
-// build did to it: ended it, or let it continue without the request.
+// build or the waiting requests, and build says what the server reported the
+// press did to the build: ended it, or kept it open without the request. It
+// is undefined when the press changed no build or only a later read
+// confirmed it, so the notice states no consequence it cannot prove.
 export type SetAsideNotice = { id: string; title: string; from: "build" | "waiting" } & (
-  | { kind: "set_aside"; build: "ended" | "continues" | undefined }
+  | { kind: "set_aside"; build: "ended" | "stays_open" | undefined }
   | { kind: "refused"; message: string }
   | { kind: "unconfirmed" }
 );
@@ -28,7 +30,7 @@ export function SetAsideNoticeCard({ notice, home, onHome, onNavigate, onDismiss
   const request = `“${notice.title}”`;
   const text = notice.kind === "set_aside"
     ? `${request} was set aside.${notice.build === "ended" ? " The build ended."
-      : notice.build === "continues" ? " The build continues without it." : ""}`
+      : notice.build === "stays_open" ? " The build stays open without it." : ""}`
     : notice.kind === "refused" ? `Couldn’t set ${request} aside. ${notice.message}`
     : `Highbay couldn’t confirm whether ${request} was set aside. Before trying again, check${onHome ? "" : ` in ${home}`}` +
       ` whether it is ${notice.from === "build" ? "in the build" : "under Waiting requests"} or under Set aside.`;

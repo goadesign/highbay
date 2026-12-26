@@ -2422,13 +2422,13 @@ func (c *Client) GetServiceCommitFile(ctx context.Context, p *GetServiceCommitFi
 //   - "unavailable" (type *goa.ServiceError): Highbay could not read the current target in the project checkout.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) SetAsideChange(ctx context.Context, p *SetAsideChangePayload) (res *WorkspaceOverview, err error) {
+func (c *Client) SetAsideChange(ctx context.Context, p *SetAsideChangePayload) (res *SetAsideChangeResult, err error) {
 	var ires any
 	ires, err = c.SetAsideChangeEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*WorkspaceOverview), nil
+	return ires.(*SetAsideChangeResult), nil
 }
 
 // RestoreSetAsideChange calls the "restore_set_aside_change" endpoint of the

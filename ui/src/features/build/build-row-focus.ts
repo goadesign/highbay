@@ -5,7 +5,7 @@
 // closing the files pane after the update replaced its opener returns focus
 // to that service's row. The stage mounts one BuildView per numbered Build,
 // so nothing recorded here outlives its Build. A Set aside that removes the
-// request row it was opened from hands focus to the request in its place.
+// request row it was opened from hands focus to the next request still shown.
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 
 // BuildRowFocus is what each row tab reports, and the owner's row choice.
@@ -119,12 +119,12 @@ export function focusLeftPage(): boolean {
 // SetAsideOrigin is the request row whose action opened a Set aside
 // confirmation, by name, since a later target of the same Build mounts its
 // lists again: the list (its data-request-list), the request (its row's
-// data-request-row), the row's place among the list's requests, and the page
-// address then.
+// data-request-row), the requests that list showed in order the last time it
+// showed this one, and the page address then.
 export interface SetAsideOrigin {
   list: string;
   request: string;
-  index: number;
+  requests: readonly string[];
   address: string;
 }
 
@@ -136,27 +136,39 @@ export function setAsideOrigin(): SetAsideOrigin | undefined {
   const name = list?.dataset.requestList;
   const request = row?.dataset.requestRow;
   if (row === null || list === null || name === undefined || request === undefined) return undefined;
-  return { list: name, request, index: requestRows(list).indexOf(row), address: window.location.href };
+  return { list: name, request, requests: requestIDs(list), address: window.location.href };
+}
+
+// currentSetAsideOrigin updates origin's requests to its list's current
+// order while the list still shows its request; once the request left, the
+// order it last showed with stays.
+export function currentSetAsideOrigin(origin: SetAsideOrigin): SetAsideOrigin {
+  const list = requestList(origin.list);
+  const requests = list === undefined ? [] : requestIDs(list);
+  return requests.includes(origin.request) ? { ...origin, requests } : origin;
 }
 
 // setAsideRowLeft reports whether the request a Set aside was opened from no
 // longer shows in its list, or the list itself is gone.
 export function setAsideRowLeft(origin: SetAsideOrigin): boolean {
   const list = requestList(origin.list);
-  return list === undefined || !requestRows(list).some((row) => row.dataset.requestRow === origin.request);
+  return list === undefined || !requestIDs(list).includes(origin.request);
 }
 
 // setAsideRowFocus finds where focus goes once a Set aside removed the
-// request row it was opened from: the link of the request now in its place
-// in the same list, or of the list's last request when the row was last.
-// When no request remains there, a visible section or Build heading takes it
-// (setAsideFocusTarget). While the request stays, as after a refusal, only
-// the visible heading is offered.
+// request row it was opened from: the link of the first request after it in
+// origin's order that the list still shows, else of the nearest one before
+// it. Requests that left with it are skipped. When none of them shows, a
+// visible section or Build heading takes it (setAsideFocusTarget). While the
+// request stays, as after a refusal, only the visible heading is offered.
 export function setAsideRowFocus(origin: SetAsideOrigin | undefined): HTMLElement | null {
   const list = origin === undefined ? undefined : requestList(origin.list);
-  const rows = list === undefined ? [] : requestRows(list);
-  if (origin === undefined || rows.some((row) => row.dataset.requestRow === origin.request)) return setAsideFocusTarget();
-  const row = rows[Math.min(origin.index, rows.length - 1)];
+  const rows = new Map((list === undefined ? [] : requestRows(list)).map((row) => [row.dataset.requestRow, row]));
+  if (origin === undefined || rows.has(origin.request)) return setAsideFocusTarget();
+  const at = origin.requests.indexOf(origin.request);
+  const next = origin.requests.slice(at + 1).find((id) => rows.has(id)) ??
+    origin.requests.slice(0, Math.max(at, 0)).reverse().find((id) => rows.has(id));
+  const row = next === undefined ? undefined : rows.get(next);
   return row?.querySelector<HTMLElement>("a[href]") ?? setAsideFocusTarget();
 }
 
@@ -191,4 +203,9 @@ function requestList(name: string): HTMLElement | undefined {
 function requestRows(list: HTMLElement): HTMLElement[] {
   return Array.from(list.children).filter((child): child is HTMLElement =>
     child instanceof HTMLElement && child.hasAttribute("data-request-row"));
+}
+
+// requestIDs names the requests of one list's rows, in order.
+function requestIDs(list: HTMLElement): string[] {
+  return requestRows(list).flatMap((row) => row.dataset.requestRow ?? []);
 }

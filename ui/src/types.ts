@@ -1449,6 +1449,10 @@ export interface SetAsideChangeRequestBody {
   from: ({ "kind": "waiting" } | { "kind": "current_target"; "target_id": string });
 }
 
+export interface SetAsideChangeResult {
+  build: "ended" | "stays_open" | "unchanged";
+}
+
 export interface SetParallelBuilderLimitRequestBody {
   limit: number;
 }
@@ -3166,7 +3170,7 @@ export interface Operations {
   get_build_working_copy_file: { request: GetBuildWorkingCopyFileRequest; result: WorkingCopyFileDetail; failure: ServerError | BuildTargetChanged };
   list_service_commit_files: { request: ListServiceCommitFilesRequest; result: ServiceCommitFiles; failure: ServerError | BuildTargetChanged };
   get_service_commit_file: { request: GetServiceCommitFileRequest; result: FileChangeDetail; failure: ServerError | BuildTargetChanged };
-  set_aside_change: { request: SetAsideChangeRequest; result: WorkspaceOverview; failure: ServerError | BuildTargetChanged };
+  set_aside_change: { request: SetAsideChangeRequest; result: SetAsideChangeResult; failure: ServerError | BuildTargetChanged };
   restore_set_aside_change: { request: RestoreSetAsideChangeRequest; result: WorkspaceOverview; failure: ServerError };
   run_checks_again: { request: RunChecksAgainRequest; result: BuildTargetProgress; failure: ServerError };
   verify_build_target: { request: VerifyBuildTargetRequest; result: VerificationRun; failure: ServerError | BuildTargetChanged };
@@ -4466,7 +4470,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_build_working_copy_file: { method: "GET", success: 200, encode: encodeGetBuildWorkingCopyFile, decode: isWorkingCopyFileDetail, decodeFailure: decodeGetBuildWorkingCopyFileFailure },
   list_service_commit_files: { method: "GET", success: 200, encode: encodeListServiceCommitFiles, decode: isServiceCommitFiles, decodeFailure: decodeListServiceCommitFilesFailure },
   get_service_commit_file: { method: "GET", success: 200, encode: encodeGetServiceCommitFile, decode: isFileChangeDetail, decodeFailure: decodeGetServiceCommitFileFailure },
-  set_aside_change: { method: "POST", success: 200, encode: encodeSetAsideChange, decode: isWorkspaceOverview, decodeFailure: decodeSetAsideChangeFailure },
+  set_aside_change: { method: "POST", success: 200, encode: encodeSetAsideChange, decode: isSetAsideChangeResult, decodeFailure: decodeSetAsideChangeFailure },
   restore_set_aside_change: { method: "POST", success: 200, encode: encodeRestoreSetAsideChange, decode: isWorkspaceOverview, decodeFailure: decodeRestoreSetAsideChangeFailure },
   run_checks_again: { method: "POST", success: 200, encode: encodeRunChecksAgain, decode: isBuildTargetProgress, decodeFailure: decodeRunChecksAgainFailure },
   verify_build_target: { method: "POST", success: 200, encode: encodeVerifyBuildTarget, decode: isVerificationRun, decodeFailure: decodeVerifyBuildTargetFailure },
@@ -13630,6 +13634,23 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "SetAsideChangeResult": {
+    "type": "object",
+    "required": [
+      "build"
+    ],
+    "properties": {
+      "build": {
+        "type": "string",
+        "enum": [
+          "ended",
+          "stays_open",
+          "unchanged"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "SetParallelBuilderLimitRequestBody": {
     "type": "object",
     "required": [
@@ -20941,6 +20962,11 @@ export function isServiceImportFilePage(value: unknown): value is ServiceImportF
 // isServiceStartupReview validates a parsed answer against the generated ServiceStartupReview schema.
 export function isServiceStartupReview(value: unknown): value is ServiceStartupReview {
   return matchesSchema(value, { $ref: "#/$defs/ServiceStartupReview" });
+}
+
+// isSetAsideChangeResult validates a parsed answer against the generated SetAsideChangeResult schema.
+export function isSetAsideChangeResult(value: unknown): value is SetAsideChangeResult {
+  return matchesSchema(value, { $ref: "#/$defs/SetAsideChangeResult" });
 }
 
 // isStopLiveTargetResult validates a parsed answer against the generated StopLiveTargetResult schema.

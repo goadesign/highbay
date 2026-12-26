@@ -13986,7 +13986,7 @@ func EncodeGetServiceCommitFileError(encoder func(context.Context, http.Response
 // the highbay set_aside_change endpoint.
 func EncodeSetAsideChangeResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
 	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		res, _ := v.(*highbay.WorkspaceOverview)
+		res, _ := v.(*highbay.SetAsideChangeResult)
 		enc := encoder(ctx, w)
 		body := NewSetAsideChangeResponseBody(res)
 		w.WriteHeader(http.StatusOK)

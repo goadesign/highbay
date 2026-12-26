@@ -509,12 +509,14 @@ func TestReleaseDeletedWorkingCopy(t *testing.T) {
 
 			target := oldBuild.newestAcceptedTarget()
 			agreement := target.Agreements[0].reference()
-			overview, err := cp.SetAsideChange(user, &genhighbay.SetAsideChangePayload{
+			_, err = cp.SetAsideChange(user, &genhighbay.SetAsideChangePayload{
 				Agreement: agreement,
 				From: genhighbay.NewAgreementPlacementCurrentTarget(&genhighbay.AgreementPlacementBranchCurrentTarget{
 					TargetID: genhighbay.BuildTargetID(target.ID),
 				}),
 			})
+			require.NoError(t, err)
+			overview, err := cp.GetWorkspace(user)
 			require.NoError(t, err)
 			require.Nil(t, overview.OpenBuild)
 			require.Len(t, overview.WorkingCopyUpdates, 1)

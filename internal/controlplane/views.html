@@ -105266,7 +105266,7 @@ list_build_working_copy_files: { method: "GET", success: 200, encode: encodeList
 get_build_working_copy_file: { method: "GET", success: 200, encode: encodeGetBuildWorkingCopyFile, decode: isWorkingCopyFileDetail, decodeFailure: decodeGetBuildWorkingCopyFileFailure },
 list_service_commit_files: { method: "GET", success: 200, encode: encodeListServiceCommitFiles, decode: isServiceCommitFiles, decodeFailure: decodeListServiceCommitFilesFailure },
 get_service_commit_file: { method: "GET", success: 200, encode: encodeGetServiceCommitFile, decode: isFileChangeDetail, decodeFailure: decodeGetServiceCommitFileFailure },
-set_aside_change: { method: "POST", success: 200, encode: encodeSetAsideChange, decode: isWorkspaceOverview, decodeFailure: decodeSetAsideChangeFailure },
+set_aside_change: { method: "POST", success: 200, encode: encodeSetAsideChange, decode: isSetAsideChangeResult, decodeFailure: decodeSetAsideChangeFailure },
 restore_set_aside_change: { method: "POST", success: 200, encode: encodeRestoreSetAsideChange, decode: isWorkspaceOverview, decodeFailure: decodeRestoreSetAsideChangeFailure },
 run_checks_again: { method: "POST", success: 200, encode: encodeRunChecksAgain, decode: isBuildTargetProgress, decodeFailure: decodeRunChecksAgainFailure },
 verify_build_target: { method: "POST", success: 200, encode: encodeVerifyBuildTarget, decode: isVerificationRun, decodeFailure: decodeVerifyBuildTargetFailure },
@@ -114411,6 +114411,23 @@ additionalProperties: !1
 },
 additionalProperties: !1
 },
+SetAsideChangeResult: {
+type: "object",
+required: [
+"build"
+],
+properties: {
+build: {
+type: "string",
+enum: [
+"ended",
+"stays_open",
+"unchanged"
+]
+}
+},
+additionalProperties: !1
+},
 SetParallelBuilderLimitRequestBody: {
 type: "object",
 required: [
@@ -121581,6 +121598,9 @@ return matchesSchema(value, { $ref: "#/$defs/ServiceImportFilePage" });
 function isServiceStartupReview(value) {
 return matchesSchema(value, { $ref: "#/$defs/ServiceStartupReview" });
 }
+function isSetAsideChangeResult(value) {
+return matchesSchema(value, { $ref: "#/$defs/SetAsideChangeResult" });
+}
 function isStopLiveTargetResult(value) {
 return matchesSchema(value, { $ref: "#/$defs/StopLiveTargetResult" });
 }
@@ -126764,9 +126784,11 @@ payload: { agreements, base: { kind: "current_target", target_id: target.target.
 }
 };
 }
-function settleSetAside(sent, reply, read) {
-let key = changeRevisionKey(sent.agreement);
-return reply.ok || read?.set_aside_agreements.some((agreement) => changeRevisionKey(agreement) === key) ? { kind: "set_aside" } : replyUnconfirmed(reply) ? { kind: "unconfirmed" } : { kind: "refused", message: reply.message, reread: read !== void 0 };
+function settleSetAside(reply, reread) {
+return reply.ok ? { kind: "set_aside", build: reply.result.build === "unchanged" ? void 0 : reply.result.build } : replyUnconfirmed(reply) ? { kind: "unconfirmed" } : { kind: "refused", message: reply.message, reread };
+}
+function listsSetAside(workspace, id) {
+return workspace.set_aside_agreements.some((agreement) => changeRevisionKey(agreement) === id);
 }
 function setAsideOffers(lists, endOpenBuild) {
 return {
@@ -126830,44 +126852,53 @@ restore: () => onRestore(agreement)
 }
 
 function createSetAsideController(host) {
-let state = { opening: void 0, notice: void 0 };
+let state = { opening: void 0, attempt: void 0, notices: [] };
 function open2(selection, place) {
-state.opening = { selection: { ...selection }, place }, host.render();
+state.opening = { selection: { ...selection }, place, withdrawn: !1 }, host.render();
 }
 function close() {
 state.opening = void 0, host.render();
 }
-function dismissNotice() {
-state.notice = void 0, host.render();
+function withdraw(update) {
+let opening = state.opening;
+opening === void 0 || opening.withdrawn || opening.place.kind !== "working_copy_review" || opening.place.update !== update || (opening.withdrawn = !0, host.render());
+}
+function dismissNotice(id) {
+state.notices = state.notices.filter((notice) => notice.id !== id), host.render();
 }
 async function send2(payload, press) {
-if (!host.claimBuildOperation({ operation: "set_aside_change", payload })) return { kind: "not_sent" };
-let id = changeRevisionKey(payload.agreement);
-state.notice?.id === id && (state.notice = void 0);
-let startedAt = host.visit(), owner = host.session(), hadBuild = host.workspace()?.open_build !== void 0;
-host.render();
-let reply = await host.request("set_aside_change", payload), reread = (reply.ok || reply.kind !== "session") && await host.refresh(), current = owner === host.session() && host.isSessionActive(), read = current && reread ? host.workspace() ?? void 0 : void 0, outcome = settleSetAside(payload, reply, read);
-if (current) {
-let ended = outcome.kind === "set_aside" && hadBuild && read !== void 0 && read.open_build === void 0, watched = press.waiting();
-if (ended && watched && host.visit() === startedAt && host.navigate({ kind: "project" }), ended || !watched) {
-let from = payload.from.kind === "waiting" ? "waiting" : "build", notice = {
-id,
+let opening = state.opening;
+if (opening === void 0 || !host.claimBuildOperation({ operation: "set_aside_change", payload })) return;
+let attempt = {
+opening,
+id: changeRevisionKey(payload.agreement),
 title: press.title,
-from,
-...outcome.kind === "set_aside" ? { kind: "set_aside", build: from === "waiting" ? void 0 : ended ? "ended" : "continues" } : outcome.kind === "refused" ? { kind: "refused", message: outcome.message } : { kind: "unconfirmed" }
+from: payload.from.kind === "waiting" ? "waiting" : "build",
+session: host.session(),
+outcome: { kind: "pending" }
 };
-state.notice = { ...notice, session: owner };
+state.attempt = attempt, state.notices = state.notices.filter((notice) => notice.id !== attempt.id), host.render();
+let reply = await host.request("set_aside_change", payload), reread = (reply.ok || reply.kind !== "session") && await host.refresh(), current = attempt.session === host.session() && host.isSessionActive(), read = current && reread ? host.workspace() : null, outcome2 = current ? settleSetAside(reply, reread) : { kind: "unconfirmed" };
+attempt.outcome = outcome2.kind === "unconfirmed" && read !== null && listsSetAside(read, attempt.id) ? { kind: "set_aside", build: void 0 } : outcome2, current && report(attempt), host.releaseBuildOperation(), host.render();
 }
+function observe(workspace) {
+let attempts = new Set(state.attempt === void 0 ? state.notices : [state.attempt, ...state.notices]);
+for (let attempt of attempts)
+attempt.outcome.kind !== "unconfirmed" || attempt.session !== host.session() || !listsSetAside(workspace, attempt.id) || (attempt.outcome = { kind: "set_aside", build: void 0 }, state.opening === attempt.opening && (state.opening = void 0, state.notices.push(attempt)));
 }
-return host.releaseBuildOperation(), host.render(), current ? outcome : { kind: "unconfirmed" };
+function outcome() {
+let attempt = state.attempt;
+if (!(attempt === void 0 || attempt.opening !== state.opening))
+return attempt.outcome.kind === "pending" || attempt.session === host.session() ? attempt.outcome : { kind: "unconfirmed" };
 }
-function shownNotice(workspace) {
-let notice = state.notice;
-if (notice === void 0 || notice.session !== host.session()) return;
-let { session: _session, ...shown2 } = notice;
-return shown2.kind !== "unconfirmed" || !workspace.set_aside_agreements.some((agreement) => changeRevisionKey(agreement) === shown2.id) ? shown2 : { id: shown2.id, title: shown2.title, from: shown2.from, kind: "set_aside", build: void 0 };
+function shownNotices() {
+return state.notices.flatMap(({ id, title, from, session, outcome: outcome2 }) => session !== host.session() || outcome2.kind === "pending" ? [] : [{ id, title, from, ...outcome2.kind === "refused" ? { kind: "refused", message: outcome2.message } : outcome2 }]);
 }
-return { state, open: open2, close, dismissNotice, send: send2, shownNotice };
+function report(attempt) {
+let watched = state.opening === attempt.opening, settled = attempt.outcome, ended = settled.kind === "set_aside" && settled.build === "ended";
+watched && settled.kind === "set_aside" && (state.opening = void 0), watched && ended && host.navigate({ kind: "project" }), (!watched || ended) && state.notices.push(attempt);
+}
+return { state, open: open2, close, withdraw, dismissNotice, send: send2, observe, outcome, shownNotices };
 }
 
 var import_react_dom3 = __toESM(require_react_dom());
@@ -130412,15 +130443,21 @@ return document.activeElement === null || document.activeElement === document.bo
 function setAsideOrigin() {
 let row = document.activeElement?.closest("[data-request-row]") ?? null, list2 = row?.parentElement ?? null, name = list2?.dataset.requestList, request = row?.dataset.requestRow;
 if (!(row === null || list2 === null || name === void 0 || request === void 0))
-return { list: name, request, index: requestRows(list2).indexOf(row), address: window.location.href };
+return { list: name, request, requests: requestIDs(list2), address: window.location.href };
+}
+function currentSetAsideOrigin(origin) {
+let list2 = requestList(origin.list), requests = list2 === void 0 ? [] : requestIDs(list2);
+return requests.includes(origin.request) ? { ...origin, requests } : origin;
 }
 function setAsideRowLeft(origin) {
 let list2 = requestList(origin.list);
-return list2 === void 0 || !requestRows(list2).some((row) => row.dataset.requestRow === origin.request);
+return list2 === void 0 || !requestIDs(list2).includes(origin.request);
 }
 function setAsideRowFocus(origin) {
-let list2 = origin === void 0 ? void 0 : requestList(origin.list), rows = list2 === void 0 ? [] : requestRows(list2);
-return origin === void 0 || rows.some((row2) => row2.dataset.requestRow === origin.request) ? setAsideFocusTarget() : rows[Math.min(origin.index, rows.length - 1)]?.querySelector("a[href]") ?? setAsideFocusTarget();
+let list2 = origin === void 0 ? void 0 : requestList(origin.list), rows = new Map((list2 === void 0 ? [] : requestRows(list2)).map((row2) => [row2.dataset.requestRow, row2]));
+if (origin === void 0 || rows.has(origin.request)) return setAsideFocusTarget();
+let at4 = origin.requests.indexOf(origin.request), next = origin.requests.slice(at4 + 1).find((id) => rows.has(id)) ?? origin.requests.slice(0, Math.max(at4, 0)).reverse().find((id) => rows.has(id));
+return (next === void 0 ? void 0 : rows.get(next))?.querySelector("a[href]") ?? setAsideFocusTarget();
 }
 function setAsideFocusTarget() {
 let view = document.getElementById("highbay-workspace-view");
@@ -130442,6 +130479,9 @@ return Array.from(document.querySelectorAll("[data-request-list]")).find((list2)
 }
 function requestRows(list2) {
 return Array.from(list2.children).filter((child) => child instanceof HTMLElement && child.hasAttribute("data-request-row"));
+}
+function requestIDs(list2) {
+return requestRows(list2).flatMap((row) => row.dataset.requestRow ?? []);
 }
 
 var import_jsx_runtime72 = __toESM(require_jsx_runtime());
@@ -131112,10 +131152,8 @@ return () => window.clearInterval(timer);
 
 var import_react50 = __toESM(require_react());
 var import_jsx_runtime73 = __toESM(require_jsx_runtime());
-function SetAsideDialog({ selection, rows, availability, home, onClose }) {
-let [attempt, setAttempt] = (0, import_react50.useState)(), shown2 = (0, import_react50.useRef)(selection);
-shown2.current = selection;
-let waitingOn = (0, import_react50.useRef)(void 0), own2 = attempt !== void 0 && attempt.selection === selection ? attempt : void 0, pending = own2 !== void 0 && own2.outcome === void 0, problem = own2?.outcome?.kind === "refused" || own2?.outcome?.kind === "unconfirmed" ? own2.outcome : void 0, offered = selection !== void 0 && rows.some(({ setAside: setAside2 }) => setAside2 !== void 0 && sameSetAside(setAside2, selection)), unconfirmed = problem?.kind === "unconfirmed", closeOnly = selection !== void 0 && !pending && (unconfirmed || !offered || problem?.kind === "refused" && !problem.reread), keep = pending || closeOnly ? void 0 : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build", notice = problem === void 0 ? void 0 : problem.kind === "refused" ? problem.message : "The change may still go through. Before trying again, check in ".concat(home, " whether this request is ") + "".concat(selection?.kind === "waiting" ? "under Waiting requests" : "in the build", " or under Set aside."), title = closeOnly ? unconfirmed ? "No confirmation received" : problem?.kind === "refused" ? "Request not set aside" : "This option is no longer available" : "Set this request aside?";
+function SetAsideDialog({ selection, outcome, rows, availability, home, onClose }) {
+let pending = outcome?.kind === "pending", problem = outcome?.kind === "refused" || outcome?.kind === "unconfirmed" ? outcome : void 0, offered = selection !== void 0 && rows.some(({ setAside: setAside2 }) => setAside2 !== void 0 && sameSetAside(setAside2, selection)), unconfirmed = problem?.kind === "unconfirmed", closeOnly = selection !== void 0 && !pending && (unconfirmed || !offered || problem?.kind === "refused" && !problem.reread), keep = pending || closeOnly ? void 0 : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build", notice = problem === void 0 ? void 0 : problem.kind === "refused" ? problem.message : "The change may still go through. Before trying again, check in ".concat(home, " whether this request is ") + "".concat(selection?.kind === "waiting" ? "under Waiting requests" : "in the build", " or under Set aside."), title = closeOnly ? unconfirmed ? "No confirmation received" : problem?.kind === "refused" ? "Request not set aside" : "This option is no longer available" : "Set this request aside?";
 (0, import_react50.useLayoutEffect)(() => {
 closeOnly && focusLeftPage() && document.getElementById("build-set-aside-close")?.focus();
 }, [closeOnly]);
@@ -131123,22 +131161,18 @@ let origin = (0, import_react50.useRef)(void 0), held = (0, import_react50.useRe
 (0, import_react50.useLayoutEffect)(() => {
 selection !== void 0 ? (origin.current = setAsideOrigin(), held.current = void 0) : held.current = origin.current !== void 0 && !setAsideRowLeft(origin.current) ? origin.current : void 0;
 }, [selection]), (0, import_react50.useLayoutEffect)(() => {
+origin.current !== void 0 && (origin.current = currentSetAsideOrigin(origin.current));
 let row = held.current;
-row === void 0 || !setAsideRowLeft(row) || (held.current = void 0, focusLeftPage() && window.location.href === row.address && setAsideRowFocus(row)?.focus({ preventScroll: !0 }));
-}), (0, import_react50.useEffect)(() => {
-selection === void 0 && setAttempt(void 0);
-}, [selection]);
-let close = () => {
-waitingOn.current = void 0, onClose();
-}, confirm2 = async () => {
-let pressed = selection;
-if (pressed === void 0) return;
-waitingOn.current = pressed, setAttempt({ selection: pressed });
-let outcome = await pressed.confirm({
-title: pressed.title,
-waiting: () => waitingOn.current === pressed && shown2.current === pressed
+if (row !== void 0) {
+if (!setAsideRowLeft(row)) {
+held.current = origin.current;
+return;
+}
+held.current = void 0, focusLeftPage() && window.location.href === row.address && setAsideRowFocus(row)?.focus({ preventScroll: !0 });
+}
 });
-shown2.current === pressed && (outcome.kind === "set_aside" ? close() : setAttempt(outcome.kind === "not_sent" ? void 0 : { selection: pressed, outcome }));
+let confirm2 = () => {
+selection !== void 0 && selection.confirm({ title: selection.title });
 };
 return /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(
 ModalDialog,
@@ -131147,10 +131181,10 @@ id: "build-set-aside",
 open: selection !== void 0,
 title,
 description: selection?.title,
-onClose: close,
+onClose,
 returnFocusTo: () => setAsideRowFocus(origin.current),
 footer: closeOnly ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "build-confirm-actions", children: [
-keep === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Button, { variant: "primary", onClick: close, children: keep }),
+keep === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Button, { variant: "primary", onClick: onClose, children: keep }),
 /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(
 Button,
 {
@@ -131158,7 +131192,7 @@ variant: "secondary",
 availability,
 busy: pending,
 busyLabel: "Setting aside\u2026",
-onClick: () => void confirm2(),
+onClick: confirm2,
 children: "Set aside"
 }
 )
@@ -131186,7 +131220,7 @@ return current.id !== selection.id ? !1 : current.kind === "included" && selecti
 
 var import_jsx_runtime74 = __toESM(require_jsx_runtime());
 function SetAsideNoticeCard({ notice, home, onHome, onNavigate, onDismiss }) {
-let request = "\u201C".concat(notice.title, "\u201D"), text = notice.kind === "set_aside" ? "".concat(request, " was set aside.").concat(notice.build === "ended" ? " The build ended." : notice.build === "continues" ? " The build continues without it." : "") : notice.kind === "refused" ? "Couldn\u2019t set ".concat(request, " aside. ").concat(notice.message) : "Highbay couldn\u2019t confirm whether ".concat(request, " was set aside. Before trying again, check").concat(onHome ? "" : " in ".concat(home)) + " whether it is ".concat(notice.from === "build" ? "in the build" : "under Waiting requests", " or under Set aside.");
+let request = "\u201C".concat(notice.title, "\u201D"), text = notice.kind === "set_aside" ? "".concat(request, " was set aside.").concat(notice.build === "ended" ? " The build ended." : notice.build === "stays_open" ? " The build stays open without it." : "") : notice.kind === "refused" ? "Couldn\u2019t set ".concat(request, " aside. ").concat(notice.message) : "Highbay couldn\u2019t confirm whether ".concat(request, " was set aside. Before trying again, check").concat(onHome ? "" : " in ".concat(home)) + " whether it is ".concat(notice.from === "build" ? "in the build" : "under Waiting requests", " or under Set aside.");
 return /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)("div", { className: "set-aside-notice", role: notice.kind === "set_aside" ? "status" : "alert", children: [
 /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { children: text }),
 /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)("div", { className: "set-aside-notice-actions", children: [
@@ -135235,9 +135269,10 @@ buildAvailability,
 buildToPause,
 onClosePauseBuild,
 setAside: setAside2,
+setAsideOutcome,
 setAsideOffers: setAsideOffers2,
 onCloseSetAside,
-setAsideNotice,
+setAsideNotices,
 onDismissSetAsideNotice,
 home,
 card,
@@ -135430,6 +135465,7 @@ onRetry: adoption.retryCleanupStoryReport
 SetAsideDialog,
 {
 selection: setAside2,
+outcome: setAsideOutcome,
 rows: setAsideOffers2.map((offer) => ({ setAside: offer })),
 availability: buildAvailability,
 home,
@@ -135644,16 +135680,17 @@ onLimit: agents.setParallelBuilderLimit
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("div", { className: "workspace-toasts", children: [
-setAsideNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(
+setAsideNotices.map((notice) => /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(
 SetAsideNoticeCard,
 {
-notice: setAsideNotice,
+notice,
 home,
 onHome: address.kind === "project",
 onNavigate,
-onDismiss: onDismissSetAsideNotice
-}
-),
+onDismiss: () => onDismissSetAsideNotice(notice.id)
+},
+notice.id
+)),
 agentsState.needsYouOpen ? null : /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(
 ArrivalToast,
 {
@@ -137818,14 +137855,15 @@ onConfirm: (opID) => void adoption.confirmCheckStopped(opID)
 
 var import_react73 = __toESM(require_react());
 var import_jsx_runtime104 = __toESM(require_jsx_runtime());
-function openBuildExit(workspace, first, availability, select) {
+function openBuildExit(workspace, first, availability, select, withdraw) {
 if (!(workspace.open_build?.target_progress?.phase === "verification_unreadable" || first?.kind !== "included"))
 return {
 title: first.title,
 hasDependentChanges: first.hasDependentChanges,
 availability,
 setAside: first,
-open: () => select(first)
+open: (update) => select(first, update),
+withdraw
 };
 }
 var copyUpdateActions = {
@@ -137916,8 +137954,12 @@ returnFocusTo,
 onClose,
 onResolved
 }) {
-let [page, setPage] = (0, import_react73.useState)(), [stagedPage, setStagedPage] = (0, import_react73.useState)(), [reload, setReload] = (0, import_react73.useState)(0), [loaded, setLoaded] = (0, import_react73.useState)(), [error62, setError] = (0, import_react73.useState)(), [resolving, setResolving] = (0, import_react73.useState)(!1), [confirmRestoration, setConfirmRestoration] = (0, import_react73.useState)(), [confirmResolution, setConfirmResolution] = (0, import_react73.useState)(), [confirmReleaseDeleted, setConfirmReleaseDeleted] = (0, import_react73.useState)(), [copyFolder, setCopyFolder] = (0, import_react73.useState)(), copyAttempt = (0, import_react73.useRef)(0), cancelRestoration = (0, import_react73.useRef)(null), cancelResolution = (0, import_react73.useRef)(null), cancelReleaseDeleted = (0, import_react73.useRef)(null), [selected, setSelected] = (0, import_react73.useState)(), heading = (0, import_react73.useRef)(null), paneBody = (0, import_react73.useRef)(null), fileBack = (0, import_react73.useRef)(null), fileReturn = (0, import_react73.useRef)(void 0), pageLoading = loaded === void 0 || loaded.page !== page || loaded.stagedPage !== stagedPage || loaded.read !== reload, loading = pageLoading || loaded.buildState !== buildState, review = loaded?.buildState === buildState ? loaded.result : void 0, listed = loaded?.result, action = review === void 0 ? void 0 : copyUpdateActions[review.status], setupSource = listed?.setup_source, previousPreparation = review?.previous_preparation, previousFolder = previousPreparation?.folder, activeDestinationCopy = copyFolder?.target === "destination" && copyFolder.folder === update.folder ? copyFolder : void 0, activePreviousCopy = previousFolder !== void 0 && copyFolder?.target === "previous" && copyFolder.folder === previousFolder ? copyFolder : void 0, copyRecovery = activeDestinationCopy?.kind === "manual" ? activeDestinationCopy : activePreviousCopy?.kind === "manual" ? activePreviousCopy : void 0, canRestoreMissing = review?.status === "ready_to_recreate" && setupSource !== void 0, canRetryRestoration = canRestoreMissing && previousPreparation !== void 0, exitForReview = review?.status === "registration_gone" || review?.status === "needs_reconciliation" && (review.reconciliation?.reason === "other_branch" || review.reconciliation?.reason === "later_commits" || review.reconciliation?.reason === "unrelated_commits" || review.reconciliation?.reason === "different_report") ? endOpenBuild : void 0;
-resolving || (confirmRestoration !== void 0 && confirmRestoration.review !== review && setConfirmRestoration(void 0), confirmResolution !== void 0 && confirmResolution.review !== review && setConfirmResolution(void 0), confirmReleaseDeleted !== void 0 && confirmReleaseDeleted.review !== review && setConfirmReleaseDeleted(void 0));
+let [page, setPage] = (0, import_react73.useState)(), [stagedPage, setStagedPage] = (0, import_react73.useState)(), [reload, setReload] = (0, import_react73.useState)(0), [loaded, setLoaded] = (0, import_react73.useState)(), [error62, setError] = (0, import_react73.useState)(), [resolving, setResolving] = (0, import_react73.useState)(!1), [confirmRestoration, setConfirmRestoration] = (0, import_react73.useState)(), [confirmResolution, setConfirmResolution] = (0, import_react73.useState)(), [confirmReleaseDeleted, setConfirmReleaseDeleted] = (0, import_react73.useState)(), [copyFolder, setCopyFolder] = (0, import_react73.useState)(), copyAttempt = (0, import_react73.useRef)(0), cancelRestoration = (0, import_react73.useRef)(null), cancelResolution = (0, import_react73.useRef)(null), cancelReleaseDeleted = (0, import_react73.useRef)(null), [selected, setSelected] = (0, import_react73.useState)(), heading = (0, import_react73.useRef)(null), paneBody = (0, import_react73.useRef)(null), fileBack = (0, import_react73.useRef)(null), fileReturn = (0, import_react73.useRef)(void 0), pageLoading = loaded === void 0 || loaded.page !== page || loaded.stagedPage !== stagedPage || loaded.read !== reload, loading = pageLoading || loaded.buildState !== buildState, review = loaded?.buildState === buildState ? loaded.result : void 0, listed = loaded?.result, action = review === void 0 ? void 0 : copyUpdateActions[review.status], setupSource = listed?.setup_source, previousPreparation = review?.previous_preparation, previousFolder = previousPreparation?.folder, activeDestinationCopy = copyFolder?.target === "destination" && copyFolder.folder === update.folder ? copyFolder : void 0, activePreviousCopy = previousFolder !== void 0 && copyFolder?.target === "previous" && copyFolder.folder === previousFolder ? copyFolder : void 0, copyRecovery = activeDestinationCopy?.kind === "manual" ? activeDestinationCopy : activePreviousCopy?.kind === "manual" ? activePreviousCopy : void 0, canRestoreMissing = review?.status === "ready_to_recreate" && setupSource !== void 0, canRetryRestoration = canRestoreMissing && previousPreparation !== void 0, exitForReview = review?.status === "registration_gone" || review?.status === "needs_reconciliation" && (review.reconciliation?.reason === "other_branch" || review.reconciliation?.reason === "later_commits" || review.reconciliation?.reason === "unrelated_commits" || review.reconciliation?.reason === "different_report") ? endOpenBuild : void 0, withdrawExit = exitForReview?.withdraw;
+(0, import_react73.useEffect)(() => {
+if (withdrawExit === void 0) return;
+let id = update.id;
+return () => withdrawExit(id);
+}, [withdrawExit, review, update.id]), resolving || (confirmRestoration !== void 0 && confirmRestoration.review !== review && setConfirmRestoration(void 0), confirmResolution !== void 0 && confirmResolution.review !== review && setConfirmResolution(void 0), confirmReleaseDeleted !== void 0 && confirmReleaseDeleted.review !== review && setConfirmReleaseDeleted(void 0));
 let restorationOpen = confirmRestoration !== void 0, resolutionConfirmOpen = confirmResolution !== void 0, releaseDeletedOpen = confirmReleaseDeleted !== void 0, effectID = "copy-update-effect-".concat(update.id), busy = loading && error62 === void 0 || resolving, filesClosed = pageLoading && error62 === void 0 || resolving || availability !== "available", currentOpener = (0, import_react73.useMemo)(() => ({
 get current() {
 return document.getElementById(reviewOpenerID(update.id)) ?? document.getElementById("highbay-workspace-view");
@@ -138067,7 +138109,7 @@ Button,
 variant: "primary",
 availability: exitForReview.availability,
 "aria-describedby": effectID,
-onClick: exitForReview.open,
+onClick: () => exitForReview.open(update.id),
 children: "Set aside\u2026"
 }
 ),
@@ -146052,7 +146094,7 @@ companion
 }
 );
 }
-let openBuild = workspace.open_build, targetProgress = openBuild?.target_progress, target = targetProgress?.target, readyAgreements = workspace.ready_agreements, { start, addWaiting } = waitingBuildActions(workspace, missingAgreementTitle, onUpdateBuild), latestRun = targetProgress?.verification?.latest_attempt, assembledCommit = targetProgress?.assembled_commit, agreementNames = new Intl.ListFormat("en"), agentsChannelOpen = agentsState.open && agentsState.tab === "channel", agreementAvailability = missingAgreementTitle ? "unavailable" : buildAvailability, selectRowSetAside = (selection) => onSelectSetAside(selection, "request_row");
+let openBuild = workspace.open_build, targetProgress = openBuild?.target_progress, target = targetProgress?.target, readyAgreements = workspace.ready_agreements, { start, addWaiting } = waitingBuildActions(workspace, missingAgreementTitle, onUpdateBuild), latestRun = targetProgress?.verification?.latest_attempt, assembledCommit = targetProgress?.assembled_commit, agreementNames = new Intl.ListFormat("en"), agentsChannelOpen = agentsState.open && agentsState.tab === "channel", agreementAvailability = missingAgreementTitle ? "unavailable" : buildAvailability, selectRowSetAside = (selection) => onSelectSetAside(selection, { kind: "request_row" });
 if (address.kind === "build-requests")
 return /* @__PURE__ */ (0, import_jsx_runtime129.jsx)(
 BuildRequestsView,
@@ -146279,7 +146321,7 @@ onNavigate,
 onCheckAgain: checkableTarget === void 0 ? void 0 : () => onCheckTargetAgain(checkableTarget, at4),
 onSetAside: target?.id !== run.target_id || target.agreements.length < 2 || run.state.type !== "completed" || run.state.value.report.passed ? void 0 : (agreement) => {
 let selection = includedSetAside.find((item) => item.id === changeRevisionKey(agreement));
-selection !== void 0 && onSelectSetAside({ ...selection, title: agreement.summary }, "verdict");
+selection !== void 0 && onSelectSetAside({ ...selection, title: agreement.summary }, { kind: "verdict" });
 },
 onMerge: canMerge ? (review) => onMergeVerdict(
 approval === "recorded" ? "merge_change" : "approve_and_merge",
@@ -146876,7 +146918,6 @@ request,
 refresh: () => refresh(),
 render,
 navigate: (next) => navigate(next),
-visit: () => visit2,
 session: () => sessionCtrl.state.session,
 isSessionActive: sessionCtrl.isActive,
 workspace: () => workspace,
@@ -146951,7 +146992,7 @@ if (controller.signal.aborted) return !1;
 if (!overview.ok)
 return overview.kind !== "session" && reconnect({ message: overview.message, workspaceReplaced: overview.body?.name === "workspace_replaced" }), render(), !1;
 let latest = overview.result;
-sessionCtrl.observeWorkspace(latest.version), current.kind === "project-design" && (currentDesign.observe(latest.current_design_source), workspace === null && (workspace = latest, render()));
+sessionCtrl.observeWorkspace(latest.version), setAsides.observe(latest), current.kind === "project-design" && (currentDesign.observe(latest.current_design_source), workspace === null && (workspace = latest, render()));
 let activity = latest.conversation_activity;
 if (!await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal, activity, current)) return !1;
 let openBuild = latest.open_build, showsBuild = showsOpenBuild(current, openBuild);
@@ -147182,8 +147223,9 @@ setAsides.send,
 workspace,
 included[0]?.setAside,
 buildAvailability,
-(selection) => setAsides.open(selection, "working_copy_review")
-), offers = setAsideOffers(
+(selection, update) => setAsides.open(selection, { kind: "working_copy_review", update }),
+setAsides.withdraw
+), setAsideOpening = setAsides.state.opening, offers = setAsideOffers(
 { included, waitingAgreements, preparingAgreements, includedSetAside },
 endOpenBuild?.setAside
 ), buildRunAction = buildRunActionState(actionAvailability, target?.id, pendingBuild, missingAgreementTitle, proposalPending), agreementPhase = agreementAction?.visit === visit2 ? agreementAction.phase : void 0, buildRecovery = agreementPhase === void 0 && !showBuild && address.kind === "change" && !address.discover && address.proposal?.saved !== !0 && address.proposal?.design === void 0 && selected?.brief.change_id === address.id && selected.design !== void 0 ? designBuildRecovery(workspace, {
@@ -147412,10 +147454,11 @@ buildToPause,
 onClosePauseBuild: () => {
 buildToPause !== void 0 && (buildToPause = void 0, render());
 },
-setAside: setAsides.state.opening?.selection,
-setAsideOffers: setAsides.state.opening === void 0 ? [] : offers[setAsides.state.opening.place],
+setAside: setAsideOpening?.selection,
+setAsideOutcome: setAsides.outcome(),
+setAsideOffers: setAsideOpening === void 0 || setAsideOpening.withdrawn ? [] : offers[setAsideOpening.place.kind],
 onCloseSetAside: setAsides.close,
-setAsideNotice: setAsides.shownNotice(workspace),
+setAsideNotices: setAsides.shownNotices(),
 onDismissSetAsideNotice: setAsides.dismissNotice,
 home: hasCurrentDesign || address.kind === "project-design" ? "Work" : session.project_name,
 card,

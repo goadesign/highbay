@@ -1,7 +1,7 @@
 // Global notices, modal dialogs, and the docked Agents room rendered across /views.
 import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { PauseBuildDialog, type PausableBuild } from "./features/build/build-view";
-import { SetAsideDialog, type SetAsideSelection } from "./features/build/set-aside-dialog";
+import { SetAsideDialog, type SetAsideOutcome, type SetAsideSelection } from "./features/build/set-aside-dialog";
 import { SetAsideNoticeCard, type SetAsideNotice } from "./features/build/set-aside-notice";
 import { BaselineOutputPane } from "./features/project/adoption-panel";
 import { CleanupStoryReportDialog } from "./features/project/migration-panel";
@@ -151,14 +151,17 @@ export interface WorkspaceOverlaysProps {
   buildToPause: PausableBuild | undefined;
   onClosePauseBuild: () => void;
   setAside: SetAsideSelection | undefined;
+  // setAsideOutcome is how the latest press of that confirmation stands.
+  setAsideOutcome: SetAsideOutcome | undefined;
   // setAsideOffers lists the Set aside actions the place that opened setAside
   // offers on the latest read, so the confirmation can tell a changed request.
   setAsideOffers: readonly SetAsideSelection[];
   onCloseSetAside: () => void;
-  // setAsideNotice is how a Set aside press settled after the person stopped
-  // watching its confirmation; it floats with the arrival toast until dismissed.
-  setAsideNotice: SetAsideNotice | undefined;
-  onDismissSetAsideNotice: () => void;
+  // setAsideNotices report Set aside presses that settled outside their
+  // confirmation, at most one per request; they float with the arrival toast
+  // until dismissed.
+  setAsideNotices: readonly SetAsideNotice[];
+  onDismissSetAsideNotice: (id: string) => void;
   // home names Work as the page shows it: Work, or the project's name before
   // the project has a current design.
   home: string;
@@ -252,7 +255,7 @@ export function announceProposalUpdate(previous: SelectedChangeContent | null, n
 export function WorkspaceOverlays({
   address, displayedChangeID, backgroundWork, stageAgents, showAgents, agentsAttention, agentsWorking, stage, disconnected = false, answerHandoff, proposalArrival,
   actionAvailability, buildAvailability, buildToPause,
-  onClosePauseBuild, setAside, setAsideOffers, onCloseSetAside, setAsideNotice, onDismissSetAsideNotice, home,
+  onClosePauseBuild, setAside, setAsideOutcome, setAsideOffers, onCloseSetAside, setAsideNotices, onDismissSetAsideNotice, home,
   card, selected, mergedDesign, session, workspace, working, changes, buildStatus,
   serviceTitles, singleServiceKey, settledWorkerHandles, adoption, request, agents, companion, onNavigate, onRender,
 }: WorkspaceOverlaysProps) {
@@ -468,7 +471,7 @@ export function WorkspaceOverlays({
         onClose={adoption.closeCleanupStoryReport}
         onRetry={adoption.retryCleanupStoryReport}
       />
-      <SetAsideDialog selection={setAside} rows={setAsideOffers.map((offer) => ({ setAside: offer }))}
+      <SetAsideDialog selection={setAside} outcome={setAsideOutcome} rows={setAsideOffers.map((offer) => ({ setAside: offer }))}
         availability={buildAvailability} home={home}
         onClose={onCloseSetAside} />
       <CopyRecoveryDialog
@@ -651,10 +654,10 @@ export function WorkspaceOverlays({
       </ModalDialog>
       {/* The work area's floating notices stack in one column (attention.css). */}
       <div className="workspace-toasts">
-        {setAsideNotice === undefined ? null : (
-          <SetAsideNoticeCard notice={setAsideNotice} home={home} onHome={address.kind === "project"}
-            onNavigate={onNavigate} onDismiss={onDismissSetAsideNotice} />
-        )}
+        {setAsideNotices.map((notice) => (
+          <SetAsideNoticeCard key={notice.id} notice={notice} home={home} onHome={address.kind === "project"}
+            onNavigate={onNavigate} onDismiss={() => onDismissSetAsideNotice(notice.id)} />
+        ))}
         {agentsState.needsYouOpen ? null : (
         <ArrivalToast
           request={arrivalRequest}

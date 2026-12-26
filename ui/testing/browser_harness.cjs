@@ -3131,17 +3131,17 @@ async function runWorkingCopyReviewScenario(dt, input) {
     ${included("Hold refunds for returns")}`,
     "A lost Set aside reply did not leave only Close, focused, with the uncertain notice and where to check");
   if (setAsidePosts() !== postsBefore + 1) throw new Error("A pending or lost Set aside was sent again without a press");
-  // The request arrives after that read. The next read shows the request
-  // gone, and the confirmation still claims nothing and keeps only Close.
+  // The request arrives after that read. The next read lists the exact
+  // request under Set aside, which confirms the press: the confirmation
+  // closes, a notice says the request was set aside, and the page stays on
+  // Build.
   const landed = await late();
   if (landed !== 200) throw new Error("The late Set aside did not reach the fixture: " + landed);
   await fixtureControl("reply", { key: "GET /change-updates", status: 200, body: { version: "set-aside-landed" } },
     "publish the late Set aside");
-  await wait(`!(${included("Hold refunds for returns")}) && ${dialogButtons} === 'Close' &&
-    ${dialogAlert} === ${JSON.stringify(unconfirmed)} && ${dialogHeading} === 'No confirmation received'`,
-    "A Set aside that landed after the read did not keep only Close with the uncertain notice");
-  await tapKey("Escape", 27);
-  await wait(`!(${dialogOpen})`, "Escape did not close the unconfirmed request's confirmation");
+  await wait(`!(${dialogOpen}) && !(${included("Hold refunds for returns")}) && location.search === '?view=build' &&
+    document.querySelector('.set-aside-notice[role="status"] p')?.textContent === '“Hold refunds for returns” was set aside.'`,
+    "A Set aside a later read confirmed did not close its confirmation with a notice and stay on Build");
   await wait(`Boolean(document.querySelector('.dp')) && ${earlierFiles} && ${shipmentsSelected} &&
     document.querySelector('[aria-label="Pause build"]:not(:disabled)') !== null`,
     "Setting the added change aside closed the service's files or its selected row");

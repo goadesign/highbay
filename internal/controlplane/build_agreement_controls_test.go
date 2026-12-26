@@ -3,6 +3,8 @@ package controlplane
 
 import (
 	"context"
+	"errors"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -166,7 +168,10 @@ func TestSetAsideAndRestoreAnOpenAgreement(t *testing.T) {
 			assert.Equal(t, before, readBuildFile(t, cp, saved.ChangeID))
 		})
 	}
-	view, err := cp.SetAsideChange(user, request(b, saved.AttemptID))
+	effect, err := cp.SetAsideChange(user, request(b, saved.AttemptID))
+	require.NoError(t, err)
+	assert.Equal(t, "stays_open", effect.Build)
+	view, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, view.OpenBuild)
 	prefix := view.OpenBuild.TargetProgress.Target
@@ -187,8 +192,14 @@ func TestSetAsideAndRestoreAnOpenAgreement(t *testing.T) {
 	}
 	ended, err := cp.SetAsideChange(user, request(a, string(prefix.ID)))
 	require.NoError(t, err)
-	assert.Nil(t, ended.OpenBuild)
+	assert.Equal(t, "ended", ended.Build)
 	assert.Equal(t, []BuildIdentity{{ChangeID: saved.ChangeID, StartedAt: saved.StartedAt}}, team.stopped)
+	// Sending the same request again finds it set aside: it claims no build
+	// effect and stops nothing more.
+	again, err := cp.SetAsideChange(user, request(a, string(prefix.ID)))
+	require.NoError(t, err)
+	assert.Equal(t, "unchanged", again.Build)
+	assert.Len(t, team.stopped, 1)
 
 	for _, tc := range []struct {
 		name, refusal string
@@ -206,6 +217,46 @@ func TestSetAsideAndRestoreAnOpenAgreement(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []*genhighbay.BuildAgreement{b.reference()}, restored.SetAsideAgreements)
 	assert.Equal(t, []*genhighbay.BuildAgreement{a.reference()}, restored.ReadyAgreements)
+	// Setting aside a waiting agreement changes no build.
+	waiting, err := cp.SetAsideChange(user, &genhighbay.SetAsideChangePayload{
+		Agreement: a.reference(), From: genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "unchanged", waiting.Build)
+}
+
+// TestSetAsideFinishesAnUnflushedSave ends a build whose save published the
+// new record but failed to flush it: the reply is an error, so the page
+// treats it as unconfirmed, yet the ended build's workers still stop and a
+// later read shows the agreement set aside.
+func TestSetAsideFinishesAnUnflushedSave(t *testing.T) {
+	t.Parallel()
+	team := &mergeLifecycleTeam{teamServiceFixture: &teamServiceFixture{}}
+	cp := newBuildControlPlane(t, Options{Team: &TeamBinding{Owner: "alice@example.com", Service: team}})
+	user := asCaller("alice@example.com", CallerUser)
+	a := orderedAgreementFixture(t, cp, "a-refunds")
+	card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: a.ChangeID})
+	require.NoError(t, err)
+	saved := numberedTargetFixture(t, cp, card, 1)
+	saved.Targets[0].Agreements = []buildAgreement{a}
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+	cp.mu.Lock()
+	cp.cards.syncBuildDir = func(*os.File) error { return errors.New("flush failed") }
+	cp.mu.Unlock()
+
+	_, err = cp.SetAsideChange(user, &genhighbay.SetAsideChangePayload{
+		Agreement: a.reference(),
+		From: genhighbay.NewAgreementPlacementCurrentTarget(&genhighbay.AgreementPlacementBranchCurrentTarget{
+			TargetID: genhighbay.BuildTargetID(saved.AttemptID),
+		}),
+	})
+	var unflushed *unflushedSaveError
+	require.ErrorAs(t, err, &unflushed)
+	assert.Equal(t, []BuildIdentity{{ChangeID: saved.ChangeID, StartedAt: saved.StartedAt}}, team.stopped)
+	view, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Nil(t, view.OpenBuild)
+	assert.Equal(t, []*genhighbay.BuildAgreement{a.reference()}, view.SetAsideAgreements)
 }
 
 // TestAddToBuildRefusesNonReadySelection refuses a skipped ready agreement
@@ -278,12 +329,16 @@ func TestBuildMembershipKeepsStoppedPredecessor(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, saved.TargetSetup.Reason, stopped.Reason)
 
-	view, err := cp.SetAsideChange(owner, &genhighbay.SetAsideChangePayload{
+	effect, err := cp.SetAsideChange(owner, &genhighbay.SetAsideChangePayload{
 		Agreement: c.reference(),
 		From: genhighbay.NewAgreementPlacementCurrentTarget(&genhighbay.AgreementPlacementBranchCurrentTarget{
 			TargetID: added.Target.ID,
 		}),
 	})
+	require.NoError(t, err)
+	// The build stays open while its stopped setup prepares nothing.
+	assert.Equal(t, "stays_open", effect.Build)
+	view, err := cp.GetWorkspace(owner)
 	require.NoError(t, err)
 	require.NotNil(t, view.OpenBuild)
 	latest := view.OpenBuild.TargetProgress

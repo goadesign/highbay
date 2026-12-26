@@ -1,13 +1,15 @@
 // The page's one Set aside owner: the open confirmation and the place that
-// offered it, the press that confirmation sends, and the notice that tells the
-// person how a press settled once they stopped watching its confirmation.
+// offered it, a record of each press that confirmation sends, and the notices
+// that tell the person how a press settled once they stopped watching its
+// confirmation. The confirmation and a notice show the same record, so they
+// never disagree about one press.
 import { changeRevisionKey, type WorkspaceAddress } from "./domain/journey";
 import type {
   SetAsideOutcome, SetAsidePlace, SetAsidePress, SetAsideSelection,
 } from "./features/build/set-aside-dialog";
 import type { SetAsideNotice } from "./features/build/set-aside-notice";
 import type { BrowserSession, Operations, WorkspaceOverview } from "./types";
-import { settleSetAside } from "./workspace-build-agreements";
+import { listsSetAside, settleSetAside } from "./workspace-build-agreements";
 import type { BuildOperation, WorkspaceRequest } from "./workspace-route";
 
 // SetAsideHost is what the controller reads from and asks of the page.
@@ -17,7 +19,6 @@ interface SetAsideHost {
   refresh: () => Promise<boolean>;
   render: () => void;
   navigate: (address: WorkspaceAddress) => void;
-  visit: () => number;
   // session is the page's signed-in session; a new sign-in is a new object.
   session: () => BrowserSession | null;
   isSessionActive: () => boolean;
@@ -30,34 +31,55 @@ interface SetAsideHost {
 }
 
 // SetAsideOpening is the open confirmation: its own copy of the chosen
-// action, so each opening is a different object to the dialog, and the place
-// that offered it.
+// action, so each opening is a different object, and the place that offered
+// it. withdrawn records that its place stopped offering it while it was open,
+// as a working copy review does when it reads its update again or closes.
+// The page closes it whenever the address changes.
 interface SetAsideOpening {
   selection: SetAsideSelection;
   place: SetAsidePlace;
+  withdrawn: boolean;
 }
 
-// SentSetAsideNotice is a notice with the session whose press produced it.
-type SentSetAsideNotice = SetAsideNotice & { session: BrowserSession | null };
+// SetAsideAttempt records one press: the confirmation that sent it, the
+// request revision it named (id, as changeRevisionKey forms it) and its title
+// as the person confirmed it, whether it left the build or the waiting
+// requests, the session that sent it, and how it stands. Its outcome changes
+// from pending to what its reply proves, and then at most once more: from
+// unconfirmed to set aside, when a read for the same session lists the exact
+// revision as set aside. A later Resume changes what the page lists, never
+// this record.
+interface SetAsideAttempt {
+  opening: SetAsideOpening;
+  id: string;
+  title: string;
+  from: "build" | "waiting";
+  session: BrowserSession | null;
+  outcome: SetAsideOutcome;
+}
 
-// SetAsideState is what the page renders from: the open confirmation, if
-// any, and the notice of the last press that settled unwatched.
+// SetAsideState is what the page renders from: the open confirmation, the
+// latest press, and the presses that report in notices, in the order they
+// came to report there.
 interface SetAsideState {
   opening: SetAsideOpening | undefined;
-  notice: SentSetAsideNotice | undefined;
+  attempt: SetAsideAttempt | undefined;
+  notices: SetAsideAttempt[];
 }
 
-// createSetAsideController owns Set aside for one page. A notice stays across
-// addresses until the person dismisses it, presses Set aside on the same
-// request again, or a later press reports in its place, so a press that
-// settles after the person moved on still reports; it shows only to the
-// session that sent it.
+// createSetAsideController owns Set aside for one page. A press reports in a
+// notice when it settles after the person closed or left its confirmation,
+// when it ended the build, or when a later read confirms it while its
+// confirmation is still open. A notice stays across addresses until the person
+// dismisses it or presses Set aside on the same request again, so a press
+// that settles later still reports, and a press on another request leaves it
+// in place. Notices show only to the session that sent their press.
 export function createSetAsideController(host: SetAsideHost) {
-  const state: SetAsideState = { opening: undefined, notice: undefined };
+  const state: SetAsideState = { opening: undefined, attempt: undefined, notices: [] };
 
   // open shows the confirmation for one action, from the place that offered it.
   function open(selection: SetAsideSelection, place: SetAsidePlace) {
-    state.opening = { selection: { ...selection }, place };
+    state.opening = { selection: { ...selection }, place, withdrawn: false };
     host.render();
   }
 
@@ -67,57 +89,101 @@ export function createSetAsideController(host: SetAsideHost) {
     host.render();
   }
 
-  function dismissNotice() {
-    state.notice = undefined;
+  // withdraw ends the offer of an open confirmation that the review of the
+  // working copy update named update opened, which then offers only Close.
+  function withdraw(update: string) {
+    const opening = state.opening;
+    if (opening === undefined || opening.withdrawn || opening.place.kind !== "working_copy_review" ||
+      opening.place.update !== update) return;
+    opening.withdrawn = true;
     host.render();
   }
 
-  // send sends one confirmed Set aside and settles it (settleSetAside). When
-  // the person still watches the confirmation, it shows a refusal or a lost
-  // reply itself, and a build the press ended moves the page to Work for the
-  // visit that sent it. Otherwise the notice reports the outcome.
-  async function send(
-    payload: Operations["set_aside_change"]["request"], press: SetAsidePress,
-  ): Promise<SetAsideOutcome> {
-    if (!host.claimBuildOperation({ operation: "set_aside_change", payload })) return { kind: "not_sent" };
-    const id = changeRevisionKey(payload.agreement);
-    if (state.notice?.id === id) state.notice = undefined;
-    const startedAt = host.visit();
-    const owner = host.session();
-    const hadBuild = host.workspace()?.open_build !== undefined;
+  // dismissNotice removes the notice of the request revision id.
+  function dismissNotice(id: string) {
+    state.notices = state.notices.filter((notice) => notice.id !== id);
+    host.render();
+  }
+
+  // send sends the open confirmation's Set aside and records how it stands
+  // (SetAsideAttempt). Its own reply decides the outcome (settleSetAside);
+  // the page's read after the reply can only confirm a press that stayed
+  // unconfirmed. When the person still watches the confirmation, a request
+  // set aside closes it, and a press the server says ended the build moves
+  // the page to Work; a refusal or a lost reply stays in the confirmation.
+  // Otherwise a notice reports the outcome.
+  async function send(payload: Operations["set_aside_change"]["request"], press: SetAsidePress): Promise<void> {
+    const opening = state.opening;
+    if (opening === undefined || !host.claimBuildOperation({ operation: "set_aside_change", payload })) return;
+    const attempt: SetAsideAttempt = {
+      opening, id: changeRevisionKey(payload.agreement), title: press.title,
+      from: payload.from.kind === "waiting" ? "waiting" : "build", session: host.session(), outcome: { kind: "pending" },
+    };
+    state.attempt = attempt;
+    state.notices = state.notices.filter((notice) => notice.id !== attempt.id);
     host.render();
     const reply = await host.request("set_aside_change", payload);
     const reread = (reply.ok || reply.kind !== "session") && await host.refresh();
-    const current = owner === host.session() && host.isSessionActive();
-    const read = current && reread ? host.workspace() ?? undefined : undefined;
-    const outcome = settleSetAside(payload, reply, read);
-    if (current) {
-      const ended = outcome.kind === "set_aside" && hadBuild && read !== undefined && read.open_build === undefined;
-      const watched = press.waiting();
-      if (ended && watched && host.visit() === startedAt) host.navigate({ kind: "project" });
-      if (ended || !watched) {
-        const from = payload.from.kind === "waiting" ? "waiting" : "build";
-        const notice: SetAsideNotice = { id, title: press.title, from,
-          ...(outcome.kind === "set_aside" ? { kind: "set_aside", build: from === "waiting" ? undefined : ended ? "ended" : "continues" }
-            : outcome.kind === "refused" ? { kind: "refused", message: outcome.message } : { kind: "unconfirmed" }) };
-        state.notice = { ...notice, session: owner };
-      }
-    }
+    // A press whose session ended or changed meanwhile reports nothing here:
+    // it stays unconfirmed until a read for its own session confirms it.
+    const current = attempt.session === host.session() && host.isSessionActive();
+    const read = current && reread ? host.workspace() : null;
+    const outcome: SetAsideOutcome = current ? settleSetAside(reply, reread) : { kind: "unconfirmed" };
+    attempt.outcome = outcome.kind === "unconfirmed" && read !== null && listsSetAside(read, attempt.id)
+      ? { kind: "set_aside", build: undefined } : outcome;
+    if (current) report(attempt);
     host.releaseBuildOperation();
     host.render();
-    return current ? outcome : { kind: "unconfirmed" };
   }
 
-  // shownNotice is the notice for the page's current session and read. A lost
-  // reply that this read shows set aside reads as set aside.
-  function shownNotice(workspace: WorkspaceOverview): SetAsideNotice | undefined {
-    const notice = state.notice;
-    if (notice === undefined || notice.session !== host.session()) return undefined;
-    const { session: _session, ...shown } = notice;
-    if (shown.kind !== "unconfirmed" ||
-      !workspace.set_aside_agreements.some((agreement) => changeRevisionKey(agreement) === shown.id)) return shown;
-    return { id: shown.id, title: shown.title, from: shown.from, kind: "set_aside", build: undefined };
+  // observe takes each workspace read the page applies. A press whose reply
+  // was lost, or failed without a declared refusal, is set aside once a read
+  // for the session that sent it lists its exact request revision as set
+  // aside. A confirmation still open for that press then closes, and a notice
+  // says the request was set aside; the page stays where the person is.
+  function observe(workspace: WorkspaceOverview) {
+    const attempts = new Set(state.attempt === undefined ? state.notices : [state.attempt, ...state.notices]);
+    for (const attempt of attempts) {
+      if (attempt.outcome.kind !== "unconfirmed" || attempt.session !== host.session() ||
+        !listsSetAside(workspace, attempt.id)) continue;
+      attempt.outcome = { kind: "set_aside", build: undefined };
+      if (state.opening === attempt.opening) {
+        state.opening = undefined;
+        state.notices.push(attempt);
+      }
+    }
   }
 
-  return { state, open, close, dismissNotice, send, shownNotice };
+  // outcome is how the latest press of the open confirmation stands, if it
+  // was pressed. A press another session sent shows as unconfirmed once its
+  // reply is in: this session cannot tell what it did.
+  function outcome(): SetAsideOutcome | undefined {
+    const attempt = state.attempt;
+    if (attempt === undefined || attempt.opening !== state.opening) return undefined;
+    return attempt.outcome.kind === "pending" || attempt.session === host.session()
+      ? attempt.outcome : { kind: "unconfirmed" };
+  }
+
+  // shownNotices are the notices of the page's current session.
+  function shownNotices(): SetAsideNotice[] {
+    return state.notices.flatMap(({ id, title, from, session, outcome }): SetAsideNotice[] => {
+      if (session !== host.session() || outcome.kind === "pending") return [];
+      return [{ id, title, from, ...(outcome.kind === "refused" ? { kind: "refused", message: outcome.message } : outcome) }];
+    });
+  }
+
+  // report shows a press that just settled where the person is: in its own
+  // confirmation while they still watch it, otherwise in a notice. A press
+  // that ended the build also moves a watching person to Work, which shows
+  // that notice.
+  function report(attempt: SetAsideAttempt) {
+    const watched = state.opening === attempt.opening;
+    const settled = attempt.outcome;
+    const ended = settled.kind === "set_aside" && settled.build === "ended";
+    if (watched && settled.kind === "set_aside") state.opening = undefined;
+    if (watched && ended) host.navigate({ kind: "project" });
+    if (!watched || ended) state.notices.push(attempt);
+  }
+
+  return { state, open, close, withdraw, dismissNotice, send, observe, outcome, shownNotices };
 }

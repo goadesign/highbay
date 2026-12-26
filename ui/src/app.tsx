@@ -197,7 +197,7 @@ function openWorkspace(
   });
   const exportAgreed: AgreedDiagramExport = (input) => request("export_agreed_design_view", input);
   const setAsides = createSetAsideController({
-    request, refresh: () => refresh(), render, navigate: (next) => navigate(next), visit: () => visit,
+    request, refresh: () => refresh(), render, navigate: (next) => navigate(next),
     session: () => sessionCtrl.state.session, isSessionActive: sessionCtrl.isActive, workspace: () => workspace,
     claimBuildOperation: (action) => {
       if (pendingBuild !== undefined || !canAct()) return false;
@@ -298,6 +298,8 @@ function openWorkspace(
     }
     const latest = overview.result;
     sessionCtrl.observeWorkspace(latest.version);
+    // Every read can confirm a Set aside whose reply was lost.
+    setAsides.observe(latest);
     if (current.kind === "project-design") {
       currentDesign.observe(latest.current_design_source);
       if (workspace === null) { workspace = latest; render(); }
@@ -679,7 +681,8 @@ function openWorkspace(
     );
     const buildAvailability = pendingBuild !== undefined || proposalPending ? "unavailable" : actionAvailability;
     const endOpenBuild = openBuildExit(workspace, included[0]?.setAside, buildAvailability,
-      (selection) => setAsides.open(selection, "working_copy_review"));
+      (selection, update) => setAsides.open(selection, { kind: "working_copy_review", update }), setAsides.withdraw);
+    const setAsideOpening = setAsides.state.opening;
     const offers = setAsideOffers({ included, waitingAgreements, preparingAgreements, includedSetAside },
       endOpenBuild?.setAside);
     const buildRunAction = buildRunActionState(actionAvailability, target?.id, pendingBuild, missingAgreementTitle, proposalPending);
@@ -914,9 +917,9 @@ function openWorkspace(
             buildToPause = undefined;
             render();
           }}
-          setAside={setAsides.state.opening?.selection}
-          setAsideOffers={setAsides.state.opening === undefined ? [] : offers[setAsides.state.opening.place]}
-          onCloseSetAside={setAsides.close} setAsideNotice={setAsides.shownNotice(workspace)}
+          setAside={setAsideOpening?.selection} setAsideOutcome={setAsides.outcome()}
+          setAsideOffers={setAsideOpening === undefined || setAsideOpening.withdrawn ? [] : offers[setAsideOpening.place.kind]}
+          onCloseSetAside={setAsides.close} setAsideNotices={setAsides.shownNotices()}
           onDismissSetAsideNotice={setAsides.dismissNotice}
           home={hasCurrentDesign || address.kind === "project-design" ? "Work" : session.project_name}
           card={card} selected={selected} mergedDesign={mergedDesign} session={session} workspace={workspace} working={working} changes={changes}

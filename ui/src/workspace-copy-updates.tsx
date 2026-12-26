@@ -16,13 +16,16 @@ import type { WorkspaceActionAvailability, WorkspaceRequest } from "./workspace-
 
 // OpenBuildExit pairs the direct Set aside action for the open build's first
 // request with its current workspace action availability. setAside is the
-// action open confirms, which the confirmation checks while it is open.
+// action open confirms, which the confirmation checks while it is open. open
+// shows that confirmation for the review of the working copy update it
+// names; withdraw ends the offer of a confirmation that review opened.
 export interface OpenBuildExit {
   title: string;
   hasDependentChanges: boolean;
   availability: WorkspaceActionAvailability;
   setAside: SetAsideSelection;
-  open: () => void;
+  open: (update: string) => void;
+  withdraw: (update: string) => void;
 }
 
 // openBuildExit is the direct Set aside for the open build's first included
@@ -30,13 +33,13 @@ export interface OpenBuildExit {
 // A request without its Set aside (its title is unread) or a build whose
 // verification can't be read offers none.
 export function openBuildExit(
-  workspace: WorkspaceOverview, first: SetAsideSelection | undefined,
-  availability: WorkspaceActionAvailability, select: (selection: SetAsideSelection) => void,
+  workspace: WorkspaceOverview, first: SetAsideSelection | undefined, availability: WorkspaceActionAvailability,
+  select: (selection: SetAsideSelection, update: string) => void, withdraw: (update: string) => void,
 ): OpenBuildExit | undefined {
   if (workspace.open_build?.target_progress?.phase === "verification_unreadable" || first?.kind !== "included") return undefined;
   return {
     title: first.title, hasDependentChanges: first.hasDependentChanges, availability, setAside: first,
-    open: () => select(first),
+    open: (update) => select(first, update), withdraw,
   };
 }
 
@@ -256,6 +259,16 @@ function CopyUpdateReview({
         review.reconciliation?.reason === "unrelated_commits" ||
         review.reconciliation?.reason === "different_report"));
   const exitForReview = showBuildExit ? endOpenBuild : undefined;
+  // The Set aside confirmation this review opens ends with the read that
+  // offered it too: once the review reads its update again, stops offering
+  // the exit, or closes, as when the update is resolved in another tab, that
+  // confirmation offers only Close.
+  const withdrawExit = exitForReview?.withdraw;
+  useEffect(() => {
+    if (withdrawExit === undefined) return;
+    const id = update.id;
+    return () => withdrawExit(id);
+  }, [withdrawExit, review, update.id]);
   // A confirmation ends with the read that offered it: Check again or a build
   // change replaces that read and closes the confirmation for good, so the
   // owner confirms only what they read. One whose choice is already on its way
@@ -503,7 +516,7 @@ function CopyUpdateReview({
             {exitForReview !== undefined ? (
               <>
                 <Button variant="primary" availability={exitForReview.availability}
-                  aria-describedby={effectID} onClick={exitForReview.open}>
+                  aria-describedby={effectID} onClick={() => exitForReview.open(update.id)}>
                   Set aside…
                 </Button>
                 <Button variant="secondary" availability={availability} busy={busy} onClick={checkAgain}>Check again</Button>

@@ -1,46 +1,53 @@
 // The confirmation that sets one request aside, from waiting or from the
 // build, states the consequence and stays open until the press settles.
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import type { WorkspaceActionAvailability } from "../../workspace-route";
 import { Button, ModalDialog } from "../../ui";
-import { focusLeftPage, setAsideOrigin, setAsideRowFocus, setAsideRowLeft, type SetAsideOrigin } from "./build-row-focus";
+import {
+  currentSetAsideOrigin, focusLeftPage, setAsideOrigin, setAsideRowFocus, setAsideRowLeft, type SetAsideOrigin,
+} from "./build-row-focus";
 
 // The confirmation retains the exact action and consequence shown when the
 // menu opened: id names the agreed request revision, an included request
 // names the build target its confirm sets it aside from, and the remaining
 // fields decide the consequence the dialog states. confirm sends that exact
-// action for one press (SetAsidePress) and resolves once it settles.
+// action for one press (SetAsidePress); the page's Set aside controller
+// records how it stands, and resolves once it settles.
 export type SetAsideSelection = {
   id: string;
   title: string;
-  confirm: (press: SetAsidePress) => Promise<SetAsideOutcome>;
+  confirm: (press: SetAsidePress) => Promise<void>;
 } & (
   { kind: "included"; targetID: string; endsBuild: boolean; hasDependentChanges: boolean } |
   { kind: "waiting"; holdsApproval: boolean; blocksOrder: boolean }
 );
 
 // SetAsidePress is one press of the confirmation's Set aside: title names the
-// request as the confirmation showed it, and waiting reports whether the
-// person still watches that confirmation.
-export type SetAsidePress = { title: string; waiting: () => boolean };
+// request as the confirmation showed it.
+export type SetAsidePress = { title: string };
 
 // SetAsidePlace is where the person opened a Set aside confirmation, which
 // decides when the page still offers its action: a request's row offers it
 // only with every request title read; a failed verdict names the request from
-// its run; a working copy review the open build waits on offers it while the
-// build's verification can be read.
-export type SetAsidePlace = "request_row" | "verdict" | "working_copy_review";
+// its run; the review of a working copy update (update names it) that the
+// open build waits on offers it while that review shows it.
+export type SetAsidePlace =
+  | { kind: "request_row" }
+  | { kind: "verdict" }
+  | { kind: "working_copy_review"; update: string };
 
-// SetAsideOutcome is how a confirmed Set aside settled. set_aside: the
-// server's reply, or a read after it, shows the exact request revision set
-// aside. not_sent: nothing was sent. refused: the server declared why it did
-// nothing; reread says whether the workspace was read again after the reply,
-// so the confirmation can compare the request's place now. unconfirmed: the
-// reply was lost, or the server failed without saying it did nothing, so the
-// request may be set aside even after a later read.
+// SetAsideOutcome is how one press stands. pending: its reply has not come
+// back. set_aside: the server's reply, or a later workspace read, shows the
+// exact request revision set aside; build is what the server said that press
+// did to the build, and is undefined when it changed no build or only a read
+// confirmed it. refused: the server declared why it did nothing; reread says
+// whether the workspace was read again after the reply, so the confirmation
+// can compare the request's place now. unconfirmed: the reply was lost, or
+// the server failed without saying it did nothing, so the request may be set
+// aside even after a later read.
 export type SetAsideOutcome =
-  | { kind: "set_aside" }
-  | { kind: "not_sent" }
+  | { kind: "pending" }
+  | { kind: "set_aside"; build: "ended" | "stays_open" | undefined }
   | { kind: "refused"; message: string; reread: boolean }
   | { kind: "unconfirmed" };
 
@@ -58,26 +65,21 @@ export type SetAsideOutcome =
 // where to check: the press may still land, so nothing here can keep the
 // request or send it again; a new confirmation starts from the request's row.
 // Once only Close is left, the heading names what happened instead of asking.
-export function SetAsideDialog({ selection, rows, availability, home, onClose }: {
+// The page's Set aside controller owns the press: it closes this confirmation
+// when the press, or a later read, shows the request set aside.
+export function SetAsideDialog({ selection, outcome, rows, availability, home, onClose }: {
   selection: SetAsideSelection | undefined;
+  // outcome is how the latest press of this confirmation stands, if it was
+  // pressed; reopening the request starts a confirmation with none.
+  outcome: SetAsideOutcome | undefined;
   rows: readonly { setAside?: SetAsideSelection }[];
   // home names Work as the page shows it, where set-aside requests are listed.
   home: string;
   availability: WorkspaceActionAvailability;
   onClose: () => void;
 }) {
-  // attempt is the press on one selection: pending until confirm settles,
-  // then its refused or unconfirmed outcome. Another selection has none.
-  const [attempt, setAttempt] = useState<{ selection: SetAsideSelection; outcome?: SetAsideOutcome }>();
-  // shown is the selection on screen now, which a settling press compares
-  // with its own. waitingOn is the press the person still waits on: closing
-  // the dialog stops waiting, and the dialog leaving with its page does not.
-  const shown = useRef(selection);
-  shown.current = selection;
-  const waitingOn = useRef<SetAsideSelection | undefined>(undefined);
-  const own = attempt !== undefined && attempt.selection === selection ? attempt : undefined;
-  const pending = own !== undefined && own.outcome === undefined;
-  const problem = own?.outcome?.kind === "refused" || own?.outcome?.kind === "unconfirmed" ? own.outcome : undefined;
+  const pending = outcome?.kind === "pending";
+  const problem = outcome?.kind === "refused" || outcome?.kind === "unconfirmed" ? outcome : undefined;
   const offered = selection !== undefined && rows.some(({ setAside }) => setAside !== undefined && sameSetAside(setAside, selection));
   // While pending, the dialog keeps what the person confirmed. A lost reply
   // ends this confirmation. After a refusal, Set aside returns only when the
@@ -99,9 +101,10 @@ export function SetAsideDialog({ selection, rows, availability, home, onClose }:
   useLayoutEffect(() => {
     if (closeOnly && focusLeftPage()) document.getElementById("build-set-aside-close")?.focus();
   }, [closeOnly]);
-  // origin is the request row whose action opened this confirmation, if any.
+  // origin is the request row whose action opened this confirmation, if any,
+  // with its list's requests in their current order while it still shows.
   // Closing returns focus to that action; when a Set aside removed the
-  // request from its list, focus goes to the request in its place
+  // request from its list, focus goes to the next request that still shows
   // (setAsideRowFocus). held keeps the origin once the confirmation closed
   // while the request still shows: when a press that settles later, or a
   // later read, then removes the request and the focus with it, focus moves
@@ -118,45 +121,29 @@ export function SetAsideDialog({ selection, rows, availability, home, onClose }:
     }
   }, [selection]);
   useLayoutEffect(() => {
+    if (origin.current !== undefined) origin.current = currentSetAsideOrigin(origin.current);
     const row = held.current;
-    if (row === undefined || !setAsideRowLeft(row)) return;
+    if (row === undefined) return;
+    if (!setAsideRowLeft(row)) {
+      held.current = origin.current;
+      return;
+    }
     held.current = undefined;
     if (focusLeftPage() && window.location.href === row.address) setAsideRowFocus(row)?.focus({ preventScroll: true });
   });
-  // Closing ends this confirmation, so reopening the same request starts
-  // over; a pending press keeps running and settles where the person is.
-  useEffect(() => {
-    if (selection === undefined) setAttempt(undefined);
-  }, [selection]);
-  const close = () => {
-    waitingOn.current = undefined;
-    onClose();
-  };
-  const confirm = async () => {
-    const pressed = selection;
-    if (pressed === undefined) return;
-    waitingOn.current = pressed;
-    setAttempt({ selection: pressed });
-    // The person waits on this press only while its own confirmation is
-    // still on screen: closing it, or leaving the page that held it, ends that.
-    const outcome = await pressed.confirm({
-      title: pressed.title,
-      waiting: () => waitingOn.current === pressed && shown.current === pressed,
-    });
-    if (shown.current !== pressed) return;
-    if (outcome.kind === "set_aside") close();
-    else setAttempt(outcome.kind === "not_sent" ? undefined : { selection: pressed, outcome });
+  const confirm = () => {
+    if (selection !== undefined) void selection.confirm({ title: selection.title });
   };
   // The heading stays one short question or outcome; the request is named
   // once, as the dialog's description, so it is announced with the dialog
   // when focus lands on Close.
   return <ModalDialog id="build-set-aside" open={selection !== undefined}
     title={title} description={selection?.title}
-    onClose={close} returnFocusTo={() => setAsideRowFocus(origin.current)}
+    onClose={onClose} returnFocusTo={() => setAsideRowFocus(origin.current)}
     footer={closeOnly ? undefined : <div className="build-confirm-actions">
-      {keep === undefined ? null : <Button variant="primary" onClick={close}>{keep}</Button>}
+      {keep === undefined ? null : <Button variant="primary" onClick={onClose}>{keep}</Button>}
       <Button variant="secondary" availability={availability} busy={pending} busyLabel="Setting aside…"
-        onClick={() => void confirm()}>Set aside</Button>
+        onClick={confirm}>Set aside</Button>
     </div>}>
     {selection === undefined ? null : <>
       {notice === undefined ? null : <p role="alert">{notice}</p>}

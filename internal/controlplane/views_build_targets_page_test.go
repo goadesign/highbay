@@ -524,12 +524,9 @@ expect(action.body.agreement.change_id === input.older.ChangeID &&
   action.body.agreement.request_revision === input.older.RequestRevision &&
   action.body.from.kind === "waiting" && action.body.from.target_id === undefined,
   "Build did not send the exact revision from waiting");
-expect(action.status === 200, "Build did not save Set aside: " + action.status + " " + action.answer);
-const saved = JSON.parse(action.answer);
-expect(saved.waiting_agreement_details.approval_blockers.some(item =>
-  item.change_id === input.fix.ChangeID && item.request_revision === input.fix.RequestRevision) &&
-  saved.set_aside_agreements.some(item => item.change_id === input.older.ChangeID),
-  "the updated workspace did not keep the required fix and the saved placement");
+// A waiting request leaves no build, so the server reports no build effect.
+expect(action.status === 200 && JSON.parse(action.answer).build === "unchanged",
+  "Build did not save Set aside from waiting: " + action.status + " " + action.answer);
 try {
   await until(() => page.text(waiting).includes(input.fixTitle) &&
     !page.text(waiting).includes(input.olderTitle) && page.text(waiting).includes("Ready to add"),
@@ -540,6 +537,14 @@ try {
   throw new Error(error.message + ": " + JSON.stringify({ status: response?.status,
     ready: overview?.ready_agreements, waiting: overview?.waiting_agreements, page: page.text("main") }));
 }
+// The page's read after the Set aside keeps the required fix and lists the
+// saved placement.
+const read = page.sent("GET", "/workspace/overview").at(-1);
+const current = read?.status === 200 ? JSON.parse(read.answer) : null;
+expect(current?.waiting_agreement_details.approval_blockers.some(item =>
+  item.change_id === input.fix.ChangeID && item.request_revision === input.fix.RequestRevision) &&
+  current.set_aside_agreements.some(item => item.change_id === input.older.ChangeID),
+  "the workspace read after Set aside did not keep the required fix and the saved placement");
 // The notice's link opens Work, which lists the request under Set aside; the
 // notice stays there, now without a link to the page it is on.
 page.$(notice + " a").click();
@@ -1135,14 +1140,14 @@ func (fixture *buildOperationsPageFixture) PauseBuild(
 	return fixture.progress, nil
 }
 
-// SetAsideChange ends the one-agreement target and returns its new placement.
+// SetAsideChange ends the one-agreement target.
 func (fixture *buildOperationsPageFixture) SetAsideChange(
-	ctx context.Context, _ *genhighbay.SetAsideChangePayload,
-) (*genhighbay.WorkspaceOverview, error) {
+	context.Context, *genhighbay.SetAsideChangePayload,
+) (*genhighbay.SetAsideChangeResult, error) {
 	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
 	fixture.aside, fixture.progress = true, nil
-	fixture.mu.Unlock()
-	return fixture.GetWorkspace(ctx)
+	return &genhighbay.SetAsideChangeResult{Build: "ended"}, nil
 }
 
 // RestoreSetAsideChange puts the agreement back in the waiting list.

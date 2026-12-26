@@ -230,7 +230,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const agentsChannelOpen = agentsState.open && agentsState.tab === "channel";
 
   const agreementAvailability = missingAgreementTitle ? "unavailable" : buildAvailability;
-  const selectRowSetAside = (selection: SetAsideSelection) => onSelectSetAside(selection, "request_row");
+  const selectRowSetAside = (selection: SetAsideSelection) => onSelectSetAside(selection, { kind: "request_row" });
   if (address.kind === "build-requests") {
     return <BuildRequestsView build={openBuild === undefined ? undefined : buildAddress}
       included={included} setAside={setAsideAgreements} availability={agreementAvailability}
@@ -481,7 +481,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onSetAside={target?.id !== run.target_id || target.agreements.length < 2 ||
           run.state.type !== "completed" || run.state.value.report.passed ? undefined : (agreement) => {
           const selection = includedSetAside.find((item) => item.id === changeRevisionKey(agreement));
-          if (selection !== undefined) onSelectSetAside({ ...selection, title: agreement.summary }, "verdict");
+          if (selection !== undefined) onSelectSetAside({ ...selection, title: agreement.summary }, { kind: "verdict" });
         }}
         onMerge={!canMerge ? undefined : (review) => onMergeVerdict(
           approval === "recorded" ? "merge_change" : "approve_and_merge",

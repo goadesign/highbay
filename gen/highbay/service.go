@@ -921,7 +921,7 @@ type Service interface {
 	// still waits or belongs to the target the person saw. Dependent designs
 	// return to the Architect for reconciliation. Setting aside the last agreement
 	// ends the build and keeps its working copies and commits.
-	SetAsideChange(context.Context, *SetAsideChangePayload) (res *WorkspaceOverview, err error)
+	SetAsideChange(context.Context, *SetAsideChangePayload) (res *SetAsideChangeResult, err error)
 	// Return an agreement that was set aside to the waiting designs. The Architect
 	// checks it with earlier changes before it becomes eligible to enter a build.
 	RestoreSetAsideChange(context.Context, *BuildAgreement) (res *WorkspaceOverview, err error)
@@ -7084,6 +7084,17 @@ type SetAsideChangePayload struct {
 	Agreement *BuildAgreement
 	// Where the owner saw the agreement before setting it aside.
 	From AgreementPlacement
+}
+
+// SetAsideChangeResult is the result type of the highbay service
+// set_aside_change method.
+type SetAsideChangeResult struct {
+	// ended: no earlier agreement stayed in the build, so the build ended and kept
+	// its working copies and commits. stays_open: the build stays open with its
+	// earlier agreements; this does not say whether its agents are working.
+	// unchanged: the agreement was waiting or already set aside, so this request
+	// changed no build.
+	Build string
 }
 
 // SetParallelBuilderLimitPayload is the payload type of the highbay service
@@ -27431,6 +27442,32 @@ func validatejsonServiceStartupVersionTransport(value jsonServiceStartupVersionT
 	return err
 }
 
+// jsonSetAsideChangeResultTransport stores JSON fields until they have been validated.
+type jsonSetAsideChangeResultTransport struct {
+	// ended: no earlier agreement stayed in the build, so the build ended and kept
+	// its working copies and commits. stays_open: the build stays open with its
+	// earlier agreements; this does not say whether its agents are working.
+	// unchanged: the agreement was waiting or already set aside, so this request
+	// changed no build.
+	Build *string `json:"build"`
+}
+
+// validatejsonSetAsideChangeResultTransport checks decoded JSON before it becomes a service value.
+func validatejsonSetAsideChangeResultTransport(value *jsonSetAsideChangeResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Build == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("build", "body"))
+	}
+	if value.Build != nil {
+		if !(*value.Build == "ended" || *value.Build == "stays_open" || *value.Build == "unchanged") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.build", *value.Build, []any{"ended", "stays_open", "unchanged"}))
+		}
+	}
+	return err
+}
+
 // jsonSeveralRecipientsTransport stores JSON fields until they have been validated.
 type jsonSeveralRecipientsTransport struct {
 }
@@ -46242,6 +46279,14 @@ func validateServiceStartupSubmissionOriginal(value *ServiceStartupSubmission) (
 // validateServiceStartupVersionOriginal checks the original typed value before JSON conversion.
 func validateServiceStartupVersionOriginal(value ServiceStartupVersion) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value", string(value), "^[0-9a-f]{32}$"))
+	return err
+}
+
+// validateSetAsideChangeResultOriginal checks the original typed value before JSON conversion.
+func validateSetAsideChangeResultOriginal(value *SetAsideChangeResult) (err error) {
+	if !(value.Build == "ended" || value.Build == "stays_open" || value.Build == "unchanged") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.build", value.Build, []any{"ended", "stays_open", "unchanged"}))
+	}
 	return err
 }
 
@@ -108801,6 +108846,89 @@ func DecodeServiceStartupVersion(data []byte) (out ServiceStartupVersion, err er
 	}
 	{
 		out = ServiceStartupVersion(body)
+	}
+	return out, nil
+}
+
+// EncodeSetAsideChangeResult turns a service value into JSON using the field names in the Goa design.
+func EncodeSetAsideChangeResult(in *SetAsideChangeResult) ([]byte, error) {
+	if err := checkSetAsideChangeResultValue(in); err != nil {
+		return nil, fmt.Errorf("encode SetAsideChangeResult JSON: %w", err)
+	}
+	if err := validateSetAsideChangeResultOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate SetAsideChangeResult value: %w", err)
+	}
+	var body *jsonSetAsideChangeResultTransport
+	{
+		body = &jsonSetAsideChangeResultTransport{
+			Build: &in.Build,
+		}
+	}
+	if err := validatejsonSetAsideChangeResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate SetAsideChangeResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode SetAsideChangeResult JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateSetAsideChangeResultValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateSetAsideChangeResultValue(in *SetAsideChangeResult) error {
+	if err := checkSetAsideChangeResultValue(in); err != nil {
+		return fmt.Errorf("validate SetAsideChangeResult value: %w", err)
+	}
+	if err := validateSetAsideChangeResultOriginal(in); err != nil {
+		return fmt.Errorf("validate SetAsideChangeResult value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "SetAsideChangeResult")
+	}
+
+	var body *jsonSetAsideChangeResultTransport
+	{
+		body = &jsonSetAsideChangeResultTransport{
+			Build: &in.Build,
+		}
+	}
+	if err := validatejsonSetAsideChangeResultTransport(body); err != nil {
+		return fmt.Errorf("validate SetAsideChangeResult value: %w", err)
+	}
+	return nil
+}
+
+// DecodeSetAsideChangeResult checks JSON field names from the Goa design and returns a service value.
+func DecodeSetAsideChangeResult(data []byte) (out *SetAsideChangeResult, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode SetAsideChangeResult JSON: %w", err)
+	}
+	if err := validateSetAsideChangeResultJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode SetAsideChangeResult JSON: %w", err)
+	}
+	var body *jsonSetAsideChangeResultTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode SetAsideChangeResult JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode SetAsideChangeResult JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode SetAsideChangeResult JSON after first value: %w", err)
+	}
+	if err := validatejsonSetAsideChangeResultTransport(body); err != nil {
+		return out, fmt.Errorf("validate SetAsideChangeResult JSON: %w", err)
+	}
+	{
+		out = &SetAsideChangeResult{
+			Build: *body.Build,
+		}
 	}
 	return out, nil
 }
@@ -185406,6 +185534,42 @@ func validateServiceStartupSubmissionJSONValue(path string, value any, descripti
 	return nil
 }
 
+// validateSetAsideChangeResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSetAsideChangeResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "build":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "ended: no earlier agreement stayed in the build, so the build ended and kept its working copies and commits. stays_open: the build stays open with its earlier agreements; this does not say whether its agents are working. unchanged: the agreement was waiting or already set aside, so this request changed no build.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"build",
+			})
+		}
+	}
+	return nil
+}
+
 // validateSeveralRecipientsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateSeveralRecipientsJSONValue(path string, value any, description string) error {
 	field := path
@@ -216494,6 +216658,36 @@ func checkServiceStartupVersionValue(in ServiceStartupVersion) error {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
+}
+
+// checkSetAsideChangeResultValue checks text and cycles before conversion.
+func checkSetAsideChangeResultValue(in *SetAsideChangeResult) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkSetAsideChangeResultSetAsideChangeResultValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkSetAsideChangeResultSetAsideChangeResultValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkSetAsideChangeResultSetAsideChangeResultValue(in *SetAsideChangeResult, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Build)) {
+			return generatedJSONChildPath("", "build", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
 }
 
 // checkSeveralRecipientsValue checks text and cycles before conversion.
