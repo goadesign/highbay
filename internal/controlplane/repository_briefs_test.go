@@ -1342,6 +1342,8 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 		read, answered            bool
 		action                    genhighbay.BriefAction
 		refusal                   string
+		// stopping names the checkout's check the owner is stopping.
+		stopping string
 	}{
 		{name: "no scope", next: "send_request", action: "start", refusal: "choose the service"},
 		{name: "stale queued", state: "queued", next: "send_request", commit: previous, action: "start", refusal: "commit changed"},
@@ -1363,6 +1365,10 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 		{name: "earlier outcomes before a new scope's uncertain delivery", state: "retry", next: "send_request", commit: current, answered: true, action: "retry"},
 		{name: "uncertain delivery while checks run", state: "retry", next: "wait_for_baseline", commit: current, action: "retry", refusal: "Discover"},
 		{name: "uncertain delivery while imports are checked", state: "retry", next: "checking_service_imports", commit: current, action: "retry", refusal: "Discover"},
+		{name: "stale queued while the dependency check stops", state: "queued", next: "checking_design_dependencies", stopping: stoppedDependencies, commit: previous, action: "none", refusal: "commit changed"},
+		{name: "stale queued while the tests stop", state: "queued", next: "wait_for_baseline", stopping: stoppedBaseline, commit: previous, action: "none", refusal: "commit changed"},
+		{name: "no scope while the dependency check stops", next: "checking_design_dependencies", stopping: stoppedDependencies, action: "none", refusal: "Discover"},
+		{name: "uncertain delivery while the tests stop", state: "retry", next: "wait_for_baseline", stopping: stoppedBaseline, commit: current, action: "retry", refusal: "Discover"},
 		{name: "follow-up owed while checks run", state: "sent", resume: "owed", next: "wait_for_baseline", commit: current, read: true, answered: true, action: "none", refusal: "Discover"},
 		{name: "follow-up owed when ready", state: "sent", resume: "owed", next: "send_request", commit: current, read: true, answered: true, action: "continue"},
 		{name: "follow-up sending", state: "sent", resume: "sending", next: "send_request", commit: current, read: true, answered: true, action: "none"},
@@ -1389,6 +1395,12 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 				Repository: &genhighbay.RepositoryInspection{
 					Commit: new(current), Findings: []*genhighbay.RepositoryFinding{{Code: "no_serving_entrypoint"}},
 				},
+			}
+			switch tc.stopping {
+			case stoppedDependencies:
+				adoption.DependencyCheck = &genhighbay.DependencyCheck{OpID: newOperationID(), Commit: current, State: "stopping"}
+			case stoppedBaseline:
+				adoption.Baseline = &genhighbay.BaselineCheck{OpID: newOperationID(), Commit: current, State: "stopping"}
 			}
 			assert.Equal(t, tc.action, cp.briefNextAction(brief, adoption, nil))
 			err := requireBriefAdoption(brief, adoption)

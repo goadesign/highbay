@@ -1,7 +1,7 @@
 // Connects Discover repository readiness, baseline test repair, and migrate-first
 // legacy cleanup cards to the adoption controller without coupling views to app state.
 import React from "react";
-import { BriefView, type StageSubject } from "./features/brief/brief-view";
+import { BriefView } from "./features/brief/brief-view";
 import { AdoptionPanel, ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
 import { ExistingRepositoryOpening, UnsentFeatureDraft } from "./features/project/discover-opening";
 import { RepositoryFindingFiles } from "./features/project/repository-finding-files";
@@ -9,12 +9,15 @@ import { RepositoryMigrationPanel } from "./features/project/migration-panel";
 import { UnconfirmedCheckNotice } from "./features/project/unconfirmed-check";
 import { RepairCheckCard, TestRepairPanel, type RepairAttentionTerminal } from "./features/project/test-repair-panel";
 import {
-  adoptionLeadsProjectHome, adoptionReadinessBadge, canStartRepositoryBrief, checkoutSetupStep, currentBaselineRecovery,
+  adoptionLeadsProjectHome, adoptionReadinessBadge, canStartRepositoryBrief, checkoutSetupStep,
   currentServiceImports, dependencyCheckFailure, designStartNotice, firstRequestStrategyRepository, hasServiceCheck,
   isUnblockedNewWorkspace, isUnsupportedRepository, needsAdoptionStrategy, needsServiceChoice, repositoryBlockers, requestWaitsOnCheck,
   resolveServiceSelection, resolveStrategySelection, runningCheckFor, serviceCheckStep, shortCommit, stoppableCheck,
   type AdoptionService, type AdoptionStrategy, type OpenRequestCheck,
 } from "./domain/adoption";
+import {
+  checkRecoveryOffered, serviceCheckRequest, serviceCheckRetryable, type ServiceCheckRequest,
+} from "./domain/checkout-recovery";
 import type { WorkspaceAddress } from "./domain/journey";
 import { migrationOffersImportReview } from "./domain/migration";
 import type { Transport } from "./transport";
@@ -28,7 +31,7 @@ import {
 } from "./domain/test-repair";
 import type {
   BriefCorrection, RepositoryMigration, SubmittedBrief, TeamRoleState,
-  TeamSnapshot, TestRepair, WorkspaceAdoption, WorkspaceChange, WorkspaceOverview,
+  TeamSnapshot, TestRepair, WorkspaceAdoption, WorkspaceOverview,
 } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import { startError, startState, type RequestActions } from "./workspace-brief-controller";
@@ -45,9 +48,9 @@ export interface AdoptionCardsOptions {
   baselineContinuesRequest?: boolean;
   hasUnsavedRequest?: boolean;
   inFeatureBrief?: boolean;
-  // migrationNamedByStage: the request page's heading already names the
-  // migration's step, so the migration's card goes by its plain name.
-  migrationNamedByStage?: boolean;
+  // checkoutNamedByStage: the saved request's page heading names the
+  // checked-out commit's setup state, which the cards then don't repeat.
+  checkoutNamedByStage?: boolean;
   // openRequest says how the checkout's check bears on the open saved request.
   openRequest?: OpenRequestCheck;
   migrationDetailsShown?: boolean;
@@ -91,6 +94,7 @@ export function projectDiscoverEntry({
   const entry = discoverOpening ? (
     <ExistingRepositoryOpening key={scope} scope={scope} projectName={projectName}
       adoption={adoption} controller={controller} disabled={disabled} review={review} renderComposer={composer}
+      recoveryOffered={checkRecoveryOffered(workspace)}
       renderReadiness={review === undefined ? undefined : (importReviewEvidence) =>
         renderAdoptionPanel({ ...options, importReviewEvidence })} />
   ) : showComposer ? composer() : migration !== undefined && featureID === undefined && hasUnsavedRequest
@@ -102,7 +106,7 @@ export interface WorkspaceAdoptionCardsProps {
   workspaceAdoption: WorkspaceAdoption | undefined;
   testRepair: TestRepair | undefined;
   migration: RepositoryMigration | undefined;
-  designing?: readonly Pick<WorkspaceChange, "change_id" | "summary" | "state" | "action" | "delivery">[];
+  designing?: readonly ServiceCheckRequest[];
   roles: readonly TeamRoleState[];
   roleAttention: RoleAttentionMap;
   adoption: AdoptionController;
@@ -233,14 +237,9 @@ export function WorkspaceAdoptionCards({
   const evidence = adoption.state.evidence;
   const cleanupAttention = workerAttentionTerminal(roles, roleAttention, "legacy_cleanup", "Legacy cleanup", onOpenTerminal);
   const serviceCheckCommit = workspaceAdoption?.repository.commit;
-  const serviceCheckBrief = workspaceAdoption !== undefined && hasServiceCheck(workspaceAdoption) &&
-    serviceCheckCommit !== undefined
-    ? designing?.find((item) =>
-      item.state !== "proposal" && item.delivery?.commit === serviceCheckCommit &&
-      (migration === undefined || item.change_id === migration.feature_change_id))
-    : undefined;
+  const serviceCheckBrief = serviceCheckRequest(workspaceAdoption, designing, migration);
   const onRetryServiceCheck = onStartSavedBrief !== undefined && serviceCheckCommit !== undefined &&
-    (serviceCheckBrief !== undefined ? serviceCheckBrief.action === "start" : migration !== undefined)
+    serviceCheckRetryable(workspaceAdoption, designing, migration)
     ? () => {
       const id = serviceCheckBrief?.change_id ?? migration?.feature_change_id;
       if (id !== undefined) {
@@ -272,6 +271,73 @@ export function WorkspaceAdoptionCards({
       onNavigate,
     }
     : undefined;
+  // On the saved request's page a migration waiting for its baseline offers
+  // no control: its card hides while it presents a check of its own. The
+  // repository's card holds the step that unblocks it, so that card comes
+  // first. Discover keeps the migration first: there its card presents the
+  // check in the neighbouring steps, and reordering at each check would move
+  // the cards under the reader. Only the migration card changes places, so a
+  // reread never remounts the repository's card or drops its focus.
+  const migrationFollows = options?.inFeatureBrief === true && migration?.state === "waiting_for_baseline";
+  const migrationCard = !showMigrationPanel ? null : (
+    <RepositoryMigrationPanel
+      migration={migration}
+      disabled={disabled}
+      pending={adoption.state.cleanup.pending}
+      error={adoption.state.cleanup.error}
+      confirmedKey={adoption.state.confirmedCleanupKey}
+      diffProblem={migration.cleanup?.candidate === undefined ? undefined
+        : adoption.candidateDiffProblem("cleanup", migration.cleanup.cleanup_id)}
+      diffOpen={diff.open && diff.kind === "cleanup" && diff.subjectID === migration.cleanup?.cleanup_id}
+      failedBaselineCommit={checkoutSetupStep(workspaceAdoption) === "fix_tests" ? workspaceAdoption?.baseline?.commit : undefined}
+      serviceCheck={migrationCheck === undefined || migrationCheckAction === undefined
+        ? undefined
+        : {
+          ...adoptionReadinessBadge(migrationCheck),
+          action: migrationCheckAction,
+          summary: migrationCheckAction === "check_design_dependencies" || migrationCheckAction === "checking_design_dependencies" ||
+            migrationCheckAction === "retry_design_dependencies"
+            ? migration.feature_change_id === undefined ? "Highbay checks design dependencies before planning the migration."
+              : "Your request stays saved. Highbay checks design dependencies before planning the migration."
+            : migration.feature_change_id === undefined ? `Tests passed on commit ${checkedCommit}. Highbay checks service boundaries before planning the migration.`
+              : `Tests passed on commit ${checkedCommit}. Your request stays saved. Highbay checks service boundaries before planning the migration.`,
+          failure: dependencyCheckFailure(migrationCheck) ?? migrationCheck.import_check_failure?.message,
+          notice: designStartNotice(migrationCheck, { commit: checkedCommit }),
+          running: migrationPresentsCheck ? runningCheckFor(migrationCheck, migrationCheck.dependency_check?.op_id) : undefined,
+          start: migration.feature_change_id !== undefined ? startState(requestActions, migration.feature_change_id)
+            : adoption.state.migration.pending === "resume" ? "starting" : "ready",
+          retryError: startError(requestActions, migration.feature_change_id),
+          onRetry: onRetryServiceCheck,
+          onStop: migrationStop === undefined ? undefined : () => void adoption.stopCheck(migrationStop),
+          stopping: migrationStopChange?.pending === "stop",
+          stopError: migrationStopChange?.error ?? null,
+        }}
+      repository={repositoryAtStart}
+      startingCommitShown={showAdoptionPanel && repositoryAtStart !== undefined}
+      boundaryReview={boundaryAtStart}
+      inFeatureBrief={options?.inFeatureBrief}
+      placement={options?.placement}
+      attentionTerminal={cleanupAttention}
+      migrationActionPending={adoption.state.migration.pending}
+      migrationActionError={adoption.state.migration.error}
+      onStopMigration={(changeID) => void adoption.stopMigration(changeID)}
+      onOpenAffectedFiles={adoption.openAffectedFiles}
+      onStartCleanup={(changeID) => void adoption.startLegacyCleanup(changeID)}
+      onSkipCleanup={(changeID) => void adoption.skipLegacyCleanup(changeID)}
+      onApproveCleanup={(cleanupID, candidateCommit, checkOpID) => void adoption.approveLegacyCleanup(cleanupID, candidateCommit, checkOpID)}
+      onDiscardCleanup={(cleanupID) => void adoption.discardLegacyCleanup(cleanupID)}
+      onConfirmChange={adoption.setCleanupConfirmed}
+      onReviewFiles={(id, opener) => adoption.openReviewFiles("cleanup", id, opener)}
+      onRestoreCleanupDiff={(id, commit, check) => void adoption.restoreCandidateDiff("cleanup", id, commit, check)}
+      onReadRestoredDiff={(id, commit, check) => adoption.readRestoredDiff("cleanup", id, commit, check)}
+      onOpenOutput={adoption.openOutput}
+      onOpenStoryReport={(runID) => void adoption.openCleanupStoryReport(runID)}
+      onRetryArchitect={(changeID) => void adoption.resumeMigration(changeID)}
+      onContinue={(changeID, commit) => void adoption.continueMigration(changeID, commit)}
+      onNavigate={onNavigate}
+      onRefresh={onRefresh}
+    />
+  );
   return (
     <>
       {checkNotice === null ? null : <CheckNotice message={checkNotice} adoption={adoption} />}
@@ -301,67 +367,7 @@ export function WorkspaceAdoptionCards({
           onRefresh={onRefresh}
         />
       )}
-      {!showMigrationPanel ? null : (
-        <RepositoryMigrationPanel
-          migration={migration}
-          disabled={disabled}
-          pending={adoption.state.cleanup.pending}
-          error={adoption.state.cleanup.error}
-          confirmedKey={adoption.state.confirmedCleanupKey}
-          diffProblem={migration.cleanup?.candidate === undefined ? undefined
-            : adoption.candidateDiffProblem("cleanup", migration.cleanup.cleanup_id)}
-          diffOpen={diff.open && diff.kind === "cleanup" && diff.subjectID === migration.cleanup?.cleanup_id}
-          failedBaselineCommit={checkoutSetupStep(workspaceAdoption) === "fix_tests" ? workspaceAdoption?.baseline?.commit : undefined}
-          incompleteBaseline={workspaceAdoption?.next_action === "run_baseline" ? currentBaselineRecovery(workspaceAdoption) : undefined}
-          serviceCheck={migrationCheck === undefined || migrationCheckAction === undefined
-            ? undefined
-            : {
-              ...adoptionReadinessBadge(migrationCheck),
-              action: migrationCheckAction,
-              summary: migrationCheckAction === "check_design_dependencies" || migrationCheckAction === "checking_design_dependencies" ||
-                migrationCheckAction === "retry_design_dependencies"
-                ? migration.feature_change_id === undefined ? "Highbay checks design dependencies before planning the migration."
-                  : "Your request stays saved. Highbay checks design dependencies before planning the migration."
-                : migration.feature_change_id === undefined ? `Tests passed on commit ${checkedCommit}. Highbay checks service boundaries before planning the migration.`
-                  : `Tests passed on commit ${checkedCommit}. Your request stays saved. Highbay checks service boundaries before planning the migration.`,
-              failure: dependencyCheckFailure(migrationCheck) ?? migrationCheck.import_check_failure?.message,
-              notice: designStartNotice(migrationCheck, { commit: checkedCommit }),
-              running: migrationPresentsCheck ? runningCheckFor(migrationCheck, migrationCheck.dependency_check?.op_id) : undefined,
-              start: migration.feature_change_id !== undefined ? startState(requestActions, migration.feature_change_id)
-                : adoption.state.migration.pending === "resume" ? "starting" : "ready",
-              retryError: startError(requestActions, migration.feature_change_id),
-              onRetry: onRetryServiceCheck,
-              onStop: migrationStop === undefined ? undefined : () => void adoption.stopCheck(migrationStop),
-              stopping: migrationStopChange?.pending === "stop",
-              stopError: migrationStopChange?.error ?? null,
-            }}
-          repository={repositoryAtStart}
-          startingCommitShown={showAdoptionPanel && repositoryAtStart !== undefined}
-          boundaryReview={boundaryAtStart}
-          inFeatureBrief={options?.inFeatureBrief}
-          namedByStage={options?.migrationNamedByStage}
-          placement={options?.placement}
-          attentionTerminal={cleanupAttention}
-          migrationActionPending={adoption.state.migration.pending}
-          migrationActionError={adoption.state.migration.error}
-          onStopMigration={(changeID) => void adoption.stopMigration(changeID)}
-          onOpenAffectedFiles={adoption.openAffectedFiles}
-          onStartCleanup={(changeID) => void adoption.startLegacyCleanup(changeID)}
-          onSkipCleanup={(changeID) => void adoption.skipLegacyCleanup(changeID)}
-          onApproveCleanup={(cleanupID, candidateCommit, checkOpID) => void adoption.approveLegacyCleanup(cleanupID, candidateCommit, checkOpID)}
-          onDiscardCleanup={(cleanupID) => void adoption.discardLegacyCleanup(cleanupID)}
-          onConfirmChange={adoption.setCleanupConfirmed}
-          onReviewFiles={(id, opener) => adoption.openReviewFiles("cleanup", id, opener)}
-          onRestoreCleanupDiff={(id, commit, check) => void adoption.restoreCandidateDiff("cleanup", id, commit, check)}
-          onReadRestoredDiff={(id, commit, check) => adoption.readRestoredDiff("cleanup", id, commit, check)}
-          onOpenOutput={adoption.openOutput}
-          onOpenStoryReport={(runID) => void adoption.openCleanupStoryReport(runID)}
-          onRetryArchitect={(changeID) => void adoption.resumeMigration(changeID)}
-          onContinue={(changeID, commit) => void adoption.continueMigration(changeID, commit)}
-          onNavigate={onNavigate}
-          onRefresh={onRefresh}
-        />
-      )}
+      {migrationFollows ? null : migrationCard}
       {unconfirmedCheck === undefined ? null : (
         <UnconfirmedCheckNotice
           key={unconfirmedCheck.op_id}
@@ -408,6 +414,7 @@ export function WorkspaceAdoptionCards({
           outputOpen={workspaceAdoption.baseline !== undefined && adoption.isOutputOpen(workspaceAdoption.baseline.op_id)}
           placement={options?.placement}
           inFeatureBrief={options?.inFeatureBrief}
+          checkoutNamedByStage={options?.checkoutNamedByStage}
           openRequest={options?.openRequest}
           onRunBaseline={(commit) => void adoption.runBaseline(commit)}
           onRerunBaseline={(opID) => void adoption.rerunBaseline(opID)}
@@ -426,6 +433,7 @@ export function WorkspaceAdoptionCards({
           )}
         />
       ) : importReviewEvidence}
+      {migrationFollows ? migrationCard : null}
       {showEarlierOutput ? (
         <LinkButton variant="text" disabled={disabled} aria-pressed={adoption.isOutputOpen(previous.op_id)}
           onClick={(event) => adoption.openBaselineOutput(previous.op_id, "Earlier baseline tests failed", event.currentTarget)}>
@@ -550,7 +558,7 @@ export function WorkspaceBriefStage({
   const checkNotice = adoption.checkNotice();
   const adoptionPanel = !showAdoptionPanel && activeRepair === undefined && migrationForBrief === undefined
     ? undefined
-    : (headingNames: StageSubject) => (
+    : (checkoutNamedByStage: boolean) => (
       <WorkspaceAdoptionCards
         workspaceAdoption={workspaceAdoption}
         testRepair={testRepair}
@@ -571,7 +579,7 @@ export function WorkspaceBriefStage({
           baselineContinuesRequest: migrationForBrief === undefined && brief.action === "none" &&
             brief.delivery?.state === "queued" && brief.delivery.commit === currentCommit,
           inFeatureBrief: true,
-          migrationNamedByStage: headingNames === "migration",
+          checkoutNamedByStage,
           openRequest,
           migrationDetailsShown: canStartSaved && postMigrationReady && migrationForBrief.migration_commit !== undefined,
           placement: canStartSaved ? "below" : "above",

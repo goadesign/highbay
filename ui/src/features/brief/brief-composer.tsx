@@ -16,6 +16,9 @@ interface BriefComposerProps {
   savingForRepair?: boolean;
   existingRepository?: boolean;
   submitLabel: string;
+  // submitVariant gives Save or Start less emphasis while the page offers
+  // the step that unblocks the commit, such as a check's Restart.
+  submitVariant: "primary" | "secondary";
   submittingLabel: string;
   startNotice?: string;
   submitHint?: string;
@@ -29,7 +32,8 @@ interface BriefComposerProps {
 // BriefComposer uses the same form for the first request and a later addition or change.
 export function BriefComposer({
   draft, files, saving, disabled, message, architect, strategySelector, serviceSelector, reviewActions,
-  savingForRepair = false, existingRepository = false, submitLabel, submittingLabel, startNotice, submitHint, launchOptions, onWords, onFiles, onSubmit,
+  savingForRepair = false, existingRepository = false, submitLabel, submitVariant, submittingLabel, startNotice, submitHint, launchOptions,
+  onWords, onFiles, onSubmit,
 }: BriefComposerProps) {
   const field = useId();
   const noticeID = startNotice === undefined ? undefined : field + "-start";
@@ -112,7 +116,7 @@ export function BriefComposer({
           <Icon name="paperclip" /> Attach files
         </Button>
         {reviewActions === undefined ? (
-          <Button type="submit" variant="primary" disabled={!canSubmit} aria-describedby={noticeID}>
+          <Button type="submit" variant={submitVariant} disabled={!canSubmit} aria-describedby={noticeID}>
             {saving ? submittingLabel : pending ? "Check saved request" : submitLabel}
           </Button>
         ) : null}

@@ -1,7 +1,10 @@
 // Discover asks what the owner wants to do before it asks for a request.
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { draftKey, saveStoredValue, storedValue } from "../../browser-storage";
-import { needsServiceChoice, resolveServiceSelection, shortCommit, type AdoptionService, type BoundaryReview } from "../../domain/adoption";
+import {
+  checkoutSetupStep, needsServiceChoice, resolveServiceSelection, shortCommit, type AdoptionService, type BoundaryReview,
+} from "../../domain/adoption";
+import { checkoutOwnerStep, stoppedCheckName } from "../../domain/checkout-recovery";
 import type { WorkspaceAdoption } from "../../types";
 import type { AdoptionController } from "../../workspace-adoption-controller";
 import { Button, DetailPane, Icon, LinkButton } from "../../ui";
@@ -12,8 +15,11 @@ type DiscoverGoal = "start" | "feature" | "migration";
 
 // ExistingRepositoryOpening connects observed repository facts to preview,
 // feature entry and standalone migration without changing a feature draft.
+// recoveryOffered says the check card below offers the step that unblocks
+// this commit, which is then the page's main action: the migration's start
+// stays available with less emphasis.
 export function ExistingRepositoryOpening({
-  scope, projectName, adoption, controller, disabled, review, renderComposer, renderReadiness,
+  scope, projectName, adoption, controller, disabled, review, renderComposer, renderReadiness, recoveryOffered,
 }: {
   scope: string;
   projectName: string;
@@ -23,6 +29,7 @@ export function ExistingRepositoryOpening({
   review?: BoundaryReview;
   renderComposer: (keepImportsAt?: string) => React.ReactNode;
   renderReadiness?: (importEvidence?: React.ReactNode) => React.ReactNode;
+  recoveryOffered: boolean;
 }) {
   const viewKey = draftKey(scope, "discover-goal");
   const [goal, setGoal] = useState<DiscoverGoal>(() => {
@@ -46,6 +53,22 @@ export function ExistingRepositoryOpening({
   const commit = repository.commit;
   const branch = repository.branch;
   const baselinePassed = adoption.baseline?.commit === commit && adoption.baseline?.state === "passed";
+  // A check the owner stopped holds anything started on this commit. Each
+  // view states that beside the step it offers: the request form beside
+  // Save, the goals here, and the migration preview under What starts. The
+  // check's own card then names only its state.
+  const stopped = stoppedCheckName(adoption);
+  // A migration started while the checks wait for the owner is saved, and
+  // its planning waits for that step: What starts names it instead of
+  // promising checks Highbay will not run on its own. The header above names
+  // the checked-out commit, and the card that offers the step names its own.
+  // A migration keeps the commit it starts from: after its tests failed,
+  // Highbay runs them again only when the owner reruns them, and tests that
+  // pass on a later commit leave this migration waiting on a changed
+  // checkout. A request instead starts again from the commit with a fix, as
+  // the request form says.
+  const ownerStep = checkoutSetupStep(adoption) === "fix_tests"
+    ? "rerun the tests and they pass on this commit" : checkoutOwnerStep(adoption);
   const serviceRequired = serviceChoice && repository.main_packages.length > 0 &&
     (service === undefined || service.type === "existing" && !repository.main_packages.includes(service.value.package_dir));
   const action = controller.state.migration;
@@ -135,6 +158,7 @@ export function ExistingRepositoryOpening({
               <span>{featureDetail}</span>
             </Button>
           </div>
+          {stopped === undefined ? null : <p className="discover-goals-note">Anything you start on this commit waits until you restart {stopped}.</p>}
         </section>
       ) : view === "feature" ? renderComposer(review?.baseline.op_id) : (
         <section>
@@ -152,15 +176,20 @@ export function ExistingRepositoryOpening({
               </div>
               <div>
                 <dt>What starts</dt>
-                <dd>{baselinePassed ? <>Highbay uses the passing test results for commit <code>{shortCommit(commit)}</code> and finishes any remaining repository checks.</>
+                <dd>{ownerStep !== undefined
+                  ? `Highbay saves the migration. Planning waits until you ${ownerStep}.`
+                  : baselinePassed ? <>Highbay uses the passing test results for commit <code>{shortCommit(commit)}</code> and finishes any remaining repository checks.</>
                   : <>Highbay waits for passing repository checks on commit <code>{shortCommit(commit)}</code>.</>}
                   {" "}You review the plan and approve the files before Highbay applies changes{branch === undefined ? null : <> on <code>{branch}</code></>}.</dd>
               </div>
             </dl>
             {action.error === null ? null : <p className="workspace-error" role="alert">{action.error}</p>}
             {branch === undefined ? <p>Switch to a local Git branch to start migration.</p> : null}
-            <Button type="button" variant="primary" disabled={disabled || commit === undefined || branch === undefined || serviceRequired || action.pending !== null}
-              onClick={() => void startMigration()}>{action.pending === "start" ? "Starting…" : startLabel}</Button>
+            <div className="discover-preview-start">
+              <Button type="button" variant={recoveryOffered ? "secondary" : "primary"}
+                disabled={disabled || commit === undefined || branch === undefined || serviceRequired || action.pending !== null}
+                onClick={() => void startMigration()}>{action.pending === "start" ? "Starting…" : startLabel}</Button>
+            </div>
           </div>
         </section>
       )}

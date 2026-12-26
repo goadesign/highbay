@@ -1,0 +1,102 @@
+// This file derives the one action the owner can take now on a saved request
+// before its first proposal, shown on the request's page and its Designing row.
+package controlplane
+
+import (
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+// briefNextAction derives the owner's next button from the same conditions
+// used when starting or retrying a saved request. Retry sends exactly one
+// notice Highbay could not confirm: the first notice of a request the
+// Architect has neither opened nor reported on, which can be retried while
+// checks still run, or the follow-up that its checks passed. A delivery state
+// of "retry" names the first; any other state with this action names the
+// follow-up. Continue sends a notice the request's checks left due; see
+// awaitsReadinessNotice.
+func (c *ControlPlane) briefNextAction(
+	brief briefRecord, adoption *genhighbay.WorkspaceAdoption, migration *genhighbay.RepositoryMigration,
+) genhighbay.BriefAction {
+	delivery := brief.Delivery
+	if delivery != nil && delivery.Resume == "sending" {
+		// A claimed notice still names the current scope until the post settles.
+		return "none"
+	}
+	if migration != nil && migration.State == migrationOriginalFolderRequired {
+		return "none"
+	}
+	if adoption != nil && (adoption.NextAction == "confirm_check_stopped" || checkoutSetupStep(adoption) == "restart_check") {
+		// Discover's confirmation or restart is the one action until the
+		// owner takes it.
+		return "none"
+	}
+	if adoption != nil && adoption.NextAction == "wait_for_baseline" && adoption.PreviousBaseline != nil {
+		return "none"
+	}
+	if adoption != nil && (adoption.NextAction == "check_design_dependencies" ||
+		adoption.NextAction == "retry_design_dependencies") &&
+		(delivery == nil || delivery.State != "sending") {
+		return "start"
+	}
+	if adoption != nil && (adoption.NextAction == "prepare_service_imports" || adoption.NextAction == "retry_service_imports") &&
+		(migration == nil || migration.State == "waiting_for_baseline") &&
+		(delivery == nil || delivery.State != "sending") {
+		return "start"
+	}
+	if delivery != nil && delivery.Strategy != nil && *delivery.Strategy == "migrate_first" {
+		if migration != nil {
+			switch migration.State {
+			case "retry_architect":
+				return "retry"
+			case "ready_to_plan":
+				return "continue"
+			case "ready", "restart", migrationImportReviewRequired, "unowned_files":
+				return "start"
+			}
+		}
+		return "none"
+	}
+	if adoption == nil || adoption.NextAction == "write_request" {
+		// A request without a delivery has no notice record; the Architect's
+		// read or report shows it already holds the request.
+		if delivery == nil && brief.ArchitectReadAt == nil && brief.Outcomes == nil ||
+			delivery != nil && brief.firstNoticeUnconfirmed() {
+			return "retry"
+		}
+		return "none"
+	}
+	// A failed or held baseline is settled on its own card in Discover.
+	switch checkoutSetupStep(adoption) {
+	case "fix_tests", "retry_check_cleanup", "rerun_baseline":
+		return "none"
+	}
+	if !c.adoptionAllowsBriefStart(adoption) {
+		return "none"
+	}
+	if stoppedCheckSubject(adoption) != "" &&
+		(delivery == nil || adoption.Repository.Commit != nil && delivery.Commit != *adoption.Repository.Commit) {
+		// While the owner's stop finishes, a start would only save the scope
+		// to wait for the restart, as once it finished.
+		return "none"
+	}
+	if delivery == nil || (adoption.NextAction == "review_service_imports" && delivery.State != "sending") {
+		return "start"
+	}
+	if adoption.Repository.Commit != nil && delivery.Commit != *adoption.Repository.Commit {
+		if delivery.State != "sending" {
+			return "start"
+		}
+		return "none"
+	}
+	ready := adoption.NextAction == "send_request"
+	if brief.firstNoticeUnconfirmed() && (ready || briefChecksInProgress(adoption, delivery) != nil) {
+		return "retry"
+	}
+	if ready && delivery.Resume == "retry" {
+		return "retry"
+	}
+	if brief.awaitsReadinessNotice(adoption) {
+		return "continue"
+	}
+	return "none"
+}

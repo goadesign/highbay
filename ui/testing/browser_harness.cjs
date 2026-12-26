@@ -1461,7 +1461,7 @@ const UNCONFIRMED_CHECK_LABELS = {
   stale: "This check changed. Discover shows its current state.",
   request: "Let staff look up an order by its number.",
   save: "Save request",
-  wait: "Your request will wait for confirmation.",
+  wait: "Your request will wait until you confirm the earlier commands stopped.",
   saved: "Your request is saved.",
   // unflushed is the server's whole answer to a confirmation whose save it
   // could not flush, and unflushedStart is how it begins.
@@ -1799,9 +1799,10 @@ const CHECK_STOP_LABELS = {
   restart: "Restart tests",
   restarting: "Restarting…",
   stopped: "Tests stopped",
+  stoppedHeading: "Baseline tests stopped",
   request: "Let staff look up an order by its number.",
   save: "Save request",
-  wait: "Your request will wait until you restart the tests.",
+  wait: "All requests saved on this commit wait until you restart the tests.",
   heading: "Your request is saved",
   holdsRequest: "Design for your request waits until you restart the tests.",
   otherCommit: "Restarting the tests won’t move your request to this commit.",
@@ -1811,7 +1812,9 @@ const CHECK_STOP_LABELS = {
 // runRepositoryCheckStopScenario stops baseline tests whose dependency
 // download outlives the local test budget. The person reaches Stop with Tab,
 // stops with Enter and lands on Restart. Reload keeps the stop. A second
-// commit's tests run at once and are stopped too; checking out the first
+// commit's tests run at once and are stopped too. Restarted from the keyboard
+// there, they leave the focus on the tests' heading, from which Tab reaches
+// Stop, which stops them again. Checking out the first
 // commit again shows its own stop. A request saved there waits, through a
 // reload. With the second commit checked out again, the request's page shows
 // that commit's stop and says restarting it won't move the request there.
@@ -1880,15 +1883,18 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
       features: [{ name: "prefers-color-scheme", value: "light" }],
     }, tab.sessionId);
   };
+  const pressTab = async (target = tab) => {
+    await target.dt.send("Input.dispatchKeyEvent", {
+      type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+    }, target.sessionId);
+    await target.dt.send("Input.dispatchKeyEvent", {
+      type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+    }, target.sessionId);
+  };
   const tabTo = async (label, target = tab) => {
     for (let presses = 0; presses < 80; presses++) {
       if (await evaluate(target, `document.activeElement === (${button(label)})`)) return presses;
-      await target.dt.send("Input.dispatchKeyEvent", {
-        type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
-      }, target.sessionId);
-      await target.dt.send("Input.dispatchKeyEvent", {
-        type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
-      }, target.sessionId);
+      await pressTab(target);
     }
     throw new Error("Tab never reached " + label + ": " + JSON.stringify(await read(target)));
   };
@@ -1937,6 +1943,30 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   await click(CHECK_STOP_LABELS.stop);
   facts.check_stop.second = await waitFor("The next commit's tests did not stop", stopped);
 
+  // Discover's opening shows the held tests without a notice, so a Restart
+  // pressed from the keyboard leaves the focus on the tests' heading, where a
+  // repeated Enter does nothing and Tab reaches Stop. Stop then holds the
+  // commit again.
+  const onHeading = `document.activeElement === document.querySelector('.adoption-baseline h2[data-check-destination]')`;
+  facts.check_stop.discover_restart_tab_presses = await tabTo(CHECK_STOP_LABELS.restart);
+  await pressEnter(tab);
+  await waitFor("A keyboard Restart on Discover did not run the next commit's tests", running);
+  if ((await until(tab, onHeading)).timed_out) {
+    throw new Error("A keyboard Restart on Discover did not leave the focus on the tests' heading: " + JSON.stringify(await read()));
+  }
+  await pressEnter(tab);
+  await sleep(300);
+  facts.check_stop.discover_keyboard_restart = await waitFor("A repeated Enter changed the tests on Discover", running);
+  if (!(await evaluate(tab, onHeading))) {
+    throw new Error("A repeated Enter on Discover moved the focus: " + JSON.stringify(facts.check_stop.discover_keyboard_restart));
+  }
+  await pressTab();
+  if (!(await evaluate(tab, `document.activeElement === (${button(CHECK_STOP_LABELS.stop)})`))) {
+    throw new Error("Tab from the tests' heading on Discover did not reach Stop: " + JSON.stringify(await read()));
+  }
+  await pressEnter(tab);
+  facts.check_stop.second_again = await waitFor("Stop from the keyboard on Discover did not stop the next commit's tests", stopped);
+
   // Back on the first commit, its own stop is shown, and nothing ran.
   await act("return");
   if ((await until(tab, `${shownCommit} === ${JSON.stringify(first)}`)).timed_out) {
@@ -1980,12 +2010,16 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   await capture("check-stop-saved");
 
   // With the second commit checked out, the request's page shows that
-  // commit's stopped tests under its own commit. Restarting them cannot
-  // advance or move this request.
+  // commit's stopped tests under its own commit. The page heading names the
+  // stop, so the tests' row repeats no badge. Restarting them cannot advance
+  // or move this request.
   await act("revisit");
   const otherCommit = `(${shownCommit} === ${JSON.stringify(second)})`;
+  const stoppedUnderHeading = `document.querySelector('main h1')?.textContent.trim() ===
+    ${JSON.stringify(CHECK_STOP_LABELS.stoppedHeading)} && !head.includes(${JSON.stringify(CHECK_STOP_LABELS.stopped)}) &&
+    actions.includes(${JSON.stringify(CHECK_STOP_LABELS.restart)}) && !actions.includes(${JSON.stringify(CHECK_STOP_LABELS.stop)})`;
   facts.check_stop.saved_elsewhere = await waitFor("The saved request did not show the second commit's stop",
-    `${stopped} && ${otherCommit}`);
+    `${stoppedUnderHeading} && ${otherCommit}`);
   const requestWait = `document.querySelector('main').innerText.includes(${JSON.stringify(CHECK_STOP_LABELS.holdsRequest)})`;
   if (facts.check_stop.saved_elsewhere.copy !== CHECK_STOP_LABELS.otherCommit || await evaluate(tab, requestWait)) {
     throw new Error("The second commit's stop misnamed what it means for the request: " +
@@ -2068,12 +2102,7 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
   if (!(await evaluate(tab, onNotice))) {
     throw new Error("A repeated Enter moved the focus: " + JSON.stringify(facts.check_stop.keyboard_restart));
   }
-  await tab.dt.send("Input.dispatchKeyEvent", {
-    type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
-  }, tab.sessionId);
-  await tab.dt.send("Input.dispatchKeyEvent", {
-    type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
-  }, tab.sessionId);
+  await pressTab();
   if (!(await evaluate(tab, `document.activeElement === (${button(CHECK_STOP_LABELS.stop)})`))) {
     throw new Error("Tab from the notice did not reach Stop: " + JSON.stringify(await read()));
   }
@@ -6412,6 +6441,10 @@ async function runHeldBaselineCleanupScenario(dt, input, facts) {
   const check = "document.querySelector('.adoption-baseline-head')?.textContent";
   const pending = `Boolean(${check}?.includes('Waiting for cleanup') && (${retry}) && (${fresh}) && ${noRunning})`;
   const unavailable = `Boolean(${check}?.includes('Needs fresh check') && !(${retry}) && (${fresh}) && ${noRunning})`;
+  // A request saved on another commit names the checkout's cleanup wait in
+  // its page heading, so the tests' row repeats no badge.
+  const pendingUnderHeading = `Boolean(document.querySelector('main h1')?.textContent === 'Waiting for cleanup' &&
+    (${check}) !== undefined && !${check}.includes('Waiting for cleanup') && (${retry}) && (${fresh}) && ${noRunning})`;
   const viewportSizes = BRIEF_VIEWPORTS.filter(([width]) => [1280, 390, 320].includes(width));
   async function expect(expression, message) {
     if ((await until(tab, expression)).timed_out) throw new Error(message);
@@ -6516,7 +6549,7 @@ async function runHeldBaselineCleanupScenario(dt, input, facts) {
   const passing = (await readBrowserWorkspace(tab, input)).adoption.baseline;
   if (passing.verdict !== "passed") throw new Error("Cleanup did not retain the passing verdict");
   await navigate(tab, savedURL);
-  await capture("request-passed", pending);
+  await capture("request-passed", pendingUnderHeading);
   await navigate(tab, work);
   await expect(pending, "Work lost the passing hold on reopen");
   await putFixture("finish-check-cleanup?restore=true");

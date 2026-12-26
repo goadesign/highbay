@@ -205,6 +205,32 @@ func validateStoppedChecks(entries []stoppedCheck) error {
 	return nil
 }
 
+// stoppedCheckSubject names, in the owner's words, the check the owner
+// stopped when that stop is the checkout's own step, from the checkout's
+// readiness: while the stop still finishes and once it has. Every request
+// saved on that commit waits for the owner's restart of that check. It
+// returns "" when no stop is the step, also while repository blockers or a
+// check to confirm come first.
+func stoppedCheckSubject(adoption *genhighbay.WorkspaceAdoption) string {
+	dependencies := adoption.DependencyCheck
+	switch checkoutSetupStep(adoption) {
+	case "checking_design_dependencies":
+		if dependencies != nil && dependencies.State == "stopping" {
+			return "the dependency check"
+		}
+	case "wait_for_baseline":
+		if adoption.Baseline != nil && adoption.Baseline.State == "stopping" {
+			return "the tests"
+		}
+	case "restart_check":
+		if dependencies != nil && dependencies.State == "stopped" {
+			return "the dependency check"
+		}
+		return "the tests"
+	}
+	return ""
+}
+
 // repairRefusal refuses a test repair on the stopped checkout before any Go
 // command starts: the repair would resolve the commit's dependencies, the work
 // the stop ended. next is the step Discover shows the owner: restart_check, or

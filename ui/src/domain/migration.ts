@@ -4,7 +4,7 @@ import type {
   LegacyCleanup, LegacyCleanupCandidate, RepositoryMigration, TestRepair,
   VerificationRun, WorkspaceChange,
 } from "../types";
-import { shortCommit, type AdoptionBadgeVariant, type CheckDetails } from "./adoption";
+import { shortCommit, type AdoptionBadgeVariant } from "./adoption";
 import { repairRowLabel, type ReviewReadFailure } from "./test-repair";
 
 export interface MigrationStatusSummary {
@@ -112,7 +112,6 @@ export function migrationOffersImportReview(migration: RepositoryMigration | und
 export function migrationStatusSummary(
   migration: RepositoryMigration,
   failedBaselineCommit?: string,
-  incompleteBaseline?: Pick<CheckDetails, "title">,
 ): MigrationStatusSummary {
   const startShort = shortCommit(migration.starting_commit) ?? migration.starting_commit;
   const checkedShort = shortCommit(failedBaselineCommit ?? migration.checkout_commit);
@@ -121,10 +120,6 @@ export function migrationStatusSummary(
   const standalone = migration.feature_change_id === undefined;
   switch (migration.state) {
     case "waiting_for_baseline":
-      if (incompleteBaseline !== undefined) {
-        return { badgeVariant: "warning", badgeLabel: incompleteBaseline.title,
-          detail: standalone ? "Migration can continue after a passing check." : "Your request is saved. Migration can continue after a passing check." };
-      }
       if (failedBaselineCommit !== undefined) {
         return {
           badgeVariant: "warning",
@@ -132,10 +127,12 @@ export function migrationStatusSummary(
           detail: `Baseline tests failed on commit ${checkedShort}. Fix the failing tests to continue.`,
         };
       }
+      // The repository card beside this one names the check that holds
+      // the migration, so this card names none.
       return {
         badgeVariant: "accent",
-        badgeLabel: "Waiting for baseline",
-        detail: standalone ? "The Architect can plan the move after the repository checks pass." : "Your request is saved. Highbay can plan the migration once the baseline tests pass.",
+        badgeLabel: "Waiting for checks",
+        detail: `${standalone ? "" : "Your request is saved. "}Highbay can plan the migration after the repository checks pass.`,
       };
     case "waiting_for_architect":
       return {

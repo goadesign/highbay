@@ -46,6 +46,16 @@
   gap: var(--s3);
 }
 
+/* The note under the goals states what holds anything they start, read as
+   part of the choice, like the note beside Save on the request form. */
+.discover-goals-note {
+  max-inline-size: 68ch;
+  margin: var(--s3) 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .discover-goals > .ui-button {
   display: grid;
   align-content: start;
@@ -108,6 +118,14 @@
   border-radius: var(--r-md);
   padding: var(--s4);
   margin-block-start: var(--s3);
+}
+
+/* Start gives up its emphasis while the check card below offers the
+   commit's next step, so its row keeps a primary button's height. */
+.discover-preview-start {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--primary-control-block-size);
 }
 
 .discover-preview dl {

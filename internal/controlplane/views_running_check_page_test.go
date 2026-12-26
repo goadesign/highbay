@@ -127,7 +127,7 @@ const showing = async (page, label, predicate) => {
 // its own line while Stop can be used.
 const contactAt = /^Highbay last answered at (\d{1,2}:\d{2}:\d{2}(?:\s[AP]M)?)\.$/;
 const purpose = "These tests show which failures were already present before your change.";
-const holds = "If you stop the tests, design for every request saved on this commit waits until you restart them.";
+const holds = "Stopping the tests puts design on hold for all requests saved on this commit until you restart them.";
 const one = "Running tests: 1 package checked.";
 const two = "Running tests: 2 packages checked.";
 const page = await openPage(origin, { link: input.link });
