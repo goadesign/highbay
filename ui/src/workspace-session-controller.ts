@@ -4,7 +4,7 @@ import type { UpdateProgress } from "./features/project/update-view";
 import { send } from "./transport";
 import type { BrowserSession, OperationName, Operations, UpdateStatusResult } from "./types";
 import { saveStoredValue, storedValue } from "./browser-storage";
-import { browserPause, sessionKey, type SessionStatus } from "./workspace-route";
+import { browserPause, sessionKey, type SessionStatus, type WorkspaceActionAvailability } from "./workspace-route";
 
 const updateDeadlineMS = 30000;
 
@@ -47,8 +47,12 @@ export function createSessionController(
     return state.status === "active";
   }
 
-  function isUpdating(): boolean {
-    return state.updateProgress?.kind === "installing" || state.updateProgress?.kind === "restarting";
+  // Report whether an unavailable action can stay focusable during a
+  // reconnect. Session end, updates and a replaced workspace disable it.
+  function actionAvailability(reconnecting: boolean, workspaceReplaced: boolean): WorkspaceActionAvailability {
+    if (!isActive() || state.updateProgress?.kind === "installing" || isRestarting()) return "unavailable";
+    if (!reconnecting) return "available";
+    return workspaceReplaced ? "unavailable" : "reconnecting";
   }
 
   function isRestarting(): boolean {
@@ -283,7 +287,7 @@ export function createSessionController(
   return {
     state,
     isActive,
-    isUpdating,
+    actionAvailability,
     isRestarting,
     request,
     probe,

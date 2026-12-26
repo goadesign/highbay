@@ -35,7 +35,7 @@ import type {
 } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import { startError, startState, type RequestActions } from "./workspace-brief-controller";
-import type { DesignNoteDraft } from "./workspace-route";
+import type { DesignNoteDraft, WorkspaceActionAvailability } from "./workspace-route";
 import type { GuideStageWork } from "./workspace-stage-activity";
 import type { CorrectionRow, DiscoverCorrectionTarget } from "./domain/corrections";
 
@@ -455,8 +455,7 @@ export interface WorkspaceBriefStageProps {
   team: TeamSnapshot;
   roleAttention: RoleAttentionMap;
   adoption: AdoptionController;
-  disconnected?: boolean;
-  disabled: boolean;
+  actionAvailability: WorkspaceActionAvailability;
   requestActions: RequestActions;
   savedServiceChoices: Readonly<Record<string, AdoptionService>>;
   savedStrategyChoices: Readonly<Record<string, AdoptionStrategy>>;
@@ -488,13 +487,14 @@ export interface WorkspaceBriefStageProps {
 // baseline repair, migrate-first cleanup, and saved start-parameter controls.
 export function WorkspaceBriefStage({
   brief, draftScope, guideWork, designAddress, workspaceAdoption, testRepair, migration, team, roleAttention, adoption,
-  disconnected = false, disabled, requestActions,
+  actionAvailability, requestActions,
   savedServiceChoices, savedStrategyChoices, activeNote, sendingNote,
   onChangeSavedService, onChangeSavedStrategy,
   onStartSavedBrief, onSendBrief, onContinueDesign,
   onCorrect, onDraftNote, onCancelNote,
   onSendNote, onOpenModels, onOpenTerminal, onNavigate, onRefresh, request,
 }: WorkspaceBriefStageProps): React.ReactElement {
+  const disabled = actionAvailability !== "available";
   const changeID = brief.change_id;
   const action = requestActions.get(changeID);
   const start = startState(requestActions, changeID);
@@ -608,10 +608,10 @@ export function WorkspaceBriefStage({
       originalRepairEvidence={testRepair !== undefined && originalProof !== undefined && originalProofDiverged(originalProof) ? (
         <RepairCheckCard heading="Original tests against the fix" kind="original" check={originalProof} commit={testRepair.base_commit}
           outputButtonLabel="View original test output" outputTitle="Original test output"
-          disabled={disabled || disconnected} onOpenOutput={adoption.openOutput} />
+          disabled={disabled} onOpenOutput={adoption.openOutput} />
       ) : undefined}
       importReview={review === undefined ? undefined : (
-        <ServiceBoundaryReview review={review} disabled={disabled || disconnected || start === "held" || needNewService}
+        <ServiceBoundaryReview review={review} disabled={disabled || start === "held" || needNewService}
           starting={start === "starting"} continuingRequest={continuingReview} omitHeading
           outputOpen={adoption.isOutputOpen(review.baseline.op_id)} onOpenFiles={adoption.openAffectedFiles}
           onOpenOutput={adoption.openOutput}
@@ -643,7 +643,7 @@ export function WorkspaceBriefStage({
         />
       ) : undefined}
       team={team}
-      disabled={disabled || disconnected}
+      actionAvailability={actionAvailability}
       sending={action?.step === "notify" && action.pending}
       actionError={action?.error ?? null}
       start={start}

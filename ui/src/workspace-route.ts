@@ -15,6 +15,8 @@ export const sessionKey = "highbay.session";
 export const activityPreferenceKey = "highbay.activity-panel";
 
 export type SessionStatus = "starting" | "active" | "ended" | "signed-out";
+// A reconnect can keep a saved request action focusable while the session stays active.
+export type WorkspaceActionAvailability = "available" | "reconnecting" | "unavailable";
 export type AgentsTab = "activity" | "channel";
 export type WorkspaceStageName = "Discover" | "Design" | "Build" | "Validate";
 
