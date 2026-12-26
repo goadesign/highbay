@@ -21,7 +21,9 @@ export interface OpenBuildExit {
 }
 
 interface CopyUpdateActions {
-  disabled: boolean;
+  // availability is the workspace's action availability. While the workspace
+  // reconnects, every review action keeps its place and focus and waits.
+  availability: WorkspaceActionAvailability;
   request: WorkspaceRequest;
   onRefresh: () => void;
 }
@@ -62,7 +64,7 @@ export function WorkspaceCopyUpdates({
 }
 
 function CopyUpdateNotice({
-  update, buildState, endOpenBuild, withinDetail, disabled, request, onRefresh,
+  update, buildState, endOpenBuild, withinDetail, availability, request, onRefresh,
 }: CopyUpdateActions & {
   update: WorkingCopyUpdate;
   buildState: string;
@@ -96,20 +98,20 @@ function CopyUpdateNotice({
         {withinDetail ? null : <p>{roleName} · <code>{update.folder}</code></p>}
       </div>
       <div className="adoption-actions">
-        <Button ref={opener} variant="secondary" disabled={disabled} onClick={() => setOpened(true)}>
+        <Button ref={opener} variant="secondary" availability={availability} onClick={() => setOpened(true)}>
           Review working copy
         </Button>
       </div>
       {opened ? <CopyUpdateReview update={update} buildState={buildState}
         endOpenBuild={endOpenBuild} roleName={roleName}
-        disabled={disabled} request={request} returnFocusTo={opener} onClose={() => setOpened(false)}
+        availability={availability} request={request} returnFocusTo={opener} onClose={() => setOpened(false)}
         onResolved={() => { setOpened(false); onRefresh(); }} /> : null}
     </section>
   );
 }
 
 function CopyUpdateReview({
-  update, buildState, endOpenBuild, roleName, disabled, request, returnFocusTo, onClose, onResolved,
+  update, buildState, endOpenBuild, roleName, availability, request, returnFocusTo, onClose, onResolved,
 }: Omit<CopyUpdateActions, "onRefresh"> & {
     update: WorkingCopyUpdate;
     buildState: string;
@@ -194,6 +196,9 @@ function CopyUpdateReview({
     review !== undefined && confirmReleaseDeleted.reviewVersion === review.review_version;
   const effectID = `copy-update-effect-${update.id}`;
   const busy = (loading && error === undefined) || resolving;
+  // File links follow FileReviewRows' shared contract: like every file list,
+  // they open only on a current session.
+  const filesClosed = busy || availability !== "available";
   const restoreLabel = canRestoreMissing
     ? (previousPreparation === undefined ? "Recreate copy" : retryRestoreLabel)
     : undefined;
@@ -419,25 +424,22 @@ function CopyUpdateReview({
           <div className="adoption-actions">
             {exitForReview !== undefined ? (
               <>
-                <Button variant="primary"
-                  disabled={exitForReview.availability === "unavailable"}
-                  aria-disabled={exitForReview.availability === "reconnecting" || undefined}
-                  aria-describedby={effectID}
-                  onClick={exitForReview.availability === "available" ? exitForReview.open : undefined}>
+                <Button variant="primary" availability={exitForReview.availability}
+                  aria-describedby={effectID} onClick={exitForReview.open}>
                   Set aside…
                 </Button>
-                <Button variant="secondary" disabled={disabled} busy={busy} onClick={checkAgain}>Check again</Button>
+                <Button variant="secondary" availability={availability} busy={busy} onClick={checkAgain}>Check again</Button>
               </>
             ) : (
               <>
                 {primaryAction !== undefined ? (
-                  <Button variant="primary" disabled={disabled} busy={busy}
+                  <Button variant="primary" availability={availability} busy={busy}
                     aria-describedby={effectID} onClick={primaryAction.onClick}>
                     {primaryAction.label}
                   </Button>
                 ) : null}
                 {primaryAction === undefined || canRestoreMissing ? (
-                  <Button variant="secondary" disabled={disabled} busy={busy} onClick={checkAgain}>Check again</Button>
+                  <Button variant="secondary" availability={availability} busy={busy} onClick={checkAgain}>Check again</Button>
                 ) : null}
               </>
             )}
@@ -461,7 +463,7 @@ function CopyUpdateReview({
                       : () => changeStagedPage(setupSource.next_page),
                   }} />
                 <FileReviewRows label="Staged files in Git now" files={setupSource.files}
-                  disabled={busy || disabled}
+                  disabled={filesClosed}
                   onOpen={(key, opener) => openFile(setupSource.files, "Staged change", key, opener)} />
               </>}
           </section>
@@ -480,14 +482,14 @@ function CopyUpdateReview({
                     onNext: review.next_page === undefined ? undefined
                       : () => changeComparisonPage(review.next_page),
                   }} />
-                <FileReviewRows label="Affected tracked files" files={review.files} disabled={busy || disabled}
+                <FileReviewRows label="Affected tracked files" files={review.files} disabled={filesClosed}
                   onOpen={(key, opener) => openFile(review.files, "Recorded update", key, opener)} />
               </>}
           </section>
         )}
       </div>
       {selected === undefined ? null : <CopyUpdateFile key={selected.file.key} updateID={update.id}
-        file={selected.file} diffLabel={selected.diffLabel} disabled={disabled} request={request} />}
+        file={selected.file} diffLabel={selected.diffLabel} availability={availability} request={request} />}
       <ModalDialog id={`copy-recreate-${update.id}`} open={restorationOpen}
         title={confirmRestoration?.previous === undefined ? "Recreate deleted copy?" : "Create a new copy?"}
         initialFocus={cancelRestoration} dismissible={!resolving}
@@ -495,7 +497,7 @@ function CopyUpdateReview({
         footer={<>
           <Button ref={cancelRestoration} variant="secondary" disabled={resolving}
             onClick={() => setConfirmRestoration(undefined)}>Cancel</Button>
-          <Button variant="primary" disabled={disabled} busy={resolving}
+          <Button variant="primary" availability={availability} busy={resolving}
             onClick={() => {
               if (confirmRestoration !== undefined) void restoreMissing(confirmRestoration.reviewVersion);
             }}>
@@ -521,7 +523,7 @@ function CopyUpdateReview({
         footer={<>
           <Button ref={cancelResolution} variant="secondary" disabled={resolving}
             onClick={() => setConfirmResolution(undefined)}>Cancel</Button>
-          <Button variant="primary" disabled={disabled} busy={resolving}
+          <Button variant="primary" availability={availability} busy={resolving}
             onClick={() => {
               if (confirmResolution !== undefined) {
                 void resolve(confirmResolution.resolution, confirmResolution.reviewVersion);
@@ -551,7 +553,7 @@ function CopyUpdateReview({
         footer={<>
           <Button ref={cancelReleaseDeleted} variant="secondary" disabled={resolving}
             onClick={() => setConfirmReleaseDeleted(undefined)}>Cancel</Button>
-          <Button variant="primary" disabled={disabled} busy={resolving}
+          <Button variant="primary" availability={availability} busy={resolving}
             onClick={() => {
               if (confirmReleaseDeleted !== undefined) {
                 void resolve("release_deleted", confirmReleaseDeleted.reviewVersion);
@@ -597,11 +599,11 @@ function PreviousPreparationWarning({ previous }: {
 }
 
 // CopyUpdateFile opens the exact reviewed Git versions for one listed file.
-function CopyUpdateFile({ updateID, file, diffLabel, disabled, request }: {
+function CopyUpdateFile({ updateID, file, diffLabel, availability, request }: {
   updateID: string;
   file: WorkingCopyUpdateFile;
   diffLabel: SelectedCopyFile["diffLabel"];
-  disabled: boolean;
+  availability: WorkspaceActionAvailability;
   request: WorkspaceRequest;
 }) {
   const [detail, setDetail] = useState<FileChangeDetail>();
@@ -621,7 +623,8 @@ function CopyUpdateFile({ updateID, file, diffLabel, disabled, request }: {
       : error === undefined ? <p role="status">Reading the reviewed file versions…</p>
       : <>
         <p className="workspace-error" role="alert">{error}</p>
-        <Button variant="secondary" disabled={disabled} onClick={() => { setError(undefined); setAttempt(attempt + 1); }}>
+        <Button variant="secondary" availability={availability}
+          onClick={() => { setError(undefined); setAttempt(attempt + 1); }}>
           Try again
         </Button>
       </>}

@@ -5,6 +5,7 @@ import type { CorrectionTarget, CorrectionVersion, DiscoverCorrectionTarget } fr
 import type { SubjectReadError } from "./domain/subject-read";
 import { changeRevisionKey, isProposalOverview, workspaceURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import { retryableRead, type Failure } from "./transport";
+import type { ActionAvailability } from "./ui";
 import type {
   BuildAgreement, BuildVerificationList, ChangeBuild, ChangeCard, ChangeRevision, DecisionSubmission, DesignUpdate,
   OperationName, Operations, ProposedRevision, StudioSnapshot, SubmittedBrief, TeamSnapshot,
@@ -15,8 +16,10 @@ export const sessionKey = "highbay.session";
 export const activityPreferenceKey = "highbay.activity-panel";
 
 export type SessionStatus = "starting" | "active" | "ended" | "signed-out";
-// A reconnect can keep a saved request action focusable while the session stays active.
-export type WorkspaceActionAvailability = "available" | "reconnecting" | "unavailable";
+// The workspace session decides whether actions can run: "reconnecting" while
+// an active session waits for its next fresh read, "unavailable" once another
+// tab replaced it. Buttons map it through the shared ActionAvailability.
+export type WorkspaceActionAvailability = ActionAvailability;
 export type AgentsTab = "activity" | "channel";
 export type WorkspaceStageName = "Discover" | "Design" | "Build" | "Validate";
 

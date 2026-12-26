@@ -704,7 +704,7 @@ function openWorkspace(
     const composer = (keepImportsAt?: string) => brief.renderComposer(shown, disabled, keepImportsAt);
     const missingAgreementTitle = hasMissingAgreementTitle(workspace, target?.agreements, agreementTitles);
     const {
-      agreementRow, included, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements,
+      agreementRow, included, includedSetAside, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements,
     } = buildWorkspaceAgreementLists(
       workspace,
       agreementTitles,
@@ -855,7 +855,7 @@ function openWorkspace(
           building={building}
           missingAgreementTitle={missingAgreementTitle}
           agreementRow={agreementRow}
-          included={included}
+          included={included} includedSetAside={includedSetAside}
           waitingAgreements={waitingAgreements}
           preparingAgreements={preparingAgreements}
           buildWaitingAgreements={buildWaitingAgreements}
@@ -942,7 +942,7 @@ function openWorkspace(
             buildToPause = undefined;
             render();
           }}
-          setAside={setAside}
+          setAside={setAside} includedSetAside={includedSetAside}
           onCloseSetAside={() => { setAside = undefined; render(); }}
           card={card} selected={selected} mergedDesign={mergedDesign} session={session} workspace={workspace} working={working} changes={changes}
           buildStatus={heading} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey} settledWorkerHandles={settledWorkers}
