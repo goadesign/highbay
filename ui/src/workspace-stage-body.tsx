@@ -9,7 +9,7 @@ import {
 } from "./features/build/build-view";
 import type { SetAsideSelection } from "./features/build/set-aside-dialog";
 import { WorkspaceBuildStage } from "./workspace-build-stage";
-import { WorkspaceCopyUpdates } from "./workspace-copy-updates";
+import { CopyUpdateReviews, WorkspaceCopyUpdates } from "./workspace-copy-updates";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
 import { waitingBuildActions } from "./workspace-build-agreements";
 import { WorkspaceDesignTab } from "./workspace-design-tab";
@@ -285,8 +285,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         composer={discover.entry}
         onNavigate={onNavigate}
         build={<>
-          <WorkspaceCopyUpdates workspace={workspace} availability={actionAvailability}
-            endOpenBuild={endOpenBuild} request={request} onRefresh={onRefresh} />
+          <CopyUpdateReviews workspace={workspace} availability={actionAvailability}
+            endOpenBuild={endOpenBuild} request={request} onRefresh={onRefresh}>
+            {(openReview) => <WorkspaceCopyUpdates updates={workspace.working_copy_updates}
+              availability={actionAvailability} onOpenReview={openReview} />}
+          </CopyUpdateReviews>
           {workspace.tester_check_recovery === undefined || heading !== undefined ? null :
             <WorkspaceTesterCheck check={workspace.tester_check_recovery} adoption={adoption} disabled={disabled} />}
           {build}

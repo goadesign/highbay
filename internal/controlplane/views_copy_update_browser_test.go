@@ -1,7 +1,7 @@
 //go:build browser && (darwin || linux)
 
 // This file drives the owner from a saved interrupted Git update on Build
-// to its inspection and restoration in Project after dropping the build.
+// to its inspection and restoration in Project after the build ends.
 package controlplane
 
 import (
@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/stretchr/testify/require"
 )
@@ -70,12 +69,6 @@ func TestInterruptedWorkingCopyUpdateInARealBrowser(t *testing.T) {
 	<-cp.builderSlotTurns[0]
 
 	ps := startPageServer(t, cp)
-	ps.act("drop-copy-update-build", func() {
-		_, err := cp.DropBuild(asCaller(pageOwner, CallerUser), &genhighbay.DropBuildPayload{
-			ChangeID: saved.ChangeID, StartedAt: saved.StartedAt.UTC().Format(time.RFC3339Nano),
-		})
-		require.NoError(t, err)
-	})
 	ps.act("delete-copy-update-folder", func() {
 		// Only the fixture checkout is deleted. Git keeps its registration.
 		require.NoError(t, os.RemoveAll(copy.Dir()))

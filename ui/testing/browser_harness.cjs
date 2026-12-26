@@ -3150,8 +3150,9 @@ async function runWorkingCopyReviewScenario(dt, input) {
 
 // runServicePlacementScenario reads saved placements and opens Design checks
 // for unresolved paths.
-// runInterruptedCopyUpdateScenario keeps an open owner review across a
-// dropped Build, recreates a deleted copy and restores its previous files.
+// runInterruptedCopyUpdateScenario keeps an open owner review across the
+// build ending under it, recreates a deleted copy and restores its previous
+// files.
 async function runInterruptedCopyUpdateScenario(dt, input) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
@@ -3179,6 +3180,17 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }),
     });
     assert.equal(response.status, 204, key);
+  };
+  const gateRequest = async (key, action) => {
+    const response = await fetch(input.origin + "/__test/" + action, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }),
+    });
+    if (!response.ok) throw new Error("The copy update fixture could not " + action + " " + key);
+  };
+  const tapKey = async (key, windowsVirtualKeyCode, code = key) => {
+    for (const type of ["keyDown", "keyUp"]) {
+      await tab.dt.send("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode }, tab.sessionId);
+    }
   };
   const viewports = BRIEF_VIEWPORTS.filter(([, , label]) => label !== "tablet" && label !== "small-phone");
   const capture = async (name, node) => {
@@ -3213,11 +3225,49 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   await wait(`Boolean(${finish}) && Boolean(${openFile})`, "The inspection did not show the current action and affected file");
   assert.equal(tab.requests.filter(({ method, url }) => method === "POST" && url.endsWith("/resolve")).length, 1);
   await capture("build-copy-update-can-finish", finish);
-  await act("drop-copy-update-build");
+
+  // The person sets the build's request aside and closes the confirmation
+  // while the request waits, then reads the affected file. The build ends
+  // under the review, which keeps that file open with focus where it was.
+  const actions = 'document.querySelector(\'section[aria-label="In this build"] button[aria-label^="Actions for "]\')';
+  const setAsideDialog = 'document.querySelector("#build-set-aside[open]")';
+  const confirmSetAside = button("Set aside", "#build-set-aside[open]");
+  const fileShown = `document.querySelector(".dp [role='tabpanel']")?.textContent.includes("+package shipping")`;
+  await evaluate(tab, `(${actions}).focus()`);
+  await tapKey("ArrowDown", 40);
+  await wait(`document.activeElement?.getAttribute('role') === 'menuitem' && document.activeElement.textContent.trim() === 'Set aside'`,
+    "The build's request did not offer Set aside");
+  await pressEnter(tab);
+  await wait(`Boolean(${confirmSetAside}) && !document.querySelector('#build-set-aside').inert`, "Set aside did not ask to confirm");
+  await gateRequest("POST /build/set-aside", "hold");
+  await evaluate(tab, `(${confirmSetAside}).focus()`);
+  await pressEnter(tab);
+  await gateRequest("POST /build/set-aside", "wait-held");
+  await evaluate(tab, `document.getElementById("build-set-aside-close").focus()`);
+  await pressEnter(tab);
+  await wait(`!(${setAsideDialog}) && document.activeElement === (${actions})`,
+    "Closing the waiting Set aside did not return focus to the request's actions");
+  await evaluate(tab, `(${openFile}).focus()`);
+  await pressEnter(tab);
+  await wait(`${fileShown} && document.activeElement?.textContent === ${JSON.stringify(input.affected)}`,
+    "The affected file did not open while Set aside waited");
+  await evaluate(tab, `window.highbayCopyReview = document.querySelector(".dp"), window.highbayCopyFile = document.activeElement, true`);
+  await gateRequest("POST /build/set-aside", "release");
+  await wait(`document.querySelector("main h1")?.textContent === "The build is no longer open."
+    && new URLSearchParams(location.search).get("view") === "build"
+    && document.querySelector(".dp") === window.highbayCopyReview && ${fileShown}
+    && document.activeElement === window.highbayCopyFile`,
+  "The build ended without keeping the open file, its review and the reader's focus");
+  assert.deepEqual(tab.requests.filter(({ method, url }) => method === "POST" && new URL(url).pathname === "/build/set-aside")
+    .map(({ status }) => status), [204]);
+  await capture("build-ended-copy-update-file", backToFiles);
+  await tapKey("Escape", 27);
+  await wait(`!document.querySelector(".dp") && document.activeElement === (${review})`,
+    "Closing the review did not return focus to the notice the ended build shows");
   await act("delete-copy-update-folder");
   const project = input.origin + "/views";
   await navigate(tab, project);
-  await wait(`Boolean(${review})`, "Project lost the update after Drop");
+  await wait(`Boolean(${review})`, "Project lost the update after the build ended");
   await capture("project-copy-update-after-drop", review);
   await captureCopyUpdateReference(dt, input, "project", viewports);
   await evaluate(tab, `(${review}).focus()`);

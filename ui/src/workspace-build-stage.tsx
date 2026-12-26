@@ -24,7 +24,9 @@ import type {
 } from "./workspace-route";
 import { WorkspaceLink, WorkspaceStage } from "./ui";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
-import { WorkspaceCopyUpdates, type OpenBuildExit } from "./workspace-copy-updates";
+import {
+  CopyUpdateReviews, WorkspaceCopyUpdates, type OpenBuildExit, type OpenCopyUpdateReview,
+} from "./workspace-copy-updates";
 
 export interface WorkspaceBuildStageProps {
   workspace: WorkspaceOverview;
@@ -63,13 +65,27 @@ export interface WorkspaceBuildStageProps {
   onUpdateBuild: (operation: BuildOperation) => void;
 }
 
-export function WorkspaceBuildStage({
+export function WorkspaceBuildStage(props: WorkspaceBuildStageProps) {
+  // The stage, not the Build view, owns the working copy review, so a review
+  // the person opened stays open when the build ends under it.
+  return (
+    <CopyUpdateReviews workspace={props.workspace} availability={props.actionAvailability}
+      endOpenBuild={props.endOpenBuild} request={props.request} onRefresh={props.onRefresh}>
+      {(openCopyReview) => <BuildStage {...props} openCopyReview={openCopyReview} />}
+    </CopyUpdateReviews>
+  );
+}
+
+// BuildStage shows the open build, the build being prepared, or that the
+// build ended. Its copy update notices open the stage's review.
+function BuildStage({
   workspace, draftScope, buildFocus, addWaiting, proposalArrival, heading, buildVerdict,
   missingAgreementTitle, agreementRow,
   included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
   buildError, subjectError, actionAvailability, buildAvailability, buildRunAction, disconnected, agents,
-  serviceTitles, singleServiceKey, onPauseBuild, endOpenBuild, onNavigate, onRefresh, adoption, request, onUpdateBuild,
-}: WorkspaceBuildStageProps) {
+  serviceTitles, singleServiceKey, onPauseBuild, onNavigate, onRefresh, adoption, request, onUpdateBuild,
+  openCopyReview,
+}: WorkspaceBuildStageProps & { openCopyReview: OpenCopyUpdateReview }) {
   const team = workspace.team;
   const openBuild = workspace.open_build;
   // build is the open numbered Build's exact started_at text, which only a
@@ -94,9 +110,8 @@ export function WorkspaceBuildStage({
   const checkAnswer = adoption.checkNotice();
   const checkNotice = checkAnswer === null ? undefined : <CheckNotice message={checkAnswer} adoption={adoption} />;
   const copyUpdates = (updates: WorkspaceOverview["working_copy_updates"], withinDetail = false) =>
-    updates.length === 0 ? undefined : <WorkspaceCopyUpdates workspace={workspace} updates={updates}
-      withinDetail={withinDetail} availability={actionAvailability} endOpenBuild={endOpenBuild}
-      request={request} onRefresh={onRefresh} />;
+    updates.length === 0 ? undefined : <WorkspaceCopyUpdates updates={updates}
+      withinDetail={withinDetail} availability={actionAvailability} onOpenReview={openCopyReview} />;
   const combinedNotice = (updates: WorkspaceOverview["working_copy_updates"]) =>
     checkNotice === undefined ? copyUpdates(updates) : <>{copyUpdates(updates)}{checkNotice}</>;
 

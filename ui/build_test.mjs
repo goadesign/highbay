@@ -18276,10 +18276,15 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     onUpdateBuild: (op) => sentBuildOps.push(op),
   };
   // stageElement calls the stage inside a render, where its hooks run, and
-  // returns the BuildView element it produced.
+  // returns the BuildView element it produced. The stage hands its content
+  // to the working copy review host, which passes the open action.
   const stageElement = (props) => {
     let element;
-    renderToStaticMarkup(React.createElement(() => { element = buildStage.WorkspaceBuildStage(props); return element; }));
+    renderToStaticMarkup(React.createElement(() => {
+      const content = buildStage.WorkspaceBuildStage(props).props.children(() => {});
+      element = content.type(content.props);
+      return element;
+    }));
     return element;
   };
   const stageEl = stageElement(stageProps);
@@ -26566,7 +26571,8 @@ test("working copy recovery uses tagged roles, names the first exit request when
   const React = uiRequire("react");
   const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
-  const dom = new JSDOM("<!doctype html><html><body><div id='highbay-workspace-view' tabindex='-1'><div id='root'></div></div></body></html>");
+  const dom = new JSDOM("<!doctype html><html><body><div id='highbay-workspace-view' tabindex='-1'><div id='root'></div></div></body></html>",
+    { pretendToBeVisual: true });
   // JSDOM omits HTMLDialogElement.showModal/close; emulate open state and close events.
   dom.window.HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
   dom.window.HTMLDialogElement.prototype.close = function close() {
@@ -26576,7 +26582,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
   const built = buildSync({
     stdin: {
       contents: `
-        export { WorkspaceCopyUpdates } from "./src/workspace-copy-updates.tsx";
+        export { CopyUpdateReviews, WorkspaceCopyUpdates } from "./src/workspace-copy-updates.tsx";
         export { WorkspaceStageBody } from "./src/workspace-stage-body.tsx";
         export { buildWorkspaceAgreementLists } from "./src/workspace-build-agreements.ts";
       `,
@@ -26635,9 +26641,14 @@ test("working copy recovery uses tagged roles, names the first exit request when
 
   let nextReview = { status: "registration_gone", comparison_available: true, total_paths: 1, files: [file] };
   let resolveAnswer = { ok: true, result: undefined };
+  // held collects the replies a test holds back to look at the page while
+  // they are on their way.
+  let holdReplies = false;
+  const held = [];
   const calls = [];
   const request = async (op, payload) => {
     calls.push({ op, payload });
+    if (holdReplies) await new Promise((resolve) => held.push(resolve));
     if (op === "get_working_copy_update") return { ok: true, result: nextReview };
     if (op === "get_working_copy_update_file") {
       return { ok: true, result: {
@@ -26651,10 +26662,13 @@ test("working copy recovery uses tagged roles, names the first exit request when
   };
   let refreshed = 0;
   let endedBuild = 0;
-  const render = (workspace, extra = {}) => React.act(async () => root.render(
-    React.createElement(mod.exports.WorkspaceCopyUpdates, {
+  const render = (workspace, { withinDetail, ...extra } = {}) => React.act(async () => root.render(
+    React.createElement(mod.exports.CopyUpdateReviews, {
       workspace, availability: "available", request, onRefresh: () => { refreshed += 1; }, ...extra,
-    }),
+    }, (openReview) => React.createElement(mod.exports.WorkspaceCopyUpdates, {
+      updates: workspace.working_copy_updates, withinDetail, availability: extra.availability ?? "available",
+      onOpenReview: openReview,
+    })),
   ));
   const findBtn = (label, scope = document) => Array.from(scope.querySelectorAll("button"))
     .find((node) => (scope.tagName === "DIALOG" || !node.closest("dialog")) && node.textContent.trim() === label);
@@ -26914,6 +26928,70 @@ test("working copy recovery uses tagged roles, names the first exit request when
       assert.ok(!conditionText().includes(forbidden) && !conditionText().includes("ask the person who manages"), `${status} avoids forbidden phrasing`);
       await React.act(async () => document.querySelector(".dp .dp-close").click());
     }
+
+    // 9. The Build stage owns its review. A review opened while the build
+    // runs keeps its page, the file the person opened and their focus when
+    // the build ends under it. Closing it returns focus to the notice the
+    // ended build shows for the same update.
+    const reviewReadOffsets = () => calls.filter(({ op }) => op === "get_working_copy_update").map(({ payload }) => payload.offset);
+    nextReview = { status: "ready_to_release", comparison_available: true, total_paths: 2, files: [file], next_offset: 1 };
+    const renderBuildStage = (workspace) => renderStageBody({ workspace, address: { kind: "build" }, showBuild: true });
+    await renderBuildStage(makeWorkspace({ openBuild: openBuild([firstAgreement]), summaries: singleSummary }));
+    const runningOpener = findBtn("Review working copy");
+    await React.act(async () => runningOpener.click());
+    const pane = document.querySelector(".dp");
+    await React.act(async () => findBtn("Next files", pane).click());
+    assert.equal(reviewReadOffsets().at(-1), 1, "Next files reads the second page");
+    await React.act(async () => pane.querySelector(`button[aria-label="Open ${file.name}"]`).click());
+    const fileHeading = pane.querySelector("h2");
+    assert.equal(fileHeading.textContent === file.name && document.activeElement === fileHeading, true,
+      "opening the file focuses its heading");
+    const buildGone = makeWorkspace({ openBuild: undefined, summaries: [] });
+    holdReplies = true;
+    await renderBuildStage(buildGone);
+    assert.equal(document.querySelector("main h1")?.textContent, "The build is no longer open.");
+    assert.equal(!runningOpener.isConnected && document.querySelector(".dp") === pane && pane.querySelector("h2") === fileHeading &&
+      document.activeElement === fileHeading, true, "the ended build keeps the review, its open file and the reader's focus");
+    assert.equal(reviewReadOffsets().at(-1), 1, "the review reads its status again on the page the person was reading");
+    await React.act(async () => findBtn("Back to affected files", pane).click());
+    assert.equal(pane.querySelector(`button[aria-label="Open ${file.name}"]`)?.disabled === false &&
+      findBtn("Previous files", pane)?.getAttribute("aria-disabled") === "true" &&
+      pane.querySelector("[role='status']")?.textContent === "Checking the working copy…", true,
+    "while the status is read again, the page's files stay open and paging waits");
+    holdReplies = false;
+    await React.act(async () => { held.splice(0).forEach((resolve) => resolve()); });
+    assert.equal(findBtn("Previous files", pane)?.hasAttribute("aria-disabled") === false ||
+      findBtn("Previous files", pane)?.getAttribute("aria-disabled") === "false", true,
+    "the read status leaves the person on the second page");
+    await React.act(async () => pane.querySelector(".dp-close").click());
+    assert.equal(document.querySelector(".dp") === null && document.activeElement === findBtn("Review working copy"), true,
+      "closing returns focus to the notice the ended build shows for the update");
+
+    // 10. A confirmation answers the read that offered it. A build change
+    // closes it for good, but one already sent stays open until it settles.
+    nextReview = { status: "ready_to_release_deleted", comparison_available: true, total_paths: 1, files: [file] };
+    const runningBuild = makeWorkspace({ openBuild: openBuild([firstAgreement]), summaries: singleSummary });
+    await render(buildGone);
+    await React.act(async () => findBtn("Review working copy").click());
+    await React.act(async () => findBtn("Stop waiting for missing copy", document.querySelector(".dp")).click());
+    assert.equal(dialog() !== null, true, "Stop waiting for missing copy asks for confirmation");
+    await render(runningBuild);
+    assert.equal(dialog() === null, true, "a build change closes the confirmation");
+    await render(buildGone);
+    assert.equal(dialog() === null && findBtn("Stop waiting for missing copy", document.querySelector(".dp")) !== undefined, true,
+      "the next read offers the action again without reopening the earlier confirmation");
+    await React.act(async () => findBtn("Stop waiting for missing copy", document.querySelector(".dp")).click());
+    holdReplies = true;
+    resolveAnswer = { ok: false, status: 409, message: "Highbay kept this working copy update open." };
+    const sent = findBtn("Stop waiting", dialog());
+    await React.act(async () => sent.click());
+    await render(runningBuild);
+    assert.equal(dialog() !== null && findBtn("Stop waiting", dialog()) === sent && sent.getAttribute("aria-busy") === "true", true,
+      "a sent confirmation stays open and busy across a build change");
+    holdReplies = false;
+    await React.act(async () => { held.splice(0).forEach((resolve) => resolve()); });
+    assert.equal(dialog() === null && document.querySelector(".dp [role='alert']")?.textContent ===
+      "Highbay kept this working copy update open.", true, "the settled refusal closes the confirmation and shows its reason");
   } finally {
     await React.act(async () => root.unmount());
     dom.window.close();

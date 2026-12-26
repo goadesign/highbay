@@ -1,6 +1,7 @@
 // Project and Build expose the same saved checkout updates, even when an
-// earlier Build has already closed.
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+// earlier Build has already closed. Each stage shows one review of an update
+// at a time, opened from that update's notice.
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   FileChangeDetail, ResolveWorkingCopyUpdateRequest, WorkingCopyPreparation, WorkingCopyUpdate,
   WorkingCopyUpdateFile, WorkingCopyUpdateReview, WorkspaceOverview,
@@ -40,34 +41,62 @@ const copyUpdateActions: Partial<Record<WorkingCopyUpdateReview["status"], {
 
 const retryCopyLabel = "Try again with a new copy";
 
-export function WorkspaceCopyUpdates({
-  workspace, updates = workspace.working_copy_updates, withinDetail, endOpenBuild, ...actions
-}: CopyUpdateActions & {
+// OpenCopyUpdateReview opens the stage's review of one working copy update.
+// opener is the control the person used, which gets focus back on close.
+export type OpenCopyUpdateReview = (updateID: string, opener: HTMLElement) => void;
+
+// CopyUpdateReviews owns the one working copy review a stage shows. Notices
+// anywhere in the stage open it by update ID, so the review keeps its page,
+// its place and the file the person opened while the update exists, even
+// when the notice that opened it leaves with an ended build.
+export function CopyUpdateReviews({ workspace, endOpenBuild, children, ...actions }: CopyUpdateActions & {
   workspace: WorkspaceOverview;
-  updates?: WorkingCopyUpdate[];
-  withinDetail?: boolean;
   endOpenBuild?: OpenBuildExit;
+  children: (openReview: OpenCopyUpdateReview) => React.ReactNode;
 }) {
+  const [shown, setShown] = useState<{ updateID: string; opener: HTMLElement }>();
+  // A resolved update leaves the workspace, and its review closes with it.
+  // Update IDs are never reused.
+  const update = shown === undefined ? undefined
+    : workspace.working_copy_updates.find(({ id }) => id === shown.updateID);
+  const openReview = useCallback<OpenCopyUpdateReview>((updateID, opener) => setShown({ updateID, opener }), []);
   const target = workspace.open_build?.target_progress;
   const buildState = `${workspace.open_build?.started_at ?? ""} ${target?.target.id ?? ""} ${target?.paused ?? false} ${target?.setup.progress.state ?? ""}`;
+  const { onRefresh, ...reviewActions } = actions;
+  return (
+    <>
+      {children(openReview)}
+      {shown === undefined || update === undefined ? null : (
+        <CopyUpdateReview key={update.id} update={update} buildState={buildState} endOpenBuild={endOpenBuild}
+          returnFocusTo={shown.opener} onClose={() => setShown(undefined)}
+          onResolved={() => { setShown(undefined); onRefresh(); }} {...reviewActions} />
+      )}
+    </>
+  );
+}
+
+// WorkspaceCopyUpdates shows a notice for each held update, whose button
+// opens the stage's review of it.
+export function WorkspaceCopyUpdates({ updates, withinDetail, availability, onOpenReview }: {
+  updates: readonly WorkingCopyUpdate[];
+  withinDetail?: boolean;
+  availability: WorkspaceActionAvailability;
+  onOpenReview: OpenCopyUpdateReview;
+}) {
   return updates.map((update) => (
-    <CopyUpdateNotice key={update.id} update={update} buildState={buildState}
-      endOpenBuild={endOpenBuild} withinDetail={withinDetail} {...actions} />
+    <CopyUpdateNotice key={update.id} update={update} withinDetail={withinDetail}
+      availability={availability} onOpenReview={onOpenReview} />
   ));
 }
 
-function CopyUpdateNotice({
-  update, buildState, endOpenBuild, withinDetail, availability, request, onRefresh,
-}: CopyUpdateActions & {
+function CopyUpdateNotice({ update, withinDetail, availability, onOpenReview }: {
   update: WorkingCopyUpdate;
-  buildState: string;
-  endOpenBuild?: OpenBuildExit;
   withinDetail?: boolean;
+  availability: WorkspaceActionAvailability;
+  onOpenReview: OpenCopyUpdateReview;
 }) {
-  const [opened, setOpened] = useState(false);
   const [wasInterrupted, setInterrupted] = useState(!update.busy);
   const workspaceView = useRef<HTMLElement>(null);
-  const opener = useRef<HTMLButtonElement>(null);
   const recoverFocus = useFocusOnRemoval(workspaceView);
   const noticeRef = useCallback((node: HTMLElement | null) => {
     workspaceView.current = node?.ownerDocument.getElementById("highbay-workspace-view") ?? null;
@@ -75,7 +104,6 @@ function CopyUpdateNotice({
   }, [recoverFocus]);
   const headingID = `copy-update-title-${update.id}`;
   const Heading = withinDetail ? "h3" : "h2";
-  const roleName = update.role.kind === "test_writer" ? "Tester" : "Builder";
   useEffect(() => {
     if (!update.busy) setInterrupted(true);
   }, [update.busy]);
@@ -85,29 +113,25 @@ function CopyUpdateNotice({
       aria-labelledby={headingID}>
       <div className="adoption-title">
         <Heading id={headingID}>Working copy update interrupted</Heading>
-        {withinDetail ? null : <p>{roleName} · <code>{update.folder}</code></p>}
+        {withinDetail ? null : <p>{roleName(update)} · <code>{update.folder}</code></p>}
       </div>
       <div className="adoption-actions">
-        <Button ref={opener} variant="secondary" availability={availability} onClick={() => setOpened(true)}>
+        <Button id={reviewOpenerID(update.id)} variant="secondary" availability={availability}
+          onClick={(event) => onOpenReview(update.id, event.currentTarget)}>
           Review working copy
         </Button>
       </div>
-      {opened ? <CopyUpdateReview update={update} buildState={buildState}
-        endOpenBuild={endOpenBuild} roleName={roleName}
-        availability={availability} request={request} returnFocusTo={opener} onClose={() => setOpened(false)}
-        onResolved={() => { setOpened(false); onRefresh(); }} /> : null}
     </section>
   );
 }
 
 function CopyUpdateReview({
-  update, buildState, endOpenBuild, roleName, availability, request, returnFocusTo, onClose, onResolved,
+  update, buildState, endOpenBuild, availability, request, returnFocusTo, onClose, onResolved,
 }: Omit<CopyUpdateActions, "onRefresh"> & {
     update: WorkingCopyUpdate;
     buildState: string;
     endOpenBuild?: OpenBuildExit;
-    roleName: string;
-    returnFocusTo: React.RefObject<HTMLButtonElement | null>;
+    returnFocusTo: HTMLElement;
     onClose: () => void;
     onResolved: () => void;
   }) {
@@ -116,8 +140,13 @@ function CopyUpdateReview({
   const [loaded, setLoaded] = useState<{ offset: number; read: number; buildState: string; result: WorkingCopyUpdateReview }>();
   const [error, setError] = useState<string>();
   const [resolving, setResolving] = useState(false);
-  const [confirmRecreation, setConfirmRecreation] = useState<{ previous: WorkingCopyPreparation | undefined }>();
-  const [confirmReleaseDeleted, setConfirmReleaseDeleted] = useState(false);
+  // confirmation is the deleted-copy choice being confirmed, for the review
+  // read that offered it.
+  const [confirmation, setConfirmation] = useState<{
+    resolution: "recreate" | "release_deleted";
+    previous?: WorkingCopyPreparation;
+    review: WorkingCopyUpdateReview;
+  }>();
   const cancelRecreation = useRef<HTMLButtonElement>(null);
   const cancelReleaseDeleted = useRef<HTMLButtonElement>(null);
   const [selected, setSelected] = useState<WorkingCopyUpdateFile>();
@@ -126,21 +155,38 @@ function CopyUpdateReview({
   const fileBack = useRef<HTMLButtonElement>(null);
   const fileReturn = useRef<{ opener: HTMLButtonElement; top: number }>(undefined);
   const offset = offsets.at(-1) ?? 0;
-  const loading = loaded?.offset !== offset || loaded.read !== reload || loaded.buildState !== buildState;
+  const pageLoading = loaded?.offset !== offset || loaded.read !== reload;
+  const loading = pageLoading || loaded.buildState !== buildState;
+  // The status and its action hold only for the build state they were read
+  // in. The affected files come from the update's recorded commits, which a
+  // build change leaves alone, so the list, its page and the reader's place
+  // stay while the review reads its status again.
   const review = loaded?.buildState === buildState ? loaded.result : undefined;
+  const listed = loaded?.result;
   const action = review === undefined ? undefined : copyUpdateActions[review.status];
   const previousPreparation = review?.previous_preparation;
   const previousFolder = previousPreparation?.folder;
   const canRetryRecreation = action?.resolution === "recreate" && previousPreparation !== undefined;
   const exitForReview = review?.status === "registration_gone" ? endOpenBuild : undefined;
-  const recreationOpen = confirmRecreation !== undefined && action?.resolution === "recreate" &&
-    confirmRecreation.previous?.id === previousPreparation?.id;
-  const releaseDeletedOpen = confirmReleaseDeleted && action?.resolution === "release_deleted";
+  // A confirmation ends with the read that offered it: Check again or a
+  // build change closes it for good, unless its choice is already on its way.
+  if (confirmation !== undefined && !resolving && confirmation.review !== review) setConfirmation(undefined);
+  const recreationOpen = confirmation?.resolution === "recreate";
+  const releaseDeletedOpen = confirmation?.resolution === "release_deleted";
   const effectID = `copy-update-effect-${update.id}`;
   const busy = (loading && error === undefined) || resolving;
   // File links follow FileReviewRows' shared contract: like every file list,
-  // they open only on a current session.
-  const filesClosed = busy || availability !== "available";
+  // they open only on a current session. They wait for their own page only,
+  // since a build change does not change the files.
+  const filesClosed = (pageLoading && error === undefined) || resolving || availability !== "available";
+  // The notice that opened the review may have left with its build. Closing
+  // then returns focus to the notice now shown for the same update, or to
+  // the workspace. DetailPane reads this when the review closes.
+  const currentOpener = useMemo(() => ({
+    get current(): HTMLElement | null {
+      return document.getElementById(reviewOpenerID(update.id)) ?? document.getElementById("highbay-workspace-view");
+    },
+  }), [update.id]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -167,7 +213,7 @@ function CopyUpdateReview({
   }, [selected]);
 
   function openFile(key: string, opener: HTMLButtonElement) {
-    const file = review?.files.find((entry) => entry.key === key);
+    const file = listed?.files.find((entry) => entry.key === key);
     if (file === undefined) return;
     fileReturn.current = { opener, top: paneBody.current?.scrollTop ?? 0 };
     setSelected(file);
@@ -190,8 +236,7 @@ function CopyUpdateReview({
       ? await request("resolve_working_copy_update", { update_id: update.id, resolution })
       : await request("retry_working_copy_recreation", { update_id: update.id, preparation_id: previous.id });
     setResolving(false);
-    setConfirmRecreation(undefined);
-    setConfirmReleaseDeleted(false);
+    setConfirmation(undefined);
     if (answer.ok && resolution !== "recreate") {
       onResolved();
     } else {
@@ -203,12 +248,12 @@ function CopyUpdateReview({
   return (
     <DetailPane place="side" title={selected?.name ?? "Review working copy"}
       returnTo={selected === undefined ? "the working copy update" : "the working copy review"}
-      sub={selected === undefined ? <>{roleName} · <code>{update.branch}</code></> : undefined}
+      sub={selected === undefined ? <>{roleName(update)} · <code>{update.branch}</code></> : undefined}
       readingHeader={selected === undefined ? undefined : {}}
       headingRef={heading} bodyRef={paneBody} back={selected === undefined ? undefined : {
         onClick: () => setSelected(undefined), ref: fileBack, text: "Back to affected files",
       }}
-      returnFocusTo={returnFocusTo} onClose={onClose}>
+      returnFocusTo={returnFocusTo} fallbackFocusTo={currentOpener} onClose={onClose}>
       <div className="file-review-list" hidden={selected !== undefined}>
         <section className="file-review-list" aria-labelledby={`copy-update-condition-${update.id}`}>
           <h3 id={`copy-update-condition-${update.id}`}>Working copy</h3>
@@ -237,31 +282,34 @@ function CopyUpdateReview({
             ) : (
               <Button variant="primary" availability={availability} busy={busy}
                 aria-describedby={effectID} onClick={() => {
-                  if (action.resolution === "recreate") setConfirmRecreation({ previous: previousPreparation });
-                  else if (action.resolution === "release_deleted") setConfirmReleaseDeleted(true);
-                  else void resolve(action.resolution);
+                  if (review === undefined) return;
+                  if (action.resolution === "recreate" || action.resolution === "release_deleted") {
+                    setConfirmation({ resolution: action.resolution, previous: previousPreparation, review });
+                  } else {
+                    void resolve(action.resolution);
+                  }
                 }}>
                 {canRetryRecreation ? retryCopyLabel : action.label}
               </Button>
             )}
           </div>
         </section>
-        {review === undefined ? null : (
+        {listed === undefined ? null : (
           <section className="file-review-list" aria-labelledby={`copy-update-files-${update.id}`}>
             <h3 id={`copy-update-files-${update.id}`}>Files affected by this update</h3>
-            {!review.comparison_available ? <p>A recorded Git commit is unavailable. The file comparison can’t be opened.</p>
-              : review.total_paths === 0 ? <p>The recorded commits have the same files.</p>
+            {!listed.comparison_available ? <p>A recorded Git commit is unavailable. The file comparison can’t be opened.</p>
+              : listed.total_paths === 0 ? <p>The recorded commits have the same files.</p>
               : <>
-                <FileReviewPager offset={loaded?.offset ?? 0} shown={review.files.length} total={review.total_paths}
-                  navigation={review.total_paths <= review.files.length ? undefined : {
+                <FileReviewPager offset={loaded?.offset ?? 0} shown={listed.files.length} total={listed.total_paths}
+                  navigation={listed.total_paths <= listed.files.length ? undefined : {
                     busy,
                     onPrevious: offsets.length > 1 ? () => changePage(offsets.slice(0, -1)) : undefined,
-                    onNext: review.next_offset === undefined ? undefined : () => {
-                      const next = review.next_offset;
+                    onNext: listed.next_offset === undefined ? undefined : () => {
+                      const next = listed.next_offset;
                       if (next !== undefined) changePage([...offsets, next]);
                     },
                   }} />
-                <FileReviewRows label="Affected tracked files" files={review.files} disabled={filesClosed}
+                <FileReviewRows label="Affected tracked files" files={listed.files} disabled={filesClosed}
                   onOpen={openFile} />
               </>}
           </section>
@@ -270,30 +318,30 @@ function CopyUpdateReview({
       {selected === undefined ? null : <CopyUpdateFile key={selected.key} updateID={update.id} file={selected}
         availability={availability} request={request} />}
       <ModalDialog id={`copy-recreate-${update.id}`} open={recreationOpen}
-        title={confirmRecreation?.previous === undefined ? "Recreate the deleted working copy?" : "Make a new copy from staged files?"}
+        title={confirmation?.previous === undefined ? "Recreate the deleted working copy?" : "Make a new copy from staged files?"}
         initialFocus={cancelRecreation} dismissible={!resolving}
-        onClose={() => setConfirmRecreation(undefined)}
+        onClose={() => setConfirmation(undefined)}
         footer={<>
           <Button ref={cancelRecreation} variant="secondary" disabled={resolving}
-            onClick={() => setConfirmRecreation(undefined)}>Cancel</Button>
+            onClick={() => setConfirmation(undefined)}>Cancel</Button>
           <Button variant="primary" availability={availability} busy={resolving}
-            onClick={() => void resolve("recreate", confirmRecreation?.previous)}>
-            {confirmRecreation?.previous === undefined ? "Recreate deleted copy" : retryCopyLabel}
+            onClick={() => void resolve("recreate", confirmation?.previous)}>
+            {confirmation?.previous === undefined ? "Recreate deleted copy" : retryCopyLabel}
           </Button>
         </>}>
         <p>Recreate only if you deleted the original. Stop editing the copy and let Git commands finish.</p>
         <p>Highbay can recreate the files Git had staged. Unstaged edits, untracked files and ignored files can only come from the original folder.</p>
         <p>If you moved the original, return it to this folder. A recreated folder would share its Git staging area with the moved copy.</p>
-        {confirmRecreation?.previous?.folder === undefined ? null :
+        {confirmation?.previous?.folder === undefined ? null :
           <p>Files from the last attempt stay in the folder shown in the review.</p>}
       </ModalDialog>
       <ModalDialog id={`copy-release-deleted-${update.id}`} open={releaseDeletedOpen}
         title="Stop waiting for this missing copy?"
         initialFocus={cancelReleaseDeleted} dismissible={!resolving}
-        onClose={() => setConfirmReleaseDeleted(false)}
+        onClose={() => setConfirmation(undefined)}
         footer={<>
           <Button ref={cancelReleaseDeleted} variant="secondary" disabled={resolving}
-            onClick={() => setConfirmReleaseDeleted(false)}>Cancel</Button>
+            onClick={() => setConfirmation(undefined)}>Cancel</Button>
           <Button variant="primary" availability={availability} busy={resolving}
             onClick={() => void resolve("release_deleted")}>
             Stop waiting
@@ -303,12 +351,23 @@ function CopyUpdateReview({
           <p>Commits on <code>{update.branch}</code> stay in Git. Highbay can’t recover uncommitted work, including staged files.</p>
           <p>If you moved this folder, save any edits first.</p>
           <p>No files are deleted and no build starts.</p>
-          {previousFolder === undefined ? null :
+          {confirmation?.review.previous_preparation?.folder === undefined ? null :
             <p>Unverified files from the last attempt stay in the folder shown in the review.</p>}
         </div>
       </ModalDialog>
     </DetailPane>
   );
+}
+
+// roleName names the team role whose working copy the update holds.
+function roleName(update: WorkingCopyUpdate): string {
+  return update.role.kind === "test_writer" ? "Tester" : "Builder";
+}
+
+// reviewOpenerID is the ID of the control in an update's notice that opens
+// its review. A stage shows one notice per update.
+function reviewOpenerID(updateID: string): string {
+  return `copy-update-review-${updateID}`;
 }
 
 // CopyUpdateFile opens just the recorded committed versions for this file.

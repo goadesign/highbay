@@ -130684,16 +130684,16 @@ detailRequested.current = !0, rowFocus.select(key);
 selectedRow?.key
 ),
 copyReviews?.requests.map(({ review, role, worker }) => {
-let serviceKey = worker.service_key, tester = worker.role === "test_writer", selectedCopy = tester ? selectedRow?.key === "tests" : selectedRow?.key === "service:".concat(serviceKey), service = services.find(({ id }) => id === serviceKey), source = service === void 0 ? void 0 : serviceFilesSource(service), canOpenPath = source?.type === "working_copy", roleName = tester ? "Tester" : serviceKey === void 0 ? "Builder" : serviceBuilderTitle(serviceKey, serviceTitles, singleServiceKey), hasMoreOrdinaryPaths = review.path_count > review.paths.length, browseCopy = !selectedCopy && source !== void 0 && (hasMoreOrdinaryPaths || review.ignored_path_count === void 0 && (!canOpenPath || review.paths.length === 0)), canOpenTerminal = role?.has_terminal === !0 && (!paused || role.availability === "connected" && !role.terminal_managed);
+let serviceKey = worker.service_key, tester = worker.role === "test_writer", selectedCopy = tester ? selectedRow?.key === "tests" : selectedRow?.key === "service:".concat(serviceKey), service = services.find(({ id }) => id === serviceKey), source = service === void 0 ? void 0 : serviceFilesSource(service), canOpenPath = source?.type === "working_copy", roleName2 = tester ? "Tester" : serviceKey === void 0 ? "Builder" : serviceBuilderTitle(serviceKey, serviceTitles, singleServiceKey), hasMoreOrdinaryPaths = review.path_count > review.paths.length, browseCopy = !selectedCopy && source !== void 0 && (hasMoreOrdinaryPaths || review.ignored_path_count === void 0 && (!canOpenPath || review.paths.length === 0)), canOpenTerminal = role?.has_terminal === !0 && (!paused || role.availability === "connected" && !role.terminal_managed);
 return /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(
 BuildCopyReview,
 {
 review,
 targetID: copyReviews.targetID,
 request: copyReviews.request,
-workerName: selectedCopy ? void 0 : roleName,
+workerName: selectedCopy ? void 0 : roleName2,
 workerRole: tester ? "Tester" : "Builder",
-checkFor: copyReviews.requests.length > 1 ? roleName : void 0,
+checkFor: copyReviews.requests.length > 1 ? roleName2 : void 0,
 paused,
 busy: busy || offline,
 offline,
@@ -137421,36 +137421,41 @@ ready_to_release: { resolution: "release", label: "Release working copy" },
 ready_to_release_deleted: { resolution: "release_deleted", label: "Stop waiting for missing copy" },
 ready_to_recreate: { resolution: "recreate", label: "Recreate from staged changes" }
 }, retryCopyLabel = "Try again with a new copy";
-function WorkspaceCopyUpdates({
-workspace,
-updates = workspace.working_copy_updates,
-withinDetail,
-endOpenBuild,
-...actions
-}) {
-let target = workspace.open_build?.target_progress, buildState = "".concat(workspace.open_build?.started_at ?? "", " ").concat(target?.target.id ?? "", " ").concat(target?.paused ?? !1, " ").concat(target?.setup.progress.state ?? "");
-return updates.map((update) => /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
-CopyUpdateNotice,
+function CopyUpdateReviews({ workspace, endOpenBuild, children, ...actions }) {
+let [shown2, setShown] = (0, import_react73.useState)(), update = shown2 === void 0 ? void 0 : workspace.working_copy_updates.find(({ id }) => id === shown2.updateID), openReview = (0, import_react73.useCallback)((updateID, opener) => setShown({ updateID, opener }), []), target = workspace.open_build?.target_progress, buildState = "".concat(workspace.open_build?.started_at ?? "", " ").concat(target?.target.id ?? "", " ").concat(target?.paused ?? !1, " ").concat(target?.setup.progress.state ?? ""), { onRefresh, ...reviewActions } = actions;
+return /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
+children(openReview),
+shown2 === void 0 || update === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
+CopyUpdateReview,
 {
 update,
 buildState,
 endOpenBuild,
+returnFocusTo: shown2.opener,
+onClose: () => setShown(void 0),
+onResolved: () => {
+setShown(void 0), onRefresh();
+},
+...reviewActions
+},
+update.id
+)
+] });
+}
+function WorkspaceCopyUpdates({ updates, withinDetail, availability, onOpenReview }) {
+return updates.map((update) => /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
+CopyUpdateNotice,
+{
+update,
 withinDetail,
-...actions
+availability,
+onOpenReview
 },
 update.id
 ));
 }
-function CopyUpdateNotice({
-update,
-buildState,
-endOpenBuild,
-withinDetail,
-availability,
-request,
-onRefresh
-}) {
-let [opened, setOpened] = (0, import_react73.useState)(!1), [wasInterrupted, setInterrupted] = (0, import_react73.useState)(!update.busy), workspaceView = (0, import_react73.useRef)(null), opener = (0, import_react73.useRef)(null), recoverFocus = useFocusOnRemoval(workspaceView), noticeRef = (0, import_react73.useCallback)((node2) => (workspaceView.current = node2?.ownerDocument.getElementById("highbay-workspace-view") ?? null, recoverFocus(node2)), [recoverFocus]), headingID2 = "copy-update-title-".concat(update.id), Heading = withinDetail ? "h3" : "h2", roleName = update.role.kind === "test_writer" ? "Tester" : "Builder";
+function CopyUpdateNotice({ update, withinDetail, availability, onOpenReview }) {
+let [wasInterrupted, setInterrupted] = (0, import_react73.useState)(!update.busy), workspaceView = (0, import_react73.useRef)(null), recoverFocus = useFocusOnRemoval(workspaceView), noticeRef = (0, import_react73.useCallback)((node2) => (workspaceView.current = node2?.ownerDocument.getElementById("highbay-workspace-view") ?? null, recoverFocus(node2)), [recoverFocus]), headingID2 = "copy-update-title-".concat(update.id), Heading = withinDetail ? "h3" : "h2";
 return (0, import_react73.useEffect)(() => {
 update.busy || setInterrupted(!0);
 }, [update.busy]), update.busy && !wasInterrupted ? null : /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(
@@ -137464,28 +137469,21 @@ children: [
 /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)("div", { className: "adoption-title", children: [
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(Heading, { id: headingID2, children: "Working copy update interrupted" }),
 withinDetail ? null : /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)("p", { children: [
-roleName,
+roleName(update),
 " \xB7 ",
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("code", { children: update.folder })
 ] })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime103.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(Button, { ref: opener, variant: "secondary", availability, onClick: () => setOpened(!0), children: "Review working copy" }) }),
-opened ? /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
-CopyUpdateReview,
+/* @__PURE__ */ (0, import_jsx_runtime103.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
+Button,
 {
-update,
-buildState,
-endOpenBuild,
-roleName,
+id: reviewOpenerID(update.id),
+variant: "secondary",
 availability,
-request,
-returnFocusTo: opener,
-onClose: () => setOpened(!1),
-onResolved: () => {
-setOpened(!1), onRefresh();
+onClick: (event) => onOpenReview(update.id, event.currentTarget),
+children: "Review working copy"
 }
-}
-) : null
+) })
 ]
 }
 );
@@ -137494,14 +137492,19 @@ function CopyUpdateReview({
 update,
 buildState,
 endOpenBuild,
-roleName,
 availability,
 request,
 returnFocusTo,
 onClose,
 onResolved
 }) {
-let [offsets, setOffsets] = (0, import_react73.useState)([0]), [reload, setReload] = (0, import_react73.useState)(0), [loaded, setLoaded] = (0, import_react73.useState)(), [error62, setError] = (0, import_react73.useState)(), [resolving, setResolving] = (0, import_react73.useState)(!1), [confirmRecreation, setConfirmRecreation] = (0, import_react73.useState)(), [confirmReleaseDeleted, setConfirmReleaseDeleted] = (0, import_react73.useState)(!1), cancelRecreation = (0, import_react73.useRef)(null), cancelReleaseDeleted = (0, import_react73.useRef)(null), [selected, setSelected] = (0, import_react73.useState)(), heading = (0, import_react73.useRef)(null), paneBody = (0, import_react73.useRef)(null), fileBack = (0, import_react73.useRef)(null), fileReturn = (0, import_react73.useRef)(void 0), offset4 = offsets.at(-1) ?? 0, loading = loaded?.offset !== offset4 || loaded.read !== reload || loaded.buildState !== buildState, review = loaded?.buildState === buildState ? loaded.result : void 0, action = review === void 0 ? void 0 : copyUpdateActions[review.status], previousPreparation = review?.previous_preparation, previousFolder = previousPreparation?.folder, canRetryRecreation = action?.resolution === "recreate" && previousPreparation !== void 0, exitForReview = review?.status === "registration_gone" ? endOpenBuild : void 0, recreationOpen = confirmRecreation !== void 0 && action?.resolution === "recreate" && confirmRecreation.previous?.id === previousPreparation?.id, releaseDeletedOpen = confirmReleaseDeleted && action?.resolution === "release_deleted", effectID = "copy-update-effect-".concat(update.id), busy = loading && error62 === void 0 || resolving, filesClosed = busy || availability !== "available";
+let [offsets, setOffsets] = (0, import_react73.useState)([0]), [reload, setReload] = (0, import_react73.useState)(0), [loaded, setLoaded] = (0, import_react73.useState)(), [error62, setError] = (0, import_react73.useState)(), [resolving, setResolving] = (0, import_react73.useState)(!1), [confirmation, setConfirmation] = (0, import_react73.useState)(), cancelRecreation = (0, import_react73.useRef)(null), cancelReleaseDeleted = (0, import_react73.useRef)(null), [selected, setSelected] = (0, import_react73.useState)(), heading = (0, import_react73.useRef)(null), paneBody = (0, import_react73.useRef)(null), fileBack = (0, import_react73.useRef)(null), fileReturn = (0, import_react73.useRef)(void 0), offset4 = offsets.at(-1) ?? 0, pageLoading = loaded?.offset !== offset4 || loaded.read !== reload, loading = pageLoading || loaded.buildState !== buildState, review = loaded?.buildState === buildState ? loaded.result : void 0, listed = loaded?.result, action = review === void 0 ? void 0 : copyUpdateActions[review.status], previousPreparation = review?.previous_preparation, previousFolder = previousPreparation?.folder, canRetryRecreation = action?.resolution === "recreate" && previousPreparation !== void 0, exitForReview = review?.status === "registration_gone" ? endOpenBuild : void 0;
+confirmation !== void 0 && !resolving && confirmation.review !== review && setConfirmation(void 0);
+let recreationOpen = confirmation?.resolution === "recreate", releaseDeletedOpen = confirmation?.resolution === "release_deleted", effectID = "copy-update-effect-".concat(update.id), busy = loading && error62 === void 0 || resolving, filesClosed = pageLoading && error62 === void 0 || resolving || availability !== "available", currentOpener = (0, import_react73.useMemo)(() => ({
+get current() {
+return document.getElementById(reviewOpenerID(update.id)) ?? document.getElementById("highbay-workspace-view");
+}
+}), [update.id]);
 (0, import_react73.useEffect)(() => {
 let controller = new AbortController();
 return request("get_working_copy_update", { update_id: update.id, offset: offset4 }, controller.signal).then((answer) => {
@@ -137516,7 +137519,7 @@ let position = fileReturn.current;
 position !== void 0 && (fileReturn.current = void 0, paneBody.current !== null && (paneBody.current.scrollTop = position.top), position.opener.isConnected ? position.opener.focus({ preventScroll: !0 }) : heading.current?.focus({ preventScroll: !0 }));
 }, [selected]);
 function openFile(key, opener) {
-let file2 = review?.files.find((entry) => entry.key === key);
+let file2 = listed?.files.find((entry) => entry.key === key);
 file2 !== void 0 && (fileReturn.current = { opener, top: paneBody.current?.scrollTop ?? 0 }, setSelected(file2));
 }
 function changePage(pageOffsets) {
@@ -137528,7 +137531,7 @@ setError(void 0), setReload((n2) => n2 + 1);
 async function resolve(resolution, previous) {
 setResolving(!0), setError(void 0);
 let answer = previous === void 0 ? await request("resolve_working_copy_update", { update_id: update.id, resolution }) : await request("retry_working_copy_recreation", { update_id: update.id, preparation_id: previous.id });
-setResolving(!1), setConfirmRecreation(void 0), setConfirmReleaseDeleted(!1), answer.ok && resolution !== "recreate" ? onResolved() : (answer.ok || setError(answer.message), setReload((n2) => n2 + 1));
+setResolving(!1), setConfirmation(void 0), answer.ok && resolution !== "recreate" ? onResolved() : (answer.ok || setError(answer.message), setReload((n2) => n2 + 1));
 }
 return /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(
 DetailPane,
@@ -137537,7 +137540,7 @@ place: "side",
 title: selected?.name ?? "Review working copy",
 returnTo: selected === void 0 ? "the working copy update" : "the working copy review",
 sub: selected === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
-roleName,
+roleName(update),
 " \xB7 ",
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("code", { children: update.branch })
 ] }) : void 0,
@@ -137550,6 +137553,7 @@ ref: fileBack,
 text: "Back to affected files"
 },
 returnFocusTo,
+fallbackFocusTo: currentOpener,
 onClose,
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)("div", { className: "file-review-list", hidden: selected !== void 0, children: [
@@ -137585,26 +137589,26 @@ availability,
 busy,
 "aria-describedby": effectID,
 onClick: () => {
-action.resolution === "recreate" ? setConfirmRecreation({ previous: previousPreparation }) : action.resolution === "release_deleted" ? setConfirmReleaseDeleted(!0) : resolve(action.resolution);
+review !== void 0 && (action.resolution === "recreate" || action.resolution === "release_deleted" ? setConfirmation({ resolution: action.resolution, previous: previousPreparation, review }) : resolve(action.resolution));
 },
 children: canRetryRecreation ? retryCopyLabel : action.label
 }
 ) })
 ] }),
-review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)("section", { className: "file-review-list", "aria-labelledby": "copy-update-files-".concat(update.id), children: [
+listed === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)("section", { className: "file-review-list", "aria-labelledby": "copy-update-files-".concat(update.id), children: [
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("h3", { id: "copy-update-files-".concat(update.id), children: "Files affected by this update" }),
-review.comparison_available ? review.total_paths === 0 ? /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { children: "The recorded commits have the same files." }) : /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
+listed.comparison_available ? listed.total_paths === 0 ? /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { children: "The recorded commits have the same files." }) : /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
 FileReviewPager,
 {
 offset: loaded?.offset ?? 0,
-shown: review.files.length,
-total: review.total_paths,
-navigation: review.total_paths <= review.files.length ? void 0 : {
+shown: listed.files.length,
+total: listed.total_paths,
+navigation: listed.total_paths <= listed.files.length ? void 0 : {
 busy,
 onPrevious: offsets.length > 1 ? () => changePage(offsets.slice(0, -1)) : void 0,
-onNext: review.next_offset === void 0 ? void 0 : () => {
-let next = review.next_offset;
+onNext: listed.next_offset === void 0 ? void 0 : () => {
+let next = listed.next_offset;
 next !== void 0 && changePage([...offsets, next]);
 }
 }
@@ -137614,7 +137618,7 @@ next !== void 0 && changePage([...offsets, next]);
 FileReviewRows,
 {
 label: "Affected tracked files",
-files: review.files,
+files: listed.files,
 disabled: filesClosed,
 onOpen: openFile
 }
@@ -137637,10 +137641,10 @@ ModalDialog,
 {
 id: "copy-recreate-".concat(update.id),
 open: recreationOpen,
-title: confirmRecreation?.previous === void 0 ? "Recreate the deleted working copy?" : "Make a new copy from staged files?",
+title: confirmation?.previous === void 0 ? "Recreate the deleted working copy?" : "Make a new copy from staged files?",
 initialFocus: cancelRecreation,
 dismissible: !resolving,
-onClose: () => setConfirmRecreation(void 0),
+onClose: () => setConfirmation(void 0),
 footer: /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
 Button,
@@ -137648,7 +137652,7 @@ Button,
 ref: cancelRecreation,
 variant: "secondary",
 disabled: resolving,
-onClick: () => setConfirmRecreation(void 0),
+onClick: () => setConfirmation(void 0),
 children: "Cancel"
 }
 ),
@@ -137658,8 +137662,8 @@ Button,
 variant: "primary",
 availability,
 busy: resolving,
-onClick: () => void resolve("recreate", confirmRecreation?.previous),
-children: confirmRecreation?.previous === void 0 ? "Recreate deleted copy" : retryCopyLabel
+onClick: () => void resolve("recreate", confirmation?.previous),
+children: confirmation?.previous === void 0 ? "Recreate deleted copy" : retryCopyLabel
 }
 )
 ] }),
@@ -137667,7 +137671,7 @@ children: [
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { children: "Recreate only if you deleted the original. Stop editing the copy and let Git commands finish." }),
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { children: "Highbay can recreate the files Git had staged. Unstaged edits, untracked files and ignored files can only come from the original folder." }),
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { children: "If you moved the original, return it to this folder. A recreated folder would share its Git staging area with the moved copy." }),
-confirmRecreation?.previous?.folder === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { children: "Files from the last attempt stay in the folder shown in the review." })
+confirmation?.previous?.folder === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { children: "Files from the last attempt stay in the folder shown in the review." })
 ]
 }
 ),
@@ -137679,7 +137683,7 @@ open: releaseDeletedOpen,
 title: "Stop waiting for this missing copy?",
 initialFocus: cancelReleaseDeleted,
 dismissible: !resolving,
-onClose: () => setConfirmReleaseDeleted(!1),
+onClose: () => setConfirmation(void 0),
 footer: /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
 Button,
@@ -137687,7 +137691,7 @@ Button,
 ref: cancelReleaseDeleted,
 variant: "secondary",
 disabled: resolving,
-onClick: () => setConfirmReleaseDeleted(!1),
+onClick: () => setConfirmation(void 0),
 children: "Cancel"
 }
 ),
@@ -137710,13 +137714,19 @@ children: /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)("div", { className: "f
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { children: "If you moved this folder, save any edits first." }),
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { children: "No files are deleted and no build starts." }),
-previousFolder === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { children: "Unverified files from the last attempt stay in the folder shown in the review." })
+confirmation?.review.previous_preparation?.folder === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { children: "Unverified files from the last attempt stay in the folder shown in the review." })
 ] })
 }
 )
 ]
 }
 );
+}
+function roleName(update) {
+return update.role.kind === "test_writer" ? "Tester" : "Builder";
+}
+function reviewOpenerID(updateID) {
+return "copy-update-review-".concat(updateID);
 }
 function CopyUpdateFile({ updateID, file: file2, availability, request }) {
 let [detail, setDetail] = (0, import_react73.useState)(), [error62, setError] = (0, import_react73.useState)(), [attempt, setAttempt] = (0, import_react73.useState)(0);
@@ -137784,7 +137794,20 @@ return "Save any files and staged changes you want to keep outside this working 
 }
 
 var import_jsx_runtime104 = __toESM(require_jsx_runtime());
-function WorkspaceBuildStage({
+function WorkspaceBuildStage(props) {
+return /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(
+CopyUpdateReviews,
+{
+workspace: props.workspace,
+availability: props.actionAvailability,
+endOpenBuild: props.endOpenBuild,
+request: props.request,
+onRefresh: props.onRefresh,
+children: (openCopyReview) => /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(BuildStage, { ...props, openCopyReview })
+}
+);
+}
+function BuildStage({
 workspace,
 draftScope,
 buildFocus,
@@ -137810,12 +137833,12 @@ agents,
 serviceTitles,
 singleServiceKey,
 onPauseBuild,
-endOpenBuild,
 onNavigate,
 onRefresh,
 adoption,
 request,
-onUpdateBuild
+onUpdateBuild,
+openCopyReview
 }) {
 let team = workspace.team, openBuild = workspace.open_build, build = openBuild?.started_at, shownBuild = (0, import_react74.useRef)(build), replacedBuild = build !== void 0 && shownBuild.current !== void 0 && shownBuild.current !== build;
 (0, import_react74.useEffect)(() => {
@@ -137824,13 +137847,10 @@ build !== void 0 && (shownBuild.current = build);
 let targetProgress = openBuild?.target_progress, testerCheck = workspace.tester_check_recovery, testerCopyUpdate = workspace.working_copy_updates.find((update) => update.role.kind === "test_writer"), testerCheckNotice = testerCheck === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(WorkspaceTesterCheck, { check: testerCheck, adoption, disabled: disconnected }), checkAnswer = adoption.checkNotice(), checkNotice = checkAnswer === null ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(CheckNotice, { message: checkAnswer, adoption }), copyUpdates = (updates, withinDetail = !1) => updates.length === 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(
 WorkspaceCopyUpdates,
 {
-workspace,
 updates,
 withinDetail,
 availability: actionAvailability,
-endOpenBuild,
-request,
-onRefresh
+onOpenReview: openCopyReview
 }
 ), combinedNotice = (updates) => checkNotice === void 0 ? copyUpdates(updates) : /* @__PURE__ */ (0, import_jsx_runtime104.jsxs)(import_jsx_runtime104.Fragment, { children: [
 copyUpdates(updates),
@@ -145445,13 +145465,21 @@ composer: discover.entry,
 onNavigate,
 build: /* @__PURE__ */ (0, import_jsx_runtime128.jsxs)(import_jsx_runtime128.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime128.jsx)(
-WorkspaceCopyUpdates,
+CopyUpdateReviews,
 {
 workspace,
 availability: actionAvailability,
 endOpenBuild,
 request,
-onRefresh
+onRefresh,
+children: (openReview) => /* @__PURE__ */ (0, import_jsx_runtime128.jsx)(
+WorkspaceCopyUpdates,
+{
+updates: workspace.working_copy_updates,
+availability: actionAvailability,
+onOpenReview: openReview
+}
+)
 }
 ),
 workspace.tester_check_recovery === void 0 || heading !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime128.jsx)(WorkspaceTesterCheck, { check: workspace.tester_check_recovery, adoption, disabled }),
