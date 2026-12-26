@@ -20942,7 +20942,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   assert.ok(homeHtml.includes("Read merged design doc") && homeHtml.includes("section=review-and-verification"),
     "Project Home merge banner links directly to the merged design doc verification section");
 
-  await t.test("Discover keeps the focused composer before live Designing rows", () => {
+  await t.test("Discover keeps the focused composer before live Requests and designs rows", () => {
     const { BriefComposer } = bundleModule("src/features/brief/brief-composer.tsx");
     const { createRoot } = uiRequire("react-dom/client");
     const { JSDOM } = uiRequire("jsdom");
@@ -20984,7 +20984,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
 
       for (const designing of [[first], [second, first]]) {
         renderHome(designing);
-        const band = host.querySelector('section[aria-label="Designing"]');
+        const band = host.querySelector('section[aria-label="Requests and designs"]');
         assert.ok(host.querySelector("form[data-brief-form]") === form, "a new row must keep the same form");
         assert.ok(dom.window.document.activeElement === field, "a new row must leave focus in the draft");
         assert.equal(field.selectionStart, 12);
@@ -20993,10 +20993,11 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
         assert.ok(form.querySelector('button[type="submit"]') === submit, "a new row must keep the same submit control");
         assert.equal(form.querySelector("label").textContent, "What do you want to build?");
         assert.equal(band.querySelectorAll("li").length, designing.length);
+        assert.equal(band.querySelector("h2")?.textContent, "Requests and designs");
         assert.ok(form.compareDocumentPosition(readiness) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
           "Repository readiness follows the composer");
         assert.ok(readiness.compareDocumentPosition(band) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
-          "Designing follows repository readiness as its rows arrive");
+          "Requests and designs follows repository readiness as its rows arrive");
       }
     } finally {
       React.act(() => root.unmount());
@@ -21771,7 +21772,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   assert.ok(replacementHomeHtml.includes("?change=chg-open-build&amp;revision=rev-2"),
     "ProjectChangeRow opens open-build replacement proposals at ?change=<id>&revision=<rev> instead of looping to BuildView");
   assert.ok(replacementHomeHtml.includes('href="/views?change=chg-fresh"'),
-    "ProjectChangeRow keeps canonical ?change=<id> for Designing changes not in open_build");
+    "ProjectChangeRow keeps canonical ?change=<id> for Requests and designs changes not in open_build");
 
   // 7. Finished workers' terminal requests remain with Activity and Needs you.
   const { WorkspaceBuildStage } = bundleModule("src/workspace-build-stage.tsx");

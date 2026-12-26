@@ -123637,8 +123637,8 @@ children: [
 ] })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(UnreadableChanges, { changes: workspace.unreadable, onNavigate, onRetry }),
-workspace.designing.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("section", { className: "project-band", "aria-label": "Designing", children: [
-/* @__PURE__ */ (0, import_jsx_runtime57.jsx)("h2", { children: "Designing" }),
+workspace.designing.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("section", { className: "project-band", "aria-label": "Requests and designs", children: [
+/* @__PURE__ */ (0, import_jsx_runtime57.jsx)("h2", { children: "Requests and designs" }),
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("ul", { className: "workspace-rows", children: workspace.designing.map((change) => {
 let hasQuestion = workspace.waiting.some((item) => item.request.type === "question" && item.request.value.change_id === change.change_id), isReady = workspace.ready_proposals.some((item) => item.change_id === change.change_id), kept = change.deferral, count3 = kept?.question_keys.length ?? 0, inOpenBuild = workspace.open_build?.change_id === change.change_id || workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === !0, rowState = change.state !== "proposal" ? deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration) ?? changeStates[change.state] : hasQuestion ? "Question open" : isReady ? "Review design" : "Design";
 return /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(

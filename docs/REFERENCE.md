@@ -6432,7 +6432,7 @@ credential in storage scoped to the project's origin. Reloading a page
 uses that session while it remains valid. A separate stop and start requires
 opening a fresh link.
 
-The project page shows saved briefs and proposals under **Designing** on its
+The project page shows saved briefs and proposals under **Requests and designs** on its
 **Work** tab, and adds a **Current design** tab once `has_current_design` is
 `true`. Open a change at `/views?change=<change_id>` to read its original brief
 and observed status. **Validate** organizes verification results into
