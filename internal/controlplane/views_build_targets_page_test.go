@@ -162,7 +162,7 @@ expect(page.text("main").includes("Highbay could not read all request titles."),
 await control(origin, "act", {key: "remove-working-copy"});
 browse.focus();
 browse.click();
-await until(() => page.text(".dp").includes("The Builder's working copy is missing."),
+await until(() => page.text(".dp").includes("Highbay can't find the Builder's working copy at .highbay-build in the project."),
   "the file pane did not explain why the copy could not be read");
 expect(page.$('.dp input[aria-label="Search files"]')?.closest("[hidden]") &&
   !findFileAction("Refresh") && page.$('.dp-head button[aria-label="Back to Build"]'),
@@ -983,7 +983,8 @@ func (fixture *buildOperationsPageFixture) ListBuildWorkingCopyFiles(
 		return nil, genhighbay.MakeServiceNotInProgress(errors.New("The Builder finished this service."))
 	}
 	if fixture.copyMissing {
-		return nil, genhighbay.MakeNotFound(errors.New("The Builder's working copy is missing."))
+		return nil, genhighbay.MakeNotFound(errors.New("Highbay can't find the Builder's working copy at .highbay-build in the project. " +
+			"If you moved that folder, return it there, then select Refresh."))
 	}
 	files := []*genhighbay.WorkingCopyFile{
 		{Key: "cmF0ZS50eHQ", Name: "rate.txt", CommittedStatus: " ", IndexStatus: "M", WorktreeStatus: "M"},

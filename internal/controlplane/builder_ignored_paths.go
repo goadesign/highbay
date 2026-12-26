@@ -27,11 +27,11 @@ func (c *ControlPlane) ListBuildIgnoredCollisionPaths(
 	work, cancel := context.WithTimeout(work, layoutReadTimeout)
 	defer cancel()
 	// The list's own control reads the first page again after a failure.
-	const reopen = "Check that the folder is accessible, then select Reopen current paths."
+	const reopen = "Reopen current paths"
 	var page *genhighbay.IgnoredCollisionPage
 	found, err := c.withWorkingCopyReview(work, string(p.TargetID), string(p.ReviewID),
 		func(workspace string, build buildFile, review selectedCopyReview) error {
-			copy, facts, err := openWorkingCopyForReview(work, workspace, review)
+			copy, facts, err := openWorkingCopyForReview(work, workspace, review, reopen)
 			if err != nil {
 				return workingCopyReadFailure(span, review.workerName(), review.role().Folder, reopen, err)
 			}
