@@ -938,7 +938,7 @@ function openWorkspace(
           answerHandoff={answerHandoff?.changeID === current ? answerHandoff : undefined}
           stage={stage}
           disconnected={disconnected}
-          disabled={disabled}
+          actionAvailability={actionAvailability}
           buildBusy={buildBusy}
           buildToPause={buildToPause}
           onClosePauseBuild={() => {
