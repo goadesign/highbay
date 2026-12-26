@@ -697,7 +697,7 @@ func prepareStarterEvalModule(t *testing.T) starterEvalFixture {
 	require.Empty(t, system.Diagnostics)
 	closure := make(map[string]string)
 	for name, content := range authored {
-		if IsContractClosurePath(name) {
+		if IsContractClosurePath(name, "design") {
 			closure[name] = content
 		}
 	}

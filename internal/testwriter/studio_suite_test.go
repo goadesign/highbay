@@ -34,12 +34,15 @@ func TestReadBaseContractClosureStreamsLargeModule(t *testing.T) {
 	const prefix = "modules/suite-parent"
 	const manifest = "module example.com/suite-parent\n"
 	const contract = "package design\n"
+	const entry = "package public\n\nimport . \"goa.design/goa/v3/dsl\"\n\nvar _ = API(\"orders\", func() {})\n"
 	repo, _ := newProject(t, map[string]string{
 		prefix + "/go.mod":                         manifest,
 		prefix + "/services/last/design.go":        contract,
 		prefix + "/services/last/design/design.go": contract,
 		prefix + "/design/nested/first.go":         "package nested\n",
 		prefix + "/design/nested/go.mod":           "module example.com/nested\n",
+		prefix + "/api/public/contract.go":         entry,
+		prefix + "/api/app/service.go":             "package app\n",
 	})
 	initial := runGit(t, repo, "rev-parse", "HEAD")
 	oid := runGit(t, repo, "rev-parse", initial+":"+prefix+"/go.mod")
@@ -60,7 +63,10 @@ func TestReadBaseContractClosureStreamsLargeModule(t *testing.T) {
 		base, prefix, nil)
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{"go.mod": manifest}, closure.Manifests)
-	assert.Equal(t, map[string]string{"services/last/design/design.go": contract}, closure.Files)
+	assert.Equal(t, "api/public", closure.EntryDir)
+	assert.Equal(t, map[string]string{
+		"api/public/contract.go": entry, "services/last/design/design.go": contract,
+	}, closure.Files)
 }
 
 // TestReadBaseContractClosurePreservesGitDirectory keeps the Tester's base
@@ -273,7 +279,7 @@ func (*Hooks) PingOK(context.Context) (eval.Result, error) {
 		DesignDeps: maps.Clone(sysEval.DesignDeps),
 	}
 	for rel, content := range fixtureTree {
-		if designeval.IsContractClosurePath(rel) {
+		if designeval.IsContractClosurePath(rel, "design") {
 			closure.Files[rel] = content
 		}
 	}

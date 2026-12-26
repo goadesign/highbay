@@ -117,7 +117,7 @@ func isApplicationGoPath(name string) bool {
 	return strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") &&
 		!hasHiddenOrTestdataSegment(name) && !slices.ContainsFunc(strings.Split(name, "/"), func(part string) bool {
 		return part == "vendor" || part == "node_modules"
-	}) && !IsContractClosurePath(name)
+	}) && !IsContractClosurePath(name, "")
 }
 
 // declaresApplicationCode checks whether a Go file contains anything beyond

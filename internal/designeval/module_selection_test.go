@@ -177,7 +177,7 @@ func TestPrepareHarnessScopesSuiteReplay(t *testing.T) {
 			evalMod, err := evaluatorGoMod()
 			require.NoError(t, err)
 			agreed := map[string]string{diagram: agreedVersion + "#" + diagramSum}
-			input := harnessTarget{module: target, moduleDir: moduleDir, suiteParent: parent, agreedDeps: agreed,
+			input := harnessTarget{module: target, moduleDir: moduleDir, suiteParent: parent, suiteParentEntry: "design", agreedDeps: agreed,
 				contractPatterns: []string{parent + "/design/...", parent + "/diagram/..."}}
 			prepared, err := prepareHarnessModule(t.Context(), goCommand{bin: filepath.Join(runtime.GOROOT(), "bin", "go")},
 				buildDir, logDir, input, evalMod, func(designLoad) map[string]string {

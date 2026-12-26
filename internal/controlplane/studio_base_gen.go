@@ -171,7 +171,7 @@ func readContractClosureFromDir(modDir string) (map[string]string, error) {
 			return rErr
 		}
 		slashRel := filepath.ToSlash(rel)
-		if !designeval.IsContractClosurePath(slashRel) {
+		if !designeval.IsContractClosurePath(slashRel, "design") {
 			return nil
 		}
 		raw, rErr := os.ReadFile(full)

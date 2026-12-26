@@ -198,10 +198,9 @@ func stageContractClosureParent(
 			}
 			return nil
 		}
-		selected := designeval.IsGoaEntrySourcePath(slashRel, entryDir)
-		inClosure := selected || designeval.IsContractClosurePath(slashRel)
+		inClosure := designeval.IsContractClosurePath(slashRel, entryDir)
 		if d.Type()&fs.ModeSymlink != 0 {
-			if inClosure || designeval.IsContractClosureDirPath(slashRel) {
+			if inClosure || designeval.IsContractClosureDirPath(slashRel, entryDir) {
 				return fmt.Errorf("base contract closure path %s cannot be a symbolic link", slashRel)
 			}
 			return nil

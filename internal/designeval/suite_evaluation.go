@@ -3,6 +3,7 @@
 package designeval
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -289,7 +290,7 @@ func (e *Evaluator) GenerateSuite(
 					return err
 				}
 				for name := range files {
-					if !IsContractClosurePath(name) || !(strings.HasPrefix(name, "gen/evals/") ||
+					if !IsContractClosurePath(name, "") || !(strings.HasPrefix(name, "gen/evals/") ||
 						isC4Base && strings.HasPrefix(name, "gen/")) {
 						return fmt.Errorf("suite generator returned unexpected output %q", name)
 					}
@@ -367,17 +368,18 @@ func validateSuiteClosure(base ContractFilesClosure) (*modfile.File, error) {
 	if err := validateModuleManifests(base.Manifests); err != nil {
 		return nil, err
 	}
+	entryDir := cmp.Or(base.EntryDir, repoclass.StandardDesignDir)
 	hasDesignPackage := false
 	for _, name := range slices.Sorted(maps.Keys(base.Files)) {
-		if !IsContractClosurePath(name) {
+		if !IsContractClosurePath(name, entryDir) {
 			return nil, fmt.Errorf("file %q is outside the agreed contract closure", name)
 		}
-		if path.Dir(name) == "design" {
+		if IsGoaEntrySourcePath(name, entryDir) {
 			hasDesignPackage = true
 		}
 	}
 	if !hasDesignPackage {
-		return nil, errors.New("the agreed contract closure has no design/*.go file")
+		return nil, fmt.Errorf("the agreed contract closure has no %s file", path.Join(entryDir, "*.go"))
 	}
 	return parseSnapshotModule(base.Manifests, nil)
 }

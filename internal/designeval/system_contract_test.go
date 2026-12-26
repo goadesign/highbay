@@ -66,7 +66,7 @@ func TestSystemContractPathClassification(t *testing.T) {
 		{"go.mod", false},
 	}
 	for _, tc := range closureCases {
-		assert.Equal(t, tc.want, IsContractClosurePath(tc.path), "IsContractClosurePath(%q)", tc.path)
+		assert.Equal(t, tc.want, IsContractClosurePath(tc.path, "design"), "IsContractClosurePath(%q)", tc.path)
 	}
 }
 

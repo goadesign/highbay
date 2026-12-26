@@ -49,6 +49,8 @@ type (
 		moduleDir string
 		// suiteParent is the staged system module a suite compiles beside.
 		suiteParent string
+		// suiteParentEntry is the Goa package selected in the staged system module.
+		suiteParentEntry string
 		// contractPatterns select the authored Go packages for the system dependency graph.
 		contractPatterns []string
 		// agreedDeps records the design dependencies bound to the saved system contract.
@@ -209,7 +211,7 @@ func prepareHarnessModule(
 	var suiteDesign designLoad
 	if input.suiteParent != "" {
 		suiteDesign, err = gocmd.loadDesign(ctx, targetDir, filepath.Join(logDir, "suite-design-deps.log"),
-			path.Join(input.suiteParent, repoclass.StandardDesignDir), input.suiteParent, input.packageStage, input.contractPatterns...)
+			path.Join(input.suiteParent, input.suiteParentEntry), input.suiteParent, input.packageStage, input.contractPatterns...)
 		if err != nil {
 			return preparedHarness{}, fmt.Errorf("load the agreed system design from eval: %w", err)
 		}

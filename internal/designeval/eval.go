@@ -9,6 +9,7 @@
 package designeval
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -576,8 +577,9 @@ func withPreparedHarness(
 			return nil, &snapshotValidationError{err: err}
 		}
 		input.suiteParent = parent.Module.Mod.Path
+		input.suiteParentEntry = cmp.Or(execution.suiteBase.EntryDir, repoclass.StandardDesignDir)
 		input.agreedDeps = execution.suiteBase.DesignDeps
-		input.contractPatterns = authoredDesignPatterns(execution.suiteBase.Files, input.suiteParent, repoclass.StandardDesignDir)
+		input.contractPatterns = authoredDesignPatterns(execution.suiteBase.Files, input.suiteParent, input.suiteParentEntry)
 		input.moduleDir = filepath.Join("target", gomod.TestModuleDir)
 	} else {
 		input.contractPatterns = authoredDesignPatterns(files, ".", input.designDir)
@@ -627,11 +629,11 @@ func withPreparedHarness(
 			return nil, err
 		}
 		if err := stageRootEmbeddedFiles(ctx, baseDir, execution.suiteBase.Files,
-			execution.suiteBase.Source, repoclass.StandardDesignDir); err != nil {
+			execution.suiteBase.Source, input.suiteParentEntry); err != nil {
 			return nil, err
 		}
 		packageStage, err = stagePackageInputs(ctx, baseDir, parent, execution.suiteBase.Source,
-			execution.suiteBase.Files, authoredDesignPatterns(execution.suiteBase.Files, ".", repoclass.StandardDesignDir))
+			execution.suiteBase.Files, authoredDesignPatterns(execution.suiteBase.Files, ".", input.suiteParentEntry))
 		if err != nil {
 			return nil, err
 		}

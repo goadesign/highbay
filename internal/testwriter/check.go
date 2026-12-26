@@ -374,7 +374,7 @@ func WithoutAbsolutePaths(text string) string {
 // never a failure (publish).
 func (c *Checker) Prepare(
 	ctx context.Context, wc WorkingCopy, s Suite, branch, base string, stories []designeval.StorySummary,
-) ([]designeval.StoryScenario, error) {
+) (_ []designeval.StoryScenario, retErr error) {
 	if err := errors.Join(wc.opened(), s.validate()); err != nil {
 		return nil, err
 	}
@@ -402,6 +402,9 @@ func (c *Checker) Prepare(
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrGeneration, err)
 	}
+	source := gitread.NewModuleSource(ctx, wc.gitDir, projectRel, baseCommit)
+	defer func() { retErr = errors.Join(retErr, source.Close()) }()
+	closure.Source = source
 	return c.generate(ctx, wc, baseCommit, filepath.Dir(wc.dir), filepath.Base(wc.dir), modulePath, s, closure, stories)
 }
 

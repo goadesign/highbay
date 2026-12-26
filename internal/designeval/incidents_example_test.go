@@ -42,7 +42,7 @@ func TestExamplesIncidentsContractsAndSuite(t *testing.T) {
 	require.NoError(t, err)
 	closureFiles := make(map[string]string)
 	for rel, content := range allSysFiles {
-		if IsContractClosurePath(rel) {
+		if IsContractClosurePath(rel, "design") {
 			closureFiles[rel] = content
 		}
 	}

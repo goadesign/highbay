@@ -147,7 +147,7 @@ func diffContractClosureEntries(base, cand map[string]committedTreeEntry) []stri
 		return len(parts) >= 4 && parts[0] == "services" && parts[1] != "" && parts[2] == "design"
 	}
 	isProtectedDir := func(rel string) bool {
-		return designeval.IsContractClosureDirPath(rel) ||
+		return designeval.IsContractClosureDirPath(rel, "design") ||
 			rel == "docs" ||
 			rel == "docs/design" ||
 			strings.HasPrefix(rel, "docs/design/")

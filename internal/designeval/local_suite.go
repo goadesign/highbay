@@ -3,6 +3,7 @@ package designeval
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/goadesign/highbay/internal/gomod"
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 // GenerateSystemSuite uses the adjacent system's authored design and
@@ -44,7 +46,22 @@ func (e *Evaluator) GenerateSystemSuite(
 		return nil, fmt.Errorf("the module at .. is %q, but eval/go.mod names %q", actual, parentModule)
 	}
 	source := SourceFromRoot(parent)
-	system, err := e.EvaluateSystem(ctx, SystemSnapshot{Authored: authored, Manifests: manifests, Source: source})
+	entryDir, err := repoclass.GoaDesignEntryFromSource(ctx, source)
+	if errors.Is(err, repoclass.ErrNoGoaDesignEntry) {
+		entryDir = repoclass.StandardDesignDir
+	} else if err != nil {
+		return nil, fmt.Errorf("select the Studio system Goa package: %w", err)
+	}
+	if entryDir != repoclass.StandardDesignDir {
+		entry, err := ReadDesignFilesFromRoot(parent.Name(), parent, entryDir)
+		if err != nil {
+			return nil, fmt.Errorf("read the Studio system Goa package: %w", err)
+		}
+		maps.Copy(authored, entry)
+	}
+	system, err := e.EvaluateSystem(ctx, SystemSnapshot{
+		Authored: authored, Manifests: manifests, Source: source, EntryDir: entryDir,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("evaluate the Studio system design: %w", err)
 	}
@@ -56,7 +73,7 @@ func (e *Evaluator) GenerateSystemSuite(
 	// Suite generation loads the authored DSL. The generated evaluator
 	// imports published Go contracts only when it is compiled later.
 	for name, content := range authored {
-		if IsContractClosurePath(name) {
+		if IsContractClosurePath(name, entryDir) {
 			closure[name] = content
 		}
 	}
@@ -68,7 +85,7 @@ func (e *Evaluator) GenerateSystemSuite(
 	maps.Copy(suiteFiles, files)
 	suiteFiles[StoryTestsPath] = string(table)
 	generated, err := e.GenerateSuite(ctx, ContractFilesClosure{
-		Files: closure, Manifests: manifests, DesignDeps: system.DesignDeps, Source: source,
+		Files: closure, Manifests: manifests, DesignDeps: system.DesignDeps, Source: source, EntryDir: entryDir,
 	}, suiteFiles)
 	if err != nil {
 		return nil, fmt.Errorf("generate the Studio evaluator: %w", err)

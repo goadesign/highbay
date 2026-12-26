@@ -135,7 +135,7 @@ var _ = Design("Order system", func() {
 		assert.JSONEq(t, system.ModelJSON, string(out["diagram/design.json"]))
 		base := ContractFilesClosure{Files: maps.Clone(authored), Manifests: manifests, DesignDeps: system.DesignDeps}
 		for name, contents := range out {
-			if IsContractClosurePath(name) {
+			if IsContractClosurePath(name, "design") {
 				base.Files[name] = string(contents)
 			}
 		}

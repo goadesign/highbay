@@ -133,6 +133,8 @@ type (
 		DesignDeps map[string]string `json:"design_deps"`
 		// Source reads repository packages from the same agreed tree as Files.
 		Source ModuleSource `json:"-"`
+		// EntryDir names the system's Goa package in that tree.
+		EntryDir string `json:"-"`
 	}
 
 	// SystemSnapshot is the authored design and module inputs evaluated for a
@@ -230,7 +232,7 @@ func IsAuthoredDesignPath(cleanPath string) bool {
 // services/*/design/**/*.go, diagram/**/*.go, diagram/design.json, gen/**})
 // staged beside eval/ and checked byte-for-byte across base_generation updates
 // and candidate verification.
-func IsContractClosurePath(cleanPath string) bool {
+func IsContractClosurePath(cleanPath, entryDir string) bool {
 	if !fs.ValidPath(cleanPath) || strings.ContainsRune(cleanPath, '\\') || hasHiddenSegment(cleanPath) {
 		return false
 	}
@@ -239,6 +241,9 @@ func IsContractClosurePath(cleanPath string) bool {
 		return false
 	}
 	if cleanPath == "diagram/design.json" || strings.HasPrefix(cleanPath, "gen/") {
+		return true
+	}
+	if IsGoaEntrySourcePath(cleanPath, entryDir) {
 		return true
 	}
 	if strings.HasPrefix(cleanPath, "docs/") {
@@ -251,9 +256,12 @@ func IsContractClosurePath(cleanPath string) bool {
 // inside ContractFilesClosure (design, diagram, gen, services, services/<svc>,
 // or services/<svc>/design) so symlinked closure roots are refused uniformly
 // across verification, test-writer, and control-plane gates.
-func IsContractClosureDirPath(cleanPath string) bool {
+func IsContractClosureDirPath(cleanPath, entryDir string) bool {
 	if !fs.ValidPath(cleanPath) || strings.ContainsRune(cleanPath, '\\') || hasHiddenSegment(cleanPath) {
 		return false
+	}
+	if cleanPath == entryDir || strings.HasPrefix(entryDir, cleanPath+"/") {
+		return true
 	}
 	parts := strings.Split(cleanPath, "/")
 	if len(parts) == 0 {

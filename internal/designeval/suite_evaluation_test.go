@@ -3,9 +3,11 @@
 package designeval
 
 import (
+	"cmp"
 	"maps"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -47,8 +49,21 @@ func TestEvaluateSuiteUsesAgreedContract(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and compiles the staged Go modules")
 	}
+	const entryDir = "api/public"
+	const entry = entryDir + "/contract.go"
+	source := strings.Replace(grpcTestDesign(), "package design\n", "package public\n\nimport _ \"embed\"\n", 1)
+	source += `
+//go:embed policy.txt
+var policy string
+
+func init() {
+	if policy != "Approved policy\n" {
+		panic("wrong embedded API policy")
+	}
+}
+`
 	root := map[string]string{
-		"design/design.go": grpcTestDesign(),
+		entry: source,
 		"diagram/view.go": `package diagram
 import (
 	_ "embed"
@@ -77,6 +92,7 @@ import _ "github.com/davecgh/go-spew/spew"
 		"\n\t_ \"github.com/kr/text\"", "\n\t_ \"github.com/kr/text\"\n\t_ \""+platformDependency+"/contract\"\n\t_ \"example.com/design/internal/limits\"", 1)
 	local := t.TempDir()
 	require.NoError(t, stageSnapshot(local, map[string]string{
+		entryDir + "/policy.txt":      "Approved policy\n",
 		"diagram/templates/shared.md": "Shared diagram\n",
 		"internal/limits/limits.go": `package limits
 import _ "embed"
@@ -114,14 +130,17 @@ var _ = C.this_symbol_does_not_exist
 	t.Cleanup(func() { assert.NoError(t, localRoot.Close()) })
 	base := ContractFilesClosure{
 		Files: map[string]string{
-			"design/design.go":                root["design/design.go"],
+			entry:                             root[entry],
 			"diagram/view.go":                 root["diagram/view.go"],
 			"services/extra/design/design.go": root["services/extra/design/design.go"],
 		},
 		Manifests: map[string]string{"go.mod": root["go.mod"], "go.sum": root["go.sum"]},
 		Source:    SourceFromRoot(localRoot),
+		EntryDir:  entryDir,
 	}
-	system, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: base.Files, Manifests: base.Manifests, Source: base.Source})
+	system, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{
+		Authored: base.Files, Manifests: base.Manifests, Source: base.Source, EntryDir: entryDir,
+	})
 	require.NoError(t, err)
 	base.DesignDeps = system.DesignDeps
 	require.Contains(t, base.DesignDeps, harnessGoaModule)
@@ -231,7 +250,9 @@ func init() { panic("suite design must not have run") }
 // Callers can compile generated files in the returned eval module directory.
 func stageSuiteFixture(t *testing.T, base ContractFilesClosure) (string, map[string]string) {
 	t.Helper()
-	files := testmodule.Snapshot(t, "", suiteTestDesign)
+	entryDir := cmp.Or(base.EntryDir, repoclass.StandardDesignDir)
+	source := strings.Replace(suiteTestDesign, "example.com/design/design", path.Join("example.com/design", entryDir), 1)
+	files := testmodule.Snapshot(t, "", source)
 	files["go.mod"] = strings.Replace(files["go.mod"], "module example.com/design\n", "module example.com/design/eval\n", 1) +
 		"\nrequire example.com/design v0.0.0\nreplace example.com/design => ..\n"
 	parent, err := parseSnapshotModule(base.Manifests, nil)
@@ -250,7 +271,7 @@ func stageSuiteFixture(t *testing.T, base ContractFilesClosure) (string, map[str
 	suiteDir := filepath.Join(staged, "eval")
 	require.NoError(t, stageSnapshot(staged, base.Files))
 	require.NoError(t, stageSnapshot(staged, base.Manifests))
-	require.NoError(t, StageContractPackageInputs(t.Context(), staged, base.Files, base.Manifests, base.Source, "design"))
+	require.NoError(t, StageContractPackageInputs(t.Context(), staged, base.Files, base.Manifests, base.Source, entryDir))
 	require.NoError(t, stageSnapshot(suiteDir, files))
 	env := append(GoEnv(), "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
 	resolveGeneratedFixturePackages(t, suiteDir, env, "./design")
