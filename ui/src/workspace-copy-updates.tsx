@@ -104,6 +104,7 @@ function CopyUpdateReview({ update, buildState, roleName, disabled, request, ret
   const review = loaded?.buildState === buildState ? loaded.result : undefined;
   const action = review === undefined ? undefined : copyUpdateActions[review.status];
   const previousPreparation = review?.previous_preparation;
+  const previousFolder = previousPreparation?.folder;
   const recreationOpen = confirmRecreation !== undefined && action?.resolution === "recreate" &&
     confirmRecreation.previous?.id === previousPreparation?.id;
   const effectID = `copy-update-effect-${update.id}`;
@@ -181,13 +182,12 @@ function CopyUpdateReview({ update, buildState, roleName, disabled, request, ret
           <p><code>{update.folder}</code></p>
           {review === undefined
             ? error === undefined ? <p role="status">Checking the working copy…</p> : null
-            : <p id={effectID}>{copyUpdateEffect(review.status)}</p>}
-          {previousPreparation === undefined ? null : <p>
-            {previousPreparation.folder === undefined
-              ? "Highbay could not find the previous preparation at its saved location. A fresh attempt can start."
-              : <>Highbay could not verify the previous preparation at <code className="change-file-text">{previousPreparation.folder}</code>.
-                A fresh attempt leaves that folder in place.</>}
-          </p>}
+            : <p id={effectID}>
+              {previousPreparation === undefined ? copyUpdateEffect(review.status)
+                : previousFolder === undefined
+                  ? "Highbay could not find the previous preparation. Return the original if you moved it, or start a fresh recreation if you deleted it."
+                  : <>Return the original if you moved it. A fresh recreation leaves the previous preparation at <code className="change-file-text">{previousFolder}</code>.</>}
+            </p>}
           {error === undefined ? null : <p className="workspace-error" role="alert">{error}</p>}
           <div className="adoption-actions">
             {action === undefined || (error !== undefined && (loading || previousPreparation === undefined)) ? (
