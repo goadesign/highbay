@@ -225,7 +225,7 @@ func main() { var _ ledger.Service = impl.Service{} }
 	require.NoError(t, err)
 	generated, err := cp.evaluator.GenerateRepository(t.Context(), root, designeval.ModuleSnapshot{
 		Files: snapshot, Source: designeval.SourceFromRoot(root),
-	})
+	}, "design")
 	require.NoError(t, err)
 	inventory, err := importguard.ParseInventory(generated[importguard.InventoryPath])
 	require.NoError(t, err)
@@ -355,7 +355,7 @@ type Service = beta.Service
 	moduleFiles, err := designeval.ReadModuleSnapshotFromRoot(t.Context(), repo, root)
 	require.NoError(t, err)
 	generated, err := cp.evaluator.GenerateRepository(t.Context(), root,
-		designeval.ModuleSnapshot{Files: moduleFiles, Source: designeval.SourceFromRoot(root)})
+		designeval.ModuleSnapshot{Files: moduleFiles, Source: designeval.SourceFromRoot(root)}, "design")
 	require.NoError(t, err)
 	_, err = genpublish.Publish(t.Context(), root, generated)
 	require.NoError(t, err)

@@ -21,6 +21,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/gomod"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 var (
@@ -378,12 +379,14 @@ func openSnapshotFile(root *os.Root, rel string) (*os.File, error) {
 // and relative to the module root. go.mod, go.sum and at least one
 // design/*.go file are required.
 func validateSnapshot(files map[string]string) (*modfile.File, error) {
-	return validateModuleSnapshot(files, nil)
+	return validateModuleSnapshot(files, nil, repoclass.StandardDesignDir)
 }
 
 // validateModuleSnapshot admits the main Go files. Directory replacements
 // live in the source that the evaluator streams into scratch.
-func validateModuleSnapshot(files map[string]string, parent *modfile.File) (*modfile.File, error) {
+func validateModuleSnapshot(
+	files map[string]string, parent *modfile.File, designDir string,
+) (*modfile.File, error) {
 	mod, err := parseSnapshotModule(files, parent)
 	if err != nil {
 		return nil, err
@@ -393,12 +396,12 @@ func validateModuleSnapshot(files map[string]string, parent *modfile.File) (*mod
 		if err := validatePath(name); err != nil {
 			return nil, err
 		}
-		if path.Dir(name) == "design" && strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") {
+		if path.Dir(name) == designDir && strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") {
 			designFiles++
 		}
 	}
 	if designFiles == 0 {
-		return nil, errors.New("design snapshot has no design/*.go file")
+		return nil, fmt.Errorf("design snapshot has no %s/*.go file", designDir)
 	}
 	return mod, nil
 }

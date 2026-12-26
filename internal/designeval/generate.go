@@ -13,6 +13,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 // Generate returns the files Goa writes for a staged module snapshot,
@@ -20,7 +21,7 @@ import (
 // versions selected by the target module. A gRPC design asks the host-provided
 // ProtobufResolver for the pinned compiler before Goa runs its finalizers.
 func (e *Evaluator) Generate(ctx context.Context, snapshot ModuleSnapshot) (map[string][]byte, error) {
-	return e.generateSources(ctx, snapshot, studioGeneration{composition: highbayComposition})
+	return e.generateSources(ctx, snapshot, repoclass.StandardDesignDir, studioGeneration{composition: highbayComposition})
 }
 
 // GenerateSavedProject regenerates a Build's contracts after its dependencies
@@ -37,7 +38,7 @@ func (e *Evaluator) GenerateSavedProject(
 func (e *Evaluator) GenerateLocatedProject(
 	ctx context.Context, snapshot ModuleSnapshot, locations map[string]importguard.ServiceLocation,
 ) (map[string][]byte, error) {
-	return e.generateSources(ctx, snapshot, studioGeneration{
+	return e.generateSources(ctx, snapshot, repoclass.StandardDesignDir, studioGeneration{
 		composition: projectComposition, locations: locations,
 	})
 }
@@ -52,10 +53,10 @@ func (snapshot ModuleSnapshot) HasC4ServiceDesign() bool {
 		})
 }
 
-// GenerateRepository reads service ownership from the selected module and
-// regenerates the files that owner has asked Highbay to generate.
+// GenerateRepository generates from the caller's selected entry in snapshot
+// and returns the files the caller can publish under the repository's service layout.
 func (e *Evaluator) GenerateRepository(
-	ctx context.Context, root *os.Root, snapshot ModuleSnapshot,
+	ctx context.Context, root *os.Root, snapshot ModuleSnapshot, designDir string,
 ) (map[string][]byte, error) {
 	const serviceLayout = "reading the repository's service layout"
 	managed, outputs, err := genpublish.ServiceOwnership(root)
@@ -63,7 +64,7 @@ func (e *Evaluator) GenerateRepository(
 		return nil, &phaseError{phase: serviceLayout, err: err}
 	}
 	if !snapshot.HasC4ServiceDesign() {
-		return e.Generate(ctx, snapshot)
+		return e.generateSources(ctx, snapshot, designDir, studioGeneration{composition: highbayComposition})
 	}
 	raw, err := root.ReadFile(importguard.InventoryPath)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -78,7 +79,7 @@ func (e *Evaluator) GenerateRepository(
 		}
 		published = inventory.Locations()
 	} else {
-		application, err := hasWorkingApplicationGo(root)
+		application, err := hasWorkingApplicationGo(root, designDir)
 		if err != nil {
 			return nil, &phaseError{phase: serviceLayout, err: err}
 		}
@@ -92,7 +93,7 @@ func (e *Evaluator) GenerateRepository(
 	if err != nil {
 		return nil, &phaseError{phase: serviceLayout, err: err}
 	}
-	return e.generateSources(ctx, snapshot, studioGeneration{
+	return e.generateSources(ctx, snapshot, designDir, studioGeneration{
 		composition:  projectComposition,
 		workingDir:   workingDir,
 		priorOutputs: outputs,
@@ -107,23 +108,23 @@ func (e *Evaluator) GenerateRepository(
 // caller's operation directory. If commands may still run, their files remain
 // there for the operation's recovery. The caller owns scratch and its lock.
 func (e *Evaluator) GenerateRepositoryWithScratch(
-	ctx context.Context, scratch string, root *os.Root, snapshot ModuleSnapshot,
+	ctx context.Context, scratch string, root *os.Root, snapshot ModuleSnapshot, designDir string,
 ) (_ map[string][]byte, retErr error) {
 	run := NewEvaluatorInDir(scratch)
 	run.buildCacheDir = e.buildCacheDir
 	run.protobufResolver = e.protobufResolver
 	defer func() { retErr = errors.Join(retErr, run.Close()) }()
-	return run.GenerateRepository(ctx, root, snapshot)
+	return run.GenerateRepository(ctx, root, snapshot, designDir)
 }
 
 // generateSources holds an evaluator slot until generation releases its staged inputs.
 func (e *Evaluator) generateSources(
-	ctx context.Context, snapshot ModuleSnapshot, inputs studioGeneration,
+	ctx context.Context, snapshot ModuleSnapshot, designDir string, inputs studioGeneration,
 ) (map[string][]byte, error) {
 	var out map[string][]byte
 	err := e.admitted(ctx, func(ctx context.Context, workDir string) error {
 		var err error
-		out, err = generate(ctx, snapshot, inputs, workDir, e.buildCacheDir, e.protobufResolver)
+		out, err = generate(ctx, snapshot, designDir, inputs, workDir, e.buildCacheDir, e.protobufResolver)
 		return err
 	})
 	return out, err
@@ -133,7 +134,7 @@ func (e *Evaluator) generateSources(
 // workDir as the build's TMPDIR and buildCacheDir as its package cache. It returns
 // generated files keyed by module-relative path.
 func generate(
-	ctx context.Context, snapshot ModuleSnapshot, inputs studioGeneration,
+	ctx context.Context, snapshot ModuleSnapshot, designDir string, inputs studioGeneration,
 	workDir, buildCacheDir string, resolveProtobuf func(context.Context) (string, error),
 ) (map[string][]byte, error) {
 	var out map[string][]byte
@@ -150,6 +151,7 @@ func generate(
 			return generateProgram(inputs)
 		},
 		programExecution{
+			designDir: designDir,
 			args: func(stateDir string) []string {
 				return []string{"-sources", filepath.Join(stateDir, "sources.json"), "--cmd=$ highbay gen"}
 			},

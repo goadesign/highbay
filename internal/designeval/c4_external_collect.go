@@ -16,6 +16,7 @@ import (
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/procgroup"
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 // GenerateExternalMocks stages files in an isolated temporary directory under
@@ -54,7 +55,7 @@ func generateExternalMocks(
 	if buildCacheDir == "" {
 		buildCacheDir = filepath.Join(workDir, "gocache")
 	}
-	mod, err := validateModuleSnapshot(snapshot.Files, nil)
+	mod, err := validateModuleSnapshot(snapshot.Files, nil, repoclass.StandardDesignDir)
 	if err != nil {
 		return nil, &snapshotValidationError{err: err}
 	}
@@ -98,7 +99,7 @@ func generateExternalMocks(
 	if embedded == nil {
 		embedded = snapshot.Source
 	}
-	if err := stageRootEmbeddedFiles(ctx, targetDir, snapshot.Files, embedded); err != nil {
+	if err := stageRootEmbeddedFiles(ctx, targetDir, snapshot.Files, embedded, repoclass.StandardDesignDir); err != nil {
 		return nil, err
 	}
 	if _, err := stagePackageInputs(ctx, targetDir, mod, snapshot.Source, snapshot.Files, patterns); err != nil {

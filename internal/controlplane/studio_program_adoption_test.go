@@ -507,7 +507,7 @@ func TestSelectedProgramReachesBuilderAssignment(t *testing.T) {
 	require.NoError(t, err)
 	generated, err := cp.evaluator.GenerateRepository(t.Context(), root, designeval.ModuleSnapshot{
 		Files: snapshot, Source: designeval.SourceFromRoot(root),
-	})
+	}, "design")
 	assert.ErrorContains(t, err, "would take over "+mainFile)
 	assert.Empty(t, generated)
 	assert.NoFileExists(t, filepath.Join(standalone, importguard.InventoryPath))

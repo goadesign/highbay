@@ -11,6 +11,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/gomod"
 	"github.com/goadesign/highbay/internal/procgroup"
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 // ResolveSuiteManifests resolves the starter's imports and the runtime used by
@@ -65,7 +66,7 @@ func (e *Evaluator) ResolveSuiteManifests(
 		if err := stageSnapshot(dir, snapshot.Authored); err != nil {
 			return err
 		}
-		if err := stageRootEmbeddedFiles(ctx, dir, snapshot.Authored, snapshot.Embedded); err != nil {
+		if err := stageRootEmbeddedFiles(ctx, dir, snapshot.Authored, snapshot.Embedded, repoclass.StandardDesignDir); err != nil {
 			return err
 		}
 		if _, err := stagePackageInputs(ctx, dir, parent, snapshot.Source, snapshot.Authored,

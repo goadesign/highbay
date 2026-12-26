@@ -68,9 +68,9 @@ func UnpublishedDesignOnly(
 }
 
 // hasWorkingApplicationGo ends discovery at the first application source in
-// the CLI's module. It skips dependency, generated, hidden, and nested module
-// directories that cannot supply that source.
-func hasWorkingApplicationGo(root *os.Root) (bool, error) {
+// the opened module. It skips the selected entry package and the dependency,
+// generated, hidden, and nested module directories.
+func hasWorkingApplicationGo(root *os.Root, designDir string) (bool, error) {
 	found := false
 	open := func(name string) (io.ReadCloser, error) { return root.Open(name) }
 	err := fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
@@ -78,7 +78,7 @@ func hasWorkingApplicationGo(root *os.Root) (bool, error) {
 			return err
 		}
 		if !entry.IsDir() {
-			if !isApplicationGoPath(name) {
+			if path.Dir(name) == designDir || !isApplicationGoPath(name) {
 				return nil
 			}
 			if !entry.Type().IsRegular() {

@@ -22,6 +22,7 @@ import (
 	"github.com/goadesign/highbay/internal/designeval/designdoc"
 	"github.com/goadesign/highbay/internal/gomod"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 type (
@@ -446,7 +447,9 @@ func (e *Evaluator) ResolveSystemDesignDependencies(
 	program := func(loaded designLoad) map[string]string {
 		return evaluateProgram(loaded, true)
 	}
-	execution := programExecution{requireSystemMatrix: true, progress: snapshot.Progress}
+	execution := programExecution{
+		designDir: repoclass.StandardDesignDir, requireSystemMatrix: true, progress: snapshot.Progress,
+	}
 	var deps map[string]string
 	err = e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
 		deps, err = withPreparedHarness(

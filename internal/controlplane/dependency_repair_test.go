@@ -230,7 +230,7 @@ var _ = Service("orders", func() {
 	require.NoError(t, err)
 	generated, err := cp.evaluator.GenerateRepository(t.Context(), root, designeval.ModuleSnapshot{
 		Files: files, Source: designeval.SourceFromRoot(root),
-	})
+	}, "design")
 	require.NoError(t, err)
 	published, err := genpublish.Publish(t.Context(), root, generated)
 	require.NoError(t, err)

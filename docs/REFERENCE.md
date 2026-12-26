@@ -890,9 +890,17 @@ summary. It gives no compatibility verdict.
 <a id="hbay-gen"></a>
 ### `highbay gen`
 
-Regenerates a design module from its Go design (`design/`, and in a system
-also `services/<svc>/design/` and `diagram/`) and replaces `gen/` in one
-atomic rename. Highbay replaces each file it generates and keeps other
+Regenerates the module from the current working files and replaces `gen/`
+in one atomic rename. Generation starts with the `design/` package when
+it contains declarations or imports. With a package comment alone or no
+`design/` package, generation uses the single package declaring a Goa API,
+such as `api/public/`. If the module has no API, generation can start with
+a single package declaring Goa services. Two candidate entry packages
+require an established `design/` package. Packages in nested Go modules
+have their own generation commands.
+
+In a system, generation also uses `services/<svc>/design/` and `diagram/`.
+Highbay replaces each file it generates and keeps other
 regular files at any depth, even in the same package as generated code.
 For example, if another tool writes `gen/orders/assets/labels`, removing
 the orders service keeps that file. Highbay preserves the permissions on

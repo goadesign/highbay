@@ -413,9 +413,14 @@ func (c *ControlPlane) generateDesignImports(
 	if err != nil {
 		return serviceImportScan{}, prepare, err
 	}
+	designDir, err := repoclass.GoaDesignEntry(files)
+	if err != nil {
+		message := "Highbay could not select a Goa design in the committed module. Check that the module has a design/ entry or a single Goa design package, and commit any fixes."
+		return serviceImportScan{}, message, err
+	}
 	generated, err := c.evaluator.GenerateRepositoryWithScratch(ctx, lock.Name(), root, designeval.ModuleSnapshot{
 		Files: files, Source: designeval.SourceFromRoot(root),
-	})
+	}, designDir)
 	if err != nil {
 		message := designeval.GenerationDiagnosticSummary(err)
 		if designeval.FailedOnModule(err) {

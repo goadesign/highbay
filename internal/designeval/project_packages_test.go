@@ -446,7 +446,7 @@ func TestDependencyPinsKeepAutomaticServicePlacement(t *testing.T) {
 			require.NoError(t, err)
 			t.Cleanup(func() { assert.NoError(t, root.Close()) })
 
-			application, err := hasWorkingApplicationGo(root)
+			application, err := hasWorkingApplicationGo(root, "design")
 			require.NoError(t, err)
 			assert.Equal(t, test.application, application)
 			designOnly, err := UnpublishedDesignOnly(map[string]bool{"tools.go": true}, func(name string) (io.ReadCloser, error) {

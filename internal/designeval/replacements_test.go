@@ -244,7 +244,7 @@ func TestLoadDesignExplainsArchiveImportsOfUnstagedReplacements(t *testing.T) {
 	selected, err := stagePackageInputs(t.Context(), target, mod, SourceFromRoot(root), files, []string{"./design/..."})
 	require.NoError(t, err)
 
-	_, err = gocmd.loadDesign(t.Context(), target, filepath.Join(t.TempDir(), "load.log"), mainModule, mainModule, selected, "./design/...")
+	_, err = gocmd.loadDesign(t.Context(), target, filepath.Join(t.TempDir(), "load.log"), mainModule+"/design", mainModule, selected, "./design/...")
 	require.Error(t, err)
 	assert.Contains(t, GenerationDiagnostic(err),
 		"example.com/archive imports example.com/platform/contract, which Highbay stages only when the main module or a local replacement imports it")

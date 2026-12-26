@@ -27,6 +27,7 @@ import (
 	"golang.org/x/mod/module"
 
 	"github.com/goadesign/highbay/internal/gomod"
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 // missingImport identifies a missing package reported with its importing Go
@@ -87,7 +88,7 @@ func StageContractPackageInputs(
 	if mod.Module == nil {
 		return errors.New("contract go.mod declares no module path")
 	}
-	if err := stageRootEmbeddedFiles(ctx, dir, files, source); err != nil {
+	if err := stageRootEmbeddedFiles(ctx, dir, files, source, repoclass.StandardDesignDir); err != nil {
 		return err
 	}
 	_, err = stagePackageInputs(ctx, dir, mod, source, files, authoredDesignPatterns(files, "."))

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/goadesign/highbay/internal/gomod"
+	"github.com/goadesign/highbay/internal/repoclass"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -293,7 +294,7 @@ func TestValidateSuiteGoModule(t *testing.T) {
 			if tc.invalidFile != "" {
 				files[tc.invalidFile] = "unused"
 			}
-			_, err := validateModuleSnapshot(files, parentMod)
+			_, err := validateModuleSnapshot(files, parentMod, repoclass.StandardDesignDir)
 			require.ErrorContains(t, err, tc.message)
 		})
 	}

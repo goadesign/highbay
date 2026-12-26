@@ -15,6 +15,8 @@ import (
 	"strings"
 
 	"golang.org/x/mod/modfile"
+
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 // maxSuiteResultBytes bounds what the server allocates when reading one
@@ -232,6 +234,7 @@ func (e *Evaluator) EvaluateSuite(
 				return map[string]string{"main.go": suiteEvaluationSource}
 			},
 			programExecution{
+				designDir:           repoclass.StandardDesignDir,
 				requireSystemMatrix: true,
 				suiteBase:           &base,
 				args: func(stateDir string) []string {
@@ -271,6 +274,7 @@ func (e *Evaluator) GenerateSuite(
 					loaded.modules[harnessStoryModule], loaded)
 			},
 			programExecution{
+				designDir:           repoclass.StandardDesignDir,
 				isGeneration:        true,
 				requireSystemMatrix: true,
 				suiteBase:           &base,

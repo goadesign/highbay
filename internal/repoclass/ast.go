@@ -216,7 +216,7 @@ func inspectGoaDSLFile(file *ast.File, pkgDir, modulePath string) goaDSLFileFact
 	}
 	modelDot, modelAliases := dslImportsFor(file, goaModelPluginDSLImport, modelDSLImport)
 	localImports := moduleImportDirs(file, modulePath)
-	topLevelCalls := topLevelVarServiceCalls(file)
+	topLevelCalls := topLevelVarCalls(file)
 	var facts goaDSLFileFacts
 	ast.Inspect(file, func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)
@@ -249,11 +249,11 @@ func inspectGoaDSLFile(file *ast.File, pkgDir, modulePath string) goaDSLFileFact
 	return facts
 }
 
-// topLevelVarServiceCalls returns every call expression placed directly as a
+// topLevelVarCalls returns every call expression placed directly as a
 // package-level var initializer in file. Go forbids function-local shadowing at
 // package scope, so constant references there can be resolved without a type
 // checker or deprecated ast.Ident.Obj pointers.
-func topLevelVarServiceCalls(file *ast.File) map[*ast.CallExpr]bool {
+func topLevelVarCalls(file *ast.File) map[*ast.CallExpr]bool {
 	var out map[*ast.CallExpr]bool
 	for _, decl := range file.Decls {
 		gen, ok := decl.(*ast.GenDecl)

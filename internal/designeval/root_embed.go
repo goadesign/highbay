@@ -32,13 +32,20 @@ type authoredGoInfo struct {
 func EmbeddedDesignPaths(
 	ctx context.Context, files map[string]string, source ModuleSource,
 ) ([]string, error) {
+	return embeddedDesignPaths(ctx, files, source, IsAuthoredDesignPath)
+}
+
+// embeddedDesignPaths reads embed directives only from the supplied design scope.
+func embeddedDesignPaths(
+	ctx context.Context, files map[string]string, source ModuleSource, authored func(string) bool,
+) ([]string, error) {
 	packages := make(map[string][]string)
 	for _, name := range slices.Sorted(maps.Keys(files)) {
 		content := files[name]
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if !snapshotGoFile(name) || !IsAuthoredDesignPath(name) || !strings.Contains(content, "//go:embed") {
+		if !snapshotGoFile(name) || !authored(name) || !strings.Contains(content, "//go:embed") {
 			continue
 		}
 		if ignoredGoHeader(strings.NewReader(content)) {
@@ -82,9 +89,11 @@ func EmbeddedDesignPaths(
 // stageRootEmbeddedFiles streams the selected main-module assets into a
 // compiler-owned copy. If Go source is also embedded, Go reads its exact bytes.
 func stageRootEmbeddedFiles(
-	ctx context.Context, dest string, files map[string]string, source ModuleSource,
+	ctx context.Context, dest string, files map[string]string, source ModuleSource, designDir string,
 ) error {
-	names, err := EmbeddedDesignPaths(ctx, files, source)
+	names, err := embeddedDesignPaths(ctx, files, source, func(name string) bool {
+		return IsAuthoredDesignPath(name) || path.Dir(name) == designDir
+	})
 	if err != nil {
 		return err
 	}
