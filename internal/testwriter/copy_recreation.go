@@ -163,6 +163,10 @@ var (
 	// errUnknownEntry stops a walk of a private folder at an entry that is
 	// not a staged path, a folder holding one, or .git.
 	errUnknownEntry = errors.New("the private copy holds an entry that is not staged")
+	// errUncomparedEntry stops the index listing at an entry Git's file
+	// comparison would not check: conflicted, assume-unchanged or
+	// skip-worktree.
+	errUncomparedEntry = errors.New("the working copy's index holds an entry Git does not compare with its file")
 )
 
 // InspectMissingCopy reports whether the deleted working copy of update at
@@ -692,28 +696,35 @@ func (c *missingCopy) inspectIndex(ctx context.Context) (MissingCopyState, error
 	if !verified {
 		return MissingCopyStagedStateUnavailable, nil
 	}
-	// Each entry is its flag letter, mode, object, stage and path: H marks
-	// an entry Git compares with its file, at stage 0 when not conflicted.
-	listed, err := c.query(ctx, "ls-files", "-s", "-v", "-z")
+	// Every entry is kept for the folder's comparison. H marks an entry Git
+	// compares with its file, at stage 0 when not conflicted.
+	var staged []stagedEntry
+	err = listIndex(ctx, c.registration, c.repo(), func(entry indexEntry) error {
+		if entry.tag != 'H' || entry.stage != "0" {
+			return errUncomparedEntry
+		}
+		staged = append(staged, stagedEntry{path: entry.path, mode: entry.mode})
+		return nil
+	})
+	if errors.Is(err, errUncomparedEntry) {
+		return MissingCopyStagedStateUnavailable, nil
+	}
 	if err != nil {
 		return 0, err
-	}
-	var staged []stagedEntry
-	for _, entry := range copyAdvancePaths(listed) {
-		fields, path, found := strings.Cut(entry, "\t")
-		parts := strings.Fields(fields)
-		if !found || len(parts) != 4 || parts[0] != "H" || parts[3] != "0" {
-			return MissingCopyStagedStateUnavailable, nil
-		}
-		staged = append(staged, stagedEntry{path: path, mode: parts[1]})
 	}
 	// A path only marked to be added (git add -N) has no staged content, yet
 	// it is listed as an ordinary entry of an empty file. Diffed against
 	// HEAD, it shows only when such paths count as in the index: as added,
-	// or as modified instead of deleted for a committed path.
-	added := func(ita string) (string, error) {
-		return c.query(ctx, "diff-index", "--cached", "--name-status", "-z", "--no-renames",
-			"--diff-filter=AD", ita, "HEAD", "--")
+	// or as modified instead of deleted for a committed path. Both listings
+	// grow with the staged changes, so only their digests are compared.
+	added := func(ita string) ([]byte, error) {
+		digest := sha256.New()
+		err := gitEntries(ctx, c.registration, func(entry string) error {
+			_, err := digest.Write([]byte(entry + "\x00"))
+			return err
+		}, append(c.repo(), "diff-index", "--cached", "--name-status", "-z", "--no-renames",
+			"--diff-filter=AD", ita, "HEAD", "--")...)
+		return digest.Sum(nil), err
 	}
 	withMarked, err := added("--ita-visible-in-index")
 	if err != nil {
@@ -723,7 +734,7 @@ func (c *missingCopy) inspectIndex(ctx context.Context) (MissingCopyState, error
 	if err != nil {
 		return 0, err
 	}
-	if withMarked != withoutMarked {
+	if !bytes.Equal(withMarked, withoutMarked) {
 		return MissingCopyStagedStateUnavailable, nil
 	}
 	c.index, c.staged = checksum, staged
@@ -830,18 +841,24 @@ func (c missingCopy) stageEntries(ctx context.Context, stage string, missingAllo
 	// Compare each staged file's content, mode and type. These settings apply
 	// to this read only: modes count, and a file is reread unless all of its
 	// metadata matches the index, which recorded the deleted copy's files.
+	// Status lists staged changes and missing files too, so it grows with
+	// both and is read as git prints it.
 	wc := WorkingCopy{dir: c.dir, gitDir: c.registration}
-	out, err := wc.git(ctx, stage, nil,
+	err = gitEntries(ctx, stage, func(entry string) error {
+		// Each entry is the index's and the files' status, then the path:
+		// only the files' status compares the folder with the index.
+		if len(entry) <= 3 || entry[1] != ' ' && (!missingAllowed || entry[1] != 'D') {
+			return ErrCopyRecreationChanged
+		}
+		return nil
+	}, append(wc.repo(stage),
 		"-c", "core.fileMode=true", "-c", "core.checkStat=default", "-c", "core.trustctime=true",
-		"status", "--porcelain", "-z", "--no-renames", "--untracked-files=no", "--ignore-submodules=none")
+		"status", "--porcelain", "-z", "--no-renames", "--untracked-files=no", "--ignore-submodules=none")...)
+	if errors.Is(err, ErrCopyRecreationChanged) {
+		return nil, err
+	}
 	if err != nil {
 		return nil, privateFolderError("compare the staged files with", err)
-	}
-	for _, entry := range copyAdvancePaths(out) {
-		// Each entry is the index's and the files' status, then the path.
-		if len(entry) <= 3 || entry[1] != ' ' && (!missingAllowed || entry[1] != 'D') {
-			return nil, ErrCopyRecreationChanged
-		}
 	}
 	slices.Reverse(entries)
 	return entries, nil
@@ -911,5 +928,11 @@ func (c missingCopy) pointer() (string, error) {
 // query runs a git command that reads only the registration's HEAD, index
 // and objects, never a working copy's files: the copy is gone.
 func (c missingCopy) query(ctx context.Context, args ...string) (string, error) {
-	return git(ctx, c.registration, nil, append([]string{"--git-dir=" + c.registration}, args...)...)
+	return git(ctx, c.registration, nil, append(c.repo(), args...)...)
+}
+
+// repo returns the arguments that make git run on the registration alone,
+// as query does, for a listing read through gitEntries.
+func (c missingCopy) repo() []string {
+	return []string{"--git-dir=" + c.registration}
 }

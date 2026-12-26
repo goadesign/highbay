@@ -1,14 +1,17 @@
 // This file runs git for the working copy: the commands that read and write
 // it, the private snapshot Check builds from, and the commit Record makes.
-// Every command on the copy goes through WorkingCopy.git, which names the
-// administrative folder the project's repository keeps for the copy.
+// Every command on the copy names, through WorkingCopy.git or the arguments
+// WorkingCopy.repo returns, the administrative folder the project's
+// repository keeps for the copy.
 package testwriter
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -41,6 +44,23 @@ type (
 		added bool
 	}
 
+	// indexEntry is one entry of a working copy's index as git ls-files -s
+	// -v -z lists it, without its object ID, which no reader needs.
+	indexEntry struct {
+		// tag is the ls-files -v letter: H for an entry Git compares with
+		// its file, S for skip-worktree, M for a conflict, and a lowercase
+		// letter for an entry marked assume-unchanged.
+		tag byte
+		// mode is the entry's octal mode, such as 100644, or 160000 for a
+		// submodule.
+		mode string
+		// stage is "0", or "1" to "3" for a side of a conflict.
+		stage string
+		// path is relative to the copy's root, slash-separated, with Git's
+		// bytes unchanged.
+		path string
+	}
+
 	// IndexLockError reports that updating the working copy's index failed
 	// because Git could not create index.lock at Path.
 	IndexLockError struct {
@@ -58,8 +78,9 @@ type (
 )
 
 const (
-	// maxGitStdout bounds the standard output git may print for one command;
-	// every command here prints at most a few paths or object IDs.
+	// maxGitStdout bounds the standard output git may print for one command
+	// git reads whole; a listing that grows with the project goes through
+	// gitEntries instead.
 	maxGitStdout = 1 << 20
 	// maxGitStderr bounds the standard error kept for an error message.
 	maxGitStderr = 4 << 10
@@ -111,17 +132,11 @@ func (c *capBuffer) Write(p []byte) (int, error) {
 // A failed command's error wraps its *exec.ExitError and quotes the start of
 // its standard error.
 func git(ctx context.Context, dir string, env []string, args ...string) (string, error) {
-	full := append(append([]string{"-C", dir}, gitFlags...), args...)
-	cmd := exec.CommandContext(ctx, "git", full...)
-	cmd.Env = append(gitEnv(), env...)
+	cmd, stderr := gitCommand(ctx, dir, env, args)
 	stdout := &capBuffer{limit: maxGitStdout}
-	stderr := &capBuffer{limit: maxGitStderr}
-	cmd.Stdout, cmd.Stderr = stdout, stderr
+	cmd.Stdout = stdout
 	if err := cmd.Run(); err != nil {
-		if exit, ok := err.(*exec.ExitError); ok {
-			exit.Stderr = stderr.buf.Bytes()
-		}
-		failed := fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.buf.String()))
+		failed := gitFailed(args, err, stderr)
 		if stdout.dropped > 0 {
 			return "", failed
 		}
@@ -131,6 +146,87 @@ func git(ctx context.Context, dir string, env []string, args ...string) (string,
 		return "", fmt.Errorf("git %s printed more than %d bytes", strings.Join(args, " "), maxGitStdout)
 	}
 	return strings.TrimSuffix(stdout.buf.String(), "\n"), nil
+}
+
+// gitEntries runs one git command as git does, for a -z listing that grows
+// with the project or its staged changes: it passes each NUL-terminated
+// entry to visit as git prints it, so no part of the listing is kept but
+// what visit keeps, and maxGitStdout does not apply. An error from visit
+// stops git and is returned as is. A failed command's error is git's, as
+// git reports it; a listing whose last entry has no NUL is an error.
+func gitEntries(ctx context.Context, dir string, visit func(string) error, args ...string) error {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	cmd, stderr := gitCommand(ctx, dir, nil, args)
+	pipe, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	if err := cmd.Start(); err != nil {
+		return gitFailed(args, err, stderr)
+	}
+	out := bufio.NewReader(pipe)
+	var entry string
+	var read, visited error
+	for read == nil && visited == nil {
+		entry, read = out.ReadString(0)
+		if read == nil {
+			visited = visit(entry[:len(entry)-1])
+		}
+	}
+	if visited != nil || !errors.Is(read, io.EOF) {
+		// git may still be printing: stop it so Wait can return.
+		stop()
+	}
+	waited := cmd.Wait()
+	switch {
+	case visited != nil:
+		return visited
+	case !errors.Is(read, io.EOF):
+		return fmt.Errorf("read git %s: %w", strings.Join(args, " "), read)
+	case waited != nil:
+		return gitFailed(args, waited, stderr)
+	case entry != "":
+		return fmt.Errorf("git %s ended its listing inside an entry", strings.Join(args, " "))
+	}
+	return nil
+}
+
+// listIndex passes each entry of the index that repo names to visit, in
+// Git's path order, running git ls-files -s -v -z from dir; visit's error
+// stops the listing. An entry without the documented fields is an error.
+func listIndex(ctx context.Context, dir string, repo []string, visit func(indexEntry) error) error {
+	args := append(slices.Clone(repo), "ls-files", "-s", "-v", "-z")
+	return gitEntries(ctx, dir, func(raw string) error {
+		// The tag, mode, object and stage come before the first tab, and
+		// the path after it.
+		fields, path, found := strings.Cut(raw, "\t")
+		parts := strings.Split(fields, " ")
+		if !found || len(parts) != 4 || len(parts[0]) != 1 {
+			return errors.New("git ls-files -s -v -z listed an index entry without its documented fields")
+		}
+		return visit(indexEntry{tag: parts[0][0], mode: parts[1], stage: parts[3], path: path})
+	}, args...)
+}
+
+// gitCommand prepares one git command from dir with gitFlags and gitEnv plus
+// env, with no standard input, keeping the start of its standard error.
+func gitCommand(ctx context.Context, dir string, env, args []string) (*exec.Cmd, *capBuffer) {
+	full := append(append([]string{"-C", dir}, gitFlags...), args...)
+	cmd := exec.CommandContext(ctx, "git", full...)
+	cmd.Env = append(gitEnv(), env...)
+	stderr := &capBuffer{limit: maxGitStderr}
+	cmd.Stderr = stderr
+	return cmd, stderr
+}
+
+// gitFailed describes the git command args that failed with err, quoting
+// the start of its standard error, which an *exec.ExitError also carries.
+func gitFailed(args []string, err error, stderr *capBuffer) error {
+	if exit, ok := err.(*exec.ExitError); ok {
+		exit.Stderr = stderr.buf.Bytes()
+	}
+	return fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.buf.String()))
 }
 
 // stageCopy records the working copy's files, as `git add --all` would commit
@@ -500,6 +596,12 @@ func gitEnvFrom(environ []string) []string {
 // administrative folder found from the project's side, so git never reads the
 // copy's own .git, whose configuration the copy's author could write.
 func (w WorkingCopy) git(ctx context.Context, worktree string, env []string, args ...string) (string, error) {
-	repo := []string{"--git-dir=" + w.gitDir, "--work-tree=" + worktree}
-	return git(ctx, worktree, env, append(repo, args...)...)
+	return git(ctx, worktree, env, append(w.repo(worktree), args...)...)
+}
+
+// repo returns the arguments that make git run on the working copy's
+// repository with worktree as the work tree, as w.git does; a reader that
+// streams its listing through gitEntries passes them first.
+func (w WorkingCopy) repo(worktree string) []string {
+	return []string{"--git-dir=" + w.gitDir, "--work-tree=" + worktree}
 }

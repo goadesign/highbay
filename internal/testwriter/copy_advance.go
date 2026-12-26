@@ -287,7 +287,9 @@ func (w WorkingCopy) RestoreCopyAdvance(
 }
 
 // copyAdvanceFileChanges reports unstaged and untracked changes. Entries with
-// an index hint that can hide changes also require manual inspection.
+// an index hint that can hide changes also require manual inspection. The
+// index listing grows with the project, so it is read as git prints it and
+// only the hinted paths are kept.
 func (w WorkingCopy) copyAdvanceFileChanges(ctx context.Context) ([]string, error) {
 	entries, err := w.git(ctx, w.dir, nil, copyStatusArgs...)
 	if err != nil {
@@ -299,14 +301,14 @@ func (w WorkingCopy) copyAdvanceFileChanges(ctx context.Context) ([]string, erro
 			changed = append(changed, entry[3:])
 		}
 	}
-	flags, err := w.git(ctx, w.dir, nil, "ls-files", "-v", "-z")
+	err = listIndex(ctx, w.dir, w.repo(w.dir), func(entry indexEntry) error {
+		if entry.tag == 'S' || entry.tag >= 'a' && entry.tag <= 'z' {
+			changed = append(changed, entry.path)
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
-	}
-	for _, entry := range copyAdvancePaths(flags) {
-		if len(entry) > 2 && (entry[0] == 'S' || (entry[0] >= 'a' && entry[0] <= 'z')) {
-			changed = append(changed, entry[2:])
-		}
 	}
 	return changed, nil
 }
