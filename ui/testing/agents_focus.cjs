@@ -32,7 +32,10 @@ const view = `
   const alternateRole = { ...role, handle: "skeptic", role: "skeptic" };
   const idle = () => {};
   export let selectedDecision;
+  export let quickSends = 0;
   let modelsButtonVisible = true;
+  let quickAvailability = "available";
+  let quickBusy = false;
   const agents = createAgentsController({
     draftScope: "sibling-focus-fixture",
     request: async (operation) => {
@@ -57,9 +60,9 @@ const view = `
         onOpenWorkingCopyReview={idle} onOpenChannel={idle}
         onReplyPersonQuestion={idle} onDismissQuestion={idle} onRetry={idle} />
       <QuickMessagePopover open={state.quickMessageOpen} stage="project" roles={[role]}
-        working={new Set()} words="" recipient={{ to: "team" }} busy={false}
-        disabled={false} error={null} onClose={agents.closeQuickMessage}
-        onWords={idle} onRecipient={idle} onSend={idle} onOpenChannel={agents.openChannel} />
+        working={new Set()} words={state.channelDraft.words} recipient={{ to: "team" }} busy={quickBusy}
+        actionAvailability={quickAvailability} error={null} onClose={agents.closeQuickMessage}
+        onWords={agents.setChannelWords} onRecipient={idle} onSend={() => quickSends++} onOpenChannel={agents.openChannel} />
       <ModalDialog id="fixture-models" title="Models" variant="sheet"
         open={state.modelsOpen} onClose={agents.closeModels}
         returnFocusTo={() => document.querySelector(
@@ -108,6 +111,11 @@ const view = `
   export function unmount() { root.unmount(); }
   export function hideModelsOpener() { modelsButtonVisible = false; render(); }
   export function collapseAgents() { agents.collapse(); }
+  export function setQuickAvailability(availability, busy = false) {
+    quickAvailability = availability;
+    quickBusy = busy;
+    render();
+  }
 `;
 
 // Bundle once, then isolate state and focus for each interaction order.
@@ -161,6 +169,49 @@ async function testAgentsFocus(t) {
           `focus should reach the destination of the action (focused ${active?.id || active?.getAttribute("role") || active?.tagName})`);
       }));
   }
+  await t.test("Quick message edits through a temporary reconnect without sending", () =>
+    withView(outputFiles[0].text, async ({ win, fixture, find }) => {
+      await fixture.act(() => activate(find("#quick-opener")));
+      const input = find('textarea[aria-label="Quick message"]');
+      const form = find(".quick-message-form");
+      const send = find('.quick-message-form button[type="submit"]');
+      const setValue = Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, "value").set;
+      const typeDraft = (words) => fixture.act(() => {
+        setValue.call(input, words);
+        input.dispatchEvent(new win.Event("input", { bubbles: true }));
+      });
+      const enter = async (options = {}) => {
+        const key = new win.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...options });
+        await fixture.act(() => { input.dispatchEvent(key); });
+        return key.defaultPrevented;
+      };
+
+      await typeDraft("Plan the handoff");
+      input.setSelectionRange(5, 8);
+      await fixture.act(() => fixture.setQuickAvailability("reconnecting"));
+      assert.equal(win.document.activeElement === input, true, "the same editor keeps focus");
+      assert.deepEqual([input.disabled, input.readOnly, input.selectionStart, input.selectionEnd, send.disabled],
+        [false, false, 5, 8, true], "the draft remains editable while Send is disabled");
+      await typeDraft("Plan the next handoff");
+      assert.equal(await enter(), true, "Enter cannot insert a newline during reconnect");
+      assert.equal(await enter({ shiftKey: true }), false, "Shift+Enter can insert a newline");
+      assert.equal(await enter({ isComposing: true }), false, "Enter can finish composing");
+      await fixture.act(() => {
+        form.dispatchEvent(new win.Event("submit", { bubbles: true, cancelable: true }));
+      });
+      assert.equal(fixture.quickSends, 0, "the keyboard and form cannot submit during reconnect");
+
+      await fixture.act(() => fixture.setQuickAvailability("reconnecting", true));
+      assert.deepEqual([input.disabled, input.readOnly, win.document.activeElement === input], [false, true, true],
+        "an in-flight message keeps the editor read-only and focused");
+      await fixture.act(() => fixture.setQuickAvailability("available"));
+      assert.equal(input.value, "Plan the next handoff", "returning contact keeps the draft");
+      assert.equal(fixture.quickSends, 0, "returning contact does not send anything");
+      assert.equal(await enter(), true, "Enter sends again once connected");
+      assert.equal(fixture.quickSends, 1);
+      await fixture.act(() => fixture.setQuickAvailability("unavailable"));
+      assert.equal(input.disabled, true, "a hard-unavailable session still disables editing");
+    }));
   await t.test("switching terminal before recovery focus leaves the new terminal in control", () =>
     withView(outputFiles[0].text, async ({ win, fixture, find }) => {
       const runRecovery = await interleaveAgentsAction(win, fixture, find, { deferredOpener: agents, action: terminal });

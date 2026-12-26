@@ -11,6 +11,7 @@ import {
 import { matchesStart, type ModelAction, type ModelActionFailure } from "../../domain/launch-choices";
 import { canStartRoleSession, describeRoleError, formatSenderName } from "../../domain/roles";
 import type { TeamMessage, TeamRoleState } from "../../types";
+import type { WorkspaceActionAvailability } from "../../workspace-route";
 import {
   Button, Icon, LinkButton, Popover, ProjectChannelAudience, RoleAvatar, Select, Textarea, renderMessageMarkdown, type SelectOption,
 } from "../../ui";
@@ -199,7 +200,7 @@ export interface QuickMessagePopoverProps {
   recipient: ChannelRecipientTarget;
   reply?: ReplyMessageProps & { cancel: () => void };
   busy: boolean;
-  disabled: boolean;
+  actionAvailability: WorkspaceActionAvailability;
   error: string | null;
   tracker?: MessageDeliveryTracker;
   offline?: boolean;
@@ -290,7 +291,7 @@ export function QuickMessagePopover({
   recipient,
   reply,
   busy,
-  disabled,
+  actionAvailability,
   error,
   tracker,
   offline = false,
@@ -311,6 +312,7 @@ export function QuickMessagePopover({
   const builders = roles.filter((role) => role.role === "builder");
   const tester = roles.find((role) => role.role === "test_writer");
   const suggestions = contextualQuickPrompts(stage, working.size > 0);
+  const disabled = actionAvailability !== "available";
   const canSend = !busy && !disabled && words.trim() !== "";
 
   useEffect(() => {
@@ -420,15 +422,13 @@ export function QuickMessagePopover({
           rows={3}
           value={words}
           readOnly={busy}
-          disabled={disabled}
+          disabled={actionAvailability === "unavailable"}
           placeholder="Write a message"
           onChange={(event) => onWords(event.currentTarget.value)}
           onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return;
-            if (event.key === "Enter" && !event.shiftKey && canSend) {
-              event.preventDefault();
-              onSend();
-            }
+            if (event.nativeEvent.isComposing || event.key !== "Enter" || event.shiftKey) return;
+            event.preventDefault();
+            if (canSend) onSend();
           }}
         />
         {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}

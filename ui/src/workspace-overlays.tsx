@@ -38,7 +38,7 @@ import type { CompanionController } from "./workspace-companion-controller";
 import type { WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
   stageKeyFor,
-  type ProposalArrival, type SelectedChangeContent, type SessionStatus,
+  type ProposalArrival, type SelectedChangeContent, type SessionStatus, type WorkspaceActionAvailability,
 } from "./workspace-route";
 
 export interface WorkspaceNoticesProps {
@@ -144,7 +144,7 @@ export interface WorkspaceOverlaysProps {
   disconnected?: boolean;
   answerHandoff?: AnswerHandoff;
   proposalArrival?: ProposalArrival;
-  disabled: boolean;
+  actionAvailability: WorkspaceActionAvailability;
   buildBusy: boolean;
   buildToPause: PausableBuild | undefined;
   onClosePauseBuild: () => void;
@@ -239,11 +239,12 @@ export function announceProposalUpdate(previous: SelectedChangeContent | null, n
 // WorkspaceOverlays composes global dialogs and the docked Agents room below the stage.
 export function WorkspaceOverlays({
   address, displayedChangeID, backgroundWork, stageAgents, showAgents, agentsAttention, agentsWorking, stage, disconnected = false, answerHandoff, proposalArrival,
-  disabled, buildBusy, buildToPause,
+  actionAvailability, buildBusy, buildToPause,
   onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
   card, selected, mergedDesign, session, workspace, working, changes, buildStatus,
   serviceTitles, singleServiceKey, settledWorkerHandles, adoption, request, agents, companion, onNavigate, onRender,
 }: WorkspaceOverlaysProps) {
+  const disabled = actionAvailability !== "available";
   const { team } = workspace;
   const diff = adoption.state.diff;
   const diffProblem = diff.subjectID === null ? undefined : adoption.candidateDiffProblem(diff.kind, diff.subjectID);
@@ -425,7 +426,7 @@ export function WorkspaceOverlays({
       )}
       {evidence?.kind === "affected_files" ? (
         <AffectedFilesPane key={affectedFilesKey(evidence.selection)}
-          selection={evidence.selection} request={request} disabled={disabled}
+          selection={evidence.selection} request={request} actionAvailability={actionAvailability}
           onClose={adoption.closeEvidence} onRecheck={() => void adoption.recheckRepositoryFindings()} />
       ) : null}
       <RepairDiffDialog
@@ -664,7 +665,7 @@ export function WorkspaceOverlays({
           cancel: agents.cancelChannelReply,
         }}
         busy={agentsState.sendingMessage}
-        disabled={disabled}
+        actionAvailability={actionAvailability}
         error={agentsState.channelError}
         tracker={deliveryTracker}
         offline={disconnected}
@@ -763,9 +764,10 @@ export function WorkspaceOverlays({
 // WorkspaceTerminals shows one exact terminal and switches among the whole team.
 function WorkspaceTerminals({
   roles, roleAttention, agents, working, changes, disabled, serviceTitles, singleServiceKey,
-}: Pick<WorkspaceOverlaysProps, "agents" | "working" | "changes" | "disabled" | "serviceTitles" | "singleServiceKey"> & {
+}: Pick<WorkspaceOverlaysProps, "agents" | "working" | "changes" | "serviceTitles" | "singleServiceKey"> & {
   roles: readonly TeamRoleState[];
   roleAttention: RoleAttentionMap;
+  disabled: boolean;
 }) {
   const switcher = React.useRef<HTMLButtonElement>(null);
   const agentsState = agents.state;
