@@ -148,8 +148,8 @@ export interface WorkspaceOverlaysProps {
   buildBusy: boolean;
   buildToPause: PausableBuild | undefined;
   onClosePauseBuild: () => void;
-  verdictSetAside: SetAsideSelection | undefined;
-  onCloseVerdictSetAside: () => void;
+  setAside: SetAsideSelection | undefined;
+  onCloseSetAside: () => void;
   card: ChangeCard | undefined;
   selected: SelectedChangeContent | null;
   mergedDesign: StudioSnapshot | null;
@@ -240,7 +240,7 @@ export function announceProposalUpdate(previous: SelectedChangeContent | null, n
 export function WorkspaceOverlays({
   address, displayedChangeID, backgroundWork, stageAgents, showAgents, agentsAttention, agentsWorking, stage, disconnected = false, answerHandoff, proposalArrival,
   actionAvailability, buildBusy, buildToPause,
-  onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
+  onClosePauseBuild, setAside, onCloseSetAside,
   card, selected, mergedDesign, session, workspace, working, changes, buildStatus,
   serviceTitles, singleServiceKey, settledWorkerHandles, adoption, request, agents, companion, onNavigate, onRender,
 }: WorkspaceOverlaysProps) {
@@ -456,7 +456,7 @@ export function WorkspaceOverlays({
         onClose={adoption.closeCleanupStoryReport}
         onRetry={adoption.retryCleanupStoryReport}
       />
-      <SetAsideDialog selection={verdictSetAside} busy={buildBusy} onClose={onCloseVerdictSetAside} />
+      <SetAsideDialog selection={setAside} busy={buildBusy} onClose={onCloseSetAside} />
       <CopyRecoveryDialog
         id="highbay-workspace-editable-file"
         title="Copy file path"
