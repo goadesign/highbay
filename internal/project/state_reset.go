@@ -24,10 +24,11 @@ import (
 
 type (
 	// ResetScope is what resetting a project removes besides its saved
-	// record, changes and credentials, and the files of finished checks it
-	// leaves. The CLI shows it before the person confirms, and Reset reads it
-	// again under the start lock and refuses when it changed, so a reset
-	// never removes more, or leaves other check files, than was shown.
+	// record, changes and credentials, and the files of finished checks and
+	// saved working-copy review references it leaves. The CLI shows it before
+	// the person confirms, and Reset reads it again under the start lock and
+	// refuses when it changed, so a reset never removes more, or leaves other
+	// check files or working-copy reviews, than was shown.
 	ResetScope struct {
 		// Checkouts are the paths of the test repair and Legacy cleanup
 		// checkouts Highbay made in the project's private folders. Each
@@ -48,6 +49,13 @@ type (
 		// Reset leaves whatever remains of them, and never touches a folder
 		// it could not verify.
 		UnconfirmedCheckFiles []string
+		// WorkingCopyReviews records saved working-copy reviews and earlier
+		// restoration-attempt pointers read from build.json without mutating
+		// disk or Git state (locating a saved stage may inspect Git worktree
+		// registrations read-only). Reset removes the saved review records
+		// while leaving any working copies, Git staging state, and private
+		// preparation folders untouched.
+		WorkingCopyReviews controlplane.WorkingCopyResetSummary
 	}
 
 	// ResetPlan pairs the previewed ResetScope with live open handles to each
@@ -154,7 +162,8 @@ func (p *ResetPlan) Close() error {
 // started service may still be running, when a checkout now holds work that
 // removing it would lose, and when the scope or any checkout's live directory
 // or repository identity differs from confirmed, including the finished
-// checks whose files it leaves. It then checks each checkout and its pinned
+// checks whose files it leaves and any saved working-copy reviews or
+// restoration-attempt folders. It then checks each checkout and its pinned
 // directory identity again just before removing it with git worktree remove.
 // When a later checkout now holds work or was replaced, Reset keeps it and
 // the rest of the saved state and names the checkouts it already removed.
@@ -340,13 +349,16 @@ func openPinnedDir(path string) (pinnedDir, error) {
 }
 
 // sameResetScope reports whether two reset previews describe the same paths,
-// counts, settings, and kept check files.
+// counts, settings, kept check files, and exact working-copy review and
+// restoration-attempt identities.
 func sameResetScope(a, b ResetScope) bool {
 	return slices.Equal(a.Checkouts, b.Checkouts) &&
 		a.Attachments == b.Attachments &&
 		slices.Equal(a.Settings, b.Settings) &&
 		slices.Equal(a.KeptCheckFiles, b.KeptCheckFiles) &&
-		slices.Equal(a.UnconfirmedCheckFiles, b.UnconfirmedCheckFiles)
+		slices.Equal(a.UnconfirmedCheckFiles, b.UnconfirmedCheckFiles) &&
+		a.WorkingCopyReviews.Unreadable == b.WorkingCopyReviews.Unreadable &&
+		slices.Equal(a.WorkingCopyReviews.Reviews, b.WorkingCopyReviews.Reviews)
 }
 
 // samePinnedCheckouts reports whether two live reset inventories pinned the
@@ -536,6 +548,11 @@ func (s *State) inspectReset(
 			return nil, errors.Join(fmt.Errorf("read the project's %s settings: %w", kind, err), closePinnedCheckouts(pinned))
 		}
 	}
+	workingCopies, err := controlplane.InspectResetWorkingCopies(ctx, s.Record.Directory, s.CardsDir())
+	if err != nil {
+		return nil, errors.Join(err, closePinnedCheckouts(pinned))
+	}
+	scope.WorkingCopyReviews = workingCopies
 	return &ResetPlan{
 		Scope:     scope,
 		stateDir:  s.Dir,

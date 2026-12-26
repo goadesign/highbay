@@ -3,6 +3,7 @@
 package project
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -11,6 +12,7 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -527,6 +529,145 @@ func TestResetStopsAtACheckoutThatChangesDuringRemoval(t *testing.T) {
 	}
 }
 
+// TestResetWorkingCopyReviewsScopeAndCorruptRecovery checks that reset catches
+// swapped working-copy review identities (even with identical counts),
+// preparation folders disappearing after confirmation, and build.json becoming
+// unreadable, while leaving confirmed Git registrations and private preparation
+// folders untouched and keeping corrupt build.json recoverable.
+func TestResetWorkingCopyReviewsScopeAndCorruptRecovery(t *testing.T) {
+	ctx := t.Context()
+
+	t.Run("swapped working-copy review with same count refuses without removing", func(t *testing.T) {
+		root := physicalTempDir(t)
+		require.NoError(t, os.Chmod(root, 0o700))
+		workspace := resetTestRepository(t, filepath.Join(physicalTempDir(t), "workspace"))
+		state := initializedState(t, root, workspace)
+		writeResetWorkingCopyBuildFile(t, state, strings.Repeat("1", 32), nil, "")
+
+		plan, err := state.InspectReset(ctx)
+		require.NoError(t, err)
+		t.Cleanup(func() { assert.NoError(t, plan.Close()) })
+		require.Len(t, plan.Scope.WorkingCopyReviews.Reviews, 1)
+
+		// Replace the single review with a different identity (same count 1 -> 1).
+		writeResetWorkingCopyBuildFile(t, state, strings.Repeat("2", 32), nil, "")
+		lock, err := state.Reopen(ctx, state.Record.ID)
+		require.NoError(t, err)
+		err = state.Reset(ctx, lock, plan)
+		require.NoError(t, lock.Close())
+		require.ErrorIs(t, err, ErrResetScopeChanged)
+		assert.FileExists(t, filepath.Join(state.Dir, "project.json"))
+	})
+
+	t.Run("preparation folder disappearing after confirmation refuses without removing", func(t *testing.T) {
+		root := physicalTempDir(t)
+		require.NoError(t, os.Chmod(root, 0o700))
+		workspace := resetTestRepository(t, filepath.Join(physicalTempDir(t), "workspace"))
+		state := initializedState(t, root, workspace)
+		prep, prepFolder := seedDeletedTestsPreparation(t, workspace)
+		reviewID := strings.Repeat("3", 32)
+		preserveID := strings.Repeat("4", 32)
+		writeResetWorkingCopyBuildFile(t, state, reviewID, &prep, preserveID)
+
+		plan, err := state.InspectReset(ctx)
+		require.NoError(t, err)
+		t.Cleanup(func() { assert.NoError(t, plan.Close()) })
+		require.Len(t, plan.Scope.WorkingCopyReviews.Reviews, 1)
+		assert.Equal(t, prepFolder, plan.Scope.WorkingCopyReviews.Reviews[0].PreparationFolder)
+		assert.False(t, plan.Scope.WorkingCopyReviews.Reviews[0].PreparationUnlocated)
+
+		// Removing the private preparation folder flips it from located to unlocated.
+		require.NoError(t, os.RemoveAll(prepFolder))
+		lock, err := state.Reopen(ctx, state.Record.ID)
+		require.NoError(t, err)
+		err = state.Reset(ctx, lock, plan)
+		require.NoError(t, lock.Close())
+		require.ErrorIs(t, err, ErrResetScopeChanged)
+		assert.FileExists(t, filepath.Join(state.Dir, "project.json"))
+	})
+
+	t.Run("build.json becoming unreadable after confirmation refuses without removing", func(t *testing.T) {
+		root := physicalTempDir(t)
+		require.NoError(t, os.Chmod(root, 0o700))
+		workspace := resetTestRepository(t, filepath.Join(physicalTempDir(t), "workspace"))
+		state := initializedState(t, root, workspace)
+		writeResetWorkingCopyBuildFile(t, state, strings.Repeat("5", 32), nil, "")
+
+		plan, err := state.InspectReset(ctx)
+		require.NoError(t, err)
+		t.Cleanup(func() { assert.NoError(t, plan.Close()) })
+		require.False(t, plan.Scope.WorkingCopyReviews.Unreadable)
+
+		require.NoError(t, os.WriteFile(filepath.Join(state.CardsDir(), "build.json"), []byte("{broken"), 0o600))
+		lock, err := state.Reopen(ctx, state.Record.ID)
+		require.NoError(t, err)
+		err = state.Reset(ctx, lock, plan)
+		require.NoError(t, lock.Close())
+		require.ErrorIs(t, err, ErrResetScopeChanged)
+		assert.FileExists(t, filepath.Join(state.Dir, "project.json"))
+	})
+
+	t.Run("confirmed review resets state while leaving Git registration and preparation folder intact", func(t *testing.T) {
+		root := physicalTempDir(t)
+		require.NoError(t, os.Chmod(root, 0o700))
+		workspace := resetTestRepository(t, filepath.Join(physicalTempDir(t), "workspace"))
+		state := initializedState(t, root, workspace)
+		prep, prepFolder := seedDeletedTestsPreparation(t, workspace)
+		reviewID := strings.Repeat("6", 32)
+		preserveID := strings.Repeat("7", 32)
+		marker := filepath.Join(prepFolder, "kept-note.txt")
+		require.NoError(t, os.WriteFile(marker, []byte("keep me\n"), 0o600))
+		writeResetWorkingCopyBuildFile(t, state, reviewID, &prep, preserveID)
+		beforeWorktrees := resetTestGit(t, workspace, "worktree", "list")
+
+		plan, err := state.InspectReset(ctx)
+		require.NoError(t, err)
+		t.Cleanup(func() { assert.NoError(t, plan.Close()) })
+		assert.Equal(t, controlplane.WorkingCopyResetSummary{
+			Reviews: []controlplane.WorkingCopyResetReview{{
+				ID:                reviewID,
+				Kind:              "setup_hold",
+				Folder:            testwriter.TestsRole.Folder,
+				PreparationID:     preserveID,
+				PreparationStage:  prep.Stage,
+				PreparationFolder: prepFolder,
+			}},
+		}, plan.Scope.WorkingCopyReviews)
+
+		lock, err := state.Reopen(ctx, state.Record.ID)
+		require.NoError(t, err)
+		require.NoError(t, state.Reset(ctx, lock, plan))
+		require.NoError(t, lock.Close())
+
+		assert.NoDirExists(t, state.Dir)
+		assert.FileExists(t, marker, "private preparation folder must remain untouched after reset")
+		assert.Equal(t, beforeWorktrees, resetTestGit(t, workspace, "worktree", "list"),
+			"reset must not alter existing Git worktree registrations")
+	})
+
+	t.Run("confirmed unreadable build.json stays resettable for corrupt-state recovery", func(t *testing.T) {
+		root := physicalTempDir(t)
+		require.NoError(t, os.Chmod(root, 0o700))
+		workspace := resetTestRepository(t, filepath.Join(physicalTempDir(t), "workspace"))
+		state := initializedState(t, root, workspace)
+		require.NoError(t, os.MkdirAll(state.CardsDir(), 0o700))
+		require.NoError(t, os.WriteFile(filepath.Join(state.CardsDir(), "build.json"), []byte("{not-json"), 0o600))
+
+		plan, err := state.InspectReset(ctx)
+		require.NoError(t, err)
+		t.Cleanup(func() { assert.NoError(t, plan.Close()) })
+		assert.Equal(t, controlplane.WorkingCopyResetSummary{Unreadable: true}, plan.Scope.WorkingCopyReviews)
+
+		lock, err := state.Reopen(ctx, state.Record.ID)
+		require.NoError(t, err)
+		require.NoError(t, state.Reset(ctx, lock, plan))
+		require.NoError(t, lock.Close())
+
+		assert.NoDirExists(t, state.Dir)
+		assert.FileExists(t, filepath.Join(workspace, "service.txt"))
+	})
+}
+
 // resetTestRepository creates a repository at dir with one committed file.
 func resetTestRepository(t *testing.T, dir string) string {
 	t.Helper()
@@ -568,4 +709,58 @@ func heldCheckOperation(t *testing.T, state *State, digit string) string {
 	receipt := []byte(`{"device":1,"parent_inode":1,"inode":1}`)
 	require.NoError(t, os.WriteFile(filepath.Join(operation, "execution-held.json"), receipt, 0o600))
 	return id
+}
+
+// seedDeletedTestsPreparation creates a Tester worktree with a staged edit,
+// deletes its working folder, claims a private highbay-preparation-* folder,
+// and returns the recorded preparation and its absolute path inside .git.
+func seedDeletedTestsPreparation(t *testing.T, workspace string) (testwriter.CopyPreparation, string) {
+	t.Helper()
+	ctx := t.Context()
+	head := resetTestGit(t, workspace, "rev-parse", "HEAD")
+	role := testwriter.TestsRole
+	wc, err := testwriter.MakeCopy(ctx, workspace, role, role.Branch(1), head)
+	require.NoError(t, err)
+	staged := filepath.Join(wc.Dir(), "draft_test.go")
+	require.NoError(t, os.WriteFile(staged, []byte("package draft\n"), 0o600))
+	resetTestGit(t, wc.Dir(), "add", "--", "draft_test.go")
+	require.NoError(t, os.RemoveAll(wc.Dir()))
+	missing, err := testwriter.InspectMissingCopy(ctx, workspace, role)
+	require.NoError(t, err)
+	restoration, err := testwriter.ClaimCopyRestoration(ctx, workspace, role, missing)
+	require.NoError(t, err)
+	prep := restoration.Record()
+	require.NoError(t, restoration.Close())
+	commonDir := resetTestGit(t, workspace, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	prepFolder := filepath.Join(commonDir, prep.Stage)
+	require.DirExists(t, prepFolder)
+	return prep, prepFolder
+}
+
+// writeResetWorkingCopyBuildFile writes a valid build.json containing one open
+// Tester setup hold with an optional claimed preparation record.
+func writeResetWorkingCopyBuildFile(
+	t *testing.T, state *State, reviewID string, prep *testwriter.CopyPreparation, preserveID string,
+) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(state.CardsDir(), 0o700))
+	hold := map[string]any{
+		"id":           reviewID,
+		"build_number": 1,
+		"attempt_id":   "attempt-1",
+		"target_id":    strings.Repeat("a", 32),
+		"slot":         -1,
+		"setup_recovery": map[string]any{
+			"registration": map[string]any{"device": 1, "inode": 1},
+		},
+	}
+	if prep != nil {
+		hold["preparation"] = prep
+	}
+	if preserveID != "" {
+		hold["preparation_to_preserve"] = preserveID
+	}
+	data, err := json.Marshal(map[string]any{"copy_updates": []any{hold}})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(state.CardsDir(), "build.json"), data, 0o600))
 }
