@@ -2,7 +2,9 @@
 // legacy cleanup cards to the adoption controller without coupling views to app state.
 import React from "react";
 import { BriefView } from "./features/brief/brief-view";
-import { AdoptionPanel, ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
+import {
+  AdoptionPanel, ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection, type BaselinePassEffect,
+} from "./features/project/adoption-panel";
 import { ExistingRepositoryOpening, UnsentFeatureDraft } from "./features/project/discover-opening";
 import { RepositoryFindingFiles } from "./features/project/repository-finding-files";
 import { RepositoryMigrationPanel } from "./features/project/migration-panel";
@@ -45,7 +47,7 @@ export interface AdoptionCardsOptions {
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
   requestSaved?: boolean;
-  baselineContinuesRequest?: boolean;
+  baselinePassEffect?: BaselinePassEffect;
   hasUnsavedRequest?: boolean;
   composerReady?: boolean;
   migrationHeld?: boolean;
@@ -421,7 +423,7 @@ export function WorkspaceAdoptionCards({
           hideServiceNotice={options?.hideServiceNotice}
           strategyChoiceShown={options?.strategyChoiceShown}
           requestSaved={options?.requestSaved}
-          baselineContinuesRequest={options?.baselineContinuesRequest}
+          baselinePassEffect={options?.baselinePassEffect}
           hasUnsavedRequest={options?.hasUnsavedRequest}
           serviceCheckAction={homeServiceAction}
           outputOpen={workspaceAdoption.baseline !== undefined && adoption.isOutputOpen(workspaceAdoption.baseline.op_id)}
@@ -596,8 +598,14 @@ export function WorkspaceBriefStage({
               brief.delivery.commit === workspaceAdoption.repository.commit)),
           strategyChoiceShown: strategyRepository !== undefined && !canSummarizeOptions,
           requestSaved: true,
-          baselineContinuesRequest: migrationForBrief === undefined && brief.action === "none" &&
-            brief.delivery?.state === "queued" && brief.delivery.commit === currentCommit,
+          baselinePassEffect: migrationForBrief === undefined && brief.action === "none" &&
+            brief.delivery?.commit === currentCommit
+            ? brief.delivery.planning === true && brief.delivery.state !== "saved"
+              ? "plan"
+              : brief.delivery.state === "queued"
+                ? "queued"
+                : undefined
+            : undefined,
           migrationHeld: migrationForBrief !== undefined || brief.delivery?.strategy === "migrate_first",
           planActionShown: canPlanSaved,
           inFeatureBrief: true,

@@ -5588,7 +5588,91 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(staleGoaMarkup, />Start designing</);
   assert.match(staleGoaMarkup, /Runs your tests locally\.[\s\S]*>Test this commit</);
   assert.doesNotMatch(staleGoaMarkup, /before sending your saved request to the Architect/);
+  assert.doesNotMatch(staleGoaMarkup, /Once checks pass, you choose when to start design\./);
   assert.doesNotMatch(staleGoaMarkup, /Your request is saved\.|Saved\. Choose Start designing|run baseline checks and notify|Docker/);
+  // Baseline pass consequences on the current commit distinguish a plan from a
+  // true queued request, keep saved-only requests quiet, and omit both on a
+  // stale commit.
+  const currentCommitRunBaseline = {
+    repository: { ...reviewAdoption.repository, class: "goa_golden_path", commit: migrationCommit },
+    baseline: undefined,
+    next_action: "run_baseline",
+  };
+  for (const state of ["sending", "sent", "retry"]) {
+    const planPassMarkup = renderToStaticMarkup(WorkspaceBriefStage({
+      ...checkedCommit,
+      brief: {
+        ...checkedCommit.brief,
+        action: "none",
+        delivery: { ...checkedCommit.brief.delivery, commit: migrationCommit, state, planning: true },
+      },
+      workspaceAdoption: currentCommitRunBaseline,
+    }));
+    assert.match(
+      planPassMarkup,
+      /Runs your tests locally\. Once checks pass, you choose when to start design\.[\s\S]*>Test this commit</,
+      `plan (${state}) on current commit should explain choosing when to start design`,
+    );
+    assert.doesNotMatch(planPassMarkup, /before sending your saved request to the Architect/);
+  }
+  const queuedPassMarkup = renderToStaticMarkup(WorkspaceBriefStage({
+    ...checkedCommit,
+    brief: {
+      ...checkedCommit.brief,
+      action: "none",
+      delivery: { ...checkedCommit.brief.delivery, commit: migrationCommit, state: "queued", planning: false },
+    },
+    workspaceAdoption: currentCommitRunBaseline,
+  }));
+  assert.match(
+    queuedPassMarkup,
+    /Runs your tests locally\. If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect\.[\s\S]*>Test this commit</,
+  );
+  assert.doesNotMatch(queuedPassMarkup, /Once checks pass, you choose when to start design\./);
+  const savedOnlyPassMarkup = renderToStaticMarkup(WorkspaceBriefStage({
+    ...checkedCommit,
+    brief: {
+      ...checkedCommit.brief,
+      action: "none",
+      delivery: { ...checkedCommit.brief.delivery, commit: migrationCommit, state: "saved", planning: false },
+    },
+    workspaceAdoption: currentCommitRunBaseline,
+  }));
+  assert.match(savedOnlyPassMarkup, /Runs your tests locally\.[\s\S]*>Test this commit</);
+  assert.doesNotMatch(savedOnlyPassMarkup, /Once checks pass, you choose when to start design\.|before sending your saved request to the Architect/);
+  const stalePlanPassMarkup = renderToStaticMarkup(WorkspaceBriefStage({
+    ...checkedCommit,
+    brief: {
+      ...checkedCommit.brief,
+      action: "none",
+      delivery: { ...checkedCommit.brief.delivery, commit: migrationCommit, state: "sent", planning: true },
+    },
+    workspaceAdoption: {
+      repository: { ...reviewAdoption.repository, class: "goa_golden_path", commit: cleanupCommitA },
+      baseline: undefined,
+      next_action: "run_baseline",
+    },
+  }));
+  assert.match(stalePlanPassMarkup, /Runs your tests locally\.[\s\S]*>Test this commit</);
+  assert.doesNotMatch(stalePlanPassMarkup, /Once checks pass, you choose when to start design\.|before sending your saved request to the Architect/);
+  // Stopping baseline tests on a saved-only request uses the stage heading
+  // without repeating a Stopping badge or showing Stop/Restart controls.
+  const stoppingSavedMarkup = renderToStaticMarkup(WorkspaceBriefStage({
+    ...checkedCommit,
+    brief: {
+      ...checkedCommit.brief,
+      action: "none",
+      delivery: { ...checkedCommit.brief.delivery, commit: migrationCommit, state: "saved", planning: false },
+    },
+    workspaceAdoption: {
+      repository: { ...reviewAdoption.repository, class: "goa_golden_path", commit: migrationCommit },
+      baseline: { op_id: "88888888888888888888888888888888", commit: migrationCommit, module_path: "example.com/shop", state: "stopping" },
+      next_action: "wait_for_baseline",
+    },
+  }));
+  assert.match(stoppingSavedMarkup, /<h1[^>]*>Stopping baseline tests<\/h1>/);
+  assert.doesNotMatch(stoppingSavedMarkup, /class="adoption-baseline-head"[^>]*>[\s\S]*?Stopping[\s\S]*?<\/div>/);
+  assert.doesNotMatch(stoppingSavedMarkup, />(?:Stop|Restart) tests</);
   assert.match(staleGoaMarkup, /class="brief-submit-note"[^>]*>Highbay runs your tests locally to catch existing failures before design\. If they fail, your request stays saved and design waits\./);
   assert.equal(staleGoaMarkup.match(/catch existing failures/g)?.length, 1);
   // A legacy request saved to migrate first names the migration action it shows.

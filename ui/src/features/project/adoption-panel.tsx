@@ -34,6 +34,12 @@ export interface ServiceCheckActionState {
   onNavigate?: (address: WorkspaceAddress) => void;
 }
 
+// BaselinePassEffect names what passing baseline checks on this commit unlocks
+// for the open saved request: "queued" runs remaining repository checks and
+// notifies the Architect automatically; "plan" lets the person choose when to
+// start design once checks pass.
+export type BaselinePassEffect = "queued" | "plan";
+
 interface AdoptionPanelProps {
   adoption: WorkspaceAdoption;
   disabled: boolean;
@@ -57,7 +63,7 @@ interface AdoptionPanelProps {
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
   requestSaved?: boolean;
-  baselineContinuesRequest?: boolean;
+  baselinePassEffect?: BaselinePassEffect;
   hasUnsavedRequest?: boolean;
   serviceCheckAction?: ServiceCheckActionState;
   outputOpen?: boolean;
@@ -144,7 +150,7 @@ export function AdoptionPanel({
   hideServiceNotice = false,
   strategyChoiceShown = false,
   requestSaved = false,
-  baselineContinuesRequest = false,
+  baselinePassEffect,
   hasUnsavedRequest = false,
   serviceCheckAction,
   outputOpen = false,
@@ -221,9 +227,11 @@ export function AdoptionPanel({
   const baselineChangeError = startingBaseline || baselineError !== null ? null : checkChange?.error ?? null;
   const optionalOpeningTest = discoverOpening && canRunFirstBaseline(adoption);
   const firstCommitTest = !discoverOpening && canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction;
-  const continuesRequest = baselineContinuesRequest
+  const continuesRequest = baselinePassEffect === "queued"
     ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
-    : undefined;
+    : baselinePassEffect === "plan"
+      ? "Once checks pass, you choose when to start design."
+      : undefined;
   // Tests stopping or stopped on this commit hold anything started there. Each
   // view of Discover's opening says so beside the step it offers.
   const baselineHeld = restartBaseline !== undefined || (!summary?.stale && baseline?.state === "stopping");
