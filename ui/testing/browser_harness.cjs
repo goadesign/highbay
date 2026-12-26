@@ -4416,6 +4416,130 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
   }
 }
 
+// checkCenteredModalSelectMotion verifies that a Radix Select inside a centered
+// ModalDialog stays aligned with its trigger when opened during controlled
+// entrance-animation progress and after settling, in both bottom and top-flip
+// placements and under reduced motion, while preserving Escape, focus return,
+// and outside-click dismissal.
+async function checkCenteredModalSelectMotion(tab, dt, changeID) {
+  const scope = await evaluate(tab, `fetch('/project/browser-session', { headers: { Authorization: ${JSON.stringify(tab.session)} } })
+    .then(response => response.headers.get('Highbay-Draft-Scope') ?? '')`);
+  if (!scope) throw new Error("Could not read Highbay-Draft-Scope for centered modal Select check");
+  const keys = Array.from({ length: 5 }, (_, index) =>
+    `highbay.${scope}.design-note:${changeID}:outcome ${index + 1}`);
+  const draftsButton = `Array.from(document.querySelectorAll('main button'))
+    .find(button => button.textContent.trim() === 'Earlier correction drafts')`;
+  const press = async (key, code, keyCode) => {
+    await dt.send("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode: keyCode }, tab.sessionId);
+    await dt.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: keyCode }, tab.sessionId);
+  };
+  const measureMenu = () => evaluate(tab, `(() => {
+    const dialog = document.querySelector('dialog[open]');
+    const trigger = dialog?.querySelector('[role="combobox"]');
+    const wrapper = document.querySelector('[data-radix-popper-content-wrapper]');
+    const content = wrapper?.querySelector('.ui-select-content');
+    if (!dialog || !trigger || !wrapper) return null;
+    const tr = trigger.getBoundingClientRect();
+    const wr = wrapper.getBoundingClientRect();
+    const side = content?.getAttribute('data-side');
+    return {
+      side,
+      dxLeft: Math.round((wr.left - tr.left) * 10) / 10,
+      dyGap: side === 'top'
+        ? Math.round((tr.top - wr.bottom) * 10) / 10
+        : Math.round((wr.top - tr.bottom) * 10) / 10,
+      dialogTransform: getComputedStyle(dialog).transform,
+      wrapperTransform: wrapper.style.transform,
+    };
+  })()`);
+  const assertAligned = (label, expectedSide, state) => {
+    if (!state || state.side !== expectedSide || Math.abs(state.dxLeft) > 2 || Math.abs(state.dyGap - 5) > 2) {
+      throw new Error(`Centered modal Select misaligned (${label}): ${JSON.stringify(state)}`);
+    }
+  };
+  try {
+    await evaluate(tab, `(() => {
+      for (const [index, key] of ${JSON.stringify(keys)}.entries()) {
+        localStorage.setItem(key, 'Earlier draft ' + (index + 1) + ' wording.');
+      }
+      return true;
+    })()`);
+    await reload(tab);
+    if ((await until(tab, `Boolean(${draftsButton})`)).timed_out) {
+      throw new Error("Earlier correction drafts button did not appear for modal Select motion check");
+    }
+    for (const scenario of [
+      { label: "bottom", forceTopFlip: false, reducedMotion: false, expectedSide: "bottom" },
+      { label: "top-flip", forceTopFlip: true, reducedMotion: false, expectedSide: "top" },
+      { label: "reduced-motion", forceTopFlip: false, reducedMotion: true, expectedSide: "bottom" },
+    ]) {
+      await dt.send("Emulation.setEmulatedMedia", {
+        features: [{ name: "prefers-reduced-motion", value: scenario.reducedMotion ? "reduce" : "no-preference" }],
+      }, tab.sessionId);
+      await evaluate(tab, `(async () => {
+        const opener = ${draftsButton};
+        opener.focus();
+        opener.click();
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const dialog = document.querySelector('dialog[open]');
+        if (dialog) {
+          dialog.style.marginTop = ${scenario.forceTopFlip ? "'auto'" : "''"};
+          dialog.style.marginBottom = ${scenario.forceTopFlip ? "'24px'" : "''"};
+          for (const animation of dialog.getAnimations({ subtree: true })) {
+            animation.pause();
+            animation.currentTime = 165;
+          }
+        }
+        return true;
+      })()`);
+      if ((await until(tab, `document.querySelector('dialog[open] [role="combobox"]') !== null`)).timed_out) {
+        throw new Error(`Centered modal Select did not open (${scenario.label})`);
+      }
+      await evaluate(tab, `document.querySelector('dialog[open] [role="combobox"]').focus(), true`);
+      await press("Enter", "Enter", 13);
+      if ((await until(tab, `document.querySelector('[data-radix-popper-content-wrapper] .ui-select-content') !== null`)).timed_out) {
+        throw new Error(`Centered modal Select menu did not open (${scenario.label})`);
+      }
+      assertAligned(`${scenario.label}:paused`, scenario.expectedSide, await measureMenu());
+      await evaluate(tab, `(async () => {
+        const dialog = document.querySelector('dialog[open]');
+        for (const animation of dialog?.getAnimations({ subtree: true }) ?? []) animation.finish();
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return true;
+      })()`);
+      assertAligned(`${scenario.label}:settled`, scenario.expectedSide, await measureMenu());
+      await press("Escape", "Escape", 27);
+      if ((await until(tab, `document.querySelector('[data-radix-popper-content-wrapper]') === null &&
+          document.querySelector('dialog[open]') !== null &&
+          document.activeElement?.getAttribute('role') === 'combobox'`)).timed_out) {
+        throw new Error(`Escape did not close only the Select menu and return focus to combobox (${scenario.label})`);
+      }
+      const outside = await evaluate(tab, `(() => {
+        const rect = document.querySelector('dialog[open]').getBoundingClientRect();
+        return { x: Math.max(8, Math.round(rect.left / 2)), y: Math.max(8, Math.round(rect.top / 2)) };
+      })()`);
+      await dt.send("Input.dispatchMouseEvent", { type: "mousePressed", x: outside.x, y: outside.y, button: "left", clickCount: 1 }, tab.sessionId);
+      await dt.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: outside.x, y: outside.y, button: "left", clickCount: 1 }, tab.sessionId);
+      if ((await until(tab, `document.querySelector('dialog[open]') === null && document.activeElement === (${draftsButton})`)).timed_out) {
+        throw new Error(`Outside click did not close the modal and restore focus to its opener (${scenario.label})`);
+      }
+      await evaluate(tab, `for (const animation of document.getAnimations()) animation.finish(); true`);
+    }
+  } finally {
+    await dt.send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
+    }, tab.sessionId);
+    await evaluate(tab, `(() => {
+      for (const key of ${JSON.stringify(keys)}) localStorage.removeItem(key);
+      return true;
+    })()`);
+    await reload(tab);
+    if ((await until(tab, `document.querySelector('main button[aria-label="Request a change to system scope"]') !== null && !(${draftsButton})`)).timed_out) {
+      throw new Error("Brief page did not finish reloading after centered modal Select motion check");
+    }
+  }
+}
+
 // runFirstBriefScenario opens a new project and uses the actual browser form
 // to submit a file. The Architect uses the separate authenticated read.
 async function runFirstBriefScenario(dt, input, facts) {
@@ -5361,6 +5485,23 @@ async function runFirstBriefScenario(dt, input, facts) {
       (${wordingDialog})?.textContent.includes(${JSON.stringify(correctedOutcome)})`)).timed_out) {
       throw new Error("Reading the full correction did not show the exact original and requested wording");
     }
+    const wordingHeader = await evaluate(tab, `(() => {
+      const dialog = ${wordingDialog};
+      const title = dialog?.querySelector('.highbay-modal-title');
+      const close = dialog?.querySelector('.highbay-modal-header button');
+      const tr = title?.getBoundingClientRect();
+      const cr = close?.getBoundingClientRect();
+      return {
+        parentTag: dialog?.parentElement?.tagName ?? null,
+        inMain: dialog?.closest('main') !== null,
+        marginBottom: title ? getComputedStyle(title).marginBottom : null,
+        centerOffset: tr && cr ? Math.abs((tr.top + tr.height / 2) - (cr.top + cr.height / 2)) : null,
+      };
+    })()`);
+    if (wordingHeader.parentTag !== "BODY" || wordingHeader.inMain ||
+        wordingHeader.marginBottom !== "0px" || wordingHeader.centerOffset === null || wordingHeader.centerOffset > 1) {
+      throw new Error("The reading dialog inherited page layout or heading margin: " + JSON.stringify(wordingHeader));
+    }
     await captureBriefScreens(tab, input.capture_directory, "brief-correction-full-wording");
     await evaluate(tab, `(${wordingDialog}).querySelector('[aria-label="Close Outcome 2 correction"]').click(), true`);
     if ((await until(tab, `!(${wordingDialog}) && document.activeElement === (${wordingButton})`)).timed_out) {
@@ -5390,6 +5531,7 @@ async function runFirstBriefScenario(dt, input, facts) {
       await evaluate(tab, `(${receipt})?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }), true`);
     });
     await setViewport(tab, 1440, 900);
+    await checkCenteredModalSelectMotion(tab, dt, id);
     const correctScope = `document.querySelector('main button[aria-label="Request a change to system scope"]')`;
     const scopeEditor = `(${correctScope})?.closest('li')?.querySelector('.row-request')`;
     const scopeField = `(${scopeEditor})?.querySelector('textarea')`;

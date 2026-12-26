@@ -149,6 +149,30 @@ func TestNewDataValidatesTheModuleAndReadsHighbaysVersions(t *testing.T) {
 	assert.NotEmpty(t, d.ModelVersion)
 	assert.NotEmpty(t, d.GoVersion)
 
+	t.Run("versioned starter", func(t *testing.T) {
+		const parent = "example.com/shop/v2"
+		d, err := newData(Options{Module: parent, HighbayVersion: published})
+		require.NoError(t, err)
+		assert.Equal(t, "v2", d.Name)
+		for _, templates := range []string{blankTemplates, exampleTemplates} {
+			t.Run(templates, func(t *testing.T) {
+				var raw []byte
+				err := visitTemplates(templates+"/eval", d, func(_ string, content []byte) error {
+					raw = content
+					return nil
+				}, func(name string) bool { return name == "go.mod.tmpl" })
+				require.NoError(t, err)
+				manifest, err := modfile.Parse("eval/go.mod", raw, nil)
+				require.NoError(t, err)
+				require.NotNil(t, manifest.Module)
+				assert.Equal(t, parent+"/eval", manifest.Module.Mod.Path)
+				assert.True(t, slices.ContainsFunc(manifest.Require, func(req *modfile.Require) bool {
+					return req.Mod.Path == parent && req.Mod.Version == "v2.0.0"
+				}), "eval/go.mod must require the system at v2.0.0")
+			})
+		}
+	})
+
 	for _, tc := range []struct {
 		module, version, wantErr string
 	}{
@@ -657,22 +681,37 @@ func TestPrepareFailsClosedWhenGitIdentityIsMissing(t *testing.T) {
 	assertOnly(t, parent)
 }
 
-// TestAdoptedSuiteRequiresTheParentsMajorVersion parses the generated manifest
-// the same way the design compiler does before loading a versioned parent.
+// TestAdoptedSuiteRequiresTheParentsMajorVersion checks that the compiler can
+// require the rendered suite and that it still loads the versioned parent.
 func TestAdoptedSuiteRequiresTheParentsMajorVersion(t *testing.T) {
-	const parent = "example.com/shop/v2"
-	files, err := AdoptedSuite(parent, published, "")
-	require.NoError(t, err)
-	manifest, err := modfile.Parse("eval/go.mod", []byte(files["eval/go.mod"]), nil)
-	require.NoError(t, err)
-	assert.Equal(t, parent+"/eval", manifest.Module.Mod.Path)
-	for _, req := range manifest.Require {
-		if req.Mod.Path == parent {
-			assert.NoError(t, module.Check(req.Mod.Path, req.Mod.Version))
-			return
-		}
+	for _, tc := range []struct {
+		parent string
+		suite  string
+	}{
+		{parent: "example.com/shop/v2", suite: "example.com/shop/v2/eval"},
+		{parent: "gopkg.in/shop.v2", suite: "gopkg.in/shop.v2/eval.v0"},
+	} {
+		t.Run(tc.parent, func(t *testing.T) {
+			files, err := AdoptedSuite(tc.parent, published, "")
+			require.NoError(t, err)
+			manifest, err := modfile.Parse("eval/go.mod", []byte(files["eval/go.mod"]), nil)
+			require.NoError(t, err)
+			require.NotNil(t, manifest.Module)
+			assert.Equal(t, tc.suite, manifest.Module.Mod.Path)
+			assert.NoError(t, module.Check(manifest.Module.Mod.Path, "v0.0.0"))
+			assert.Contains(t, files["eval/acceptance/acceptance.go"], `"`+tc.suite+`/gen/topology"`)
+			parent := slices.IndexFunc(manifest.Require, func(req *modfile.Require) bool {
+				return req.Mod.Path == tc.parent
+			})
+			require.NotEqual(t, -1, parent, "eval/go.mod must require the adopted project module")
+			assert.Equal(t, "v2.0.0", manifest.Require[parent].Mod.Version)
+		})
 	}
-	t.Fatal("eval/go.mod must require the adopted project module")
+	t.Run("invalid parent version", func(t *testing.T) {
+		files, err := AdoptedSuite("example.com/shop/v1", published, "")
+		assert.ErrorContains(t, err, "invalid major version suffix")
+		assert.Empty(t, files)
+	})
 }
 
 // fakeGo stands in for the go command: `go mod tidy` writes the module's

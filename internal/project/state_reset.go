@@ -78,6 +78,16 @@ type (
 		closed bool
 	}
 
+	// ResetRefusal carries the reason Reset stopped before attempting to remove
+	// a private checkout or retire the saved project.
+	ResetRefusal struct {
+		// cause preserves the exact failed check and its recovery instruction.
+		cause error
+		// idleChecked confirms the idle store was read and its lock released
+		// without any additional error.
+		idleChecked bool
+	}
+
 	// stateCheckout is one Git working tree inside the private folders and
 	// the Git directories that identify its registration and repository.
 	stateCheckout struct {
@@ -117,18 +127,21 @@ type (
 		// recovery is the step that makes the checkout safe to remove.
 		recovery string
 	}
+
+	// resetWorkInUse names the outstanding work and tells the owner when
+	// or how to retry it.
+	resetWorkInUse struct{ error }
 )
 
 var (
 	// ErrResetScopeChanged reports that the state a reset would remove
-	// changed after the person confirmed it. Nothing was removed.
-	ErrResetScopeChanged = errors.New(
-		"the project's saved state changed after you confirmed the reset; nothing was removed. Run highbay reset again to review it")
+	// differs from the preview. The CLI reports any stops it already made.
+	ErrResetScopeChanged = errors.New("the project's saved state changed since the reset preview")
 )
 
-// InspectReset reads what resetting s removes, without changing anything, and
-// pins the live directory identity of every checkout it found so Reset can
-// verify the exact same checkouts and repositories before removing them. It
+// InspectReset can finish removing verified temporary files from idle checks.
+// It reads what a confirmed reset removes and pins the live directory identity
+// of each checkout so Reset can verify the checkout and repository. It
 // refuses when a test repair or Legacy cleanup checkout holds work that
 // removing it would lose: uncommitted, untracked or ignored files, a lock, or
 // a detached commit no ref keeps. It also refuses a checkout folder that is not
@@ -143,6 +156,23 @@ func (s *State) InspectReset(ctx context.Context) (*ResetPlan, error) {
 	return s.inspectReset(ctx, checks)
 }
 
+// CheckResetWorkingCopyReviews compares the saved review and attempt identities
+// with the preview before the CLI stops live work. The caller holds the start
+// lock. Reset compares them again after shutdown because the server can save
+// work between this read and the release of the card store.
+func (s *State) CheckResetWorkingCopyReviews(
+	ctx context.Context, expected controlplane.WorkingCopyResetSummary,
+) error {
+	current, err := controlplane.InspectResetWorkingCopies(ctx, s.Record.Directory, s.CardsDir())
+	if err != nil {
+		return err
+	}
+	if !sameResetWorkingCopyReviews(expected, current) {
+		return ErrResetScopeChanged
+	}
+	return nil
+}
+
 // Close releases every live directory handle held by p. Calling Close on a
 // nil plan or more than once is safe and returns nil.
 func (p *ResetPlan) Close() error {
@@ -151,6 +181,27 @@ func (p *ResetPlan) Close() error {
 	}
 	p.closed = true
 	return closePinnedCheckouts(p.checkouts)
+}
+
+// Error reports the check that refused the reset.
+func (r *ResetRefusal) Error() string { return r.cause.Error() }
+
+// Unwrap preserves the identity and details of the original refusal.
+func (r *ResetRefusal) Unwrap() error { return r.cause }
+
+// CanReopen reports whether the saved project was readable and idle, and
+// Reset stopped at changed review or checkout evidence.
+func (r *ResetRefusal) CanReopen() bool {
+	var checkout *checkoutRefusal
+	return r.idleChecked && (errors.Is(r.cause, ErrResetScopeChanged) || errors.As(r.cause, &checkout))
+}
+
+// IncludesRecovery reports whether the refusal names a specific step to
+// finish before the owner tries the reset again.
+func (r *ResetRefusal) IncludesRecovery() bool {
+	var checkout *checkoutRefusal
+	var work *resetWorkInUse
+	return errors.As(r.cause, &checkout) || errors.As(r.cause, &work)
 }
 
 // Reset removes s's private state: its record, changes, verification runs,
@@ -163,7 +214,8 @@ func (p *ResetPlan) Close() error {
 // removing it would lose, and when the scope or any checkout's live directory
 // or repository identity differs from confirmed, including the finished
 // checks whose files it leaves and any saved working-copy reviews or
-// restoration-attempt folders. It then checks each checkout and its pinned
+// restoration-attempt folders. ResetRefusal identifies a failure before Reset
+// attempts a removal. Reset checks each checkout and its pinned
 // directory identity again just before removing it with git worktree remove.
 // When a later checkout now holds work or was replaced, Reset keeps it and
 // the rest of the saved state and names the checkouts it already removed.
@@ -173,18 +225,28 @@ func (p *ResetPlan) Close() error {
 // recheck and git worktree remove, and the final directory check and state
 // retirement, are separate filesystem operations, so a swap racing after the
 // last check is not atomic with deletion.
-func (s *State) Reset(ctx context.Context, lock *Lock, confirmed *ResetPlan) (err error) {
+func (s *State) Reset(ctx context.Context, lock *Lock, confirmed *ResetPlan) error {
 	if confirmed == nil || confirmed.closed || confirmed.stateDir == "" ||
 		confirmed.stateDir != s.Dir || confirmed.projectID != s.Record.ID ||
 		len(confirmed.checkouts) != len(confirmed.Scope.Checkouts) {
-		return errors.New("reset requires an active confirmed reset plan for this project; nothing was removed")
+		return &ResetRefusal{cause: errors.New("reset requires an active confirmed reset plan for this project")}
 	}
 	opened, err := os.OpenRoot(filepath.Dir(s.Dir))
 	if err != nil {
-		return fmt.Errorf("open project state root: %w", err)
+		return &ResetRefusal{cause: fmt.Errorf("open project state root: %w", err)}
 	}
-	defer func() { err = errors.Join(err, opened.Close()) }()
+	var refusal error
+	var removed []stateCheckout
+	var tailReached bool
+	var retirement projectRetirement
 	idle, err := controlplane.WithIdleCardStore(s.CardsDir(), func() (runErr error) {
+		var removalAttempted bool
+		defer func() {
+			if runErr != nil && !removalAttempted {
+				refusal = runErr
+				runErr = nil
+			}
+		}()
 		checks, err := s.resetInUse()
 		if err != nil {
 			return err
@@ -206,7 +268,6 @@ func (s *State) Reset(ctx context.Context, lock *Lock, confirmed *ResetPlan) (er
 		// files and commits no ref keeps without asking, so each checkout is
 		// re-inspected and matched against its live pinned directory identity
 		// just before Git removes it.
-		removed := make([]stateCheckout, 0, len(confirmed.checkouts))
 		for _, pinned := range confirmed.checkouts {
 			checkout := pinned.checkoutInfo()
 			fresh, err := inspectStateCheckout(ctx, checkout.path)
@@ -218,6 +279,7 @@ func (s *State) Reset(ctx context.Context, lock *Lock, confirmed *ResetPlan) (er
 				}
 			}
 			if err == nil {
+				removalAttempted = true
 				err = removeStateCheckout(ctx, checkout)
 			}
 			if err != nil {
@@ -227,40 +289,46 @@ func (s *State) Reset(ctx context.Context, lock *Lock, confirmed *ResetPlan) (er
 		}
 		// Before retiring the state directory, confirm no private checkout
 		// directory remains or appeared while earlier checkouts were removed.
-		if remaining, err := firstStateCheckoutDir(s.CardsDir()); err != nil {
-			return err
-		} else if remaining != "" {
+		remaining, err := firstStateCheckoutDir(s.CardsDir())
+		if remaining != "" {
 			return stoppedAfterCheckouts(removed, stateCheckout{path: remaining}, &checkoutRefusal{
 				dir:      remaining,
 				reason:   "appeared after you confirmed the reset",
 				recovery: "Review what is now at that path",
 			})
 		}
+		tailReached = true
+		if err != nil {
+			return err
+		}
 		// The removal keeps this marker until every other entry is gone, so
 		// highbay down can finish an interrupted removal. If the move below
 		// fails, highbay down finds the project folder present and clears it.
+		removalAttempted = true
 		marker := filepath.Join(s.Dir, missingSinceFile)
 		if err := writePrivate(marker, []byte(time.Now().UTC().Format(time.RFC3339Nano))); err != nil {
-			return err
+			return fmt.Errorf("write reset marker: %w", err)
 		}
 		// Once the state is moved out of project discovery, the project is
 		// reset: a removal another highbay down holds, or one that stops
 		// part way, is finished by the next highbay down.
-		if _, err := retireProjectState(opened, s, lock); err != nil {
-			if _, moved := os.Lstat(s.Dir); errors.Is(moved, fs.ErrNotExist) {
-				return fmt.Errorf("the project is reset, but removing its saved files stopped; highbay down finishes removing them: %w", err)
-			}
-			return err
-		}
-		return nil
-	})
-	if err != nil {
+		retirement, err = retireProjectState(opened, s, lock)
 		return err
-	}
+	})
+	err = errors.Join(err, opened.Close())
 	if !idle {
-		return errors.New("the project server started again during the reset; nothing was removed")
+		if err == nil {
+			err = errors.New("the project server started again during the reset")
+		}
+		return &ResetRefusal{cause: err}
 	}
-	return nil
+	if refusal != nil {
+		return &ResetRefusal{cause: errors.Join(refusal, err), idleChecked: err == nil}
+	}
+	if tailReached {
+		return resetRetirementFailure(removed, retirement, err)
+	}
+	return err
 }
 
 // stateCheckoutPaths lists the private test-repair and Legacy cleanup folder
@@ -357,8 +425,13 @@ func sameResetScope(a, b ResetScope) bool {
 		slices.Equal(a.Settings, b.Settings) &&
 		slices.Equal(a.KeptCheckFiles, b.KeptCheckFiles) &&
 		slices.Equal(a.UnconfirmedCheckFiles, b.UnconfirmedCheckFiles) &&
-		a.WorkingCopyReviews.Unreadable == b.WorkingCopyReviews.Unreadable &&
-		slices.Equal(a.WorkingCopyReviews.Reviews, b.WorkingCopyReviews.Reviews)
+		sameResetWorkingCopyReviews(a.WorkingCopyReviews, b.WorkingCopyReviews)
+}
+
+// sameResetWorkingCopyReviews compares the exact review records and whether
+// Highbay could read the build record, even when the review count is unchanged.
+func sameResetWorkingCopyReviews(a, b controlplane.WorkingCopyResetSummary) bool {
+	return a.Unreadable == b.Unreadable && slices.Equal(a.Reviews, b.Reviews)
 }
 
 // samePinnedCheckouts reports whether two live reset inventories pinned the
@@ -464,24 +537,60 @@ func stoppedAfterCheckouts(removed []stateCheckout, at stateCheckout, err error)
 	if isRefusal && len(removed) == 0 {
 		return err
 	}
+	if isRefusal {
+		return fmt.Errorf("the checkout %s %s; %s before it and kept this one, the project's record and the rest of "+
+			"its saved state. %s, then run highbay reset again", refusal.dir, refusal.reason,
+			"reset "+removedCheckoutDescription(removed), refusal.recovery)
+	}
+	stopped := "reset stopped at the checkout " + at.path
+	if len(removed) > 0 {
+		stopped = "reset " + removedCheckoutDescription(removed) + ", then stopped at the checkout " + at.path
+	}
+	return fmt.Errorf("%s: %w. Git may have removed part of that checkout; the project's record and the rest of its "+
+		"saved state are kept. Run highbay reset again to review what is left", stopped, err)
+}
+
+// resetRetirementFailure reports verified checkout removals and the state of
+// retirement, including late errors from closing the owner's file handles.
+func resetRetirementFailure(removed []stateCheckout, outcome projectRetirement, err error) error {
+	if err == nil && outcome == savedProjectRemoved {
+		return nil
+	}
+	var details []string
+	if len(removed) > 0 {
+		details = append(details, "Reset "+removedCheckoutDescription(removed)+".")
+	}
+	switch outcome {
+	case savedProjectKept:
+		details = append(details, "Reset kept the saved project. To try the reset again, run highbay reset and review what remains.")
+	case savedProjectMoveUnconfirmed:
+		details = append(details, "Highbay could not confirm whether the saved project was moved. "+
+			"Run highbay reset from the original project folder to see the preview. "+
+			"Check whether it names that exact folder and press Ctrl+C at the prompt without entering the folder name. "+
+			"If the preview does not name the original folder, cleanup is still unconfirmed.")
+	case savedProjectRetired:
+		details = append(details, "The project is reset. When you are ready to stop all local Highbay projects "+
+			"and possibly shared Chorus and Herdr Core services, run highbay down to finish removing its saved files.")
+	case savedProjectRemoved:
+		details = append(details, "The project is reset and its saved files were removed.")
+	}
+	message := strings.Join(details, " ")
+	if err == nil {
+		return errors.New(message)
+	}
+	return fmt.Errorf("%w\n%s", err, message)
+}
+
+// removedCheckoutDescription names only checkouts Git confirmed it removed.
+func removedCheckoutDescription(removed []stateCheckout) string {
+	if len(removed) == 1 {
+		return "removed the checkout " + removed[0].path
+	}
 	paths := make([]string, 0, len(removed))
 	for _, checkout := range removed {
 		paths = append(paths, checkout.path)
 	}
-	done := "reset removed the checkouts " + strings.Join(paths, ", ")
-	if len(paths) == 1 {
-		done = "reset removed the checkout " + paths[0]
-	}
-	if isRefusal {
-		return fmt.Errorf("the checkout %s %s; %s before it and kept this one, the project's record and the rest of "+
-			"its saved state. %s, then run highbay reset again", refusal.dir, refusal.reason, done, refusal.recovery)
-	}
-	stopped := "reset stopped at the checkout " + at.path
-	if len(paths) > 0 {
-		stopped = done + ", then stopped at the checkout " + at.path
-	}
-	return fmt.Errorf("%s: %w. Git may have removed part of that checkout; the project's record and the rest of its "+
-		"saved state are kept. Run highbay reset again to review what is left", stopped, err)
+	return "removed the checkouts " + strings.Join(paths, ", ")
 }
 
 // resetInUse refuses a reset while work that outlives the project server
@@ -494,24 +603,25 @@ func (s *State) resetInUse() (controlplane.CheckOperations, error) {
 		return controlplane.CheckOperations{}, err
 	}
 	if inUse {
-		return controlplane.CheckOperations{}, errors.New(
-			"a verification run is still finishing; nothing was removed. Run highbay reset again when it ends")
+		return controlplane.CheckOperations{}, &resetWorkInUse{errors.New(
+			"a verification run is still finishing. Run highbay reset again when it ends")}
 	}
 	checks, err := controlplane.RecoverCheckOperations(s.CardsDir())
 	if err != nil {
 		return controlplane.CheckOperations{}, err
 	}
 	if checks.InUse {
-		return controlplane.CheckOperations{}, errors.New(
-			"a project check is still finishing; nothing was removed. Run highbay reset again when it ends")
+		return controlplane.CheckOperations{}, &resetWorkInUse{errors.New(
+			"a project check is still finishing. Run highbay reset again when it ends")}
 	}
 	leftovers, err := verifyrun.LeftoverLiveDirs(controlplane.LiveRoot(s.CardsDir()))
 	if err != nil {
 		return controlplane.CheckOperations{}, err
 	}
 	if len(leftovers) > 0 {
-		return controlplane.CheckOperations{}, fmt.Errorf("an earlier project server left the live target folder %s, whose service may still be running; nothing was removed. Remove that folder once its processes have stopped, then run highbay reset again",
-			leftovers[0])
+		return controlplane.CheckOperations{}, &resetWorkInUse{fmt.Errorf(
+			"an earlier project server left the live target folder %s, whose service may still be running. Remove that folder once its processes have stopped, then run highbay reset again",
+			leftovers[0])}
 	}
 	return checks, nil
 }
@@ -647,5 +757,5 @@ func (p *pinnedCheckout) matches(fresh stateCheckout) bool {
 
 // Error states the refusal for a reset that has removed nothing yet.
 func (r *checkoutRefusal) Error() string {
-	return fmt.Sprintf("the checkout %s %s; nothing was removed. %s, then run highbay reset again", r.dir, r.reason, r.recovery)
+	return fmt.Sprintf("the checkout %s %s. %s, then run highbay reset again", r.dir, r.reason, r.recovery)
 }

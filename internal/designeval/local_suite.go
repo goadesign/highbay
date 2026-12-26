@@ -8,6 +8,8 @@ import (
 	"os"
 	"path"
 	"strings"
+
+	"github.com/goadesign/highbay/internal/gomod"
 )
 
 // GenerateSystemSuite uses the adjacent system's authored design and
@@ -19,7 +21,7 @@ import (
 func (e *Evaluator) GenerateSystemSuite(
 	ctx context.Context, parent, suite *os.Root, files map[string]string, parentModule string,
 ) (map[string][]byte, error) {
-	adjacent, err := parent.Lstat(TestModuleDir)
+	adjacent, err := parent.Lstat(gomod.TestModuleDir)
 	if err != nil {
 		return nil, fmt.Errorf("read the adjacent eval directory: %w", err)
 	}

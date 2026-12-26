@@ -11,6 +11,7 @@ import (
 	"golang.org/x/mod/modfile"
 
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/gomod"
 )
 
 // localSuiteParent recognizes the one directory replacement the Studio
@@ -22,7 +23,7 @@ func localSuiteParent(raw string) string {
 		return ""
 	}
 	for _, r := range mod.Replace {
-		if designeval.TestModulePath(r.Old.Path) == mod.Module.Mod.Path &&
+		if gomod.TestModulePath(r.Old.Path) == mod.Module.Mod.Path &&
 			r.Old.Version == "" && r.New.Path == ".." && r.New.Version == "" {
 			return r.Old.Path
 		}

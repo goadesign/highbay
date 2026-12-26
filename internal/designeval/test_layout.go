@@ -1,6 +1,6 @@
-// This file defines the module and command paths shared by Highbay and the
-// system's evaluator generator. The generator compiles it inside its own
-// harness, so these rules depend only on the standard library.
+// This file defines the command paths shared by Highbay and the system's
+// evaluator generator. The standalone generator compiles it using only
+// the standard library.
 package designeval
 
 import (
@@ -9,10 +9,6 @@ import (
 )
 
 const (
-	// TestModuleDir is the folder, inside a service module, that holds
-	// Highbay's test module: highbay init makes the module <service module>/eval
-	// there.
-	TestModuleDir = "eval"
 	// AcceptancePackage is the evaluator module's package of authored Hooks
 	// and the New function that constructs them with its generated harness.
 	AcceptancePackage = "acceptance"
@@ -31,12 +27,6 @@ func ValidServiceName(name string) bool {
 		}
 	}
 	return true
-}
-
-// TestModulePath returns the Go module declared by the adjacent test module.
-// For example, the tests for example.com/shop use example.com/shop/eval.
-func TestModulePath(parentModule string) string {
-	return parentModule + "/" + TestModuleDir
 }
 
 // SuiteCommandPackage returns the package, relative to the test module, of
