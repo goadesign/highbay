@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/otel/trace"
+
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
@@ -77,18 +79,23 @@ func (c *ControlPlane) CheckBuildWorkingCopy(
 	if err != nil {
 		return nil, err
 	}
-	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	work, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.working_copy_review.check")
+	defer span.End()
+	work, cancel := context.WithTimeout(work, layoutReadTimeout)
 	defer cancel()
 	targetID := string(p.TargetID)
-	if err := c.recheckWorkingCopyReview(work, targetID, string(p.ReviewID)); err != nil {
+	if err := c.recheckWorkingCopyReview(work, span, targetID, string(p.ReviewID)); err != nil {
 		return nil, err
 	}
 	return c.readBuildTarget(work, team, targetID)
 }
 
 // recheckWorkingCopyReview saves the current observation and makes the
-// assignment unread when neither obstruction remains.
-func (c *ControlPlane) recheckWorkingCopyReview(ctx context.Context, targetID, reviewID string) error {
+// assignment unread when neither obstruction remains. span is the check's
+// span, which records why Highbay could not read the copy.
+func (c *ControlPlane) recheckWorkingCopyReview(
+	ctx context.Context, span trace.Span, targetID, reviewID string,
+) error {
 	_, err := c.withWorkingCopyReview(ctx, targetID, reviewID,
 		func(workspace string, build buildFile, review selectedCopyReview) error {
 			if build.Paused {
@@ -96,7 +103,8 @@ func (c *ControlPlane) recheckWorkingCopyReview(ctx context.Context, targetID, r
 			}
 			observation, err := c.observeWorkingCopyReview(ctx, workspace, build, review)
 			if err != nil {
-				return genhighbay.MakeUnavailable(err)
+				return workingCopyReadFailure(span, review.workerName(), review.role().Folder,
+					"The review is still open. Check that the folder is accessible, then select Check again.", err)
 			}
 			return c.finishWorkingCopyReview(ctx, workspace, review, observation)
 		})
@@ -527,7 +535,9 @@ func (c *ControlPlane) observeWorkingCopyReview(
 }
 
 // openWorkingCopyForReview observes checkout identity and unfinished Git work
-// shared by the saved review and the read-only names listing.
+// shared by the saved review and the read-only names listing. A missing copy
+// and unfinished Git work are refusals the owner can act on; any other error
+// is a failure to read the copy.
 func openWorkingCopyForReview(
 	ctx context.Context, workspace string, review selectedCopyReview,
 ) (testwriter.WorkingCopy, testwriter.CopyFacts, error) {
@@ -536,9 +546,9 @@ func openWorkingCopyForReview(
 		return testwriter.WorkingCopy{}, testwriter.CopyFacts{}, err
 	}
 	if !found {
-		return testwriter.WorkingCopy{}, testwriter.CopyFacts{}, fmt.Errorf(
+		return testwriter.WorkingCopy{}, testwriter.CopyFacts{}, genhighbay.MakeUnavailable(fmt.Errorf(
 			"The %s's working copy is missing. Restore the copy before retrying.", review.workerName(),
-		)
+		))
 	}
 	facts, err := copy.Facts(ctx)
 	if err != nil {
@@ -556,6 +566,27 @@ func openWorkingCopyForReview(
 		))
 	}
 	return copy, facts, nil
+}
+
+// workingCopyReadFailure is the project owner's answer when Highbay could not
+// read the worker's working copy in folder, relative to the project, for Check
+// again, the ignored-path list or the Builder's file list. A declared refusal
+// returns unchanged, and testwriter.ErrFolderInUse keeps its sentence, which
+// names the entry the owner must move. Any other error is Git's or the file
+// system's own text, with absolute paths and Git arguments: span records it as
+// the failure, and the owner reads that Highbay could not read the copy,
+// followed by next, the step the control the owner used offers.
+func workingCopyReadFailure(span trace.Span, worker, folder, next string, err error) error {
+	if expectedRequestRefusal(err) {
+		return err
+	}
+	if errors.Is(err, testwriter.ErrFolderInUse) {
+		return genhighbay.MakeUnavailable(err)
+	}
+	recordBuildError(span, err, "read the working copy")
+	return genhighbay.MakeUnavailable(fmt.Errorf(
+		"Highbay couldn't read the %s's working copy in %s. %s", worker, folder, next,
+	))
 }
 
 // ignoredAdvancePaths binds the list to the exact saved branch and replay.

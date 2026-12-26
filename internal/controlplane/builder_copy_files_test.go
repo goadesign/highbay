@@ -14,6 +14,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -21,12 +24,17 @@ import (
 
 // TestBuilderWorkingCopyFileReads proves that paths beyond the saved summary
 // open, staged and unstaged changes both survive, unresolved merge stages
-// report no comparison, and stale reads are refused. The copy is on a branch
-// the person switched to, so commits are not compared but every uncommitted
-// file is listed, before and after a successful check.
+// report no comparison, and stale reads are refused. A copy Git cannot read
+// is answered with its folder and the step each read's control offers, while
+// the read's span keeps Git's error. The copy is on a branch the person
+// switched to, so commits are not compared but every uncommitted file is
+// listed, before and after a successful check.
 func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	t.Parallel()
-	cp := newBuildControlPlane(t, Options{CardsDir: t.TempDir()})
+	spans := tracetest.NewSpanRecorder()
+	tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans))
+	t.Cleanup(func() { assert.NoError(t, tracer.Shutdown(context.Background())) })
+	cp := newBuildControlPlane(t, Options{CardsDir: t.TempDir(), TracerProvider: tracer})
 	const owner = "alice@example.com"
 	user, builder := asCaller(owner, CallerUser), asCaller(owner, CallerBuilder)
 	change := buildableChange(t, cp, "refunds")
@@ -88,10 +96,84 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 		TargetID: target, ServiceKey: "shop", Revision: before.Revision, File: gitPathKey("rate.txt"),
 	})
 	assertRefused(t, err, "not_found")
-	_, err = cp.CheckBuildWorkingCopy(user, &genhighbay.CheckBuildWorkingCopyPayload{TargetID: target, ReviewID: review.ID})
+	check := &genhighbay.CheckBuildWorkingCopyPayload{TargetID: target, ReviewID: review.ID}
+	_, err = cp.CheckBuildWorkingCopy(user, check)
 	assertRefused(t, err, "unavailable")
 	assert.ErrorContains(t, err, "Restore the copy before retrying.")
+	// A file in the copy's place is not Highbay's copy: the answer names the
+	// entry to move, and the check records no failure.
+	require.NoError(t, os.WriteFile(dir, []byte("a file\n"), 0o600))
+	recorded := len(spans.Ended())
+	_, err = cp.CheckBuildWorkingCopy(user, check)
+	assertRefused(t, err, "unavailable")
+	assert.ErrorContains(t, err, "entry is not Highbay's working copy")
+	assert.ErrorContains(t, err, "move it out of the project, then try again")
+	checkSpans := endedSpans(spans.Ended()[recorded:], "highbay.controlplane.working_copy_review.check")
+	if assert.Len(t, checkSpans, 1) {
+		assert.NotEqual(t, codes.Error, checkSpans[0].Status().Code)
+	}
+	require.NoError(t, os.Remove(dir))
 	require.NoError(t, os.Rename(moved, dir))
+
+	// Git cannot read a damaged index. Each read from Build names the copy's
+	// folder and the step its own control offers, while the operation's span
+	// keeps Git's error, which names absolute paths and Git's arguments.
+	// Restoring the index restores its time too, so Git still checks the
+	// contents of files the fixture changed within the index's last second.
+	gitIndex := productionBuildGit(t, dir, "rev-parse", "--path-format=absolute", "--git-path", "index")
+	intact, err := os.ReadFile(gitIndex)
+	require.NoError(t, err)
+	written, err := os.Stat(gitIndex)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(gitIndex, []byte("not a Git index\n"), 0o600))
+	for _, unreadable := range []struct {
+		span, next string
+		read       func() error
+	}{{
+		span: "highbay.controlplane.working_copy_review.check",
+		next: "The review is still open. Check that the folder is accessible, then select Check again.",
+		read: func() error {
+			_, err := cp.CheckBuildWorkingCopy(user, check)
+			return err
+		},
+	}, {
+		span: "highbay.controlplane.ignored_collision_paths.list",
+		next: "Check that the folder is accessible, then select Reopen current paths.",
+		read: func() error {
+			_, err := cp.ListBuildIgnoredCollisionPaths(user, &genhighbay.ListBuildIgnoredCollisionPathsPayload{
+				TargetID: target, ReviewID: review.ID,
+			})
+			return err
+		},
+	}, {
+		span: "highbay.controlplane.working_copy_files.list",
+		next: "Check that the folder is accessible, then select Refresh.",
+		read: func() error {
+			_, err := cp.ListBuildWorkingCopyFiles(user, list)
+			return err
+		},
+	}, {
+		span: "highbay.controlplane.working_copy_files.open",
+		next: "Check that the folder is accessible, then select Back to files and open this file again.",
+		read: func() error {
+			_, err := cp.GetBuildWorkingCopyFile(user, &genhighbay.GetBuildWorkingCopyFilePayload{
+				TargetID: target, ServiceKey: "shop", Revision: before.Revision, File: gitPathKey("rate.txt"),
+			})
+			return err
+		},
+	}} {
+		seen := len(spans.Ended())
+		err := unreadable.read()
+		assertRefused(t, err, "unavailable")
+		assert.EqualError(t, err, "Highbay couldn't read the Builder's working copy in .highbay-build. "+unreadable.next)
+		failed := endedSpans(spans.Ended()[seen:], unreadable.span)
+		if assert.Len(t, failed, 1, unreadable.span) {
+			assert.Equal(t, codes.Error, failed[0].Status().Code, unreadable.span)
+			assert.Contains(t, strings.Join(exceptionMessages(failed[0]), "\n"), "index file", unreadable.span)
+		}
+	}
+	require.NoError(t, os.WriteFile(gitIndex, intact, 0o600))
+	require.NoError(t, os.Chtimes(gitIndex, written.ModTime(), written.ModTime()))
 
 	// Last-check matches use exact path bytes even when search would find a
 	// case variant, the same basename in another directory, or the placeholder.
@@ -421,7 +503,7 @@ func TestBuilderWorkingCopyCommittedChanges(t *testing.T) {
 		TargetID: target, ServiceKey: "shop", Revision: before.Revision, File: before.Files[0].Key,
 	})
 	assertRefused(t, err, "conflict")
-	err = cp.readWorkingCopyFiles(user, string(target), "shop", "list", func(context.Context, workingCopyFilesRead) error {
+	err = cp.readWorkingCopyFiles(user, string(target), "shop", "list", "", func(context.Context, workingCopyFilesRead) error {
 		saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
 		return nil
 	})
