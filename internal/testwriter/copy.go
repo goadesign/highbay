@@ -101,9 +101,9 @@ var (
 	// ErrNoCommit refuses a project whose repository has no commit to start
 	// the working copy's branch from. Its message is the step to take.
 	ErrNoCommit = errors.New("the project's git repository has no commit yet: commit the project's files, then try again")
-	// ErrFolderInUse refuses a project whose working-copy entry (.highbay-build
-	// or .highbay-tests) is not the working copy Highbay created. Its message is
-	// the step to take.
+	// ErrFolderInUse refuses to open or prepare a role's working copy when
+	// its folder or surviving Git registration needs the owner's attention.
+	// Its message is the step to take.
 	ErrFolderInUse = errors.New("the project's " + Folder + " entry is not Highbay's working copy: move it out of the project, then try again")
 	// ErrBranchInUse refuses to create a working copy while another working
 	// copy of the repository holds its build branch: git checks a branch out
@@ -205,18 +205,20 @@ func InspectCopy(ctx context.Context, projectDir string, role Role,
 
 // MakeCopy returns the role's linked working copy of the project in
 // projectDir at <project>/<role.Folder>, creating it on branch (started at
-// base when branch does not yet exist) when the folder is missing. An existing
-// registered copy is returned on whatever branch or commit it holds without
-// moving it. Before returning or creating a copy it ensures both
+// base when branch does not yet exist) when Git has no copy at that path.
+// A registered copy is returned on whatever branch or commit it holds.
+// If only its folder is missing, MakeCopy restores it using the original
+// registration once its index is verified to match its commit. Before
+// returning a copy it ensures both
 // ".highbay-build/" and ".highbay-tests/" are in the repository's own
 // info/exclude file, never a tracked file, so the project's git status stays
 // clean.
 //
 // A project in no git working tree is refused with ErrNotRepository, one whose
 // repository has no commit with ErrNoCommit, one whose <role.Folder> entry is
-// not a linked working copy of the repository with ErrFolderInUse, and one
-// where another working copy holds branch when the copy must be created with
-// ErrBranchInUse; nothing is created in these cases.
+// not a linked working copy of the repository, or whose missing folder has
+// a registration it cannot safely restore, with ErrFolderInUse. Another
+// copy holding branch is refused with ErrBranchInUse before preparation.
 func MakeCopy(ctx context.Context, projectDir string, role Role, branch, base string) (WorkingCopy, error) {
 	project, rel, err := resolveProject(ctx, projectDir)
 	if err != nil {
@@ -248,16 +250,24 @@ func MakeCopy(ctx context.Context, projectDir string, role Role, branch, base st
 	}
 	for _, c := range listed {
 		if same, err := samePath(c.path, dir); c.branch != "refs/heads/"+branch || err == nil && same {
-			// Another branch, or Highbay's own copy, whose stale registration
-			// addCopy drops.
 			continue
 		}
 		return WorkingCopy{}, branchInUse(c, role, branch)
 	}
+	wc.gitDir, err = registeredCopy(ctx, project, dir, role)
+	if err != nil && !errors.Is(err, ErrFolderInUse) {
+		return WorkingCopy{}, err
+	}
 	if err := excludeFolders(ctx, project, role); err != nil {
 		return WorkingCopy{}, err
 	}
-	if err := addCopy(ctx, project, dir, role, branch, base, listed); err != nil {
+	if wc.gitDir != "" {
+		if err := restoreRegisteredCopy(ctx, project, wc, role); err != nil {
+			return WorkingCopy{}, err
+		}
+		return wc, nil
+	}
+	if err := addCopy(ctx, project, dir, role, branch, base); err != nil {
 		return WorkingCopy{}, err
 	}
 	if wc.gitDir, err = registeredCopy(ctx, project, dir, role); err != nil {
@@ -510,19 +520,10 @@ func listCopies(ctx context.Context, project string) ([]listedCopy, error) {
 	return listed, nil
 }
 
-// addCopy creates the linked working copy at dir, which does not exist, given
-// the repository's list of working copies. A registration git kept for dir
-// after its folder was deleted is removed first; branch is checked out when
-// it exists and otherwise created at base.
-func addCopy(ctx context.Context, project, dir string, role Role, branch, base string,
-	listed []listedCopy) error {
-	for _, c := range listed {
-		if same, err := samePath(c.path, dir); err == nil && same {
-			if _, err := git(ctx, project, nil, "worktree", "remove", dir); err != nil {
-				return fmt.Errorf("remove the registration of the deleted working copy: %w", err)
-			}
-		}
-	}
+// addCopy asks Git to create the role's unregistered working copy. Git
+// refuses an intervening registration or occupant. It checks out branch
+// when it exists and otherwise creates it at base.
+func addCopy(ctx context.Context, project, dir string, role Role, branch, base string) error {
 	_, err := git(ctx, project, nil, "rev-parse", "--verify", "--quiet", "--end-of-options", "refs/heads/"+branch)
 	switch {
 	case err == nil:

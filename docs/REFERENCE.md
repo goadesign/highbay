@@ -5470,6 +5470,14 @@ and its reason on the latest target. Resuming a paused build or restarting
 Highbay leaves that work stopped. After addressing the reason, use
 `finish_build_setup` with the latest accepted target ID.
 
+If a registered working copy's folder is missing, setup uses the existing
+registration when its index matches its checked-out commit. Setup stops if
+Git still holds staged changes, a lock, or an unfinished operation. If you
+moved the original folder, return it to the named location, finish any Git
+operation there, and choose **Retry build setup**. If a submitted Tester
+report still needs the missing folder, wait for Highbay to record the check
+failure before retrying setup.
+
 If Highbay could not confirm that its Go commands stopped, it keeps their
 files. The person running Highbay checks that the commands have ended before
 choosing **Retry build setup**. This includes rechecking a checked slice
