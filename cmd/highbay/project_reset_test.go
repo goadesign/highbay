@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -37,7 +38,10 @@ type lateAgentHerdr struct {
 type resetReviewHerdr struct {
 	*fakeHerdrDownClient
 	changeReview func()
+	killErr      error
 	removeErr    error
+	closeErr     error
+	cleaning     bool
 }
 
 // TestResetAsksForTheFolderNameBeforeRemovingTheProject checks that reset
@@ -76,11 +80,12 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 		{name: "the server started while confirming", serve: true, answer: "shop\n", interactive: true,
 			refusal: "Highbay or one of its agents started for this project while you confirmed; nothing was stopped or removed. Run highbay reset again to review it"},
 		{name: "an agent launched while the server stopped", running: true, late: true, answer: "shop\n", interactive: true,
-			refusal: "an agent started for this project while its server was stopping. " +
-				"Highbay's server for this project is stopped, but no agent was stopped and nothing was removed. " +
-				"Run highbay reset again to review it, or run highbay to start the project again"},
+			refusal: "an agent started for this project after the reset preview\n" +
+				"Reset stopped this project's server. Reset kept the saved project and its checkouts. " +
+				"Run highbay to reopen the project. To try the reset again, run highbay reset and review the current state."},
 		{name: "an agent started during the reset", late: true, answer: "shop\n", interactive: true,
-			refusal: "an agent started for this project during the reset; nothing was stopped or removed. Run highbay reset again to review it"},
+			refusal: "an agent started for this project after the reset preview\n" +
+				"Reset kept the saved project and its checkouts. To try the reset again, run highbay reset and review the current state."},
 		{name: "no project", uninit: true, answer: "shop\n", interactive: true, refusal: "this folder has no Highbay project"},
 		{name: "no Highbay folder yet", noRoot: true, refusal: "this folder has no Highbay project"},
 	}
@@ -191,22 +196,33 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 }
 
 // TestResetKeepsTheProjectWhenWorkingCopyReviewsChange checks that a review
-// swapped before shutdown leaves live work running. A later swap, checkout
-// refusal or terminal cleanup failure keeps the project and reports the stops.
+// swapped before shutdown leaves live work running. When shutdown or the last
+// check fails, the CLI reports the verified effects and leaves saved work.
 func TestResetKeepsTheProjectWhenWorkingCopyReviewsChange(t *testing.T) {
+	killErr := errors.New("Herdr did not confirm the terminal stopped")
+	removeErr := errors.New("Herdr could not remove the terminal record")
+	closeErr := errors.New("Herdr did not finish closing the connection")
 	cases := []struct {
-		name      string
-		server    bool
-		late      bool
-		dirty     bool
-		removeErr error
+		name                         string
+		server, late, dirty, restart bool
+		stopRefused                  bool
+		killErr, removeErr, closeErr error
+		confirmStops                 string
+		reopen                       bool
 	}{
 		{name: "while confirming with a server and agent", server: true},
 		{name: "while confirming with only an agent"},
-		{name: "after the server stops", server: true, late: true},
-		{name: "after the server stops and a checkout gains new work", server: true, late: true, dirty: true},
-		{name: "after an agent stops but its terminal cannot be removed", server: true, late: true,
-			removeErr: errors.New("Herdr could not remove the terminal record")},
+		{name: "after the server stops", server: true, late: true, confirmStops: "this project's server and 1 managed agent", reopen: true},
+		{name: "after the server stops and a checkout gains new work", server: true, late: true, dirty: true,
+			confirmStops: "this project's server and 1 managed agent", reopen: true},
+		{name: "after one terminal is removed and a second cannot be removed", server: true, late: true,
+			removeErr: removeErr, confirmStops: "this project's server and 2 managed agents", reopen: true},
+		{name: "after a terminal removal and a connection close fail", server: true, late: true,
+			removeErr: removeErr, closeErr: closeErr, confirmStops: "this project's server and 2 managed agents"},
+		{name: "after one terminal is removed and a second stop is unconfirmed", server: true, late: true,
+			killErr: killErr, confirmStops: "this project's server and 1 managed agent"},
+		{name: "the server stop is unconfirmed", server: true, late: true, stopRefused: true},
+		{name: "a server takes the card store before agent cleanup", late: true, restart: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -227,7 +243,11 @@ func TestResetKeepsTheProjectWhenWorkingCopyReviewsChange(t *testing.T) {
 			require.NoError(t, lock.Close())
 
 			var stopped <-chan struct{}
-			if tc.server {
+			if tc.stopRefused {
+				stopped = serveFixtureIdentity(t, state, testBuild(t), func(w http.ResponseWriter) {
+					http.Error(w, "fixture could not acknowledge stop", http.StatusServiceUnavailable)
+				})
+			} else if tc.server {
 				stopped = serveFixtureIdentity(t, state, testBuild(t))
 			}
 			buildPath := filepath.Join(state.CardsDir(), "build.json")
@@ -244,7 +264,8 @@ func TestResetKeepsTheProjectWhenWorkingCopyReviewsChange(t *testing.T) {
 					`"target_id":%q,"slot":-1,"setup_recovery":{"registration":{"device":1,"inode":1}}}]}`,
 					id, strings.Repeat("a", 32)))
 			}
-			require.NoError(t, os.WriteFile(buildPath, buildRecord(strings.Repeat("1", 32)), 0o600))
+			original := buildRecord(strings.Repeat("1", 32))
+			require.NoError(t, os.WriteFile(buildPath, original, 0o600))
 			replacement := buildRecord(strings.Repeat("2", 32))
 			changeReview := func() {
 				require.NoError(t, os.WriteFile(buildPath, replacement, 0o600))
@@ -257,9 +278,22 @@ func TestResetKeepsTheProjectWhenWorkingCopyReviewsChange(t *testing.T) {
 				Address: "t1", State: hc.StateLive,
 				Labels: map[string]string{"highbay.managed": "true", "highbay.project": state.Record.ID},
 			}}}
+			if tc.killErr != nil || tc.removeErr != nil {
+				second := core.terminals[0]
+				second.Address = "t2"
+				core.terminals = append(core.terminals, second)
+			}
+			var dials int
 			runtime.stopHerdr = func(context.Context) (herdrDownClient, error) {
+				dials++
+				if tc.restart && dials == 2 {
+					stopped = serveFixtureIdentity(t, state, testBuild(t))
+				}
 				if tc.late {
-					return resetReviewHerdr{fakeHerdrDownClient: core, changeReview: changeReview, removeErr: tc.removeErr}, nil
+					return &resetReviewHerdr{
+						fakeHerdrDownClient: core, changeReview: changeReview,
+						killErr: tc.killErr, removeErr: tc.removeErr, closeErr: tc.closeErr,
+					}, nil
 				}
 				return core, nil
 			}
@@ -272,6 +306,7 @@ func TestResetKeepsTheProjectWhenWorkingCopyReviewsChange(t *testing.T) {
 
 			var preview bytes.Buffer
 			err = runtime.reset(nil, &preview)
+			t.Logf("highbay: %v", err)
 			switch {
 			case tc.dirty:
 				require.ErrorContains(t, err, "has uncommitted or untracked files")
@@ -284,33 +319,55 @@ func TestResetKeepsTheProjectWhenWorkingCopyReviewsChange(t *testing.T) {
 				assert.Equal(t, checkoutWork, string(kept))
 			case tc.removeErr != nil:
 				require.ErrorIs(t, err, tc.removeErr)
-				assert.ErrorContains(t, err, "remove Highbay terminal t1")
+				assert.ErrorContains(t, err, "remove Highbay terminal t2")
+				assert.Contains(t, events, "hc.rm:t1")
+				if tc.closeErr != nil {
+					assert.ErrorIs(t, err, tc.closeErr)
+				}
+			case tc.killErr != nil:
+				require.ErrorIs(t, err, tc.killErr)
+				assert.ErrorContains(t, err, "stop Highbay terminal t2")
+				assert.Contains(t, events, "hc.rm:t1")
+				assert.NotContains(t, events, "hc.rm:t2")
+			case tc.stopRefused:
+				require.ErrorContains(t, err, "could not confirm that this project's server stopped")
+				assert.NotContains(t, events, "hc.list:all")
+			case tc.restart:
+				require.ErrorContains(t, err, "project restarted during shutdown")
+				assert.NotContains(t, events, "hc.list:all")
 			default:
 				require.ErrorIs(t, err, project.ErrResetScopeChanged)
 			}
-			assert.ErrorContains(t, err, "nothing was removed")
+			assert.ErrorContains(t, err, "kept the saved project and its checkouts")
+			assert.NotContains(t, err.Error(), "nothing was removed")
 			assert.Contains(t, preview.String(), "1 saved working-copy review")
 			assert.FileExists(t, filepath.Join(state.Dir, "project.json"))
 			saved, readErr := os.ReadFile(buildPath)
 			require.NoError(t, readErr)
-			assert.Equal(t, replacement, saved)
+			if tc.stopRefused || tc.restart {
+				assert.Equal(t, original, saved)
+			} else {
+				assert.Equal(t, replacement, saved)
+			}
 			select {
 			case <-stopped:
-				assert.True(t, tc.late, "the review changed before the CLI could stop the server")
+				assert.True(t, tc.late && !tc.stopRefused && !tc.restart, "the CLI stopped the fixture server")
 			default:
-				assert.False(t, tc.late, "the CLI should have confirmed the late stop")
+				assert.True(t, !tc.late || tc.stopRefused || tc.restart, "the CLI should have confirmed the late stop")
 			}
-			if tc.late {
+			if tc.confirmStops != "" {
 				assert.Contains(t, events, "hc.kill:t1")
-				assert.ErrorContains(t, err, "Reset stopped this project's server and 1 managed agent.")
-				if tc.removeErr == nil {
-					var refusal *project.ResetRefusal
-					assert.ErrorAs(t, err, &refusal, "the removal phase did not begin")
-					assert.ErrorContains(t, err, "Run highbay to reopen the project")
-				}
-			} else {
+				assert.ErrorContains(t, err, "Reset stopped "+tc.confirmStops+".")
+			} else if !tc.late {
 				assert.NotContains(t, events, "hc.list:all", "the CLI never began terminal shutdown")
 				assert.ErrorContains(t, err, "Reset stopped no server or agent.")
+			} else {
+				assert.NotContains(t, err.Error(), "Reset stopped")
+			}
+			if tc.reopen {
+				assert.ErrorContains(t, err, "Run highbay to reopen the project")
+			} else {
+				assert.NotContains(t, err.Error(), "Run highbay to reopen the project")
 			}
 		})
 	}
@@ -478,17 +535,35 @@ func (c lateAgentHerdr) List(ctx context.Context, req hc.ListRequest) ([]hc.Term
 
 // List publishes the changed review at the point where the CLI already
 // stopped the server but has not yet removed any saved state.
-func (c resetReviewHerdr) List(ctx context.Context, req hc.ListRequest) ([]hc.Terminal, error) {
+func (c *resetReviewHerdr) List(ctx context.Context, req hc.ListRequest) ([]hc.Terminal, error) {
 	if req.All {
+		c.cleaning = true
 		c.changeReview()
 	}
 	return c.fakeHerdrDownClient.List(ctx, req)
 }
 
+// Kill can fail to confirm the second terminal ended after the first was removed.
+func (c *resetReviewHerdr) Kill(ctx context.Context, address string) (hc.Terminal, error) {
+	if address == "t2" && c.killErr != nil {
+		return hc.Terminal{}, c.killErr
+	}
+	return c.fakeHerdrDownClient.Kill(ctx, address)
+}
+
 // Remove can refuse after Kill has already confirmed the program stopped.
-func (c resetReviewHerdr) Remove(ctx context.Context, address string) error {
-	if c.removeErr != nil {
+func (c *resetReviewHerdr) Remove(ctx context.Context, address string) error {
+	if address == "t2" && c.removeErr != nil {
 		return c.removeErr
 	}
 	return c.fakeHerdrDownClient.Remove(ctx, address)
+}
+
+// Close can fail after the shutdown listing and terminal cleanup.
+func (c *resetReviewHerdr) Close() error {
+	err := c.fakeHerdrDownClient.Close()
+	if c.cleaning {
+		return errors.Join(err, c.closeErr)
+	}
+	return err
 }

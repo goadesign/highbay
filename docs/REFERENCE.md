@@ -664,9 +664,10 @@ Before stopping live work, Highbay checks that the saved working-copy reviews
 and earlier restoration attempts still match the preview. If they changed, run
 `highbay reset` again to review them. Highbay checks the full scope again before
 removing saved state. If a check refuses the reset after Highbay stops live
-work, the refusal names what stopped and what to do next. When Highbay refuses
-before attempting removal, run `highbay` to reopen the saved project. Follow
-the refusal’s instructions before retrying `highbay reset`.
+work, the refusal names the confirmed stops and what to do next. If removal
+hasn't begun, the refusal confirms that the saved project and its checkouts
+stay in place. Run `highbay` to reopen the project when the refusal offers that
+step. Follow the refusal's instructions before retrying `highbay reset`.
 
 Use an existing project folder or an ordinary subfolder. Highbay refuses the
 command from a working folder it keeps for an agent. It also refuses to remove

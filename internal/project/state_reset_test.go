@@ -183,8 +183,8 @@ func TestResetPreservesLinkedProjectRootsMonoreposAndSpacedPaths(t *testing.T) {
 
 			lock, err := state.Reopen(t.Context(), state.Record.ID)
 			require.NoError(t, err)
-			require.ErrorContains(t, state.Reset(t.Context(), lock, nil), "nothing was removed")
-			require.ErrorContains(t, state.Reset(t.Context(), lock, &ResetPlan{Scope: plan.Scope}), "nothing was removed")
+			require.ErrorContains(t, state.Reset(t.Context(), lock, nil), "requires an active confirmed reset plan")
+			require.ErrorContains(t, state.Reset(t.Context(), lock, &ResetPlan{Scope: plan.Scope}), "requires an active confirmed reset plan")
 			require.NoError(t, state.Reset(t.Context(), lock, plan))
 			require.NoError(t, lock.Close())
 			require.NoError(t, plan.Close())
@@ -200,7 +200,7 @@ func TestResetPreservesLinkedProjectRootsMonoreposAndSpacedPaths(t *testing.T) {
 // the state could lose work or race other work: the reset leaves the record
 // and the checkout in place.
 func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
-	const unconfirmedRefusal = "could not be fully inspected by Git; nothing was removed. " +
+	const unconfirmedRefusal = "could not be fully inspected by Git. " +
 		"Check that the checkout, its .git link, and its Git repository are present and readable, then run highbay reset again"
 
 	cases := []struct {
@@ -219,17 +219,17 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 		// closePlan closes the ResetPlan before Reset runs.
 		closePlan bool
 	}{
-		{name: "an untracked file in a checkout", refusal: "has uncommitted or untracked files; nothing was removed. Commit or remove them, then run highbay reset again",
+		{name: "an untracked file in a checkout", refusal: "has uncommitted or untracked files. Commit or remove them, then run highbay reset again",
 			prepare: func(t *testing.T, _ *State, checkout string) {
 				require.NoError(t, os.WriteFile(filepath.Join(checkout, "notes.txt"), []byte("draft"), 0o600))
 			}},
 		{name: "an untracked nested repository inside a checkout", kept: filepath.Join("nested-repo", "service.txt"),
-			refusal: "has uncommitted or untracked files; nothing was removed. Commit or remove them, then run highbay reset again",
+			refusal: "has uncommitted or untracked files. Commit or remove them, then run highbay reset again",
 			prepare: func(t *testing.T, _ *State, checkout string) {
 				resetTestRepository(t, filepath.Join(checkout, "nested-repo"))
 			}},
 		{name: "an ignored file added after confirmation", inspected: true, kept: ".env",
-			refusal: "has files Git ignores, such as .env, that removing it would delete; nothing was removed. " +
+			refusal: "has files Git ignores, such as .env, that removing it would delete. " +
 				"Move any you need out of the checkout and delete the others, then run highbay reset again",
 			prepare: func(t *testing.T, state *State, checkout string) {
 				exclude := filepath.Join(state.Record.Directory, ".git", "info", "exclude")
@@ -256,18 +256,18 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 					require.ErrorIs(t, err, os.ErrPermission)
 				}
 			}},
-		{name: "a locked checkout", refusal: "is locked in its repository; nothing was removed. Once nothing uses it, unlock it with git worktree unlock, then run highbay reset again",
+		{name: "a locked checkout", refusal: "is locked in its repository. Once nothing uses it, unlock it with git worktree unlock, then run highbay reset again",
 			prepare: func(t *testing.T, _ *State, checkout string) {
 				resetTestGit(t, checkout, "worktree", "lock", checkout)
 			}},
 		{name: "a tracked edit Git is set to skip", kept: "service.txt",
-			refusal: "has tracked files Highbay could not check for changes; nothing was removed. " +
+			refusal: "has tracked files Highbay could not check for changes. " +
 				"Copy out any changes in it you want to keep and remove it with git worktree remove, then run highbay reset again",
 			prepare: func(t *testing.T, _ *State, checkout string) {
 				require.NoError(t, os.WriteFile(filepath.Join(checkout, "service.txt"), []byte("local edit"), 0o600))
 				resetTestGit(t, checkout, "update-index", "--skip-worktree", "service.txt")
 			}},
-		{name: "a detached commit no ref keeps", refusal: "which no branch or tag keeps; nothing was removed. Create a branch for it, then run highbay reset again",
+		{name: "a detached commit no ref keeps", refusal: "which no branch or tag keeps. Create a branch for it, then run highbay reset again",
 			prepare: func(t *testing.T, _ *State, checkout string) {
 				resetTestGit(t, checkout, "switch", "--quiet", "--detach")
 				resetTestCommit(t, checkout, "lost.txt")
@@ -279,7 +279,7 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 				require.NoError(t, os.WriteFile(filepath.Join(kept, ".git"), []byte("gitdir: /missing\n"), 0o600))
 			}},
 		{name: "a copied checkout",
-			refusal: "is not listed as a linked working tree in its Git repository; nothing was removed. " +
+			refusal: "is not listed as a linked working tree in its Git repository. " +
 				"If this is a spare copy, move the whole folder outside Highbay's saved state or, " +
 				"if a move is unavailable, verify a complete copy there before removing the spare folder, then run highbay reset again",
 			prepare: func(t *testing.T, state *State, checkout string) {
@@ -370,7 +370,6 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 				plan, err := state.InspectReset(t.Context())
 				assert.Nil(t, plan)
 				require.ErrorContains(t, err, tc.refusal)
-				assert.ErrorContains(t, err, "nothing was removed")
 			} else {
 				plan, err := state.InspectReset(t.Context())
 				require.NoError(t, err)
@@ -384,7 +383,6 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 				err = state.Reset(t.Context(), lock, plan)
 				require.NoError(t, lock.Close())
 				require.ErrorContains(t, err, tc.refusal)
-				assert.ErrorContains(t, err, "nothing was removed")
 			}
 			assert.FileExists(t, filepath.Join(state.Dir, "project.json"))
 			assert.DirExists(t, checkout)

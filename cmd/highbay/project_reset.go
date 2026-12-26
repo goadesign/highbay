@@ -33,6 +33,18 @@ type stoppedScope struct {
 	agents []hc.Terminal
 }
 
+// resetOutcome describes what the command established about the saved project.
+type resetOutcome int
+
+const (
+	// resetRemovalUnconfirmed leaves the removal outcome to the state's error.
+	resetRemovalUnconfirmed resetOutcome = iota
+	// resetProjectKept reports retention without suggesting a server launch.
+	resetProjectKept
+	// resetProjectReopenable can offer reopening when live work stopped.
+	resetProjectReopenable
+)
+
 // errNoProjectToReset refuses a reset in a folder where no project started.
 var errNoProjectToReset = errors.New("this folder has no Highbay project")
 
@@ -129,7 +141,7 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 	if now.client != nil || len(now.agents) > 0 {
 		if err := state.CheckResetWorkingCopyReviews(ctx, plan.Scope.WorkingCopyReviews); err != nil {
 			if errors.Is(err, project.ErrResetScopeChanged) {
-				return fmt.Errorf("%w. Reset stopped no server or agent. Run highbay reset again to review it", err)
+				return fmt.Errorf("%w. Reset stopped no server or agent. Reset kept the saved project and its checkouts. Run highbay reset again to review it", err)
 			}
 			return err
 		}
@@ -137,15 +149,12 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 	// The server can finish launching an agent it accepted while it stops,
 	// so the listing that drives the agent stops is checked against the
 	// preview before any agent is stopped.
-	late := errors.New("an agent started for this project during the reset; nothing was stopped or removed. " +
-		"Run highbay reset again to review it")
+	late := errors.New("an agent started for this project after the reset preview")
 	if now.client != nil {
 		if err := stopProjectServer(ctx, state, now.client); err != nil {
-			return err
+			return resetFailure(fmt.Errorf("could not confirm that this project's server stopped: %w", err),
+				false, 0, resetProjectKept)
 		}
-		late = errors.New("an agent started for this project while its server was stopping. " +
-			"Highbay's server for this project is stopped, but no agent was stopped and nothing was removed. " +
-			"Run highbay reset again to review it, or run highbay to start the project again")
 	}
 	ended, err := stopProjectAgents(ctx, state, runtime.stopHerdr, func(agents []hc.Terminal) error {
 		for _, term := range agents {
@@ -155,15 +164,17 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 		}
 		return nil
 	})
-	if errors.Is(err, late) {
-		return err
-	}
 	if err != nil {
-		return resetFailure(fmt.Errorf("stop the project's managed agents before the reset; nothing was removed: %w", err),
-			now.client != nil, len(ended))
+		outcome := resetProjectKept
+		// The shutdown owner returns these on their own only after saving
+		// confirmed stops and releasing the writer lock without further errors.
+		if _, cleanupOnly := err.(*terminalCleanupError); cleanupOnly || err == late {
+			outcome = resetProjectReopenable
+		}
+		return resetFailure(err, now.client != nil, len(ended), outcome)
 	}
 	if err := state.Reset(ctx, lock, plan); err != nil {
-		return resetFailure(err, now.client != nil, len(ended))
+		return resetFailure(err, now.client != nil, len(ended), resetRemovalUnconfirmed)
 	}
 	report := "Highbay's saved state for " + state.Record.Directory + " is removed."
 	switch len(ended) {
@@ -177,9 +188,15 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 	return err
 }
 
-// resetFailure adds the stops the CLI confirmed. The state owner determines
-// whether the failure came before any attempt to remove saved state or a checkout.
-func resetFailure(err error, stoppedServer bool, endedAgents int) error {
+// resetFailure adds the confirmed stops and the recovery the outcome supports.
+func resetFailure(err error, stoppedServer bool, endedAgents int, outcome resetOutcome) error {
+	var refusal *project.ResetRefusal
+	if errors.As(err, &refusal) {
+		outcome = resetProjectKept
+		if refusal.CanReopen() {
+			outcome = resetProjectReopenable
+		}
+	}
 	var stopped []string
 	if stoppedServer {
 		stopped = append(stopped, "this project's server")
@@ -187,21 +204,24 @@ func resetFailure(err error, stoppedServer bool, endedAgents int) error {
 	if endedAgents > 0 {
 		stopped = append(stopped, countNoun(endedAgents, "managed agent"))
 	}
-	if len(stopped) == 0 {
-		if errors.Is(err, project.ErrResetScopeChanged) {
-			return fmt.Errorf("%w. Run highbay reset again to review it", err)
+	var details []string
+	if len(stopped) > 0 {
+		details = append(details, "Reset stopped "+strings.Join(stopped, " and ")+".")
+	}
+	if outcome != resetRemovalUnconfirmed {
+		details = append(details, "Reset kept the saved project and its checkouts.")
+		if outcome == resetProjectReopenable && len(stopped) > 0 {
+			details = append(details, "Run highbay to reopen the project.")
 		}
+		// A checkout refusal already explains what to fix before retrying.
+		if refusal == nil || errors.Is(err, project.ErrResetScopeChanged) {
+			details = append(details, "To try the reset again, run highbay reset and review the current state.")
+		}
+	}
+	if len(details) == 0 {
 		return err
 	}
-	failure := fmt.Errorf("%w. Reset stopped %s.", err, strings.Join(stopped, " and "))
-	var refusal *project.ResetRefusal
-	if !errors.As(err, &refusal) {
-		return failure
-	}
-	if errors.Is(err, project.ErrResetScopeChanged) {
-		return fmt.Errorf("%w Run highbay to reopen the project, or run highbay reset again to review it", failure)
-	}
-	return fmt.Errorf("%w Run highbay to reopen the project", failure)
+	return fmt.Errorf("%w\n%s", err, strings.Join(details, " "))
 }
 
 // refuseAgentFolder refuses a reset from a folder Highbay keeps for its
