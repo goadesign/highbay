@@ -47,7 +47,11 @@ func TestViewsPageShowsWorkingCopyFilesInARealBrowser(t *testing.T) {
 		Answers: map[string]string{}, Examples: proposed.Examples,
 	})
 	require.NoError(t, err)
-	journey := &workingCopyBuildJourney{startedAt: time.Unix(1, 0).UTC().Format(time.RFC3339)}
+	afterSetAside := genhighbay.BuildTargetID(strings.Repeat("a", 32))
+	journey := &workingCopyBuildJourney{
+		startedAt:     time.Unix(1, 0).UTC().Format(time.RFC3339),
+		afterSetAside: afterSetAside,
+	}
 	ps := startPageServer(t, checkedWorkingCopyPageFixture{fixture, checkedCommit, journey})
 	recheck := fmt.Sprintf("POST /build/target/%s/working-copy-reviews/%s/check", fixture.progress.Target.ID, review.ID)
 	ps.act("finish-copy-check", func() {
@@ -93,7 +97,7 @@ func TestViewsPageShowsWorkingCopyFilesInARealBrowser(t *testing.T) {
 		"checkout_folder": review.Folder, "checkout_branch": checkoutBranch, "build_branch": review.ExpectedBranch,
 		"working_copy_review": true, "capture_directory": os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 		"working_copy_recheck": recheck,
-		"working_copy_pause":   fmt.Sprintf("POST /build/target/%032x/pause", 4),
+		"working_copy_pause":   fmt.Sprintf("POST /build/target/%s/pause", afterSetAside),
 	})
 	require.NoError(t, err)
 	input := filepath.Join(t.TempDir(), "working-copy.json")
@@ -122,6 +126,9 @@ type workingCopyBuildJourney struct {
 	startedAt string
 	// targets numbers the successor targets the journey accepted.
 	targets int
+	// afterSetAside is the explicit target ID assigned by SetAsideChange so the
+	// follow-up Pause gate binds to that target regardless of earlier steps.
+	afterSetAside genhighbay.BuildTargetID
 }
 
 // CheckBuildWorkingCopy returns the current observation when the files still
@@ -192,6 +199,7 @@ func (fixture checkedWorkingCopyPageFixture) SetAsideChange(
 		return nil, genhighbay.MakeConflict(errors.New("the page did not set aside the added change of the shown target"))
 	}
 	fixture.journey.nextTarget(fixture.buildOperationsPageFixture, agreements[:len(agreements)-1])
+	fixture.progress.Target.ID = fixture.journey.afterSetAside
 	fixture.mu.Unlock()
 	return fixture.GetWorkspace(ctx)
 }
