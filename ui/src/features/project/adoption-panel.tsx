@@ -170,6 +170,7 @@ export function AdoptionPanel({
   const recoverFocus = useFocusOnRemoval(headingRef, "[data-check-destination]");
   const serviceNoticeID = useId();
   const baselineNoticeID = useId();
+  const rerunNoticeID = useId();
   const baselineHeadingID = useId();
   const { repository, baseline, next_action: next } = adoption;
   if (repository.dependency_floor_block !== undefined) {
@@ -267,6 +268,7 @@ export function AdoptionPanel({
         ? "View check details"
         : "View check output";
   const rerunnable = failedCheck || (cleanupHeld && next !== "wait_for_repository_check") ? baseline : undefined;
+  const failedRerunCommit = failedCheck && rerunnable !== undefined ? shortCommit(rerunnable.commit) ?? rerunnable.commit : undefined;
   const retryCleanup = checkControls?.onRetryCleanup;
   const cleanupOpID = retryableBaselineCleanup(adoption);
   const recovery = failedCheck && canStartRepair;
@@ -454,6 +456,9 @@ export function AdoptionPanel({
           )}
           {canStartRepair && repairError !== null ? <p className="workspace-error" role="alert">{repairError}</p> : null}
           {repairHelp === undefined ? null : <p className="adoption-baseline-copy">{repairHelp}</p>}
+          {failedRerunCommit === undefined ? null : <p id={rerunNoticeID} className="adoption-baseline-copy">
+            Runs tests locally on commit <code>{failedRerunCommit}</code>. Commit your fix to test it.
+          </p>}
           <div className="adoption-actions">
             {recovery ? openOutput : null}
             {canStartRepair && currentCommit !== undefined && onStartRepair !== undefined ? (
@@ -488,15 +493,10 @@ export function AdoptionPanel({
               </Button>
             )}
             {rerunnable === undefined ? null : (
-              <Button
-                variant={next === "rerun_baseline" ? "primary" : "secondary"}
+              <Button variant={next === "rerun_baseline" ? "primary" : "secondary"}
                 disabled={disabled || startingBaseline || startingRepair || retryingCleanup}
-                aria-describedby={baselineNoticeID}
-                onClick={(event) => {
-                  if (cleanupHeld) focusBaselineNotice(event);
-                  onRerunBaseline(rerunnable.op_id);
-                }}
-              >
+                aria-describedby={failedRerunCommit === undefined ? baselineNoticeID : rerunNoticeID}
+                onClick={(event) => { if (cleanupHeld) focusBaselineNotice(event); onRerunBaseline(rerunnable.op_id); }}>
                 {startingBaseline ? "Starting check…" : cleanupHeld ? "Run a fresh check" : "Rerun tests"}
               </Button>
             )}

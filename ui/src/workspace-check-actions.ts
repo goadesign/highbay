@@ -204,7 +204,7 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
   // stop saved but not flushed, becomes the check notice. A change to another
   // check while this one is on its way replaces it, and this reply then
   // changes nothing on the page.
-  async function changeCheck(step: RepositoryCheckChange, check: RepositoryCheck, keepFocus = true) {
+  async function changeCheck(step: RepositoryCheckChange, check: RepositoryCheck, keepFocus: boolean) {
     if ((checkChangeFor(check.opID)?.pending ?? null) !== null || !host.canAct()) return;
     if (step === "retry_cleanup" && offeredCheck(step, host.getAdoption()) !== check.opID) return;
     const action: TrackedCheckAction<RepositoryCheckChange> = { opID: check.opID, step, pending: step, error: null };
@@ -279,9 +279,9 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
     confirmationFor,
     confirmationSubject,
     confirmCheckStopped,
-    stopCheck: (check: RepositoryCheck) => changeCheck("stop", check),
-    restartCheck: (check: RepositoryCheck, keepFocus = true) => changeCheck("restart", check, keepFocus),
-    retryCleanup: (opID: string) => changeCheck("retry_cleanup", { opID, check: "baseline" }),
+    stopCheck: (check: RepositoryCheck) => changeCheck("stop", check, false),
+    restartCheck: (check: RepositoryCheck, keepFocus: boolean) => changeCheck("restart", check, keepFocus),
+    retryCleanup: (opID: string) => changeCheck("retry_cleanup", { opID, check: "baseline" }, false),
     takeRestartFocus,
     takeRestartedNoticeFocus,
     // checkNotice reads the server's answer the page shows, if any.

@@ -2417,6 +2417,9 @@ test("Discover views derive manual actions strictly from server brief.action and
     assert.doesNotMatch(failedHtml, />Baseline tests</, "no duplicate Baseline tests heading under Existing tests failed");
     assert.match(failedHtml, /Checked commit <code>bbbbbbb<\/code>/);
     assert.match(failedHtml, /These tests already fail on this commit\. Design waits until they pass\./);
+    const olderRerunID = failedHtml.match(/aria-describedby="([^"]+)"[^>]*>Rerun tests<\/button>/)?.[1];
+    assert.ok(olderRerunID, "older-commit Rerun tests carries an accessible description");
+    assert.match(failedHtml, new RegExp(`<p id="${olderRerunID}"[^>]*>Runs tests locally on commit <code>bbbbbbb</code>\\. Commit your fix to test it\\.</p>`));
     assert.match(failedHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Prepare a fix/);
     assert.match(failedHtml, /Add refund webhooks\.[\s\S]*requirements\.txt/);
     assert.doesNotMatch(failedHtml, /Check for repository changes/);
@@ -2453,6 +2456,9 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.match(readOnFailed, /<h1[^>]*>Existing tests failed<\/h1>/);
   assert.doesNotMatch(readOnFailed, />Baseline tests</, "compact recovery omits duplicate heading even when repair cannot start");
   assert.match(readOnFailed, /These tests already fail on main\. You can plan now\. Design waits until they pass\./);
+  const currentRerunID = readOnFailed.match(/aria-describedby="([^"]+)"[^>]*>Rerun tests<\/button>/)?.[1];
+  assert.ok(currentRerunID, "same-commit Rerun tests carries an accessible description");
+  assert.match(readOnFailed, new RegExp(`<p id="${currentRerunID}"[^>]*>Runs tests locally on commit <code>aaaaaaa</code>\\. Commit your fix to test it\\.</p>`));
   assert.match(readOnFailed, /The Architect read this request\./);
   const retryOnFailed = sameCommitFailed({
     action: "retry",
@@ -3000,6 +3006,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       assert.match(heldMarkup, new RegExp(`>${evidence}<`));
       assert.match(heldMarkup, new RegExp(`data-variant="primary"[^>]*>${primary}<`));
       assert.match(heldMarkup, />Run a fresh check</);
+      assert.doesNotMatch(heldMarkup, /Runs tests locally on commit/, "cleanup fresh check keeps its cleanup notice");
       assert.doesNotMatch(heldMarkup, />Passed<|>Running<|private temporary path|Prepare a fix/);
       if (state === "cleanup_unverified") assert.doesNotMatch(heldMarkup, />Retry cleanup</);
 
@@ -3379,6 +3386,9 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.match(canStartHtml, /TestOrderTotalRounding[\s\S]*\.\/internal\/pricing[\s\S]*\+ 2 more in \.\/internal\/orders/);
   assert.doesNotMatch(canStartHtml, /All 3/, "no duplicate All N button beside View test results");
   assert.match(canStartHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*data-variant="secondary"[^>]*>Prepare a fix<\/button>[\s\S]*Rerun tests/);
+  const openingRerunID = canStartHtml.match(/aria-describedby="([^"]+)"[^>]*>Rerun tests<\/button>/)?.[1];
+  assert.ok(openingRerunID, "Discover opening Rerun tests carries an accessible description");
+  assert.match(canStartHtml, new RegExp(`<p id="${openingRerunID}"[^>]*>Runs tests locally on commit <code>aaaaaaa</code>\\. Commit your fix to test it\\.</p>`));
   assert.doesNotMatch(canStartHtml, /Check for repository changes/);
   const composerReadyHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
     adoption: failedAdoption,
@@ -8215,11 +8225,11 @@ test("Stop, Restart and Retry cleanup act only on the check the page still offer
     });
     if (step === "retry_cleanup") await controller.retryBaselineCleanup(newer);
     const acting = step === "retry_cleanup" ? controller.retryBaselineCleanup(opID)
-      : step === "stop" ? controller.stopCheck({ opID, check }) : controller.restartCheck({ opID, check });
+      : step === "stop" ? controller.stopCheck({ opID, check }) : controller.restartCheck({ opID, check }, true);
     assert.equal(controller.checkChangeFor(opID)?.pending, step, name);
     assert.equal(controller.checkChangeFor(newer), undefined, `${name}: another check shows nothing in flight`);
     controller.stopCheck({ opID, check });
-    controller.restartCheck({ opID, check });
+    controller.restartCheck({ opID, check }, true);
     if (step === "retry_cleanup") {
       await controller.retryBaselineCleanup(opID);
       await controller.rerunBaseline(opID);
@@ -8290,7 +8300,7 @@ test("Stop, Restart and Retry cleanup act only on the check the page still offer
     // Stop A is on its way when B's Restart is chosen; A's late reply changes nothing.
     const stopA = controller.stopCheck({ opID, check: "dependencies" });
     shown = stoppedTests(newer);
-    const restartB = controller.restartCheck({ opID: newer, check: "baseline" });
+    const restartB = controller.restartCheck({ opID: newer, check: "baseline" }, false);
     assert.equal(controller.checkChangeFor(newer)?.pending, "restart", "A's Stop in flight never blocks B");
     assert.equal(controller.checkChangeFor(opID), undefined);
     replies.get(opID)({ ok: true });
@@ -8301,6 +8311,8 @@ test("Stop, Restart and Retry cleanup act only on the check the page still offer
     replies.get(newer)({ ok: true });
     await restartB;
     assert.deepEqual(statuses, ["Restarted the tests."]);
+    assert.equal(controller.takeRestartedNoticeFocus("baseline", "4".repeat(32)), false,
+      "an unfocused restart never arms restarted notice focus");
   }
 });
 
@@ -8343,7 +8355,7 @@ test("the check notice keeps the latest action's answer until the next action", 
 
   // The Restart started nothing, Discover offers the tests again, and a
   // refresh keeps the answer.
-  const restarting = controller.restartCheck({ opID: stoppedOp, check: "baseline" });
+  const restarting = controller.restartCheck({ opID: stoppedOp, check: "baseline" }, true);
   shown = { next_action: "run_baseline" };
   replies.get("retry_repository_check")(restartFault);
   await restarting;
@@ -8362,7 +8374,7 @@ test("the check notice keeps the latest action's answer until the next action", 
   // A Restart is on its way when another tab leaves a check to confirm, and
   // the owner confirms it. The Restart's later reply keeps the newer answer.
   shown = stoppedTests;
-  const lateRestart = controller.restartCheck({ opID: stoppedOp, check: "baseline" });
+  const lateRestart = controller.restartCheck({ opID: stoppedOp, check: "baseline" }, true);
   shown = { next_action: "confirm_check_stopped", unconfirmed_check: { op_id: lostOp } };
   const confirming = controller.confirmCheckStopped(lostOp);
   shown = { next_action: "retry_design_dependencies" };

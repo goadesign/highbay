@@ -124442,7 +124442,7 @@ confirmation = void 0, current === opID && !result.ok ? confirmation = inlineRef
 function checkChangeFor(opID) {
 return checkChange?.opID === opID ? checkChange : void 0;
 }
-async function changeCheck(step, check2, keepFocus = !0) {
+async function changeCheck(step, check2, keepFocus) {
 if ((checkChangeFor(check2.opID)?.pending ?? null) !== null || !host.canAct() || step === "retry_cleanup" && offeredCheck(step, host.getAdoption()) !== check2.opID) return;
 let action = { opID: check2.opID, step, pending: step, error: null };
 checkChange = action;
@@ -124475,9 +124475,9 @@ reconcile,
 confirmationFor: confirmationFor2,
 confirmationSubject,
 confirmCheckStopped,
-stopCheck: (check2) => changeCheck("stop", check2),
-restartCheck: (check2, keepFocus = !0) => changeCheck("restart", check2, keepFocus),
-retryCleanup: (opID) => changeCheck("retry_cleanup", { opID, check: "baseline" }),
+stopCheck: (check2) => changeCheck("stop", check2, !1),
+restartCheck: (check2, keepFocus) => changeCheck("restart", check2, keepFocus),
+retryCleanup: (opID) => changeCheck("retry_cleanup", { opID, check: "baseline" }, !1),
 takeRestartFocus,
 takeRestartedNoticeFocus,
 // checkNotice reads the server's answer the page shows, if any.
@@ -127703,7 +127703,7 @@ renderFindingFiles
 }) {
 let headingRef = (0, import_react44.useRef)(null), setHeading = (0, import_react44.useCallback)((node2) => {
 headingRef.current = node2;
-}, []), renderFiles = (files, title) => renderFindingFiles(files, title, headingRef), recoverFocus = useFocusOnRemoval(headingRef, "[data-check-destination]"), serviceNoticeID = (0, import_react44.useId)(), baselineNoticeID = (0, import_react44.useId)(), baselineHeadingID = (0, import_react44.useId)(), { repository, baseline, next_action: next } = adoption;
+}, []), renderFiles = (files, title) => renderFindingFiles(files, title, headingRef), recoverFocus = useFocusOnRemoval(headingRef, "[data-check-destination]"), serviceNoticeID = (0, import_react44.useId)(), baselineNoticeID = (0, import_react44.useId)(), rerunNoticeID = (0, import_react44.useId)(), baselineHeadingID = (0, import_react44.useId)(), { repository, baseline, next_action: next } = adoption;
 if (repository.dependency_floor_block !== void 0) {
 let commit = repository.commit, prepare = canStartRepair && commit !== void 0 && onStartRepair !== void 0 ? () => onStartRepair(commit) : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
@@ -127743,7 +127743,7 @@ disabled: disabled || startingBaseline,
 onClick: () => onRunBaseline(currentCommit),
 children: baselineButtonLabel
 }
-) : null, failedTests = baseline?.state === "tests_failed" || baseline?.verdict === "tests_failed", openCheckOutput = failedTests || checkDetails !== void 0 ? onOpenBaselineOutput : onOpenOutput, canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.state !== "stopping" && baseline.failure_reason !== "stopped" && baseline.op_id !== "" && openCheckOutput !== void 0, baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = failedTests ? "View test results" : baselineOnlyOutput ? "View baseline test output" : checkDetails !== void 0 ? "View check details" : "View check output", rerunnable = failedCheck || cleanupHeld && next !== "wait_for_repository_check" ? baseline : void 0, retryCleanup = checkControls?.onRetryCleanup, cleanupOpID = retryableBaselineCleanup(adoption), recovery = failedCheck && canStartRepair, repairHelp = recovery && onStartRepair !== void 0 ? "Prepare a fix starts a repair on a separate branch and runs the original tests. You review the changes before merging." : void 0, compactRecovery = inFeatureBrief && failedCheck, outputPaneTitle = failedTests ? "Baseline tests failed" : baselineOnlyOutput ? "Baseline test output" : checkDetails?.title ?? "Baseline check output", quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = dependencyCheckFailure(adoption) ?? adoption.import_check_failure?.message, dependencyRestart = restartable?.check === "dependencies", headingNamesBaseline = checkoutNamedByStage && setupHeadingNamesBaseline(adoption), homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStart = serviceCheckAction?.start ?? "ready", retryError = serviceCheckAction?.error ?? null, repositoryFindings = findings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
+) : null, failedTests = baseline?.state === "tests_failed" || baseline?.verdict === "tests_failed", openCheckOutput = failedTests || checkDetails !== void 0 ? onOpenBaselineOutput : onOpenOutput, canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.state !== "stopping" && baseline.failure_reason !== "stopped" && baseline.op_id !== "" && openCheckOutput !== void 0, baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = failedTests ? "View test results" : baselineOnlyOutput ? "View baseline test output" : checkDetails !== void 0 ? "View check details" : "View check output", rerunnable = failedCheck || cleanupHeld && next !== "wait_for_repository_check" ? baseline : void 0, failedRerunCommit = failedCheck && rerunnable !== void 0 ? shortCommit(rerunnable.commit) ?? rerunnable.commit : void 0, retryCleanup = checkControls?.onRetryCleanup, cleanupOpID = retryableBaselineCleanup(adoption), recovery = failedCheck && canStartRepair, repairHelp = recovery && onStartRepair !== void 0 ? "Prepare a fix starts a repair on a separate branch and runs the original tests. You review the changes before merging." : void 0, compactRecovery = inFeatureBrief && failedCheck, outputPaneTitle = failedTests ? "Baseline tests failed" : baselineOnlyOutput ? "Baseline test output" : checkDetails?.title ?? "Baseline check output", quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = dependencyCheckFailure(adoption) ?? adoption.import_check_failure?.message, dependencyRestart = restartable?.check === "dependencies", headingNamesBaseline = checkoutNamedByStage && setupHeadingNamesBaseline(adoption), homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStart = serviceCheckAction?.start ?? "ready", retryError = serviceCheckAction?.error ?? null, repositoryFindings = findings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
 "ul",
 {
 className: "adoption-findings",
@@ -127909,6 +127909,11 @@ baselineError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p
 baselineChangeError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { className: "workspace-error", role: "alert", children: baselineChangeError }),
 canStartRepair && repairError !== null ? /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { className: "workspace-error", role: "alert", children: repairError }) : null,
 repairHelp === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { className: "adoption-baseline-copy", children: repairHelp }),
+failedRerunCommit === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("p", { id: rerunNoticeID, className: "adoption-baseline-copy", children: [
+"Runs tests locally on commit ",
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("code", { children: failedRerunCommit }),
+". Commit your fix to test it."
+] }),
 /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-actions", children: [
 recovery ? openOutput : null,
 canStartRepair && currentCommit !== void 0 && onStartRepair !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
@@ -127952,7 +127957,7 @@ Button,
 {
 variant: next === "rerun_baseline" ? "primary" : "secondary",
 disabled: disabled || startingBaseline || startingRepair || retryingCleanup,
-"aria-describedby": baselineNoticeID,
+"aria-describedby": failedRerunCommit === void 0 ? baselineNoticeID : rerunNoticeID,
 onClick: (event) => {
 cleanupHeld && focusBaselineNotice(event), onRerunBaseline(rerunnable.op_id);
 },

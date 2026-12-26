@@ -6827,16 +6827,20 @@ or failing with **Review migration first**, **Save request** sends
 commit's baseline tests fail (without **Review migration first**), **Plan
 change** sends `progress: "plan"` via `start_repository_brief` (new request) or
 [`start_saved_repository_brief`](#start_saved_repository_brief) (saved
-request). Saved requests needing a service scope, a different commit, or design
-authorization after saving or planning use `start_saved_repository_brief` with
-`progress: "start"`. When a saved request with earlier recorded outcomes starts
+request) to notify the Architect for planning only—without authorizing baseline
+tests or Highbay's separate design evaluation. Saved requests needing a service
+scope, a different commit, or design authorization after saving or planning use
+`start_saved_repository_brief` with `progress: "start"` (**Start designing** or
+**Start migration**), which authorizes Highbay to evaluate that commit's Goa
+design separately and start design work. When a saved request with earlier recorded outcomes starts
 design on a new commit, **Work** and the request page show **Recheck plan**
 (`state: "recheck"`).
 **Check service boundaries** and **Retry boundary check** use
 [`start_saved_repository_brief`](#start_saved_repository_brief) with
-`progress: "start"` and the tested commit. **Test this commit** uses
-[`run_baseline_check`](#run_baseline_check). **Rerun tests** uses
-[`rerun_baseline_check`](#rerun_baseline_check).
+`progress: "start"` and the tested commit. **Test this commit** / **Check
+commit** uses [`run_baseline_check`](#run_baseline_check) and **Rerun tests**
+uses [`rerun_baseline_check`](#rerun_baseline_check) (the baseline `go test`
+check only, without authorizing separate design evaluation or starting design).
 On a failed baseline with named failures, the failure notice displays the first
 failing test inline (opening its log and checked source directly), and **View
 test results** (or **View starting test results** in a repair) uses
