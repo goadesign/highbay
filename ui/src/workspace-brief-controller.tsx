@@ -7,12 +7,12 @@ import { BriefComposer } from "./features/brief/brief-composer";
 import { ServiceBoundaryReview, ServiceChoiceSection } from "./features/project/adoption-panel";
 import { AgentDiscoveryNotice, Checkbox, LaunchChoicesBox } from "./ui";
 import {
-  adoptionBlocksStart, baselineAwaitsCleanup, canStartRepositoryBrief, checkoutSetupStep, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
+  adoptionBlocksStart, canStartRepositoryBrief, checkoutSetupStep, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
   hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
   serviceCheckStep, shortCommit, continueError, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
   type StartState,
 } from "./domain/adoption";
-import { checkRecoveryOffered, failedCheckName, stoppedCheckName } from "./domain/checkout-recovery";
+import { checkoutOwnerStep, checkRecoveryOffered, stoppedCheckName } from "./domain/checkout-recovery";
 import { agentIsRunning, installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { ROLE_TITLES } from "./domain/roles";
 import { baselineRepairUnderway } from "./domain/test-repair";
@@ -171,8 +171,7 @@ export function createBriefController(host: BriefControllerHost) {
     // failing tests, a cleanup, a confirmation, a stop, a failed check or an
     // earlier check. The announcement says only what happened, and predicts
     // nothing from the page as it was before the save.
-    const held = step === "fix_tests" || baselineAwaitsCleanup(adoption) || adoption?.next_action === "confirm_check_stopped" ||
-      stoppedCheckName(adoption) !== undefined || failedCheckName(adoption) !== undefined ||
+    const held = step === "fix_tests" || (adoption !== undefined && checkoutOwnerStep(adoption) !== undefined) ||
       adoption?.next_action === "wait_for_repository_check";
     host.announceStatus(
       held ? "Request saved."
@@ -406,19 +405,15 @@ export function createBriefController(host: BriefControllerHost) {
     const strategyRepository = migrationHolds ? undefined : firstRequestStrategyRepository(adoption);
     const plainGo = strategyRepository?.class === "go";
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
-    // While an earlier check waits for the owner's confirmation, a request
-    // is saved with this commit and waits, where the server accepts one. A
-    // stopped check holds every request saved on its commit until its
-    // restart, which the hint beside Save states where the form shows: the
-    // check's card then names only its state. A request saved after a check
-    // failed waits for its Retry. The hint beside Save is the form's only
-    // note.
-    const stopped = stoppedCheckName(adoption);
-    const failed = failedCheckName(adoption);
-    const waitsFor = adoption?.next_action === "confirm_check_stopped" ? "Your request will wait for confirmation."
-      : baselineAwaitsCleanup(adoption) ? "Your request will wait for the baseline check."
-      : stopped !== undefined ? `All requests saved on this commit wait until you restart ${stopped}.`
-      : failed !== undefined ? `Your request will wait until you retry ${failed}.`
+    // A request saved while the checks wait for the owner keeps this commit
+    // and waits for the owner's step, where the server accepts one: the
+    // hint beside Save names that step as Discover's migration preview does,
+    // and the card that offers it then names only its state. A stopped check
+    // holds every request saved on its commit, so its hint names them all.
+    // The hint beside Save is the form's only note.
+    const ownerStep = adoption === undefined ? undefined : checkoutOwnerStep(adoption);
+    const waitsFor = ownerStep !== undefined
+      ? `${stoppedCheckName(adoption) !== undefined ? "All requests saved on this commit wait" : "Your request will wait"} until you ${ownerStep}.`
       : adoption?.next_action === "wait_for_repository_check" && checkoutSetupStep(adoption) === "run_baseline"
         ? "Your request will wait while Highbay finishes the earlier repository check." : undefined;
     const saveOnly = checkoutSetupStep(adoption) === "fix_tests" || waitsFor !== undefined;

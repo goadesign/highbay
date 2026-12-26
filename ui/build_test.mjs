@@ -412,7 +412,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(composer().disabled, false);
   assert.equal(composer().submitLabel, "Save request", "migrating first still only saves");
   assert.equal(composer().submittingLabel, "Saving…");
-  assert.equal(composer().submitHint, "Your request will wait for confirmation.");
+  assert.equal(composer().submitHint, "Your request will wait until you confirm the earlier commands stopped.");
   assert.equal(composer().submitVariant, "secondary", "the confirmation card leads the page");
   assert.equal(composer().startNotice, undefined);
   host.request = async (operation, payload) => {
@@ -507,9 +507,12 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   host.getAdoption = () => ({ repository: adoption.repository, next_action: "retry_check_cleanup",
     baseline: baselineOf({ state: "cleanup_pending" }) });
   assert.equal(composer().submitVariant, "secondary", "Retry cleanup leads the page");
+  // Highbay retries neither on its own, so the hint names the owner's step.
+  assert.equal(composer().submitHint, "Your request will wait until you retry cleanup.");
   host.getAdoption = () => ({ repository: adoption.repository, next_action: "rerun_baseline",
     baseline: baselineOf({ state: "cleanup_unverified", verdict: "passed" }) });
   assert.equal(composer().submitVariant, "secondary", "Run a fresh check leads the page");
+  assert.equal(composer().submitHint, "Your request will wait until you run a fresh check.");
   host.getAdoption = () => ({ repository: adoption.repository, next_action: "retry_design_dependencies", baseline: adoption.baseline });
   assert.equal(composer([{ ...retryable[0], action: "none" }]).submitVariant, "primary",
     "with no Retry on the card, the form's action leads");
@@ -8016,6 +8019,10 @@ test("Discover's opening states a stopped check's hold beside the step each view
           accepts_requests: true, check: "baseline", commit: "a".repeat(40), module_path: "example.com/orders", op_id: op,
           started_at: "2026-12-25T15:00:00Z" } },
         "Highbay saves the migration. Planning waits until you confirm the earlier commands stopped."],
+        // A migration keeps its commit: only the owner's rerun there can
+        // pass, never tests on a later commit.
+        ["failed tests", { next_action: "fix_tests", baseline: baseline({ state: "tests_failed", verdict: "tests_failed" }) },
+          "Highbay saves the migration. Planning waits until you rerun the tests and they pass on this commit."],
         ["tests not run yet", { next_action: "run_baseline" }, "Highbay waits for passing repository checks on commit eeeeeee."],
       ]) {
         window.localStorage.clear();

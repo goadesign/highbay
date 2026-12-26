@@ -2,7 +2,7 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { draftKey, saveStoredValue, storedValue } from "../../browser-storage";
 import {
-  needsServiceChoice, resolveServiceSelection, shortCommit, type AdoptionService, type BoundaryReview,
+  checkoutSetupStep, needsServiceChoice, resolveServiceSelection, shortCommit, type AdoptionService, type BoundaryReview,
 } from "../../domain/adoption";
 import { checkoutOwnerStep, stoppedCheckName } from "../../domain/checkout-recovery";
 import type { WorkspaceAdoption } from "../../types";
@@ -62,7 +62,13 @@ export function ExistingRepositoryOpening({
   // its planning waits for that step: What starts names it instead of
   // promising checks Highbay will not run on its own. The header above names
   // the checked-out commit, and the card that offers the step names its own.
-  const ownerStep = checkoutOwnerStep(adoption);
+  // A migration keeps the commit it starts from: after its tests failed,
+  // Highbay runs them again only when the owner reruns them, and tests that
+  // pass on a later commit leave this migration waiting on a changed
+  // checkout. A request instead starts again from the commit with a fix, as
+  // the request form says.
+  const ownerStep = checkoutSetupStep(adoption) === "fix_tests"
+    ? "rerun the tests and they pass on this commit" : checkoutOwnerStep(adoption);
   const serviceRequired = serviceChoice && repository.main_packages.length > 0 &&
     (service === undefined || service.type === "existing" && !repository.main_packages.includes(service.value.package_dir));
   const action = controller.state.migration;

@@ -27,7 +27,7 @@ export function stoppedCheckName(adoption: WorkspaceAdoption | undefined): strin
 // failedCheckName names the failed check whose Retry work saved on the
 // checked-out commit waits for. Saving a request or a migration runs
 // nothing: only Retry, which names the same check, runs it again.
-export function failedCheckName(adoption: WorkspaceAdoption | undefined): string | undefined {
+function failedCheckName(adoption: WorkspaceAdoption | undefined): string | undefined {
   switch (adoption?.next_action) {
     case "retry_design_dependencies":
       return "the dependency check";
@@ -38,7 +38,8 @@ export function failedCheckName(adoption: WorkspaceAdoption | undefined): string
 
 // checkoutOwnerStep names the step the owner takes before Highbay continues
 // work saved on the checked-out commit, in the words of the card that offers
-// it: confirming that an earlier check's commands stopped, restarting a
+// it, for the hint beside the request form's Save and Discover's migration
+// preview: confirming that an earlier check's commands stopped, restarting a
 // stopped check, retrying a failed one, or retrying a cleanup or running a
 // fresh check. Highbay takes none of these steps on its own. The step names
 // no commit: an earlier check can have run on another commit, and its card
