@@ -297,17 +297,19 @@ func resetPreview(directory string, scope project.ResetScope, running stoppedSco
 			fmt.Fprintf(&b, "  - %s\n", item)
 		}
 		if len(roleFolders) > 0 {
-			fmt.Fprintf(&b, "  - any working-copy files on disk referenced by %s: %s\n",
-				countNoun(n, "open review"), quotedPaths(roleFolders))
-			fmt.Fprintf(&b, "  - any staged edits Git holds inside the repository's Git directory for %s\n",
-				quotedPaths(roleFolders))
-		} else {
-			refPronoun := "those reviews"
-			if n == 1 {
-				refPronoun = "that review"
+			folderPronoun := "them"
+			if len(roleFolders) == 1 {
+				folderPronoun = "it"
 			}
-			fmt.Fprintf(&b, "  - any working-copy files on disk referenced by %s\n", countNoun(n, "open review"))
-			fmt.Fprintf(&b, "  - any staged edits Git holds inside the repository's Git directory for %s\n", refPronoun)
+			fmt.Fprintf(&b, "  - working-copy files on disk (if present) for: %s\n", quotedPaths(roleFolders))
+			fmt.Fprintf(&b, "  - any staged edits Git holds for %s inside the repository's Git directory\n", folderPronoun)
+		} else {
+			refPhrase, refPronoun := "these open reviews", "them"
+			if n == 1 {
+				refPhrase, refPronoun = "this open review", "it"
+			}
+			fmt.Fprintf(&b, "  - working-copy files on disk (if present) for %s\n", refPhrase)
+			fmt.Fprintf(&b, "  - any staged edits Git holds for %s inside the repository's Git directory\n", refPronoun)
 		}
 		if len(prepFolders) > 0 {
 			fmt.Fprintf(&b, "  - %s on disk:\n", countNoun(len(prepFolders), "earlier restoration attempt folder"))
@@ -326,30 +328,42 @@ func resetPreview(directory string, scope project.ResetScope, running stoppedSco
 		"and agent sessions you started yourself (they lose access to this project).\n")
 	var warnings []string
 	if n := len(scope.WorkingCopyReviews.Reviews); n > 0 {
-		pronoun := "them"
+		reviewRef := "these reviews"
 		if n == 1 {
-			pronoun = "it"
+			reviewRef = "this review"
 		}
 		warnings = append(warnings,
-			"Reset permanently removes "+countNoun(n, "saved working-copy review")+
-				", so Highbay's recovery actions for "+pronoun+" won't be available afterward.",
-			"Before confirming, save any uncommitted or staged edits you want to keep: "+
-				"if a working-copy folder is missing, later Git cleanup such as git worktree prune "+
-				"can discard its worktree record and staged edits.")
-		if len(prepFolders) > 0 || unlocated > 0 {
+			"Highbay recovery actions for "+reviewRef+" won't be available after reset.",
+			"Save any uncommitted or staged edits before confirming; if a working-copy folder is missing, "+
+				"later Git cleanup such as git worktree prune can discard its worktree record and staged edits.")
+		switch {
+		case len(prepFolders) > 0 && unlocated > 0:
+			folderNoun := "restoration attempt folders"
+			if len(prepFolders) == 1 {
+				folderNoun = "restoration attempt folder"
+			}
 			warnings = append(warnings,
-				"Inspect any leftover restoration attempt folders listed above for files to keep, "+
-					"then remove them manually when done.")
+				"Check the "+folderNoun+" listed above and any unlocated attempt files for work to keep before confirming.")
+		case len(prepFolders) > 0:
+			folderNoun := "restoration attempt folders"
+			if len(prepFolders) == 1 {
+				folderNoun = "restoration attempt folder"
+			}
+			warnings = append(warnings,
+				"Check the "+folderNoun+" listed above for files to keep before confirming.")
+		case unlocated > 0:
+			warnings = append(warnings,
+				"Check the repository's Git directory for any unlocated restoration attempt files to keep before confirming.")
 		}
 	}
 	if scope.WorkingCopyReviews.Unreadable {
 		warnings = append(warnings,
 			"Highbay couldn't read this project's saved build state, so it couldn't check for "+
 				"open working-copy reviews or earlier restoration attempt folders.",
-			"Reset still deletes that saved build state, so any saved working-copy reviews in it will be lost permanently.",
-			"Before confirming, save any uncommitted or staged edits you want to keep from Builder or Tester working copies.",
-			"Run git worktree list to find missing working-copy folders whose staged edits Git cleanup can discard, "+
-				"and inspect the repository's Git directory for any leftover restoration attempt folders before removing them manually.")
+			"Reset still deletes that record, and any saved working-copy reviews in it will be lost permanently.",
+			"Before confirming, save any uncommitted or staged edits from Builder or Tester working copies, "+
+				"and check git worktree list for missing folders whose staged edits later Git cleanup can discard.",
+			"Also check the repository's Git directory for any earlier restoration attempt folders with files to keep.")
 	}
 	if len(warnings) > 0 {
 		b.WriteString("\nWarning:\n")

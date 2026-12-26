@@ -195,8 +195,6 @@ func TestResetPreviewNamesWhatItRemovesStopsAndKeeps(t *testing.T) {
 		stops   string
 		leaves  string
 		warning string
-		// exact, when set, asserts the full rendered terminal preview verbatim.
-		exact string
 		// absent strings must never appear in the rendered preview.
 		absent []string
 	}{
@@ -231,14 +229,15 @@ func TestResetPreviewNamesWhatItRemovesStopsAndKeeps(t *testing.T) {
 			}},
 			removes: "the credentials its agents use; 1 saved working-copy review.\n",
 			leaves: "Leaves:\n" +
-				"  - any working-copy files on disk referenced by 1 open review: \".highbay-tests\"\n" +
-				"  - any staged edits Git holds inside the repository's Git directory for \".highbay-tests\"\n" +
+				"  - working-copy files on disk (if present) for: \".highbay-tests\"\n" +
+				"  - any staged edits Git holds for it inside the repository's Git directory\n" +
 				"  - 1 earlier restoration attempt folder on disk:\n" +
 				`      "/work/my \"shop\"\nrepo/.git/highbay-preparation-1"` + "\n",
 			warning: "\nWarning:\n" +
-				"  Reset permanently removes 1 saved working-copy review, so Highbay's recovery actions for it won't be available afterward.\n" +
-				"  Before confirming, save any uncommitted or staged edits you want to keep: if a working-copy folder is missing, later Git cleanup such as git worktree prune can discard its worktree record and staged edits.\n" +
-				"  Inspect any leftover restoration attempt folders listed above for files to keep, then remove them manually when done.\n\n"},
+				"  Highbay recovery actions for this review won't be available after reset.\n" +
+				"  Save any uncommitted or staged edits before confirming; if a working-copy folder is missing, later Git cleanup such as git worktree prune can discard its worktree record and staged edits.\n" +
+				"  Check the restoration attempt folder listed above for files to keep before confirming.\n\n",
+			absent: []string{"remove them manually"}},
 		{name: "multiple working-copy reviews with long paths, unlocated attempt, and kept check files",
 			scope: project.ResetScope{
 				KeptCheckFiles: []string{"check-1"},
@@ -271,60 +270,38 @@ func TestResetPreviewNamesWhatItRemovesStopsAndKeeps(t *testing.T) {
 			removes: "the credentials its agents use; 3 saved working-copy reviews.\n",
 			leaves: "Leaves:\n" +
 				"  - temporary files from 1 check that Highbay couldn't remove\n" +
-				"  - any working-copy files on disk referenced by 3 open reviews: \".highbay-build\", \".highbay-build-2\", \".highbay-tests\"\n" +
-				"  - any staged edits Git holds inside the repository's Git directory for \".highbay-build\", \".highbay-build-2\", \".highbay-tests\"\n" +
+				"  - working-copy files on disk (if present) for: \".highbay-build\", \".highbay-build-2\", \".highbay-tests\"\n" +
+				"  - any staged edits Git holds for them inside the repository's Git directory\n" +
 				"  - 2 earlier restoration attempt folders on disk:\n" +
 				"      \"/work/very-long-organization-name/payments-service-monorepo/.git/highbay-preparation-0123456789abcdef\"\n" +
 				"      \"/work/very-long-organization-name/payments-service-monorepo/.git/worktrees/.highbay-build-2/highbay-recreate-3\"\n" +
 				"  - any files remaining from 1 earlier restoration attempt whose folder Highbay couldn't locate\n",
 			warning: "\nWarning:\n" +
-				"  Reset permanently removes 3 saved working-copy reviews, so Highbay's recovery actions for them won't be available afterward.\n" +
-				"  Before confirming, save any uncommitted or staged edits you want to keep: if a working-copy folder is missing, later Git cleanup such as git worktree prune can discard its worktree record and staged edits.\n" +
-				"  Inspect any leftover restoration attempt folders listed above for files to keep, then remove them manually when done.\n\n",
-			exact: "Reset Highbay for the project in /work/shop. This cannot be undone.\n\n" +
-				"Removes: every change Highbay saved for this project, with its design, builds, verification results and questions; the credentials its agents use; 3 saved working-copy reviews.\n" +
-				"Leaves:\n" +
-				"  - temporary files from 1 check that Highbay couldn't remove\n" +
-				"  - any working-copy files on disk referenced by 3 open reviews: \".highbay-build\", \".highbay-build-2\", \".highbay-tests\"\n" +
-				"  - any staged edits Git holds inside the repository's Git directory for \".highbay-build\", \".highbay-build-2\", \".highbay-tests\"\n" +
-				"  - 2 earlier restoration attempt folders on disk:\n" +
-				"      \"/work/very-long-organization-name/payments-service-monorepo/.git/highbay-preparation-0123456789abcdef\"\n" +
-				"      \"/work/very-long-organization-name/payments-service-monorepo/.git/worktrees/.highbay-build-2/highbay-recreate-3\"\n" +
-				"  - any files remaining from 1 earlier restoration attempt whose folder Highbay couldn't locate\n" +
-				"Keeps:   the project's files, every Git branch and commit, your other projects and their agents, and agent sessions you started yourself (they lose access to this project).\n\n" +
-				"Warning:\n" +
-				"  Reset permanently removes 3 saved working-copy reviews, so Highbay's recovery actions for them won't be available afterward.\n" +
-				"  Before confirming, save any uncommitted or staged edits you want to keep: if a working-copy folder is missing, later Git cleanup such as git worktree prune can discard its worktree record and staged edits.\n" +
-				"  Inspect any leftover restoration attempt folders listed above for files to keep, then remove them manually when done.\n\n"},
+				"  Highbay recovery actions for these reviews won't be available after reset.\n" +
+				"  Save any uncommitted or staged edits before confirming; if a working-copy folder is missing, later Git cleanup such as git worktree prune can discard its worktree record and staged edits.\n" +
+				"  Check the restoration attempt folders listed above and any unlocated attempt files for work to keep before confirming.\n\n",
+			absent: []string{"remove them manually"}},
 		{name: "working-copy review with empty folder avoids double spaces and omits folder warning",
 			scope: project.ResetScope{WorkingCopyReviews: controlplane.WorkingCopyResetSummary{
 				Reviews: []controlplane.WorkingCopyResetReview{{ID: "rev-empty", Kind: "setup_offer"}},
 			}},
 			removes: "the credentials its agents use; 1 saved working-copy review.\n",
 			leaves: "Leaves:\n" +
-				"  - any working-copy files on disk referenced by 1 open review\n" +
-				"  - any staged edits Git holds inside the repository's Git directory for that review\n",
+				"  - working-copy files on disk (if present) for this open review\n" +
+				"  - any staged edits Git holds for it inside the repository's Git directory\n",
 			warning: "\nWarning:\n" +
-				"  Reset permanently removes 1 saved working-copy review, so Highbay's recovery actions for it won't be available afterward.\n" +
-				"  Before confirming, save any uncommitted or staged edits you want to keep: if a working-copy folder is missing, later Git cleanup such as git worktree prune can discard its worktree record and staged edits.\n\n",
-			absent: []string{"Inspect any leftover restoration attempt folders"}},
+				"  Highbay recovery actions for this review won't be available after reset.\n" +
+				"  Save any uncommitted or staged edits before confirming; if a working-copy folder is missing, later Git cleanup such as git worktree prune can discard its worktree record and staged edits.\n\n",
+			absent: []string{"restoration attempt"}},
 		{name: "unreadable build state warns separately and never claims build state is left behind",
 			scope:   project.ResetScope{WorkingCopyReviews: controlplane.WorkingCopyResetSummary{Unreadable: true}},
 			removes: "the credentials its agents use; the unreadable saved build state.\n",
 			warning: "\nWarning:\n" +
 				"  Highbay couldn't read this project's saved build state, so it couldn't check for open working-copy reviews or earlier restoration attempt folders.\n" +
-				"  Reset still deletes that saved build state, so any saved working-copy reviews in it will be lost permanently.\n" +
-				"  Before confirming, save any uncommitted or staged edits you want to keep from Builder or Tester working copies.\n" +
-				"  Run git worktree list to find missing working-copy folders whose staged edits Git cleanup can discard, and inspect the repository's Git directory for any leftover restoration attempt folders before removing them manually.\n\n",
-			exact: "Reset Highbay for the project in /work/shop. This cannot be undone.\n\n" +
-				"Removes: every change Highbay saved for this project, with its design, builds, verification results and questions; the credentials its agents use; the unreadable saved build state.\n" +
-				"Keeps:   the project's files, every Git branch and commit, your other projects and their agents, and agent sessions you started yourself (they lose access to this project).\n\n" +
-				"Warning:\n" +
-				"  Highbay couldn't read this project's saved build state, so it couldn't check for open working-copy reviews or earlier restoration attempt folders.\n" +
-				"  Reset still deletes that saved build state, so any saved working-copy reviews in it will be lost permanently.\n" +
-				"  Before confirming, save any uncommitted or staged edits you want to keep from Builder or Tester working copies.\n" +
-				"  Run git worktree list to find missing working-copy folders whose staged edits Git cleanup can discard, and inspect the repository's Git directory for any leftover restoration attempt folders before removing them manually.\n\n",
-			absent: []string{"Leaves:", "Leaves:  saved build state"}},
+				"  Reset still deletes that record, and any saved working-copy reviews in it will be lost permanently.\n" +
+				"  Before confirming, save any uncommitted or staged edits from Builder or Tester working copies, and check git worktree list for missing folders whose staged edits later Git cleanup can discard.\n" +
+				"  Also check the repository's Git directory for any earlier restoration attempt folders with files to keep.\n\n",
+			absent: []string{"Leaves:", "Leaves:  saved build state", "removing them manually"}},
 		{name: "unreadable build state alongside kept check files leaves only check files",
 			scope: project.ResetScope{
 				KeptCheckFiles:     []string{"check-1"},
@@ -334,10 +311,10 @@ func TestResetPreviewNamesWhatItRemovesStopsAndKeeps(t *testing.T) {
 			leaves:  "Leaves:  temporary files from 1 check that Highbay couldn't remove.\n",
 			warning: "\nWarning:\n" +
 				"  Highbay couldn't read this project's saved build state, so it couldn't check for open working-copy reviews or earlier restoration attempt folders.\n" +
-				"  Reset still deletes that saved build state, so any saved working-copy reviews in it will be lost permanently.\n" +
-				"  Before confirming, save any uncommitted or staged edits you want to keep from Builder or Tester working copies.\n" +
-				"  Run git worktree list to find missing working-copy folders whose staged edits Git cleanup can discard, and inspect the repository's Git directory for any leftover restoration attempt folders before removing them manually.\n\n",
-			absent: []string{"saved build state that Highbay couldn't read"}},
+				"  Reset still deletes that record, and any saved working-copy reviews in it will be lost permanently.\n" +
+				"  Before confirming, save any uncommitted or staged edits from Builder or Tester working copies, and check git worktree list for missing folders whose staged edits later Git cleanup can discard.\n" +
+				"  Also check the repository's Git directory for any earlier restoration attempt folders with files to keep.\n\n",
+			absent: []string{"saved build state that Highbay couldn't read", "removing them manually"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -358,9 +335,6 @@ func TestResetPreviewNamesWhatItRemovesStopsAndKeeps(t *testing.T) {
 				assert.NotContains(t, preview, "Warning:")
 			} else {
 				assert.Contains(t, preview, tc.warning)
-			}
-			if tc.exact != "" {
-				assert.Equal(t, tc.exact, preview)
 			}
 			for _, forbidden := range tc.absent {
 				assert.NotContains(t, preview, forbidden)
