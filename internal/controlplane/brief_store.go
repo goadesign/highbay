@@ -184,6 +184,9 @@ func (s *cardStore) loadBriefDirectory(name string) (briefRecord, bool, error) {
 		strings.TrimSpace(brief.Brief) == "" || brief.Attachments == nil || brief.SubmittedAt.IsZero() {
 		return briefRecord{}, false, errors.New("saved brief is incomplete or does not match its directory")
 	}
+	if brief.ScopeRevision < 0 {
+		return briefRecord{}, false, errors.New("decode brief: negative scope revision")
+	}
 	if brief.Outcomes != nil {
 		if err := genhighbay.ValidateBriefOutcomesValue(brief.Outcomes); err != nil {
 			return briefRecord{}, false, fmt.Errorf("decode brief outcomes: %w", err)
@@ -216,6 +219,9 @@ func (s *cardStore) loadBriefDirectory(name string) (briefRecord, bool, error) {
 			}
 		}
 		if original.Progress != "" {
+			if original.Scope == nil {
+				return briefRecord{}, false, errors.New("decode original request progress: no repository scope")
+			}
 			if err := genhighbay.ValidateBriefProgressValue(original.Progress); err != nil {
 				return briefRecord{}, false, fmt.Errorf("decode original request progress: %w", err)
 			}

@@ -371,7 +371,7 @@ func (c *Client) ModelDiagramWriting(ctx context.Context) (res string, err error
 // ProposeChange calls the "propose_change" endpoint of the "highbay" service.
 // ProposeChange may return the following errors:
 //   - "not_found" (type *goa.ServiceError): There is no submitted brief for change_id. For a new request in the coding session, call begin_change first.
-//   - "conflict" (type *goa.ServiceError): A Change Card already exists, or a brief correction is open or the analysis does not use the current outcomes revision.
+//   - "conflict" (type *goa.ServiceError): A Change Card already exists; the person saved the request or asked only for a plan, and has not started design; a brief correction is open; the direction must be recorded again on the request's commit; or the analysis does not use the brief's current revision.
 //   - "unprocessable" (type *goa.ServiceError): The request could not be accepted: change_id is blank, an ambiguity repeats an option, story_refresh_op_id does not name the owner's current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing. The message says which; nothing was saved.
 //   - "drafted_before_drop" (type *goa.ServiceError): A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.

@@ -5,6 +5,10 @@
 package controlplane
 
 import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +17,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 type (
@@ -108,6 +114,7 @@ func TestPlanLetsTheArchitectPlanButNotDesign(t *testing.T) {
 
 	opened, err := p.cp.GetBrief(p.guide, &genhighbay.GetBriefPayload{ChangeID: id})
 	require.NoError(t, err)
+	assert.EqualValues(t, 1, opened.Revision, "the plan replaced the saved scope")
 	assert.Equal(t, genhighbay.BriefNextActionKindRecordOutcomes, opened.NextAction.Action.Kind())
 	if checks, ok := opened.NextAction.Action.AsRecordOutcomes(); assert.True(t, ok) {
 		failed, ok := checks.State.AsTestsFailed()
@@ -116,7 +123,9 @@ func TestPlanLetsTheArchitectPlanButNotDesign(t *testing.T) {
 				[3]any{checks.Commit, failed.Failures[0].Test, failed.FailureCount})
 		}
 	}
-	recorded, err := p.cp.RecordBriefOutcomes(p.guide, healthOutcomes(id))
+	outcomes := healthOutcomes(id)
+	outcomes.PreviousRevision = opened.Revision
+	recorded, err := p.cp.RecordBriefOutcomes(p.guide, outcomes)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.BriefNextActionKindWaitForChecks, recorded.NextAction.Action.Kind())
 	assert.Len(t, p.goCommands.recorded(), checks, "a plan runs no check")
@@ -130,6 +139,10 @@ func TestPlanLetsTheArchitectPlanButNotDesign(t *testing.T) {
 	assertRefusalSays(t, p.continueDesign(id, p.commit), "conflict", "sent no new message")
 	p.cp.work.wait(checkWork)
 	assert.Equal(t, []string{"wake:" + id}, p.told(id), "a Continue from an older page authorizes no design")
+	_, err = p.cp.ProposeChange(p.guide, &genhighbay.ProposeChangePayload{
+		ChangeID: id, Analysis: refundAnalysis("Add a health page."), OutcomesRevision: recorded.Revision,
+	})
+	assertRefusalSays(t, err, "conflict", "wait until they start it")
 
 	start := *plan
 	start.Progress = "start"
@@ -206,6 +219,114 @@ func TestPlanIsRefusedWhenItNoLongerHolds(t *testing.T) {
 	p.cp.work.wait(checkWork)
 	assert.Empty(t, p.told(migrating.ChangeID))
 	assert.Empty(t, p.told(saved.ChangeID))
+}
+
+// TestAFailedPlanNoticeIsRetriedWhileTheTestsFail covers a plan whose notice
+// Highbay could not confirm. While the tests still fail, the request offers a
+// retry, and the person's retry tells the Architect without authorizing
+// design.
+func TestAFailedPlanNoticeIsRetriedWhileTheTestsFail(t *testing.T) {
+	p := newFailedTestsProject(t)
+	p.setWakeErr(errors.New("the Architect was offline"))
+	plan := p.request("2c7e9f14-6a3b-4d58-b1e0-8f4a2d6c9e37", "plan", "adopt_with_request")
+	planned, err := p.cp.StartRepositoryBrief(p.user, plan)
+	require.NoError(t, err)
+	id := planned.ChangeID
+	p.cp.work.wait(checkWork)
+	unconfirmed := p.read(t, id)
+	assert.Equal(t, [3]any{genhighbay.BriefAction("retry"), "retry", true},
+		[3]any{unconfirmed.Action, unconfirmed.Delivery.State, unconfirmed.Delivery.Planning})
+
+	p.setWakeErr(nil)
+	require.NoError(t, p.cp.SendBriefToArchitect(p.user, &genhighbay.SendBriefToArchitectPayload{ChangeID: id}))
+	assert.Equal(t, []string{"wake:" + id, "wake:" + id}, p.told(id))
+	sent := p.read(t, id)
+	assert.Equal(t, [3]any{genhighbay.BriefAction("none"), "sent", true},
+		[3]any{sent.Action, sent.Delivery.State, sent.Delivery.Planning})
+}
+
+// TestStartAfterAPlanSendsOnlyAMissingNotice covers the person's Start, once
+// the tests pass, on a plan the Architect has not read yet. A plan notice
+// Highbay sent needs no second one. Nothing else tells the Architect about a
+// plan whose notice Highbay could not confirm, so the start sends it.
+func TestStartAfterAPlanSendsOnlyAMissingNotice(t *testing.T) {
+	cases := []struct {
+		name string
+		// wakeErr fails the plan's notice.
+		wakeErr error
+		// notices is how many notices the Architect was sent once the start
+		// is handled.
+		notices int
+	}{
+		{name: "a sent notice", notices: 1},
+		{name: "a notice Highbay could not confirm", wakeErr: errors.New("the Architect was offline"), notices: 2},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := newFailedTestsProject(t)
+			p.setWakeErr(tc.wakeErr)
+			plan := p.request("4d9a1c73-8e2f-4b06-a5d1-6c3e0f7b2a94", "plan", "adopt_with_request")
+			planned, err := p.cp.StartRepositoryBrief(p.user, plan)
+			require.NoError(t, err)
+			id := planned.ChangeID
+			p.cp.work.wait(checkWork)
+			p.setWakeErr(nil)
+
+			p.passTests(t)
+			assert.EqualValues(t, "start", p.read(t, id).Action)
+			_, err = p.cp.StartSavedRepositoryBrief(p.user, &genhighbay.StartSavedRepositoryBriefPayload{
+				Progress: "start", ChangeID: id, Commit: p.commit, Service: plan.Service, Strategy: plan.Strategy,
+			})
+			require.NoError(t, err)
+			p.cp.work.wait(checkWork)
+			assert.Equal(t, slices.Repeat([]string{"wake:" + id}, tc.notices), p.told(id))
+			started := p.read(t, id)
+			assert.Equal(t, [3]any{genhighbay.BriefAction("none"), "sent", false},
+				[3]any{started.Action, started.Delivery.State, started.Delivery.Planning})
+		})
+	}
+}
+
+// TestADamagedSavedRequestIsRefusedOnRead covers saved choices that Highbay
+// never writes: a button the person chose without the repository scope it was
+// chosen for, and a negative scope revision. Reading the request refuses
+// either, so no step acts on choices that are not there.
+func TestADamagedSavedRequestIsRefusedOnRead(t *testing.T) {
+	t.Parallel()
+	team := testTeamBinding()
+	cp := newControlPlane(t, Options{Team: team})
+	cases := []struct {
+		name string
+		// damage changes an intact saved request before it is written.
+		damage func(*briefRecord)
+		// refusal is the read's error, or "" when the request reads.
+		refusal string
+	}{
+		{name: "an intact saved request", damage: func(*briefRecord) {}},
+		{name: "a button without its scope", damage: func(brief *briefRecord) { brief.OriginalSubmission.Scope = nil },
+			refusal: "decode original request progress: no repository scope"},
+		{name: "a negative scope revision", damage: func(brief *briefRecord) { brief.ScopeRevision = -1 },
+			refusal: "decode brief: negative scope revision"},
+	}
+	for i, tc := range cases {
+		id := fmt.Sprintf("saved-request-%d", i)
+		brief := briefRecord{
+			ChangeID: id, Owner: team.Owner, SubmissionKey: id, Brief: "Add a health page.",
+			SubmittedAt: time.Now().UTC(), Attachments: []briefAttachment{},
+			OriginalSubmission: &briefSubmissionScope{
+				Scope: &briefRepositoryScope{Commit: "1111111111111111111111111111111111111111"}, Progress: "save",
+			},
+		}
+		tc.damage(&brief)
+		require.NoError(t, cp.cards.saveBrief(brief, nil), tc.name)
+		_, found, err := cp.cards.loadBrief(id)
+		if tc.refusal == "" {
+			assert.NoError(t, err, tc.name)
+			assert.True(t, found, tc.name)
+			continue
+		}
+		assert.EqualError(t, err, tc.refusal, tc.name)
+	}
 }
 
 // TestStartOnTheRepairedCommitRechecksThePlan covers the commit that fixes the
@@ -348,4 +469,111 @@ func (p *failedTestsProject) told(changeID string) []string {
 		}
 	}
 	return calls
+}
+
+// TestStartAfterAPlanAuthorizesItsOwnCheckout starts, on a Goa service, a
+// request the person only planned while the tests failed, after a rerun of
+// the same commit passed with service imports to review. Keeping the imports
+// starts design on the checkout the person just authorized, as a start
+// without a plan does: the plan authorized none. An Architect who read the
+// plan is told once that design can start; an unread plan notice is not sent
+// again.
+func TestStartAfterAPlanAuthorizesItsOwnCheckout(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name      string
+		read      bool
+		followups int
+	}{
+		{name: "an Architect who read the plan", read: true, followups: 1},
+		{name: "a plan notice the Architect has not read"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			commands := newFakeCheckGo(t)
+			commands.setOnRun(func(*checkGoCommand) (string, string, int) { return "ok", "", 0 })
+			repo := realTempDir(t)
+			writeTree(t, repo, map[string]string{
+				"go.mod":                  "module example.com/shop\n\ngo 1.27\n",
+				"go.sum":                  "",
+				"main.go":                 "package main\nfunc main() {}\n",
+				"eval/go.mod":             "module example.com/shop/eval\n\ngo 1.27\n",
+				"design/design.go":        "package design\n",
+				"services/shop/shop.go":   "package shop\n",
+				importguard.InventoryPath: shopInventoryFixture,
+			})
+			adoptionTestGit(t, repo, "init", "--initial-branch=main")
+			adoptionTestGit(t, repo, "add", "go.mod", "go.sum", "main.go", "eval/go.mod", "design", "services", importguard.InventoryPath)
+			adoptionTestGit(t, repo, "commit", "-m", "Existing service")
+			fixture := &teamServiceFixture{}
+			team := &TeamBinding{Owner: "owner", Service: fixture}
+			cp := newControlPlane(t, Options{
+				CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team,
+				CheckHelper: commands.checkHelper(t), CheckTimeout: time.Minute,
+				ObserveWorkspace: func(ctx context.Context, root string) (WorkspaceObservation, error) {
+					view, err := ObserveLocalWorkspace(ctx, root)
+					view.Inspection.Class = repoclass.ClassGoaGoldenPath
+					return view, err
+				},
+			})
+			user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+			_, target, err := cp.inspectAdoption(user)
+			require.NoError(t, err)
+			opID := saveServiceImportCheck(t, cp, target, []importguard.SourceFinding{{
+				SourceIssue: importguard.SourceIssue{Rule: importguard.RuleUnknownService, File: "main.go"},
+				Message:     "Go file outside a declared service",
+			}})
+			saved, err := cp.cards.loadAdoption()
+			require.NoError(t, err)
+			saved.Rerun = true
+			saved.PreviousBaseline = &genhighbay.BaselineCheck{
+				OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "tests_failed",
+			}
+			saved.Dependencies = &adoptionDependencies{
+				Target: target, Policy: cp.moduleFloorPolicy, OpID: newOperationID(), State: "passed",
+			}
+			require.NoError(t, cp.cards.saveAdoption(saved))
+			service := genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."})
+			// The plan came before any import review, so it could not keep imports yet.
+			plan := queuedRepositoryDelivery(target.Commit, service)
+			plan.Strategy = new(genhighbay.RepositoryStrategy("adopt_with_request"))
+			plan.Planning, plan.State = true, "sent"
+			scope := plan.briefRepositoryScope
+			const key = "8c4f2a61-3b7e-4d09-a2f5-6e1b9c0d7a38"
+			id := briefIdentity(team.Owner, "browser", key, 0)
+			brief := briefRecord{
+				ChangeID: id, Owner: team.Owner, SubmissionKey: key, Brief: "Add an order report.",
+				SubmittedAt: time.Now().UTC(), Attachments: []briefAttachment{}, Delivery: plan,
+				OriginalSubmission: &briefSubmissionScope{Scope: &scope, Progress: "plan"},
+			}
+			if tc.read {
+				brief.ArchitectReadAt = &brief.SubmittedAt
+			}
+			require.NoError(t, cp.cards.saveBrief(brief, nil))
+			// The person sees the review of the rerun that passed after the
+			// failed check, and Start on the planned request.
+			view, err := cp.GetWorkspace(user)
+			require.NoError(t, err)
+			require.NotNil(t, view.Adoption)
+			require.EqualValues(t, "review_service_imports", view.Adoption.NextAction)
+			require.NotNil(t, view.Adoption.PreviousBaseline)
+			assertMigrationBriefAction(t, cp, user, id, "start")
+
+			_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+				Progress: "start", ChangeID: id, Commit: target.Commit, Service: service,
+				Strategy: new(genhighbay.RepositoryStrategy("leave_as_is")), ImportCheckOpID: &opID,
+			})
+			require.NoError(t, err)
+			cp.work.wait(checkWork)
+			started, found, err := cp.cards.loadBrief(id)
+			require.NoError(t, err)
+			require.True(t, found)
+			assert.False(t, started.Delivery.Planning)
+			assert.Equal(t, opID, started.Delivery.ImportCheck)
+			assert.Equal(t, &target, started.Delivery.DesignTarget, "the start authorizes the checkout it was made on")
+			calls := fixture.recorded()
+			assert.Zero(t, slicesCount(calls, "wake:"+id), "the plan notice is not sent again")
+			assert.Equal(t, tc.followups, slicesCount(calls, "wake-brief-ready:"+id))
+		})
+	}
 }

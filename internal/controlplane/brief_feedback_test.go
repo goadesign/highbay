@@ -327,3 +327,41 @@ func TestEveryScopeReplacementRaisesTheRevision(t *testing.T) {
 	scoped.noteScopeChanged()
 	assert.EqualValues(t, 1, scoped.revision(), "before any direction, the scope's own revision")
 }
+
+// TestARecheckKeepsTheWordingThePersonSettled covers a recheck of a direction
+// that a person's correction settled: the Architect confirms the same scope
+// and outcomes on the request's commit, and only the person changes them.
+func TestARecheckKeepsTheWordingThePersonSettled(t *testing.T) {
+	t.Parallel()
+	const planned, current = genhighbay.RepositoryCommit("1111111111111111111111111111111111111111"),
+		genhighbay.RepositoryCommit("2222222222222222222222222222222222222222")
+	cp := newControlPlane(t, Options{})
+	settled := &genhighbay.BriefDesignDirection{
+		SystemScope: "Track parcels.", Outcomes: []string{"Only the parcel owner can see its scan."},
+	}
+	brief := briefRecord{
+		ChangeID:    "change-settled",
+		Delivery:    queuedRepositoryDelivery(current, genhighbay.AdoptionService{}),
+		Outcomes:    &genhighbay.BriefOutcomes{Revision: 2, Direction: settled, PlannedCommit: new(planned)},
+		Corrections: []briefCorrection{{ID: "owner-only", State: correctionApplied}},
+	}
+	require.True(t, brief.needsRecheck(false))
+	reworded := &genhighbay.RecordBriefOutcomesPayload{
+		ChangeID: brief.ChangeID, PreviousRevision: 2,
+		Direction: &genhighbay.BriefDesignDirection{
+			SystemScope: settled.SystemScope, Outcomes: []string{"Anyone can see each parcel's scan."},
+		},
+	}
+	_, err := cp.recordBriefDirection(&brief, reworded)
+	assertRefusalSays(t, err, "conflict", "a correction the person settled fixed this direction; "+
+		"record the same scope and outcomes on commit "+string(current))
+	assert.Same(t, settled, brief.Outcomes.Direction, "the refusal keeps the settled direction")
+
+	confirmed := *reworded
+	confirmed.Direction = &genhighbay.BriefDesignDirection{SystemScope: settled.SystemScope, Outcomes: settled.Outcomes}
+	changed, err := cp.recordBriefDirection(&brief, &confirmed)
+	require.NoError(t, err)
+	assert.True(t, changed)
+	assert.Equal(t, [2]any{int64(3), current}, [2]any{brief.Outcomes.Revision, *brief.Outcomes.PlannedCommit})
+	assert.False(t, brief.needsRecheck(false))
+}
