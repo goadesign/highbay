@@ -138,11 +138,7 @@ func (c *ControlPlane) admitRepositoryStrategy(
 	if delivery.Strategy == nil || *delivery.Strategy != "migrate_first" {
 		return nil
 	}
-	starts, err := c.migrationAuthorizations()
-	if err != nil {
-		return err
-	}
-	if active, err := activeMigration(starts); err != nil {
+	if active, err := c.loadActiveMigration(); err != nil {
 		return err
 	} else if active.binding != nil {
 		return genhighbay.MakeConflict(errors.New("this project already has a saved migration; open it in Discover"))

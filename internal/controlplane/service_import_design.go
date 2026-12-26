@@ -369,15 +369,42 @@ func (c *ControlPlane) requireDesignStart(ctx context.Context, target adoptionTa
 	return nil
 }
 
-// startedOn reports whether the person's Start of delivery authorized design
-// on checkout: an unplanned start that saved checkout's folder, module, class
-// and commit as its design target. It is the one test of a first-use Start on
-// a checkout. A started request that fails it, because it was started before
-// Highbay saved the folder of every Go request or on a folder since replaced
-// at the same path, offers the person Start again.
+// startedOn reports whether the person's own Start of delivery authorized
+// design on checkout: an unplanned start that saved checkout's folder,
+// module, class and commit as its design target. Design checks run only for
+// such a Start. A started request that fails it, because it was started
+// before Highbay saved the folder of every Go request or on a folder since
+// replaced at the same path, offers the person Start again (authorizedOn).
 func (c *ControlPlane) startedOn(delivery *briefDelivery, checkout adoptionTarget) bool {
 	return delivery != nil && !delivery.Planning && delivery.DesignTarget != nil &&
 		c.sameAdoptionTarget(*delivery.DesignTarget, checkout)
+}
+
+// authorizedOn reports whether design may continue for brief on checkout,
+// the one checkout decision behind the request's action (briefNextAction),
+// the admission of the person's Start, and the request's notices. See
+// authorizedTarget for the checkout each request's Start covers.
+func (c *ControlPlane) authorizedOn(
+	brief briefRecord, active migrationAuthorization, checkout adoptionTarget,
+) bool {
+	target := brief.authorizedTarget(active)
+	return target != nil && c.sameAdoptionTarget(*target, checkout)
+}
+
+// authorizedTarget is the checkout whose design a Start authorized for
+// brief, or nil. The request the Architect framed for the active migration
+// (active) holds the person's Start migration, so it names the migration's
+// saved checkout; no other request inherits it, and a checkout moved since
+// matches nothing. Any other request names the design target of its own
+// unplanned Start (startedOn).
+func (brief briefRecord) authorizedTarget(active migrationAuthorization) *adoptionTarget {
+	if active.frames(brief) {
+		return &active.binding.Target
+	}
+	if delivery := brief.Delivery; delivery != nil && !delivery.Planning {
+		return delivery.DesignTarget
+	}
+	return nil
 }
 
 // generateDesignImports loads package ownership from a private export. The

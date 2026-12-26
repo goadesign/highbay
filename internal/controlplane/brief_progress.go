@@ -347,11 +347,6 @@ func (c *ControlPlane) releaseForNotices(
 	if err != nil {
 		return nil, "", err
 	}
-	for _, brief := range briefs.pending {
-		if repositoryBriefQueuedFor(brief, commit) && c.belongsToTarget(brief, target) {
-			briefsToNotify = append(briefsToNotify, brief)
-		}
-	}
 	starts, err := c.migrationAuthorizationsFor(briefs.pending)
 	if err != nil {
 		return nil, "", err
@@ -359,6 +354,11 @@ func (c *ControlPlane) releaseForNotices(
 	migration, err := activeMigration(starts)
 	if err != nil {
 		return nil, "", err
+	}
+	for _, brief := range briefs.pending {
+		if repositoryBriefQueuedFor(brief, commit) && c.belongsToTarget(brief, migration, target) {
+			briefsToNotify = append(briefsToNotify, brief)
+		}
 	}
 	if migration.standalone != nil && migration.binding.Notice == "queued" &&
 		c.sameAdoptionTarget(migration.binding.Target, target) {

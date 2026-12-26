@@ -39,9 +39,12 @@ type (
 	adoptionReading struct {
 		adoption *genhighbay.WorkspaceAdoption
 		// checkout is the inspected folder, module, class and commit the
-		// reading describes, compared with a request's Start by startedOn.
+		// reading describes, compared with a request's Start by authorizedOn.
 		// It is zero when the adoption is nil.
 		checkout adoptionTarget
+		// migration is the active migration, whose framed request holds the
+		// person's Start migration (authorizedOn). Zero when there is none.
+		migration migrationAuthorization
 		// stop is the owner's stop of a check on the reading's checkout, from
 		// the same saved state, or nil. Discover shows a project blocker in
 		// place of its restart, so the next action alone can hide it.
@@ -328,8 +331,8 @@ func (c *ControlPlane) inspectedWorkspaceAdoption(
 }
 
 // currentInspectedAdoption derives readiness from the saved checks, the check
-// slot and the owner's import choice together. The Architect reads this under
-// the same card lock that records its next step and any notice it is owed.
+// slot, the owner's import choice and the active migration together, under the
+// card lock that records the Architect's next step and any notice it is owed.
 func (c *ControlPlane) currentInspectedAdoption(
 	insp repoclass.Inspection, target adoptionTarget,
 ) (adoptionReading, error) {
@@ -344,7 +347,8 @@ func (c *ControlPlane) currentInspectedAdoption(
 	if entry, stopped := c.stoppedCheckOf(saved, target); stopped {
 		reading.stop = &entry
 	}
-	return reading, nil
+	reading.migration, err = c.loadActiveMigration()
+	return reading, err
 }
 
 // checkSlotTarget names the checkout of the first-use check whose operation

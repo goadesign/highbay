@@ -37,11 +37,7 @@ func (c *ControlPlane) migrationForReviewedAdoption(saved savedAdoption) (migrat
 		saved.Baseline.Commit != saved.BaselineTarget.Commit {
 		return migrationAuthorization{}, nil
 	}
-	starts, err := c.migrationAuthorizations()
-	if err != nil {
-		return migrationAuthorization{}, err
-	}
-	start, err := activeMigration(starts)
+	start, err := c.loadActiveMigration()
 	if err != nil || start.binding == nil || start.feature != nil && !briefNeedsMigration(*start.feature) ||
 		!c.sameAdoptionTarget(start.binding.Target, saved.BaselineTarget) {
 		return migrationAuthorization{}, err

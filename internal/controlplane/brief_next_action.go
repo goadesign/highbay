@@ -14,7 +14,9 @@ import (
 // of "retry" names the first; any other state with this action names the
 // follow-up. Continue sends a notice the request's checks left due; see
 // awaitsReadinessNotice. A Start that authorized no design on the reading's
-// checkout (startedOn) offers Start again on the same commit.
+// checkout (authorizedOn) offers Start again on the same commit, except on the
+// request the Architect framed for the migration: the person's Start migration
+// covers it, and Discover's migration names the way back to its checkout.
 func (c *ControlPlane) briefNextAction(
 	brief briefRecord, reading adoptionReading, migration *genhighbay.RepositoryMigration,
 ) genhighbay.BriefAction {
@@ -32,6 +34,9 @@ func (c *ControlPlane) briefNextAction(
 		return "none"
 	}
 	if adoption != nil && adoption.NextAction == "wait_for_baseline" && adoption.PreviousBaseline != nil {
+		return "none"
+	}
+	if reading.migration.frames(brief) && !c.authorizedOn(brief, reading.migration, reading.checkout) {
 		return "none"
 	}
 	if adoption != nil && (adoption.NextAction == "check_design_dependencies" ||
@@ -98,7 +103,7 @@ func (c *ControlPlane) briefNextAction(
 		}
 		return "none"
 	}
-	if delivery.Planning || !c.startedOn(delivery, reading.checkout) {
+	if !c.authorizedOn(brief, reading.migration, reading.checkout) {
 		// Planning authorized nothing more, and a Start saved before Highbay
 		// recorded its folder, or on a folder since replaced at the same path,
 		// authorized nothing here; only the person's start continues.

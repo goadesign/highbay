@@ -85,7 +85,7 @@ func (c *ControlPlane) claimContinuedBrief(
 		return briefNotice{}, nil, err
 	}
 	if target.Commit != commit || !brief.awaitsReadinessNotice(reading.adoption) ||
-		!c.belongsToTarget(brief, target) {
+		!c.belongsToTarget(brief, reading.migration, target) {
 		return briefNotice{}, nil, staleContinueNotice()
 	}
 	claim, _ := brief.claimBriefNotice(false)

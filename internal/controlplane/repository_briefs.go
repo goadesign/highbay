@@ -235,10 +235,14 @@ func (c *ControlPlane) setSavedRepositoryScope(
 		if err != nil {
 			return briefRecord{}, false, err
 		}
+		active, err := c.loadActiveMigration()
+		if err != nil {
+			return briefRecord{}, false, err
+		}
 		// A Start saved before Highbay recorded the folder of every Go request,
 		// or on a folder since replaced at the same path, authorized no design
 		// on this checkout, so the person's Start here is a fresh start.
-		sameScope = checkout.Commit != delivery.Commit || c.startedOn(brief.Delivery, checkout)
+		sameScope = checkout.Commit != delivery.Commit || c.authorizedOn(brief, active, checkout)
 	}
 	if sameScope && importCheck == nil {
 		saved, err := c.reviewedAdoption()
@@ -430,7 +434,11 @@ func (c *ControlPlane) repositoryBriefAdoption(
 		return adoptionReading{}, err
 	}
 	adoption, err := c.admitRepositoryBrief(ctx, insp, target, delivery, importCheck)
-	return adoptionReading{adoption: adoption, checkout: target}, err
+	if err != nil {
+		return adoptionReading{}, err
+	}
+	migration, err := c.loadActiveMigration()
+	return adoptionReading{adoption: adoption, checkout: target, migration: migration}, err
 }
 
 // admitRepositoryBrief checks the inspected checkout, optional service, and
@@ -608,9 +616,9 @@ func (c *ControlPlane) resumeRepositoryBriefs() {
 	resumeDesignCheck := saved.needsDesignCheck() && saved.ImportCheckFailure == nil
 	queued := make(map[genhighbay.RepositoryCommit]struct{})
 	var released []briefRecord
+	var active migrationAuthorization
 	starts, startErr := c.migrationAuthorizationsFor(briefs.pending)
 	if startErr == nil {
-		var active migrationAuthorization
 		active, startErr = activeMigration(starts)
 		if startErr == nil && active.standalone != nil {
 			migration := active.binding
@@ -679,7 +687,7 @@ func (c *ControlPlane) resumeRepositoryBriefs() {
 		case repositoryBriefQueuedFor(brief, brief.Delivery.Commit):
 			// A Start saved without a folder authorized no checks; Discover
 			// offers the owner Start again instead.
-			if target := brief.Delivery.DesignTarget; target != nil && c.matchesStartupAdoption(*target) {
+			if target := brief.authorizedTarget(active); target != nil && c.matchesStartupAdoption(*target) {
 				queued[brief.Delivery.Commit] = struct{}{}
 			}
 		}
@@ -830,16 +838,6 @@ func (c *ControlPlane) stepQueuedBriefs(
 	if target.Commit != commit {
 		return nil
 	}
-	// A queued request for the same Git commit can still belong to another
-	// physical checkout. Only its own saved target can authorize a restart.
-	queuedCount := len(queued)
-	queued = slices.DeleteFunc(queued, func(brief briefRecord) bool {
-		return !c.belongsToTarget(brief, target)
-	})
-	// Only a Goa design has a design check to run without a queued request.
-	authorizedDesign := target.Class.IsGoa() && slices.ContainsFunc(briefs.pending, func(brief briefRecord) bool {
-		return c.startedOn(brief.Delivery, target)
-	})
 	c.mu.RLock()
 	saved, err := c.reviewedAdoption()
 	active := c.activeAdoptionBaseline
@@ -858,6 +856,16 @@ func (c *ControlPlane) stepQueuedBriefs(
 		otel.Handle(err)
 		return nil
 	}
+	// A queued request for the same Git commit can still belong to another
+	// physical checkout. Only its own saved target can authorize a restart.
+	queuedCount := len(queued)
+	queued = slices.DeleteFunc(queued, func(brief briefRecord) bool {
+		return !c.belongsToTarget(brief, migration, target)
+	})
+	// Only a Goa design has a design check to run without a queued request.
+	authorizedDesign := target.Class.IsGoa() && slices.ContainsFunc(briefs.pending, func(brief briefRecord) bool {
+		return c.startedOn(brief.Delivery, target)
+	})
 	waitingMigration := migration.standalone != nil && migration.binding.Notice == "queued" &&
 		c.sameAdoptionTarget(migration.binding.Target, target)
 	next := queuedBaseline{insp: insp, target: target}
@@ -940,18 +948,21 @@ func repositoryBriefQueuedFor(brief briefRecord, commit genhighbay.RepositoryCom
 		(delivery.State == "queued" || delivery.Resume == "checking" || delivery.Resume == "owed")
 }
 
-// belongsToTarget reports whether a started request's checks run on the
-// inspected checkout: its migration's saved checkout, and any design target
-// it holds, or otherwise the checkout its Start names (startedOn). A queued
-// request for the same Git commit can still belong to another physical
-// checkout.
-func (c *ControlPlane) belongsToTarget(brief briefRecord, target adoptionTarget) bool {
+// belongsToTarget reports whether a started request's checks and notices
+// belong to the inspected checkout: for a feature a migration holds or
+// released, its migration's saved checkout and any design target it holds;
+// for any other request, the checkout its Start covers (authorizedOn with
+// the active migration). A queued request for the same Git commit can still
+// belong to another physical checkout.
+func (c *ControlPlane) belongsToTarget(
+	brief briefRecord, active migrationAuthorization, target adoptionTarget,
+) bool {
 	delivery := brief.Delivery
 	if delivery.Migration != nil {
 		return c.sameAdoptionTarget(delivery.Migration.Target, target) &&
 			(delivery.DesignTarget == nil || c.sameAdoptionTarget(*delivery.DesignTarget, target))
 	}
-	return c.startedOn(delivery, target)
+	return c.authorizedOn(brief, active, target)
 }
 
 // queuedRepositoryDelivery preserves omission for repositories with an entry point.
