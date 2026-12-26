@@ -408,8 +408,18 @@ type RerunBaselineCheckRequestBody struct {
 // "resolve_working_copy_update" endpoint HTTP request body.
 type ResolveWorkingCopyUpdateRequestBody struct {
 	// Finish moves the current branch. Restore puts the previous files back and
-	// clears the hold. Release clears the hold on a coherent copy.
+	// clears the hold. Release clears the hold on a coherent copy. Recreate
+	// confirms deletion and puts the staged files in a missing folder, keeping the
+	// hold.
 	Resolution *string `form:"resolution,omitempty" json:"resolution,omitempty" xml:"resolution,omitempty"`
+}
+
+// RetryWorkingCopyRecreationRequestBody is the type of the "highbay" service
+// "retry_working_copy_recreation" endpoint HTTP request body.
+type RetryWorkingCopyRecreationRequestBody struct {
+	// The previous preparation the owner chose to preserve. Read it from
+	// get_working_copy_update.
+	PreparationID *string `form:"preparation_id,omitempty" json:"preparation_id,omitempty" xml:"preparation_id,omitempty"`
 }
 
 // SubmitBriefRequestBody is the type of the "highbay" service "submit_brief"
@@ -2484,9 +2494,12 @@ type GetWorkspaceResponseBody struct {
 // GetWorkingCopyUpdateResponseBody is the type of the "highbay" service
 // "get_working_copy_update" endpoint HTTP response body.
 type GetWorkingCopyUpdateResponseBody struct {
-	// Whether the update can finish, the previous files can be restored, the copy
-	// can be released, or what keeps the copy held.
+	// Whether the update can finish, the previous files can be restored, a deleted
+	// copy can be recreated, the copy can be released, or what keeps the copy held.
 	Status string `form:"status" json:"status" xml:"status"`
+	// The ambiguous preparation to preserve when recreating a still-missing
+	// folder. Only the project owner can read it.
+	PreviousPreparation *WorkingCopyPreparationResponseBody `form:"previous_preparation,omitempty" json:"previous_preparation,omitempty" xml:"previous_preparation,omitempty"`
 	// The next page of files changed between the recorded commits.
 	Files []*WorkingCopyUpdateFileResponseBody `form:"files" json:"files" xml:"files"`
 	// Whether the project repository still holds both recorded commits for
@@ -9937,6 +9950,63 @@ type ResolveWorkingCopyUpdateConflictResponseBody struct {
 // service "resolve_working_copy_update" endpoint HTTP response body for the
 // "unavailable" error.
 type ResolveWorkingCopyUpdateUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RetryWorkingCopyRecreationForbiddenResponseBody is the type of the "highbay"
+// service "retry_working_copy_recreation" endpoint HTTP response body for the
+// "forbidden" error.
+type RetryWorkingCopyRecreationForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RetryWorkingCopyRecreationConflictResponseBody is the type of the "highbay"
+// service "retry_working_copy_recreation" endpoint HTTP response body for the
+// "conflict" error.
+type RetryWorkingCopyRecreationConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RetryWorkingCopyRecreationUnavailableResponseBody is the type of the
+// "highbay" service "retry_working_copy_recreation" endpoint HTTP response
+// body for the "unavailable" error.
+type RetryWorkingCopyRecreationUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -19898,6 +19968,16 @@ type LegacyCleanupCandidateResponseBody struct {
 	StoryRunID *string `form:"story_run_id,omitempty" json:"story_run_id,omitempty" xml:"story_run_id,omitempty"`
 	// Outcome of executing the accepted migration verification inputs.
 	StoryState string `form:"story_state" json:"story_state" xml:"story_state"`
+}
+
+// WorkingCopyPreparationResponseBody is used to define fields on response body
+// types.
+type WorkingCopyPreparationResponseBody struct {
+	// The preparation to name when choosing a fresh retry.
+	ID string `form:"id" json:"id" xml:"id"`
+	// The local path of the preserved preparation when Highbay can still verify
+	// that exact folder.
+	Folder *string `form:"folder,omitempty" json:"folder,omitempty" xml:"folder,omitempty"`
 }
 
 // WorkingCopyUpdateFileResponseBody is used to define fields on response body
@@ -46021,6 +46101,9 @@ func NewGetWorkingCopyUpdateResponseBody(res *highbay.WorkingCopyUpdateReview) *
 		TotalPaths:          res.TotalPaths,
 		NextOffset:          res.NextOffset,
 	}
+	if res.PreviousPreparation != nil {
+		body.PreviousPreparation = marshalHighbayWorkingCopyPreparationToWorkingCopyPreparationResponseBody(res.PreviousPreparation)
+	}
 	if res.Files != nil {
 		body.Files = make([]*WorkingCopyUpdateFileResponseBody, len(res.Files))
 		for i, val := range res.Files {
@@ -55032,6 +55115,51 @@ func NewResolveWorkingCopyUpdateUnavailableResponseBody(res *goa.ServiceError) *
 	return body
 }
 
+// NewRetryWorkingCopyRecreationForbiddenResponseBody builds the HTTP response
+// body from the result of the "retry_working_copy_recreation" endpoint of the
+// "highbay" service.
+func NewRetryWorkingCopyRecreationForbiddenResponseBody(res *goa.ServiceError) *RetryWorkingCopyRecreationForbiddenResponseBody {
+	body := &RetryWorkingCopyRecreationForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRetryWorkingCopyRecreationConflictResponseBody builds the HTTP response
+// body from the result of the "retry_working_copy_recreation" endpoint of the
+// "highbay" service.
+func NewRetryWorkingCopyRecreationConflictResponseBody(res *goa.ServiceError) *RetryWorkingCopyRecreationConflictResponseBody {
+	body := &RetryWorkingCopyRecreationConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRetryWorkingCopyRecreationUnavailableResponseBody builds the HTTP
+// response body from the result of the "retry_working_copy_recreation"
+// endpoint of the "highbay" service.
+func NewRetryWorkingCopyRecreationUnavailableResponseBody(res *goa.ServiceError) *RetryWorkingCopyRecreationUnavailableResponseBody {
+	body := &RetryWorkingCopyRecreationUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewListChangesForbiddenResponseBody builds the HTTP response body from the
 // result of the "list_changes" endpoint of the "highbay" service.
 func NewListChangesForbiddenResponseBody(res *goa.ServiceError) *ListChangesForbiddenResponseBody {
@@ -61185,6 +61313,17 @@ func NewResolveWorkingCopyUpdatePayload(body *ResolveWorkingCopyUpdateRequestBod
 	return v
 }
 
+// NewRetryWorkingCopyRecreationPayload builds a highbay service
+// retry_working_copy_recreation endpoint payload.
+func NewRetryWorkingCopyRecreationPayload(body *RetryWorkingCopyRecreationRequestBody, updateID string) *highbay.RetryWorkingCopyRecreationPayload {
+	v := &highbay.RetryWorkingCopyRecreationPayload{
+		PreparationID: highbay.WorkingCopyPreparationID(*body.PreparationID),
+	}
+	v.UpdateID = highbay.WorkingCopyUpdateID(updateID)
+
+	return v
+}
+
 // NewWaitForChangesPayload builds a highbay service wait_for_changes endpoint
 // payload.
 func NewWaitForChangesPayload(since string) *highbay.WaitForChangesPayload {
@@ -63006,9 +63145,21 @@ func ValidateResolveWorkingCopyUpdateRequestBody(body *ResolveWorkingCopyUpdateR
 		err = goa.MergeErrors(err, goa.MissingFieldError("resolution", "body"))
 	}
 	if body.Resolution != nil {
-		if !(*body.Resolution == "finish" || *body.Resolution == "restore" || *body.Resolution == "release") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resolution", *body.Resolution, []any{"finish", "restore", "release"}))
+		if !(*body.Resolution == "finish" || *body.Resolution == "restore" || *body.Resolution == "release" || *body.Resolution == "recreate") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resolution", *body.Resolution, []any{"finish", "restore", "release", "recreate"}))
 		}
+	}
+	return
+}
+
+// ValidateRetryWorkingCopyRecreationRequestBody runs the validations defined
+// on RetryWorkingCopyRecreationRequestBody
+func ValidateRetryWorkingCopyRecreationRequestBody(body *RetryWorkingCopyRecreationRequestBody) (err error) {
+	if body.PreparationID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("preparation_id", "body"))
+	}
+	if body.PreparationID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.preparation_id", *body.PreparationID, "^[0-9a-f]{32}$"))
 	}
 	return
 }

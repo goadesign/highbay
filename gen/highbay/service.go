@@ -603,9 +603,17 @@ type Service interface {
 	// entries are already installed. Restore puts the affected files and staged
 	// entries of an obsolete update back to the checked-out commit when the
 	// installed versions still match and nothing blocks the write. Release clears
-	// the hold after the affected paths agree with the branch. Read get_workspace
+	// the hold after the affected paths agree with the branch. The owner chooses
+	// Recreate only after confirming the original folder was deleted and edits
+	// have stopped. It recreates the files from the original Git staging area at
+	// the missing path and keeps the hold for review. Read get_working_copy_update
 	// for the current state.
 	ResolveWorkingCopyUpdate(context.Context, *ResolveWorkingCopyUpdatePayload) (err error)
+	// Start a fresh preparation after the project owner reviews and confirms the
+	// previous ambiguous preparation. The previous folder is preserved. The owner
+	// confirms the original was deleted and edits have stopped. The update stays
+	// held for review.
+	RetryWorkingCopyRecreation(context.Context, *RetryWorkingCopyRecreationPayload) (err error)
 	// List the owner's saved Change Cards for this project, newest original brief
 	// submission first, with ties by change_id. Each card describes the revision
 	// in force, any waiting proposal, the latest verification run, the latest
@@ -1064,7 +1072,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [158]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "get_working_copy_update", "get_working_copy_update_file", "resolve_working_copy_update", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [159]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "get_working_copy_update", "get_working_copy_update_file", "resolve_working_copy_update", "retry_working_copy_recreation", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -6339,7 +6347,9 @@ type ResolveWorkingCopyUpdatePayload struct {
 	// The update the owner inspected.
 	UpdateID WorkingCopyUpdateID
 	// Finish moves the current branch. Restore puts the previous files back and
-	// clears the hold. Release clears the hold on a coherent copy.
+	// clears the hold. Release clears the hold on a coherent copy. Recreate
+	// confirms deletion and puts the staged files in a missing folder, keeping the
+	// hold.
 	Resolution string
 }
 
@@ -6427,6 +6437,16 @@ type RetryRepositoryCheckPayload struct {
 	// Operation ID of the stopped dependency_check, or of the baseline whose
 	// failure_reason is stopped.
 	OpID string
+}
+
+// RetryWorkingCopyRecreationPayload is the payload type of the highbay service
+// retry_working_copy_recreation method.
+type RetryWorkingCopyRecreationPayload struct {
+	// The held update whose working copy is still missing.
+	UpdateID WorkingCopyUpdateID
+	// The previous preparation the owner chose to preserve. Read it from
+	// get_working_copy_update.
+	PreparationID WorkingCopyPreparationID
 }
 
 // Server-issued identity of the independent review assigned for one
@@ -10027,6 +10047,20 @@ type WorkingCopyPathMatch struct {
 	Key GitPathKey
 }
 
+// The previous preparation that the project owner can preserve while starting
+// a fresh recreation.
+type WorkingCopyPreparation struct {
+	// The preparation to name when choosing a fresh retry.
+	ID WorkingCopyPreparationID
+	// The local path of the preserved preparation when Highbay can still verify
+	// that exact folder.
+	Folder *string
+}
+
+// The opaque identity of one reconstruction attempt that Highbay could not
+// verify.
+type WorkingCopyPreparationID string
+
 // Whether the listed paths need preservation of a separate staged version or
 // recovery of an incomplete checkout.
 type WorkingCopyRecovery string
@@ -10098,9 +10132,12 @@ type WorkingCopyUpdateID string
 // WorkingCopyUpdateReview is the result type of the highbay service
 // get_working_copy_update method.
 type WorkingCopyUpdateReview struct {
-	// Whether the update can finish, the previous files can be restored, the copy
-	// can be released, or what keeps the copy held.
+	// Whether the update can finish, the previous files can be restored, a deleted
+	// copy can be recreated, the copy can be released, or what keeps the copy held.
 	Status string
+	// The ambiguous preparation to preserve when recreating a still-missing
+	// folder. Only the project owner can read it.
+	PreviousPreparation *WorkingCopyPreparation
 	// The next page of files changed between the recorded commits.
 	Files []*WorkingCopyUpdateFile
 	// Whether the project repository still holds both recorded commits for
@@ -36000,6 +36037,43 @@ func validatejsonWorkingCopyPathMatchTransport(value *jsonWorkingCopyPathMatchTr
 	return err
 }
 
+// jsonWorkingCopyPreparationIDTransport stores JSON fields until they have been validated.
+type jsonWorkingCopyPreparationIDTransport string
+
+// validatejsonWorkingCopyPreparationIDTransport checks decoded JSON before it becomes a service value.
+func validatejsonWorkingCopyPreparationIDTransport(value jsonWorkingCopyPreparationIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
+	return err
+}
+
+// jsonWorkingCopyPreparationTransport stores JSON fields until they have been validated.
+type jsonWorkingCopyPreparationTransport struct {
+	// The preparation to name when choosing a fresh retry.
+	ID *jsonWorkingCopyPreparationIDTransport `json:"id"`
+	// The local path of the preserved preparation when Highbay can still verify
+	// that exact folder.
+	Folder *string `json:"folder,omitempty"`
+}
+
+// validatejsonWorkingCopyPreparationTransport checks decoded JSON before it becomes a service value.
+func validatejsonWorkingCopyPreparationTransport(value *jsonWorkingCopyPreparationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if value.ID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.id", string(*value.ID), "^[0-9a-f]{32}$"))
+	}
+	if value.Folder != nil {
+		if utf8.RuneCountInString(*value.Folder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *value.Folder, utf8.RuneCountInString(*value.Folder), 1, true))
+		}
+	}
+	return err
+}
+
 // jsonWorkingCopyRecoveryTransport stores JSON fields until they have been validated.
 type jsonWorkingCopyRecoveryTransport string
 
@@ -36180,9 +36254,12 @@ func validatejsonWorkingCopyUpdateIDTransport(value jsonWorkingCopyUpdateIDTrans
 
 // jsonWorkingCopyUpdateReviewTransport stores JSON fields until they have been validated.
 type jsonWorkingCopyUpdateReviewTransport struct {
-	// Whether the update can finish, the previous files can be restored, the copy
-	// can be released, or what keeps the copy held.
+	// Whether the update can finish, the previous files can be restored, a deleted
+	// copy can be recreated, the copy can be released, or what keeps the copy held.
 	Status *string `json:"status"`
+	// The ambiguous preparation to preserve when recreating a still-missing
+	// folder. Only the project owner can read it.
+	PreviousPreparation *jsonWorkingCopyPreparationTransport `json:"previous_preparation,omitempty"`
 	// The next page of files changed between the recorded commits.
 	Files []*jsonWorkingCopyUpdateFileTransport `json:"files"`
 	// Whether the project repository still holds both recorded commits for
@@ -36212,8 +36289,13 @@ func validatejsonWorkingCopyUpdateReviewTransport(value *jsonWorkingCopyUpdateRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("total_paths", "body"))
 	}
 	if value.Status != nil {
-		if !(*value.Status == "ready_to_finish" || *value.Status == "ready_to_restore" || *value.Status == "ready_to_release" || *value.Status == "restore_blocked" || *value.Status == "mixed" || *value.Status == "paused" || *value.Status == "copy_missing" || *value.Status == "copy_replaced" || *value.Status == "busy" || *value.Status == "git_index_locked" || *value.Status == "evidence_missing") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"ready_to_finish", "ready_to_restore", "ready_to_release", "restore_blocked", "mixed", "paused", "copy_missing", "copy_replaced", "busy", "git_index_locked", "evidence_missing"}))
+		if !(*value.Status == "ready_to_finish" || *value.Status == "ready_to_restore" || *value.Status == "ready_to_release" || *value.Status == "ready_to_recreate" || *value.Status == "restore_blocked" || *value.Status == "mixed" || *value.Status == "paused" || *value.Status == "copy_missing" || *value.Status == "copy_replaced" || *value.Status == "busy" || *value.Status == "git_index_locked" || *value.Status == "evidence_missing" || *value.Status == "registration_gone" || *value.Status == "registration_changed" || *value.Status == "registration_locked" || *value.Status == "branch_changed" || *value.Status == "staged_state_unusable" || *value.Status == "recreation_unsupported") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_recreate", "restore_blocked", "mixed", "paused", "copy_missing", "copy_replaced", "busy", "git_index_locked", "evidence_missing", "registration_gone", "registration_changed", "registration_locked", "branch_changed", "staged_state_unusable", "recreation_unsupported"}))
+		}
+	}
+	if value.PreviousPreparation != nil {
+		if err2 := validatejsonWorkingCopyPreparationTransport(value.PreviousPreparation); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	for _, e := range value.Files {
@@ -48460,6 +48542,23 @@ func validateWorkingCopyListingRevisionOriginal(value WorkingCopyListingRevision
 	return err
 }
 
+// validateWorkingCopyPreparationOriginal checks the original typed value before JSON conversion.
+func validateWorkingCopyPreparationOriginal(value *WorkingCopyPreparation) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.id", string(value.ID), "^[0-9a-f]{32}$"))
+	if value.Folder != nil {
+		if utf8.RuneCountInString(*value.Folder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.folder", *value.Folder, utf8.RuneCountInString(*value.Folder), 1, true))
+		}
+	}
+	return err
+}
+
+// validateWorkingCopyPreparationIDOriginal checks the original typed value before JSON conversion.
+func validateWorkingCopyPreparationIDOriginal(value WorkingCopyPreparationID) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value", string(value), "^[0-9a-f]{32}$"))
+	return err
+}
+
 // validateWorkingCopyRecoveryOriginal checks the original typed value before JSON conversion.
 func validateWorkingCopyRecoveryOriginal(value WorkingCopyRecovery) (err error) {
 	if !(string(value) == "staged_versions" || string(value) == "incomplete_checkout") {
@@ -48503,8 +48602,13 @@ func validateWorkingCopyUpdateReviewOriginal(value *WorkingCopyUpdateReview) (er
 	if value.Files == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("files", "value"))
 	}
-	if !(value.Status == "ready_to_finish" || value.Status == "ready_to_restore" || value.Status == "ready_to_release" || value.Status == "restore_blocked" || value.Status == "mixed" || value.Status == "paused" || value.Status == "copy_missing" || value.Status == "copy_replaced" || value.Status == "busy" || value.Status == "git_index_locked" || value.Status == "evidence_missing") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"ready_to_finish", "ready_to_restore", "ready_to_release", "restore_blocked", "mixed", "paused", "copy_missing", "copy_replaced", "busy", "git_index_locked", "evidence_missing"}))
+	if !(value.Status == "ready_to_finish" || value.Status == "ready_to_restore" || value.Status == "ready_to_release" || value.Status == "ready_to_recreate" || value.Status == "restore_blocked" || value.Status == "mixed" || value.Status == "paused" || value.Status == "copy_missing" || value.Status == "copy_replaced" || value.Status == "busy" || value.Status == "git_index_locked" || value.Status == "evidence_missing" || value.Status == "registration_gone" || value.Status == "registration_changed" || value.Status == "registration_locked" || value.Status == "branch_changed" || value.Status == "staged_state_unusable" || value.Status == "recreation_unsupported") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_recreate", "restore_blocked", "mixed", "paused", "copy_missing", "copy_replaced", "busy", "git_index_locked", "evidence_missing", "registration_gone", "registration_changed", "registration_locked", "branch_changed", "staged_state_unusable", "recreation_unsupported"}))
+	}
+	if value.PreviousPreparation != nil {
+		if err2 := validateWorkingCopyPreparationOriginal(value.PreviousPreparation); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	for _, e := range value.Files {
 		if e != nil {
@@ -128968,6 +129072,167 @@ func DecodeWorkingCopyPathMatch(data []byte) (out *WorkingCopyPathMatch, err err
 	return out, nil
 }
 
+// EncodeWorkingCopyPreparation turns a service value into JSON using the field names in the Goa design.
+func EncodeWorkingCopyPreparation(in *WorkingCopyPreparation) ([]byte, error) {
+	if err := checkWorkingCopyPreparationValue(in); err != nil {
+		return nil, fmt.Errorf("encode WorkingCopyPreparation JSON: %w", err)
+	}
+	if err := validateWorkingCopyPreparationOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate WorkingCopyPreparation value: %w", err)
+	}
+	var body *jsonWorkingCopyPreparationTransport
+	{
+		body = &jsonWorkingCopyPreparationTransport{
+			Folder: in.Folder,
+		}
+		id := jsonWorkingCopyPreparationIDTransport(in.ID)
+		body.ID = &id
+	}
+	if err := validatejsonWorkingCopyPreparationTransport(body); err != nil {
+		return nil, fmt.Errorf("validate WorkingCopyPreparation JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode WorkingCopyPreparation JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateWorkingCopyPreparationValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateWorkingCopyPreparationValue(in *WorkingCopyPreparation) error {
+	if err := checkWorkingCopyPreparationValue(in); err != nil {
+		return fmt.Errorf("validate WorkingCopyPreparation value: %w", err)
+	}
+	if err := validateWorkingCopyPreparationOriginal(in); err != nil {
+		return fmt.Errorf("validate WorkingCopyPreparation value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "WorkingCopyPreparation")
+	}
+
+	var body *jsonWorkingCopyPreparationTransport
+	{
+		body = &jsonWorkingCopyPreparationTransport{
+			Folder: in.Folder,
+		}
+		id := jsonWorkingCopyPreparationIDTransport(in.ID)
+		body.ID = &id
+	}
+	if err := validatejsonWorkingCopyPreparationTransport(body); err != nil {
+		return fmt.Errorf("validate WorkingCopyPreparation value: %w", err)
+	}
+	return nil
+}
+
+// DecodeWorkingCopyPreparation checks JSON field names from the Goa design and returns a service value.
+func DecodeWorkingCopyPreparation(data []byte) (out *WorkingCopyPreparation, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode WorkingCopyPreparation JSON: %w", err)
+	}
+	if err := validateWorkingCopyPreparationJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode WorkingCopyPreparation JSON: %w", err)
+	}
+	var body *jsonWorkingCopyPreparationTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode WorkingCopyPreparation JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode WorkingCopyPreparation JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode WorkingCopyPreparation JSON after first value: %w", err)
+	}
+	if err := validatejsonWorkingCopyPreparationTransport(body); err != nil {
+		return out, fmt.Errorf("validate WorkingCopyPreparation JSON: %w", err)
+	}
+	{
+		out = &WorkingCopyPreparation{
+			ID:     WorkingCopyPreparationID(*body.ID),
+			Folder: body.Folder,
+		}
+	}
+	return out, nil
+}
+
+// EncodeWorkingCopyPreparationID turns a service value into JSON using the field names in the Goa design.
+func EncodeWorkingCopyPreparationID(in WorkingCopyPreparationID) ([]byte, error) {
+	if err := checkWorkingCopyPreparationIDValue(in); err != nil {
+		return nil, fmt.Errorf("encode WorkingCopyPreparationID JSON: %w", err)
+	}
+	if err := validateWorkingCopyPreparationIDOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate WorkingCopyPreparationID value: %w", err)
+	}
+	var body jsonWorkingCopyPreparationIDTransport
+	{
+		body = jsonWorkingCopyPreparationIDTransport(in)
+	}
+	if err := validatejsonWorkingCopyPreparationIDTransport(body); err != nil {
+		return nil, fmt.Errorf("validate WorkingCopyPreparationID JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode WorkingCopyPreparationID JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateWorkingCopyPreparationIDValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateWorkingCopyPreparationIDValue(in WorkingCopyPreparationID) error {
+	if err := checkWorkingCopyPreparationIDValue(in); err != nil {
+		return fmt.Errorf("validate WorkingCopyPreparationID value: %w", err)
+	}
+	if err := validateWorkingCopyPreparationIDOriginal(in); err != nil {
+		return fmt.Errorf("validate WorkingCopyPreparationID value: %w", err)
+	}
+
+	var body jsonWorkingCopyPreparationIDTransport
+	{
+		body = jsonWorkingCopyPreparationIDTransport(in)
+	}
+	if err := validatejsonWorkingCopyPreparationIDTransport(body); err != nil {
+		return fmt.Errorf("validate WorkingCopyPreparationID value: %w", err)
+	}
+	return nil
+}
+
+// DecodeWorkingCopyPreparationID checks JSON field names from the Goa design and returns a service value.
+func DecodeWorkingCopyPreparationID(data []byte) (out WorkingCopyPreparationID, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode WorkingCopyPreparationID JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode WorkingCopyPreparationID JSON: %w", err)
+	}
+	var body jsonWorkingCopyPreparationIDTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode WorkingCopyPreparationID JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode WorkingCopyPreparationID JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode WorkingCopyPreparationID JSON after first value: %w", err)
+	}
+	if err := validatejsonWorkingCopyPreparationIDTransport(body); err != nil {
+		return out, fmt.Errorf("validate WorkingCopyPreparationID JSON: %w", err)
+	}
+	{
+		out = WorkingCopyPreparationID(body)
+	}
+	return out, nil
+}
+
 // EncodeWorkingCopyRecovery turns a service value into JSON using the field names in the Goa design.
 func EncodeWorkingCopyRecovery(in WorkingCopyRecovery) ([]byte, error) {
 	if err := checkWorkingCopyRecoveryValue(in); err != nil {
@@ -129604,6 +129869,9 @@ func EncodeWorkingCopyUpdateReview(in *WorkingCopyUpdateReview) ([]byte, error) 
 			nextOffset := workingCopyUpdateReviewIntTransport(*in.NextOffset)
 			body.NextOffset = &nextOffset
 		}
+		if in.PreviousPreparation != nil {
+			body.PreviousPreparation = encodeWorkingCopyPreparationToWorkingCopyPreparationTransport(in.PreviousPreparation)
+		}
 		body.Files = make([]*jsonWorkingCopyUpdateFileTransport, len(in.Files))
 		for i, val := range in.Files {
 			if val == nil {
@@ -129649,6 +129917,9 @@ func ValidateWorkingCopyUpdateReviewValue(in *WorkingCopyUpdateReview) error {
 		if in.NextOffset != nil {
 			nextOffset := workingCopyUpdateReviewIntTransport(*in.NextOffset)
 			body.NextOffset = &nextOffset
+		}
+		if in.PreviousPreparation != nil {
+			body.PreviousPreparation = encodeWorkingCopyPreparationToWorkingCopyPreparationTransport(in.PreviousPreparation)
 		}
 		body.Files = make([]*jsonWorkingCopyUpdateFileTransport, len(in.Files))
 		for i, val := range in.Files {
@@ -129698,6 +129969,9 @@ func DecodeWorkingCopyUpdateReview(data []byte) (out *WorkingCopyUpdateReview, e
 		if body.NextOffset != nil {
 			nextOffset := int(*body.NextOffset)
 			out.NextOffset = &nextOffset
+		}
+		if body.PreviousPreparation != nil {
+			out.PreviousPreparation = decodeWorkingCopyPreparationTransportToWorkingCopyPreparation(body.PreviousPreparation)
 		}
 		out.Files = make([]*WorkingCopyUpdateFile, len(body.Files))
 		for i, val := range body.Files {
@@ -139837,6 +140111,15 @@ func decodeWorkingCopyPathMatchTransportToWorkingCopyPathMatch(v *jsonWorkingCop
 	res := &WorkingCopyPathMatch{
 		Name: *v.Name,
 		Key:  GitPathKey(*v.Key),
+	}
+
+	return res
+}
+
+func decodeWorkingCopyPreparationTransportToWorkingCopyPreparation(v *jsonWorkingCopyPreparationTransport) *WorkingCopyPreparation {
+	res := &WorkingCopyPreparation{
+		ID:     WorkingCopyPreparationID(*v.ID),
+		Folder: v.Folder,
 	}
 
 	return res
@@ -151375,6 +151658,16 @@ func encodeWorkingCopyPathMatchToWorkingCopyPathMatchTransport(v *WorkingCopyPat
 	}
 	key := jsonGitPathKeyTransport(v.Key)
 	res.Key = &key
+
+	return res
+}
+
+func encodeWorkingCopyPreparationToWorkingCopyPreparationTransport(v *WorkingCopyPreparation) *jsonWorkingCopyPreparationTransport {
+	res := &jsonWorkingCopyPreparationTransport{
+		Folder: v.Folder,
+	}
+	id := jsonWorkingCopyPreparationIDTransport(v.ID)
+	res.ID = &id
 
 	return res
 }
@@ -193464,6 +193757,50 @@ func validateWorkingCopyFilesJSONValue4(path string, value any, description stri
 	return nil
 }
 
+// validateWorkingCopyPreparationJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWorkingCopyPreparationJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "folder":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The local path of the preserved preparation when Highbay can still verify that exact folder.",
+			); err != nil {
+				return err
+			}
+		case "id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The preparation to name when choosing a fresh retry.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"folder",
+				"id",
+			})
+		}
+	}
+	return nil
+}
+
 // validateWorkingCopyUpdateJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateWorkingCopyUpdateJSONValue(path string, value any, description string) error {
 	field := path
@@ -193625,10 +193962,17 @@ func validateWorkingCopyUpdateReviewJSONValue(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
+		case "previous_preparation":
+			if err := validateWorkingCopyPreparationJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The ambiguous preparation to preserve when recreating a still-missing folder. Only the project owner can read it.",
+			); err != nil {
+				return err
+			}
 		case "status":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the update can finish, the previous files can be restored, the copy can be released, or what keeps the copy held.",
+				typed[key], "Whether the update can finish, the previous files can be restored, a deleted copy can be recreated, the copy can be released, or what keeps the copy held.",
 			); err != nil {
 				return err
 			}
@@ -193644,6 +193988,7 @@ func validateWorkingCopyUpdateReviewJSONValue(path string, value any, descriptio
 				"comparison_available",
 				"files",
 				"next_offset",
+				"previous_preparation",
 				"status",
 				"total_paths",
 			})
@@ -219531,6 +219876,58 @@ func checkWorkingCopyPathMatchValue(in *WorkingCopyPathMatch) error {
 	return nil
 }
 
+// checkWorkingCopyPreparationValue checks text and cycles before conversion.
+func checkWorkingCopyPreparationValue(in *WorkingCopyPreparation) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkWorkingCopyPreparationWorkingCopyPreparationValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkWorkingCopyPreparationWorkingCopyPreparationValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkWorkingCopyPreparationWorkingCopyPreparationValue(in *WorkingCopyPreparation, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkWorkingCopyPreparationWorkingCopyPreparationIDValue(in.ID, active); err != nil {
+			return generatedJSONChildPath("", "id", false) + suffix, err
+		}
+		if in.Folder != nil {
+			if !utf8.ValidString(string(*in.Folder)) {
+				return generatedJSONChildPath("", "folder", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkWorkingCopyPreparationWorkingCopyPreparationIDValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkWorkingCopyPreparationWorkingCopyPreparationIDValue(in WorkingCopyPreparationID, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkWorkingCopyPreparationIDValue checks text and cycles before conversion.
+func checkWorkingCopyPreparationIDValue(in WorkingCopyPreparationID) error {
+	active := make(map[any]bool)
+	if suffix, err := checkWorkingCopyPreparationWorkingCopyPreparationIDValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkWorkingCopyRecoveryValue checks text and cycles before conversion.
 func checkWorkingCopyRecoveryValue(in WorkingCopyRecovery) error {
 	active := make(map[any]bool)
@@ -219680,6 +220077,9 @@ func checkWorkingCopyUpdateReviewWorkingCopyUpdateReviewValue(in *WorkingCopyUpd
 	if in != nil {
 		if !utf8.ValidString(string(in.Status)) {
 			return generatedJSONChildPath("", "status", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkWorkingCopyPreparationWorkingCopyPreparationValue(in.PreviousPreparation, active); err != nil {
+			return generatedJSONChildPath("", "previous_preparation", false) + suffix, err
 		}
 		for index1, item1 := range in.Files {
 			_ = index1

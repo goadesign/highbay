@@ -354,6 +354,11 @@ func ResolveWorkingCopyUpdateHighbayPath(updateID string) string {
 	return fmt.Sprintf("/workspace/working-copy-updates/%v/resolve", updateID)
 }
 
+// RetryWorkingCopyRecreationHighbayPath returns the URL path to the highbay service retry_working_copy_recreation HTTP endpoint.
+func RetryWorkingCopyRecreationHighbayPath(updateID string) string {
+	return fmt.Sprintf("/workspace/working-copy-updates/%v/retry-recreation", updateID)
+}
+
 // ListChangesHighbayPath returns the URL path to the highbay service list_changes HTTP endpoint.
 func ListChangesHighbayPath() string {
 	return "/changes"

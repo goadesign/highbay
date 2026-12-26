@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"syscall"
 	"testing"
 	"time"
 
@@ -51,30 +50,22 @@ func TestInterruptedWorkingCopyUpdateInARealBrowser(t *testing.T) {
 	require.NoError(t, err)
 	target.BaseCommit = next
 	saved.Targets = append(saved.Targets, target)
-	info, err := os.Stat(copy.Dir())
+	advance, err := copy.NewCopyAdvance(branch, old, next)
 	require.NoError(t, err)
-	stat := info.Sys().(*syscall.Stat_t)
 
 	cp.workingCopyTurn <- struct{}{}
 	cp.builderSlotTurns[0] <- struct{}{}
 	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
 	journal := cp.copyJournal(saved, testerCopySlot)
-	require.NoError(t, journal.Save(t.Context(), testwriter.CopyAdvance{
-		Branch: branch, From: old, To: next,
-		Folder: testwriter.WorkingCopyFolder{Device: uint64(stat.Dev), Inode: stat.Ino},
-	}))
+	require.NoError(t, journal.Save(t.Context(), advance))
 	productionBuildGit(t, copy.Dir(), "read-tree", "-m", "-u", old, next)
 	writeWorkspaceFiles(t, copy.Dir(), map[string]string{draft: "package eval\n// staged\n"})
 	productionBuildGit(t, copy.Dir(), "add", "--", draft)
 	writeWorkspaceFiles(t, copy.Dir(), map[string]string{draft: "package eval\n// editor draft\n"})
 	<-cp.workingCopyTurn
-	info, err = os.Stat(builderCopy.Dir())
+	builderAdvance, err := builderCopy.NewCopyAdvance(builderBranch, old, next)
 	require.NoError(t, err)
-	stat = info.Sys().(*syscall.Stat_t)
-	require.NoError(t, cp.copyJournal(saved, 0).Save(t.Context(), testwriter.CopyAdvance{
-		Branch: builderBranch, From: old, To: next,
-		Folder: testwriter.WorkingCopyFolder{Device: uint64(stat.Dev), Inode: stat.Ino},
-	}))
+	require.NoError(t, cp.copyJournal(saved, 0).Save(t.Context(), builderAdvance))
 	productionBuildGit(t, builderCopy.Dir(), "read-tree", "-m", "-u", old, next)
 	<-cp.builderSlotTurns[0]
 
@@ -84,6 +75,16 @@ func TestInterruptedWorkingCopyUpdateInARealBrowser(t *testing.T) {
 			ChangeID: saved.ChangeID, StartedAt: saved.StartedAt.UTC().Format(time.RFC3339Nano),
 		})
 		require.NoError(t, err)
+	})
+	ps.act("delete-copy-update-folder", func() {
+		// Only the fixture checkout is deleted. Git keeps its registration.
+		require.NoError(t, os.RemoveAll(copy.Dir()))
+	})
+	preserved := make(chan string, 1)
+	ps.act("prepare-unverified-copy", func() {
+		recorded, err := cp.savedCopyUpdate(journal.update.ID)
+		require.NoError(t, err)
+		preserved <- prepareUnverifiedTestCopy(t, cp, recorded)
 	})
 	devtools, stop := startMilestoneBrowser(t)
 	defer stop()
@@ -99,12 +100,18 @@ func TestInterruptedWorkingCopyUpdateInARealBrowser(t *testing.T) {
 	defer cancel()
 	output, err := exec.CommandContext(ctx, node, "../../ui/testing/browser_harness.cjs", fixture).CombinedOutput()
 	require.NoError(t, err, "%s", output)
+	select {
+	case folder := <-preserved:
+		assertFileContent(t, filepath.Join(folder, unverifiedTestCopyFile), unverifiedTestCopyContents)
+	default:
+		t.Fatal("the browser skipped the preparation retry")
+	}
 	require.Equal(t, old, productionBuildGit(t, copy.Dir(), "rev-parse", "HEAD"))
 	require.Equal(t, next, productionBuildGit(t, builderCopy.Dir(), "rev-parse", "HEAD"))
 	require.NoFileExists(t, filepath.Join(copy.Dir(), affected))
 	require.Empty(t, productionBuildGit(t, copy.Dir(), "ls-files", "--", affected))
 	require.Equal(t, "package eval\n// staged", productionBuildGit(t, copy.Dir(), "show", ":"+draft))
-	assertFileContent(t, filepath.Join(copy.Dir(), draft), "package eval\n// editor draft\n")
+	assertFileContent(t, filepath.Join(copy.Dir(), draft), "package eval\n// staged\n")
 	overview, err := cp.GetWorkspace(asCaller(pageOwner, CallerUser))
 	require.NoError(t, err)
 	require.Empty(t, overview.WorkingCopyUpdates)

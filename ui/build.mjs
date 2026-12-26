@@ -34,6 +34,7 @@ const PAGE_OPERATIONS = [
   "highbay#get_working_copy_update",
   "highbay#get_working_copy_update_file",
   "highbay#resolve_working_copy_update",
+  "highbay#retry_working_copy_recreation",
   "highbay#run_baseline_check",
   "highbay#rerun_baseline_check",
   "highbay#retry_check_cleanup",

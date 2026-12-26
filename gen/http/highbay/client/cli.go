@@ -2223,10 +2223,10 @@ func BuildResolveWorkingCopyUpdatePayload(highbayResolveWorkingCopyUpdateBody *s
 		}
 		err = json.Unmarshal([]byte(*highbayResolveWorkingCopyUpdateBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"resolution\": \"restore\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"resolution\": \"recreate\"\n   }'")
 		}
-		if !(body.Resolution == "finish" || body.Resolution == "restore" || body.Resolution == "release") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resolution", body.Resolution, []any{"finish", "restore", "release"}))
+		if !(body.Resolution == "finish" || body.Resolution == "restore" || body.Resolution == "release" || body.Resolution == "recreate") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resolution", body.Resolution, []any{"finish", "restore", "release", "recreate"}))
 		}
 		if err != nil {
 			return nil, err
@@ -2245,6 +2245,43 @@ func BuildResolveWorkingCopyUpdatePayload(highbayResolveWorkingCopyUpdateBody *s
 	}
 	v := &highbay.ResolveWorkingCopyUpdatePayload{
 		Resolution: body.Resolution,
+	}
+	v.UpdateID = highbay.WorkingCopyUpdateID(updateID)
+
+	return v, nil
+}
+
+// BuildRetryWorkingCopyRecreationPayload builds the payload for the highbay
+// retry_working_copy_recreation endpoint from CLI flags.
+func BuildRetryWorkingCopyRecreationPayload(highbayRetryWorkingCopyRecreationBody *string, highbayRetryWorkingCopyRecreationUpdateID *string) (*highbay.RetryWorkingCopyRecreationPayload, error) {
+	var err error
+	var body RetryWorkingCopyRecreationRequestBody
+	{
+		if highbayRetryWorkingCopyRecreationBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayRetryWorkingCopyRecreationBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"preparation_id\": \"e12e58a0d8fcacc254aeff0225574d48\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.preparation_id", body.PreparationID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var updateID string
+	{
+		if highbayRetryWorkingCopyRecreationUpdateID == nil {
+			return nil, fmt.Errorf("missing required flag --update-id")
+		}
+		updateID = *highbayRetryWorkingCopyRecreationUpdateID
+		err = goa.MergeErrors(err, goa.ValidatePattern("update_id", updateID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.RetryWorkingCopyRecreationPayload{
+		PreparationID: highbay.WorkingCopyPreparationID(body.PreparationID),
 	}
 	v.UpdateID = highbay.WorkingCopyUpdateID(updateID)
 

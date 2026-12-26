@@ -10310,6 +10310,137 @@ func DecodeResolveWorkingCopyUpdateResponse(decoder func(*http.Response) goahttp
 	}
 }
 
+// BuildRetryWorkingCopyRecreationRequest instantiates a HTTP request object
+// with method and path set to call the "highbay" service
+// "retry_working_copy_recreation" endpoint
+func (c *Client) BuildRetryWorkingCopyRecreationRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		updateID string
+	)
+	{
+		p, ok := v.(*highbay.RetryWorkingCopyRecreationPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "retry_working_copy_recreation", "*highbay.RetryWorkingCopyRecreationPayload", v)
+		}
+		updateID = string(p.UpdateID)
+	}
+
+	rawPath := fmt.Sprintf("/workspace/working-copy-updates/%v/retry-recreation", url.PathEscape(fmt.Sprint(updateID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RetryWorkingCopyRecreationHighbayPath(updateID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "retry_working_copy_recreation", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeRetryWorkingCopyRecreationRequest returns an encoder for requests sent
+// to the highbay retry_working_copy_recreation server.
+func EncodeRetryWorkingCopyRecreationRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.RetryWorkingCopyRecreationPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "retry_working_copy_recreation", "*highbay.RetryWorkingCopyRecreationPayload", v)
+		}
+		body := NewRetryWorkingCopyRecreationRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "retry_working_copy_recreation", err)
+		}
+		return nil
+	}
+}
+
+// DecodeRetryWorkingCopyRecreationResponse returns a decoder for responses
+// returned by the highbay retry_working_copy_recreation endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeRetryWorkingCopyRecreationResponse may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - error: internal error
+func DecodeRetryWorkingCopyRecreationResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "retry_working_copy_recreation", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "retry_working_copy_recreation", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusNoContent:
+			return nil, nil
+		case http.StatusForbidden:
+			var (
+				body RetryWorkingCopyRecreationForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "retry_working_copy_recreation", err)
+			}
+			err = ValidateRetryWorkingCopyRecreationForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "retry_working_copy_recreation", err)
+			}
+			return nil, NewRetryWorkingCopyRecreationForbidden(&body)
+		case http.StatusConflict:
+			var (
+				body RetryWorkingCopyRecreationConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "retry_working_copy_recreation", err)
+			}
+			err = ValidateRetryWorkingCopyRecreationConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "retry_working_copy_recreation", err)
+			}
+			return nil, NewRetryWorkingCopyRecreationConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body RetryWorkingCopyRecreationUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "retry_working_copy_recreation", err)
+			}
+			err = ValidateRetryWorkingCopyRecreationUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "retry_working_copy_recreation", err)
+			}
+			return nil, NewRetryWorkingCopyRecreationUnavailable(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "retry_working_copy_recreation", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "retry_working_copy_recreation", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildListChangesRequest instantiates a HTTP request object with method and
 // path set to call the "highbay" service "list_changes" endpoint
 func (c *Client) BuildListChangesRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -29883,6 +30014,18 @@ func unmarshalLegacyCleanupCandidateResponseBodyToHighbayLegacyCleanupCandidate(
 		res.RetiredFiles[i] = val
 	}
 	res.ModuleCheck = unmarshalRepairCheckResponseBodyToHighbayRepairCheck(v.ModuleCheck)
+
+	return res
+}
+
+// unmarshalWorkingCopyPreparationResponseBodyToHighbayWorkingCopyPreparation
+// builds a value of type *highbay.WorkingCopyPreparation from a value of type
+// *WorkingCopyPreparationResponseBody.
+func unmarshalWorkingCopyPreparationResponseBodyToHighbayWorkingCopyPreparation(v *WorkingCopyPreparationResponseBody) *highbay.WorkingCopyPreparation {
+	res := &highbay.WorkingCopyPreparation{
+		ID:     highbay.WorkingCopyPreparationID(*v.ID),
+		Folder: v.Folder,
+	}
 
 	return res
 }

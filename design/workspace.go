@@ -177,12 +177,32 @@ var WorkingCopyUpdateID = Type("WorkingCopyUpdateID", String, func() {
 	Pattern("^[0-9a-f]{32}$")
 })
 
+// WorkingCopyPreparationID identifies a preserved attempt awaiting owner review.
+var WorkingCopyPreparationID = Type("WorkingCopyPreparationID", String, func() {
+	Description("The opaque identity of one reconstruction attempt that Highbay could not verify.")
+	Pattern("^[0-9a-f]{32}$")
+})
+
+// WorkingCopyPreparation identifies the material the owner preserves on retry.
+var WorkingCopyPreparation = Type("WorkingCopyPreparation", func() {
+	Description("The previous preparation that the project owner can preserve while starting a fresh recreation.")
+	Attribute("id", WorkingCopyPreparationID, "The preparation to name when choosing a fresh retry.")
+	Attribute("folder", String, "The local path of the preserved preparation when Highbay can still verify that exact folder.", func() { MinLength(1) })
+	Required("id")
+})
+
 // WorkingCopyUpdateReview reports what the owner can safely do with a copy.
 var WorkingCopyUpdateReview = Type("WorkingCopyUpdateReview", func() {
 	Description("Read-only inspection of one interrupted update and the tracked paths it affects. The status determines the next action. Inspecting the update changes no files or branch.")
-	Attribute("status", String, "Whether the update can finish, the previous files can be restored, the copy can be released, or what keeps the copy held.", func() {
-		Enum("ready_to_finish", "ready_to_restore", "ready_to_release", "restore_blocked", "mixed", "paused", "copy_missing", "copy_replaced", "busy", "git_index_locked", "evidence_missing")
+	Attribute("status", String, "Whether the update can finish, the previous files can be restored, a deleted copy can be recreated, the copy can be released, or what keeps the copy held.", func() {
+		Enum(
+			"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_recreate",
+			"restore_blocked", "mixed", "paused", "copy_missing", "copy_replaced", "busy",
+			"git_index_locked", "evidence_missing", "registration_gone", "registration_changed",
+			"registration_locked", "branch_changed", "staged_state_unusable", "recreation_unsupported",
+		)
 	})
+	Attribute("previous_preparation", WorkingCopyPreparation, "The ambiguous preparation to preserve when recreating a still-missing folder. Only the project owner can read it.")
 	Attribute("files", ArrayOf(WorkingCopyUpdateFile), "The next page of files changed between the recorded commits.")
 	Attribute("comparison_available", Boolean, "Whether the project repository still holds both recorded commits for inspection.")
 	Attribute("total_paths", Int, "Number of known affected tracked paths across all pages.", func() { Minimum(0) })

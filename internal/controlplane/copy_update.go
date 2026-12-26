@@ -27,6 +27,12 @@ type (
 		ReportNumber int                    `json:"report_number,omitempty"`
 		TestsState   string                 `json:"tests_state,omitempty"`
 		Advance      testwriter.CopyAdvance `json:"advance"`
+		// Recreation identifies the private folder before any staged file
+		// is written into it. The same identity proves publication on reopen.
+		Recreation testwriter.CopyRecreation `json:"recreation,omitzero"`
+		// PreparationToPreserve identifies an attempt whose contents Highbay
+		// could not verify. Only an explicit retry naming it can replace it.
+		PreparationToPreserve string `json:"preparation_to_preserve,omitempty"`
 	}
 
 	// workingCopyJournal admits and clears a Git move on behalf of one
@@ -230,8 +236,14 @@ func validateCopyUpdates(updates []workingCopyUpdate) error {
 			update.BuildNumber < 1 || update.AttemptID == "" || update.TargetID == "" ||
 			!commitIDPattern.MatchString(update.Base) ||
 			!commitIDPattern.MatchString(advance.From) || !commitIDPattern.MatchString(advance.To) ||
-			advance.From == advance.To || advance.Folder.Inode == 0 {
+			advance.From == advance.To || advance.Folder.Inode == 0 || advance.Registration.Inode == 0 {
 			return errors.New("the project has an invalid working copy update")
+		}
+		stage := update.Recreation
+		if (stage.Stage == "") != (stage.Folder == (testwriter.WorkingCopyFolder{})) ||
+			stage.Folder == advance.Folder || (stage.Stage != "" && stage.Folder.Inode == 0) ||
+			(update.PreparationToPreserve != "" && stage.Stage == "") {
+			return errors.New("the project has an invalid working copy recreation")
 		}
 		if update.Slot == testerCopySlot {
 			if advance.Branch != testwriter.TestsRole.Branch(update.BuildNumber) ||

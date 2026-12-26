@@ -127,11 +127,11 @@ func changeListMethods() {
 	})
 
 	Method("resolve_working_copy_update", func() {
-		Description("Use the action the owner selected after reading the saved update. Finish moves the branch of a current assignment when its exact files and staged entries are already installed. Restore puts the affected files and staged entries of an obsolete update back to the checked-out commit when the installed versions still match and nothing blocks the write. Release clears the hold after the affected paths agree with the branch. Read get_workspace for the current state.")
+		Description("Use the action the owner selected after reading the saved update. Finish moves the branch of a current assignment when its exact files and staged entries are already installed. Restore puts the affected files and staged entries of an obsolete update back to the checked-out commit when the installed versions still match and nothing blocks the write. Release clears the hold after the affected paths agree with the branch. The owner chooses Recreate only after confirming the original folder was deleted and edits have stopped. It recreates the files from the original Git staging area at the missing path and keeps the hold for review. Read get_working_copy_update for the current state.")
 		Payload(func() {
 			Attribute("update_id", WorkingCopyUpdateID, "The update the owner inspected.")
-			Attribute("resolution", String, "Finish moves the current branch. Restore puts the previous files back and clears the hold. Release clears the hold on a coherent copy.", func() {
-				Enum("finish", "restore", "release")
+			Attribute("resolution", String, "Finish moves the current branch. Restore puts the previous files back and clears the hold. Release clears the hold on a coherent copy. Recreate confirms deletion and puts the staged files in a missing folder, keeping the hold.", func() {
+				Enum("finish", "restore", "release", "recreate")
 			})
 			Required("update_id", "resolution")
 		})
@@ -140,6 +140,25 @@ func changeListMethods() {
 		Error("unavailable", ErrorResult, "Highbay could not read the copy or save the result.")
 		HTTP(func() {
 			POST("/workspace/working-copy-updates/{update_id}/resolve")
+			Response(StatusNoContent)
+			Response("forbidden", StatusForbidden)
+			Response("conflict", StatusConflict)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("retry_working_copy_recreation", func() {
+		Description("Start a fresh preparation after the project owner reviews and confirms the previous ambiguous preparation. The previous folder is preserved. The owner confirms the original was deleted and edits have stopped. The update stays held for review.")
+		Payload(func() {
+			Attribute("update_id", WorkingCopyUpdateID, "The held update whose working copy is still missing.")
+			Attribute("preparation_id", WorkingCopyPreparationID, "The previous preparation the owner chose to preserve. Read it from get_working_copy_update.")
+			Required("update_id", "preparation_id")
+		})
+		Error("forbidden")
+		Error("conflict", ErrorResult, "The named preparation is no longer the one awaiting the owner's retry, or the copy cannot currently be recreated.")
+		Error("unavailable", ErrorResult, "Highbay could not read the copy or save the result.")
+		HTTP(func() {
+			POST("/workspace/working-copy-updates/{update_id}/retry-recreation")
 			Response(StatusNoContent)
 			Response("forbidden", StatusForbidden)
 			Response("conflict", StatusConflict)

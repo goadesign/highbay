@@ -7612,6 +7612,111 @@ func EncodeResolveWorkingCopyUpdateError(encoder func(context.Context, http.Resp
 	}
 }
 
+// EncodeRetryWorkingCopyRecreationResponse returns an encoder for responses
+// returned by the highbay retry_working_copy_recreation endpoint.
+func EncodeRetryWorkingCopyRecreationResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+}
+
+// DecodeRetryWorkingCopyRecreationRequest returns a decoder for requests sent
+// to the highbay retry_working_copy_recreation endpoint.
+func DecodeRetryWorkingCopyRecreationRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.RetryWorkingCopyRecreationPayload, error) {
+	return func(r *http.Request) (*highbay.RetryWorkingCopyRecreationPayload, error) {
+		var payload *highbay.RetryWorkingCopyRecreationPayload
+		var (
+			body RetryWorkingCopyRecreationRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateRetryWorkingCopyRecreationRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			updateID string
+
+			params = mux.Vars(r)
+		)
+		updateID = params["update_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("update_id", updateID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return payload, err
+		}
+		payload = NewRetryWorkingCopyRecreationPayload(&body, updateID)
+
+		return payload, nil
+	}
+}
+
+// EncodeRetryWorkingCopyRecreationError returns an encoder for errors returned
+// by the retry_working_copy_recreation highbay endpoint.
+func EncodeRetryWorkingCopyRecreationError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRetryWorkingCopyRecreationForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRetryWorkingCopyRecreationConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRetryWorkingCopyRecreationUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeListChangesResponse returns an encoder for responses returned by the
 // highbay list_changes endpoint.
 func EncodeListChangesResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -23550,6 +23655,18 @@ func marshalHighbayLegacyCleanupCandidateToLegacyCleanupCandidateResponseBody(v 
 	}
 	if v.ModuleCheck != nil {
 		res.ModuleCheck = marshalHighbayRepairCheckToRepairCheckResponseBody(v.ModuleCheck)
+	}
+
+	return res
+}
+
+// marshalHighbayWorkingCopyPreparationToWorkingCopyPreparationResponseBody
+// builds a value of type *WorkingCopyPreparationResponseBody from a value of
+// type *highbay.WorkingCopyPreparation.
+func marshalHighbayWorkingCopyPreparationToWorkingCopyPreparationResponseBody(v *highbay.WorkingCopyPreparation) *WorkingCopyPreparationResponseBody {
+	res := &WorkingCopyPreparationResponseBody{
+		ID:     string(v.ID),
+		Folder: v.Folder,
 	}
 
 	return res

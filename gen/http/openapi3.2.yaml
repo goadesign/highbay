@@ -37631,7 +37631,10 @@ paths:
                                     - key: 8tm
                                       name: Est beatae.
                                 next_offset: 6924446391195589580
-                                status: mixed
+                                previous_preparation:
+                                    folder: "0"
+                                    id: e12e58a0d8fcacc254aeff0225574d48
+                                status: ready_to_recreate
                                 total_paths: 7561649418136011433
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -37791,7 +37794,7 @@ paths:
             tags:
                 - highbay
             summary: resolve_working_copy_update highbay
-            description: Use the action the owner selected after reading the saved update. Finish moves the branch of a current assignment when its exact files and staged entries are already installed. Restore puts the affected files and staged entries of an obsolete update back to the checked-out commit when the installed versions still match and nothing blocks the write. Release clears the hold after the affected paths agree with the branch. Read get_workspace for the current state.
+            description: Use the action the owner selected after reading the saved update. Finish moves the branch of a current assignment when its exact files and staged entries are already installed. Restore puts the affected files and staged entries of an obsolete update back to the checked-out commit when the installed versions still match and nothing blocks the write. Release clears the hold after the affected paths agree with the branch. The owner chooses Recreate only after confirming the original folder was deleted and edits have stopped. It recreates the files from the original Git staging area at the missing path and keeps the hold for review. Read get_working_copy_update for the current state.
             operationId: highbay#resolve_working_copy_update
             parameters:
                 - name: update_id
@@ -37812,7 +37815,7 @@ paths:
                         schema:
                             $ref: '#/components/schemas/ResolveWorkingCopyUpdateRequestBody'
                         example:
-                            resolution: restore
+                            resolution: recreate
             responses:
                 "204":
                     description: No Content response.
@@ -37831,6 +37834,75 @@ paths:
                                 timeout: false
                 "409":
                     description: 'conflict: The update changed, the copy is in use, or the selected action no longer applies.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the copy or save the result.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /workspace/working-copy-updates/{update_id}/retry-recreation:
+        post:
+            tags:
+                - highbay
+            summary: retry_working_copy_recreation highbay
+            description: Start a fresh preparation after the project owner reviews and confirms the previous ambiguous preparation. The previous folder is preserved. The owner confirms the original was deleted and edits have stopped. The update stays held for review.
+            operationId: highbay#retry_working_copy_recreation
+            parameters:
+                - name: update_id
+                  in: path
+                  description: The held update whose working copy is still missing.
+                  required: true
+                  schema:
+                    type: string
+                    description: The held update whose working copy is still missing.
+                    example: 73c6c44ead6737a3449f71cf9d86d53d
+                    pattern: ^[0-9a-f]{32}$
+                  example: 73c6c44ead6737a3449f71cf9d86d53d
+            requestBody:
+                description: Request body for retry_working_copy_recreation.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RetryWorkingCopyRecreationRequestBody'
+                        example:
+                            preparation_id: e12e58a0d8fcacc254aeff0225574d48
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The named preparation is no longer the one awaiting the owner''s retry, or the copy cannot currently be recreated.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -58905,15 +58977,16 @@ components:
             properties:
                 resolution:
                     type: string
-                    description: Finish moves the current branch. Restore puts the previous files back and clears the hold. Release clears the hold on a coherent copy.
-                    example: restore
+                    description: Finish moves the current branch. Restore puts the previous files back and clears the hold. Release clears the hold on a coherent copy. Recreate confirms deletion and puts the staged files in a missing folder, keeping the hold.
+                    example: recreate
                     enum:
                         - finish
                         - restore
                         - release
+                        - recreate
             description: Request body for resolve_working_copy_update.
             example:
-                resolution: restore
+                resolution: recreate
             required:
                 - resolution
         ResolvedWorkingCopyIndex:
@@ -58978,6 +59051,16 @@ components:
                 - base_revision
                 - target_revision
                 - idempotency_key
+        RetryWorkingCopyRecreationRequestBody:
+            type: object
+            properties:
+                preparation_id:
+                    $ref: '#/components/schemas/WorkingCopyPreparationID'
+            description: Request body for retry_working_copy_recreation.
+            example:
+                preparation_id: e12e58a0d8fcacc254aeff0225574d48
+            required:
+                - preparation_id
         ReviewID:
             type: string
             description: Server-issued identity of the independent review assigned for one publication of a design. The same content can be offered for another review later.
@@ -87195,6 +87278,27 @@ components:
             required:
                 - name
                 - key
+        WorkingCopyPreparation:
+            type: object
+            properties:
+                folder:
+                    type: string
+                    description: The local path of the preserved preparation when Highbay can still verify that exact folder.
+                    example: "0"
+                    minLength: 1
+                id:
+                    $ref: '#/components/schemas/WorkingCopyPreparationID'
+            description: The previous preparation that the project owner can preserve while starting a fresh recreation.
+            example:
+                folder: "0"
+                id: e12e58a0d8fcacc254aeff0225574d48
+            required:
+                - id
+        WorkingCopyPreparationID:
+            type: string
+            description: The opaque identity of one reconstruction attempt that Highbay could not verify.
+            example: e12e58a0d8fcacc254aeff0225574d48
+            pattern: ^[0-9a-f]{32}$
         WorkingCopyRecovery:
             type: string
             description: Whether the listed paths need preservation of a separate staged version or recovery of an incomplete checkout.
@@ -87295,14 +87399,17 @@ components:
                     example: 6924446391195589580
                     format: int64
                     minimum: 1
+                previous_preparation:
+                    $ref: '#/components/schemas/WorkingCopyPreparation'
                 status:
                     type: string
-                    description: Whether the update can finish, the previous files can be restored, the copy can be released, or what keeps the copy held.
-                    example: mixed
+                    description: Whether the update can finish, the previous files can be restored, a deleted copy can be recreated, the copy can be released, or what keeps the copy held.
+                    example: ready_to_recreate
                     enum:
                         - ready_to_finish
                         - ready_to_restore
                         - ready_to_release
+                        - ready_to_recreate
                         - restore_blocked
                         - mixed
                         - paused
@@ -87311,6 +87418,12 @@ components:
                         - busy
                         - git_index_locked
                         - evidence_missing
+                        - registration_gone
+                        - registration_changed
+                        - registration_locked
+                        - branch_changed
+                        - staged_state_unusable
+                        - recreation_unsupported
                 total_paths:
                     type: integer
                     description: Number of known affected tracked paths across all pages.
@@ -87328,7 +87441,10 @@ components:
                     - key: 8tm
                       name: Est beatae.
                 next_offset: 6924446391195589580
-                status: mixed
+                previous_preparation:
+                    folder: "0"
+                    id: e12e58a0d8fcacc254aeff0225574d48
+                status: ready_to_recreate
                 total_paths: 7561649418136011433
             required:
                 - status

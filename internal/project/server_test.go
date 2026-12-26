@@ -721,6 +721,8 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 			genhighbayhttp.GetWorkingCopyUpdateFileHighbayPath(copyUpdate, "Z28ubW9k"), ""},
 		{"resolve_working_copy_update", http.MethodPost, genhighbayhttp.ResolveWorkingCopyUpdateHighbayPath(copyUpdate),
 			`{"resolution":"release"}`},
+		{"retry_working_copy_recreation", http.MethodPost, genhighbayhttp.RetryWorkingCopyRecreationHighbayPath(copyUpdate),
+			`{"preparation_id":"0123456789abcdef0123456789abcdef"}`},
 		{"run_baseline_check", http.MethodPost, "/workspace/adoption/baseline", fmt.Sprintf(`{"commit":%q}`, commit)},
 		{"rerun_baseline_check", http.MethodPost, "/workspace/adoption/baseline/rerun", `{"op_id":"0123456789abcdef0123456789abcdef"}`},
 		{"retry_check_cleanup", http.MethodPost,

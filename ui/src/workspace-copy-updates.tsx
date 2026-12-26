@@ -2,10 +2,12 @@
 // earlier Build has already closed.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
-  FileChangeDetail, ResolveWorkingCopyUpdateRequest, WorkingCopyUpdate, WorkingCopyUpdateFile,
-  WorkingCopyUpdateReview, WorkspaceOverview,
+  FileChangeDetail, ResolveWorkingCopyUpdateRequest, WorkingCopyPreparation, WorkingCopyUpdate,
+  WorkingCopyUpdateFile, WorkingCopyUpdateReview, WorkspaceOverview,
 } from "./types";
-import { Button, DetailPane, FileReviewPager, FileReviewRows, FileReviewVersions, useFocusOnRemoval } from "./ui";
+import {
+  Button, DetailPane, FileReviewPager, FileReviewRows, FileReviewVersions, ModalDialog, useFocusOnRemoval,
+} from "./ui";
 import type { WorkspaceRequest } from "./workspace-route";
 
 interface CopyUpdateActions {
@@ -21,6 +23,7 @@ const copyUpdateActions: Partial<Record<WorkingCopyUpdateReview["status"], {
   ready_to_finish: { resolution: "finish", label: "Finish update" },
   ready_to_restore: { resolution: "restore", label: "Restore previous files" },
   ready_to_release: { resolution: "release", label: "Release working copy" },
+  ready_to_recreate: { resolution: "recreate", label: "Recreate from staged changes" },
 };
 
 export function WorkspaceCopyUpdates({ workspace, updates = workspace.working_copy_updates, withinDetail, ...actions }: CopyUpdateActions & {
@@ -89,6 +92,8 @@ function CopyUpdateReview({ update, buildState, roleName, disabled, request, ret
   const [loaded, setLoaded] = useState<{ offset: number; read: number; buildState: string; result: WorkingCopyUpdateReview }>();
   const [error, setError] = useState<string>();
   const [resolving, setResolving] = useState(false);
+  const [confirmRecreation, setConfirmRecreation] = useState<{ previous: WorkingCopyPreparation | undefined }>();
+  const cancelRecreation = useRef<HTMLButtonElement>(null);
   const [selected, setSelected] = useState<WorkingCopyUpdateFile>();
   const heading = useRef<HTMLHeadingElement>(null);
   const paneBody = useRef<HTMLDivElement>(null);
@@ -98,6 +103,9 @@ function CopyUpdateReview({ update, buildState, roleName, disabled, request, ret
   const loading = loaded?.offset !== offset || loaded.read !== reload || loaded.buildState !== buildState;
   const review = loaded?.buildState === buildState ? loaded.result : undefined;
   const action = review === undefined ? undefined : copyUpdateActions[review.status];
+  const previousPreparation = review?.previous_preparation;
+  const recreationOpen = confirmRecreation !== undefined && action?.resolution === "recreate" &&
+    confirmRecreation.previous?.id === previousPreparation?.id;
   const effectID = `copy-update-effect-${update.id}`;
   const busy = (loading && error === undefined) || resolving;
 
@@ -142,16 +150,18 @@ function CopyUpdateReview({ update, buildState, roleName, disabled, request, ret
     setReload((n) => n + 1);
   }
 
-  async function resolve() {
-    if (action === undefined) return;
+  async function resolve(resolution: ResolveWorkingCopyUpdateRequest["resolution"], previous?: WorkingCopyPreparation) {
     setResolving(true);
     setError(undefined);
-    const answer = await request("resolve_working_copy_update", { update_id: update.id, resolution: action.resolution });
+    const answer = previous === undefined
+      ? await request("resolve_working_copy_update", { update_id: update.id, resolution })
+      : await request("retry_working_copy_recreation", { update_id: update.id, preparation_id: previous.id });
     setResolving(false);
-    if (answer.ok) {
+    setConfirmRecreation(undefined);
+    if (answer.ok && resolution !== "recreate") {
       onResolved();
     } else {
-      setError(answer.message);
+      if (!answer.ok) setError(answer.message);
       setReload((n) => n + 1);
     }
   }
@@ -172,13 +182,22 @@ function CopyUpdateReview({ update, buildState, roleName, disabled, request, ret
           {review === undefined
             ? error === undefined ? <p role="status">Checking the working copy…</p> : null
             : <p id={effectID}>{copyUpdateEffect(review.status)}</p>}
+          {previousPreparation === undefined ? null : <p>
+            {previousPreparation.folder === undefined
+              ? "Highbay could not find the previous preparation at its saved location. A fresh attempt can start."
+              : <>Highbay could not verify the previous preparation at <code className="change-file-text">{previousPreparation.folder}</code>.
+                A fresh attempt leaves that folder in place.</>}
+          </p>}
           {error === undefined ? null : <p className="workspace-error" role="alert">{error}</p>}
           <div className="adoption-actions">
-            {action === undefined || error !== undefined ? (
+            {action === undefined || (error !== undefined && (loading || previousPreparation === undefined)) ? (
               <Button variant="secondary" disabled={disabled} busy={busy} onClick={checkAgain}>Check again</Button>
             ) : (
-              <Button variant="primary" disabled={disabled} busy={busy || error !== undefined}
-                aria-describedby={effectID} onClick={() => void resolve()}>
+              <Button variant="primary" disabled={disabled} busy={busy}
+                aria-describedby={effectID} onClick={() => {
+                  if (action.resolution === "recreate") setConfirmRecreation({ previous: previousPreparation });
+                  else void resolve(action.resolution);
+                }}>
                 {action.label}
               </Button>
             )}
@@ -207,6 +226,23 @@ function CopyUpdateReview({ update, buildState, roleName, disabled, request, ret
       </div>
       {selected === undefined ? null : <CopyUpdateFile key={selected.key} updateID={update.id} file={selected}
         disabled={disabled} request={request} />}
+      <ModalDialog id={`copy-recreate-${update.id}`} open={recreationOpen}
+        title="Recreate the deleted working copy?" initialFocus={cancelRecreation} dismissible={!resolving}
+        onClose={() => setConfirmRecreation(undefined)}
+        footer={<>
+          <Button ref={cancelRecreation} variant="secondary" disabled={resolving}
+            onClick={() => setConfirmRecreation(undefined)}>Cancel</Button>
+          <Button variant="primary" disabled={disabled} busy={resolving}
+            onClick={() => void resolve("recreate", confirmRecreation?.previous)}>
+            {confirmRecreation?.previous === undefined ? "Recreate deleted copy" : "Start a fresh recreation"}
+          </Button>
+        </>}>
+        <p>Recreate only if you deleted the original. Stop editing the copy and let Git commands finish.</p>
+        <p>Highbay can recreate the files Git had staged. Unstaged edits, untracked files and ignored files can only come from the original folder.</p>
+        <p>If you moved the original, return it to this folder. A recreated folder would share its Git staging area with the moved copy.</p>
+        {confirmRecreation?.previous?.folder === undefined ? null :
+          <p>The previous preparation stays at <code className="change-file-text">{confirmRecreation.previous.folder}</code>.</p>}
+      </ModalDialog>
     </DetailPane>
   );
 }
@@ -249,6 +285,8 @@ function copyUpdateEffect(status: WorkingCopyUpdateReview["status"]): string {
       return "The updated files and staged changes are in place. Finish update moves the branch to the commit they came from.";
     case "ready_to_release":
       return "The affected files and staged changes agree with the branch. Release working copy lets Highbay use it again.";
+    case "ready_to_recreate":
+      return "Return the original working copy here if you moved it. If you deleted it, stop editing the copy and recreate the files Git had staged. You can review the recreated copy before releasing it.";
     case "mixed":
       return "Some affected files or staged changes differ from the recorded update. Compare the committed versions below with your copy. Save any work you want to keep outside this working copy, then restore only the affected files and staged changes to match the checked-out branch.";
     case "ready_to_restore":
@@ -260,7 +298,19 @@ function copyUpdateEffect(status: WorkingCopyUpdateReview["status"]): string {
     case "copy_missing":
       return "Return the original working copy to this folder to continue.";
     case "copy_replaced":
-      return "This folder now holds a different copy. Save that copy elsewhere before returning the original.";
+      return "This path now holds a different file or folder. Move it somewhere safe before returning the original or checking again.";
+    case "registration_gone":
+      return "Git no longer has the original copy’s staging area. Recover the original working copy and its Git registration from a backup, then check again.";
+    case "registration_changed":
+      return "Git records a different working copy here or records the original elsewhere. Return the original with its Git registration, then check again.";
+    case "registration_locked":
+      return "Git has locked the original working copy’s registration. Check with the person who locked it before trying again.";
+    case "branch_changed":
+      return "The registered branch or commit has changed since the interrupted update. Return the original copy to review its current files.";
+    case "staged_state_unusable":
+      return "Highbay could not verify the original copy’s staging area. Return the original folder if you have it, then check again.";
+    case "recreation_unsupported":
+      return "Highbay cannot safely publish the recreated copy on this filesystem. Return the original folder if you have it.";
     case "busy":
       return "Git or Highbay is using this copy. Check again after that operation ends.";
     case "git_index_locked":

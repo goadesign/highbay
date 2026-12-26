@@ -5049,6 +5049,21 @@ the current assignment.
 - **Release working copy** clears the hold when the affected files and staged
   changes agree with the branch. All Git refs and files stay in place. This
   action is also available after dropping or replacing the build.
+- If the working folder was moved, return the original folder and choose
+  **Check again**. Move any unrelated file or folder at that path to safety
+  first. If you deleted the original, **Recreate from staged changes** is
+  available when Git still holds the original registration and its staging
+  area can be verified. Stop editing the copy and let Git commands finish
+  before you confirm deletion. The recreated folder contains the files Git
+  had staged, including staged edits. Unstaged edits, untracked files and
+  ignored files can only come from the original folder. Recreating a folder
+  when the original was moved would leave the two copies sharing one Git
+  staging area. After recreation, review the copy and choose the action
+  Highbay offers. The hold stays in place until that action succeeds.
+- If Highbay could not verify an earlier preparation, the review shows where
+  it kept those files when the folder is still there. Confirm a fresh
+  recreation to leave that folder in place and prepare the staged files again.
+  Return the original folder instead if you moved it.
 - If the affected paths disagree, compare the two recorded versions with
   the files and the staged changes in the checkout. Save any versions you
   intend to keep outside the checkout. Restore only the affected files and
@@ -5065,9 +5080,16 @@ its comparison. It returns `commit_unavailable` (`409`) if Git no longer
 has one of the two commits. Both reads leave the checkout unchanged.
 
 The owner calls `POST /workspace/working-copy-updates/{update_id}/resolve` with
-`resolution` set to `finish`, `restore`, or `release`. Highbay rechecks the exact
-operation and the selected action before applying it. A changed copy or an
-action that no longer applies returns `conflict` (`409`).
+`resolution` set to `finish`, `restore`, `release`, or `recreate`. Send `recreate`
+only after confirming the original is deleted and edits have stopped.
+Highbay rechecks the exact operation and the selected action before applying
+it. A changed copy or an action that no longer applies returns `conflict`
+(`409`). After a successful recreate, read the update again for the next action.
+
+When the review includes `previous_preparation`, the owner can
+`POST /workspace/working-copy-updates/{update_id}/retry-recreation` with its
+`id` as `preparation_id`. Highbay preserves that preparation and starts a
+fresh one. A stale ID returns `conflict` (`409`).
 
 #### `verify_build_target`
 

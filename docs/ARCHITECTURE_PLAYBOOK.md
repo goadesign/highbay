@@ -1328,6 +1328,27 @@ update that is no longer current. Highbay rechecks those same conditions before 
 back the previous files and clearing the hold. A checkout that coherently
 agrees with its branch can be released without a Git write.
 
+The record also identifies the original Git registration. When the checkout
+folder is missing and the owner confirms deletion, testwriter verifies the
+registration, branch and index before it claims a private preparation folder in
+the Git administration area. The control plane saves the claimed folder's identity
+before testwriter fills it from the staging area. Testwriter rechecks the
+index and prepared files, then uses one no-replace rename to publish the
+complete folder. A returning original or unrelated folder wins the path and
+is left alone. Testwriter prepares and publishes the folder outside the card
+lock. Git locks and unverifiable staged data stop recreation.
+
+The same identity lets a restart recognize a complete private preparation or
+a published folder. A partial or changed preparation stays where it is. The
+control plane records the ambiguous attempt with an opaque ID and shows its
+location in the owner's review. A fresh retry must name that attempt. It
+claims and records a new folder before writing, keeping the earlier folder.
+When the folder was already published, Highbay only records its identity
+and checks its current condition. It never repeats file writes in the
+published folder. The hold continues to block assignment and report work
+until the owner chooses an available resolution. A subsequent file edit is
+handled by that resolution's fresh inspection.
+
 Dependency updates publish the new shared base and mark editing copies as
 waiting to adopt it before attempting the requesting Builder's copy update.
 A copy refusal leaves that shared base available. The Builder's copy turn

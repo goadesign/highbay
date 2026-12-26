@@ -15,6 +15,14 @@ import (
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
+// copyUpdateObservation combines the existing checkout facts with the evidence
+// needed only while its original folder is missing or a recreation is pending.
+type copyUpdateObservation struct {
+	testwriter.CopyAdvanceObservation
+	missing    testwriter.MissingCopyState
+	recreation testwriter.CopyRecreationObservation
+}
+
 // copyUpdatePageSize keeps the review's list readable in the detail pane.
 const copyUpdatePageSize = 50
 
@@ -27,7 +35,7 @@ func (c *ControlPlane) GetWorkingCopyUpdate(
 	defer span.End()
 	result := &genhighbay.WorkingCopyUpdateReview{Files: []*genhighbay.WorkingCopyUpdateFile{}}
 	err := c.inspectWorkingCopyUpdate(ctx, string(p.UpdateID),
-		func(work context.Context, _ testwriter.WorkingCopy, update workingCopyUpdate, observed testwriter.CopyAdvanceObservation) error {
+		func(work context.Context, _ testwriter.WorkingCopy, update workingCopyUpdate, observed copyUpdateObservation) error {
 			var start int
 			if p.Offset != nil {
 				start = *p.Offset
@@ -41,11 +49,19 @@ func (c *ControlPlane) GetWorkingCopyUpdate(
 			if err != nil {
 				return err
 			}
-			status, err := c.copyUpdateReviewStatus(state, update, observed.State)
+			status, err := c.copyUpdateReviewStatus(state, update, observed)
 			if err != nil {
 				return err
 			}
 			result.Status = status
+			if status == "ready_to_recreate" && update.PreparationToPreserve != "" {
+				result.PreviousPreparation = &genhighbay.WorkingCopyPreparation{
+					ID: genhighbay.WorkingCopyPreparationID(update.PreparationToPreserve),
+				}
+				if path := observed.recreation.PrivateFolder; path != "" {
+					result.PreviousPreparation.Folder = &path
+				}
+			}
 			return nil
 		})
 	if err != nil {
@@ -100,16 +116,40 @@ func (c *ControlPlane) GetWorkingCopyUpdateFile(
 
 // ResolveWorkingCopyUpdate applies only the owner-selected effect. Finishing
 // a current update moves its branch. Restoring an obsolete update puts back
-// the affected paths. Releasing a coherent copy clears the hold.
+// the affected paths. Releasing a coherent copy clears the hold. Recreating a
+// deleted folder installs its staged files and keeps the hold for review.
 func (c *ControlPlane) ResolveWorkingCopyUpdate(
 	ctx context.Context, p *genhighbay.ResolveWorkingCopyUpdatePayload,
 ) error {
+	return c.resolveWorkingCopyUpdate(ctx, string(p.UpdateID), p.Resolution, nil)
+}
+
+// RetryWorkingCopyRecreation replaces the exact ambiguous preparation the
+// owner reviewed with a new one while leaving the earlier folder in place.
+func (c *ControlPlane) RetryWorkingCopyRecreation(
+	ctx context.Context, p *genhighbay.RetryWorkingCopyRecreationPayload,
+) error {
+	return c.resolveWorkingCopyUpdate(ctx, string(p.UpdateID), "recreate", &p.PreparationID)
+}
+
+// resolveWorkingCopyUpdate keeps the working-copy turn shared by the initial
+// recreation, an explicit retry, and the actions that release a hold.
+func (c *ControlPlane) resolveWorkingCopyUpdate(
+	ctx context.Context, id, resolution string, retry *genhighbay.WorkingCopyPreparationID,
+) error {
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.resolve_working_copy_update")
 	defer span.End()
-	err := c.inspectWorkingCopyUpdate(ctx, string(p.UpdateID),
-		func(ctx context.Context, copy testwriter.WorkingCopy, update workingCopyUpdate, observed testwriter.CopyAdvanceObservation) error {
-			if err := c.resolveCopyUpdate(ctx, copy, update, observed.State, p.Resolution); err != nil {
+	err := c.inspectWorkingCopyUpdate(ctx, id,
+		func(ctx context.Context, copy testwriter.WorkingCopy, update workingCopyUpdate, observed copyUpdateObservation) error {
+			if err := c.resolveCopyUpdate(ctx, copy, update, observed, resolution, retry); err != nil {
 				return err
+			}
+			if resolution == "recreate" {
+				return nil
+			}
+			if update.Recreation.Stage != "" && update.PreparationToPreserve == "" &&
+				observed.recreation.State == testwriter.CopyRecreationOriginal {
+				c.cleanupUnusedCopyRecreation(ctx, span, update)
 			}
 			if update.Slot == testerCopySlot {
 				select {
@@ -125,11 +165,11 @@ func (c *ControlPlane) ResolveWorkingCopyUpdate(
 	return copyUpdateReviewError(span, err)
 }
 
-// resolveCopyUpdate checks availability under the card lock. Restore releases
-// that lock before writing files. The copy turn still protects the saved hold.
+// resolveCopyUpdate checks availability under the card lock. Restore and
+// recreate release it before writing files. The copy turn protects the hold.
 func (c *ControlPlane) resolveCopyUpdate(
 	ctx context.Context, copy testwriter.WorkingCopy, update workingCopyUpdate,
-	observed testwriter.CopyAdvanceState, resolution string,
+	observed copyUpdateObservation, resolution string, retry *genhighbay.WorkingCopyPreparationID,
 ) error {
 	c.mu.Lock()
 	state, err := c.cards.loadProjectBuilds()
@@ -142,6 +182,22 @@ func (c *ControlPlane) resolveCopyUpdate(
 		c.mu.Unlock()
 		return err
 	}
+	if resolution == "recreate" {
+		c.mu.Unlock()
+		if retry != nil {
+			if status == "ready_to_recreate" && update.PreparationToPreserve != "" &&
+				string(*retry) == update.PreparationToPreserve {
+				return c.recreateCopyUpdate(ctx, update, observed.recreation.State)
+			}
+		} else if update.PreparationToPreserve == "" {
+			installed := observed.recreation.State == testwriter.CopyRecreationInstalled &&
+				observed.State != testwriter.CopyAdvanceMissingFolder && observed.State != testwriter.CopyAdvanceDifferentFolder
+			if status == "ready_to_recreate" || installed {
+				return c.recreateCopyUpdate(ctx, update, observed.recreation.State)
+			}
+		}
+		return genhighbay.MakeConflict(errors.New("Read the current working copy review before recreating it."))
+	}
 	if resolution == "restore" && status == "ready_to_restore" {
 		c.mu.Unlock()
 		return c.restoreCopyUpdate(ctx, copy, update, observed)
@@ -149,7 +205,7 @@ func (c *ControlPlane) resolveCopyUpdate(
 	defer c.mu.Unlock()
 	switch {
 	case resolution == "finish" && status == "ready_to_finish":
-		if err := copy.FinishCopyAdvance(ctx, update.Advance); err != nil {
+		if err := copy.FinishCopyAdvance(ctx, update.inspectedAdvance(observed.recreation.State)); err != nil {
 			return err
 		}
 	case resolution == "release" && status == "ready_to_release":
@@ -162,11 +218,11 @@ func (c *ControlPlane) resolveCopyUpdate(
 // restoreCopyUpdate completes the admitted restoration even if the browser
 // disconnects. It clears only the exact record after Git confirms the result.
 func (c *ControlPlane) restoreCopyUpdate(
-	ctx context.Context, copy testwriter.WorkingCopy, update workingCopyUpdate, observed testwriter.CopyAdvanceState,
+	ctx context.Context, copy testwriter.WorkingCopy, update workingCopyUpdate, observed copyUpdateObservation,
 ) error {
 	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), layoutReadTimeout)
 	defer cancel()
-	if err := copy.RestoreCopyAdvance(work, update.Advance, observed); err != nil {
+	if err := copy.RestoreCopyAdvance(work, update.inspectedAdvance(observed.recreation.State), observed.State); err != nil {
 		if errors.Is(err, testwriter.ErrCopyAdvanceChanged) {
 			return genhighbay.MakeConflict(errors.New("The working copy changed. Review its current state before restoring files."))
 		}
@@ -179,7 +235,7 @@ func (c *ControlPlane) restoreCopyUpdate(
 // the exact record before observing the branch's affected paths.
 func (c *ControlPlane) inspectWorkingCopyUpdate(
 	ctx context.Context, id string,
-	visit func(context.Context, testwriter.WorkingCopy, workingCopyUpdate, testwriter.CopyAdvanceObservation) error,
+	visit func(context.Context, testwriter.WorkingCopy, workingCopyUpdate, copyUpdateObservation) error,
 ) error {
 	if err := c.requireCopyUpdateOwner(ctx); err != nil {
 		return err
@@ -197,20 +253,43 @@ func (c *ControlPlane) inspectWorkingCopyUpdate(
 	case turn <- struct{}{}:
 		defer func() { <-turn }()
 	default:
-		return visit(ctx, testwriter.WorkingCopy{}, update,
-			testwriter.CopyAdvanceObservation{State: testwriter.CopyAdvanceBusy})
+		return visit(ctx, testwriter.WorkingCopy{}, update, copyUpdateObservation{
+			CopyAdvanceObservation: testwriter.CopyAdvanceObservation{State: testwriter.CopyAdvanceBusy},
+		})
+	}
+	var observed copyUpdateObservation
+	if update.Recreation.Stage != "" {
+		observed.recreation, err = testwriter.InspectCopyRecreation(
+			ctx, c.activeWorkspaceDir, update.role(), update.Advance, update.Recreation,
+		)
+		var changed *testwriter.MissingCopyError
+		if errors.As(err, &changed) {
+			observed.State = testwriter.CopyAdvanceMissingFolder
+			observed.missing = changed.State
+			return visit(ctx, testwriter.WorkingCopy{}, update, observed)
+		}
+		if err != nil {
+			return err
+		}
 	}
 	copy, found, err := testwriter.OpenCopy(ctx, c.activeWorkspaceDir, update.role())
-	if err != nil {
-		if errors.Is(err, testwriter.ErrFolderInUse) {
-			return visit(ctx, copy, update, testwriter.CopyAdvanceObservation{State: testwriter.CopyAdvanceDifferentFolder})
-		}
+	switch {
+	case errors.Is(err, testwriter.ErrFolderInUse):
+		observed.State = testwriter.CopyAdvanceDifferentFolder
+		return visit(ctx, copy, update, observed)
+	case err != nil:
 		return err
+	case !found:
+		if observed.recreation.State == testwriter.CopyRecreationInstalled {
+			return visit(ctx, copy, update, copyUpdateObservation{
+				CopyAdvanceObservation: testwriter.CopyAdvanceObservation{State: testwriter.CopyAdvanceBusy},
+			})
+		}
+		observed.State = testwriter.CopyAdvanceMissingFolder
+		observed.missing, err = testwriter.InspectMissingCopy(ctx, c.activeWorkspaceDir, update.role(), update.Advance)
+	default:
+		observed.CopyAdvanceObservation, err = copy.InspectCopyAdvance(ctx, update.inspectedAdvance(observed.recreation.State))
 	}
-	if !found {
-		return visit(ctx, copy, update, testwriter.CopyAdvanceObservation{State: testwriter.CopyAdvanceMissingFolder})
-	}
-	observed, err := copy.InspectCopyAdvance(ctx, update.Advance)
 	if err != nil {
 		return err
 	}
@@ -306,13 +385,13 @@ func (c *ControlPlane) readCopyUpdateFiles(
 // copyUpdateReviewStatus derives the same readiness in the inspection and
 // each resolution. The caller holds the card lock.
 func (c *ControlPlane) copyUpdateReviewStatus(
-	state projectBuilds, update workingCopyUpdate, observed testwriter.CopyAdvanceState,
+	state projectBuilds, update workingCopyUpdate, observed copyUpdateObservation,
 ) (string, error) {
 	saved := state.copyUpdate(update.Slot)
 	if saved == nil || *saved != update {
 		return "", genhighbay.MakeNotFound(errors.New("This working copy update is no longer open."))
 	}
-	switch observed {
+	switch observed.State {
 	case testwriter.CopyAdvanceOriginal, testwriter.CopyAdvanceFinished:
 		return "ready_to_release", nil
 	case testwriter.CopyAdvanceInstalled, testwriter.CopyAdvanceRestoreBlocked:
@@ -321,7 +400,7 @@ func (c *ControlPlane) copyUpdateReviewStatus(
 			return "", err
 		}
 		if !current {
-			if observed == testwriter.CopyAdvanceRestoreBlocked {
+			if observed.State == testwriter.CopyAdvanceRestoreBlocked {
 				return "restore_blocked", nil
 			}
 			return "ready_to_restore", nil
@@ -331,7 +410,7 @@ func (c *ControlPlane) copyUpdateReviewStatus(
 		}
 		return "ready_to_finish", nil
 	case testwriter.CopyAdvanceMissingFolder:
-		return "copy_missing", nil
+		return missingCopyReviewStatus(observed.missing), nil
 	case testwriter.CopyAdvanceDifferentFolder:
 		return "copy_replaced", nil
 	case testwriter.CopyAdvanceBusy:

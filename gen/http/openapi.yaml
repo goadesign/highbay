@@ -12165,7 +12165,7 @@ paths:
             tags:
                 - highbay
             summary: resolve_working_copy_update highbay
-            description: Use the action the owner selected after reading the saved update. Finish moves the branch of a current assignment when its exact files and staged entries are already installed. Restore puts the affected files and staged entries of an obsolete update back to the checked-out commit when the installed versions still match and nothing blocks the write. Release clears the hold after the affected paths agree with the branch. Read get_workspace for the current state.
+            description: Use the action the owner selected after reading the saved update. Finish moves the branch of a current assignment when its exact files and staged entries are already installed. Restore puts the affected files and staged entries of an obsolete update back to the checked-out commit when the installed versions still match and nothing blocks the write. Release clears the hold after the affected paths agree with the branch. The owner chooses Recreate only after confirming the original folder was deleted and edits have stopped. It recreates the files from the original Git staging area at the missing path and keeps the hold for review. Read get_working_copy_update for the current state.
             operationId: highbay#resolve_working_copy_update
             parameters:
                 - name: update_id
@@ -12212,6 +12212,68 @@ paths:
                     description: 'unavailable: Highbay could not read the copy or save the result.'
                     schema:
                         $ref: '#/definitions/HighbayResolveWorkingCopyUpdateUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/working-copy-updates/{update_id}/retry-recreation:
+        post:
+            tags:
+                - highbay
+            summary: retry_working_copy_recreation highbay
+            description: Start a fresh preparation after the project owner reviews and confirms the previous ambiguous preparation. The previous folder is preserved. The owner confirms the original was deleted and edits have stopped. The update stays held for review.
+            operationId: highbay#retry_working_copy_recreation
+            parameters:
+                - name: update_id
+                  in: path
+                  description: Identity of one recorded Builder or Tester branch update.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+                - name: retry_working_copy_recreation_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayRetryWorkingCopyRecreationRequestBody'
+                    required:
+                        - preparation_id
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayRetryWorkingCopyRecreationForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The named preparation is no longer the one awaiting the owner''s retry, or the copy cannot currently be recreated.'
+                    schema:
+                        $ref: '#/definitions/HighbayRetryWorkingCopyRecreationConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the copy or save the result.'
+                    schema:
+                        $ref: '#/definitions/HighbayRetryWorkingCopyRecreationUnavailableResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
@@ -44971,14 +45033,15 @@ definitions:
         properties:
             resolution:
                 type: string
-                description: Finish moves the current branch. Restore puts the previous files back and clears the hold. Release clears the hold on a coherent copy.
-                example: restore
+                description: Finish moves the current branch. Restore puts the previous files back and clears the hold. Release clears the hold on a coherent copy. Recreate confirms deletion and puts the staged files in a missing folder, keeping the hold.
+                example: recreate
                 enum:
                     - finish
                     - restore
                     - release
+                    - recreate
         example:
-            resolution: restore
+            resolution: recreate
         required:
             - resolution
     HighbayResolveWorkingCopyUpdateUnavailableResponseBody:
@@ -46262,6 +46325,148 @@ definitions:
             name: bad_request
             temporary: true
             timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRetryWorkingCopyRecreationConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRetryWorkingCopyRecreationForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRetryWorkingCopyRecreationRequestBody:
+        title: HighbayRetryWorkingCopyRecreationRequestBody
+        type: object
+        properties:
+            preparation_id:
+                type: string
+                description: The previous preparation the owner chose to preserve. Read it from get_working_copy_update.
+                example: e12e58a0d8fcacc254aeff0225574d48
+                pattern: ^[0-9a-f]{32}$
+        example:
+            preparation_id: e12e58a0d8fcacc254aeff0225574d48
+        required:
+            - preparation_id
+    HighbayRetryWorkingCopyRecreationUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
         required:
             - name
             - id
@@ -87528,6 +87733,26 @@ definitions:
         required:
             - name
             - key
+    WorkingCopyPreparation:
+        title: WorkingCopyPreparation
+        type: object
+        properties:
+            folder:
+                type: string
+                description: The local path of the preserved preparation when Highbay can still verify that exact folder.
+                example: "0"
+                minLength: 1
+            id:
+                type: string
+                description: The preparation to name when choosing a fresh retry.
+                example: e12e58a0d8fcacc254aeff0225574d48
+                pattern: ^[0-9a-f]{32}$
+        description: The previous preparation that the project owner can preserve while starting a fresh recreation.
+        example:
+            folder: "0"
+            id: e12e58a0d8fcacc254aeff0225574d48
+        required:
+            - id
     WorkingCopyUpdate:
         title: WorkingCopyUpdate
         type: object
@@ -87621,14 +87846,17 @@ definitions:
                 example: 6924446391195589580
                 format: int64
                 minimum: 1
+            previous_preparation:
+                $ref: '#/definitions/WorkingCopyPreparation'
             status:
                 type: string
-                description: Whether the update can finish, the previous files can be restored, the copy can be released, or what keeps the copy held.
-                example: mixed
+                description: Whether the update can finish, the previous files can be restored, a deleted copy can be recreated, the copy can be released, or what keeps the copy held.
+                example: ready_to_recreate
                 enum:
                     - ready_to_finish
                     - ready_to_restore
                     - ready_to_release
+                    - ready_to_recreate
                     - restore_blocked
                     - mixed
                     - paused
@@ -87637,6 +87865,12 @@ definitions:
                     - busy
                     - git_index_locked
                     - evidence_missing
+                    - registration_gone
+                    - registration_changed
+                    - registration_locked
+                    - branch_changed
+                    - staged_state_unusable
+                    - recreation_unsupported
             total_paths:
                 type: integer
                 description: Number of known affected tracked paths across all pages.
@@ -87654,7 +87888,10 @@ definitions:
                 - key: 8tm
                   name: Est beatae.
             next_offset: 6924446391195589580
-            status: mixed
+            previous_preparation:
+                folder: "0"
+                id: e12e58a0d8fcacc254aeff0225574d48
+            status: ready_to_recreate
             total_paths: 7561649418136011433
         required:
             - status

@@ -84,6 +84,7 @@ type Endpoints struct {
 	GetWorkingCopyUpdate           goa.Endpoint
 	GetWorkingCopyUpdateFile       goa.Endpoint
 	ResolveWorkingCopyUpdate       goa.Endpoint
+	RetryWorkingCopyRecreation     goa.Endpoint
 	ListChanges                    goa.Endpoint
 	WaitForChanges                 goa.Endpoint
 	SubmitBrief                    goa.Endpoint
@@ -257,6 +258,7 @@ func NewEndpoints(s Service) *Endpoints {
 		GetWorkingCopyUpdate:           NewGetWorkingCopyUpdateEndpoint(s),
 		GetWorkingCopyUpdateFile:       NewGetWorkingCopyUpdateFileEndpoint(s),
 		ResolveWorkingCopyUpdate:       NewResolveWorkingCopyUpdateEndpoint(s),
+		RetryWorkingCopyRecreation:     NewRetryWorkingCopyRecreationEndpoint(s),
 		ListChanges:                    NewListChangesEndpoint(s),
 		WaitForChanges:                 NewWaitForChangesEndpoint(s),
 		SubmitBrief:                    NewSubmitBriefEndpoint(s),
@@ -420,6 +422,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetWorkingCopyUpdate = m(e.GetWorkingCopyUpdate)
 	e.GetWorkingCopyUpdateFile = m(e.GetWorkingCopyUpdateFile)
 	e.ResolveWorkingCopyUpdate = m(e.ResolveWorkingCopyUpdate)
+	e.RetryWorkingCopyRecreation = m(e.RetryWorkingCopyRecreation)
 	e.ListChanges = m(e.ListChanges)
 	e.WaitForChanges = m(e.WaitForChanges)
 	e.SubmitBrief = m(e.SubmitBrief)
@@ -1114,6 +1117,15 @@ func NewResolveWorkingCopyUpdateEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*ResolveWorkingCopyUpdatePayload)
 		return nil, s.ResolveWorkingCopyUpdate(ctx, p)
+	}
+}
+
+// NewRetryWorkingCopyRecreationEndpoint returns an endpoint function that
+// calls the method "retry_working_copy_recreation" of service "highbay".
+func NewRetryWorkingCopyRecreationEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RetryWorkingCopyRecreationPayload)
+		return nil, s.RetryWorkingCopyRecreation(ctx, p)
 	}
 }
 

@@ -2919,7 +2919,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
 // runServicePlacementScenario reads saved placements and opens Design checks
 // for unresolved paths.
 // runInterruptedCopyUpdateScenario keeps an open owner review across a
-// dropped Build and restores the previous files through the owner action.
+// dropped Build, recreates a deleted copy and restores its previous files.
 async function runInterruptedCopyUpdateScenario(dt, input) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
@@ -2931,6 +2931,13 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   const finish = button("Finish update", ".dp");
   const release = button("Release working copy", ".dp");
   const restore = button("Restore previous files", ".dp");
+  const recreate = button("Recreate from staged changes", ".dp");
+  const recreationDialog = 'document.querySelector("dialog[id^=copy-recreate-][open]")';
+  const dismissRecreation = button("Cancel", "dialog[id^=copy-recreate-][open]");
+  const confirmRecreation = button("Recreate deleted copy", "dialog[id^=copy-recreate-][open]");
+  const confirmRetry = button("Start a fresh recreation", "dialog[id^=copy-recreate-][open]");
+  const resolutions = () => tab.requests.filter(({ method, url }) => method === "POST" &&
+    (url.endsWith("/resolve") || url.endsWith("/retry-recreation")));
   const openFile = `document.querySelector(${JSON.stringify('.dp button[aria-label="Open ' + input.affected + '"]')})`;
   const backToFiles = 'document.querySelector(\'.dp button[aria-label="Back to the working copy review"]\')';
   const wait = async (condition, message) => {
@@ -2976,6 +2983,7 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   assert.equal(tab.requests.filter(({ method, url }) => method === "POST" && url.endsWith("/resolve")).length, 1);
   await capture("build-copy-update-can-finish", finish);
   await act("drop-copy-update-build");
+  await act("delete-copy-update-folder");
   const project = input.origin + "/views";
   await navigate(tab, project);
   await wait(`Boolean(${review})`, "Project lost the update after Drop");
@@ -2983,10 +2991,9 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   await captureCopyUpdateReference(dt, input, "project", viewports);
   await evaluate(tab, `(${review}).focus()`);
   await pressEnter(tab);
-  await wait(`Boolean(${restore}) && document.querySelector(".dp")?.textContent.includes("earlier assignment")
-    && document.querySelector(".dp")?.textContent.includes("Stop editing this copy")
-    && !(${finish}) && !(${release})`, "The dropped update did not explain and offer restoration alone");
-  await capture("project-copy-update-can-restore", restore);
+  await wait(`Boolean(${recreate}) && Boolean(${openFile}) && document.querySelector(".dp")?.textContent.includes("Return the original")
+    && !(${finish}) && !(${release}) && !(${restore})`, "The missing copy did not explain the owner’s choices");
+  await capture("project-copy-update-can-recreate", recreate);
   await evaluate(tab, `(${openFile}).focus()`);
   await pressEnter(tab);
   await wait(`document.querySelector(".dp [role='tabpanel']")?.textContent.includes("+package shipping")
@@ -3007,12 +3014,45 @@ async function runInterruptedCopyUpdateScenario(dt, input) {
   await evaluate(tab, `(${backToFiles}).focus()`);
   await pressEnter(tab);
   await wait(`document.activeElement === (${openFile})`, "Back did not return focus to the opened file row");
+  const openRecreation = async () => {
+    await evaluate(tab, `(${recreate}).focus()`);
+    await pressEnter(tab);
+    await wait(`(${recreationDialog})?.textContent.includes("share its Git staging area")
+      && (${recreationDialog})?.textContent.includes("Unstaged edits")
+      && document.activeElement === (${dismissRecreation})`, "Recreation did not require informed confirmation");
+  };
+  await openRecreation();
+  await capture("project-copy-update-recreate-confirmation", dismissRecreation);
+  await pressEnter(tab);
+  await wait(`!(${recreationDialog}) && document.activeElement === (${recreate})`, "Cancel did not return focus to Recreate");
+  assert.equal(resolutions().length, 1);
+  await act("prepare-unverified-copy");
+  await openRecreation();
+  await evaluate(tab, `(${confirmRecreation}).focus()`);
+  await pressEnter(tab);
+  await wait(`!(${recreationDialog}) && Boolean(${recreate}) && document.querySelector(".dp")?.textContent.includes("highbay-recreate-")`,
+    "Refusal did not identify the preserved preparation or offer a fresh attempt");
+  assert.deepEqual(resolutions().map(({ status }) => status), [204, 409]);
+  await capture("project-copy-update-can-retry-recreation", recreate);
+  await openRecreation();
+  await wait(`Boolean(${confirmRetry}) && (${recreationDialog})?.textContent.includes("The previous preparation stays at")`,
+    "The fresh recreation did not confirm which folder stays in place");
+  await capture("project-copy-update-confirm-retry", dismissRecreation);
+  await evaluate(tab, `(${confirmRetry}).focus()`);
+  await pressEnter(tab);
+  await wait(`Boolean(${restore}) && document.querySelector(".dp")?.textContent.includes("earlier assignment")
+    && document.querySelector(".dp")?.textContent.includes("Stop editing this copy")
+    && !(${finish}) && !(${release})`, "Recreation did not keep the obsolete update held for restoration");
+  assert.deepEqual(resolutions().map(({ status }) => status), [204, 409, 204]);
+  assert(resolutions().at(-1).url.endsWith("/retry-recreation"));
+  await wait(`document.activeElement === (${restore})`,
+    "Recreation did not keep keyboard focus on the next recovery action");
+  await capture("project-copy-update-can-restore", restore);
   await evaluate(tab, `(${restore}).focus()`);
   await pressEnter(tab);
   await wait(`!document.querySelector(".dp") && !(${review}) && document.activeElement.id === "highbay-workspace-view"`,
     "Restoring the copy did not return focus to the project");
-  const writes = tab.requests.filter(({ method, url }) => method === "POST" && url.endsWith("/resolve"));
-  assert.deepEqual(writes.map(({ status }) => status), [204, 204]);
+  assert.deepEqual(resolutions().map(({ status }) => status), [204, 409, 204, 204]);
   await navigate(tab, project);
   await wait(`Boolean(document.querySelector("main")) && !(${review})`, "The resolved update returned after reload");
   await capture("project-copy-update-restored", 'document.getElementById("highbay-workspace-view")');
