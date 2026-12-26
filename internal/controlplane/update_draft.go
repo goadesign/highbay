@@ -57,18 +57,18 @@ func (c *ControlPlane) UpdateDraft(ctx context.Context) (*genhighbay.DraftUpdate
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.update_draft")
 	defer span.End()
 	result := &genhighbay.DraftUpdateResult{DraftFolder: filepath.Join(wsDir, draftFolderName), Taken: []string{}, Merged: []string{}, ToCorrect: []*genhighbay.DraftCorrection{}}
-	err := c.withDraftSnapshot(ctx, wsDir, dev, ino, func(project, draft *os.Root, list madeFromRecord) error {
-		if err := c.applyDraftRequest(ctx, project, draft, &list, result); err != nil {
+	err := c.withDraftSnapshot(ctx, wsDir, dev, ino, func(project, draft *os.Root, list madeFromRecord, entryDir string) error {
+		if err := c.applyDraftRequest(ctx, project, draft, &list, entryDir, result); err != nil {
 			return err
 		}
 		if len(result.ToCorrect) > 0 {
 			return nil
 		}
-		draftFiles, err := readUpdateFolder(correctInDraft, result.DraftFolder, draft)
+		draftFiles, err := readUpdateFolder(correctInDraft, result.DraftFolder, draft, entryDir)
 		if err != nil {
 			return err
 		}
-		projectFiles, err := readUpdateFolder(correctInProject, wsDir, project)
+		projectFiles, err := readUpdateFolder(correctInProject, wsDir, project, entryDir)
 		if err != nil {
 			return err
 		}
@@ -83,10 +83,20 @@ func (c *ControlPlane) UpdateDraft(ctx context.Context) (*genhighbay.DraftUpdate
 		// Git and merge-file never run under either state lock. Captured Go
 		// text is rechecked together with the list before the first effect.
 		c.draftMu.Unlock()
-		_, _, head, readErr := currentProjectCommit(ctx, wsDir)
+		repo, prefix, head, readErr := currentProjectCommit(ctx, wsDir)
+		if readErr == nil && head != "" && head != list.snapshot().projectCommit() {
+			currentEntry, err := draftEntryAt(ctx, repo, prefix, head)
+			readErr = err
+			if err == nil && currentEntry != entryDir {
+				readErr = genhighbay.MakeConflict(fmt.Errorf(
+					"the committed Goa design entry changed from %q to %q. Return to the commit this draft was created from to continue editing it",
+					entryDir, currentEntry,
+				))
+			}
+		}
 		var updates []draftFileUpdate
 		if readErr == nil {
-			updates, readErr = c.planDraftUpdates(ctx, wsDir, head, list, draftFiles, projectFiles, result)
+			updates, readErr = c.planDraftUpdates(ctx, wsDir, head, list, draftFiles, projectFiles, entryDir, result)
 		}
 		if readErr == nil {
 			_, _, after, err := currentProjectCommit(ctx, wsDir)
@@ -119,11 +129,11 @@ func (c *ControlPlane) UpdateDraft(ctx context.Context) (*genhighbay.DraftUpdate
 				result.DraftFolder, err,
 			))
 		}
-		nowDraft, err := readUpdateFolder(correctInDraft, result.DraftFolder, draft)
+		nowDraft, err := readUpdateFolder(correctInDraft, result.DraftFolder, draft, entryDir)
 		if err != nil {
 			return err
 		}
-		nowProject, err := readUpdateFolder(correctInProject, wsDir, project)
+		nowProject, err := readUpdateFolder(correctInProject, wsDir, project, entryDir)
 		if err != nil {
 			return err
 		}
@@ -138,7 +148,7 @@ func (c *ControlPlane) UpdateDraft(ctx context.Context) (*genhighbay.DraftUpdate
 				setUpdateText(nowDraft, update.pending.File, update.text, update.pending.Result)
 			}
 		}
-		embeddedChanged, err := updateDraftEmbedded(ctx, project, draft, nowProject, nowDraft, &list, result)
+		embeddedChanged, err := updateDraftEmbedded(ctx, project, draft, nowProject, nowDraft, &list, entryDir, result)
 		if err != nil {
 			return err
 		}
@@ -176,7 +186,7 @@ func (c *ControlPlane) UpdateDraft(ctx context.Context) (*genhighbay.DraftUpdate
 // planDraftUpdates performs immutable reads and single merges outside the lock.
 func (c *ControlPlane) planDraftUpdates(
 	ctx context.Context, dir, head string, original madeFromRecord, draft, project map[string]string,
-	result *genhighbay.DraftUpdateResult,
+	entryDir string, result *genhighbay.DraftUpdateResult,
 ) ([]draftFileUpdate, error) {
 	list := cloneDraftRecord(original)
 	design := maps.Clone(draft)
@@ -222,7 +232,7 @@ func (c *ControlPlane) planDraftUpdates(
 	if err != nil {
 		return nil, committedDesignRefusal(head, err)
 	}
-	for _, file := range designPaths(list.Entries, draftDesignFiles(design), draftDesignFiles(project)) {
+	for _, file := range designPaths(list.Entries, draftDesignFiles(design, entryDir), draftDesignFiles(project, entryDir)) {
 		if skip[file] {
 			continue
 		}
@@ -484,8 +494,8 @@ func syncDraftUpdateParent(root *os.Root, file string) (retErr error) {
 // is the declared unprocessable refusal, as it is when refresh_story reads
 // the draft: its message names the folder and the file, and says who
 // corrects it, because the guide never edits the project folder.
-func readUpdateFolder(folder, dir string, root *os.Root) (map[string]string, error) {
-	files, err := readDraftUpdateFiles(dir, root)
+func readUpdateFolder(folder, dir string, root *os.Root, entryDir string) (map[string]string, error) {
+	files, err := readDraftUpdateFiles(dir, root, entryDir)
 	switch {
 	case err == nil:
 		return files, nil
@@ -528,8 +538,8 @@ func committedDesignRefusal(commit string, err error) error {
 
 // readDraftUpdateFiles reuses the canonical walk's safety without requiring Go
 // to parse: malformed draft files belong in the result's correction list.
-func readDraftUpdateFiles(dir string, root *os.Root) (map[string]string, error) {
-	files, err := designeval.ReadDesignFilesFromRoot(dir, root, repoclass.StandardDesignDir)
+func readDraftUpdateFiles(dir string, root *os.Root, entryDir string) (map[string]string, error) {
+	files, err := designeval.ReadDesignFilesFromRoot(dir, root, entryDir)
 	if err != nil {
 		return nil, err
 	}
@@ -541,7 +551,8 @@ func readDraftUpdateFiles(dir string, root *os.Root) (map[string]string, error) 
 		return nil, err
 	}
 	for rel, content := range authoredExtra {
-		if strings.HasPrefix(rel, "design/") || !validProvenancePath(rel) {
+		if (entryDir == repoclass.StandardDesignDir && strings.HasPrefix(rel, "design/")) ||
+			!validProvenancePath(rel) {
 			continue
 		}
 		files[rel] = content

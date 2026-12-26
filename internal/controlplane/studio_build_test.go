@@ -1367,7 +1367,7 @@ func confirmStudioChange(
 	digest := hex.EncodeToString(sum[:])
 
 	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
-	_, committed, err := committedDraftDesign(t.Context(), wsDir)
+	_, _, committed, err := committedDraftDesign(t.Context(), wsDir)
 	require.NoError(t, err)
 
 	canonicalCommitted := make(map[string]string, len(committed))
@@ -1438,9 +1438,9 @@ func confirmStudioChange(
 	require.NoError(t, err)
 	source := gitread.NewModuleSource(t.Context(), repo, prefix, baseCommit)
 	defer func() { require.NoError(t, source.Close()) }()
-	assets, err := designeval.EmbeddedDesignPaths(t.Context(), files, source)
+	assets, err := designeval.EmbeddedDesignPaths(t.Context(), files, source, "design")
 	require.NoError(t, err)
-	prepared, err := cp.cards.prepareDesignTree(t.Context(), files, embeddedDesignInputs{names: assets, source: source})
+	prepared, err := cp.cards.prepareDesignTree(t.Context(), files, "design", embeddedDesignInputs{names: assets, source: source})
 	require.NoError(t, err)
 	op := &storyRefreshOp{
 		id:             opID,

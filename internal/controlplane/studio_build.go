@@ -792,14 +792,14 @@ func (c *ControlPlane) generateStudioBase(
 			return c.evaluator.GenerateLocatedProject(ctx, snapshot, locations)
 		}
 	}
-	priorAssets, err := designeval.EmbeddedDesignPaths(ctx, previousDesign, designeval.SourceFromRoot(stageRoot))
+	priorAssets, err := designeval.EmbeddedDesignPaths(ctx, previousDesign, designeval.SourceFromRoot(stageRoot), "design")
 	if err != nil {
 		return "", err
 	}
 	if err := writeBuildDesign(ctx, stageRoot, agreedDesign); err != nil {
 		return "", fmt.Errorf("write agreed design into the staged base: %w", err)
 	}
-	if err := writeDesignAssets(ctx, stageRoot, agreedDesign, agreedAssets); err != nil {
+	if err := writeDesignAssets(ctx, stageRoot, agreedDesign, agreedAssets, "design"); err != nil {
 		return "", fmt.Errorf("write agreed embedded files into the staged base: %w", err)
 	}
 	if err := removeUnagreedBuildEmbeds(ctx, stageRoot, agreedDesign, agreedAssets, priorAssets); err != nil {

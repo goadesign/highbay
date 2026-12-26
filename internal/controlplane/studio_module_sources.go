@@ -89,11 +89,11 @@ func changedEmbeddedDesignPaths(
 	ctx context.Context, before map[string]string, beforeSource designeval.ModuleSource,
 	after map[string]string, afterSource designeval.ModuleSource,
 ) ([]string, error) {
-	original, err := embeddedDesignHashes(ctx, before, beforeSource)
+	original, err := embeddedDesignHashes(ctx, before, beforeSource, "design")
 	if err != nil {
 		return nil, err
 	}
-	current, err := embeddedDesignHashes(ctx, after, afterSource)
+	current, err := embeddedDesignHashes(ctx, after, afterSource, "design")
 	if err != nil {
 		return nil, err
 	}
@@ -115,9 +115,9 @@ func changedEmbeddedDesignPaths(
 // embeddedDesignHashes streams the selected asset bytes and keeps their
 // digests for comparison. The source can be a draft or an immutable Git tree.
 func embeddedDesignHashes(
-	ctx context.Context, authored map[string]string, source designeval.ModuleSource,
+	ctx context.Context, authored map[string]string, source designeval.ModuleSource, entryDir string,
 ) (map[string]string, error) {
-	paths, err := designeval.EmbeddedDesignPaths(ctx, authored, source)
+	paths, err := designeval.EmbeddedDesignPaths(ctx, authored, source, entryDir)
 	if err != nil || len(paths) == 0 {
 		return nil, err
 	}

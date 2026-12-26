@@ -93,7 +93,7 @@ func attachBuildSnapshot(t *testing.T, cp *ControlPlane, changeID string) *genhi
 		files = map[string]string{"design/build_fixture.go": buildStorySource(t, record.stories)}
 	}
 	entries := make(map[string][]madeFromVersion, len(files))
-	_, committed, err := committedDraftDesign(t.Context(), workspace)
+	_, _, committed, err := committedDraftDesign(t.Context(), workspace)
 	require.NoError(t, err)
 	root, err := os.OpenRoot(workspace)
 	require.NoError(t, err)

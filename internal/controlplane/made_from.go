@@ -18,6 +18,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
+	"github.com/goadesign/highbay/internal/repoclass"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"golang.org/x/sys/unix"
 )
@@ -186,6 +187,16 @@ func (r madeFromRecord) snapshot() madeFromSnapshot {
 // validateMadeFromSnapshot checks immutable history without comparing it with
 // the guide's newer generation. Distinct versions may enter in the same write.
 func validateMadeFromSnapshot(saved madeFromSnapshot) error {
+	entryDir, err := recordedDraftEntry(saved.Start)
+	if err != nil {
+		return err
+	}
+	return validateScopedMadeFromSnapshot(saved, entryDir)
+}
+
+// validateScopedMadeFromSnapshot checks history within its original folder
+// scope. File-opening callers verify that scope against the authorized commit.
+func validateScopedMadeFromSnapshot(saved madeFromSnapshot, entryDir string) error {
 	if saved.Start.Write == 0 {
 		return errors.New("design provenance has no positive start write")
 	}
@@ -196,12 +207,12 @@ func validateMadeFromSnapshot(saved madeFromSnapshot) error {
 		return errors.New("design provenance has an invalid reconciled project commit")
 	}
 	for file, version := range saved.Start.FolderVersions {
-		if !validProvenancePath(file) || !validDesignVersion(version) {
+		if !validScopedProvenancePath(file, entryDir) || !validDesignVersion(version) {
 			return errors.New("design provenance has an invalid original folder version")
 		}
 	}
 	for file, digest := range saved.Embedded {
-		if !validEmbeddedDesignPath(file) || !cardFileDigestPattern.MatchString(digest) {
+		if !validScopedEmbeddedPath(file, entryDir) || !cardFileDigestPattern.MatchString(digest) {
 			return fmt.Errorf("design provenance has an invalid embedded file version for %q", file)
 		}
 	}
@@ -217,7 +228,7 @@ func validateMadeFromSnapshot(saved madeFromSnapshot) error {
 		}
 	}
 	for file, versions := range saved.Entries {
-		if !validProvenancePath(file) || len(versions) == 0 {
+		if !validScopedProvenancePath(file, entryDir) || len(versions) == 0 {
 			return fmt.Errorf("design provenance has no versions for a valid design file: %q", file)
 		}
 		seen := make(map[string]bool, len(versions))
@@ -235,7 +246,11 @@ func validateMadeFromSnapshot(saved madeFromSnapshot) error {
 
 // validateMadeFromRecord adds the current write bound and interrupted-take state.
 func validateMadeFromRecord(saved madeFromRecord) error {
-	if err := validateMadeFromSnapshot(saved.snapshot()); err != nil {
+	entryDir, err := recordedDraftEntry(saved.Start)
+	if err != nil {
+		return err
+	}
+	if err := validateScopedMadeFromSnapshot(saved.snapshot(), entryDir); err != nil {
 		return err
 	}
 	if saved.Write < saved.Start.Write {
@@ -249,7 +264,7 @@ func validateMadeFromRecord(saved madeFromRecord) error {
 		}
 	}
 	for file, taken := range saved.Taken {
-		if !validProvenancePath(file) || !validDesignVersion(taken.Version) ||
+		if !validScopedProvenancePath(file, entryDir) || !validDesignVersion(taken.Version) ||
 			taken.Entered < saved.Start.Write || taken.Entered > saved.Write ||
 			(taken.ProjectCommit != "" && !commitIDPattern.MatchString(taken.ProjectCommit)) ||
 			(taken.ProjectCommit == "" && saved.Start.ProjectCommit != "") {
@@ -264,11 +279,11 @@ func validateMadeFromRecord(saved madeFromRecord) error {
 		}
 	}
 	if pending := saved.Pending; pending != nil {
-		validPath := validProvenancePath(pending.File)
+		validPath := validScopedProvenancePath(pending.File, entryDir)
 		validSource := (pending.ProjectCommit == "" && saved.Start.ProjectCommit == "") ||
 			commitIDPattern.MatchString(pending.ProjectCommit)
 		if saved.Request != nil {
-			validPath = validRequestDraftPath(pending.File) && pending.File > saved.Request.Through
+			validPath = validRequestDraftPath(pending.File, entryDir) && pending.File > saved.Request.Through
 			validSource = pending.ProjectCommit == ""
 		}
 		if !validPath || !validSource || !validDesignVersion(pending.OutsideVersion) ||
@@ -278,11 +293,29 @@ func validateMadeFromRecord(saved madeFromRecord) error {
 	}
 	if request := saved.Request; request != nil {
 		if request.ChangeID == "" || request.UpdateID == "" || !cardFileDigestPattern.MatchString(request.Revision) ||
-			(request.Through != "" && !validRequestDraftPath(request.Through)) {
+			(request.Through != "" && !validRequestDraftPath(request.Through, entryDir)) {
 			return errors.New("design provenance has an invalid pending Design change request")
 		}
 	}
 	return nil
+}
+
+// recordedDraftEntry derives the one additional package represented in the
+// original folder versions. This is a record check, not source authorization.
+func recordedDraftEntry(start madeFromStart) (string, error) {
+	var entryDir string
+	for file := range start.FolderVersions {
+		if validProvenancePath(file) {
+			continue
+		}
+		dir := path.Dir(file)
+		if start.ProjectCommit == "" || !validScopedProvenancePath(file, dir) ||
+			(entryDir != "" && entryDir != dir) {
+			return "", errors.New("design provenance has an invalid original folder version")
+		}
+		entryDir = dir
+	}
+	return cmp.Or(entryDir, repoclass.StandardDesignDir), nil
 }
 
 // loadMadeFrom reads the guide record, with absence as a value and corruption as an error.
@@ -525,6 +558,24 @@ func validProvenancePath(file string) bool {
 	return true
 }
 
+// validScopedProvenancePath admits existing authored paths and source directly
+// inside the selected entry package. It never admits an adjacent package.
+func validScopedProvenancePath(file, entryDir string) bool {
+	if validProvenancePath(file) {
+		return true
+	}
+	if entryDir == repoclass.StandardDesignDir || !designeval.IsGoaEntrySourcePath(file, entryDir) {
+		return false
+	}
+	for segment := range strings.SplitSeq(entryDir, "/") {
+		if segment != "." && (strings.HasPrefix(segment, ".") || strings.HasPrefix(segment, "_") ||
+			segment == "vendor" || segment == "testdata") {
+			return false
+		}
+	}
+	return entryDir != "gen" && !strings.HasPrefix(entryDir, "gen/")
+}
+
 // validEmbeddedDesignPath confines recorded assets to an authored Go package.
 // A live file enters the record only when a Go embed directive selects it.
 func validEmbeddedDesignPath(file string) bool {
@@ -534,6 +585,19 @@ func validEmbeddedDesignPath(file string) bool {
 	parts := strings.Split(file, "/")
 	return len(parts) >= 2 && (parts[0] == "design" || parts[0] == "diagram") ||
 		len(parts) >= 4 && parts[0] == "services" && parts[2] == "design"
+}
+
+// validScopedEmbeddedPath admits asset names within the captured entry.
+// The draft's Go embed directives select the actual assets to read or write.
+func validScopedEmbeddedPath(file, entryDir string) bool {
+	if validEmbeddedDesignPath(file) {
+		return true
+	}
+	if !fs.ValidPath(file) || file == "." || strings.ContainsAny(file, "\\\x00") ||
+		entryDir == "" || entryDir == repoclass.StandardDesignDir {
+		return false
+	}
+	return entryDir == "." || strings.HasPrefix(file, entryDir+"/")
 }
 
 // utcMadeFromStart normalizes persisted time without mutating a shared snapshot.

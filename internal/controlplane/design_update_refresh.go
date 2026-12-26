@@ -134,7 +134,7 @@ func (c *ControlPlane) readAssignedStorySnapshot(
 			list.Write = max(list.Write, version.Entered)
 		}
 	}
-	files, prepared, err := c.cards.readStorySource(ctx, source.Name(), source)
+	files, prepared, err := c.cards.readStorySource(ctx, source.Name(), source, "design")
 	if err != nil {
 		return nil, madeFromRecord{}, preparedDesignCommit{}, nil, errors.Join(err, source.Close())
 	}

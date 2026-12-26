@@ -685,14 +685,13 @@ func TestPrepareFailsClosedWhenGitIdentityIsMissing(t *testing.T) {
 // require the rendered suite and that it still loads the versioned parent.
 func TestAdoptedSuiteRequiresTheParentsMajorVersion(t *testing.T) {
 	for _, tc := range []struct {
-		parent string
-		suite  string
+		parent, entry, suite string
 	}{
-		{parent: "example.com/shop/v2", suite: "example.com/shop/v2/eval"},
-		{parent: "gopkg.in/shop.v2", suite: "gopkg.in/shop.v2/eval.v0"},
+		{parent: "example.com/shop/v2", entry: "design", suite: "example.com/shop/v2/eval"},
+		{parent: "gopkg.in/shop.v2", entry: "api/public", suite: "gopkg.in/shop.v2/eval.v0"},
 	} {
 		t.Run(tc.parent, func(t *testing.T) {
-			files, err := AdoptedSuite(tc.parent, published, "")
+			files, err := AdoptedSuite(tc.parent, tc.entry, published, "")
 			require.NoError(t, err)
 			manifest, err := modfile.Parse("eval/go.mod", []byte(files["eval/go.mod"]), nil)
 			require.NoError(t, err)
@@ -700,6 +699,7 @@ func TestAdoptedSuiteRequiresTheParentsMajorVersion(t *testing.T) {
 			assert.Equal(t, tc.suite, manifest.Module.Mod.Path)
 			assert.NoError(t, module.Check(manifest.Module.Mod.Path, "v0.0.0"))
 			assert.Contains(t, files["eval/acceptance/acceptance.go"], `"`+tc.suite+`/gen/topology"`)
+			assert.Contains(t, files["eval/design/design.go"], `_ "`+tc.parent+"/"+tc.entry+`"`)
 			parent := slices.IndexFunc(manifest.Require, func(req *modfile.Require) bool {
 				return req.Mod.Path == tc.parent
 			})
@@ -708,7 +708,7 @@ func TestAdoptedSuiteRequiresTheParentsMajorVersion(t *testing.T) {
 		})
 	}
 	t.Run("invalid parent version", func(t *testing.T) {
-		files, err := AdoptedSuite("example.com/shop/v1", published, "")
+		files, err := AdoptedSuite("example.com/shop/v1", "design", published, "")
 		assert.ErrorContains(t, err, "invalid major version suffix")
 		assert.Empty(t, files)
 	})

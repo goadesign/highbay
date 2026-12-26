@@ -30,9 +30,11 @@ type authoredGoInfo struct {
 // packages reach through Go embed. Both the draft reader and the compiler
 // use this selection. The caller keeps source open during the operation.
 func EmbeddedDesignPaths(
-	ctx context.Context, files map[string]string, source ModuleSource,
+	ctx context.Context, files map[string]string, source ModuleSource, entryDir string,
 ) ([]string, error) {
-	return embeddedDesignPaths(ctx, files, source, IsAuthoredDesignPath)
+	return embeddedDesignPaths(ctx, files, source, func(name string) bool {
+		return IsAuthoredDesignPath(name) || IsGoaEntrySourcePath(name, entryDir)
+	})
 }
 
 // embeddedDesignPaths reads embed directives only from the supplied design scope.
@@ -91,9 +93,7 @@ func embeddedDesignPaths(
 func stageRootEmbeddedFiles(
 	ctx context.Context, dest string, files map[string]string, source ModuleSource, designDir string,
 ) error {
-	names, err := embeddedDesignPaths(ctx, files, source, func(name string) bool {
-		return IsAuthoredDesignPath(name) || IsGoaEntrySourcePath(name, designDir)
-	})
+	names, err := EmbeddedDesignPaths(ctx, files, source, designDir)
 	if err != nil {
 		return err
 	}

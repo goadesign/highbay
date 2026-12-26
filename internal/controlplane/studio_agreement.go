@@ -926,10 +926,10 @@ func (c *ControlPlane) evaluateProjectCommitBaseline(
 	}
 	maps.Copy(authored, manifests)
 	source := gitread.NewModuleSource(ctx, repo, prefix, commit)
-	names, err := designeval.EmbeddedDesignPaths(ctx, authored, source)
+	names, err := designeval.EmbeddedDesignPaths(ctx, authored, source, "design")
 	var prepared preparedDesignCommit
 	if err == nil {
-		prepared, err = c.cards.prepareDesignTree(ctx, authored, embeddedDesignInputs{names: names, source: source})
+		prepared, err = c.cards.prepareDesignTree(ctx, authored, "design", embeddedDesignInputs{names: names, source: source})
 	}
 	return eval, prepared, errors.Join(err, source.Close())
 }

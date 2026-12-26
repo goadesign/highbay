@@ -37,20 +37,20 @@ var ErrNoGoaDesignEntry = errors.New("no Goa design package found")
 // Discovery requires one API package, or one service package when there is no
 // API package. No source is executed.
 func GoaDesignEntry(files map[string]string) (string, error) {
-	return goaDesignEntry(slices.Sorted(maps.Keys(files)), func(name string) (string, error) {
+	names := slices.Sorted(maps.Keys(files))
+	read := func(name string) (string, error) {
 		return files[name], nil
-	})
+	}
+	if conventional, err := hasConventionalGoaEntry(names, read); conventional || err != nil {
+		return StandardDesignDir, err
+	}
+	return discoverGoaDesignEntry(names, read)
 }
 
 // GoaDesignEntryFromSource selects the entry from a pinned module without
 // loading nested modules, following links, or retaining application source.
 func GoaDesignEntryFromSource(ctx context.Context, source designEntrySource) (string, error) {
-	names, err := goaDesignSourcePaths(ctx, source, ".")
-	if err != nil {
-		return "", err
-	}
-	slices.Sort(names)
-	return goaDesignEntry(names, func(name string) (string, error) {
+	read := func(name string) (string, error) {
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
@@ -60,7 +60,39 @@ func GoaDesignEntryFromSource(ctx context.Context, source designEntrySource) (st
 		}
 		raw, err := io.ReadAll(file)
 		return string(raw), errors.Join(err, file.Close())
-	})
+	}
+	entries, err := source.ReadDir(".")
+	if err != nil {
+		return "", err
+	}
+	for _, entry := range entries {
+		if entry.Name != StandardDesignDir || !entry.Type.IsDir() {
+			continue
+		}
+		children, err := source.ReadDir(StandardDesignDir)
+		if err != nil {
+			return "", err
+		}
+		if entriesContainModule(children) {
+			break
+		}
+		var names []string
+		for _, child := range children {
+			if child.Type.IsRegular() {
+				names = append(names, path.Join(StandardDesignDir, child.Name))
+			}
+		}
+		if conventional, err := hasConventionalGoaEntry(names, read); conventional || err != nil {
+			return StandardDesignDir, err
+		}
+		break
+	}
+	names, err := goaDesignSourcePaths(ctx, source, ".")
+	if err != nil {
+		return "", err
+	}
+	slices.Sort(names)
+	return discoverGoaDesignEntry(names, read)
 }
 
 // goaDesignSourcePaths enumerates Go files in the module's own directories.
@@ -72,9 +104,7 @@ func goaDesignSourcePaths(ctx context.Context, source designEntrySource, dir str
 	if err != nil {
 		return nil, err
 	}
-	if dir != "." && slices.ContainsFunc(entries, func(entry gomod.Entry) bool {
-		return gomod.IsModuleManifest(entry.Name, entry.Type.IsDir())
-	}) {
+	if dir != "." && entriesContainModule(entries) {
 		return nil, nil
 	}
 	var names []string
@@ -96,9 +126,16 @@ func goaDesignSourcePaths(ctx context.Context, source designEntrySource, dir str
 	return names, nil
 }
 
-// goaDesignEntry applies the same selection to files captured in memory
-// and files opened from a pinned module.
-func goaDesignEntry(names []string, readFile func(string) (string, error)) (string, error) {
+// entriesContainModule checks a directory boundary before reading its source.
+func entriesContainModule(entries []gomod.Entry) bool {
+	return slices.ContainsFunc(entries, func(entry gomod.Entry) bool {
+		return gomod.IsModuleManifest(entry.Name, entry.Type.IsDir())
+	})
+}
+
+// hasConventionalGoaEntry preserves the established design package before
+// searching for candidates elsewhere in the module.
+func hasConventionalGoaEntry(names []string, readFile func(string) (string, error)) (bool, error) {
 	fset := token.NewFileSet()
 	for _, name := range names {
 		if path.Dir(name) != StandardDesignDir || !eligibleDesignSource(name) {
@@ -106,15 +143,21 @@ func goaDesignEntry(names []string, readFile func(string) (string, error)) (stri
 		}
 		source, err := readFile(name)
 		if err != nil {
-			return "", fmt.Errorf("read Goa design source %s: %w", name, err)
+			return false, fmt.Errorf("read Goa design source %s: %w", name, err)
 		}
 		file, err := parser.ParseFile(fset, name, source, parser.SkipObjectResolution)
 		if err != nil || len(file.Decls) != 0 {
 			// Leave build constraints and compiler diagnostics for the
 			// established entry to the generator.
-			return StandardDesignDir, nil
+			return true, nil
 		}
 	}
+	return false, nil
+}
+
+// discoverGoaDesignEntry finds a single entry when design/ has none.
+func discoverGoaDesignEntry(names []string, readFile func(string) (string, error)) (string, error) {
+	fset := token.NewFileSet()
 	apis := make(map[string]bool)
 	services := make(map[string]bool)
 	for _, name := range names {

@@ -355,7 +355,7 @@ func (s *cardStore) stageDesignUpdateInputs(
 		}
 		assets := gitread.NewModuleSource(ctx, filepath.Join(s.dir, designRepoName), "", sourceCommit)
 		defer func() { retErr = errors.Join(retErr, assets.Close()) }()
-		if err := writeDesignAssets(ctx, root, original, assets); err != nil {
+		if err := writeDesignAssets(ctx, root, original, assets, "design"); err != nil {
 			return "", err
 		}
 	}

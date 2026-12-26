@@ -84,7 +84,7 @@ func TestDesignSnapshotsWriteInBatches(t *testing.T) {
 		require.NoError(t, err)
 		t.Cleanup(func() { assert.NoError(t, projectRoot.Close()) })
 		calls := traceCommittedDesignGit(t, "")
-		prepared, err := store.prepareDesignTree(t.Context(), files, embeddedDesignInputs{
+		prepared, err := store.prepareDesignTree(t.Context(), files, "design", embeddedDesignInputs{
 			names: []string{asset}, source: designeval.SourceFromRoot(projectRoot),
 		})
 		require.NoError(t, err)

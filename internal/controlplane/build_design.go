@@ -120,9 +120,9 @@ func writeBuildDesign(ctx context.Context, root *os.Root, design map[string]stri
 // writeDesignAssets materializes the root package's selected embeds from
 // their original source. The caller holds an isolated draft or build tree.
 func writeDesignAssets(
-	ctx context.Context, root *os.Root, design map[string]string, source designeval.ModuleSource,
+	ctx context.Context, root *os.Root, design map[string]string, source designeval.ModuleSource, entryDir string,
 ) (retErr error) {
-	names, err := designeval.EmbeddedDesignPaths(ctx, design, source)
+	names, err := designeval.EmbeddedDesignPaths(ctx, design, source, entryDir)
 	if err != nil || len(names) == 0 {
 		return err
 	}
@@ -148,11 +148,11 @@ func removeUnagreedBuildEmbeds(
 	ctx context.Context, root *os.Root, design map[string]string,
 	agreement designeval.ModuleSource, previous []string,
 ) error {
-	agreed, err := designeval.EmbeddedDesignPaths(ctx, design, agreement)
+	agreed, err := designeval.EmbeddedDesignPaths(ctx, design, agreement, "design")
 	if err != nil {
 		return err
 	}
-	actual, err := designeval.EmbeddedDesignPaths(ctx, design, designeval.SourceFromRoot(root))
+	actual, err := designeval.EmbeddedDesignPaths(ctx, design, designeval.SourceFromRoot(root), "design")
 	if err != nil {
 		return err
 	}

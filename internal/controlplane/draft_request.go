@@ -60,8 +60,8 @@ func (c *ControlPlane) finishPriorDraftRequest(ctx context.Context) error {
 		return err
 	}
 	dir, dev, ino := c.currentWorkspaceTarget()
-	return c.withDraftSnapshot(ctx, dir, dev, ino, func(project, draft *os.Root, current madeFromRecord) error {
-		if err := c.applyDraftRequest(ctx, project, draft, &current, nil); err != nil {
+	return c.withDraftSnapshot(ctx, dir, dev, ino, func(project, draft *os.Root, current madeFromRecord, entryDir string) error {
+		if err := c.applyDraftRequest(ctx, project, draft, &current, entryDir, nil); err != nil {
 			return err
 		}
 		if current.Request != nil {
@@ -100,7 +100,8 @@ func (c *ControlPlane) requestDraftCommits(request pendingDraftRequest) (base, n
 // merges run without the draft lock. Before writing, it verifies the original
 // folder, provenance, card and affected draft files under their owners' locks.
 func (c *ControlPlane) applyDraftRequest(
-	ctx context.Context, project, draft *os.Root, list *madeFromRecord, result *genhighbay.DraftUpdateResult,
+	ctx context.Context, project, draft *os.Root, list *madeFromRecord, entryDir string,
+	result *genhighbay.DraftUpdateResult,
 ) error {
 	if list.Request == nil {
 		return nil
@@ -121,7 +122,7 @@ func (c *ControlPlane) applyDraftRequest(
 		return err
 	}
 	c.draftMu.Unlock()
-	edits, planErr := c.planDraftRequest(ctx, draft, request, list.Pending, base, next)
+	edits, planErr := c.planDraftRequest(ctx, draft, request, list.Pending, base, next, entryDir)
 	c.draftMu.Lock()
 	if planErr != nil {
 		return planErr
@@ -163,7 +164,7 @@ func (c *ControlPlane) applyDraftRequest(
 		}
 	}
 	for _, edit := range edits {
-		if err := c.writeDraftRequestEdit(draft, list, edit, result); err != nil {
+		if err := c.writeDraftRequestEdit(draft, list, edit, entryDir, result); err != nil {
 			return err
 		}
 	}
@@ -177,7 +178,7 @@ func (c *ControlPlane) applyDraftRequest(
 // request. The proposal tree owns authored text, manifests, assets and tests.
 func (c *ControlPlane) planDraftRequest(
 	ctx context.Context, draft *os.Root, request pendingDraftRequest,
-	pending *pendingDraftWrite, base, next string,
+	pending *pendingDraftWrite, base, next, entryDir string,
 ) ([]requestDraftEdit, error) {
 	if base == next {
 		return nil, nil
@@ -196,7 +197,7 @@ func (c *ControlPlane) planDraftRequest(
 		if name <= request.Through {
 			continue
 		}
-		if !validRequestDraftPath(name) {
+		if !validRequestDraftPath(name, entryDir) {
 			return nil, fmt.Errorf("the saved Design change request contains an invalid draft path %q", name)
 		}
 		before, hadBefore, err := readGitBlob(ctx, repo, base, name)
@@ -215,7 +216,7 @@ func (c *ControlPlane) planDraftRequest(
 		if pending != nil && pending.File == name {
 			resume = pending
 		}
-		edit, err := prepareRequestDraftEdit(ctx, name, local, requestDraftFile{string(before), hadBefore},
+		edit, err := prepareRequestDraftEdit(ctx, name, entryDir, local, requestDraftFile{string(before), hadBefore},
 			requestDraftFile{string(after), hadAfter}, resume)
 		if err != nil {
 			return nil, err
@@ -228,10 +229,11 @@ func (c *ControlPlane) planDraftRequest(
 // prepareRequestDraftEdit preserves an already completed write or a later
 // manual edit. A new overlapping text edit uses the ordinary three-way merge.
 func prepareRequestDraftEdit(
-	ctx context.Context, file string, local, before, after requestDraftFile, pending *pendingDraftWrite,
+	ctx context.Context, file, entryDir string, local, before, after requestDraftFile, pending *pendingDraftWrite,
 ) (requestDraftEdit, error) {
-	actual := requestDraftVersion(file, local)
-	incoming := requestDraftVersion(file, after)
+	authored := validScopedProvenancePath(file, entryDir)
+	actual := requestDraftVersion(file, local, authored)
+	incoming := requestDraftVersion(file, after, authored)
 	edit := requestDraftEdit{file: file, local: local, next: after, observed: actual, outside: incoming, version: incoming}
 	if pending != nil && pending.OutsideVersion != incoming {
 		return requestDraftEdit{}, errors.New("the saved Design change request no longer matches the interrupted draft write")
@@ -245,9 +247,9 @@ func prepareRequestDraftEdit(
 	}
 	switch {
 	case actual == incoming:
-	case actual == requestDraftVersion(file, before):
+	case actual == requestDraftVersion(file, before, authored):
 		edit.write = true
-	case validProvenancePath(file) && local.found && before.found && after.found:
+	case authored && local.found && before.found && after.found:
 		var conflict bool
 		var err error
 		edit.next.text, conflict, err = mergeRequestDraftText(ctx, file, local.text, before.text, after.text)
@@ -262,7 +264,7 @@ func prepareRequestDraftEdit(
 		edit.version = actual
 		edit.problem = "The draft and saved request both changed this file. Highbay kept the draft copy. Compare it with the saved proposal."
 	}
-	if edit.write && edit.next.found && validProvenancePath(file) && edit.problem == "" {
+	if edit.write && edit.next.found && authored && edit.problem == "" {
 		if strings.HasSuffix(file, ".md") && local.found {
 			carried, err := designversion.CarryGeneratedMarkdown(edit.next.text, local.text)
 			if err != nil {
@@ -277,7 +279,7 @@ func prepareRequestDraftEdit(
 		}
 	}
 	if edit.write {
-		edit.version = requestDraftVersion(file, edit.next)
+		edit.version = requestDraftVersion(file, edit.next, authored)
 	}
 	if pending != nil && pending.Result != edit.version {
 		return requestDraftEdit{}, errors.New("interrupted Design change request write no longer reproduces its saved result")
@@ -310,13 +312,14 @@ func mergeRequestDraftText(ctx context.Context, file, local, base, incoming stri
 // replacement as ordinary draft updates. An authored proposal never changes
 // Taken, which establishes the merge base for changes from the project.
 func (c *ControlPlane) writeDraftRequestEdit(
-	draft *os.Root, list *madeFromRecord, edit requestDraftEdit, result *genhighbay.DraftUpdateResult,
+	draft *os.Root, list *madeFromRecord, edit requestDraftEdit, entryDir string,
+	result *genhighbay.DraftUpdateResult,
 ) error {
 	if err := c.persistRequestDraftFile(draft, list, edit); err != nil {
 		return err
 	}
 	list.Write++
-	if validProvenancePath(edit.file) && edit.problem == "" {
+	if validScopedProvenancePath(edit.file, entryDir) && edit.problem == "" {
 		versions := slices.DeleteFunc(list.Entries[edit.file], func(v madeFromVersion) bool { return v.Version == edit.outside })
 		if list.Entries == nil {
 			list.Entries = make(map[string][]madeFromVersion)
@@ -367,11 +370,11 @@ func readRequestDraftFile(draft *os.Root, file string) (requestDraftFile, error)
 
 // requestDraftVersion hashes ordinary authored content by its canonical
 // form and every other input by its exact bytes.
-func requestDraftVersion(file string, value requestDraftFile) string {
+func requestDraftVersion(file string, value requestDraftFile, authored bool) string {
 	if !value.found {
 		return absentDesignVersion
 	}
-	if validProvenancePath(file) {
+	if authored {
 		if canonical, err := designversion.Canonical(file, value.text); err == nil {
 			value.text = canonical
 		}
@@ -381,7 +384,7 @@ func requestDraftVersion(file string, value requestDraftFile) string {
 }
 
 // validRequestDraftPath admits exactly the kinds stored with an evaluated design.
-func validRequestDraftPath(file string) bool {
-	return file == "go.mod" || file == "go.sum" || validProvenancePath(file) ||
-		validEmbeddedDesignPath(file) || isDraftSuitePath(file)
+func validRequestDraftPath(file, entryDir string) bool {
+	return file == "go.mod" || file == "go.sum" || validScopedProvenancePath(file, entryDir) ||
+		validScopedEmbeddedPath(file, entryDir) || isDraftSuitePath(file)
 }

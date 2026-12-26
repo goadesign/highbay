@@ -378,6 +378,76 @@ func TestDraftInitialCommittedAndUncommittedVersionsEnterTogether(t *testing.T) 
 	assert.Equal(t, "M design/design.go", strings.TrimSpace(gitForLayoutTest(t, project, "status", "--porcelain", "--untracked-files=all")))
 }
 
+// TestDraftKeepsTheCommittedGoaEntry proves that capture and reopen use the
+// original commit's package and that a saved path cannot widen that scope.
+func TestDraftKeepsTheCommittedGoaEntry(t *testing.T) {
+	t.Parallel()
+	project := t.TempDir()
+	const entry = "api/public/contract.go"
+	const asset = "api/public/policy.txt"
+	const other = "api/other/contract.go"
+	const source = `package public
+
+import (
+	_ "embed"
+	. "goa.design/goa/v3/dsl"
+)
+
+//go:embed policy.txt
+var policy string
+
+var _ = API("orders", func() { Title(policy) })
+`
+	files := validWorkspaceStub("")
+	delete(files, "design/design.go")
+	files[entry] = source
+	files[asset] = "Returns"
+	files["api/public/unrelated.txt"] = "private working note"
+	files["api/application.go"] = "package api\n"
+	writeWorkspaceFiles(t, project, files)
+	productionBuildGit(t, project, "init", "--initial-branch=main")
+	productionBuildGit(t, project, "add", "go.mod", "go.sum", "api")
+	productionBuildGit(t, project, "commit", "-m", "Add public contract")
+	start := strings.TrimSpace(productionBuildGit(t, project, "rev-parse", "HEAD"))
+	cp := newControlPlane(t, Options{WorkspaceDir: project})
+	ws, dev, ino := cp.currentWorkspaceTarget()
+	got, original, prepared, err := cp.readDraftSnapshot(t.Context(), ws, dev, ino)
+	require.NoError(t, err)
+	assert.Equal(t, start, original.Start.ProjectCommit)
+	assert.NotEmpty(t, original.Start.FolderVersions[entry])
+	assert.NotEmpty(t, original.Embedded[asset])
+	assert.Contains(t, got[entry], `API("orders"`)
+	assert.NotContains(t, got, "api/application.go")
+	assert.NoFileExists(t, filepath.Join(project, draftFolderName, "api/public/unrelated.txt"))
+	repo := filepath.Join(cp.cards.dir, designRepoName)
+	embedded, found, err := readGitBlob(t.Context(), repo, prepared.commit, asset)
+	require.NoError(t, err)
+	assert.True(t, found)
+	assert.Equal(t, files[asset], string(embedded))
+
+	require.NoError(t, os.Remove(filepath.Join(project, entry)))
+	writeWorkspaceFiles(t, project, map[string]string{other: source})
+	productionBuildGit(t, project, "add", entry, other)
+	productionBuildGit(t, project, "commit", "-m", "Move the Go package")
+	reopened, saved, same, err := cp.readDraftSnapshot(t.Context(), ws, dev, ino)
+	require.NoError(t, err)
+	assert.Equal(t, got, reopened)
+	assert.Equal(t, original, saved)
+	assert.Equal(t, prepared, same)
+	_, err = cp.UpdateDraft(asCaller("alice@example.com", CallerGuide))
+	require.ErrorContains(t, err, "committed Goa design entry changed")
+	assert.NoFileExists(t, filepath.Join(project, draftFolderName, other))
+
+	saved.Start.FolderVersions = map[string]string{other: original.Start.FolderVersions[entry]}
+	saved.Entries, saved.Taken, saved.Embedded = nil, nil, nil
+	require.NoError(t, cp.cards.saveMadeFrom(saved))
+	marker := filepath.Join(project, draftFolderName, ".gitignore")
+	require.NoError(t, os.Remove(marker))
+	_, _, _, err = cp.readDraftSnapshot(t.Context(), ws, dev, ino)
+	require.ErrorContains(t, err, "no longer matches the original project commit")
+	assert.NoFileExists(t, marker)
+}
+
 // TestDraftCommittedWalkUsesTheProjectPrefixAndDesignExclusions preserves the
 // same file set as ReadDraft when the module is below the repository root.
 func TestDraftCommittedWalkUsesTheProjectPrefixAndDesignExclusions(t *testing.T) {
@@ -688,7 +758,7 @@ func TestDroppedUnmarkedDraftPublicationRecoversAtEveryStop(t *testing.T) {
 					// A real list save at this boundary has already captured
 					// the complete original folder for the new generation.
 					list.Start.FolderVersions = map[string]string{"design/design.go": designversion.Version("design/design.go", next["design/design.go"])}
-					version, err := cp.enterDraftVersion(&list, "design/design.go", draftDesignFiles(next))
+					version, err := cp.enterDraftVersion(&list, "design/design.go", draftDesignFiles(next, "design"))
 					require.NoError(t, err)
 					list.Taken = map[string]madeFromTake{
 						"design/design.go": {Version: version, Entered: list.Write},

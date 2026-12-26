@@ -19,15 +19,15 @@ import (
 // already written and completes the provenance without overwriting later edits.
 func updateDraftEmbedded(
 	ctx context.Context, project, draft *os.Root, projectFiles, draftFiles map[string]string,
-	list *madeFromRecord, result *genhighbay.DraftUpdateResult,
+	list *madeFromRecord, entryDir string, result *genhighbay.DraftUpdateResult,
 ) (_ bool, retErr error) {
 	projectSource := designeval.SourceFromRoot(project)
 	draftSource := designeval.SourceFromRoot(draft)
-	incoming, err := embeddedDesignHashes(ctx, projectFiles, projectSource)
+	incoming, err := embeddedDesignHashes(ctx, projectFiles, projectSource, entryDir)
 	if err != nil {
 		return false, err
 	}
-	own, err := embeddedDesignHashes(ctx, draftFiles, draftSource)
+	own, err := embeddedDesignHashes(ctx, draftFiles, draftSource, entryDir)
 	if err != nil {
 		return false, err
 	}
@@ -59,6 +59,12 @@ func updateDraftEmbedded(
 			continue
 		}
 		local := own[name]
+		if outside == "" && local == "" && !validEmbeddedDesignPath(name) {
+			// Only the current Go inputs can identify alternate-package
+			// assets to open. The old digest cannot authorize a file read.
+			delete(digests, name)
+			continue
+		}
 		if local == "" {
 			local, err = hashEmbeddedInput(draftSource, name)
 			if err != nil && !errors.Is(err, fs.ErrNotExist) {

@@ -43,17 +43,17 @@ const designRepoName = "designs.git"
 func (s *cardStore) prepareDesignCommit(
 	ctx context.Context, files map[string]string,
 ) (_ preparedDesignCommit, retErr error) {
-	return s.prepareDesignTree(ctx, files, embeddedDesignInputs{})
+	return s.prepareDesignTree(ctx, files, "design", embeddedDesignInputs{})
 }
 
 // prepareDesignTree writes authored Go and documents plus any exact assets.
 func (s *cardStore) prepareDesignTree(
-	ctx context.Context, files map[string]string, embedded embeddedDesignInputs,
+	ctx context.Context, files map[string]string, entryDir string, embedded embeddedDesignInputs,
 ) (_ preparedDesignCommit, retErr error) {
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
 	for file := range files {
-		if file != "go.mod" && file != "go.sum" && !validProvenancePath(file) && !isDraftSuitePath(file) {
+		if file != "go.mod" && file != "go.sum" && !validScopedProvenancePath(file, entryDir) && !isDraftSuitePath(file) {
 			return preparedDesignCommit{}, fmt.Errorf("cannot record %q as a design file", file)
 		}
 	}
