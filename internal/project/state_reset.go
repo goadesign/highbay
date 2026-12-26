@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -136,16 +135,7 @@ func (s *State) InspectReset(ctx context.Context) (*ResetPlan, error) {
 	if err != nil {
 		return nil, err
 	}
-	scope, checkouts, err := s.inspectResetPinned(ctx, checks)
-	if err != nil {
-		return nil, err
-	}
-	return &ResetPlan{
-		Scope:     scope,
-		stateDir:  s.Dir,
-		projectID: s.Record.ID,
-		checkouts: checkouts,
-	}, nil
+	return s.inspectReset(ctx, checks)
 }
 
 // Close releases every live directory handle held by p. Calling Close on a
@@ -188,21 +178,21 @@ func (s *State) Reset(ctx context.Context, lock *Lock, confirmed *ResetPlan) (er
 		return fmt.Errorf("open project state root: %w", err)
 	}
 	defer func() { err = errors.Join(err, opened.Close()) }()
-	idle, err := controlplane.WithIdleCardStore(s.CardsDir(), func() error {
+	idle, err := controlplane.WithIdleCardStore(s.CardsDir(), func() (runErr error) {
 		checks, err := s.resetInUse()
 		if err != nil {
 			return err
 		}
-		current, checkouts, err := s.inspectResetUnpinned(ctx, checks)
+		current, err := s.inspectReset(ctx, checks)
 		if err != nil {
 			return err
 		}
-		if !slices.Equal(current.Checkouts, confirmed.Scope.Checkouts) ||
-			current.Attachments != confirmed.Scope.Attachments ||
-			!slices.Equal(current.Settings, confirmed.Scope.Settings) ||
-			!slices.Equal(current.KeptCheckFiles, confirmed.Scope.KeptCheckFiles) ||
-			!slices.Equal(current.UnconfirmedCheckFiles, confirmed.Scope.UnconfirmedCheckFiles) ||
-			!checkoutsMatchPinned(checkouts, confirmed.checkouts) {
+		same := sameResetScope(current.Scope, confirmed.Scope) &&
+			samePinnedCheckouts(current.checkouts, confirmed.checkouts)
+		if err := current.Close(); err != nil {
+			return err
+		}
+		if !same {
 			return ErrResetScopeChanged
 		}
 		// A person can save a file in or replace a later checkout while Git
@@ -210,9 +200,11 @@ func (s *State) Reset(ctx context.Context, lock *Lock, confirmed *ResetPlan) (er
 		// files and commits no ref keeps without asking, so each checkout is
 		// re-inspected and matched against its live pinned directory identity
 		// just before Git removes it.
-		for i, checkout := range checkouts {
+		removed := make([]stateCheckout, 0, len(confirmed.checkouts))
+		for _, pinned := range confirmed.checkouts {
+			checkout := pinned.checkoutInfo()
 			fresh, err := inspectStateCheckout(ctx, checkout.path)
-			if err == nil && !confirmed.checkouts[i].matches(fresh) {
+			if err == nil && !pinned.matches(fresh) {
 				err = &checkoutRefusal{
 					dir:      checkout.path,
 					reason:   "was replaced after you confirmed the reset",
@@ -223,15 +215,16 @@ func (s *State) Reset(ctx context.Context, lock *Lock, confirmed *ResetPlan) (er
 				err = removeStateCheckout(ctx, checkout)
 			}
 			if err != nil {
-				return stoppedAfterCheckouts(checkouts[:i], checkout, err)
+				return stoppedAfterCheckouts(removed, checkout, err)
 			}
+			removed = append(removed, checkout)
 		}
 		// Before retiring the state directory, confirm no private checkout
 		// directory remains or appeared while earlier checkouts were removed.
 		if remaining, err := firstStateCheckoutDir(s.CardsDir()); err != nil {
 			return err
 		} else if remaining != "" {
-			return stoppedAfterCheckouts(checkouts, stateCheckout{path: remaining}, &checkoutRefusal{
+			return stoppedAfterCheckouts(removed, stateCheckout{path: remaining}, &checkoutRefusal{
 				dir:      remaining,
 				reason:   "appeared after you confirmed the reset",
 				recovery: "Review what is now at that path",
@@ -297,8 +290,8 @@ func firstStateCheckoutDir(cardsDir string) (string, error) {
 
 // pinStateCheckout opens the checkout directory before running Git, inspects
 // it once via inspectStateCheckout, pins the worktree admin, common Git, and
-// main working tree directories, and confirms the live on-disk Git links still
-// connect those exact pinned directories.
+// non-bare main working tree directories resolved by Git, and confirms the
+// live checkout path still points to the directory opened before inspection.
 func pinStateCheckout(ctx context.Context, dir string) (pinnedCheckout, error) {
 	unconfirmed := func() error {
 		return &checkoutRefusal{
@@ -358,56 +351,24 @@ func openPinnedDir(path string) (pinnedDir, error) {
 	return pinnedDir{path: path, file: file, info: info}, nil
 }
 
-// readPinnedGitLink reads one single-line Git link file (such as .git,
-// commondir, or gitdir) directly from dir's open handle without following a
-// symlink and resolves a relative target against dir.path.
-func readPinnedGitLink(dir pinnedDir, name, prefix string) (string, error) {
-	if dir.file == nil {
-		return "", errors.New("pinned directory handle is closed")
-	}
-	fd, err := unix.Openat(int(dir.file.Fd()), name, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
-	if err != nil {
-		return "", err
-	}
-	file := os.NewFile(uintptr(fd), filepath.Join(dir.path, name))
-	defer file.Close()
-	info, err := file.Stat()
-	if err != nil || !info.Mode().IsRegular() {
-		return "", errors.New("expected a regular Git link file")
-	}
-	const maxLinkBytes = 8192
-	raw, err := io.ReadAll(io.LimitReader(file, maxLinkBytes+1))
-	if err != nil {
-		return "", err
-	}
-	if len(raw) > maxLinkBytes {
-		return "", errors.New("Git link file exceeds expected size")
-	}
-	line := strings.TrimSuffix(strings.TrimSuffix(string(raw), "\n"), "\r")
-	if prefix != "" {
-		var ok bool
-		line, ok = strings.CutPrefix(line, prefix)
-		if !ok {
-			return "", errors.New("missing expected Git link prefix")
-		}
-	}
-	if line == "" || strings.ContainsAny(line, "\n\r\x00") {
-		return "", errors.New("invalid Git link path")
-	}
-	if !filepath.IsAbs(line) {
-		line = filepath.Join(dir.path, line)
-	}
-	return filepath.Clean(line), nil
+// sameResetScope reports whether two reset previews describe the same paths,
+// counts, settings, and kept check files.
+func sameResetScope(a, b ResetScope) bool {
+	return slices.Equal(a.Checkouts, b.Checkouts) &&
+		a.Attachments == b.Attachments &&
+		slices.Equal(a.Settings, b.Settings) &&
+		slices.Equal(a.KeptCheckFiles, b.KeptCheckFiles) &&
+		slices.Equal(a.UnconfirmedCheckFiles, b.UnconfirmedCheckFiles)
 }
 
-// checkoutsMatchPinned reports whether every checkout in current matches its
-// corresponding live pinned checkout in confirmed.
-func checkoutsMatchPinned(current []stateCheckout, confirmed []pinnedCheckout) bool {
-	if len(current) != len(confirmed) {
+// samePinnedCheckouts reports whether two live reset inventories pinned the
+// exact same checkout, worktree admin, common Git, and main directories.
+func samePinnedCheckouts(a, b []pinnedCheckout) bool {
+	if len(a) != len(b) {
 		return false
 	}
-	for i := range current {
-		if !confirmed[i].matches(current[i]) {
+	for i := range a {
+		if !a[i].sameAs(b[i]) {
 			return false
 		}
 	}
@@ -552,58 +513,28 @@ func (s *State) resetInUse() (controlplane.CheckOperations, error) {
 	return checks, nil
 }
 
-// inspectResetPinned reads the reset scope together with live pinned checkouts
-// for InspectReset. Any error closes all already-opened handles before returning.
-func (s *State) inspectResetPinned(
+// inspectReset builds the one preview and confirmation inventory for s,
+// pinning every private checkout's live directories. Any error closes every
+// handle already opened before returning.
+func (s *State) inspectReset(
 	ctx context.Context, checks controlplane.CheckOperations,
-) (ResetScope, []pinnedCheckout, error) {
-	pinned, err := s.pinnedStateCheckouts(ctx)
+) (*ResetPlan, error) {
+	pinned, err := s.stateCheckouts(ctx)
 	if err != nil {
-		return ResetScope{}, nil, err
+		return nil, err
 	}
-	paths := make([]string, 0, len(pinned))
+	var checkouts []string
 	for _, checkout := range pinned {
-		paths = append(paths, checkout.checkout.path)
+		checkouts = append(checkouts, checkout.checkout.path)
 	}
-	scope, err := s.resetScopeDetails(paths, checks)
-	if err != nil {
-		return ResetScope{}, nil, errors.Join(err, closePinnedCheckouts(pinned))
-	}
-	return scope, pinned, nil
-}
-
-// inspectResetUnpinned re-reads the reset scope and live checkout metadata
-// under the card-store lock for comparison against confirmed's pinned handles.
-func (s *State) inspectResetUnpinned(
-	ctx context.Context, checks controlplane.CheckOperations,
-) (ResetScope, []stateCheckout, error) {
-	checkouts, err := s.stateCheckouts(ctx)
-	if err != nil {
-		return ResetScope{}, nil, err
-	}
-	paths := make([]string, 0, len(checkouts))
-	for _, checkout := range checkouts {
-		paths = append(paths, checkout.path)
-	}
-	scope, err := s.resetScopeDetails(paths, checks)
-	if err != nil {
-		return ResetScope{}, nil, err
-	}
-	return scope, checkouts, nil
-}
-
-// resetScopeDetails populates the attachment, settings, and check-file counts
-// beside the inspected checkout paths.
-func (s *State) resetScopeDetails(
-	checkoutPaths []string, checks controlplane.CheckOperations,
-) (ResetScope, error) {
 	scope := ResetScope{
-		Checkouts: checkoutPaths, KeptCheckFiles: checks.Kept,
+		Checkouts:             checkouts,
+		KeptCheckFiles:        checks.Kept,
 		UnconfirmedCheckFiles: checks.Unconfirmed,
 	}
 	entries, err := os.ReadDir(s.AttachmentsDir())
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return ResetScope{}, fmt.Errorf("list the project's attachments: %w", err)
+		return nil, errors.Join(fmt.Errorf("list the project's attachments: %w", err), closePinnedCheckouts(pinned))
 	}
 	scope.Attachments = len(entries)
 	for _, kind := range []string{"verification", "promotion"} {
@@ -611,16 +542,26 @@ func (s *State) resetScopeDetails(
 		if err == nil {
 			scope.Settings = append(scope.Settings, kind)
 		} else if !errors.Is(err, fs.ErrNotExist) {
-			return ResetScope{}, fmt.Errorf("read the project's %s settings: %w", kind, err)
+			return nil, errors.Join(fmt.Errorf("read the project's %s settings: %w", kind, err), closePinnedCheckouts(pinned))
 		}
 	}
-	return scope, nil
+	return &ResetPlan{
+		Scope:     scope,
+		stateDir:  s.Dir,
+		projectID: s.Record.ID,
+		checkouts: pinned,
+	}, nil
 }
 
-// pinnedStateCheckouts inspects each private checkout and pins its live
-// directories so Reset can confirm the same checkout and repository remain
-// in place. Any failure closes every handle opened so far.
-func (s *State) pinnedStateCheckouts(ctx context.Context) ([]pinnedCheckout, error) {
+// stateCheckouts finds the checkouts Highbay made in the project's private
+// folders, verifies that removing each loses nothing, and pins its live
+// directory identities. Highbay adds working trees there only for test repair
+// and Legacy cleanup, as folders directly in the cards folder named by their
+// operation, so only those entries are read. A link with such a name is never
+// followed, and a .git file anywhere else, such as in an attachment or a
+// verification run, is removed with the state without running Git in it. Any
+// failure closes every handle opened so far.
+func (s *State) stateCheckouts(ctx context.Context) ([]pinnedCheckout, error) {
 	paths, err := stateCheckoutPaths(s.CardsDir())
 	if err != nil {
 		return nil, err
@@ -636,29 +577,6 @@ func (s *State) pinnedStateCheckouts(ctx context.Context) ([]pinnedCheckout, err
 	return pinned, nil
 }
 
-// stateCheckouts finds the checkouts Highbay made in the project's private
-// folders and checks that removing each loses nothing. Highbay adds working
-// trees there only for test repair and Legacy cleanup, as folders directly
-// in the cards folder named by their operation, so only those entries are
-// read. A link with such a name is never followed, and a .git file anywhere
-// else, such as in an attachment or a verification run, is removed with the
-// state without running Git in it.
-func (s *State) stateCheckouts(ctx context.Context) ([]stateCheckout, error) {
-	paths, err := stateCheckoutPaths(s.CardsDir())
-	if err != nil {
-		return nil, err
-	}
-	var found []stateCheckout
-	for _, dir := range paths {
-		checkout, err := inspectStateCheckout(ctx, dir)
-		if err != nil {
-			return nil, err
-		}
-		found = append(found, checkout)
-	}
-	return found, nil
-}
-
 // close releases the directory handle once.
 func (d *pinnedDir) close() error {
 	if d == nil || d.file == nil {
@@ -667,6 +585,15 @@ func (d *pinnedDir) close() error {
 	err := d.file.Close()
 	d.file = nil
 	return err
+}
+
+// sameAs reports whether d and other hold the same live directory path and
+// fstat identity.
+func (d *pinnedDir) sameAs(other *pinnedDir) bool {
+	if d == nil || other == nil {
+		return d == other
+	}
+	return d.path == other.path && d.info != nil && other.info != nil && os.SameFile(d.info, other.info)
 }
 
 // matches reports whether target resolves via Lstat to the exact live
@@ -687,39 +614,41 @@ func (p *pinnedCheckout) mainPath() string {
 	return p.commonDir.path
 }
 
+// checkoutInfo returns the path metadata captured when p was pinned.
+func (p *pinnedCheckout) checkoutInfo() stateCheckout {
+	return stateCheckout{
+		path:      p.checkout.path,
+		main:      p.mainPath(),
+		gitDir:    p.gitDir.path,
+		commonDir: p.commonDir.path,
+	}
+}
+
 // close releases every open handle owned by p.
 func (p *pinnedCheckout) close() error {
 	return errors.Join(p.checkout.close(), p.gitDir.close(), p.commonDir.close(), p.mainDir.close())
 }
 
+// sameAs reports whether p and other pinned the exact same live directories.
+func (p *pinnedCheckout) sameAs(other pinnedCheckout) bool {
+	return p.checkout.sameAs(&other.checkout) &&
+		p.gitDir.sameAs(&other.gitDir) &&
+		p.commonDir.sameAs(&other.commonDir) &&
+		p.mainDir.sameAs(other.mainDir)
+}
+
 // matches reports whether fresh names the exact same checkout and repository
-// directories pinned in p, those live paths still resolve to the same open
-// directory identities, and the on-disk Git worktree links read through p's
-// pinned handles still connect them.
+// directories pinned in p and each live path still resolves to p's held open
+// directory identity.
 func (p *pinnedCheckout) matches(fresh stateCheckout) bool {
 	if p.checkout.path != fresh.path || p.gitDir.path != fresh.gitDir ||
 		p.commonDir.path != fresh.commonDir || p.mainPath() != fresh.main {
 		return false
 	}
-	if !p.checkout.matches(p.checkout.path) || !p.gitDir.matches(p.gitDir.path) || !p.commonDir.matches(p.commonDir.path) {
+	if !p.checkout.matches(fresh.path) || !p.gitDir.matches(fresh.gitDir) || !p.commonDir.matches(fresh.commonDir) {
 		return false
 	}
-	if p.mainDir != nil && !p.mainDir.matches(p.mainDir.path) {
-		return false
-	}
-	dotGit, err := readPinnedGitLink(p.checkout, ".git", "gitdir: ")
-	if err != nil || !p.gitDir.matches(dotGit) {
-		return false
-	}
-	common, err := readPinnedGitLink(p.gitDir, "commondir", "")
-	if err != nil || !p.commonDir.matches(common) {
-		return false
-	}
-	back, err := readPinnedGitLink(p.gitDir, "gitdir", "")
-	if err != nil || filepath.Base(back) != ".git" {
-		return false
-	}
-	return p.checkout.matches(filepath.Dir(back))
+	return p.mainDir == nil || p.mainDir.matches(fresh.main)
 }
 
 // Error states the refusal for a reset that has removed nothing yet.
