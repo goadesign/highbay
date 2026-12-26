@@ -60,6 +60,12 @@ var errNoRepository = errors.New("not inside a git repository")
 // errGitReadOutputLimit marks a read whose standard output could not fit in memory.
 var errGitReadOutputLimit = errors.New("printed more output than a layout read allows")
 
+// worktreeStatusArgs includes untracked files and submodule edits even when
+// the project's Git settings hide them from ordinary status.
+var worktreeStatusArgs = []string{
+	"status", "--porcelain", "-z", "--untracked-files=all", "--ignore-submodules=none",
+}
+
 const (
 	// layoutReadTimeout bounds all the git queries one verification plan or
 	// live start makes together, so an unresponsive repository is refused
@@ -253,7 +259,7 @@ func changedTestModuleFiles(
 // readWorktreeStatus includes all untracked files and submodule edits,
 // even when the project's Git settings hide them from ordinary status.
 func readWorktreeStatus(ctx context.Context, repo string) ([]byte, error) {
-	return runGitRead(ctx, repo, "status", "--porcelain", "-z", "--untracked-files=all", "--ignore-submodules=none")
+	return runGitRead(ctx, repo, worktreeStatusArgs...)
 }
 
 // differingTestOutputs compares all additions with the accepted tests in

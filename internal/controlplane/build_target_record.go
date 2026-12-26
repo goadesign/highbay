@@ -62,6 +62,11 @@ type (
 		State  string `json:"state"`
 		Step   string `json:"step,omitempty"`
 		Reason string `json:"reason,omitempty"`
+		// CopyOffer records the missing registered copy setup encountered.
+		// It reserves no slot and is replaced by CopyHoldID on acceptance.
+		CopyOffer setupCopyOffer `json:"copy_offer,omitzero"`
+		// CopyHoldID names the project-owned hold that replaced the offer.
+		CopyHoldID string `json:"copy_hold_id,omitempty"`
 	}
 
 	// buildTargetCause identifies which input led to a new target.
@@ -321,6 +326,9 @@ func (build buildFile) targetProgress(team WorkspaceTeam) *genhighbay.BuildTarge
 // validateBuildTargets checks the history and pending list form one ordered
 // sequence. Decoding rejects ambiguous membership or predecessor identities.
 func validateBuildTargets(build buildFile) error {
+	if err := build.TargetSetup.validateCopyReview(); err != nil {
+		return err
+	}
 	if build.newestAcceptedTarget() != nil {
 		switch build.TargetSetup.State {
 		case "preparing":
@@ -383,6 +391,11 @@ func validateBuildTargets(build buildFile) error {
 			return errors.New("a pending build target records invalid generated inputs")
 		}
 		predecessor = target.ID
+	}
+	if offer := build.TargetSetup.CopyOffer; offer.ID != "" {
+		if _, found := ids[offer.TargetID]; !found {
+			return errors.New("the stopped setup copy review names an unknown build target")
+		}
 	}
 	return nil
 }

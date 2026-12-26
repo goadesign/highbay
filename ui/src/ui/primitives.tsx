@@ -125,6 +125,21 @@ export function Checkbox(props: Omit<React.ComponentPropsWithRef<"input">, "clas
   return <input className="ui-checkbox" type="checkbox" {...props} />;
 }
 
+const externalBranchRecoveryURL =
+  "https://github.com/goadesign/highbay/blob/main/docs/REFERENCE.md#external-branch-recovery";
+
+// ExternalBranchRecoveryLink opens the Reference section explaining how to free
+// a reserved build branch held by an external working copy (starting with the
+// locked and unknown-owner stop condition).
+export function ExternalBranchRecoveryLink() {
+  return (
+    <a className="adoption-policies" href={externalBranchRecoveryURL}
+      target="_blank" rel="noopener noreferrer">
+      How to free the branch
+    </a>
+  );
+}
+
 // ignorePress stops a press on a button that waits, including a form's submit.
 function ignorePress(event: React.MouseEvent<HTMLButtonElement>) {
   event.preventDefault();

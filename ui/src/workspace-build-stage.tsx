@@ -22,7 +22,8 @@ import type { AdoptionController } from "./workspace-adoption-controller";
 import type {
   BuildOperation, BuildRunActionState, ProposalArrival, WorkspaceActionAvailability, WorkspaceRequest,
 } from "./workspace-route";
-import { WorkspaceLink, WorkspaceStage } from "./ui";
+import { ExternalBranchRecoveryLink, WorkspaceLink, WorkspaceStage } from "./ui";
+import type { BuildErrorNotice } from "./workspace-build-admission";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
 import { WorkspaceCopyUpdates, type OpenBuildExit } from "./workspace-copy-updates";
 
@@ -43,7 +44,7 @@ export interface WorkspaceBuildStageProps {
   buildDesign?: { targetID: string; snapshot: StudioSnapshot } | null;
   testFindings?: TestFindings | null;
   testFindingsError?: string;
-  buildError?: string;
+  buildError?: BuildErrorNotice;
   subjectError: string | null;
   // actionAvailability is the workspace's action availability, for actions
   // that are not Build operations, such as a working copy review.
@@ -100,6 +101,10 @@ export function WorkspaceBuildStage({
   const combinedNotice = (updates: WorkspaceOverview["working_copy_updates"]) =>
     checkNotice === undefined ? copyUpdates(updates) : <>{copyUpdates(updates)}{checkNotice}</>;
 
+  const buildNotice = buildError === undefined ? (subjectError ?? undefined) : (
+    <>{buildError.message}{buildError.externalBranchRecovery ? <>{" "}<ExternalBranchRecoveryLink /></> : null}</>
+  );
+
   if (targetProgress === undefined || openBuild === undefined || heading === undefined || work === undefined) {
     const pendingAgreements = openBuild === undefined ? [] : [openBuild];
     if (pendingAgreements.length > 0) {
@@ -120,7 +125,7 @@ export function WorkspaceBuildStage({
           offline={disconnected}
           checkNotice={combinedNotice(workspace.working_copy_updates)}
           testerRecovery={testerCheckNotice}
-          notice={buildError ?? subjectError ?? undefined}
+          notice={buildNotice}
         />
       );
     }
@@ -404,7 +409,7 @@ export function WorkspaceBuildStage({
       }}
       availability={buildAvailability}
       verdict={buildVerdict}
-      notice={buildError ?? subjectError ?? undefined}
+      notice={buildNotice}
       onRetryRead={buildError === undefined && subjectError !== null ? onRefresh : undefined}
       agreedDesign={included.length === 1 ? (
         <AgreedBuildDesign

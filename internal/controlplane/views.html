@@ -693,7 +693,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --r-xl: 20px;
     --r-pill: 9999px;
     --primary-control-block-size: 42px;
-    --topbar-h: 56px;
+    --topbar-min-h: 56px;
+    --topbar-h: var(--topbar-min-h);
     --change-header-block-size: 40px;
     --sticky-top: var(--topbar-h);
     --dp-rest-top: var(--topbar-h);
@@ -1260,6 +1261,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     background: var(--surface);
     font-size: 14px;
     box-shadow: var(--shadow-card);
+  }
+  .ui-alert > p {
+    overflow-wrap: anywhere;
   }
   .ui-alert[data-variant=warning] {
     border-color: var(--warning);
@@ -2574,6 +2578,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .file-review-list:not([hidden]) {
     display: grid;
     gap: var(--s3);
+    min-inline-size: 0;
+  }
+  .file-review-list > * {
+    min-inline-size: 0;
+  }
+  .file-review-list > p {
+    overflow-wrap: anywhere;
   }
   .file-review-list > .ui-button {
     justify-self: start;
@@ -2682,7 +2693,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     position: sticky;
     inset-block-start: 0;
     z-index: 20;
-    min-height: var(--topbar-h);
+    min-height: var(--topbar-min-h);
     display: flex;
     align-items: center;
     gap: var(--s4);
@@ -3146,6 +3157,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex-direction: column;
     gap: var(--s5);
     min-inline-size: 0;
+  }
+  .stage-lead > p[role=alert] {
+    overflow-wrap: anywhere;
   }
   .workspace-main[data-view=verdict] > .stage-lead:empty {
     display: none;
@@ -9471,6 +9485,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     background: var(--warning-soft);
     color: var(--warning);
   }
+  .recovery-notice > p,
+  .recovery-banner > p {
+    overflow-wrap: anywhere;
+  }
   .recovery-notice {
     border-radius: var(--r-md);
   }
@@ -12542,6 +12560,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .adoption-policies {
     color: var(--accent);
     font-size: 14px;
+  }
+  .adoption-policies:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .adoption-service {
     display: grid;
@@ -39745,6 +39767,19 @@ return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", { className: "ui-tex
 function Checkbox(props) {
 return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", { className: "ui-checkbox", type: "checkbox", ...props });
 }
+var externalBranchRecoveryURL = "https://github.com/goadesign/highbay/blob/main/docs/REFERENCE.md#external-branch-recovery";
+function ExternalBranchRecoveryLink() {
+return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+"a",
+{
+className: "adoption-policies",
+href: externalBranchRecoveryURL,
+target: "_blank",
+rel: "noopener noreferrer",
+children: "How to free the branch"
+}
+);
+}
 function ignorePress(event) {
 event.preventDefault();
 }
@@ -48760,8 +48795,19 @@ onNewChange,
 onSupport,
 onReference
 }) {
-let pendingOption = (0, import_react16.useRef)(void 0), pausedBuildLink = (0, import_react16.useRef)(null), recoverPauseFocus = useFocusOnRemoval(pausedBuildLink), pausing = pauseBuild?.state === "pausing", showLocation = address.kind !== "project-design" && (subject !== void 0 || earlierProposalLatest !== void 0);
-return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("header", { className: "workspace-bar", children: [
+let barRef = (0, import_react16.useRef)(null), pendingOption = (0, import_react16.useRef)(void 0), pausedBuildLink = (0, import_react16.useRef)(null), recoverPauseFocus = useFocusOnRemoval(pausedBuildLink), pausing = pauseBuild?.state === "pausing", showLocation = address.kind !== "project-design" && (subject !== void 0 || earlierProposalLatest !== void 0);
+return (0, import_react16.useLayoutEffect)(() => {
+let element = barRef.current;
+if (element === null) return;
+let root = element.ownerDocument.documentElement, measure = () => {
+element.offsetHeight > 0 && root.style.setProperty("--topbar-h", "".concat(element.offsetHeight, "px"));
+};
+measure();
+let ResizeObs = element.ownerDocument.defaultView?.ResizeObserver, observer = ResizeObs === void 0 ? void 0 : new ResizeObs(measure);
+return observer?.observe(element), () => {
+observer?.disconnect(), root.style.removeProperty("--topbar-h");
+};
+}, []), /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("header", { ref: barRef, className: "workspace-bar", children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("nav", { className: "workspace-where", "aria-label": "Current location", children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
 WorkspaceLink,
@@ -48869,7 +48915,7 @@ let element = header.current, workspace = element?.parentElement;
 if (element === null || workspace == null) return;
 let measure = () => workspace.style.setProperty("--change-header-block-size", "".concat(element.offsetHeight, "px"));
 measure();
-let observer = typeof ResizeObserver > "u" ? void 0 : new ResizeObserver(measure);
+let ResizeObs = element.ownerDocument.defaultView?.ResizeObserver, observer = ResizeObs === void 0 ? void 0 : new ResizeObs(measure);
 return observer?.observe(element), () => {
 observer?.disconnect(), workspace.style.removeProperty("--change-header-block-size");
 };
@@ -95009,7 +95055,10 @@ restore();
 if (place !== "rail") return;
 let aside = asideRef.current;
 if (aside === null || typeof window > "u") return;
-let topbarH = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0, restTop = (el2) => restingTop(el2, topbarH), observer = typeof ResizeObserver > "u" ? null : new ResizeObserver(() => placeRail()), observed = /* @__PURE__ */ new Set(), watch = (el2) => {
+let restTop = (el2) => {
+let topbarH = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0;
+return restingTop(el2, topbarH);
+}, observer = typeof ResizeObserver > "u" ? null : new ResizeObserver(() => placeRail()), observed = /* @__PURE__ */ new Set(), watch = (el2) => {
 el2 == null || observer === null || observed.has(el2) || (observed.add(el2), observer.observe(el2));
 }, placeRail = () => {
 let slot = aside.parentElement;
@@ -95017,7 +95066,7 @@ if (slot === null) return;
 let rect = slot.getBoundingClientRect();
 if (rect.width <= 0) return;
 let stageEnd = window.innerWidth - Number.parseFloat(getComputedStyle(aside).getPropertyValue("--workspace-dock-w")), studioHead = document.querySelector(".design-studio-head");
-if (watch(slot), watch(studioHead), watch(studioHead?.nextElementSibling), rect.width >= stageEnd * 0.98) {
+if (watch(document.querySelector(".workspace-bar")), watch(slot), watch(studioHead), watch(studioHead?.nextElementSibling), rect.width >= stageEnd * 0.98) {
 let anchor2 = studioHead?.nextElementSibling ?? slot, railRect = anchor2.querySelector(".stage-rail")?.getBoundingClientRect();
 railRect !== void 0 && railRect.width > 0 && railRect.width < stageEnd * 0.98 ? (aside.dataset.measured = "true", aside.style.left = "".concat(railRect.left, "px")) : (delete aside.dataset.measured, aside.style.left = "".concat(Math.max(0, stageEnd - Math.min(520, stageEnd)), "px")), aside.style.setProperty("--dp-rest-top", "".concat(restTop(anchor2), "px"));
 } else
@@ -104288,7 +104337,7 @@ return { path: "/workspace/overview", body: void 0 };
 }
 function encodeGetWorkingCopyUpdate(request) {
 let query = new URLSearchParams();
-request.offset !== void 0 && query.set("offset", String(request.offset));
+request.page !== void 0 && query.set("page", String(request.page)), request.staged_page !== void 0 && query.set("staged_page", String(request.staged_page));
 let search = query.toString();
 return { path: "/workspace/working-copy-updates/" + encodeURIComponent(String(request.update_id)) + (search === "" ? "" : "?" + search), body: void 0 };
 }
@@ -104299,9 +104348,9 @@ function encodeResolveWorkingCopyUpdate(request) {
 let { update_id: _update_id, ...payload } = request;
 return { path: "/workspace/working-copy-updates/" + encodeURIComponent(String(request.update_id)) + "/resolve", body: JSON.stringify(payload) };
 }
-function encodeRetryWorkingCopyRecreation(request) {
+function encodeRestoreMissingWorkingCopy(request) {
 let { update_id: _update_id, ...payload } = request;
-return { path: "/workspace/working-copy-updates/" + encodeURIComponent(String(request.update_id)) + "/retry-recreation", body: JSON.stringify(payload) };
+return { path: "/workspace/working-copy-updates/" + encodeURIComponent(String(request.update_id)) + "/restore-missing", body: JSON.stringify(payload) };
 }
 function encodeRunBaselineCheck(request) {
 return { path: "/workspace/adoption/baseline", body: JSON.stringify(request) };
@@ -104750,7 +104799,7 @@ return isServerError(value);
 function decodeResolveWorkingCopyUpdateFailure(_status, value) {
 return isServerError(value);
 }
-function decodeRetryWorkingCopyRecreationFailure(_status, value) {
+function decodeRestoreMissingWorkingCopyFailure(_status, value) {
 return isServerError(value);
 }
 function decodeRunBaselineCheckFailure(_status, value) {
@@ -105077,7 +105126,7 @@ get_workspace: { method: "GET", success: 200, encode: encodeGetWorkspace, decode
 get_working_copy_update: { method: "GET", success: 200, encode: encodeGetWorkingCopyUpdate, decode: isWorkingCopyUpdateReview, decodeFailure: decodeGetWorkingCopyUpdateFailure },
 get_working_copy_update_file: { method: "GET", success: 200, encode: encodeGetWorkingCopyUpdateFile, decode: isFileChangeDetail, decodeFailure: decodeGetWorkingCopyUpdateFileFailure },
 resolve_working_copy_update: { method: "POST", success: 204, encode: encodeResolveWorkingCopyUpdate, decode: isNoContent, decodeFailure: decodeResolveWorkingCopyUpdateFailure },
-retry_working_copy_recreation: { method: "POST", success: 204, encode: encodeRetryWorkingCopyRecreation, decode: isNoContent, decodeFailure: decodeRetryWorkingCopyRecreationFailure },
+restore_missing_working_copy: { method: "POST", success: 200, encode: encodeRestoreMissingWorkingCopy, decode: isRestoreMissingWorkingCopyResponseBody, decodeFailure: decodeRestoreMissingWorkingCopyFailure },
 run_baseline_check: { method: "POST", success: 202, encode: encodeRunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRunBaselineCheckFailure },
 rerun_baseline_check: { method: "POST", success: 202, encode: encodeRerunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRerunBaselineCheckFailure },
 retry_check_cleanup: { method: "POST", success: 200, encode: encodeRetryCheckCleanup, decode: isBaselineCheck, decodeFailure: decodeRetryCheckCleanupFailure },
@@ -112876,7 +112925,8 @@ additionalProperties: !1
 ResolveWorkingCopyUpdateRequestBody: {
 type: "object",
 required: [
-"resolution"
+"resolution",
+"review_version"
 ],
 properties: {
 resolution: {
@@ -112885,9 +112935,11 @@ enum: [
 "finish",
 "restore",
 "release",
-"recreate",
 "release_deleted"
 ]
+},
+review_version: {
+type: "string"
 }
 },
 additionalProperties: !1
@@ -112928,14 +112980,30 @@ type: "string"
 },
 additionalProperties: !1
 },
-RetryWorkingCopyRecreationRequestBody: {
+RestoreMissingWorkingCopyRequestBody: {
 type: "object",
 required: [
-"preparation_id"
+"review_version"
 ],
 properties: {
-preparation_id: {
+review_version: {
 type: "string"
+}
+},
+additionalProperties: !1
+},
+RestoreMissingWorkingCopyResponseBody: {
+type: "object",
+required: [
+"outcome"
+],
+properties: {
+outcome: {
+type: "string",
+enum: [
+"released",
+"held"
+]
 }
 },
 additionalProperties: !1
@@ -119986,19 +120054,91 @@ type: "string"
 },
 additionalProperties: !1
 },
+WorkingCopyReconciliation: {
+type: "object",
+required: [
+"reason",
+"paths"
+],
+properties: {
+branch: {
+type: "string"
+},
+paths: {
+type: "array",
+items: {
+type: "string"
+}
+},
+reason: {
+type: "string",
+enum: [
+"changed_files",
+"ignored_files",
+"unchecked_files",
+"unkept_commit",
+"other_branch",
+"later_commits",
+"unrelated_commits",
+"different_report",
+"additional_entries"
+]
+}
+},
+additionalProperties: !1
+},
+WorkingCopySetupSource: {
+type: "object",
+required: [
+"commit",
+"staged_edits",
+"files",
+"offset",
+"total_paths"
+],
+properties: {
+branch: {
+type: "string"
+},
+commit: {
+type: "string"
+},
+files: {
+type: "array",
+items: {
+$ref: "#/$defs/WorkingCopyUpdateFile"
+}
+},
+next_page: {
+type: "string"
+},
+offset: {
+type: "integer",
+minimum: 0
+},
+previous_page: {
+type: "string"
+},
+staged_edits: {
+type: "boolean"
+},
+total_paths: {
+type: "integer",
+minimum: 0
+}
+},
+additionalProperties: !1
+},
 WorkingCopyUpdate: {
 type: "object",
 required: [
 "id",
 "role",
 "folder",
-"branch",
+"subject",
 "busy"
 ],
 properties: {
-branch: {
-type: "string"
-},
 busy: {
 type: "boolean"
 },
@@ -120046,6 +120186,58 @@ enum: [
 additionalProperties: !1
 }
 ]
+},
+subject: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"branch",
+"kind"
+],
+properties: {
+branch: {
+type: "string"
+},
+kind: {
+type: "string",
+enum: [
+"branch_update"
+]
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"target_id",
+"state",
+"kind"
+],
+properties: {
+kind: {
+type: "string",
+enum: [
+"missing_setup_copy"
+]
+},
+state: {
+type: "string",
+enum: [
+"offered",
+"held_for_setup",
+"held"
+]
+},
+target_id: {
+type: "string"
+}
+},
+additionalProperties: !1
+}
+]
 }
 },
 additionalProperties: !1
@@ -120070,11 +120262,16 @@ WorkingCopyUpdateReview: {
 type: "object",
 required: [
 "status",
+"review_version",
 "files",
 "comparison_available",
+"offset",
 "total_paths"
 ],
 properties: {
+branch_in_use_reason: {
+type: "string"
+},
 comparison_available: {
 type: "boolean"
 },
@@ -120084,12 +120281,27 @@ items: {
 $ref: "#/$defs/WorkingCopyUpdateFile"
 }
 },
-next_offset: {
+next_page: {
+type: "string"
+},
+offset: {
 type: "integer",
-minimum: 1
+minimum: 0
+},
+previous_page: {
+type: "string"
 },
 previous_preparation: {
 $ref: "#/$defs/WorkingCopyPreparation"
+},
+reconciliation: {
+$ref: "#/$defs/WorkingCopyReconciliation"
+},
+review_version: {
+type: "string"
+},
+setup_source: {
+$ref: "#/$defs/WorkingCopySetupSource"
 },
 status: {
 type: "string",
@@ -120097,8 +120309,10 @@ enum: [
 "ready_to_finish",
 "ready_to_restore",
 "ready_to_release",
+"ready_to_release_report_again",
 "ready_to_recreate",
 "ready_to_release_deleted",
+"ready_to_release_moved",
 "restore_blocked",
 "mixed",
 "paused",
@@ -120108,9 +120322,13 @@ enum: [
 "evidence_missing",
 "registration_gone",
 "registration_changed",
+"branch_in_use",
 "registration_locked",
 "staged_state_unusable",
-"recreation_unsupported"
+"recreation_unsupported",
+"needs_reconciliation",
+"inspection_incomplete",
+"waiting_for_tester_check"
 ]
 },
 total_paths: {
@@ -121253,6 +121471,9 @@ return matchesSchema(value, { $ref: "#/$defs/RepositoryFindingFilePage" });
 }
 function isRepositoryMigration(value) {
 return matchesSchema(value, { $ref: "#/$defs/RepositoryMigration" });
+}
+function isRestoreMissingWorkingCopyResponseBody(value) {
+return matchesSchema(value, { $ref: "#/$defs/RestoreMissingWorkingCopyResponseBody" });
 }
 function isRoleAgentModel(value) {
 return matchesSchema(value, { $ref: "#/$defs/RoleAgentModel" });
@@ -128291,6 +128512,12 @@ renderComposer
 };
 }
 
+function buildErrorNotice(failure2) {
+return {
+message: failure2.message,
+externalBranchRecovery: failure2.body?.name === "tests_branch_in_use" ? !0 : void 0
+};
+}
 async function confirmBuildAgreements(request, current, approved, pending, sessionIsActive) {
 let collected = await collectPendingConfirmations(pending, request);
 if (!collected.ok) return { message: collected.message };
@@ -128318,8 +128545,8 @@ acceptedBuild: accepted === void 0 ? { kind: "build" } : addressForBuildTarget(a
 };
 if (failure2.body === void 0 || failure2.body.name === "unavailable")
 return { request, message: "Highbay could not confirm whether the build accepted your agreement.", retry: !0, receivedOnOtherVisit };
-let retry = failure2.body.name !== "target_changed" && failure2.body.name !== "drafted_before_drop" && failure2.body.name !== "design_changed_outside" && failure2.body.name !== "not_found";
-return { request, message: failure2.message, retry, receivedOnOtherVisit };
+let retry = failure2.body.name !== "target_changed" && failure2.body.name !== "drafted_before_drop" && failure2.body.name !== "design_changed_outside" && failure2.body.name !== "not_found", externalBranchRecovery = failure2.body.name === "tests_branch_in_use" ? !0 : void 0;
+return { request, message: failure2.message, retry, externalBranchRecovery, receivedOnOtherVisit };
 }
 function designBuildRecovery(workspace, agreement, outcome, pending) {
 let key = changeRevisionKey(agreement), last = outcome?.request.agreements.at(-1), notice = last !== void 0 && changeRevisionKey(last) === key ? outcome : void 0, ready = workspace.ready_agreements, open2 = workspace.open_build?.target_progress?.target;
@@ -128329,6 +128556,7 @@ if (notice !== void 0 && !retrying && visibleAddition(notice.request, workspace.
 let base = notice?.request.base, matchesBase = base?.kind === "no_open_build" ? workspace.open_build === void 0 : base?.kind === "current_target" && base.target_id === open2?.id, retry = notice?.retry === !0 && (retrying || matchesBase && notice.request.agreements.every((item, index2) => ready[index2] !== void 0 && changeRevisionKey(item) === changeRevisionKey(ready[index2]))) ? notice.request : void 0, build = notice?.acceptedBuild ?? (open2 === void 0 ? void 0 : addressForBuildTarget(open2.agreements));
 return {
 message: notice?.message,
+externalBranchRecovery: notice?.externalBranchRecovery,
 retry,
 retrying,
 link: build ?? { kind: "project" },
@@ -137379,9 +137607,10 @@ var import_jsx_runtime102 = __toESM(require_jsx_runtime()), copyUpdateActions = 
 ready_to_finish: { resolution: "finish", label: "Finish update" },
 ready_to_restore: { resolution: "restore", label: "Restore previous files" },
 ready_to_release: { resolution: "release", label: "Release working copy" },
-ready_to_release_deleted: { resolution: "release_deleted", label: "Stop waiting for missing copy" },
-ready_to_recreate: { resolution: "recreate", label: "Recreate from staged changes" }
-}, retryCopyLabel = "Try again with a new copy";
+ready_to_release_report_again: { resolution: "release", label: "Release working copy" },
+ready_to_release_moved: { resolution: "release", label: "Release working copy" },
+ready_to_release_deleted: { resolution: "release_deleted", label: "Stop waiting for missing copy" }
+}, retryRestoreLabel = "Create new copy";
 function WorkspaceCopyUpdates({
 workspace,
 updates = workspace.working_copy_updates,
@@ -137411,7 +137640,7 @@ availability,
 request,
 onRefresh
 }) {
-let [opened, setOpened] = (0, import_react72.useState)(!1), [wasInterrupted, setInterrupted] = (0, import_react72.useState)(!update.busy), workspaceView = (0, import_react72.useRef)(null), opener = (0, import_react72.useRef)(null), recoverFocus = useFocusOnRemoval(workspaceView), noticeRef = (0, import_react72.useCallback)((node2) => (workspaceView.current = node2?.ownerDocument.getElementById("highbay-workspace-view") ?? null, recoverFocus(node2)), [recoverFocus]), headingID2 = "copy-update-title-".concat(update.id), Heading = withinDetail ? "h3" : "h2", roleName = update.role.kind === "test_writer" ? "Tester" : "Builder";
+let [opened, setOpened] = (0, import_react72.useState)(!1), [wasInterrupted, setInterrupted] = (0, import_react72.useState)(!update.busy), workspaceView = (0, import_react72.useRef)(null), opener = (0, import_react72.useRef)(null), recoverFocus = useFocusOnRemoval(workspaceView), noticeRef = (0, import_react72.useCallback)((node2) => (workspaceView.current = node2?.ownerDocument.getElementById("highbay-workspace-view") ?? null, recoverFocus(node2)), [recoverFocus]), headingID2 = "copy-update-title-".concat(update.id), Heading = withinDetail ? "h3" : "h2", roleName = update.role.kind === "test_writer" ? "Tester" : "Builder", title = update.subject.kind === "missing_setup_copy" ? "Build setup needs a working copy review" : "Working copy update interrupted";
 return (0, import_react72.useEffect)(() => {
 update.busy || setInterrupted(!0);
 }, [update.busy]), update.busy && !wasInterrupted ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(
@@ -137423,7 +137652,7 @@ className: "adoption-card",
 "aria-labelledby": headingID2,
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("div", { className: "adoption-title", children: [
-/* @__PURE__ */ (0, import_jsx_runtime102.jsx)(Heading, { id: headingID2, children: "Working copy update interrupted" }),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)(Heading, { id: headingID2, children: title }),
 withinDetail ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("p", { children: [
 roleName,
 " \xB7 ",
@@ -137462,13 +137691,34 @@ returnFocusTo,
 onClose,
 onResolved
 }) {
-let [offsets, setOffsets] = (0, import_react72.useState)([0]), [reload, setReload] = (0, import_react72.useState)(0), [loaded, setLoaded] = (0, import_react72.useState)(), [error62, setError] = (0, import_react72.useState)(), [resolving, setResolving] = (0, import_react72.useState)(!1), [confirmRecreation, setConfirmRecreation] = (0, import_react72.useState)(), [confirmReleaseDeleted, setConfirmReleaseDeleted] = (0, import_react72.useState)(!1), cancelRecreation = (0, import_react72.useRef)(null), cancelReleaseDeleted = (0, import_react72.useRef)(null), [selected, setSelected] = (0, import_react72.useState)(), heading = (0, import_react72.useRef)(null), paneBody = (0, import_react72.useRef)(null), fileBack = (0, import_react72.useRef)(null), fileReturn = (0, import_react72.useRef)(void 0), offset4 = offsets.at(-1) ?? 0, loading = loaded?.offset !== offset4 || loaded.read !== reload || loaded.buildState !== buildState, review = loaded?.buildState === buildState ? loaded.result : void 0, action = review === void 0 ? void 0 : copyUpdateActions[review.status], previousPreparation = review?.previous_preparation, previousFolder = previousPreparation?.folder, canRetryRecreation = action?.resolution === "recreate" && previousPreparation !== void 0, exitForReview = review?.status === "registration_gone" ? endOpenBuild : void 0, recreationOpen = confirmRecreation !== void 0 && action?.resolution === "recreate" && confirmRecreation.previous?.id === previousPreparation?.id, releaseDeletedOpen = confirmReleaseDeleted && action?.resolution === "release_deleted", effectID = "copy-update-effect-".concat(update.id), busy = loading && error62 === void 0 || resolving, filesClosed = busy || availability !== "available";
+let [page, setPage] = (0, import_react72.useState)(), [stagedPage, setStagedPage] = (0, import_react72.useState)(), [reload, setReload] = (0, import_react72.useState)(0), [loaded, setLoaded] = (0, import_react72.useState)(), [error62, setError] = (0, import_react72.useState)(), [resolving, setResolving] = (0, import_react72.useState)(!1), [confirmRestoration, setConfirmRestoration] = (0, import_react72.useState)(), [confirmResolution, setConfirmResolution] = (0, import_react72.useState)(), [confirmReleaseDeleted, setConfirmReleaseDeleted] = (0, import_react72.useState)(), [copyFolder, setCopyFolder] = (0, import_react72.useState)(), copyAttempt = (0, import_react72.useRef)(0), cancelRestoration = (0, import_react72.useRef)(null), cancelResolution = (0, import_react72.useRef)(null), cancelReleaseDeleted = (0, import_react72.useRef)(null), [selected, setSelected] = (0, import_react72.useState)(), heading = (0, import_react72.useRef)(null), paneBody = (0, import_react72.useRef)(null), fileBack = (0, import_react72.useRef)(null), fileReturn = (0, import_react72.useRef)(void 0), loading = loaded === void 0 || loaded.page !== page || loaded.stagedPage !== stagedPage || loaded.read !== reload || loaded.buildState !== buildState, review = loaded?.buildState === buildState ? loaded.result : void 0, action = review === void 0 ? void 0 : copyUpdateActions[review.status], setupSource = review?.setup_source, previousPreparation = review?.previous_preparation, previousFolder = previousPreparation?.folder, activeDestinationCopy = copyFolder?.target === "destination" && copyFolder.folder === update.folder ? copyFolder : void 0, activePreviousCopy = previousFolder !== void 0 && copyFolder?.target === "previous" && copyFolder.folder === previousFolder ? copyFolder : void 0, copyRecovery = activeDestinationCopy?.kind === "manual" ? activeDestinationCopy : activePreviousCopy?.kind === "manual" ? activePreviousCopy : void 0, canRestoreMissing = review?.status === "ready_to_recreate" && setupSource !== void 0, canRetryRestoration = canRestoreMissing && previousPreparation !== void 0, exitForReview = review?.status === "registration_gone" || review?.status === "needs_reconciliation" && (review.reconciliation?.reason === "other_branch" || review.reconciliation?.reason === "later_commits" || review.reconciliation?.reason === "unrelated_commits" || review.reconciliation?.reason === "different_report") ? endOpenBuild : void 0, restorationOpen = confirmRestoration !== void 0 && canRestoreMissing && review !== void 0 && confirmRestoration.reviewVersion === review.review_version, resolutionConfirmOpen = confirmResolution !== void 0 && action !== void 0 && review !== void 0 && confirmResolution.reviewVersion === review.review_version && confirmResolution.resolution === action.resolution, releaseDeletedOpen = confirmReleaseDeleted !== void 0 && action?.resolution === "release_deleted" && review !== void 0 && confirmReleaseDeleted.reviewVersion === review.review_version, effectID = "copy-update-effect-".concat(update.id), busy = loading && error62 === void 0 || resolving, filesClosed = busy || availability !== "available", restoreLabel = canRestoreMissing ? previousPreparation === void 0 ? "Recreate copy" : retryRestoreLabel : void 0, primaryAction = review === void 0 || error62 !== void 0 && loading ? void 0 : canRestoreMissing && restoreLabel !== void 0 ? {
+label: restoreLabel,
+onClick: () => setConfirmRestoration({
+reviewVersion: review.review_version,
+previous: previousPreparation
+})
+} : action !== void 0 ? {
+label: action.label,
+onClick: () => {
+action.resolution === "release_deleted" ? setConfirmReleaseDeleted({ reviewVersion: review.review_version, previous: previousPreparation }) : previousPreparation !== void 0 ? setConfirmResolution({
+resolution: action.resolution,
+label: action.label,
+reviewVersion: review.review_version,
+reportAgain: review.status === "ready_to_release_report_again",
+previous: previousPreparation
+}) : resolve(action.resolution, review.review_version);
+}
+} : void 0;
 (0, import_react72.useEffect)(() => {
 let controller = new AbortController();
-return request("get_working_copy_update", { update_id: update.id, offset: offset4 }, controller.signal).then((answer) => {
-controller.signal.aborted || (answer.ok ? setLoaded({ offset: offset4, read: reload, buildState, result: answer.result }) : setError(answer.message));
+return request("get_working_copy_update", {
+update_id: update.id,
+...page === void 0 ? {} : { page },
+...stagedPage === void 0 ? {} : { staged_page: stagedPage }
+}, controller.signal).then((answer) => {
+controller.signal.aborted || (answer.ok ? (setLoaded({ page, stagedPage, read: reload, buildState, result: answer.result }), setConfirmRestoration((cur) => cur?.reviewVersion === answer.result.review_version ? cur : void 0), setConfirmResolution((cur) => cur?.reviewVersion === answer.result.review_version ? cur : void 0), setConfirmReleaseDeleted((cur) => cur?.reviewVersion === answer.result.review_version ? cur : void 0)) : setError(answer.message));
 }), () => controller.abort();
-}, [buildState, offset4, reload, request, update.id]), (0, import_react72.useLayoutEffect)(() => {
+}, [buildState, page, reload, request, stagedPage, update.id]), (0, import_react72.useLayoutEffect)(() => {
 if (selected !== void 0) {
 heading.current?.focus({ preventScroll: !0 }), paneBody.current !== null && (paneBody.current.scrollTop = 0);
 return;
@@ -137476,32 +137726,62 @@ return;
 let position = fileReturn.current;
 position !== void 0 && (fileReturn.current = void 0, paneBody.current !== null && (paneBody.current.scrollTop = position.top), position.opener.isConnected ? position.opener.focus({ preventScroll: !0 }) : heading.current?.focus({ preventScroll: !0 }));
 }, [selected]);
-function openFile(key, opener) {
-let file2 = review?.files.find((entry) => entry.key === key);
-file2 !== void 0 && (fileReturn.current = { opener, top: paneBody.current?.scrollTop ?? 0 }, setSelected(file2));
+function openFile(files, diffLabel, key, opener) {
+let file2 = files?.find((entry) => entry.key === key);
+file2 !== void 0 && (fileReturn.current = { opener, top: paneBody.current?.scrollTop ?? 0 }, setSelected({ file: file2, diffLabel }));
 }
-function changePage(pageOffsets) {
-setError(void 0), setOffsets(pageOffsets);
+function changeComparisonPage(nextPage) {
+setError(void 0), setPage(nextPage);
+}
+function changeStagedPage(nextPage) {
+setError(void 0), setStagedPage(nextPage);
 }
 function checkAgain() {
-setError(void 0), setReload((n2) => n2 + 1);
+setError(void 0), setPage(void 0), setStagedPage(void 0), setReload((n2) => n2 + 1);
 }
-async function resolve(resolution, previous) {
+async function copyFolderPath(target, label, value, opener) {
+let attempt = ++copyAttempt.current, previousFocus = opener.ownerDocument.activeElement;
+setCopyFolder(void 0);
+let copied = await writeClipboardText(value);
+attempt !== copyAttempt.current || !opener.isConnected || (copied ? setCopyFolder({ target, kind: "copied", folder: value }) : canFocusCopyRecovery(opener, previousFocus) ? setCopyFolder({ target, kind: "manual", folder: value, label, opener }) : setCopyFolder({ target, kind: "failed", folder: value }));
+}
+async function resolve(resolution, reviewVersion) {
 setResolving(!0), setError(void 0);
-let answer = previous === void 0 ? await request("resolve_working_copy_update", { update_id: update.id, resolution }) : await request("retry_working_copy_recreation", { update_id: update.id, preparation_id: previous.id });
-setResolving(!1), setConfirmRecreation(void 0), setConfirmReleaseDeleted(!1), answer.ok && resolution !== "recreate" ? onResolved() : (answer.ok || setError(answer.message), setReload((n2) => n2 + 1));
+let answer = await request("resolve_working_copy_update", {
+update_id: update.id,
+resolution,
+review_version: reviewVersion
+});
+setResolving(!1), setConfirmResolution(void 0), setConfirmReleaseDeleted(void 0), answer.ok ? onResolved() : (setError(answer.message), setPage(void 0), setStagedPage(void 0), setReload((n2) => n2 + 1));
 }
+async function restoreMissing(reviewVersion) {
+setResolving(!0), setError(void 0);
+let answer = await request("restore_missing_working_copy", {
+update_id: update.id,
+review_version: reviewVersion
+});
+setResolving(!1), setConfirmRestoration(void 0), answer.ok && answer.result.outcome === "released" ? onResolved() : (answer.ok || setError(answer.message), setPage(void 0), setStagedPage(void 0), setReload((n2) => n2 + 1));
+}
+let paneSubtitle = selected !== void 0 ? void 0 : update.subject.kind === "branch_update" ? /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
+roleName,
+" \xB7 ",
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { children: update.subject.branch })
+] }) : setupSource?.branch !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
+roleName,
+" \xB7 ",
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { children: setupSource.branch })
+] }) : setupSource !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
+roleName,
+" \xB7 Detached commit ",
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { children: setupSource.commit.slice(0, 12) })
+] }) : roleName, reconciliationPaths = review?.status === "needs_reconciliation" ? review.reconciliation?.paths ?? [] : [], showSetupSourceSection = setupSource !== void 0 && (review?.status === "ready_to_recreate" || setupSource.staged_edits), listedStagedNames = new Set(setupSource?.files.map((item) => item.name) ?? []), unshownReconciliationPath = reconciliationPaths.find((path) => !(review?.reconciliation?.reason === "changed_files" && showSetupSourceSection && listedStagedNames.has(path))), reconciliationPathLabel = review?.reconciliation?.reason === "ignored_files" ? "Ignored path (inspect in the folder):" : review?.reconciliation?.reason === "unchecked_files" ? "Unchecked path (inspect in the folder):" : showSetupSourceSection ? "Other changed path (inspect in the folder):" : "Changed path (inspect in the folder):";
 return /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(
 DetailPane,
 {
 place: "side",
-title: selected?.name ?? "Review working copy",
+title: selected?.file.name ?? "Review working copy",
 returnTo: selected === void 0 ? "the working copy update" : "the working copy review",
-sub: selected === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
-roleName,
-" \xB7 ",
-/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { children: update.branch })
-] }) : void 0,
+sub: paneSubtitle,
 readingHeader: selected === void 0 ? void 0 : {},
 headingRef: heading,
 bodyRef: paneBody,
@@ -137514,16 +137794,41 @@ returnFocusTo,
 onClose,
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("div", { className: "file-review-list", hidden: selected !== void 0, children: [
-/* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("section", { className: "file-review-list", "aria-labelledby": "copy-update-condition-".concat(update.id), children: [
-/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("h3", { id: "copy-update-condition-".concat(update.id), children: "Working copy" }),
-/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { children: update.folder }) }),
-review === void 0 ? error62 === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { role: "status", children: "Checking the working copy\u2026" }) : null : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { id: effectID, children: copyUpdateEffect(review.status, exitForReview, update.branch) }),
-previousPreparation === void 0 ? null : previousFolder === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "Highbay couldn\u2019t find the folder from the last unverified attempt." }) : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("p", { children: [
-"Files from the last unverified attempt stay at:",
+/* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("section", { className: "file-review-list", "aria-label": "Working copy status", children: [
+/* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("p", { children: [
+"Destination folder:",
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("br", {}),
-/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { className: "change-file-text", children: previousFolder })
-] })
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { className: "change-file-text", children: update.folder }),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("br", {}),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)(LinkButton, { variant: "text", onClick: (event) => void copyFolderPath(
+"destination",
+"Destination folder",
+update.folder,
+event.currentTarget
+), children: "Copy destination path" })
+] }),
+activeDestinationCopy?.kind === "copied" ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { role: "status", children: "Copied destination path." }) : activeDestinationCopy?.kind === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { role: "status", children: "Couldn\u2019t copy destination path. Try again." }) : null,
+review === void 0 ? error62 === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { role: "status", children: "Checking the working copy\u2026" }) : null : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { id: effectID, children: copyUpdateEffect(review, update, exitForReview) }),
+review.status === "branch_in_use" ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(ExternalBranchRecoveryLink, {}) }) : null,
+unshownReconciliationPath === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("p", { children: [
+reconciliationPathLabel,
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("br", {}),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { className: "change-file-text", children: unshownReconciliationPath })
+] }),
+previousPreparation === void 0 ? null : previousFolder === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: canRetryRestoration ? "Highbay couldn\u2019t locate a folder for that stopped attempt." : "Highbay couldn\u2019t locate a folder for that attempt." }) : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("p", { children: [
+canRetryRestoration ? "Earlier stopped attempt (left in place):" : "Folder matching the stopped attempt\u2019s name:",
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("br", {}),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { className: "change-file-text", children: previousFolder }),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("br", {}),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)(LinkButton, { variant: "text", onClick: (event) => void copyFolderPath(
+"previous",
+"Stopped attempt folder",
+previousFolder,
+event.currentTarget
+), children: "Copy stopped attempt path" })
+] }),
+activePreviousCopy?.kind === "copied" ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { role: "status", children: "Copied stopped attempt path." }) : activePreviousCopy?.kind === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { role: "status", children: "Couldn\u2019t copy stopped attempt path. Try again." }) : null
 ] }),
 error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("div", { className: "adoption-actions", children: exitForReview !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
@@ -137538,36 +137843,70 @@ children: "Set aside\u2026"
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(Button, { variant: "secondary", availability, busy, onClick: checkAgain, children: "Check again" })
-] }) : action === void 0 || error62 !== void 0 && (loading || !canRetryRecreation) ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(Button, { variant: "secondary", availability, busy, onClick: checkAgain, children: "Check again" }) : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
+] }) : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
+primaryAction !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
 Button,
 {
 variant: "primary",
 availability,
 busy,
 "aria-describedby": effectID,
-onClick: () => {
-action.resolution === "recreate" ? setConfirmRecreation({ previous: previousPreparation }) : action.resolution === "release_deleted" ? setConfirmReleaseDeleted(!0) : resolve(action.resolution);
-},
-children: canRetryRecreation ? retryCopyLabel : action.label
+onClick: primaryAction.onClick,
+children: primaryAction.label
 }
-) })
+) : null,
+primaryAction === void 0 || canRestoreMissing ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(Button, { variant: "secondary", availability, busy, onClick: checkAgain, children: "Check again" }) : null
+] }) })
 ] }),
-review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("section", { className: "file-review-list", "aria-labelledby": "copy-update-files-".concat(update.id), children: [
+!showSetupSourceSection || setupSource === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("section", { className: "file-review-list", "aria-labelledby": "copy-update-staged-".concat(update.id), children: [
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("h3", { id: "copy-update-staged-".concat(update.id), children: "Staged changes in Git now" }),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: setupSource.branch !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
+"Branch ",
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { children: setupSource.branch }),
+" at ",
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { children: setupSource.commit.slice(0, 12) })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
+"Detached commit ",
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { children: setupSource.commit.slice(0, 12) })
+] }) }),
+setupSource.total_paths === 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "Git has no staged file differences from this commit." }) : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
+FileReviewPager,
+{
+offset: setupSource.offset,
+shown: setupSource.files.length,
+total: setupSource.total_paths,
+navigation: setupSource.total_paths <= setupSource.files.length ? void 0 : {
+busy,
+onPrevious: setupSource.previous_page === void 0 ? void 0 : () => changeStagedPage(setupSource.previous_page),
+onNext: setupSource.next_page === void 0 ? void 0 : () => changeStagedPage(setupSource.next_page)
+}
+}
+),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
+FileReviewRows,
+{
+label: "Staged files in Git now",
+files: setupSource.files,
+disabled: filesClosed,
+onOpen: (key, opener) => openFile(setupSource.files, "Staged change", key, opener)
+}
+)
+] })
+] }),
+review === void 0 || update.subject.kind !== "branch_update" ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("section", { className: "file-review-list", "aria-labelledby": "copy-update-files-".concat(update.id), children: [
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("h3", { id: "copy-update-files-".concat(update.id), children: "Files affected by this update" }),
 review.comparison_available ? review.total_paths === 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "The recorded commits have the same files." }) : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
 FileReviewPager,
 {
-offset: loaded?.offset ?? 0,
+offset: review.offset,
 shown: review.files.length,
 total: review.total_paths,
 navigation: review.total_paths <= review.files.length ? void 0 : {
 busy,
-onPrevious: offsets.length > 1 ? () => changePage(offsets.slice(0, -1)) : void 0,
-onNext: review.next_offset === void 0 ? void 0 : () => {
-let next = review.next_offset;
-next !== void 0 && changePage([...offsets, next]);
-}
+onPrevious: review.previous_page === void 0 ? void 0 : () => changeComparisonPage(review.previous_page),
+onNext: review.next_page === void 0 ? void 0 : () => changeComparisonPage(review.next_page)
 }
 }
 ),
@@ -137577,7 +137916,7 @@ FileReviewRows,
 label: "Affected tracked files",
 files: review.files,
 disabled: filesClosed,
-onOpen: openFile
+onOpen: (key, opener) => openFile(review.files, "Recorded update", key, opener)
 }
 )
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "A recorded Git commit is unavailable. The file comparison can\u2019t be opened." })
@@ -137587,29 +137926,30 @@ selected === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
 CopyUpdateFile,
 {
 updateID: update.id,
-file: selected,
+file: selected.file,
+diffLabel: selected.diffLabel,
 availability,
 request
 },
-selected.key
+selected.file.key
 ),
-/* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
 ModalDialog,
 {
 id: "copy-recreate-".concat(update.id),
-open: recreationOpen,
-title: confirmRecreation?.previous === void 0 ? "Recreate the deleted working copy?" : "Make a new copy from staged files?",
-initialFocus: cancelRecreation,
+open: restorationOpen,
+title: confirmRestoration?.previous === void 0 ? "Recreate deleted copy?" : "Create a new copy?",
+initialFocus: cancelRestoration,
 dismissible: !resolving,
-onClose: () => setConfirmRecreation(void 0),
+onClose: () => setConfirmRestoration(void 0),
 footer: /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
 Button,
 {
-ref: cancelRecreation,
+ref: cancelRestoration,
 variant: "secondary",
 disabled: resolving,
-onClick: () => setConfirmRecreation(void 0),
+onClick: () => setConfirmRestoration(void 0),
 children: "Cancel"
 }
 ),
@@ -137619,17 +137959,62 @@ Button,
 variant: "primary",
 availability,
 busy: resolving,
-onClick: () => void resolve("recreate", confirmRecreation?.previous),
-children: confirmRecreation?.previous === void 0 ? "Recreate deleted copy" : retryCopyLabel
+onClick: () => {
+confirmRestoration !== void 0 && restoreMissing(confirmRestoration.reviewVersion);
+},
+children: confirmRestoration?.previous === void 0 ? restoreLabel ?? "Recreate copy" : retryRestoreLabel
 }
 )
 ] }),
-children: [
-/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "Recreate only if you deleted the original. Stop editing the copy and let Git commands finish." }),
-/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "Highbay can recreate the files Git had staged. Unstaged edits, untracked files and ignored files can only come from the original folder." }),
-/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "If you moved the original, return it to this folder. A recreated folder would share its Git staging area with the moved copy." }),
-confirmRecreation?.previous?.folder === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "Files from the last attempt stay in the folder shown in the review." })
-]
+children: /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("div", { className: "file-review-list", children: [
+/* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("p", { children: [
+"Destination folder:",
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("br", {}),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { className: "change-file-text", children: update.folder })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "Recreate only if you deleted the original. Tracked files include staged edits and deletions; unstaged, untracked, and ignored files won\u2019t come back. Close any editor still using that path and let Git commands finish first." }),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "If you moved the original folder, return it to that destination instead so two folders don\u2019t share the same Git state." }),
+confirmRestoration?.previous === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(PreviousPreparationWarning, { previous: confirmRestoration.previous })
+] })
+}
+),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
+ModalDialog,
+{
+id: "copy-resolve-confirm-".concat(update.id),
+open: resolutionConfirmOpen,
+title: "".concat(confirmResolution?.label ?? "Release working copy", "?"),
+initialFocus: cancelResolution,
+dismissible: !resolving,
+onClose: () => setConfirmResolution(void 0),
+footer: /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
+Button,
+{
+ref: cancelResolution,
+variant: "secondary",
+disabled: resolving,
+onClick: () => setConfirmResolution(void 0),
+children: "Cancel"
+}
+),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
+Button,
+{
+variant: "primary",
+availability,
+busy: resolving,
+onClick: () => {
+confirmResolution !== void 0 && resolve(confirmResolution.resolution, confirmResolution.reviewVersion);
+},
+children: confirmResolution?.label ?? "Release working copy"
+}
+)
+] }),
+children: /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("div", { className: "file-review-list", children: [
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: confirmResolution === void 0 ? null : confirmResolution.resolution === "finish" ? "Finish update moves the branch to the commit the updated files came from and clears this review." : confirmResolution.resolution === "restore" ? "Restore previous files reverts the affected files and staged changes to the checked-out commit and clears this review." : confirmResolution.reportAgain ? "Your files and commits stay in place. The Tester must submit a new report. The pending report will be marked \u2018Could not run\u2019." : "Your files and commits stay in place. Continuing clears this review without moving or deleting files." }),
+confirmResolution?.previous === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(PreviousPreparationWarning, { previous: confirmResolution.previous })
+] })
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
@@ -137640,7 +138025,7 @@ open: releaseDeletedOpen,
 title: "Stop waiting for this missing copy?",
 initialFocus: cancelReleaseDeleted,
 dismissible: !resolving,
-onClose: () => setConfirmReleaseDeleted(!1),
+onClose: () => setConfirmReleaseDeleted(void 0),
 footer: /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
 Button,
@@ -137648,7 +138033,7 @@ Button,
 ref: cancelReleaseDeleted,
 variant: "secondary",
 disabled: resolving,
-onClick: () => setConfirmReleaseDeleted(!1),
+onClick: () => setConfirmReleaseDeleted(void 0),
 children: "Cancel"
 }
 ),
@@ -137658,35 +138043,58 @@ Button,
 variant: "primary",
 availability,
 busy: resolving,
-onClick: () => void resolve("release_deleted"),
+onClick: () => {
+confirmReleaseDeleted !== void 0 && resolve("release_deleted", confirmReleaseDeleted.reviewVersion);
+},
 children: "Stop waiting"
 }
 )
 ] }),
 children: /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("div", { className: "file-review-list", children: [
-/* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("p", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: update.subject.kind === "branch_update" ? /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
 "Commits on ",
-/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { children: update.branch }),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { children: update.subject.branch }),
 " stay in Git. Highbay can\u2019t recover uncommitted work, including staged files."
-] }),
+] }) : "Commits on your branches stay in Git. Highbay can\u2019t recover uncommitted work, including staged files." }),
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "If you moved this folder, save any edits first." }),
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "No files are deleted and no build starts." }),
-previousFolder === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "Unverified files from the last attempt stay in the folder shown in the review." })
+confirmReleaseDeleted?.previous === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(PreviousPreparationWarning, { previous: confirmReleaseDeleted.previous })
 ] })
+}
+),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
+CopyRecoveryDialog,
+{
+id: "copy-folder-".concat(update.id),
+title: copyRecovery?.target === "destination" ? "Copy destination path" : "Copy stopped attempt path",
+label: copyRecovery?.label ?? "Folder path",
+text: copyRecovery?.folder,
+opener: copyRecovery?.opener,
+onClose: () => setCopyFolder(void 0)
 }
 )
 ]
 }
 );
 }
-function CopyUpdateFile({ updateID, file: file2, availability, request }) {
+function PreviousPreparationWarning({ previous }) {
+return previous.folder !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("p", { children: [
+"Earlier stopped attempt (left untouched):",
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("br", {}),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { className: "change-file-text", children: previous.folder })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "Highbay leaves this folder untouched. Copy any files you need out of this earlier attempt folder before continuing (the diffs in this review do not preview its contents)." })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "Highbay couldn\u2019t locate a folder for the earlier stopped attempt. Copy any files you kept from that earlier attempt somewhere safe before continuing." });
+}
+function CopyUpdateFile({ updateID, file: file2, diffLabel, availability, request }) {
 let [detail, setDetail] = (0, import_react72.useState)(), [error62, setError] = (0, import_react72.useState)(), [attempt, setAttempt] = (0, import_react72.useState)(0);
 return (0, import_react72.useEffect)(() => {
 let controller = new AbortController();
 return request("get_working_copy_update_file", { update_id: updateID, file: file2.key }, controller.signal).then((answer) => {
 controller.signal.aborted || (answer.ok ? setDetail(answer.result) : setError(answer.message));
 }), () => controller.abort();
-}, [attempt, file2.key, request, updateID]), /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("section", { className: "file-review-list", children: detail !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(FileReviewVersions, { detail, name: file2.name, diffLabel: "Recorded update" }) : error62 === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { role: "status", children: "Reading the committed file versions\u2026" }) : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
+}, [attempt, file2.key, request, updateID]), /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("section", { className: "file-review-list", children: detail !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(FileReviewVersions, { detail, name: file2.name, diffLabel }) : error62 === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { role: "status", children: "Reading the reviewed file versions\u2026" }) : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
 Button,
@@ -137701,16 +138109,27 @@ children: "Try again"
 )
 ] }) });
 }
-function copyUpdateEffect(status, exitRequest, branch) {
-switch (status) {
+function copyUpdateEffect(review, update, exitRequest) {
+let branch = update.subject.kind === "branch_update" ? update.subject.branch : void 0, setupSource = review.setup_source, previousPreparation = review.previous_preparation;
+switch (review.status) {
 case "ready_to_finish":
 return "The updated files and staged changes are in place. Finish update moves the branch to the commit they came from.";
 case "ready_to_release":
-return "The affected files and staged changes agree with the branch. Release working copy lets Highbay use it again.";
+return update.subject.kind === "missing_setup_copy" ? "This working copy is clean on its branch. Release working copy clears this review so you can retry build setup." : "The affected files and staged changes agree with the branch. Release working copy lets Highbay use it again.";
+case "ready_to_release_report_again":
+return "Your files and commits stay in place. The Tester must submit a new report. The pending report will be marked \u2018Could not run\u2019.";
 case "ready_to_release_deleted":
-return "Both this folder and Git\u2019s saved staging state for it are gone, so Highbay can\u2019t recreate staged files. Commits on ".concat(branch, " stay in Git. Stop waiting for this missing copy so a future build setup can make a fresh working copy.");
+return branch !== void 0 ? "This path is empty and Git has no working copy registered for it or its branch. Stop waiting so a future build can prepare a fresh copy. Commits on ".concat(branch, " stay in Git.") : "This path is empty and Git has no working copy registered for it. Stop waiting so you can retry build setup with a fresh copy. Commits on your branches stay in Git.";
+case "ready_to_release_moved":
+return "No working copy is registered at this path. Another working copy exists elsewhere, and Highbay can\u2019t confirm whether it is the original. Release working copy clears this review without moving or deleting files so you can retry build setup.";
 case "ready_to_recreate":
-return "Return the original working copy here if you moved it. If you deleted it, stop editing the copy and recreate the files Git had staged. You can review the recreated copy before releasing it.";
+if (previousPreparation !== void 0)
+return "The folder is missing, and an earlier attempt stopped and may have left files behind. Copy any files you need out of that folder before trying again. Creating a new copy leaves that earlier folder untouched and restores tracked files with staged edits and deletions only.";
+if (setupSource?.staged_edits) {
+let after = update.subject.kind === "missing_setup_copy" ? "Build setup stays stopped for review." : "This review stays open afterward.";
+return "The folder is missing. If you moved it, put it back and choose Check again. If you deleted it, review the staged changes below. Highbay can restore tracked files with staged edits and deletions only; unstaged, untracked, and ignored files won\u2019t come back. ".concat(after);
+}
+return setupSource?.branch !== void 0 ? "The folder is missing. If you moved it, put it back and choose Check again. If you deleted it, recreating restores a clean copy of this branch; unstaged, untracked, and ignored files won\u2019t come back." : "The folder is missing. If you moved it, put it back and choose Check again. If you deleted it, recreating restores this commit without a branch; unstaged, untracked, and ignored files won\u2019t come back. Save or branch your work before releasing it.";
 case "mixed":
 return "Some affected files or staged changes differ from the recorded update. Compare the committed versions below with your copy. Save any work you want to keep outside this working copy, then restore only the affected files and staged changes to match the checked-out branch.";
 case "ready_to_restore":
@@ -137720,27 +138139,68 @@ return "An ignored path would be overwritten by restoring the previous files. Mo
 case "paused":
 return "The updated files are in place. Resume the build or finish its setup to make Finish update available.";
 case "copy_replaced":
-return "A file or folder is now at this path without a matching Git working copy. Check its contents and save any files you want to keep elsewhere, then move it aside and check again.";
-case "registration_gone": {
-if (exitRequest === void 0)
-return "This folder and its Git staging state are gone while an open build is using it. End the open build first. When the build ends, reopen Review working copy.";
-let dependents = exitRequest.hasDependentChanges ? " Dependent requests return for review." : "";
-return "This folder and its Git staging state are gone while an open build is using it. Set \u201C".concat(exitRequest.title, "\u201D aside to end the build.").concat(dependents, " When the build ends, reopen Review working copy.");
-}
+return "Another file, folder, or working copy is now at this path. Copy any files you want to keep somewhere safe, move it aside\u2014using Git if it is a linked working copy you own\u2014then check again.";
+case "registration_gone":
+return "This folder and its Git staging state are gone while an open build needs it. ".concat(openBuildExitStep(exitRequest));
 case "registration_changed":
-return "Git links this path to a different working copy, or links the original copy to another folder. If you moved the original folder with its Git setup, return it here, then check again.";
+return "Git links this path to a different working copy, or links the original copy to another folder. If you moved the original folder with its Git setup, return it here; if you own another linked copy here, move it aside with Git without removing its setup, then check again.";
+case "branch_in_use":
+return review.branch_in_use_reason === void 0 ? "Another working copy outside this slot holds this build branch. Free that branch, then check again." : review.branch_in_use_reason.replace(/^[a-z]/, (lead) => lead.toUpperCase());
 case "registration_locked":
 return "Git has locked this working copy\u2019s setup. Check with the person who locked it before trying again.";
 case "staged_state_unusable":
-return "Highbay can\u2019t verify that the staged files still match the interrupted update or its branch. Return the original folder if you have it, then check again.";
+return "Highbay can\u2019t verify that the staged files still match a clean Git index. Return the original folder if you have it, then check again.";
 case "recreation_unsupported":
 return "Highbay can\u2019t safely place a recreated copy on this filesystem. Return the original folder if you have it.";
+case "needs_reconciliation":
+return reconciliationEffect(review.reconciliation, exitRequest, setupSource, update.subject.kind);
+case "inspection_incomplete":
+return "Git could not finish inspecting this working copy. Resolve any Git error or filesystem issue in the folder, then check again.";
+case "waiting_for_tester_check":
+return "An acceptance-test check is currently using this working copy. Wait for that check to finish, then check again.";
 case "busy":
 return "Git or Highbay is using this copy. Check again after that operation ends.";
 case "git_index_locked":
 return "A Git index lock is blocking this working copy. Let any running Git command finish, then check again. If no Git command is running, inspect the checkout\u2019s lock before trying again.";
 case "evidence_missing":
 return "Save any files and staged changes you want to keep outside this working copy. The entire copy must agree with its recorded branch before Highbay can use it again.";
+}
+}
+function openBuildExitStep(exitRequest, alternative) {
+if (exitRequest === void 0)
+return alternative === void 0 ? "End the open build first, then choose Check again or reopen Review working copy." : "".concat(alternative, ", or end the open build first, then choose Check again.");
+let dependents = exitRequest.hasDependentChanges ? " Dependent requests return for review." : "";
+return alternative === void 0 ? "Set \u201C".concat(exitRequest.title, "\u201D aside to end the build.").concat(dependents, " When the build ends, reopen Review working copy.") : "".concat(alternative, ", or set \u201C").concat(exitRequest.title, "\u201D aside to end the build.").concat(dependents, " When the build ends, reopen Review working copy.");
+}
+function reconciliationEffect(reconciliation, exitRequest, setupSource, subjectKind) {
+let stopReason = subjectKind === "missing_setup_copy" ? "build setup stays stopped" : "this review stays open";
+switch (reconciliation?.reason) {
+case "changed_files":
+return setupSource?.staged_edits ? "The folder has uncommitted changes, so ".concat(stopReason, ". Review the staged changes below and check the folder for other edits (staged and on-disk versions can differ, including staged deletions). Back up both outside this folder before restoring a clean checkout on the build branch. Then choose Check again.") : setupSource !== void 0 ? "The folder has unstaged or untracked changes (Git has no staged changes), so ".concat(stopReason, ". Check the folder, back up anything you want to keep outside it before restoring a clean checkout on the build branch, then choose Check again.") : "The folder has uncommitted changes, and Highbay couldn\u2019t read staged changes safely from Git, so ".concat(stopReason, ". Resolve the Git error or access issue and inspect staged, unstaged, and untracked edits before changing or cleaning this folder. Then choose Check again.");
+case "ignored_files":
+return "This working copy contains ignored files that a later build could expose or disturb. Move them out of this folder, then check again.";
+case "unchecked_files":
+return "Git is configured to skip checking some tracked files in this working copy. Clear assume-unchanged or skip-worktree entries after saving any edits, then check again.";
+case "unkept_commit":
+return "This working copy is on a detached commit. Save the commit on a branch or switch to a local branch before releasing it, then check again.";
+case "other_branch": {
+let name = reconciliation.branch ?? "another branch";
+return "This copy is clean on ".concat(name, ", while the open build needs its build branch. ").concat(openBuildExitStep(exitRequest, "Switch it to the build branch"));
+}
+case "later_commits": {
+let name = reconciliation.branch ?? "its recorded branch";
+return "This copy has newer commits on ".concat(name, " beyond the interrupted update while the open build is active. Your commits stay in Git. ").concat(openBuildExitStep(exitRequest));
+}
+case "unrelated_commits": {
+let name = reconciliation.branch ?? "its recorded branch";
+return "This copy is on a commit on ".concat(name, " outside the interrupted update\u2019s history while the open build is active. Your commits stay in Git. ").concat(openBuildExitStep(exitRequest));
+}
+case "different_report":
+return "The open build has a newer acceptance-test report waiting that does not match this earlier review. ".concat(openBuildExitStep(exitRequest));
+case "additional_entries":
+return "This folder contains extra files or folders beyond what Git restored. Save anything you want to keep elsewhere and clean the folder, then check again.";
+default:
+return "This working copy has changes that must be reviewed before Highbay can use it again. Save any work you want to keep, then check again.";
 }
 }
 
@@ -137796,6 +138256,12 @@ onRefresh
 ), combinedNotice = (updates) => checkNotice === void 0 ? copyUpdates(updates) : /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
 copyUpdates(updates),
 checkNotice
+] }), buildNotice = buildError === void 0 ? subjectError ?? void 0 : /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
+buildError.message,
+buildError.externalBranchRecovery ? /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime103.jsx)(ExternalBranchRecoveryLink, {})
+] }) : null
 ] });
 if (targetProgress === void 0 || openBuild === void 0 || heading === void 0 || work === void 0) {
 let pendingAgreements = openBuild === void 0 ? [] : [openBuild];
@@ -137816,7 +138282,7 @@ availability: buildAvailability,
 offline: disconnected,
 checkNotice: combinedNotice(workspace.working_copy_updates),
 testerRecovery: testerCheckNotice,
-notice: buildError ?? subjectError ?? void 0
+notice: buildNotice
 },
 build
 ) : /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(WorkspaceStage, { children: [
@@ -138043,7 +138509,7 @@ payload: { target_id: activeTarget.id, review_id: reviewID }
 },
 availability: buildAvailability,
 verdict: buildVerdict,
-notice: buildError ?? subjectError ?? void 0,
+notice: buildNotice,
 onRetryRead: buildError === void 0 && subjectError !== null ? onRefresh : void 0,
 agreedDesign: included.length === 1 ? /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
 AgreedBuildDesign,
@@ -141468,7 +141934,8 @@ children: "Agree without review"
 if (admission !== void 0) return /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)("div", { className: "proposal-agreement", ref: feedback, tabIndex: -1, children: [
 /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)(Alert, { role: "status", children: [
 /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { children: "Your agreement is saved." }),
-admission.message === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { children: admission.message })
+admission.message === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { children: admission.message }),
+admission.externalBranchRecovery ? /* @__PURE__ */ (0, import_jsx_runtime113.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(ExternalBranchRecoveryLink, {}) }) : null
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime113.jsxs)("div", { className: "workspace-actions", children: [
 admission.onRetry === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(WorkspaceLink, { address: admission.link, onNavigate, variant: "primary", children: admission.label }) : /* @__PURE__ */ (0, import_jsx_runtime113.jsx)(
@@ -145358,7 +145825,13 @@ open: () => onSelectSetAside(firstSetAside)
 };
 if (address.kind === "project") {
 let build = !(heading !== void 0 || waitingAgreements.length > 0 || preparingAgreements.length > 0 || missingAgreementTitle) && buildError === void 0 && buildOutcome === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime127.jsxs)(import_jsx_runtime127.Fragment, { children: [
-buildError === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime127.jsx)("p", { role: "alert", children: buildError }),
+buildError === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime127.jsxs)("p", { role: "alert", children: [
+buildError.message,
+buildError.externalBranchRecovery ? /* @__PURE__ */ (0, import_jsx_runtime127.jsxs)(import_jsx_runtime127.Fragment, { children: [
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime127.jsx)(ExternalBranchRecoveryLink, {})
+] }) : null
+] }),
 buildOutcome === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime127.jsx)("p", { role: "status", children: buildOutcome }),
 missingAgreementTitle ? /* @__PURE__ */ (0, import_jsx_runtime127.jsx)(Button, { variant: "secondary", disabled: buildBusy, onClick: onRefresh, children: "Retry reading request titles" }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime127.jsx)(
@@ -145559,7 +146032,7 @@ liveTrial,
 replyDraftScope: draftScope,
 offline: disconnected,
 pending: verdictPending || buildBusy || disabled,
-error: verdictActionError ?? buildError,
+error: verdictActionError ?? buildError?.message,
 onNavigate,
 onCheckAgain: checkableTarget === void 0 ? void 0 : () => onCheckTargetAgain(checkableTarget, at4),
 onSetAside: target?.id !== run.target_id || target.agreements.length < 2 || run.state.type !== "completed" || run.state.value.report.passed ? void 0 : (agreement) => {
@@ -146270,7 +146743,7 @@ navigate(next, null, { arrival: { kind: "build-admitted", changeID: last.change_
 buildAdmission = admissionNotice(add, updated.ok ? void 0 : updated, accepted, sameVisit ? void 0 : visit2);
 let saved = add.agreements[add.agreements.length - 1];
 sameVisit && address.kind === "change" && address.id === saved.change_id && address.proposal !== void 0 && (address = { ...address, proposal: { ...address.proposal, revision: saved.request_revision } }, replaceFollowedProposalAddress(address));
-} else updated.ok || (buildError = updated.message);
+} else updated.ok || (buildError = buildErrorNotice(updated));
 } else if (refreshed && updated.ok && operation === "set_aside_change" && hadBuild && open2 === void 0)
 sameVisit && navigate({ kind: "project" }), buildOutcome = "The build ended.";
 else if (sameVisit && updated.ok && operation === "run_checks_again") {
@@ -146279,7 +146752,7 @@ if (target !== void 0) {
 let next = addressForBuildTarget(target.agreements);
 (workspaceURL(next) !== workspaceURL(address) || selected !== null) && navigate(next);
 }
-} else updated.ok || (buildError = updated.message);
+} else updated.ok || (buildError = buildErrorNotice(updated));
 }
 pendingBuild = void 0, render(add !== void 0);
 }
@@ -146440,7 +146913,7 @@ missingAgreementTitle,
 ), buildAvailability = pendingBuild !== void 0 || proposalPending ? "unavailable" : actionAvailability, buildRunAction = buildRunActionState(actionAvailability, target?.id, pendingBuild, missingAgreementTitle, proposalPending), agreementPhase = agreementAction?.visit === visit2 ? agreementAction.phase : void 0, buildRecovery = agreementPhase === void 0 && !showBuild && address.kind === "change" && !address.discover && address.proposal?.saved !== !0 && address.proposal?.design === void 0 && selected?.brief.change_id === address.id && selected.design !== void 0 ? designBuildRecovery(workspace, {
 change_id: address.id,
 request_revision: selected.design.revision.request_revision
-}, buildAdmission, pendingBuild?.operation === "add_to_build" ? pendingBuild.payload : void 0) : void 0, buildErrorForView = buildError ?? (buildAdmission?.receivedOnOtherVisit === visit2 && buildRecovery?.message === void 0 ? buildAdmission.message : void 0), buildAddress = target === void 0 ? { kind: "build" } : addressForBuildTarget(target.agreements), buildVerdict = buildVerdictAddress(openBuild, waiting), heading = targetProgress === void 0 || openBuild === void 0 ? void 0 : buildHeading(openBuild, targetProgress), buildTitle = new Intl.ListFormat("en").format(included.map((item) => item.title)), knownContracts = (buildDesign?.snapshot ?? selected?.design?.snapshot ?? mergedDesign)?.service_contracts ?? [], serviceTitles = new Map(knownContracts.map((service) => [service.service_key, service.title])), singleServiceKey = knownContracts.length === 1 ? knownContracts[0]?.service_key : void 0, building = targetProgress !== void 0 && !targetProgress.paused && targetProgress.setup.progress.state !== "stopped", agreedSubject = showBuild || address.kind === "verdict" || address.kind === "change" && card?.status === "confirmed" && (address.proposal === void 0 || address.proposal.revision === card.request_revision) && selected?.design !== void 0 && selected.design.revision.request_revision === card.request_revision, disconnected = sessionStatus === "ended" || reconnecting, { buildWork, guideWork, backgroundWork, stageAgents, working } = selectStageActivity(
+}, buildAdmission, pendingBuild?.operation === "add_to_build" ? pendingBuild.payload : void 0) : void 0, buildErrorForView = buildError ?? (buildAdmission?.receivedOnOtherVisit === visit2 && buildRecovery?.message === void 0 ? { message: buildAdmission.message, externalBranchRecovery: buildAdmission.externalBranchRecovery } : void 0), buildAddress = target === void 0 ? { kind: "build" } : addressForBuildTarget(target.agreements), buildVerdict = buildVerdictAddress(openBuild, waiting), heading = targetProgress === void 0 || openBuild === void 0 ? void 0 : buildHeading(openBuild, targetProgress), buildTitle = new Intl.ListFormat("en").format(included.map((item) => item.title)), knownContracts = (buildDesign?.snapshot ?? selected?.design?.snapshot ?? mergedDesign)?.service_contracts ?? [], serviceTitles = new Map(knownContracts.map((service) => [service.service_key, service.title])), singleServiceKey = knownContracts.length === 1 ? knownContracts[0]?.service_key : void 0, building = targetProgress !== void 0 && !targetProgress.paused && targetProgress.setup.progress.state !== "stopped", agreedSubject = showBuild || address.kind === "verdict" || address.kind === "change" && card?.status === "confirmed" && (address.proposal === void 0 || address.proposal.revision === card.request_revision) && selected?.design !== void 0 && selected.design.revision.request_revision === card.request_revision, disconnected = sessionStatus === "ended" || reconnecting, { buildWork, guideWork, backgroundWork, stageAgents, working } = selectStageActivity(
 address,
 workspace,
 subjectError === null || selected?.design !== void 0 ? selected : null,
@@ -146530,7 +147003,13 @@ hasCurrentDesign: hasCurrentDesign || address.kind === "project-design",
 onNavigate: navigate
 }
 ) : null,
-buildErrorForView === void 0 || showBuild || address.kind === "project" ? null : /* @__PURE__ */ (0, import_jsx_runtime128.jsx)("p", { className: "recovery-banner", role: "alert", children: buildErrorForView }),
+buildErrorForView === void 0 || showBuild || address.kind === "project" ? null : /* @__PURE__ */ (0, import_jsx_runtime128.jsxs)("p", { className: "recovery-banner", role: "alert", children: [
+buildErrorForView.message,
+buildErrorForView.externalBranchRecovery ? /* @__PURE__ */ (0, import_jsx_runtime128.jsxs)(import_jsx_runtime128.Fragment, { children: [
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime128.jsx)(ExternalBranchRecoveryLink, {})
+] }) : null
+] }),
 proposalError === null || address.kind !== "change" || address.proposal?.walk === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime128.jsx)("p", { className: "recovery-banner", role: "alert", children: proposalError }),
 /* @__PURE__ */ (0, import_jsx_runtime128.jsx)(
 WorkspaceStageBody,

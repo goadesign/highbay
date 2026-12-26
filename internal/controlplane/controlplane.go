@@ -855,6 +855,11 @@ func newWithWorkspaceGitTimeout(
 	if err := cp.reconcilePendingBaseGeneration(cp.serverCtx); err != nil {
 		return nil, errors.Join(err, cp.Close())
 	}
+	if err := cp.recoverStoppedCopyPreparations(cp.serverCtx); err != nil {
+		_, span := cp.tracer("highbay/controlplane").Start(cp.serverCtx, "highbay.controlplane.recover_stopped_copy_preparations")
+		recordBuildError(span, err, "reconcile stopped working copy preparations")
+		span.End()
+	}
 	if err := cp.cards.recoverDesignUpdateInputs(); err != nil {
 		_, span := cp.tracer("highbay/controlplane").Start(cp.serverCtx, "highbay.controlplane.recover_design_update_inputs")
 		span.RecordError(err)

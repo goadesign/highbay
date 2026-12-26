@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -15,13 +16,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // reviewFixture binds a real build/candidate and saved run to a promotion stub.
@@ -558,6 +563,161 @@ func TestUnreadableHoldsApprovalFollowsApprovalsTarget(t *testing.T) {
 	_, err = f.cp.ApproveMerge(user, reviewApprovalPayload(f))
 	assert.ErrorContains(t, err, unreadableVerificationRecovery,
 		"approving this target gives the recovery for the same damage the flag reports")
+}
+
+// TestListTargetVerificationsKeepsCurrentVerdictWhenEarlierTargetIsDamaged
+// checks on one three-target build (T0, T1, T2) that a damaged newer run on
+// earlier target T1 never hides current target T2's history or undamaged
+// earlier prefix target T0, keeps T1 unapprovable, keeps unreadable_runs
+// owned strictly by ListBuild, and never omits another target's telemetry or
+// a genuine read failure when T1's damage is already listed.
+func TestListTargetVerificationsKeepsCurrentVerdictWhenEarlierTargetIsDamaged(t *testing.T) {
+	t.Parallel()
+	f := newUnapprovedMergeFixture(t)
+	exporter := tracetest.NewInMemoryExporter()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
+	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
+	f.cp.traceProvider = provider
+
+	publishTarget := func(assemble func(*testing.T, string, string, reportSpec) verify.Report) mergeSelection {
+		t.Helper()
+		target := f.build.Targets[0]
+		targetID, err := newStudioAttemptID()
+		require.NoError(t, err)
+		target.ID, target.Cause = targetID, buildTargetDependencies
+		f.build.Targets = append(f.build.Targets, target)
+		f.build.AttemptID = targetID
+		f.cp.mu.Lock()
+		err = f.cp.cards.saveOpenBuild(f.build)
+		f.cp.mu.Unlock()
+		require.NoError(t, err)
+		f.writeReport(t, assemble)
+		return f.payload
+	}
+
+	// T0: undamaged prefix target; T1: earlier passed target held by damage; T2: current target.
+	t0Run := f.payload
+	t1Run := publishTarget(passingReport)
+	t2Run := publishTarget(failingReport)
+
+	writeDamaged := func(targetID genhighbay.BuildTargetID, withBuildIdentity, retiredPlan bool) (string, string) {
+		t.Helper()
+		damagedID := verifyrun.NewRunID()
+		dir := filepath.Join(f.cp.runsDir, damagedID)
+		require.NoError(t, os.MkdirAll(dir, 0o700))
+		story := map[string]any{"target_id": string(targetID)}
+		if withBuildIdentity {
+			story["build_number"] = f.build.Number
+			story["build_started_at"] = f.build.StartedAt.UTC().Format(time.RFC3339Nano)
+		}
+		doc := map[string]any{
+			"run_id":        verifyrun.NewRunID(),
+			"owner":         f.cp.team.Owner,
+			"change_id":     f.payload.ChangeID,
+			"accepted_at":   time.Now().UTC().Add(time.Hour).Format(time.RFC3339Nano),
+			"story_context": story,
+		}
+		if retiredPlan {
+			doc["run_id"] = damagedID
+			doc["plan"] = "retired-shape"
+		}
+		raw, err := json.Marshal(doc)
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "request.json"), raw, 0o600))
+		return damagedID, dir
+	}
+
+	spanErrorMessages := func() []string {
+		var messages []string
+		for _, span := range exporter.GetSpans().Snapshots() {
+			if span.Name() != "highbay.controlplane.list_target_verifications" || span.Status().Code != codes.Error {
+				continue
+			}
+			for _, event := range span.Events() {
+				for _, attr := range event.Attributes {
+					if attr.Key == "exception.message" {
+						messages = append(messages, attr.Value.AsString())
+					}
+				}
+			}
+		}
+		return messages
+	}
+
+	assertCurrentHistory := func(wantUnreadable []string, wantSpanText string) {
+		t.Helper()
+		exporter.Reset()
+		history, err := f.cp.ListTargetVerifications(f.ctx, &genhighbay.ListTargetVerificationsPayload{
+			TargetID: t2Run.TargetID,
+		})
+		require.NoError(t, err, "damaged earlier target must not fail current target history")
+		require.NotNil(t, history.CurrentTargetID)
+		assert.Equal(t, t2Run.TargetID, *history.CurrentTargetID)
+		assert.False(t, history.UnreadableHoldsApproval, "current target T2 has readable latest evidence")
+		require.Len(t, history.Runs, 3)
+		assert.Equal(t, t2Run.RunID, history.Runs[0].RunID)
+		if len(wantUnreadable) == 0 {
+			assert.Empty(t, history.UnreadableRuns, "partial record without build identity must not be misattributed into unreadable_runs")
+		} else {
+			require.Len(t, history.UnreadableRuns, len(wantUnreadable))
+			assert.Equal(t, wantUnreadable[0], history.UnreadableRuns[0].RunID)
+		}
+		require.NotNil(t, history.MergeablePreviousTarget, "undamaged earlier target T0 remains eligible")
+		assert.Equal(t, t0Run.TargetID, history.MergeablePreviousTarget.Target.ID)
+		assert.Equal(t, t0Run.RunID, history.MergeablePreviousTarget.RunID)
+		assert.Contains(t, strings.Join(spanErrorMessages(), "\n"), wantSpanText,
+			"damaged earlier target evidence must be recorded on the span")
+	}
+
+	// Variant 1: earlier damage without build identity stays out of unreadable_runs.
+	_, partialDir := writeDamaged(t1Run.TargetID, false, false)
+	assertCurrentHistory(nil, verifyrun.ErrTargetLatestDamaged.Error())
+	t1Partial, err := f.cp.ListTargetVerifications(f.ctx, &genhighbay.ListTargetVerificationsPayload{
+		TargetID: t1Run.TargetID,
+	})
+	require.NoError(t, err)
+	assert.True(t, t1Partial.UnreadableHoldsApproval, "listing T1 reports that damage holds T1 approval")
+	assert.Empty(t, t1Partial.UnreadableRuns, "listing T1 also keeps partial record out of unreadable_runs")
+	require.NoError(t, os.RemoveAll(partialDir))
+
+	// Variant 2: earlier damage with build identity appears in unreadable_runs and keeps T1 unapprovable.
+	listedID, _ := writeDamaged(t1Run.TargetID, true, false)
+	assertCurrentHistory([]string{listedID}, "Story context state is required")
+	_, err = f.cp.ApproveMerge(f.ctx, approvalFromMerge(&t1Run))
+	assert.ErrorContains(t, err, unreadableVerificationRecovery, "damaged T1 must stay unapprovable")
+	t1Review, err := f.cp.ReviewVerification(f.ctx, &genhighbay.ReviewVerificationPayload{RunID: t1Run.RunID})
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.RunApprovalObservationKindBlocked, t1Review.Review.Approval.Kind())
+	t1Listed, err := f.cp.ListTargetVerifications(f.ctx, &genhighbay.ListTargetVerificationsPayload{
+		TargetID: t1Run.TargetID,
+	})
+	require.NoError(t, err)
+	assert.True(t, t1Listed.UnreadableHoldsApproval, "listing T1 reports that listed damage holds T1 approval")
+	require.Len(t, t1Listed.UnreadableRuns, 1)
+	assert.Equal(t, listedID, t1Listed.UnreadableRuns[0].RunID)
+
+	// With T1's damage already listed in unreadable_runs, separate partial damage
+	// on T2 is still recorded on the span without misattributing it into unreadable_runs.
+	_, t2PartialDir := writeDamaged(t2Run.TargetID, false, true)
+	exporter.Reset()
+	bothHistory, err := f.cp.ListTargetVerifications(f.ctx, &genhighbay.ListTargetVerificationsPayload{
+		TargetID: t2Run.TargetID,
+	})
+	require.NoError(t, err)
+	assert.True(t, bothHistory.UnreadableHoldsApproval, "T2's own newer partial damage holds T2 approval")
+	require.Len(t, bothHistory.UnreadableRuns, 1)
+	assert.Equal(t, listedID, bothHistory.UnreadableRuns[0].RunID)
+	joined := strings.Join(spanErrorMessages(), "\n")
+	assert.Contains(t, joined, "Story context state is required", "listed T1 damage stays on the span")
+	assert.Contains(t, joined, "cannot unmarshal string", "T2 damage is not omitted when T1 damage is already listed")
+	require.NoError(t, os.RemoveAll(t2PartialDir))
+
+	// With T1's damage already listed, a genuine downstream read failure still refuses unavailable.
+	require.NoError(t, os.WriteFile(f.cp.cards.path(f.payload.ChangeID), []byte("{corrupt-card"), 0o600))
+	_, err = f.cp.ListTargetVerifications(f.ctx, &genhighbay.ListTargetVerificationsPayload{
+		TargetID: t2Run.TargetID,
+	})
+	assertRefusalSays(t, err, "unavailable", "Highbay could not read or start verification for this build.")
 }
 
 // changeReviewAgreement changes a real confirmed example while retaining identity.

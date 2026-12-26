@@ -23,7 +23,7 @@
   position: sticky;
   inset-block-start: 0;
   z-index: 20;
-  min-height: var(--topbar-h);
+  min-height: var(--topbar-min-h);
   display: flex;
   align-items: center;
   gap: var(--s4);
@@ -514,6 +514,10 @@ button.workspace-link:disabled {
   flex-direction: column;
   gap: var(--s5);
   min-inline-size: 0;
+}
+
+.stage-lead > p[role="alert"] {
+  overflow-wrap: anywhere;
 }
 
 /* A saved approval may leave only the agreement in Overview. Keep it in the reading column. */

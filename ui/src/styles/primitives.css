@@ -443,6 +443,7 @@ summary:focus-visible {
   font-size: 14px;
   box-shadow: var(--shadow-card);
 }
+.ui-alert > p { overflow-wrap: anywhere; }
 .ui-alert[data-variant="warning"] { border-color: var(--warning); background: var(--warning-soft); color: var(--warning); }
 .ui-alert[data-variant="destructive"] {
   border-color: var(--danger);

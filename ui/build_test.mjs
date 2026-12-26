@@ -1224,7 +1224,7 @@ test("a build opens only when the workspace can show all exact agreements", () =
   });
   const module = { exports: {} };
   vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, URL, URLSearchParams });
-  const { admissionNotice, designBuildRecovery, visibleAddition } = module.exports;
+  const { admissionNotice, buildErrorNotice, designBuildRecovery, visibleAddition } = module.exports;
   const earlier = { change_id: "earlier", request_revision: "earlier-saved" };
   const latest = { change_id: "latest", request_revision: "latest-saved" };
   const base = { change_id: "base", request_revision: "base-saved" };
@@ -1242,11 +1242,18 @@ test("a build opens only when the workspace can show all exact agreements", () =
 
   const request = { agreements: [earlier, latest], base: { kind: "no_open_build" } };
   const refused = admissionNotice(request, { body: { name: "working_copy_busy" }, message: "Build is busy" });
+  assert.equal(refused.externalBranchRecovery, undefined);
   assert.equal(designBuildRecovery({ ready_agreements: [earlier, latest] }, latest, refused).retry, request);
   assert.equal(designBuildRecovery({ ready_agreements: [earlier, latest] }, earlier, refused).retry, undefined);
   assert.equal(designBuildRecovery({ ready_agreements: [base, earlier, latest] }, latest, refused).retry, undefined);
   assert.equal(designBuildRecovery({ ready_agreements: [], open_build: open(accepted) }, latest, refused), undefined);
   assert.equal(designBuildRecovery({ ready_agreements: [latest] }, latest).label, "Open Work");
+
+  const branchInUse = admissionNotice(request, { body: { name: "tests_branch_in_use" }, message: "Branch held elsewhere" });
+  assert.equal(branchInUse.externalBranchRecovery, true);
+  assert.equal(designBuildRecovery({ ready_agreements: [earlier, latest] }, latest, branchInUse).externalBranchRecovery, true);
+  assert.equal(buildErrorNotice({ body: { name: "tests_branch_in_use" }, message: "Branch held elsewhere" }).externalBranchRecovery, true);
+  assert.equal(buildErrorNotice({ body: { name: "working_copy_busy" }, message: "Build is busy" }).externalBranchRecovery, undefined);
 });
 
 test("Activity keeps the Tester's recovery after acceptance tests are submitted", () => {
@@ -18146,7 +18153,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     included: [{ id: "chg-orders", title: "Orders", address: { kind: "change", id: "chg-orders" } }],
     waitingAgreements: [],
     work: buildModel.buildStageWork(failedAutoVerifyTarget, null, [], []),
-    buildError: "Docker daemon is still starting",
+    buildError: { message: "Docker daemon is still starting" },
     subjectError: null,
     buildAvailability: "available",
     disconnected: false,
@@ -18182,6 +18189,16 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const stageHtml = renderToStaticMarkup(stageEl);
   assert.ok(stageHtml.includes("Run verification now") && stageHtml.includes("Docker daemon is still starting"),
     "Build stage renders both retry button and inline rejected-retry error");
+  assert.ok(!stageHtml.includes("#external-branch-recovery"),
+    "Ordinary build errors must not show the external branch recovery guide link");
+  const branchInUseStageHtml = renderToStaticMarkup(stageElement({
+    ...stageProps,
+    buildError: { message: "Branch highbay/build-1 is held elsewhere.", externalBranchRecovery: true },
+  }));
+  assert.ok(branchInUseStageHtml.includes("https://github.com/goadesign/highbay/blob/main/docs/REFERENCE.md#external-branch-recovery"),
+    "Typed tests_branch_in_use build notice renders the external branch recovery Reference link");
+  assert.ok(branchInUseStageHtml.includes("How to free the branch"),
+    "Typed tests_branch_in_use build notice uses concise link label without repeating the Reference heading");
 
   const unreadableTarget = {
     ...failedAutoVerifyTarget, phase: "verification_unreadable", auto_verify_failure: undefined,
@@ -18826,7 +18843,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
         included: [{ id: "chg-orders", title: "Orders", address: { kind: "change", id: "chg-orders" } }],
         waitingAgreements: [],
         work: buildModel.buildStageWork(failedAutoVerifyTarget, null, [], []),
-        buildError: "Docker daemon is still starting",
+        buildError: { message: "Docker daemon is still starting" },
         subjectError: null,
         buildAvailability: "available",
         disconnected: false,
@@ -21855,6 +21872,50 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       [true, true],
       true,
     ], "top-bar Pause keeps focus through a refusal during reconnect, reaches Build paused on success, and preserves moved focus");
+
+    // 10e. WorkspaceBar publishes measured height onto --topbar-h, shrinks back
+    //      without feedback loops, and clears --topbar-h on unmount.
+    const origResizeObserver = dom.window.ResizeObserver;
+    let barObserverCallback;
+    let barDisconnected = false;
+    dom.window.ResizeObserver = class {
+      constructor(cb) { barObserverCallback = cb; }
+      observe() {}
+      disconnect() { barDisconnected = true; }
+    };
+    try {
+      let measuredHeight = 92;
+      const barHost = dom.window.document.createElement("div");
+      dom.window.document.body.appendChild(barHost);
+      const measuredRoot = createRoot(barHost);
+      const origOffsetHeight = Object.getOwnPropertyDescriptor(dom.window.HTMLElement.prototype, "offsetHeight");
+      Object.defineProperty(dom.window.HTMLElement.prototype, "offsetHeight", {
+        configurable: true, get() { return this.classList?.contains("workspace-bar") ? measuredHeight : 0; },
+      });
+      try {
+        React.act(() => {
+          measuredRoot.render(React.createElement(WorkspaceBar, {
+            project: "Orders", disconnected: false, address: { kind: "project" },
+            onNavigate: () => {}, onNewChange: () => {}, onSupport: () => {}, onReference: () => {},
+          }));
+        });
+        assert.equal(dom.window.document.documentElement.style.getPropertyValue("--topbar-h"), "92px",
+          "WorkspaceBar publishes wrapped header height onto --topbar-h");
+        measuredHeight = 56;
+        barObserverCallback?.();
+        assert.equal(dom.window.document.documentElement.style.getPropertyValue("--topbar-h"), "56px",
+          "WorkspaceBar shrinks --topbar-h back when header unwraps");
+        React.act(() => { measuredRoot.unmount(); });
+        assert.equal(barDisconnected, true, "WorkspaceBar disconnects ResizeObserver on unmount");
+        assert.equal(dom.window.document.documentElement.style.getPropertyValue("--topbar-h"), "",
+          "WorkspaceBar removes inline --topbar-h on unmount");
+      } finally {
+        if (origOffsetHeight) Object.defineProperty(dom.window.HTMLElement.prototype, "offsetHeight", origOffsetHeight);
+        barHost.remove();
+      }
+    } finally {
+      dom.window.ResizeObserver = origResizeObserver;
+    }
 
     // 6d. One Builder checked catalog and now repairs loans, while the Tester
     //     that already submitted its tests waits on a permission prompt. Both
@@ -26455,7 +26516,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
   const React = uiRequire("react");
   const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
-  const dom = new JSDOM("<!doctype html><html><body><div id='highbay-workspace-view' tabindex='-1'><div id='root'></div></div></body></html>");
+  const dom = new JSDOM("<!doctype html><html><body><div id='highbay-workspace-view' tabindex='-1'><div id='root'></div></div></body></html>", { pretendToBeVisual: true });
   // JSDOM omits HTMLDialogElement.showModal/close; emulate open state and close events.
   dom.window.HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
   dom.window.HTMLDialogElement.prototype.close = function close() {
@@ -26476,16 +26537,17 @@ test("working copy recovery uses tagged roles, names the first exit request when
     external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*"],
   });
   const mod = { exports: {} };
+  const testClipboard = { writeText: async () => { throw new Error("unavailable"); } };
   vm.runInNewContext(built.outputFiles[0].text, {
     module: mod, exports: mod.exports, AbortController, URL, URLSearchParams, Intl, TextEncoder, queueMicrotask,
-    window: dom.window, document: dom.window.document, require: uiRequire,
+    window: dom.window, document: dom.window.document, navigator: { clipboard: testClipboard }, require: uiRequire,
     HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
-    HTMLDialogElement: dom.window.HTMLDialogElement,
+    HTMLDialogElement: dom.window.HTMLDialogElement, HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
   });
   const globals = {
     window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true,
     HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
-    HTMLDialogElement: dom.window.HTMLDialogElement,
+    HTMLDialogElement: dom.window.HTMLDialogElement, HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
     getComputedStyle: dom.window.getComputedStyle, MutationObserver: dom.window.MutationObserver,
     requestAnimationFrame: dom.window.requestAnimationFrame, cancelAnimationFrame: dom.window.cancelAnimationFrame,
   };
@@ -26495,11 +26557,19 @@ test("working copy recovery uses tagged roles, names the first exit request when
   const root = createRoot(document.getElementById("root"));
 
   const file = { key: "services/shipping/service.go", name: "services/shipping/service.go" };
+  const stagedFile = { key: "staged-key-1", name: "eval/draft.go" };
+  const symlinkFile = { key: "staged-key-link", name: "eval/link" };
   const testUpdate = {
-    id: "upd-tests", role: { kind: "test_writer" }, folder: ".highbay-tests", branch: "highbay/tests-1", busy: false,
+    id: "upd-tests", role: { kind: "test_writer" }, folder: ".highbay-tests",
+    subject: { kind: "branch_update", branch: "highbay/tests-1" }, busy: false,
   };
   const builderUpdate = {
-    id: "upd-shop", role: { kind: "builder", service_key: "shop" }, folder: ".highbay-build-shop", branch: "highbay/build-1/shop", busy: false,
+    id: "upd-shop", role: { kind: "builder", service_key: "shop" }, folder: ".highbay-build-shop",
+    subject: { kind: "branch_update", branch: "highbay/build-1/shop" }, busy: false,
+  };
+  const setupUpdate = {
+    id: "upd-setup", role: { kind: "test_writer" }, folder: ".highbay-tests",
+    subject: { kind: "missing_setup_copy", target_id: "tgt-1", state: "offered" }, busy: false,
   };
   const baseTeam = {
     team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {},
@@ -26522,13 +26592,26 @@ test("working copy recovery uses tagged roles, names the first exit request when
     },
   });
 
-  let nextReview = { status: "registration_gone", comparison_available: true, total_paths: 1, files: [file] };
+  const rev1 = "a".repeat(64);
+  const rev2 = "b".repeat(64);
+  let nextReview = { status: "registration_gone", review_version: rev1, comparison_available: true, offset: 0, total_paths: 1, files: [file] };
+  let reviewHandler;
   let resolveAnswer = { ok: true, result: undefined };
+  let restoreAnswer = { ok: true, result: { outcome: "held" } };
   const calls = [];
   const request = async (op, payload) => {
     calls.push({ op, payload });
-    if (op === "get_working_copy_update") return { ok: true, result: nextReview };
+    if (op === "get_working_copy_update") {
+      return { ok: true, result: reviewHandler ? reviewHandler(payload) : nextReview };
+    }
     if (op === "get_working_copy_update_file") {
+      if (payload.file === symlinkFile.key) {
+        return { ok: true, result: {
+          before: { content: { type: "absent", value: {} } },
+          after: { content: { type: "omitted", value: { reason: "non_regular_file" } } },
+          patch: { content: { type: "omitted", value: { reason: "non_regular_file" } } },
+        } };
+      }
       return { ok: true, result: {
         before: { content: { type: "absent", value: {} } },
         after: { content: { type: "text", value: "package shipping\n" } },
@@ -26536,6 +26619,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
       } };
     }
     if (op === "resolve_working_copy_update") return resolveAnswer;
+    if (op === "restore_missing_working_copy") return restoreAnswer;
     throw new Error(`unexpected op ${op}`);
   };
   let refreshed = 0;
@@ -26547,7 +26631,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
   ));
   const findBtn = (label, scope = document) => Array.from(scope.querySelectorAll("button"))
     .find((node) => (scope.tagName === "DIALOG" || !node.closest("dialog")) && node.textContent.trim() === label);
-  const conditionText = () => document.querySelector(".dp section[aria-labelledby^='copy-update-condition-']")?.textContent ?? "";
+  const conditionText = () => document.querySelector(".dp section[aria-label='Working copy status']")?.textContent ?? "";
 
   try {
     // 1. The Work page keeps the same Set aside action during reconnect and
@@ -26702,9 +26786,9 @@ test("working copy recovery uses tagged roles, names the first exit request when
     assert.ok(!conditionText().includes("Set aside") && !conditionText().includes("Under "));
     assert.equal(findBtn("Set aside…", document.querySelector(".dp")) === undefined, true);
 
-    // 4. Non-recreate status with previous_preparation keeps status copy intact and shows preserved path cleanly.
+    // 4. Non-recreate status with previous_preparation keeps status copy intact and shows both paths distinctly.
     nextReview = {
-      status: "ready_to_release_deleted", comparison_available: true, total_paths: 1, files: [file],
+      status: "ready_to_release_deleted", review_version: rev1, comparison_available: true, offset: 0, total_paths: 1, files: [file],
       previous_preparation: { id: "prep-1", folder: "/var/tmp/highbay-recreate-123" },
     };
     const releasedWorkspace = makeWorkspace({ openBuild: undefined, summaries: [], updates: [testUpdate, builderUpdate] });
@@ -26712,9 +26796,11 @@ test("working copy recovery uses tagged roles, names the first exit request when
     const workNotices = Array.from(document.querySelectorAll("section.adoption-card"));
     assert.ok(workNotices[0].textContent.includes("Tester") && workNotices[0].textContent.includes(".highbay-tests"));
     assert.ok(workNotices[1].textContent.includes("Builder") && workNotices[1].textContent.includes(".highbay-build-shop"));
+    assert.equal(findBtn("Copy destination path", workNotices[1]) === undefined, true, "notice card does not repeat copy controls");
     assert.ok(conditionText().includes("Commits on highbay/tests-1 stay in Git."), "ready_to_release_deleted keeps status text without promising branch reuse");
-    assert.equal(document.querySelector(".dp code.change-file-text")?.textContent, "/var/tmp/highbay-recreate-123");
-    assert.equal(findBtn("Try again with a new copy", document.querySelector(".dp")) === undefined, true, "non-recreate state does not show recreate retry");
+    const codeNodes = Array.from(document.querySelectorAll(".dp section[aria-label='Working copy status'] code.change-file-text")).map((node) => node.textContent);
+    assert.deepEqual(codeNodes, [".highbay-tests", "/var/tmp/highbay-recreate-123"]);
+    assert.equal(findBtn("Create new copy", document.querySelector(".dp")) === undefined, true, "non-recreate state does not show recreate retry");
     const releaseBtn = findBtn("Stop waiting for missing copy", document.querySelector(".dp"));
     assert.equal(releaseBtn !== undefined && findBtn("Release working copy", document.querySelector(".dp")) === undefined, true,
       "ready_to_release_deleted offers its distinct action");
@@ -26731,8 +26817,10 @@ test("working copy recovery uses tagged roles, names the first exit request when
     assert.ok(dialog().textContent.includes("Highbay can’t recover uncommitted work, including staged files."));
     assert.ok(dialog().textContent.includes("If you moved this folder, save any edits first."));
     assert.ok(dialog().textContent.includes("No files are deleted and no build starts."));
-    assert.ok(dialog().textContent.includes("Unverified files from the last attempt stay in the folder shown in the review."));
-    assert.ok(!dialog().textContent.includes("highbay-recreate-123"), "modal does not repeat absolute path");
+    assert.ok(dialog().textContent.includes("Earlier stopped attempt (left untouched):"));
+    assert.ok(dialog().textContent.includes("/var/tmp/highbay-recreate-123"));
+    assert.ok(dialog().textContent.includes("Highbay leaves this folder untouched. Copy any files you need out of this earlier attempt folder before continuing (the diffs in this review do not preview its contents)."));
+    assert.ok(!dialog().textContent.includes("the folder shown"), "modal names the actual matching path instead of 'the folder shown'");
     const beforeCancel = calls.filter(({ op }) => op === "resolve_working_copy_update").length;
     await React.act(async () => cancelBtn.click());
     assert.equal(dialog() === null, true, "Cancel closes confirmation dialog");
@@ -26741,18 +26829,18 @@ test("working copy recovery uses tagged roles, names the first exit request when
 
     // 6. Wrong-state 409 denial closes modal, shows outcome alert, and reloads into neutral copy_replaced without release button.
     await React.act(async () => releaseBtn.click());
-    nextReview = { status: "copy_replaced", comparison_available: true, total_paths: 1, files: [file] };
+    nextReview = { status: "copy_replaced", review_version: rev2, comparison_available: true, offset: 0, total_paths: 1, files: [file] };
     resolveAnswer = { ok: false, status: 409, message: "Highbay kept this working copy update open." };
     await React.act(async () => findBtn("Stop waiting", dialog()).click());
     assert.equal(dialog() === null, true, "409 refusal closes confirmation dialog");
     assert.equal(document.querySelector(".dp [role='alert']")?.textContent, "Highbay kept this working copy update open.");
-    assert.ok(conditionText().includes("A file or folder is now at this path without a matching Git working copy."));
+    assert.ok(conditionText().includes("Another file, folder, or working copy is now at this path."));
     assert.ok(!conditionText().includes("before returning the original"), "copy_replaced does not contradict a returned original");
     assert.equal(findBtn("Stop waiting for missing copy", document.querySelector(".dp")) === undefined, true, "copy_replaced hides release button");
     assert.equal(findBtn("Check again", document.querySelector(".dp")) !== undefined, true, "copy_replaced shows Check again");
 
-    // 7. Check again recovers ready_to_release_deleted, and confirmed release sends release_deleted and refreshes.
-    nextReview = { status: "ready_to_release_deleted", comparison_available: true, total_paths: 1, files: [file] };
+    // 7. Check again recovers ready_to_release_deleted, and confirmed release sends release_deleted with review_version and refreshes.
+    nextReview = { status: "ready_to_release_deleted", review_version: rev1, comparison_available: true, offset: 0, total_paths: 1, files: [file] };
     resolveAnswer = { ok: true, result: undefined };
     await React.act(async () => findBtn("Check again", document.querySelector(".dp")).click());
     assert.equal(document.querySelector(".dp [role='alert']") === null, true, "Check again clears refusal alert");
@@ -26773,11 +26861,11 @@ test("working copy recovery uses tagged roles, names the first exit request when
     await React.act(async () => confirmStop.click());
     assert.equal(resolves(), resolvesWhileReconnecting + 1, "a current workspace's Stop waiting sends once");
     const lastResolve = calls.filter(({ op }) => op === "resolve_working_copy_update").at(-1);
-    assert.deepEqual(JSON.parse(JSON.stringify(lastResolve.payload)), { update_id: "upd-tests", resolution: "release_deleted" });
+    assert.deepEqual(JSON.parse(JSON.stringify(lastResolve.payload)), { update_id: "upd-tests", resolution: "release_deleted", review_version: rev1 });
     assert.equal(refreshed, 1);
 
-    // 7b. Ordinary ready_to_release stays distinct from release_deleted and submits without the deleted-copy modal.
-    nextReview = { status: "ready_to_release", comparison_available: true, total_paths: 1, files: [file] };
+    // 7b. Ordinary ready_to_release without previous_preparation submits directly with review_version.
+    nextReview = { status: "ready_to_release", review_version: rev1, comparison_available: true, offset: 0, total_paths: 1, files: [file] };
     await render(makeWorkspace({ openBuild: undefined, summaries: [] }));
     await React.act(async () => findBtn("Review working copy").click());
     const ordinaryRelease = findBtn("Release working copy", document.querySelector(".dp"));
@@ -26786,23 +26874,331 @@ test("working copy recovery uses tagged roles, names the first exit request when
     await React.act(async () => ordinaryRelease.click());
     assert.equal(dialog() === null, true, "ordinary ready_to_release does not open deleted-copy dialog");
     assert.deepEqual(JSON.parse(JSON.stringify(calls.filter(({ op }) => op === "resolve_working_copy_update").at(-1).payload)),
-      { update_id: "upd-tests", resolution: "release" });
+      { update_id: "upd-tests", resolution: "release", review_version: rev1 });
     assert.equal(refreshed, 2);
 
-    // 8. git_index_locked, staged_state_unusable, registration_changed stay jargon-free without blind delete advice.
+    // 8. Destination and stopped-attempt paths have distinct copy controls, local feedback, CopyRecoveryDialog fallback,
+    // and releasing a hold with a stopped attempt requires explicit Cancel-first confirmation bound to review_version.
+    const previousPreparation = { id: "00000000000000000000000000000001", folder: "/project/.git/worktrees/tester/earlier-copy" };
+    nextReview = {
+      status: "ready_to_release_report_again", review_version: rev1, previous_preparation: previousPreparation,
+      comparison_available: true, offset: 0, total_paths: 1, files: [file],
+    };
+    await render(makeWorkspace({ openBuild: undefined, summaries: [] }));
+    await React.act(async () => findBtn("Review working copy").click());
+    const reviewPane = document.querySelector(".dp");
+    assert.ok(conditionText().includes("Folder matching the stopped attempt’s name:"));
+    assert.ok(conditionText().includes(previousPreparation.folder));
+
+    const copyDestBtn = findBtn("Copy destination path", reviewPane);
+    const copyPrevBtn = findBtn("Copy stopped attempt path", reviewPane);
+    assert.equal(copyDestBtn !== undefined && copyPrevBtn !== undefined, true, "both destination and stopped-attempt paths offer distinct copy controls");
+    const copiedTexts = [];
+    testClipboard.writeText = async (text) => { copiedTexts.push(text); };
+    const conditionSection = reviewPane.querySelector("section[aria-label='Working copy status']");
+    await React.act(async () => copyDestBtn.click());
+    assert.deepEqual(copiedTexts, [".highbay-tests"]);
+    assert.deepEqual(Array.from(conditionSection.querySelectorAll("[role='status']")).map((n) => n.textContent), ["Copied destination path."]);
+
+    await React.act(async () => copyPrevBtn.click());
+    assert.deepEqual(copiedTexts, [".highbay-tests", previousPreparation.folder]);
+    assert.deepEqual(Array.from(conditionSection.querySelectorAll("[role='status']")).map((n) => n.textContent), ["Copied stopped attempt path."]);
+
+    testClipboard.writeText = async () => { throw new Error("denied"); };
+    copyDestBtn.focus();
+    await React.act(async () => copyDestBtn.click());
+    const destCopyDialog = document.querySelector("dialog[id^='copy-folder-'][open]");
+    assert.equal(destCopyDialog !== null, true, "destination clipboard refusal opens CopyRecoveryDialog");
+    assert.equal(destCopyDialog.querySelector("textarea")?.value, ".highbay-tests");
+    await React.act(async () => destCopyDialog.querySelector('button[aria-label="Close Copy destination path"]').click());
+    assert.equal(document.activeElement === copyDestBtn, true, "closing destination CopyRecoveryDialog returns focus to Copy destination path");
+
+    copyPrevBtn.focus();
+    await React.act(async () => copyPrevBtn.click());
+    const prevCopyDialog = document.querySelector("dialog[id^='copy-folder-'][open]");
+    assert.equal(prevCopyDialog !== null, true, "stopped-attempt clipboard refusal opens CopyRecoveryDialog");
+    assert.equal(prevCopyDialog.querySelector("textarea")?.value, previousPreparation.folder);
+    await React.act(async () => prevCopyDialog.querySelector('button[aria-label="Close Copy stopped attempt path"]').click());
+    assert.equal(document.querySelector("dialog[id^='copy-folder-'][open]") === null, true, "CopyRecoveryDialog closes cleanly");
+    assert.equal(document.activeElement === copyPrevBtn, true, "closing stopped-attempt CopyRecoveryDialog returns focus to Copy stopped attempt path");
+
+    // Releasing a hold with previous_preparation opens explicit confirmation (Cancel focused) and sends exact review_version.
+    const releaseWithPrepBtn = findBtn("Release working copy", reviewPane);
+    assert.equal(releaseWithPrepBtn !== undefined, true, "safe hold with stopped attempt can be released after confirmation");
+    await React.act(async () => releaseWithPrepBtn.click());
+    const confirmResolveDialog = document.querySelector("dialog[id^='copy-resolve-confirm-'][open]");
+    assert.equal(confirmResolveDialog !== null, true, "release with previous_preparation opens confirmation modal");
+    assert.equal(document.activeElement === findBtn("Cancel", confirmResolveDialog), true, "Cancel receives initial focus");
+    assert.ok(confirmResolveDialog.textContent.includes("Earlier stopped attempt (left untouched):"));
+    assert.ok(confirmResolveDialog.textContent.includes(previousPreparation.folder));
+    assert.ok(confirmResolveDialog.textContent.includes("Highbay leaves this folder untouched. Copy any files you need out of this earlier attempt folder before continuing (the diffs in this review do not preview its contents)."));
+    assert.ok(confirmResolveDialog.textContent.includes("‘Could not run’"));
+    assert.ok(!confirmResolveDialog.textContent.includes("the folder shown"), "modal names actual matching path");
+    // Stale review acceptance check (resolve): if review_version changes while confirmation is open, dialog closes immediately and never submits stale version.
+    nextReview = {
+      status: "ready_to_release_report_again", review_version: rev2, previous_preparation: { id: previousPreparation.id },
+      comparison_available: true, offset: 0, total_paths: 1, files: [file],
+    };
+    const resolvesBeforeRefresh = calls.filter(({ op }) => op === "resolve_working_copy_update").length;
+    await render(makeWorkspace({ openBuild: openBuild([firstAgreement]), summaries: singleSummary }));
+    assert.equal(document.querySelector("dialog[id^='copy-resolve-confirm-'][open]") === null, true,
+      "changing review_version while resolve confirmation is open closes modal to prevent stale acceptance");
+    assert.equal(calls.filter(({ op }) => op === "resolve_working_copy_update").length, resolvesBeforeRefresh,
+      "changing review_version never silently submits a resolve");
+    // Even if review_version reverts back to rev1, the previously closed confirmation must not resurrect uninvited.
+    nextReview = {
+      status: "ready_to_release_report_again", review_version: rev1, previous_preparation: previousPreparation,
+      comparison_available: true, offset: 0, total_paths: 1, files: [file],
+    };
+    await render(makeWorkspace({ openBuild: undefined, summaries: [] }));
+    assert.equal(document.querySelector("dialog[id^='copy-resolve-confirm-'][open]") === null, true,
+      "dismissed stale confirmation does not resurrect if earlier version returns");
+    await React.act(async () => findBtn("Release working copy", reviewPane).click());
+    await React.act(async () => findBtn("Release working copy", document.querySelector("dialog[id^='copy-resolve-confirm-'][open]")).click());
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.filter(({ op }) => op === "resolve_working_copy_update").at(-1).payload)),
+      { update_id: "upd-tests", resolution: "release", review_version: rev1 });
+    assert.equal(refreshed, 3);
+
+    // 9. When the stopped-attempt folder cannot be located, confirmation honestly states it couldn't be located and never infers consent.
+    nextReview = {
+      status: "ready_to_release", review_version: rev2, previous_preparation: { id: previousPreparation.id },
+      comparison_available: true, offset: 0, total_paths: 1, files: [file],
+    };
+    await render(makeWorkspace({ openBuild: undefined, summaries: [] }));
+    await React.act(async () => findBtn("Review working copy").click());
+    assert.ok(conditionText().includes("Highbay couldn’t locate a folder for that attempt."));
+    assert.equal(findBtn("Copy stopped attempt path", document.querySelector(".dp")) === undefined, true, "missing stopped folder hides stopped-attempt copy");
+    assert.equal(findBtn("Copy destination path", document.querySelector(".dp")) !== undefined, true, "destination copy remains available");
+    await React.act(async () => findBtn("Release working copy", document.querySelector(".dp")).click());
+    const missingPrepDialog = document.querySelector("dialog[id^='copy-resolve-confirm-'][open]");
+    assert.equal(missingPrepDialog !== null, true, "missing stopped folder still requires explicit confirmation");
+    assert.ok(missingPrepDialog.textContent.includes("Highbay couldn’t locate a folder for the earlier stopped attempt."));
+    await React.act(async () => findBtn("Cancel", missingPrepDialog).click());
+    await React.act(async () => document.querySelector(".dp .dp-close").click());
+
+    // 10. Setup hold and branch hold keep staged changes and earlier comparison independently pageable, preserve nonregular omission & return to exact page/selection, and confirm with exact destination + review_version.
+    const branchSetupSourcePage1 = {
+      commit: "1".repeat(40), branch: "highbay/tests-1", staged_edits: true,
+      files: [stagedFile], offset: 0, total_paths: 2, next_page: "staged-p2",
+    };
+    const branchSetupSourcePage2 = {
+      commit: "1".repeat(40), branch: "highbay/tests-1", staged_edits: true,
+      files: [symlinkFile], offset: 1, total_paths: 2, previous_page: "staged-p1",
+    };
+    reviewHandler = (payload) => ({
+      status: "ready_to_recreate", review_version: rev1,
+      setup_source: payload.staged_page === "staged-p2" ? branchSetupSourcePage2 : branchSetupSourcePage1,
+      comparison_available: true, offset: payload.page === "earlier-p2" ? 1 : 0, total_paths: 2,
+      files: [file],
+      ...(payload.page === "earlier-p2" ? { previous_page: "earlier-p1" } : { next_page: "earlier-p2" }),
+    });
+    await render(makeWorkspace({ openBuild: undefined, summaries: [], updates: [testUpdate] }));
+    await React.act(async () => findBtn("Review working copy").click());
+    const stagedSection = document.querySelector(".dp section[aria-labelledby^='copy-update-staged-']");
+    const earlierSection = document.querySelector(".dp section[aria-labelledby^='copy-update-files-']");
+    assert.equal(stagedSection !== null && earlierSection !== null, true, "branch hold shows both staged changes and earlier comparison separately");
+    await React.act(async () => findBtn("Next files", stagedSection).click());
+    assert.equal(stagedSection.textContent.includes("eval/link"), true, "staged Next files advances only staged comparison");
+    const openLinkBtn = stagedSection.querySelector('button[aria-label="Open eval/link"]');
+    assert.equal(openLinkBtn !== null, true, "nonregular staged symlink path stays selectable");
+    await React.act(async () => openLinkBtn.click());
+    assert.ok(document.querySelector(".dp")?.textContent.includes("Staged change") || document.querySelector(".dp")?.textContent.includes("eval/link"));
+    await React.act(async () => document.querySelector('.dp button[aria-label="Back to the working copy review"]').click());
+    assert.equal(document.activeElement === openLinkBtn, true, "Back returns focus to the exact file on the same staged page");
+    assert.equal(stagedSection.textContent.includes("eval/link"), true, "Back preserves staged page 2");
+    await React.act(async () => findBtn("Previous files", stagedSection).click());
+    assert.equal(stagedSection.textContent.includes("eval/draft.go"), true, "staged Previous files returns to staged page 1");
+
+    const recreateBtn = findBtn("Recreate copy", document.querySelector(".dp"));
+    assert.equal(recreateBtn !== undefined, true, "recreate uses concise single-line Recreate copy label");
+    assert.equal(findBtn("Check again", document.querySelector(".dp")) !== undefined, true, "recreate offers secondary Check again");
+    recreateBtn.focus();
+    await React.act(async () => recreateBtn.click());
+    const restoreDialog = document.querySelector("dialog[id^='copy-recreate-'][open]");
+    assert.equal(restoreDialog !== null, true, "recreate opens confirmation modal");
+    assert.equal(restoreDialog.textContent.split(".highbay-tests").length - 1, 1, "restore confirmation names destination exactly once");
+    assert.ok(restoreDialog.textContent.includes("Tracked files include staged edits and deletions; unstaged, untracked, and ignored files won’t come back."),
+      "restore confirmation explains tracked/staged vs unstaged/untracked/ignored");
+    assert.ok(!restoreDialog.textContent.includes("only the files Git currently has staged"), "restore confirmation avoids misleading 'only staged files'");
+    assert.ok(!restoreDialog.textContent.includes("return it to this folder"), "confirm dialog avoids vague 'this folder'");
+    // Stale review acceptance check (restore): 409 conflict closes dialog, keeps alert, reloads rev2, and never auto-resubmits rev2.
+    reviewHandler = () => ({
+      status: "ready_to_recreate", review_version: rev2,
+      setup_source: branchSetupSourcePage1,
+      comparison_available: true, offset: 0, total_paths: 1, files: [file],
+    });
+    restoreAnswer = { ok: false, status: 409, message: "The working copy review changed. Open its current first page." };
+    const restoresBeforeStale = calls.filter(({ op }) => op === "restore_missing_working_copy").length;
+    await React.act(async () => findBtn("Recreate copy", restoreDialog).click());
+    assert.equal(calls.filter(({ op }) => op === "restore_missing_working_copy").length, restoresBeforeStale + 1, "409 refusal does not silently retry with newer review_version");
+    assert.equal(calls.filter(({ op }) => op === "restore_missing_working_copy").at(-1).payload.review_version, rev1, "submit sent exact version captured at modal open");
+    assert.equal(document.querySelector("dialog[id^='copy-recreate-'][open]") === null, true, "409 refusal closes restore confirmation modal");
+    assert.equal(document.querySelector(".dp [role='alert']")?.textContent, "The working copy review changed. Open its current first page.");
+    // Reopening confirmation after reload captures rev2; submitting sends rev2 and outcome "held" keeps focus on Restore previous files.
+    const recreateAfterStale = findBtn("Recreate copy", document.querySelector(".dp"));
+    recreateAfterStale.focus();
+    await React.act(async () => recreateAfterStale.click());
+    reviewHandler = () => ({
+      status: "ready_to_restore", review_version: rev2,
+      comparison_available: true, offset: 0, total_paths: 1, files: [file],
+    });
+    restoreAnswer = { ok: true, result: { outcome: "held" } };
+    await React.act(async () => findBtn("Recreate copy", document.querySelector("dialog[id^='copy-recreate-'][open]")).click());
+    const lastRestore = calls.filter(({ op }) => op === "restore_missing_working_copy").at(-1);
+    assert.deepEqual(JSON.parse(JSON.stringify(lastRestore.payload)), { update_id: "upd-tests", review_version: rev2 });
+    const restoreBtnAfterHeld = findBtn("Restore previous files", document.querySelector(".dp"));
+    assert.equal(restoreBtnAfterHeld === recreateAfterStale, true, "held restore reuses the primary button node across ready_to_recreate -> ready_to_restore");
+    assert.equal(document.activeElement === restoreBtnAfterHeld, true, "held restore preserves keyboard focus on the next recovery action");
+    assert.equal(refreshed, 3);
+    // Now test outcome "released" on a fresh review: closes pane and triggers refresh.
+    await React.act(async () => document.querySelector(".dp .dp-close").click());
+    reviewHandler = () => ({
+      status: "ready_to_recreate", review_version: rev1,
+      setup_source: branchSetupSourcePage1,
+      comparison_available: true, offset: 0, total_paths: 1, files: [file],
+    });
+    await React.act(async () => findBtn("Review working copy").click());
+    await React.act(async () => findBtn("Recreate copy", document.querySelector(".dp")).click());
+    restoreAnswer = { ok: true, result: { outcome: "released" } };
+    await React.act(async () => findBtn("Recreate copy", document.querySelector("dialog[id^='copy-recreate-'][open]")).click());
+    assert.equal(refreshed, 4);
+    reviewHandler = undefined;
+
+    // 11. Setup hold card title, detached copy explanation, and distinct reconciliation reasons (other_branch, later_commits, unrelated_commits, different_report) with & without Set aside.
+    nextReview = {
+      status: "ready_to_recreate", review_version: rev1, comparison_available: false, offset: 0, total_paths: 0, files: [],
+      setup_source: { commit: "2".repeat(40), staged_edits: false, files: [], offset: 0, total_paths: 0 },
+    };
+    await render(makeWorkspace({ openBuild: undefined, summaries: [], updates: [setupUpdate] }));
+    assert.ok(document.querySelector("section.adoption-card")?.textContent.includes("Build setup needs a working copy review"));
+    assert.ok(!document.querySelector("section.adoption-card")?.textContent.includes("Working copy missing during build setup"));
+    await React.act(async () => findBtn("Review working copy").click());
+    assert.equal(document.querySelector(".dp section[aria-labelledby^='copy-update-files-']") === null, true, "setup hold omits earlier branch comparison");
+    assert.equal(findBtn("Recreate copy", document.querySelector(".dp")) !== undefined, true, "detached clean source uses concise Recreate copy label");
+    assert.ok(conditionText().includes("restores this commit without a branch"), "detached clean source explains detached commit outcome");
+
+    for (const [reason, branch, expectedWithExit, expectedWithoutExit] of [
+      ["other_branch", "feature/other", "feature/other", "Switch it to the build branch, or end the open build first, then choose Check again."],
+      ["later_commits", "highbay/tests-1", "newer commits on highbay/tests-1", "End the open build first, then choose Check again or reopen Review working copy."],
+      ["unrelated_commits", "highbay/tests-1", "outside the interrupted update’s history", "End the open build first, then choose Check again or reopen Review working copy."],
+      ["different_report", undefined, "newer acceptance-test report waiting", "End the open build first, then choose Check again or reopen Review working copy."],
+    ]) {
+      await React.act(async () => document.querySelector(".dp .dp-close")?.click());
+      nextReview = {
+        status: "needs_reconciliation", review_version: rev1,
+        reconciliation: { reason, ...(branch === undefined ? {} : { branch }), paths: [] },
+        comparison_available: false, offset: 0, total_paths: 0, files: [],
+      };
+      await render(makeWorkspace({ openBuild: openBuild([firstAgreement]), summaries: singleSummary, updates: [setupUpdate] }), {
+        endOpenBuild: { title: singleSummary[0].summary, hasDependentChanges: false, availability: "available", open: () => { endedBuild += 1; } },
+      });
+      await React.act(async () => findBtn("Review working copy").click());
+      assert.ok(conditionText().includes(expectedWithExit), `${reason} names exact condition with exit`);
+      assert.equal(findBtn("Set aside…", document.querySelector(".dp")) !== undefined, true, `${reason} offers direct Set aside… when available`);
+      await render(makeWorkspace({ openBuild: openBuild([firstAgreement]), summaries: singleSummary, updates: [setupUpdate] }));
+      assert.ok(conditionText().includes(expectedWithoutExit), `${reason} keeps actionable guidance without Set aside`);
+      assert.equal(findBtn("Check again", document.querySelector(".dp")) !== undefined, true, `${reason} keeps Check again without Set aside`);
+    }
+
+    // 12. The report warning is visible before the same Release action is submitted.
+    await React.act(async () => document.querySelector(".dp .dp-close").click());
+    nextReview = { status: "ready_to_release_report_again", review_version: rev1, comparison_available: true, offset: 0, total_paths: 1, files: [file] };
+    await render(makeWorkspace({ openBuild: undefined, summaries: [], updates: [testUpdate] }));
+    await React.act(async () => findBtn("Review working copy").click());
+    const releaseAndReport = findBtn("Release working copy", document.querySelector(".dp"));
+    assert.equal(
+      document.getElementById(releaseAndReport.getAttribute("aria-describedby"))?.textContent,
+      "Your files and commits stay in place. The Tester must submit a new report. The pending report will be marked ‘Could not run’.",
+    );
+    await React.act(async () => releaseAndReport.click());
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.filter(({ op }) => op === "resolve_working_copy_update").at(-1).payload)),
+      { update_id: "upd-tests", resolution: "release", review_version: rev1 });
+
+    // 13. Held and moved states preserve uncertainty and explain what the owner can check without recommending deletion.
     for (const [status, expected, forbidden] of [
       ["git_index_locked", "inspect the checkout’s lock", "rm "],
-      ["staged_state_unusable", "still match the interrupted update or its branch", "Git registration"],
-      ["registration_changed", "moved the original folder with its Git setup", "Git registration"],
+      ["staged_state_unusable", "clean Git index", "Git registration"],
+      ["copy_replaced", "using Git if it is a linked working copy you own", "Git registration"],
+      ["registration_changed", "move it aside with Git without removing its setup", "Git registration"],
       ["registration_locked", "locked this working copy’s setup", "Git registration"],
+      ["ready_to_release_moved", "can’t confirm whether it is the original", "original moved"],
+      ["inspection_incomplete", "could not finish inspecting", "Git registration"],
+      ["waiting_for_tester_check", "acceptance-test check is currently using", "Git registration"],
     ]) {
-      nextReview = { status, comparison_available: true, total_paths: 1, files: [file] };
-      await render(makeWorkspace({ openBuild: undefined, summaries: [] }));
+      nextReview = { status, review_version: rev1, comparison_available: true, offset: 0, total_paths: 1, files: [file] };
+      await render(makeWorkspace({ openBuild: undefined, summaries: [], updates: [testUpdate] }));
       await React.act(async () => findBtn("Review working copy").click());
       assert.ok(conditionText().includes(expected), `${status} includes expected guidance`);
       assert.ok(!conditionText().includes(forbidden) && !conditionText().includes("ask the person who manages"), `${status} avoids forbidden phrasing`);
+      assert.equal(document.querySelector(".dp a[href*='external-branch-recovery']") === null, true, `${status} omits external branch link`);
       await React.act(async () => document.querySelector(".dp .dp-close").click());
     }
+
+    // 14. branch_in_use renders the exact server refusal once beside the concise Reference link.
+    nextReview = {
+      status: "branch_in_use",
+      branch_in_use_reason: "branch highbay/tests-1, which Highbay reserves for the test writer's working copy, is held by another working copy at '/ext/copy'. If it is your copy of this project, switch it to a new branch at the same commit, then try again.",
+      review_version: rev1, comparison_available: true, offset: 0, total_paths: 1, files: [file],
+    };
+    await render(makeWorkspace({ openBuild: undefined, summaries: [], updates: [testUpdate] }));
+    await React.act(async () => findBtn("Review working copy").click());
+    assert.ok(conditionText().includes("/ext/copy"), "branch_in_use renders branch_in_use_reason");
+    const guideLink = document.querySelector('.dp a[href="https://github.com/goadesign/highbay/blob/main/docs/REFERENCE.md#external-branch-recovery"]');
+    assert.equal(guideLink !== null, true, "branch_in_use renders clickable external branch Reference link");
+    assert.equal(guideLink?.textContent?.trim(), "How to free the branch");
+    await React.act(async () => document.querySelector(".dp .dp-close").click());
+
+    // 15. Present copy changed_files distinguishes inspectable staged files, verified unstaged-only files, and unreadable staged state without false "no changes".
+    nextReview = {
+      status: "needs_reconciliation", review_version: rev1,
+      reconciliation: { reason: "changed_files", paths: ["eval/draft.go"] },
+      setup_source: branchSetupSourcePage1,
+      comparison_available: false, offset: 0, total_paths: 0, files: [],
+    };
+    await render(makeWorkspace({ openBuild: undefined, summaries: [], updates: [setupUpdate] }));
+    await React.act(async () => findBtn("Review working copy").click());
+    assert.ok(conditionText().includes("The folder has uncommitted changes, so build setup stays stopped.") &&
+      conditionText().includes("Review the staged changes below and check the folder for other edits (staged and on-disk versions can differ, including staged deletions)") &&
+      conditionText().includes("Back up both outside this folder before restoring a clean checkout on the build branch. Then choose Check again."),
+      "present staged changes state observable condition, distinguish staged vs on-disk versions, and give safe backup-outside step");
+    assert.ok(!conditionText().includes("clear your work") && !conditionText().includes("save or commit") && !conditionText().includes("held"),
+      "present staged guidance avoids held jargon and never tells the owner to clear or commit on the active build branch");
+    assert.ok(!conditionText().includes("Changed path (inspect in the folder)"),
+      "present staged list hides redundant dead path when already listed in staged rows");
+    assert.equal(document.querySelector('.dp button[aria-label="Open eval/draft.go"]') !== null, true,
+      "present staged file is inspectable through get_working_copy_update_file");
+    assert.equal(findBtn("Recreate copy", document.querySelector(".dp")) === undefined, true,
+      "present copy with setup_source never offers Recreate copy");
+    await React.act(async () => document.querySelector(".dp .dp-close").click());
+
+    nextReview = {
+      status: "needs_reconciliation", review_version: rev1,
+      reconciliation: { reason: "changed_files", paths: ["eval/unstaged.go"] },
+      setup_source: { commit: "2".repeat(40), branch: "highbay/build-1", staged_edits: false, files: [], offset: 0, total_paths: 0 },
+      comparison_available: false, offset: 0, total_paths: 0, files: [],
+    };
+    await render(makeWorkspace({ openBuild: undefined, summaries: [], updates: [setupUpdate] }));
+    await React.act(async () => findBtn("Review working copy").click());
+    assert.ok(conditionText().includes("The folder has unstaged or untracked changes (Git has no staged changes), so build setup stays stopped.") &&
+      conditionText().includes("back up anything you want to keep outside it before restoring a clean checkout on the build branch"),
+      "verified unstaged-only copy states observable condition and gives safe backup-outside step");
+    assert.ok(conditionText().includes("Changed path (inspect in the folder):") && conditionText().includes("eval/unstaged.go"));
+    assert.equal(document.querySelector(".dp section[aria-labelledby^='copy-update-staged-']") === null, true,
+      "unstaged-only present copy omits empty staged section");
+    await React.act(async () => document.querySelector(".dp .dp-close").click());
+
+    nextReview = {
+      status: "needs_reconciliation", review_version: rev1,
+      reconciliation: { reason: "changed_files", paths: ["eval/conflicted.go"] },
+      comparison_available: false, offset: 0, total_paths: 0, files: [],
+    };
+    await render(makeWorkspace({ openBuild: undefined, summaries: [], updates: [setupUpdate] }));
+    await React.act(async () => findBtn("Review working copy").click());
+    assert.ok(conditionText().includes("The folder has uncommitted changes, and Highbay couldn’t read staged changes safely from Git, so build setup stays stopped.") &&
+      conditionText().includes("Resolve the Git error or access issue and inspect staged, unstaged, and untracked edits before changing or cleaning this folder."),
+      "unreadable staged state names observable condition and tells owner to resolve Git access and inspect before any cleanup");
+    assert.ok(!conditionText().includes("no staged changes"), "unreadable staged state avoids false 'no staged changes'");
+    await React.act(async () => document.querySelector(".dp .dp-close").click());
   } finally {
     await React.act(async () => root.unmount());
     dom.window.close();

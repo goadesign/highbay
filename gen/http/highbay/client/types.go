@@ -404,23 +404,26 @@ type RerunBaselineCheckRequestBody struct {
 	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
 }
 
+// RestoreMissingWorkingCopyRequestBody is the type of the "highbay" service
+// "restore_missing_working_copy" endpoint HTTP request body.
+type RestoreMissingWorkingCopyRequestBody struct {
+	// The exact review_version from get_working_copy_update, binding the hold,
+	// active build placement, report state, Git staging state, and any earlier
+	// stopped attempt.
+	ReviewVersion string `form:"review_version" json:"review_version" xml:"review_version"`
+}
+
 // ResolveWorkingCopyUpdateRequestBody is the type of the "highbay" service
 // "resolve_working_copy_update" endpoint HTTP request body.
 type ResolveWorkingCopyUpdateRequestBody struct {
 	// Finish moves the current branch. Restore puts the previous files back and
-	// clears the hold. Release clears the hold on a coherent copy. Release deleted
-	// confirms proceeding without a folder and Git registration that are both
-	// gone. Recreate confirms deletion and puts the staged files in a missing
-	// folder, keeping the hold.
+	// clears the hold. Release clears the hold on a verified clean copy or a moved
+	// setup registration. Release deleted confirms proceeding without a folder and
+	// Git registration that are both gone.
 	Resolution string `form:"resolution" json:"resolution" xml:"resolution"`
-}
-
-// RetryWorkingCopyRecreationRequestBody is the type of the "highbay" service
-// "retry_working_copy_recreation" endpoint HTTP request body.
-type RetryWorkingCopyRecreationRequestBody struct {
-	// The stopped attempt the owner reviewed. Read its ID from
-	// get_working_copy_update.
-	PreparationID string `form:"preparation_id" json:"preparation_id" xml:"preparation_id"`
+	// The exact review_version from get_working_copy_update that the owner
+	// reviewed before confirming.
+	ReviewVersion string `form:"review_version" json:"review_version" xml:"review_version"`
 }
 
 // SubmitBriefRequestBody is the type of the "highbay" service "submit_brief"
@@ -2495,21 +2498,42 @@ type GetWorkspaceResponseBody struct {
 // GetWorkingCopyUpdateResponseBody is the type of the "highbay" service
 // "get_working_copy_update" endpoint HTTP response body.
 type GetWorkingCopyUpdateResponseBody struct {
-	// Whether the update can finish, the previous files can be restored, a deleted
-	// copy can be recreated, the copy can be released, or what keeps the copy held.
+	// The action the owner can take now or the condition keeping the working copy
+	// held.
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
-	// The attempt that stopped, shown to the project owner before they try again
-	// with a new copy.
+	// Opaque version binding this review’s hold, active build placement, report
+	// state, Git state, and stopped-attempt evidence. Send this exact value when
+	// resolving or restoring.
+	ReviewVersion *string `form:"review_version,omitempty" json:"review_version,omitempty" xml:"review_version,omitempty"`
+	// An earlier stopped attempt shown to the project owner while the working copy
+	// is held.
 	PreviousPreparation *WorkingCopyPreparationResponseBody `form:"previous_preparation,omitempty" json:"previous_preparation,omitempty" xml:"previous_preparation,omitempty"`
-	// The next page of files changed between the recorded commits.
+	// The verified Git commit and staged files currently read from Git’s index
+	// (for missing-copy restoration or staged-change inspection on a present
+	// copy), paged independently of any earlier committed comparison.
+	SetupSource *WorkingCopySetupSourceResponseBody `form:"setup_source,omitempty" json:"setup_source,omitempty" xml:"setup_source,omitempty"`
+	// The changes, commits, branch, report, or entries the owner must review or
+	// reconcile before releasing a copy.
+	Reconciliation *WorkingCopyReconciliationResponseBody `form:"reconciliation,omitempty" json:"reconciliation,omitempty" xml:"reconciliation,omitempty"`
+	// The observed external working copy holding this slot’s reserved branch and
+	// the owner’s next step, set when status is branch_in_use.
+	BranchInUseReason *string `form:"branch_in_use_reason,omitempty" json:"branch_in_use_reason,omitempty" xml:"branch_in_use_reason,omitempty"`
+	// The requested page of paths changed between the recorded commits of a branch
+	// update. Empty for a missing setup copy.
 	Files []*WorkingCopyUpdateFileResponseBody `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
-	// Whether the project repository still holds both recorded commits for
+	// Whether the earlier committed comparison of a branch update is available for
 	// inspection.
 	ComparisonAvailable *bool `form:"comparison_available,omitempty" json:"comparison_available,omitempty" xml:"comparison_available,omitempty"`
-	// Number of known affected tracked paths across all pages.
+	// Number of paths preceding this page in the earlier committed comparison.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty" xml:"offset,omitempty"`
+	// Number of known affected tracked paths across all pages of the earlier
+	// committed comparison.
 	TotalPaths *int `form:"total_paths,omitempty" json:"total_paths,omitempty" xml:"total_paths,omitempty"`
-	// The next offset into this update's immutable list of affected paths.
-	NextOffset *int `form:"next_offset,omitempty" json:"next_offset,omitempty" xml:"next_offset,omitempty"`
+	// Use this value to return to the preceding page of the earlier committed
+	// comparison.
+	PreviousPage *string `form:"previous_page,omitempty" json:"previous_page,omitempty" xml:"previous_page,omitempty"`
+	// Use this value to read the next page of the earlier committed comparison.
+	NextPage *string `form:"next_page,omitempty" json:"next_page,omitempty" xml:"next_page,omitempty"`
 }
 
 // GetWorkingCopyUpdateFileResponseBody is the type of the "highbay" service
@@ -2521,6 +2545,14 @@ type GetWorkingCopyUpdateFileResponseBody struct {
 	After *FileTextResponseBody `form:"after,omitempty" json:"after,omitempty" xml:"after,omitempty"`
 	// The changes from the earlier version to the later one.
 	Patch *FilePatchResponseBody `form:"patch,omitempty" json:"patch,omitempty" xml:"patch,omitempty"`
+}
+
+// RestoreMissingWorkingCopyResponseBody is the type of the "highbay" service
+// "restore_missing_working_copy" endpoint HTTP response body.
+type RestoreMissingWorkingCopyResponseBody struct {
+	// Whether a verified clean setup working copy was released or the copy stays
+	// held for review.
+	Outcome *string `form:"outcome,omitempty" json:"outcome,omitempty" xml:"outcome,omitempty"`
 }
 
 // ListChangesResponseBody is the type of the "highbay" service "list_changes"
@@ -9795,6 +9827,25 @@ type GetWorkingCopyUpdateNotFoundResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// GetWorkingCopyUpdateConflictResponseBody is the type of the "highbay"
+// service "get_working_copy_update" endpoint HTTP response body for the
+// "conflict" error.
+type GetWorkingCopyUpdateConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // GetWorkingCopyUpdateUnavailableResponseBody is the type of the "highbay"
 // service "get_working_copy_update" endpoint HTTP response body for the
 // "unavailable" error.
@@ -9890,10 +9941,86 @@ type GetWorkingCopyUpdateFileCommitUnavailableResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// GetWorkingCopyUpdateFileConflictResponseBody is the type of the "highbay"
+// service "get_working_copy_update_file" endpoint HTTP response body for the
+// "conflict" error.
+type GetWorkingCopyUpdateFileConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // GetWorkingCopyUpdateFileUnavailableResponseBody is the type of the "highbay"
 // service "get_working_copy_update_file" endpoint HTTP response body for the
 // "unavailable" error.
 type GetWorkingCopyUpdateFileUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RestoreMissingWorkingCopyForbiddenResponseBody is the type of the "highbay"
+// service "restore_missing_working_copy" endpoint HTTP response body for the
+// "forbidden" error.
+type RestoreMissingWorkingCopyForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RestoreMissingWorkingCopyConflictResponseBody is the type of the "highbay"
+// service "restore_missing_working_copy" endpoint HTTP response body for the
+// "conflict" error.
+type RestoreMissingWorkingCopyConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RestoreMissingWorkingCopyUnavailableResponseBody is the type of the
+// "highbay" service "restore_missing_working_copy" endpoint HTTP response body
+// for the "unavailable" error.
+type RestoreMissingWorkingCopyUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -9951,63 +10078,6 @@ type ResolveWorkingCopyUpdateConflictResponseBody struct {
 // service "resolve_working_copy_update" endpoint HTTP response body for the
 // "unavailable" error.
 type ResolveWorkingCopyUpdateUnavailableResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// RetryWorkingCopyRecreationForbiddenResponseBody is the type of the "highbay"
-// service "retry_working_copy_recreation" endpoint HTTP response body for the
-// "forbidden" error.
-type RetryWorkingCopyRecreationForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// RetryWorkingCopyRecreationConflictResponseBody is the type of the "highbay"
-// service "retry_working_copy_recreation" endpoint HTTP response body for the
-// "conflict" error.
-type RetryWorkingCopyRecreationConflictResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// RetryWorkingCopyRecreationUnavailableResponseBody is the type of the
-// "highbay" service "retry_working_copy_recreation" endpoint HTTP response
-// body for the "unavailable" error.
-type RetryWorkingCopyRecreationUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -19877,14 +19947,14 @@ type TesterCheckRecoveryResponseBody struct {
 // WorkingCopyUpdateResponseBody is used to define fields on response body
 // types.
 type WorkingCopyUpdateResponseBody struct {
-	// The saved update to check.
+	// The saved working copy review to open.
 	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
 	// The assignment whose working copy is held.
 	Role *WorkingCopyAssignmentResponseBody `form:"role,omitempty" json:"role,omitempty" xml:"role,omitempty"`
 	// Repository-relative folder holding the working copy.
 	Folder *string `form:"folder,omitempty" json:"folder,omitempty" xml:"folder,omitempty"`
-	// The branch checked out when the update was admitted.
-	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// The saved reason the person can review this working copy.
+	Subject *WorkingCopyReviewSubjectResponseBody `form:"subject,omitempty" json:"subject,omitempty" xml:"subject,omitempty"`
 	// The working copy is in use. The owner can check when the operation ends.
 	Busy *bool `form:"busy,omitempty" json:"busy,omitempty" xml:"busy,omitempty"`
 }
@@ -19899,6 +19969,24 @@ type BuilderCopyAssignmentResponseBody struct {
 // TesterCopyAssignmentResponseBody is used to define fields on response body
 // types.
 type TesterCopyAssignmentResponseBody struct {
+}
+
+// WorkingCopyBranchUpdateResponseBody is used to define fields on response
+// body types.
+type WorkingCopyBranchUpdateResponseBody struct {
+	// Name of the branch Highbay was updating.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+}
+
+// MissingSetupWorkingCopyResponseBody is used to define fields on response
+// body types.
+type MissingSetupWorkingCopyResponseBody struct {
+	// The target setup that found the working copy missing.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Offered when the open setup awaits a recovery decision, held_for_setup when
+	// an accepted hold blocks the open setup, or held when the review remains open
+	// independently of setup.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 }
 
 // RepositoryMigrationResponseBody is used to define fields on response body
@@ -19983,20 +20071,58 @@ type LegacyCleanupCandidateResponseBody struct {
 // WorkingCopyPreparationResponseBody is used to define fields on response body
 // types.
 type WorkingCopyPreparationResponseBody struct {
-	// The attempt to name when the owner decides to try again.
+	// The stopped attempt covered by this review.
 	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// The local folder where files from the attempt stay, when Highbay still finds
-	// that folder.
+	// A local folder matching the stopped attempt’s recorded name, when Highbay
+	// locates one.
 	Folder *string `form:"folder,omitempty" json:"folder,omitempty" xml:"folder,omitempty"`
+}
+
+// WorkingCopySetupSourceResponseBody is used to define fields on response body
+// types.
+type WorkingCopySetupSourceResponseBody struct {
+	// The commit this working copy has checked out.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// The checked-out local branch. Absent when the working copy is detached.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Whether Git’s staged files differ from the checked-out commit. Restored
+	// staged edits keep the copy held.
+	StagedEdits *bool `form:"staged_edits,omitempty" json:"staged_edits,omitempty" xml:"staged_edits,omitempty"`
+	// The requested page of staged file differences between commit and the
+	// verified Git index.
+	Files []*WorkingCopyUpdateFileResponseBody `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
+	// Number of staged paths preceding this page.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty" xml:"offset,omitempty"`
+	// Total number of staged differences in this verified comparison.
+	TotalPaths *int `form:"total_paths,omitempty" json:"total_paths,omitempty" xml:"total_paths,omitempty"`
+	// Use this value in staged_page to return to the preceding page of the same
+	// staged comparison.
+	PreviousPage *string `form:"previous_page,omitempty" json:"previous_page,omitempty" xml:"previous_page,omitempty"`
+	// Use this value in staged_page to read the next page of the same staged
+	// comparison.
+	NextPage *string `form:"next_page,omitempty" json:"next_page,omitempty" xml:"next_page,omitempty"`
 }
 
 // WorkingCopyUpdateFileResponseBody is used to define fields on response body
 // types.
 type WorkingCopyUpdateFileResponseBody struct {
-	// The exact Git path in the recorded comparison.
+	// The key selecting this file in the reviewed comparison.
 	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
 	// The repository-relative path escaped for display.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+}
+
+// WorkingCopyReconciliationResponseBody is used to define fields on response
+// body types.
+type WorkingCopyReconciliationResponseBody struct {
+	// What Highbay found in the working copy or open build.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+	// The local branch currently checked out when reason is other_branch,
+	// later_commits, or unrelated_commits.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Examples of affected paths, escaped for display. An empty list means no
+	// example path is available.
+	Paths []string `form:"paths,omitempty" json:"paths,omitempty" xml:"paths,omitempty"`
 }
 
 // ChangeSummaryResponseBody is used to define fields on response body types.
@@ -42229,6 +42355,188 @@ func (u *WorkingCopyIndexResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// WorkingCopyReviewSubjectResponseBody holds exactly one of its branch values.
+type WorkingCopyReviewSubjectResponseBody struct {
+	kind             WorkingCopyReviewSubjectResponseBodyKind
+	branchUpdate     *WorkingCopyBranchUpdateResponseBody
+	missingSetupCopy *MissingSetupWorkingCopyResponseBody
+}
+
+// WorkingCopyReviewSubjectResponseBodyKind records which WorkingCopyReviewSubjectResponseBody branch is selected.
+type WorkingCopyReviewSubjectResponseBodyKind string
+
+const (
+	// WorkingCopyReviewSubjectResponseBodyKindBranchUpdate identifies the branch_update branch.
+	WorkingCopyReviewSubjectResponseBodyKindBranchUpdate WorkingCopyReviewSubjectResponseBodyKind = "branch_update"
+	// WorkingCopyReviewSubjectResponseBodyKindMissingSetupCopy identifies the missing_setup_copy branch.
+	WorkingCopyReviewSubjectResponseBodyKindMissingSetupCopy WorkingCopyReviewSubjectResponseBodyKind = "missing_setup_copy"
+)
+
+// Kind returns the selected branch.
+func (u WorkingCopyReviewSubjectResponseBody) Kind() WorkingCopyReviewSubjectResponseBodyKind {
+	return u.kind
+}
+
+// NewWorkingCopyReviewSubjectResponseBodyBranchUpdate constructs WorkingCopyReviewSubjectResponseBody with the branch_update branch set.
+func NewWorkingCopyReviewSubjectResponseBodyBranchUpdate(v *WorkingCopyBranchUpdateResponseBody) WorkingCopyReviewSubjectResponseBody {
+	return WorkingCopyReviewSubjectResponseBody{
+		kind:         WorkingCopyReviewSubjectResponseBodyKindBranchUpdate,
+		branchUpdate: v,
+	}
+}
+
+// AsBranchUpdate returns the value when the branch_update branch is selected.
+func (u WorkingCopyReviewSubjectResponseBody) AsBranchUpdate() (_ *WorkingCopyBranchUpdateResponseBody, ok bool) {
+	if u.kind != WorkingCopyReviewSubjectResponseBodyKindBranchUpdate {
+		return
+	}
+	return u.branchUpdate, true
+}
+
+// SetBranchUpdate selects the branch_update branch and stores v.
+func (u *WorkingCopyReviewSubjectResponseBody) SetBranchUpdate(v *WorkingCopyBranchUpdateResponseBody) {
+	*u = WorkingCopyReviewSubjectResponseBody{
+		kind:         WorkingCopyReviewSubjectResponseBodyKindBranchUpdate,
+		branchUpdate: v,
+	}
+}
+
+// NewWorkingCopyReviewSubjectResponseBodyMissingSetupCopy constructs WorkingCopyReviewSubjectResponseBody with the missing_setup_copy branch set.
+func NewWorkingCopyReviewSubjectResponseBodyMissingSetupCopy(v *MissingSetupWorkingCopyResponseBody) WorkingCopyReviewSubjectResponseBody {
+	return WorkingCopyReviewSubjectResponseBody{
+		kind:             WorkingCopyReviewSubjectResponseBodyKindMissingSetupCopy,
+		missingSetupCopy: v,
+	}
+}
+
+// AsMissingSetupCopy returns the value when the missing_setup_copy branch is selected.
+func (u WorkingCopyReviewSubjectResponseBody) AsMissingSetupCopy() (_ *MissingSetupWorkingCopyResponseBody, ok bool) {
+	if u.kind != WorkingCopyReviewSubjectResponseBodyKindMissingSetupCopy {
+		return
+	}
+	return u.missingSetupCopy, true
+}
+
+// SetMissingSetupCopy selects the missing_setup_copy branch and stores v.
+func (u *WorkingCopyReviewSubjectResponseBody) SetMissingSetupCopy(v *MissingSetupWorkingCopyResponseBody) {
+	*u = WorkingCopyReviewSubjectResponseBody{
+		kind:             WorkingCopyReviewSubjectResponseBodyKindMissingSetupCopy,
+		missingSetupCopy: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u WorkingCopyReviewSubjectResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u WorkingCopyReviewSubjectResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(WorkingCopyReviewSubjectResponseBodyKindBranchUpdate),
+			string(WorkingCopyReviewSubjectResponseBodyKindMissingSetupCopy),
+		})
+	case WorkingCopyReviewSubjectResponseBodyKindBranchUpdate:
+		if u.branchUpdate == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyReviewSubjectResponseBody")
+		}
+		return u.branchUpdate, nil
+	case WorkingCopyReviewSubjectResponseBodyKindMissingSetupCopy:
+		if u.missingSetupCopy == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyReviewSubjectResponseBody")
+		}
+		return u.missingSetupCopy, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(WorkingCopyReviewSubjectResponseBodyKindBranchUpdate),
+			string(WorkingCopyReviewSubjectResponseBodyKindMissingSetupCopy),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u WorkingCopyReviewSubjectResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("WorkingCopyReviewSubjectResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *WorkingCopyReviewSubjectResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "WorkingCopyReviewSubjectResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(WorkingCopyReviewSubjectResponseBodyKindBranchUpdate):
+		var v *WorkingCopyBranchUpdateResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBranchUpdate(v)
+	case string(WorkingCopyReviewSubjectResponseBodyKindMissingSetupCopy):
+		var v *MissingSetupWorkingCopyResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetMissingSetupCopy(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "WorkingCopyReviewSubjectResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(WorkingCopyReviewSubjectResponseBodyKindBranchUpdate),
+			string(WorkingCopyReviewSubjectResponseBodyKindMissingSetupCopy),
+		})
+	}
+	return nil
+}
+
 // WorkspaceActivityActorResponseBody holds exactly one of its branch values.
 type WorkspaceActivityActorResponseBody struct {
 	kind            WorkspaceActivityActorResponseBodyKind
@@ -43969,22 +44277,23 @@ func NewRerunBaselineCheckRequestBody(p *highbay.RerunBaselineCheckPayload) *Rer
 	return body
 }
 
+// NewRestoreMissingWorkingCopyRequestBody builds the HTTP request body from
+// the payload of the "restore_missing_working_copy" endpoint of the "highbay"
+// service.
+func NewRestoreMissingWorkingCopyRequestBody(p *highbay.RestoreMissingWorkingCopyPayload) *RestoreMissingWorkingCopyRequestBody {
+	body := &RestoreMissingWorkingCopyRequestBody{
+		ReviewVersion: string(p.ReviewVersion),
+	}
+	return body
+}
+
 // NewResolveWorkingCopyUpdateRequestBody builds the HTTP request body from the
 // payload of the "resolve_working_copy_update" endpoint of the "highbay"
 // service.
 func NewResolveWorkingCopyUpdateRequestBody(p *highbay.ResolveWorkingCopyUpdatePayload) *ResolveWorkingCopyUpdateRequestBody {
 	body := &ResolveWorkingCopyUpdateRequestBody{
-		Resolution: p.Resolution,
-	}
-	return body
-}
-
-// NewRetryWorkingCopyRecreationRequestBody builds the HTTP request body from
-// the payload of the "retry_working_copy_recreation" endpoint of the "highbay"
-// service.
-func NewRetryWorkingCopyRecreationRequestBody(p *highbay.RetryWorkingCopyRecreationPayload) *RetryWorkingCopyRecreationRequestBody {
-	body := &RetryWorkingCopyRecreationRequestBody{
-		PreparationID: string(p.PreparationID),
+		Resolution:    p.Resolution,
+		ReviewVersion: string(p.ReviewVersion),
 	}
 	return body
 }
@@ -51374,12 +51683,28 @@ func NewGetWorkspaceWorkspaceReplaced(body *GetWorkspaceWorkspaceReplacedRespons
 func NewGetWorkingCopyUpdateWorkingCopyUpdateReviewOK(body *GetWorkingCopyUpdateResponseBody) *highbay.WorkingCopyUpdateReview {
 	v := &highbay.WorkingCopyUpdateReview{
 		Status:              *body.Status,
+		ReviewVersion:       highbay.WorkingCopyReviewVersion(*body.ReviewVersion),
+		BranchInUseReason:   body.BranchInUseReason,
 		ComparisonAvailable: *body.ComparisonAvailable,
+		Offset:              *body.Offset,
 		TotalPaths:          *body.TotalPaths,
-		NextOffset:          body.NextOffset,
+	}
+	if body.PreviousPage != nil {
+		previousPage := highbay.WorkingCopyReviewPage(*body.PreviousPage)
+		v.PreviousPage = &previousPage
+	}
+	if body.NextPage != nil {
+		nextPage := highbay.WorkingCopyReviewPage(*body.NextPage)
+		v.NextPage = &nextPage
 	}
 	if body.PreviousPreparation != nil {
 		v.PreviousPreparation = unmarshalWorkingCopyPreparationResponseBodyToHighbayWorkingCopyPreparation(body.PreviousPreparation)
+	}
+	if body.SetupSource != nil {
+		v.SetupSource = unmarshalWorkingCopySetupSourceResponseBodyToHighbayWorkingCopySetupSource(body.SetupSource)
+	}
+	if body.Reconciliation != nil {
+		v.Reconciliation = unmarshalWorkingCopyReconciliationResponseBodyToHighbayWorkingCopyReconciliation(body.Reconciliation)
 	}
 	v.Files = make([]*highbay.WorkingCopyUpdateFile, len(body.Files))
 	for i, val := range body.Files {
@@ -51411,6 +51736,21 @@ func NewGetWorkingCopyUpdateForbidden(body *GetWorkingCopyUpdateForbiddenRespons
 // NewGetWorkingCopyUpdateNotFound builds a highbay service
 // get_working_copy_update endpoint not_found error.
 func NewGetWorkingCopyUpdateNotFound(body *GetWorkingCopyUpdateNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetWorkingCopyUpdateConflict builds a highbay service
+// get_working_copy_update endpoint conflict error.
+func NewGetWorkingCopyUpdateConflict(body *GetWorkingCopyUpdateConflictResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -51509,9 +51849,79 @@ func NewGetWorkingCopyUpdateFileCommitUnavailable(body *GetWorkingCopyUpdateFile
 	return v
 }
 
+// NewGetWorkingCopyUpdateFileConflict builds a highbay service
+// get_working_copy_update_file endpoint conflict error.
+func NewGetWorkingCopyUpdateFileConflict(body *GetWorkingCopyUpdateFileConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewGetWorkingCopyUpdateFileUnavailable builds a highbay service
 // get_working_copy_update_file endpoint unavailable error.
 func NewGetWorkingCopyUpdateFileUnavailable(body *GetWorkingCopyUpdateFileUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRestoreMissingWorkingCopyResultOK builds a "highbay" service
+// "restore_missing_working_copy" endpoint result from a HTTP "OK" response.
+func NewRestoreMissingWorkingCopyResultOK(body *RestoreMissingWorkingCopyResponseBody) *highbay.RestoreMissingWorkingCopyResult {
+	v := &highbay.RestoreMissingWorkingCopyResult{
+		Outcome: *body.Outcome,
+	}
+
+	return v
+}
+
+// NewRestoreMissingWorkingCopyForbidden builds a highbay service
+// restore_missing_working_copy endpoint forbidden error.
+func NewRestoreMissingWorkingCopyForbidden(body *RestoreMissingWorkingCopyForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRestoreMissingWorkingCopyConflict builds a highbay service
+// restore_missing_working_copy endpoint conflict error.
+func NewRestoreMissingWorkingCopyConflict(body *RestoreMissingWorkingCopyConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRestoreMissingWorkingCopyUnavailable builds a highbay service
+// restore_missing_working_copy endpoint unavailable error.
+func NewRestoreMissingWorkingCopyUnavailable(body *RestoreMissingWorkingCopyUnavailableResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -51557,51 +51967,6 @@ func NewResolveWorkingCopyUpdateConflict(body *ResolveWorkingCopyUpdateConflictR
 // NewResolveWorkingCopyUpdateUnavailable builds a highbay service
 // resolve_working_copy_update endpoint unavailable error.
 func NewResolveWorkingCopyUpdateUnavailable(body *ResolveWorkingCopyUpdateUnavailableResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewRetryWorkingCopyRecreationForbidden builds a highbay service
-// retry_working_copy_recreation endpoint forbidden error.
-func NewRetryWorkingCopyRecreationForbidden(body *RetryWorkingCopyRecreationForbiddenResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewRetryWorkingCopyRecreationConflict builds a highbay service
-// retry_working_copy_recreation endpoint conflict error.
-func NewRetryWorkingCopyRecreationConflict(body *RetryWorkingCopyRecreationConflictResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewRetryWorkingCopyRecreationUnavailable builds a highbay service
-// retry_working_copy_recreation endpoint unavailable error.
-func NewRetryWorkingCopyRecreationUnavailable(body *RetryWorkingCopyRecreationUnavailableResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -64282,23 +64647,47 @@ func ValidateGetWorkingCopyUpdateResponseBody(body *GetWorkingCopyUpdateResponse
 	if body.Status == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
 	}
+	if body.ReviewVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_version", "body"))
+	}
 	if body.Files == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
 	}
 	if body.ComparisonAvailable == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("comparison_available", "body"))
 	}
+	if body.Offset == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("offset", "body"))
+	}
 	if body.TotalPaths == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("total_paths", "body"))
 	}
 	if body.Status != nil {
-		if !(*body.Status == "ready_to_finish" || *body.Status == "ready_to_restore" || *body.Status == "ready_to_release" || *body.Status == "ready_to_recreate" || *body.Status == "ready_to_release_deleted" || *body.Status == "restore_blocked" || *body.Status == "mixed" || *body.Status == "paused" || *body.Status == "copy_replaced" || *body.Status == "busy" || *body.Status == "git_index_locked" || *body.Status == "evidence_missing" || *body.Status == "registration_gone" || *body.Status == "registration_changed" || *body.Status == "registration_locked" || *body.Status == "staged_state_unusable" || *body.Status == "recreation_unsupported") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_recreate", "ready_to_release_deleted", "restore_blocked", "mixed", "paused", "copy_replaced", "busy", "git_index_locked", "evidence_missing", "registration_gone", "registration_changed", "registration_locked", "staged_state_unusable", "recreation_unsupported"}))
+		if !(*body.Status == "ready_to_finish" || *body.Status == "ready_to_restore" || *body.Status == "ready_to_release" || *body.Status == "ready_to_release_report_again" || *body.Status == "ready_to_recreate" || *body.Status == "ready_to_release_deleted" || *body.Status == "ready_to_release_moved" || *body.Status == "restore_blocked" || *body.Status == "mixed" || *body.Status == "paused" || *body.Status == "copy_replaced" || *body.Status == "busy" || *body.Status == "git_index_locked" || *body.Status == "evidence_missing" || *body.Status == "registration_gone" || *body.Status == "registration_changed" || *body.Status == "branch_in_use" || *body.Status == "registration_locked" || *body.Status == "staged_state_unusable" || *body.Status == "recreation_unsupported" || *body.Status == "needs_reconciliation" || *body.Status == "inspection_incomplete" || *body.Status == "waiting_for_tester_check") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"ready_to_finish", "ready_to_restore", "ready_to_release", "ready_to_release_report_again", "ready_to_recreate", "ready_to_release_deleted", "ready_to_release_moved", "restore_blocked", "mixed", "paused", "copy_replaced", "busy", "git_index_locked", "evidence_missing", "registration_gone", "registration_changed", "branch_in_use", "registration_locked", "staged_state_unusable", "recreation_unsupported", "needs_reconciliation", "inspection_incomplete", "waiting_for_tester_check"}))
 		}
+	}
+	if body.ReviewVersion != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_version", *body.ReviewVersion, "^[0-9a-f]{64}$"))
 	}
 	if body.PreviousPreparation != nil {
 		if err2 := validateWorkingCopyPreparationResponseBody(body.PreviousPreparation, "body.previous_preparation"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.SetupSource != nil {
+		if err2 := validateWorkingCopySetupSourceResponseBody(body.SetupSource, "body.setup_source"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Reconciliation != nil {
+		if err2 := validateWorkingCopyReconciliationResponseBody(body.Reconciliation, "body.reconciliation"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.BranchInUseReason != nil {
+		if utf8.RuneCountInString(*body.BranchInUseReason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch_in_use_reason", *body.BranchInUseReason, utf8.RuneCountInString(*body.BranchInUseReason), 1, true))
 		}
 	}
 	for _, e := range body.Files {
@@ -64308,14 +64697,26 @@ func ValidateGetWorkingCopyUpdateResponseBody(body *GetWorkingCopyUpdateResponse
 			}
 		}
 	}
+	if body.Offset != nil {
+		if *body.Offset < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.offset", *body.Offset, 0, true))
+		}
+	}
 	if body.TotalPaths != nil {
 		if *body.TotalPaths < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total_paths", *body.TotalPaths, 0, true))
 		}
 	}
-	if body.NextOffset != nil {
-		if *body.NextOffset < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.next_offset", *body.NextOffset, 1, true))
+	if body.PreviousPage != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.previous_page", *body.PreviousPage, "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(*body.PreviousPage) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.previous_page", *body.PreviousPage, utf8.RuneCountInString(*body.PreviousPage), 128, false))
+		}
+	}
+	if body.NextPage != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.next_page", *body.NextPage, "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(*body.NextPage) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.next_page", *body.NextPage, utf8.RuneCountInString(*body.NextPage), 128, false))
 		}
 	}
 	return
@@ -64346,6 +64747,20 @@ func ValidateGetWorkingCopyUpdateFileResponseBody(body *GetWorkingCopyUpdateFile
 	if body.Patch != nil {
 		if err2 := validateFilePatchResponseBody(body.Patch, "body.patch"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateRestoreMissingWorkingCopyResponseBody runs the validations defined
+// on RestoreMissingWorkingCopyResponseBody
+func ValidateRestoreMissingWorkingCopyResponseBody(body *RestoreMissingWorkingCopyResponseBody) (err error) {
+	if body.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if body.Outcome != nil {
+		if !(*body.Outcome == "released" || *body.Outcome == "held") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", *body.Outcome, []any{"released", "held"}))
 		}
 	}
 	return
@@ -76639,6 +77054,30 @@ func ValidateGetWorkingCopyUpdateNotFoundResponseBody(body *GetWorkingCopyUpdate
 	return
 }
 
+// ValidateGetWorkingCopyUpdateConflictResponseBody runs the validations
+// defined on GetWorkingCopyUpdateConflictResponseBody
+func ValidateGetWorkingCopyUpdateConflictResponseBody(body *GetWorkingCopyUpdateConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateGetWorkingCopyUpdateUnavailableResponseBody runs the validations
 // defined on GetWorkingCopyUpdateUnavailableResponseBody
 func ValidateGetWorkingCopyUpdateUnavailableResponseBody(body *GetWorkingCopyUpdateUnavailableResponseBody) (err error) {
@@ -76759,9 +77198,105 @@ func ValidateGetWorkingCopyUpdateFileCommitUnavailableResponseBody(body *GetWork
 	return
 }
 
+// ValidateGetWorkingCopyUpdateFileConflictResponseBody runs the validations
+// defined on GetWorkingCopyUpdateFileConflictResponseBody
+func ValidateGetWorkingCopyUpdateFileConflictResponseBody(body *GetWorkingCopyUpdateFileConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateGetWorkingCopyUpdateFileUnavailableResponseBody runs the validations
 // defined on GetWorkingCopyUpdateFileUnavailableResponseBody
 func ValidateGetWorkingCopyUpdateFileUnavailableResponseBody(body *GetWorkingCopyUpdateFileUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRestoreMissingWorkingCopyForbiddenResponseBody runs the validations
+// defined on RestoreMissingWorkingCopyForbiddenResponseBody
+func ValidateRestoreMissingWorkingCopyForbiddenResponseBody(body *RestoreMissingWorkingCopyForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRestoreMissingWorkingCopyConflictResponseBody runs the validations
+// defined on RestoreMissingWorkingCopyConflictResponseBody
+func ValidateRestoreMissingWorkingCopyConflictResponseBody(body *RestoreMissingWorkingCopyConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRestoreMissingWorkingCopyUnavailableResponseBody runs the
+// validations defined on RestoreMissingWorkingCopyUnavailableResponseBody
+func ValidateRestoreMissingWorkingCopyUnavailableResponseBody(body *RestoreMissingWorkingCopyUnavailableResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -76834,78 +77369,6 @@ func ValidateResolveWorkingCopyUpdateConflictResponseBody(body *ResolveWorkingCo
 // ValidateResolveWorkingCopyUpdateUnavailableResponseBody runs the validations
 // defined on ResolveWorkingCopyUpdateUnavailableResponseBody
 func ValidateResolveWorkingCopyUpdateUnavailableResponseBody(body *ResolveWorkingCopyUpdateUnavailableResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateRetryWorkingCopyRecreationForbiddenResponseBody runs the validations
-// defined on RetryWorkingCopyRecreationForbiddenResponseBody
-func ValidateRetryWorkingCopyRecreationForbiddenResponseBody(body *RetryWorkingCopyRecreationForbiddenResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateRetryWorkingCopyRecreationConflictResponseBody runs the validations
-// defined on RetryWorkingCopyRecreationConflictResponseBody
-func ValidateRetryWorkingCopyRecreationConflictResponseBody(body *RetryWorkingCopyRecreationConflictResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateRetryWorkingCopyRecreationUnavailableResponseBody runs the
-// validations defined on RetryWorkingCopyRecreationUnavailableResponseBody
-func ValidateRetryWorkingCopyRecreationUnavailableResponseBody(body *RetryWorkingCopyRecreationUnavailableResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -99133,8 +99596,8 @@ func ValidateWorkingCopyUpdateResponseBody(body *WorkingCopyUpdateResponseBody) 
 	if body.Folder == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
 	}
-	if body.Branch == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
 	}
 	if body.Busy == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("busy", "body"))
@@ -99159,6 +99622,30 @@ func ValidateWorkingCopyUpdateResponseBody(body *WorkingCopyUpdateResponseBody) 
 		}
 
 	}
+	if body.Subject != nil {
+
+		if err2 := body.Subject.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Subject.Kind()) {
+			case "branch_update":
+				actual, _ := body.Subject.AsBranchUpdate()
+				if actual != nil {
+					if err2 := validateWorkingCopyBranchUpdateResponseBody(actual, "body.subject.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "missing_setup_copy":
+				actual, _ := body.Subject.AsMissingSetupCopy()
+				if actual != nil {
+					if err2 := validateMissingSetupWorkingCopyResponseBody(actual, "body.subject.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
 	return
 }
 
@@ -99174,8 +99661,8 @@ func validateWorkingCopyUpdateResponseBody(body *WorkingCopyUpdateResponseBody, 
 	if body.Folder == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("folder", path))
 	}
-	if body.Branch == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("branch", path))
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", path))
 	}
 	if body.Busy == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("busy", path))
@@ -99193,6 +99680,30 @@ func validateWorkingCopyUpdateResponseBody(body *WorkingCopyUpdateResponseBody, 
 				actual, _ := body.Role.AsBuilder()
 				if actual != nil {
 					if err2 := validateBuilderCopyAssignmentResponseBody(actual, path+".role.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if body.Subject != nil {
+
+		if err2 := body.Subject.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Subject.Kind()) {
+			case "branch_update":
+				actual, _ := body.Subject.AsBranchUpdate()
+				if actual != nil {
+					if err2 := validateWorkingCopyBranchUpdateResponseBody(actual, path+".subject.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "missing_setup_copy":
+				actual, _ := body.Subject.AsMissingSetupCopy()
+				if actual != nil {
+					if err2 := validateMissingSetupWorkingCopyResponseBody(actual, path+".subject.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -99226,6 +99737,74 @@ func validateBuilderCopyAssignmentResponseBody(body *BuilderCopyAssignmentRespon
 	if body.ServiceKey != nil {
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateWorkingCopyBranchUpdateResponseBody runs the validations defined on
+// WorkingCopyBranchUpdate
+func ValidateWorkingCopyBranchUpdateResponseBody(body *WorkingCopyBranchUpdateResponseBody) (err error) {
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	return
+}
+
+// validateWorkingCopyBranchUpdateResponseBody checks WorkingCopyBranchUpdate
+// and reports errors using the path supplied by its caller
+func validateWorkingCopyBranchUpdateResponseBody(body *WorkingCopyBranchUpdateResponseBody, path string) (err error) {
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", path))
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateMissingSetupWorkingCopyResponseBody runs the validations defined on
+// MissingSetupWorkingCopy
+func ValidateMissingSetupWorkingCopyResponseBody(body *MissingSetupWorkingCopyResponseBody) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "offered" || *body.State == "held_for_setup" || *body.State == "held") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"offered", "held_for_setup", "held"}))
+		}
+	}
+	return
+}
+
+// validateMissingSetupWorkingCopyResponseBody checks MissingSetupWorkingCopy
+// and reports errors using the path supplied by its caller
+func validateMissingSetupWorkingCopyResponseBody(body *MissingSetupWorkingCopyResponseBody, path string) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "offered" || *body.State == "held_for_setup" || *body.State == "held") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"offered", "held_for_setup", "held"}))
 		}
 	}
 	return
@@ -99549,6 +100128,122 @@ func validateWorkingCopyPreparationResponseBody(body *WorkingCopyPreparationResp
 	return
 }
 
+// ValidateWorkingCopySetupSourceResponseBody runs the validations defined on
+// WorkingCopySetupSource
+func ValidateWorkingCopySetupSourceResponseBody(body *WorkingCopySetupSourceResponseBody) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.StagedEdits == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("staged_edits", "body"))
+	}
+	if body.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if body.Offset == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("offset", "body"))
+	}
+	if body.TotalPaths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total_paths", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	for _, e := range body.Files {
+		if e != nil {
+			if err2 := validateWorkingCopyUpdateFileResponseBody(e, "body.files[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Offset != nil {
+		if *body.Offset < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.offset", *body.Offset, 0, true))
+		}
+	}
+	if body.TotalPaths != nil {
+		if *body.TotalPaths < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total_paths", *body.TotalPaths, 0, true))
+		}
+	}
+	if body.PreviousPage != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.previous_page", *body.PreviousPage, "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(*body.PreviousPage) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.previous_page", *body.PreviousPage, utf8.RuneCountInString(*body.PreviousPage), 128, false))
+		}
+	}
+	if body.NextPage != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.next_page", *body.NextPage, "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(*body.NextPage) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.next_page", *body.NextPage, utf8.RuneCountInString(*body.NextPage), 128, false))
+		}
+	}
+	return
+}
+
+// validateWorkingCopySetupSourceResponseBody checks WorkingCopySetupSource and
+// reports errors using the path supplied by its caller
+func validateWorkingCopySetupSourceResponseBody(body *WorkingCopySetupSourceResponseBody, path string) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
+	}
+	if body.StagedEdits == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("staged_edits", path))
+	}
+	if body.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", path))
+	}
+	if body.Offset == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("offset", path))
+	}
+	if body.TotalPaths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total_paths", path))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	for _, e := range body.Files {
+		if e != nil {
+			if err2 := validateWorkingCopyUpdateFileResponseBody(e, path+".files[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Offset != nil {
+		if *body.Offset < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".offset", *body.Offset, 0, true))
+		}
+	}
+	if body.TotalPaths != nil {
+		if *body.TotalPaths < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".total_paths", *body.TotalPaths, 0, true))
+		}
+	}
+	if body.PreviousPage != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".previous_page", *body.PreviousPage, "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(*body.PreviousPage) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".previous_page", *body.PreviousPage, utf8.RuneCountInString(*body.PreviousPage), 128, false))
+		}
+	}
+	if body.NextPage != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".next_page", *body.NextPage, "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(*body.NextPage) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".next_page", *body.NextPage, utf8.RuneCountInString(*body.NextPage), 128, false))
+		}
+	}
+	return
+}
+
 // ValidateWorkingCopyUpdateFileResponseBody runs the validations defined on
 // WorkingCopyUpdateFile
 func ValidateWorkingCopyUpdateFileResponseBody(body *WorkingCopyUpdateFileResponseBody) (err error) {
@@ -99580,6 +100275,51 @@ func validateWorkingCopyUpdateFileResponseBody(body *WorkingCopyUpdateFileRespon
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".key", *body.Key, "^[A-Za-z0-9_-]+$"))
 		if utf8.RuneCountInString(*body.Key) > 8192 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".key", *body.Key, utf8.RuneCountInString(*body.Key), 8192, false))
+		}
+	}
+	return
+}
+
+// ValidateWorkingCopyReconciliationResponseBody runs the validations defined
+// on WorkingCopyReconciliation
+func ValidateWorkingCopyReconciliationResponseBody(body *WorkingCopyReconciliationResponseBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "changed_files" || *body.Reason == "ignored_files" || *body.Reason == "unchecked_files" || *body.Reason == "unkept_commit" || *body.Reason == "other_branch" || *body.Reason == "later_commits" || *body.Reason == "unrelated_commits" || *body.Reason == "different_report" || *body.Reason == "additional_entries") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"changed_files", "ignored_files", "unchecked_files", "unkept_commit", "other_branch", "later_commits", "unrelated_commits", "different_report", "additional_entries"}))
+		}
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	return
+}
+
+// validateWorkingCopyReconciliationResponseBody checks
+// WorkingCopyReconciliation and reports errors using the path supplied by its
+// caller
+func validateWorkingCopyReconciliationResponseBody(body *WorkingCopyReconciliationResponseBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", path))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "changed_files" || *body.Reason == "ignored_files" || *body.Reason == "unchecked_files" || *body.Reason == "unkept_commit" || *body.Reason == "other_branch" || *body.Reason == "later_commits" || *body.Reason == "unrelated_commits" || *body.Reason == "different_report" || *body.Reason == "additional_entries") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason", *body.Reason, []any{"changed_files", "ignored_files", "unchecked_files", "unkept_commit", "other_branch", "later_commits", "unrelated_commits", "different_report", "additional_entries"}))
+		}
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
 		}
 	}
 	return
