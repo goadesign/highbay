@@ -1953,17 +1953,31 @@ const inlineBox = await until(() => page.$(".overview-lane .row-request textarea
 expect(!page.$("#workspace-design-note[open]"), "flow correction opened the old center modal instead of inline RowRequest");
 page.type(inlineBox, "Also log the responder ID on denial.");
 const refreshes = page.sent("GET", "/workspace/overview").length;
+const sendCorrection = () => page.$('.overview-lane .row-request button[type="submit"]');
+const correctionSends = () => page.sent("POST", "/changes/" + input.change + "/design-change-requests");
+const pressCmdEnter = () => inlineBox.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
+// The new sign-in reconnects until the selected proposal is read again.
+const selectedRead = "GET /changes/" + input.change;
+await control(origin, "hold", { key: selectedRead });
 page.win.location.hash = "link=" + input.link + "-note";
+await control(origin, "wait-held", { key: selectedRead });
+await until(() => page.sent("POST", "/project/browser-session")[1]?.status === 201 &&
+  sendCorrection()?.getAttribute("aria-disabled") === "true", "the new link did not keep the correction waiting while reconnecting");
+pressCmdEnter();
+await new Promise((resolve) => page.win.requestAnimationFrame(() => page.win.requestAnimationFrame(resolve)));
+expect(correctionSends().length === 0 && page.$(".overview-lane .row-request textarea") === inlineBox &&
+  inlineBox.value === "Also log the responder ID on denial.", "Cmd+Enter sent or changed the correction while reconnecting");
+await control(origin, "release", { key: selectedRead });
 await until(() => page.sent("GET", "/workspace/overview").slice(refreshes).some(({ status }) => status === 200) &&
-  page.sent("POST", "/project/browser-session")[1]?.status === 201 &&
-  page.$('.overview-lane .row-request button[type="submit"]')?.disabled === false,
+  sendCorrection()?.disabled === false && sendCorrection().getAttribute("aria-disabled") !== "true",
   "the new link did not reopen the correction");
-expect(page.$(".overview-lane .row-request textarea") === inlineBox &&
-  inlineBox.value === "Also log the responder ID on denial." && page.sent("POST", "/team/messages").length === 0,
+expect(page.$(".overview-lane .row-request textarea") === inlineBox && inlineBox.value === "Also log the responder ID on denial." &&
+  correctionSends().length === 0 && page.sent("POST", "/team/messages").length === 0,
   "signing back in replaced or sent the correction");
-inlineBox.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
-const flowRequest = await until(() => page.sent("POST", "/changes/" + input.change + "/design-change-requests")
-  .find(({ status }) => status === 202), "Cmd+Enter did not submit the inline flow request");
+pressCmdEnter();
+const flowRequest = await until(() => correctionSends().find(({ status }) => status === 202),
+  "Cmd+Enter did not submit the inline flow request");
+expect(correctionSends().length === 1, "one Cmd+Enter sent the inline flow request more than once");
 expect(flowRequest.body.request_revision === input.revision && flowRequest.body.subject.target.kind === "flow" &&
   flowRequest.body.subject.target.flow_key === input.flowKey && flowRequest.body.text === "Also log the responder ID on denial.",
   "the inline request lost its revision, flow or words");

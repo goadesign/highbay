@@ -31,7 +31,8 @@ Rules for agents building services with Goa, Goa-AI, Model, Pulse and Clue. Rule
 - Name systems and services after their domain capability. Use the same words in the design, code and docs.
 - A system is one repository holding one or more services under `services/<svc>/`, each declaring its Goa contract in `services/<svc>/design/`. Group business rules into Areas inside a service, and add a service only when part of the system needs its own deployment, scaling or durable state. Work that crosses Areas inside one service stays in process; work that crosses services needs a declared gRPC, HTTP, MCP or Pulse contract.
 - Edge services take external HTTP/SSE/MCP traffic, authenticate, start traces, and route. Domain services expose internal gRPC and own logic and state.
-- Exactly one service owns each piece of durable state. Other services call its API and never read or write its tables, collections or keys.
+- Exactly one service owns each dataset (its tables, collections and keys). By default, other services use the owner's declared API. Services can share a SQL server with separate tables and a Redis server through the Pulse clients Highbay generates.
+- Access another service's dataset directly only when the person explicitly requests a shared schema as part of the contract. In the design document, record the owner, the allowed consumers, the permitted operations and who controls schema changes. Existing access or code never grants permission.
 - The service struct implements the generated interface. Pass every dependency into its constructor as an interface.
 - Construct clients, connections and timeouts in `main` and pass them in. Runtime packages never take addresses or transport settings. For a Highbay-managed service, Highbay generates `services/<svc>/cmd/<svc>/main.go` to pass the selected clients to `New(ctx, Dependencies)`, which the Builder implements. An adopted service's existing command owns that setup.
 - Call downstream services through their generated clients, behind the narrow interface the caller needs. Add a wrapper package only when it owns behavior or translation. In a system with `services/`, a service reaches another only through the client package Highbay generates from their C4 relationship, `services/<caller>/clients/<pkg>/`, which has its own request and result types and a generated `mocks/` package. Highbay's import check refuses an import of another service, of a design package, or of generated code outside the service's own contract.
@@ -164,7 +165,7 @@ Rules for agents building services with Goa, Goa-AI, Model, Pulse and Clue. Rule
 - Duplicate a contract: no second schema, no copied generated type, no second validation pass.
 - Let the model supply the authenticated caller, its scope or credentials.
 - Read the runtime's run, session, turn or call IDs from `context.Context`, or fall back silently to a default value.
-- Share durable state between services.
+- Infer permission to access another service's tables, collections or keys directly. Follow the data ownership rule in [Services](#2-services).
 - Import another service's packages; call it through its generated client.
 - Depend on client retries for correctness.
 - Hide failures: no discarded errors, no unrecorded error paths, no filtered telemetry.

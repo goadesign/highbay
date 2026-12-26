@@ -516,7 +516,7 @@ button.workspace-link:disabled {
   min-inline-size: 0;
 }
 
-.stage-lead > [role="alert"] {
+.stage-lead > p[role="alert"] {
   overflow-wrap: anywhere;
 }
 
@@ -631,7 +631,6 @@ button.workspace-link:disabled {
   background: var(--danger-soft);
   color: var(--danger);
   font-size: 14px;
-  overflow-wrap: anywhere;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }

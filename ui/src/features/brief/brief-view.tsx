@@ -272,13 +272,11 @@ export function BriefView({
   // action, or in the stage on its own once the reread page offers neither.
   const startBlock = canStartSaved && currentCommitShort !== undefined;
   const starting = start === "starting";
-  const reconnecting = actionAvailability === "reconnecting";
   const startButton = (
-    <Button ref={recoverFocus} variant="primary"
-      disabled={actionAvailability === "unavailable" || start === "held" || startChoiceRequired}
-      aria-disabled={starting || reconnecting || undefined}
+    <Button ref={recoverFocus} variant="primary" availability={actionAvailability}
+      disabled={start === "held" || startChoiceRequired}
       busy={starting} busyLabel={migrationRestart ? "Restarting…" : "Starting…"}
-      onClick={disabled ? undefined : onStartSaved} aria-describedby={notice === undefined ? undefined : noticeID}
+      onClick={onStartSaved} aria-describedby={notice === undefined ? undefined : noticeID}
     >
       {startSavedLabel}
     </Button>
@@ -484,7 +482,7 @@ export function BriefView({
           : "The Architect addresses saved corrections before the first proposal."}
         intent={replacingSaved ? "replacement" : "correction"}
         saving={sendingNote}
-        disabled={hasDesign || disabled}
+        availability={hasDesign ? "unavailable" : actionAvailability}
         error={current.error}
         onWords={onDraftNote}
         onCancel={onCancelNote}
@@ -718,11 +716,10 @@ export function BriefView({
             <Button
               ref={recoverFocus}
               variant="primary"
-              disabled={actionAvailability === "unavailable"}
-              aria-disabled={sending || reconnecting || undefined}
+              availability={actionAvailability}
               busy={sending}
               busyLabel="Sending…"
-              onClick={disabled ? undefined : onSend}
+              onClick={onSend}
             >
               {sendLabel}
             </Button>

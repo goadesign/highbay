@@ -674,10 +674,11 @@ and keeps the saved state; run the command again to review that agent. It can
 also refuse after it has stopped the server and managed agents. Wait for any
 verification run or project check to finish. If Highbay names a leftover live
 target folder, confirm its service has stopped before removing that folder and
-retrying. Highbay checks each private working tree again just before removing
-it. If one gains work while Highbay removes another, Highbay stops there, names
-the working trees it already removed, and keeps the project for another run.
-If Highbay reports that the project was reset but file removal was interrupted,
+retrying. Highbay checks each private working tree again before removing it. If
+Highbay finds new work, a replacement at the same path, or a new private
+working tree, it stops, lists any working trees already removed, and keeps the
+project so you can review the changes before trying again. If Highbay reports
+that the project was reset but file removal was interrupted,
 [`highbay down`](#highbay-down) finishes the removal when you are ready to stop
 all local projects.
 
@@ -4972,6 +4973,12 @@ the copy is missing, `service_not_in_progress` (`409`) when the service is
 queued or finished, and `working_copy_busy` (`409`) while Highbay uses the copy
 for another operation. Reopen the list if the Builder or its copy changed
 during the read (`409`). A replaced target returns `target_changed` (`409`).
+When the copy's folder holds something Highbay can't verify as the Builder's
+copy, or Git or the file system can't read the copy, Highbay returns
+`unavailable` (`503`). Each refusal about the copy names its folder in the
+project and how to read it again: a missing copy's files open again from
+Build, and the other refusals name the control that repeats the read. The
+server trace of the read records the error Git or the file system reported.
 
 #### `get_build_working_copy_file`
 
@@ -5027,8 +5034,10 @@ or resumes checking the Tester's already submitted report. A replaced target ret
 an unfinished operation or an index lock, the response identifies it and Build
 keeps the last completed review. If the checkout or proposed update has changed,
 the check returns `conflict` and lets Highbay retry with a fresh check before
-writing. A failed Git read or record write returns
-`unavailable` (`503`).
+writing. A missing copy, a folder Highbay can't verify as the worker's copy,
+a failed Git read or a failed record write returns `unavailable` (`503`). A
+refusal about the copy names its folder in the project and the step to take
+before **Check again**. The server trace of the check records Git's error.
 
 #### `list_build_ignored_collision_paths`
 
@@ -5042,8 +5051,13 @@ current count. When present, send `next_cursor` as `cursor` for the next
 page. If the live list changes, the continuation returns `conflict`
 (`409`). Open the list again from its first page. If the saved update no
 longer matches the current checkout, use **Check again**. A closed review returns
-`not_found` (`404`). Reading these names grants no access to file contents
-and leaves the saved review and assignment untouched.
+`not_found` (`404`). When the copy is missing, its folder holds something
+Highbay can't verify as the worker's copy, or Highbay can't read it, the list
+returns `unavailable` (`503`) with the copy's folder in the project and the
+step to take before **Reopen current paths**. The server trace of the listing
+records Git's error. Reading these names
+grants no access to file contents and leaves the saved review and assignment
+untouched.
 
 #### Interrupted working copy updates
 
@@ -5095,16 +5109,16 @@ remove files inside a missing working copy's registration during cleanup.
   destination and choose **Check again**. Move any unrelated file or folder at
   that path to safety first. If you deleted the original, review **Staged
   changes in Git now** and choose **Recreate copy** (or **Create new copy**
-  when an earlier stopped attempt is listed). Stop editing the copy and let Git
-  commands finish before confirming. Highbay restores tracked files from Git's
-  current index, including staged edits and deletions; unstaged edits,
-  untracked files, and ignored files can only come from the original folder.
-  Recreating a folder when the original was moved would leave both copies
-  sharing one Git state. Restoring a clean missing setup copy onto the active
-  build's expected local branch with no staged edits or waiting Tester work
-  clears the review while leaving build setup stopped for explicit retry;
-  restored staged edits, detached commits, wrong branches, and all branch
-  updates stay open for review.
+  when an earlier stopped attempt is listed). Close any editor still using that
+  path and let Git commands finish before confirming. Highbay restores tracked
+  files from Git's current index, including staged edits and deletions;
+  unstaged edits, untracked files, and ignored files can only come from the
+  original folder. Recreating a folder when the original was moved would leave
+  both copies sharing one Git state. Restoring a clean missing setup copy onto
+  the active build's expected local branch with no staged edits or waiting
+  Tester work clears the review while leaving build setup stopped for explicit
+  retry; restored staged edits, detached commits, wrong branches, and all
+  branch updates stay open for review.
 - When a present copy cannot yet be released, the review names the specific
   reason—uncommitted or staged changes, ignored files, skipped index entries, a
   detached commit, another local branch, newer or unrelated commits on the
@@ -5113,8 +5127,12 @@ remove files inside a missing working copy's registration during cleanup.
   in Git's index, **Staged changes in Git now** lets you inspect each staged
   file's Diff, Before, and After versions through
   `get_working_copy_update_file` without reading working-tree, ignored, or
-  untracked files; unstaged, untracked, and ignored files must be inspected
-  directly in the destination folder.
+  untracked files; staged and on-disk versions can differ (including staged
+  deletions), so check the destination folder too and back up both outside the
+  folder before restoring a clean checkout on the build branch and choosing
+  **Check again**. When Git's index cannot be read safely, resolve the Git
+  error or access issue and inspect staged, unstaged, and untracked edits
+  before changing or cleaning the folder.
 - When the slot path is empty and another working copy outside `.highbay-build*`
   or `.highbay-tests` holds the reserved branch, the review reports
   `branch_in_use` with `branch_in_use_reason` (the same live observation build
@@ -5652,8 +5670,11 @@ Highbay leaves that work stopped. After addressing the reason, use
 Setup stops if the working copy's folder is missing and Git still has its
 registration. That registration may contain staged work or still belong to
 a folder moved outside Git. If you moved the folder, return it to the named
-location and select **Retry build setup**. If the build shows an
-[interrupted branch update](#interrupted-working-copy-updates), open its
+location and select **Retry build setup**. If Highbay can't check the
+copy's folder or its Git registration, setup stops without a working copy
+review and asks you to check that Highbay can read the project and its Git
+files before **Retry build setup**. The server trace of the setup records the
+error. If the build shows an [interrupted branch update](#interrupted-working-copy-updates), open its
 working copy review for the actions currently available.
 
 If Highbay could not confirm that its Go commands stopped, it keeps their
