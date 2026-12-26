@@ -719,7 +719,7 @@ func (c *missingCopy) inspectIndex(ctx context.Context) (MissingCopyState, error
 	// grow with the staged changes, so only their digests are compared.
 	added := func(ita string) ([]byte, error) {
 		digest := sha256.New()
-		err := gitEntries(ctx, c.registration, func(entry string) error {
+		err := gitEntries(ctx, c.registration, nil, func(entry string) error {
 			_, err := digest.Write([]byte(entry + "\x00"))
 			return err
 		}, append(c.repo(), "diff-index", "--cached", "--name-status", "-z", "--no-renames",
@@ -844,13 +844,13 @@ func (c missingCopy) stageEntries(ctx context.Context, stage string, missingAllo
 	// Status lists staged changes and missing files too, so it grows with
 	// both and is read as git prints it.
 	wc := WorkingCopy{dir: c.dir, gitDir: c.registration}
-	err = gitEntries(ctx, stage, func(entry string) error {
-		// Each entry is the index's and the files' status, then the path:
-		// only the files' status compares the folder with the index.
-		if len(entry) <= 3 || entry[1] != ' ' && (!missingAllowed || entry[1] != 'D') {
-			return ErrCopyRecreationChanged
+	err = gitEntries(ctx, stage, nil, func(entry string) error {
+		// Only the files' status compares the folder with the index.
+		change, err := parseStatusEntry(entry)
+		if err == nil && change.Worktree != ' ' && (!missingAllowed || change.Worktree != 'D') {
+			err = ErrCopyRecreationChanged
 		}
-		return nil
+		return err
 	}, append(wc.repo(stage),
 		"-c", "core.fileMode=true", "-c", "core.checkStat=default", "-c", "core.trustctime=true",
 		"status", "--porcelain", "-z", "--no-renames", "--untracked-files=no", "--ignore-submodules=none")...)

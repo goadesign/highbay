@@ -96,7 +96,7 @@ func (w WorkingCopy) inspectStoppedCheckout(
 // object store. No checkout, reference or real index is changed.
 func (w WorkingCopy) inspectOrdinaryStaging(ctx context.Context, head string) (_ []string, err error) {
 	fromHead, err := indexChanges(ctx, w, head)
-	if err != nil || fromHead == "" {
+	if err != nil || len(fromHead) == 0 {
 		return nil, err
 	}
 	folder, err := os.MkdirTemp(w.gitDir, "highbay-join-probe-*")
@@ -156,12 +156,8 @@ func (w WorkingCopy) worktreePathsAgainst(ctx context.Context, env []string, com
 func (w WorkingCopy) hasPartialCheckoutEvidence(
 	ctx context.Context, head, destination string, fromHead, fromDestination map[string]struct{},
 ) (bool, error) {
-	diff, err := w.git(ctx, w.dir, nil, "diff-tree", "-r", "-z", "--no-commit-id", "--no-renames",
+	targets, err := w.rawDiffTargets(ctx, "diff-tree", "-r", "-z", "--no-commit-id", "--no-renames",
 		"--ignore-submodules=none", head, destination)
-	if err != nil {
-		return false, err
-	}
-	targets, err := parseDiffTreeTargets(diff)
 	if err != nil {
 		return false, err
 	}
@@ -197,22 +193,30 @@ func (w WorkingCopy) hasPartialCheckoutEvidence(
 	return false, nil
 }
 
-// parseDiffTreeTargets reads the destination mode for each changed path.
-func parseDiffTreeTargets(out string) (map[string]string, error) {
-	if out == "" {
-		return nil, nil
-	}
-	fields := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
-	if len(fields)%2 != 0 {
-		return nil, fmt.Errorf("parse diff-tree output: expected header and path pairs, got %d fields", len(fields))
-	}
-	targets := make(map[string]string, len(fields)/2)
-	for i := 0; i < len(fields); i += 2 {
-		parts := strings.Fields(strings.TrimPrefix(fields[i], ":"))
-		if len(parts) < 5 {
-			return nil, fmt.Errorf("parse diff-tree header %q", fields[i])
+// rawDiffTargets maps each path a raw -z comparison by args lists, from
+// diff-tree -r or diff-index --raw, to its mode on the destination side.
+// The listing prints a header with both modes, both object IDs and the
+// status, then the path; it grows with the change, so it is read as git
+// prints it. A header without its path, or without those fields, is an
+// error.
+func (w WorkingCopy) rawDiffTargets(ctx context.Context, args ...string) (map[string]string, error) {
+	targets := make(map[string]string)
+	var mode string
+	var header bool
+	err := w.gitEntries(ctx, w.dir, nil, func(entry string) error {
+		if header {
+			targets[entry], header = mode, false
+			return nil
 		}
-		targets[fields[i+1]] = parts[1]
+		parts := strings.Fields(strings.TrimPrefix(entry, ":"))
+		if len(parts) < 5 {
+			return fmt.Errorf("parse git's raw comparison header %q", entry)
+		}
+		mode, header = parts[1], true
+		return nil
+	}, args...)
+	if err == nil && header {
+		err = errors.New("git's raw comparison ended after a header without its path")
 	}
-	return targets, nil
+	return targets, err
 }

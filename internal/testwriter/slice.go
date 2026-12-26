@@ -247,16 +247,21 @@ func CheckSliceWorkingTreePaths(
 	if out == "" {
 		return nil, nil, nil
 	}
+	var changes []CopyPathChange
+	for entry := range strings.SplitSeq(strings.TrimSuffix(out, "\x00"), "\x00") {
+		change, err := parseStatusEntry(entry)
+		if err != nil {
+			return nil, nil, err
+		}
+		changes = append(changes, change)
+	}
 	cleanPrefix := path.Clean(repoPrefix)
 	outputs, err := sliceBaseOutputs(ctx, project, cleanPrefix, b)
 	if err != nil {
 		return nil, nil, err
 	}
-	for entry := range strings.SplitSeq(out, "\x00") {
-		if len(entry) < 4 {
-			continue
-		}
-		repoRel := entry[3:]
+	for _, change := range changes {
+		repoRel := change.Path
 		modRel, inPrefix := stripRepoPrefix(repoRel, cleanPrefix)
 		if !inPrefix {
 			changed = append(changed, repoRel)

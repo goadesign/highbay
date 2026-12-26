@@ -143,7 +143,7 @@ func (w WorkingCopy) InspectCopyAdvance(
 	if current != update {
 		return CopyAdvanceObservation{State: CopyAdvanceDifferentFolder}, nil
 	}
-	branch, facts, err := w.readFacts(ctx)
+	branch, facts, changes, err := w.readFactsAndChanges(ctx)
 	if err != nil {
 		return CopyAdvanceObservation{}, err
 	}
@@ -163,7 +163,7 @@ func (w WorkingCopy) InspectCopyAdvance(
 			return CopyAdvanceObservation{}, err
 		}
 		if !found {
-			state, err := w.inspectCopyWithoutDelta(ctx, update, branch, head, facts.UncommittedCount)
+			state, err := w.inspectCopyWithoutDelta(ctx, update, branch, head, changes)
 			return CopyAdvanceObservation{State: state}, err
 		}
 	}
@@ -179,7 +179,7 @@ func (w WorkingCopy) InspectCopyAdvance(
 		observation.State = CopyAdvanceOriginal
 		return observation, nil
 	}
-	files, err := w.copyAdvanceFileChanges(ctx)
+	files, err := w.copyAdvanceFileChanges(ctx, changes)
 	if err != nil || len(overlappingPaths(files, paths)) != 0 {
 		return observation, err
 	}
@@ -187,7 +187,7 @@ func (w WorkingCopy) InspectCopyAdvance(
 	if err != nil {
 		return observation, err
 	}
-	if len(overlappingPaths(copyAdvancePaths(index), paths)) == 0 {
+	if len(overlappingPaths(index, paths)) == 0 {
 		observation.State = CopyAdvanceInstalled
 		if head == update.To {
 			observation.State = CopyAdvanceFinished
@@ -204,7 +204,7 @@ func (w WorkingCopy) InspectCopyAdvance(
 	}
 	if head == update.From {
 		index, err = indexChanges(ctx, w, update.From)
-		if err == nil && len(overlappingPaths(copyAdvancePaths(index), paths)) == 0 {
+		if err == nil && len(overlappingPaths(index, paths)) == 0 {
 			observation.State = CopyAdvanceOriginal
 		}
 	}
@@ -215,12 +215,12 @@ func (w WorkingCopy) InspectCopyAdvance(
 // original commit. Without both trees the entire checkout must agree with
 // the recorded branch, so there is never a forward action in this case.
 func (w WorkingCopy) inspectCopyWithoutDelta(
-	ctx context.Context, update CopyAdvance, branch, head string, uncommitted int,
+	ctx context.Context, update CopyAdvance, branch, head string, changes []CopyPathChange,
 ) (CopyAdvanceState, error) {
-	if branch != update.Branch || (head != update.From && head != update.To) || uncommitted != 0 {
+	if branch != update.Branch || (head != update.From && head != update.To) || len(changes) != 0 {
 		return CopyAdvanceEvidenceMissing, nil
 	}
-	files, err := w.copyAdvanceFileChanges(ctx)
+	files, err := w.copyAdvanceFileChanges(ctx, changes)
 	if err != nil || len(files) != 0 {
 		return CopyAdvanceEvidenceMissing, err
 	}
@@ -286,22 +286,19 @@ func (w WorkingCopy) RestoreCopyAdvance(
 	return nil
 }
 
-// copyAdvanceFileChanges reports unstaged and untracked changes. Entries with
-// an index hint that can hide changes also require manual inspection. The
+// copyAdvanceFileChanges reports the unstaged and untracked changes among
+// changes, the copy's status as the caller just read it. Entries with an
+// index hint that can hide changes also require manual inspection. The
 // index listing grows with the project, so it is read as git prints it and
 // only the hinted paths are kept.
-func (w WorkingCopy) copyAdvanceFileChanges(ctx context.Context) ([]string, error) {
-	entries, err := w.git(ctx, w.dir, nil, copyStatusArgs...)
-	if err != nil {
-		return nil, err
-	}
+func (w WorkingCopy) copyAdvanceFileChanges(ctx context.Context, changes []CopyPathChange) ([]string, error) {
 	var changed []string
-	for _, entry := range copyAdvancePaths(entries) {
-		if len(entry) > 3 && entry[1] != ' ' {
-			changed = append(changed, entry[3:])
+	for _, change := range changes {
+		if change.Worktree != ' ' {
+			changed = append(changed, change.Path)
 		}
 	}
-	err = listIndex(ctx, w.dir, w.repo(w.dir), func(entry indexEntry) error {
+	err := listIndex(ctx, w.dir, w.repo(w.dir), func(entry indexEntry) error {
 		if entry.tag == 'S' || entry.tag >= 'a' && entry.tag <= 'z' {
 			changed = append(changed, entry.path)
 		}
@@ -311,14 +308,6 @@ func (w WorkingCopy) copyAdvanceFileChanges(ctx context.Context) ([]string, erro
 		return nil, err
 	}
 	return changed, nil
-}
-
-// copyAdvancePaths splits paths printed with Git's NUL separator.
-func copyAdvancePaths(out string) []string {
-	if out == "" {
-		return nil
-	}
-	return strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
 }
 
 // installCopyAdvance installs files before moving the branch. If the ref
