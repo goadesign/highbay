@@ -146,7 +146,8 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 
 	for _, record := range state.records {
 		card := record.card
-		latest := record.latest().card
+		proposal := record.latest()
+		latest := proposal.card
 		for _, updateID := range record.designUpdatesAwaitingOwner() {
 			overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 				Request: genhighbay.NewWorkspaceRequestDesignUpdate(&genhighbay.WorkspaceDesignUpdate{
@@ -158,7 +159,7 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 		if latest.Status == StatusNeedsConfirmation {
 			row := &genhighbay.WorkspaceChange{
 				ChangeID: latest.ChangeID, Summary: latest.Summary, State: "proposal",
-				RequestRevision: new(latest.RequestRevision),
+				RequestRevision: new(latest.RequestRevision), RetryReviewID: proposal.retryReviewID(),
 			}
 			if record.proposalDeferred() {
 				row.Deferral = &genhighbay.ProposalDeferral{QuestionKeys: []string{}}

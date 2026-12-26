@@ -44,6 +44,7 @@ type fixtureAskedQuestion struct {
 // call in order and reaches no terminal, Chorus server or other process.
 type teamServiceFixture struct {
 	mu                sync.Mutex
+	skepticLaunch     sync.Mutex
 	snapshot          genhighbay.TeamSnapshot
 	pendingActivities map[string]bool
 	observedWork      map[string]ObservedWorkspaceWork
@@ -389,15 +390,22 @@ func (f *teamServiceFixture) StartBuildWorkers(ctx context.Context, _ genhighbay
 // AssignmentNotified reports no delivery from this fixture's unstarted supervisor.
 func (f *teamServiceFixture) AssignmentNotified(AssignmentGeneration) bool { return false }
 
-// EnsureSkeptic runs the optional ensureSkeptic hook when bound by a Studio test.
-func (f *teamServiceFixture) EnsureSkeptic(ctx context.Context) error {
-	f.mu.Lock()
-	hook := f.ensureSkeptic
-	f.mu.Unlock()
-	if hook != nil {
-		return hook(ctx)
-	}
-	return nil
+// EnsureSkeptic serializes the card owner's start and status update like the
+// project service, using an optional hook in place of a terminal.
+func (f *teamServiceFixture) EnsureSkeptic(
+	ctx context.Context, review func(context.Context, func() error) error,
+) error {
+	f.skepticLaunch.Lock()
+	defer f.skepticLaunch.Unlock()
+	return review(ctx, func() error {
+		f.mu.Lock()
+		hook := f.ensureSkeptic
+		f.mu.Unlock()
+		if hook != nil {
+			return hook(ctx)
+		}
+		return nil
+	})
 }
 
 // RestartRole records which role the user restarted and with which coding

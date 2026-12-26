@@ -586,7 +586,7 @@ func TestSuperviseRemindsReportingReviewAndTestWork(t *testing.T) {
 					server.BindAssignments(func(context.Context) (controlplane.TeamAssignments, error) {
 						return controlplane.TeamAssignments{SkepticHasWork: true}, nil
 					})
-					require.NoError(t, server.EnsureSkeptic(t.Context()))
+					require.NoError(t, ensureSkepticForTest(server, t.Context()))
 				} else {
 					require.NoError(t, server.StartRole(userContext(server.state), &genhighbay.StartTeamRolePayload{Role: tc.role}))
 				}
@@ -700,7 +700,7 @@ func TestSuperviseDeduplicatesOverlappingSkepticGenerations(t *testing.T) {
 		}
 		source := &assignmentSource{assignments: skepticSet("gen-a")}
 		supervise(t, server, source)
-		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		require.NoError(t, ensureSkepticForTest(server, t.Context()))
 		record, _ := server.currentTeam()
 		skepticHandle, channel := teamName("skeptic", record.ID), "#"+record.Team
 		fakes.chorus.set(func(view *genchorus.SwarmView) {
@@ -765,7 +765,7 @@ func TestSkepticQueueRecoveryReawakensOnce(t *testing.T) {
 			},
 		}}, nil
 	}
-	require.NoError(t, server.EnsureSkeptic(t.Context()))
+	require.NoError(t, ensureSkepticForTest(server, t.Context()))
 	record, _ := server.currentTeam()
 	handle, channel := teamName("skeptic", record.ID), "#"+record.Team
 	server.team.observed.chorusRead(&genchorus.SwarmView{
@@ -853,7 +853,7 @@ func TestSkepticWakesWhenAnExcludedReviewReturns(t *testing.T) {
 			},
 		}}, nil
 	}
-	require.NoError(t, server.EnsureSkeptic(t.Context()))
+	require.NoError(t, ensureSkepticForTest(server, t.Context()))
 	record, _ := server.currentTeam()
 	handle, channel := teamName("skeptic", record.ID), "#"+record.Team
 	server.team.observed.chorusRead(&genchorus.SwarmView{

@@ -127,10 +127,12 @@ func (s *Server) startAgents(
 	return s.teamResult(record, roles, "The agents are starting. Follow them on the Highbay page."), nil
 }
 
-// EnsureSkeptic starts the project's read-only Skeptic role when missing,
-// resolving its saved or distinct-family default coding agent, and prompts
-// immediate Chorus notification when a Skeptic session is already listening.
-func (s *Server) EnsureSkeptic(ctx context.Context) error {
+// EnsureSkeptic serializes checking a saved review, making a Skeptic available,
+// and recording the outcome. The control plane can decline to call start if
+// the report arrived or the proposal changed while the request was waiting.
+func (s *Server) EnsureSkeptic(
+	ctx context.Context, review func(ctx context.Context, start func() error) error,
+) error {
 	ctx, cancel := s.acceptedTeamContext(ctx)
 	defer cancel()
 	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.ensure_skeptic")
@@ -140,19 +142,17 @@ func (s *Server) EnsureSkeptic(ctx context.Context) error {
 	if s.team.closed || ctx.Err() != nil {
 		return userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
 	}
-	record, roles := s.currentTeam()
-	target := s.skeptic(record, roles)
-	choices, err := s.resolveChoices(ctx, []teamRole{target}, nil)
-	if err != nil {
-		return err
-	}
-	if err := s.startRoles(ctx, record, roles, []teamRole{target}, choices, nil, false); err != nil {
-		return err
-	}
-	if s.team.wakeAssignments != nil {
-		signalChange(s.team.wakeAssignments)
-	}
-	return nil
+	return review(ctx, func() error {
+		record, roles := s.currentTeam()
+		target := s.skeptic(record, roles)
+		if _, _, err := s.startDesignRole(ctx, record, roles, target, nil, nil); err != nil {
+			return err
+		}
+		if s.team.wakeAssignments != nil {
+			signalChange(s.team.wakeAssignments)
+		}
+		return nil
+	})
 }
 
 // StopWorkers ends managed terminals for the exact paused, merged, or dropped

@@ -571,7 +571,8 @@ func (s *cardStore) save(record storedChangeCard) error {
 	return s.saveAt(record, time.Now().UTC())
 }
 
-// saveAt keeps the original edit time when rebinding a legacy review at startup.
+// saveAt publishes a card with the caller's edit time. Review startup retains
+// the proposal's saved time while it records which review is owed or could start.
 func (s *cardStore) saveAt(record storedChangeCard, savedAt time.Time) error {
 	if s.lock == nil {
 		return errCardsClosed

@@ -999,6 +999,11 @@ type Service interface {
 	// nothing read. Every owed outcome carries the change, exact revision, and how
 	// to reach the original request.
 	GetSkepticAssignment(context.Context) (res *SkepticAssignmentOutcome, err error)
+	// Help the owner start the Skeptic again after the current proposal's review
+	// could not start. Highbay checks the exact owed review before starting or
+	// reconnecting a Skeptic. A response confirms a listener is available. The
+	// review remains owed until the Skeptic submits its report.
+	RetryDesignReview(context.Context, *RetryDesignReviewPayload) (err error)
 	// Save the Skeptic's findings and assigned defect rechecks for the exact
 	// revision inspected. The server issues IDs for new findings and retains the
 	// original observations. Only a passed recheck on the current proposal can
@@ -1079,7 +1084,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [159]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "get_working_copy_update", "get_working_copy_update_file", "restore_missing_working_copy", "resolve_working_copy_update", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [160]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "get_working_copy_update", "get_working_copy_update_file", "restore_missing_working_copy", "resolve_working_copy_update", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "retry_design_review", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -6481,6 +6486,15 @@ type RetryCheckCleanupPayload struct {
 	OpID string
 }
 
+// RetryDesignReviewPayload is the payload type of the highbay service
+// retry_design_review method.
+type RetryDesignReviewPayload struct {
+	// Change Card holding the current proposal with the failed start.
+	ChangeID string
+	// The retry_review_id returned on that proposal's Studio snapshot.
+	ReviewID ReviewID
+}
+
 // RetryRepositoryCheckPayload is the payload type of the highbay service
 // retry_repository_check method.
 type RetryRepositoryCheckPayload struct {
@@ -8396,6 +8410,9 @@ type StudioSnapshot struct {
 	DecisionAnswers []*DecisionAnswerState
 	// Skeptic review state for this revision.
 	SkepticStatus string
+	// Exact current proposal review whose Skeptic start failed. The person can
+	// pass it to retry_design_review even while other conditions block Agreement.
+	RetryReviewID *ReviewID
 	// Server-owned Skeptic findings.
 	SkepticFindings []*SkepticFinding
 	// Finding IDs the Skeptic must recheck on this proposal. Empty when no check
@@ -10370,6 +10387,9 @@ type WorkspaceChange struct {
 	State string
 	// The proposed revision when state is proposal.
 	RequestRevision *string
+	// Exact current proposal review whose Skeptic start failed. Open the proposal
+	// at request_revision for recovery.
+	RetryReviewID *ReviewID
 	// The owner's choice to review this exact proposed revision later, when saved.
 	Deferral *ProposalDeferral
 	// Notification state for a request saved during repository setup.
@@ -30896,6 +30916,9 @@ type jsonStudioSnapshotTransport struct {
 	DecisionAnswers []*jsonDecisionAnswerStateTransport `json:"decision_answers"`
 	// Skeptic review state for this revision.
 	SkepticStatus *string `json:"skeptic_status"`
+	// Exact current proposal review whose Skeptic start failed. The person can
+	// pass it to retry_design_review even while other conditions block Agreement.
+	RetryReviewID *jsonReviewIDTransport `json:"retry_review_id,omitempty"`
 	// Server-owned Skeptic findings.
 	SkepticFindings []*jsonSkepticFindingTransport `json:"skeptic_findings"`
 	// Finding IDs the Skeptic must recheck on this proposal. Empty when no check
@@ -31128,6 +31151,9 @@ func validatejsonStudioSnapshotTransport(value *jsonStudioSnapshotTransport) (er
 		if !(*value.SkepticStatus == "pending" || *value.SkepticStatus == "running" || *value.SkepticStatus == "reviewed" || *value.SkepticStatus == "same_model_family" || *value.SkepticStatus == "waived_while_running" || *value.SkepticStatus == "did_not_run") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *value.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
 		}
+	}
+	if value.RetryReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.retry_review_id", string(*value.RetryReviewID), "^review_[a-z2-7]{26}$"))
 	}
 	for _, e := range value.SkepticFindings {
 		if e != nil {
@@ -37240,6 +37266,9 @@ type jsonWorkspaceChangeTransport struct {
 	State *string `json:"state"`
 	// The proposed revision when state is proposal.
 	RequestRevision *string `json:"request_revision,omitempty"`
+	// Exact current proposal review whose Skeptic start failed. Open the proposal
+	// at request_revision for recovery.
+	RetryReviewID *jsonReviewIDTransport `json:"retry_review_id,omitempty"`
 	// The owner's choice to review this exact proposed revision later, when saved.
 	Deferral *jsonProposalDeferralTransport `json:"deferral,omitempty"`
 	// Notification state for a request saved during repository setup.
@@ -37266,6 +37295,9 @@ func validatejsonWorkspaceChangeTransport(value *jsonWorkspaceChangeTransport) (
 		if !(*value.State == "brief_saved" || *value.State == "reading" || *value.State == "proposal") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"brief_saved", "reading", "proposal"}))
 		}
+	}
+	if value.RetryReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.retry_review_id", string(*value.RetryReviewID), "^review_[a-z2-7]{26}$"))
 	}
 	if value.Deferral != nil {
 		if err2 := validatejsonProposalDeferralTransport(value.Deferral); err2 != nil {
@@ -47515,6 +47547,9 @@ func validateStudioSnapshotOriginal(value *StudioSnapshot) (err error) {
 	if !(value.SkepticStatus == "pending" || value.SkepticStatus == "running" || value.SkepticStatus == "reviewed" || value.SkepticStatus == "same_model_family" || value.SkepticStatus == "waived_while_running" || value.SkepticStatus == "did_not_run") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.skeptic_status", value.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
 	}
+	if value.RetryReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.retry_review_id", string(*value.RetryReviewID), "^review_[a-z2-7]{26}$"))
+	}
 	for _, e := range value.SkepticFindings {
 		if e != nil {
 			if err2 := validateSkepticFindingOriginal(e); err2 != nil {
@@ -49496,6 +49531,9 @@ func validateWorkspaceVerdictOriginal(value *WorkspaceVerdict) (err error) {
 func validateWorkspaceChangeOriginal(value *WorkspaceChange) (err error) {
 	if !(value.State == "brief_saved" || value.State == "reading" || value.State == "proposal") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"brief_saved", "reading", "proposal"}))
+	}
+	if value.RetryReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.retry_review_id", string(*value.RetryReviewID), "^review_[a-z2-7]{26}$"))
 	}
 	if value.Deferral != nil {
 		if err2 := validateProposalDeferralOriginal(value.Deferral); err2 != nil {
@@ -117181,6 +117219,10 @@ func EncodeStudioSnapshot(in *StudioSnapshot) ([]byte, error) {
 			repositoryDocumentCommit := jsonRepositoryCommitTransport(*in.RepositoryDocumentCommit)
 			body.RepositoryDocumentCommit = &repositoryDocumentCommit
 		}
+		if in.RetryReviewID != nil {
+			retryReviewID := jsonReviewIDTransport(*in.RetryReviewID)
+			body.RetryReviewID = &retryReviewID
+		}
 		body.BasedOn = make([]*jsonEarlierRequestTransport, len(in.BasedOn))
 		for i, val := range in.BasedOn {
 			if val == nil {
@@ -117385,6 +117427,10 @@ func ValidateStudioSnapshotValue(in *StudioSnapshot) error {
 		if in.RepositoryDocumentCommit != nil {
 			repositoryDocumentCommit := jsonRepositoryCommitTransport(*in.RepositoryDocumentCommit)
 			body.RepositoryDocumentCommit = &repositoryDocumentCommit
+		}
+		if in.RetryReviewID != nil {
+			retryReviewID := jsonReviewIDTransport(*in.RetryReviewID)
+			body.RetryReviewID = &retryReviewID
 		}
 		body.BasedOn = make([]*jsonEarlierRequestTransport, len(in.BasedOn))
 		for i, val := range in.BasedOn {
@@ -117594,6 +117640,10 @@ func DecodeStudioSnapshot(data []byte) (out *StudioSnapshot, err error) {
 		if body.RepositoryDocumentCommit != nil {
 			repositoryDocumentCommit := RepositoryCommit(*body.RepositoryDocumentCommit)
 			out.RepositoryDocumentCommit = &repositoryDocumentCommit
+		}
+		if body.RetryReviewID != nil {
+			retryReviewID := ReviewID(*body.RetryReviewID)
+			out.RetryReviewID = &retryReviewID
 		}
 		out.BasedOn = make([]*EarlierRequest, len(body.BasedOn))
 		for i, val := range body.BasedOn {
@@ -133075,6 +133125,10 @@ func EncodeWorkspaceChange(in *WorkspaceChange) ([]byte, error) {
 			State:           &in.State,
 			RequestRevision: in.RequestRevision,
 		}
+		if in.RetryReviewID != nil {
+			retryReviewID := jsonReviewIDTransport(*in.RetryReviewID)
+			body.RetryReviewID = &retryReviewID
+		}
 		if in.Action != nil {
 			action := jsonBriefActionTransport(*in.Action)
 			body.Action = &action
@@ -133118,6 +133172,10 @@ func ValidateWorkspaceChangeValue(in *WorkspaceChange) error {
 			Summary:         &in.Summary,
 			State:           &in.State,
 			RequestRevision: in.RequestRevision,
+		}
+		if in.RetryReviewID != nil {
+			retryReviewID := jsonReviewIDTransport(*in.RetryReviewID)
+			body.RetryReviewID = &retryReviewID
 		}
 		if in.Action != nil {
 			action := jsonBriefActionTransport(*in.Action)
@@ -133166,6 +133224,10 @@ func DecodeWorkspaceChange(data []byte) (out *WorkspaceChange, err error) {
 			Summary:         *body.Summary,
 			State:           *body.State,
 			RequestRevision: body.RequestRevision,
+		}
+		if body.RetryReviewID != nil {
+			retryReviewID := ReviewID(*body.RetryReviewID)
+			out.RetryReviewID = &retryReviewID
 		}
 		if body.Action != nil {
 			action := BriefAction(*body.Action)
@@ -142490,6 +142552,10 @@ func decodeWorkspaceChangeTransportToWorkspaceChange(v *jsonWorkspaceChangeTrans
 		Summary:         *v.Summary,
 		State:           *v.State,
 		RequestRevision: v.RequestRevision,
+	}
+	if v.RetryReviewID != nil {
+		retryReviewID := ReviewID(*v.RetryReviewID)
+		res.RetryReviewID = &retryReviewID
 	}
 	if v.Action != nil {
 		action := BriefAction(*v.Action)
@@ -154235,6 +154301,10 @@ func encodeWorkspaceChangeToWorkspaceChangeTransport(v *WorkspaceChange) *jsonWo
 		Summary:         &v.Summary,
 		State:           &v.State,
 		RequestRevision: v.RequestRevision,
+	}
+	if v.RetryReviewID != nil {
+		retryReviewID := jsonReviewIDTransport(*v.RetryReviewID)
+		res.RetryReviewID = &retryReviewID
 	}
 	if v.Action != nil {
 		action := jsonBriefActionTransport(*v.Action)
@@ -190642,6 +190712,13 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 			); err != nil {
 				return err
 			}
+		case "retry_review_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact current proposal review whose Skeptic start failed. The person can pass it to retry_design_review even while other conditions block Agreement.",
+			); err != nil {
+				return err
+			}
 		case "service_contracts":
 			if err := validateStudioSnapshotJSONValue8(
 				generatedJSONChildPath(path, key, false),
@@ -190731,6 +190808,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				"repository_document_commit",
 				"repository_documents",
 				"request_revision",
+				"retry_review_id",
 				"service_contracts",
 				"services_views",
 				"skeptic_findings",
@@ -197484,6 +197562,13 @@ func validateWorkspaceChangeJSONValue(path string, value any, description string
 			); err != nil {
 				return err
 			}
+		case "retry_review_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact current proposal review whose Skeptic start failed. Open the proposal at request_revision for recovery.",
+			); err != nil {
+				return err
+			}
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -197505,6 +197590,7 @@ func validateWorkspaceChangeJSONValue(path string, value any, description string
 				"deferral",
 				"delivery",
 				"request_revision",
+				"retry_review_id",
 				"state",
 				"summary",
 			})
@@ -219263,6 +219349,11 @@ func checkStudioSnapshotStudioSnapshotValue(in *StudioSnapshot, active map[any]b
 		if !utf8.ValidString(string(in.SkepticStatus)) {
 			return generatedJSONChildPath("", "skeptic_status", false), fmt.Errorf("invalid UTF-8")
 		}
+		if in.RetryReviewID != nil {
+			if suffix, err := checkAgreementIndependentReviewReviewIDValue(*in.RetryReviewID, active); err != nil {
+				return generatedJSONChildPath("", "retry_review_id", false) + suffix, err
+			}
+		}
 		for index1, item1 := range in.SkepticFindings {
 			_ = index1
 			_ = item1
@@ -223508,6 +223599,11 @@ func checkWorkspaceChangeWorkspaceChangeValue(in *WorkspaceChange, active map[an
 		if in.RequestRevision != nil {
 			if !utf8.ValidString(string(*in.RequestRevision)) {
 				return generatedJSONChildPath("", "request_revision", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if in.RetryReviewID != nil {
+			if suffix, err := checkAgreementIndependentReviewReviewIDValue(*in.RetryReviewID, active); err != nil {
+				return generatedJSONChildPath("", "retry_review_id", false) + suffix, err
 			}
 		}
 		if suffix, err := checkProposalDeferralProposalDeferralValue(in.Deferral, active); err != nil {

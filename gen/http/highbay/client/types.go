@@ -4210,6 +4210,9 @@ type GetStudioSnapshotResponseBody struct {
 	DecisionAnswers []*DecisionAnswerStateResponseBody `form:"decision_answers,omitempty" json:"decision_answers,omitempty" xml:"decision_answers,omitempty"`
 	// Skeptic review state for this revision.
 	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
+	// Exact current proposal review whose Skeptic start failed. The person can
+	// pass it to retry_design_review even while other conditions block Agreement.
+	RetryReviewID *string `form:"retry_review_id,omitempty" json:"retry_review_id,omitempty" xml:"retry_review_id,omitempty"`
 	// Server-owned Skeptic findings.
 	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
 	// Finding IDs the Skeptic must recheck on this proposal. Empty when no check
@@ -15894,6 +15897,80 @@ type GetSkepticAssignmentForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// RetryDesignReviewConflictResponseBody is the type of the "highbay" service
+// "retry_design_review" endpoint HTTP response body for the "conflict" error.
+type RetryDesignReviewConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RetryDesignReviewUnprocessableResponseBody is the type of the "highbay"
+// service "retry_design_review" endpoint HTTP response body for the
+// "unprocessable" error.
+type RetryDesignReviewUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RetryDesignReviewTeamUnavailableResponseBody is the type of the "highbay"
+// service "retry_design_review" endpoint HTTP response body for the
+// "team_unavailable" error.
+type RetryDesignReviewTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RetryDesignReviewForbiddenResponseBody is the type of the "highbay" service
+// "retry_design_review" endpoint HTTP response body for the "forbidden" error.
+type RetryDesignReviewForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // SubmitDesignReviewNotFoundResponseBody is the type of the "highbay" service
 // "submit_design_review" endpoint HTTP response body for the "not_found" error.
 type SubmitDesignReviewNotFoundResponseBody struct {
@@ -18889,6 +18966,9 @@ type WorkspaceChangeResponseBody struct {
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// The proposed revision when state is proposal.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// Exact current proposal review whose Skeptic start failed. Open the proposal
+	// at request_revision for recovery.
+	RetryReviewID *string `form:"retry_review_id,omitempty" json:"retry_review_id,omitempty" xml:"retry_review_id,omitempty"`
 	// The owner's choice to review this exact proposed revision later, when saved.
 	Deferral *ProposalDeferralResponseBody `form:"deferral,omitempty" json:"deferral,omitempty" xml:"deferral,omitempty"`
 	// Notification state for a request saved during repository setup.
@@ -58899,6 +58979,10 @@ func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *
 		repositoryDocumentCommit := highbay.RepositoryCommit(*body.RepositoryDocumentCommit)
 		v.RepositoryDocumentCommit = &repositoryDocumentCommit
 	}
+	if body.RetryReviewID != nil {
+		retryReviewID := highbay.ReviewID(*body.RetryReviewID)
+		v.RetryReviewID = &retryReviewID
+	}
 	v.BasedOn = make([]*highbay.EarlierRequest, len(body.BasedOn))
 	for i, val := range body.BasedOn {
 		if val == nil {
@@ -59733,6 +59817,66 @@ func NewGetSkepticAssignmentUnavailable(body *GetSkepticAssignmentUnavailableRes
 // NewGetSkepticAssignmentForbidden builds a highbay service
 // get_skeptic_assignment endpoint forbidden error.
 func NewGetSkepticAssignmentForbidden(body *GetSkepticAssignmentForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRetryDesignReviewConflict builds a highbay service retry_design_review
+// endpoint conflict error.
+func NewRetryDesignReviewConflict(body *RetryDesignReviewConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRetryDesignReviewUnprocessable builds a highbay service
+// retry_design_review endpoint unprocessable error.
+func NewRetryDesignReviewUnprocessable(body *RetryDesignReviewUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRetryDesignReviewTeamUnavailable builds a highbay service
+// retry_design_review endpoint team_unavailable error.
+func NewRetryDesignReviewTeamUnavailable(body *RetryDesignReviewTeamUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRetryDesignReviewForbidden builds a highbay service retry_design_review
+// endpoint forbidden error.
+func NewRetryDesignReviewForbidden(body *RetryDesignReviewForbiddenResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -68724,6 +68868,9 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 		if !(*body.SkepticStatus == "pending" || *body.SkepticStatus == "running" || *body.SkepticStatus == "reviewed" || *body.SkepticStatus == "same_model_family" || *body.SkepticStatus == "waived_while_running" || *body.SkepticStatus == "did_not_run") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *body.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
 		}
+	}
+	if body.RetryReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.retry_review_id", *body.RetryReviewID, "^review_[a-z2-7]{26}$"))
 	}
 	for _, e := range body.SkepticFindings {
 		if e != nil {
@@ -84895,6 +85042,102 @@ func ValidateGetSkepticAssignmentForbiddenResponseBody(body *GetSkepticAssignmen
 	return
 }
 
+// ValidateRetryDesignReviewConflictResponseBody runs the validations defined
+// on RetryDesignReviewConflictResponseBody
+func ValidateRetryDesignReviewConflictResponseBody(body *RetryDesignReviewConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRetryDesignReviewUnprocessableResponseBody runs the validations
+// defined on RetryDesignReviewUnprocessableResponseBody
+func ValidateRetryDesignReviewUnprocessableResponseBody(body *RetryDesignReviewUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRetryDesignReviewTeamUnavailableResponseBody runs the validations
+// defined on RetryDesignReviewTeamUnavailableResponseBody
+func ValidateRetryDesignReviewTeamUnavailableResponseBody(body *RetryDesignReviewTeamUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRetryDesignReviewForbiddenResponseBody runs the validations defined
+// on RetryDesignReviewForbiddenResponseBody
+func ValidateRetryDesignReviewForbiddenResponseBody(body *RetryDesignReviewForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateSubmitDesignReviewNotFoundResponseBody runs the validations defined
 // on SubmitDesignReviewNotFoundResponseBody
 func ValidateSubmitDesignReviewNotFoundResponseBody(body *SubmitDesignReviewNotFoundResponseBody) (err error) {
@@ -94779,6 +95022,9 @@ func ValidateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody) (err
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"brief_saved", "reading", "proposal"}))
 		}
 	}
+	if body.RetryReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.retry_review_id", *body.RetryReviewID, "^review_[a-z2-7]{26}$"))
+	}
 	if body.Deferral != nil {
 		if err2 := validateProposalDeferralResponseBody(body.Deferral, "body.deferral"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -94813,6 +95059,9 @@ func validateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody, path
 		if !(*body.State == "brief_saved" || *body.State == "reading" || *body.State == "proposal") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"brief_saved", "reading", "proposal"}))
 		}
+	}
+	if body.RetryReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".retry_review_id", *body.RetryReviewID, "^review_[a-z2-7]{26}$"))
 	}
 	if body.Deferral != nil {
 		if err2 := validateProposalDeferralResponseBody(body.Deferral, path+".deferral"); err2 != nil {

@@ -11820,23 +11820,27 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   // The review record content is shared by the proposal rail and the
   // Architecture overlay: the same findings render in both places.
-  const { ReviewRecordContent } = bundleModule("src/features/proposal/proposal-view.tsx");
+  const { ReviewRecordContent } = bundleModule("src/features/proposal/review-record.tsx");
   const reviewHtml = renderToStaticMarkup(React.createElement(ReviewRecordContent, {
     snapshot: {
       skeptic_status: "reviewed",
       skeptic_findings: [
         {
-          id: "f-release", title: "Release the copy first",
+          id: "f-release", kind: "defect", title: "Release the copy first",
           skeptic_view: "If sending the notice fails, the copy stays held.",
           rechecks: [{ outcome: "passed", observation: "loans releases the copy first." }],
         },
         {
-          id: "f-card", title: "Check the card first",
+          id: "f-card", kind: "needs_decision", title: "Check the card first",
           skeptic_view: "An expired card could hold a copy nobody collects.",
           rechecks: [], addressed_by_decision_key: "check-card",
         },
+        {
+          id: "f-expiry", kind: "reviewed", title: "Expired holds are released",
+          skeptic_view: "The expiry check releases the hold before the next request.", rechecks: [],
+        },
       ],
-      agreement: { state: "blocked", blockers: [] },
+      agreement: { state: "blocked", blockers: [{ kind: "review_note", target_key: "f-card" }] },
       defects_to_recheck: [],
     },
     onOpenLinkedQuestion: () => {},
@@ -11844,7 +11848,9 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.ok(reviewHtml.includes("1 review fix"), reviewHtml);
   assert.ok(reviewHtml.includes("Release the copy first"), reviewHtml);
   assert.ok(reviewHtml.includes("<b>Now</b>"), reviewHtml);
-  assert.ok(reviewHtml.includes("Settled by your answer"), reviewHtml);
+  assert.match(reviewHtml, /Linked questions[\s\S]*Check the card first/);
+  assert.match(reviewHtml, /Review observations[\s\S]*Expired holds are released/);
+  assert.doesNotMatch(reviewHtml, /Settled by your answer|Open findings/);
   assert.ok(reviewHtml.includes("Open the linked question"), reviewHtml);
 
   // B2 regression: inline Validate Try it live sends service_key ONLY inside live_target context.
@@ -14133,7 +14139,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   const reviewHtml = renderToStaticMarkup(React.createElement(proposalMod.ProposalView, reviewProps));
   assert.ok(reviewHtml.includes('data-layout="overview"') && reviewHtml.includes('class="proposal-split-body"'),
     "ProposalView lifts DesignStudioHeader into the shared overview frame above the split columns");
-  assert.ok(reviewHtml.includes('class="review-summary"') && reviewHtml.includes("1 item being addressed") &&
+  assert.ok(reviewHtml.includes('class="review-summary"') && reviewHtml.includes("1 finding needs attention") &&
     reviewHtml.includes(">1 review finding<") && !reviewHtml.includes(">Show details<"),
     "The repair summary remains visible alongside the proposal's review finding action");
 
@@ -16434,8 +16440,8 @@ test("early agreement closes when the review finishes or its assignment changes"
     { key: "notify", title: "Notify the responder", complete: false, examples: [] },
     { key: "escalate", title: "Escalate an alert", complete: false, examples: [] },
   ];
-  const render = ({ state, revision, reviewID, reviewStatus, reviewRecovery, updating = false }) => React.act(() => root.render(React.createElement(ProposalAgreement, {
-    state, reviewID, reviewStatus, reviewRecovery, prominent: true, availability: "available", launchUnavailable: false, updating,
+  const render = ({ state, revision, reviewID, reviewStatus, updating = false }) => React.act(() => root.render(React.createElement(ProposalAgreement, {
+    state, reviewID, reviewStatus, prominent: true, availability: "available", launchUnavailable: false, updating,
     includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, holdFirst: false,
     coverage: { flows, affectedFlowKeys: new Set(flows.map(({ key }) => key)), changeID: "alerts", revision },
     onNavigate: () => {}, onAgree: () => assert.fail("review transitions must never agree to a proposal"),
@@ -16460,9 +16466,9 @@ test("early agreement closes when the review finishes or its assignment changes"
 
   try {
     render({ state: "skeptic_running", revision: "revision-one", reviewID: "first-review", reviewStatus: "pending" });
-    assert.match(host.textContent, /Review queued/);
+    assert.match(host.textContent, /Waiting for the Skeptic/);
     render({ state: "skeptic_running", revision: "revision-one", reviewID: "first-review", reviewStatus: "running" });
-    assert.match(host.textContent, /Review in progress/);
+    assert.match(host.textContent, /Waiting for the Skeptic/);
     openEarly("Start");
     render({ state: "ready", revision: "revision-one", reviewStatus: "reviewed" });
     assertClosed();
@@ -16471,17 +16477,10 @@ test("early agreement closes when the review finishes or its assignment changes"
     render({ state: "skeptic_running", revision: "revision-two", reviewID: "second-review", reviewStatus: "running", updating: true });
     assertClosed();
     openEarly("Update");
-    let startCount = 0;
-    render({ state: "skeptic_running", revision: "revision-two", reviewID: "third-review", reviewStatus: "did_not_run", updating: true,
-      reviewRecovery: { starting: false, error: "Choose a supported coding agent.", start: () => { startCount++; } } });
+    render({ state: "skeptic_running", revision: "revision-two", reviewID: "third-review",
+      reviewStatus: "did_not_run", updating: true });
     assertClosed();
-    assert.match(host.textContent, /The design review couldn’t start/);
-    assert.doesNotMatch(host.textContent, /Review complete/);
-    assert.equal(host.querySelector('[role="alert"]').textContent, "Choose a supported coding agent.");
-    const start = [...host.querySelectorAll("button")].find((button) => button.textContent === "Retry review");
-    assert.equal(start.getAttribute("data-primary-action"), "true");
-    React.act(() => start.click());
-    assert.equal(startCount, 1);
+    assert.doesNotMatch(host.textContent, /Review complete|Retry review/);
 
     // Agree keeps the person's place through a reconnect and while their own
     // agreement saves, which also makes build actions unavailable.

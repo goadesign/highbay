@@ -507,7 +507,10 @@ are recorded, select the count in the proposal header or focused question,
 such as **1 review finding**, to read them beside the proposal. If the Skeptic
 finds a defect, the Architect repairs it and the Skeptic checks the repair on
 the current proposal. If the design review couldn’t start, choose **Retry
-review** on the proposal.
+review** in the proposal’s **Overview**. The Work list and design reading tabs
+link to the same proposal. You can retry while a question or an outstanding
+repair still prevents Agreement. If the Skeptic still cannot start, Highbay
+shows the reason and the recovery step when available.
 If the Architect changes what the design does, Highbay starts a review of the
 updated proposal before Agreement. The Skeptic may need to recheck a repair
 that passed on an earlier proposal to verify it still works in the updated

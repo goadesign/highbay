@@ -158,6 +158,7 @@ type Endpoints struct {
 	ChangeDesignAnswer             goa.Endpoint
 	ExportAgreedDesignView         goa.Endpoint
 	GetSkepticAssignment           goa.Endpoint
+	RetryDesignReview              goa.Endpoint
 	SubmitDesignReview             goa.Endpoint
 	RecordDissentResponse          goa.Endpoint
 	SaveDiagramLayout              goa.Endpoint
@@ -332,6 +333,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ChangeDesignAnswer:             NewChangeDesignAnswerEndpoint(s),
 		ExportAgreedDesignView:         NewExportAgreedDesignViewEndpoint(s),
 		GetSkepticAssignment:           NewGetSkepticAssignmentEndpoint(s),
+		RetryDesignReview:              NewRetryDesignReviewEndpoint(s),
 		SubmitDesignReview:             NewSubmitDesignReviewEndpoint(s),
 		RecordDissentResponse:          NewRecordDissentResponseEndpoint(s),
 		SaveDiagramLayout:              NewSaveDiagramLayoutEndpoint(s),
@@ -496,6 +498,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ChangeDesignAnswer = m(e.ChangeDesignAnswer)
 	e.ExportAgreedDesignView = m(e.ExportAgreedDesignView)
 	e.GetSkepticAssignment = m(e.GetSkepticAssignment)
+	e.RetryDesignReview = m(e.RetryDesignReview)
 	e.SubmitDesignReview = m(e.SubmitDesignReview)
 	e.RecordDissentResponse = m(e.RecordDissentResponse)
 	e.SaveDiagramLayout = m(e.SaveDiagramLayout)
@@ -1775,6 +1778,15 @@ func NewExportAgreedDesignViewEndpoint(s Service) goa.Endpoint {
 func NewGetSkepticAssignmentEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		return s.GetSkepticAssignment(ctx)
+	}
+}
+
+// NewRetryDesignReviewEndpoint returns an endpoint function that calls the
+// method "retry_design_review" of service "highbay".
+func NewRetryDesignReviewEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RetryDesignReviewPayload)
+		return nil, s.RetryDesignReview(ctx, p)
 	}
 }
 

@@ -1059,6 +1059,13 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	assert.Error(t, validateAgent(handle, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "bad\nterm"}))
 }
 
+// ensureSkepticForTest exercises the real terminal start with a saved review supplied by the test.
+func ensureSkepticForTest(server *Server, ctx context.Context) error {
+	return server.EnsureSkeptic(ctx, func(_ context.Context, start func() error) error {
+		return start()
+	})
+}
+
 // TestEnsureSkepticAndDistinctFamilySelection verifies that EnsureSkeptic
 // registers the read-only skeptic in the project folder, prefers a distinct
 // client family from the saved guide choice (falling back to the sole installed
@@ -1075,7 +1082,7 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, fakes.core.runs, 1)
 
-		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		require.NoError(t, ensureSkepticForTest(server, t.Context()))
 		require.Len(t, fakes.core.runs, 2)
 		skepticRun := fakes.core.runs[1]
 		skepticHandle := teamName("skeptic", server.state.Record.ID)
@@ -1091,7 +1098,7 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		assert.Equal(t, server.state.Record.ID, discovered.Record.ID)
 
 		// Repeated EnsureSkeptic leaves the running skeptic untouched.
-		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		require.NoError(t, ensureSkepticForTest(server, t.Context()))
 		assert.Len(t, fakes.core.runs, 2)
 	})
 
@@ -1128,7 +1135,7 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		assert.Equal(t, snapBefore.SavedChoices["guide"].Program, guideRole.Choice.Program)
 		assert.Equal(t, &claudeClient, guideRole.AttachedClient)
 
-		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		require.NoError(t, ensureSkepticForTest(server, t.Context()))
 		require.Len(t, fakes.core.runs, 1)
 		assert.Equal(t, "/bin/codex", fakes.core.runs[0].Argv[0], "attached claude guide must cause EnsureSkeptic to pick codex")
 
@@ -1146,7 +1153,7 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		server.BindAssignments(func(context.Context) (controlplane.TeamAssignments, error) {
 			return controlplane.TeamAssignments{SkepticHasWork: true}, nil
 		})
-		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		require.NoError(t, ensureSkepticForTest(server, t.Context()))
 		skeptic := roleOf(t, server, "skeptic")
 		server.team.observed.chorusRead(&genchorus.SwarmView{
 			Agents: []*genchorus.Agent{{Handle: skeptic.Handle, LastSeenUnix: server.now().Unix()}},
@@ -1162,7 +1169,7 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		assert.Equal(t, genhighbay.RoleAvailability("stopped"), stopped.Availability)
 		assert.Equal(t, "ended", stopped.State, "the removed terminal keeps the confirmed stop")
 		assert.False(t, stopped.HasTerminal)
-		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		require.NoError(t, ensureSkepticForTest(server, t.Context()))
 		terminal, restarted := fakes.core.record("t2")
 		require.True(t, restarted, "stale Chorus presence must not prevent a new Skeptic")
 		program := fakes.core.runs[1].Env[ManagedProgramEnv]
@@ -1191,6 +1198,18 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		require.NoError(t, err)
 		observeCore(t, server, fakes)
 
+		// The external Skeptic can receive its review when Highbay cannot
+		// read launch options for a new coding agent.
+		require.Equal(t, genhighbay.RoleAvailability("connected"), roleOf(t, server, "skeptic").Availability)
+		installed := server.team.dependencies.InstalledAgents
+		server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
+			return nil, context.DeadlineExceeded
+		}
+		ensureErr := ensureSkepticForTest(server, t.Context())
+		server.team.dependencies.InstalledAgents = installed
+		require.NoError(t, ensureErr)
+		assert.Len(t, fakes.core.runs, 2, "the review keeps the existing user-owned terminal")
+
 		finish := server.RecordRoleActivity(t.Context(), caller, "", "Reviewing the design", nil)
 		require.NotNil(t, finish, "the freshly started user-owned Skeptic can report")
 		finish(controlplane.RoleStepRetain, "", "")
@@ -1216,7 +1235,7 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 			}, nil
 		})
 
-		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		require.NoError(t, ensureSkepticForTest(server, t.Context()))
 		require.Len(t, fakes.core.runs, 1)
 		assert.Equal(t, "/bin/codex", fakes.core.runs[0].Argv[0])
 
@@ -1392,14 +1411,14 @@ func TestAgentLaunchRetainsAChoiceWhenItsOptionsCannotBeChecked(t *testing.T) {
 	require.Len(t, fakes.core.runs, 1)
 	assert.Equal(t, "/bin/claude", fakes.core.runs[0].Argv[0])
 
-	err = server.EnsureSkeptic(ctx)
+	err = ensureSkepticForTest(server, ctx)
 	require.ErrorContains(t, err, "Codex did not respond")
 	assert.Equal(t, "team_unavailable", errorName(err))
 	assert.Equal(t, []string{"codex", "claude", "codex"}, probes)
 	assert.Len(t, fakes.core.runs, 1, "a timed-out independent choice must not switch to another client")
 
 	codexAvailable = true
-	require.NoError(t, server.EnsureSkeptic(ctx))
+	require.NoError(t, ensureSkepticForTest(server, ctx))
 	assert.Equal(t, []string{"codex", "claude", "codex", "codex"}, probes)
 	require.Len(t, fakes.core.runs, 2)
 	assert.Equal(t, "/bin/codex", fakes.core.runs[1].Argv[0])

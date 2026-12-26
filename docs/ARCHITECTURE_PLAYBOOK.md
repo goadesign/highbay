@@ -723,10 +723,14 @@ Skeptic. The server starts it in its private folder with a coding agent of a dif
 saved choice when one is installed. When both use the same family, or only one
 family is installed, the card's `skeptic_status` reads `same_model_family`.
 When the Skeptic cannot start, the card reports `did_not_run` and the review
-stays owed. The person can explicitly waive that review when all other
-Agreement checks pass. The Skeptic's findings carry over
-to later revisions by their target key, and a finding whose target changed is
-marked stale.
+stays owed. The project owner can retry the exact failed review from its
+proposal. The project server serializes the review check, agent launch and
+outcome write with its existing agent launch lock. The control plane releases
+the card lock during launch and saves the outcome only while the current
+proposal still owes that review. A report accepted during launch keeps its
+result. The person can explicitly waive a review when all other Agreement
+checks pass. The Skeptic's findings carry over to later revisions by their
+target key, and a finding whose target changed is marked stale.
 
 An agreement's revision ID includes the owner's finalized Story choices.
 The card store checks the saved choices against that ID each time it opens
@@ -752,7 +756,8 @@ records the landing. A Skeptic who already took the review can still submit
 it by ID. Highbay derives the next assignment before publishing a new report,
 so a failed read leaves its receipt and findings unsaved. A waiting legacy
 proposal with no proof of current coverage gets a new review when the project
-reopens.
+reopens. One startup attempt makes the Skeptic available for the saved queue.
+Its outcome is saved on each current proposal that still owes the same review.
 
 After the review completes, the control plane reports current, undismissed
 review notes that need decisions and lack a linked Decision as work for the

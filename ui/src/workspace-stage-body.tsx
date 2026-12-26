@@ -39,7 +39,7 @@ import {
 } from "./ui";
 import type { AdoptionService, AdoptionStrategy } from "./domain/adoption";
 import { isActiveTestRepair } from "./domain/test-repair";
-import { serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
+import { hasAvailableSkeptic, serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
 import { installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { changeRevisionKey, isProposalOverview, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
@@ -720,13 +720,13 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       : { kind: "current_target", target_id: target.id };
     const retry = buildRecovery?.retry;
     const readiness = design.snapshot.agreement;
-    // The exact proposal must still owe its review before a recovered Skeptic
-    // makes the status queued. An attached Skeptic can take the same assignment.
-    const recoveredReview = readiness?.review_id !== undefined && team.roles.some((role) => role.role === "skeptic" &&
-      (role.availability === "running" || role.availability === "connected"));
-    const reviewStatus = design.snapshot.skeptic_status === "did_not_run" && recoveredReview
+    const availableSkeptic = hasAvailableSkeptic(team.roles);
+    const retryReviewID = editableFeedback && !availableSkeptic ? design.snapshot.retry_review_id : undefined;
+    const reviewStatus = design.snapshot.retry_review_id !== undefined && availableSkeptic
       ? "pending" : design.snapshot.skeptic_status;
-    const startFailure = agentsState.modelActionFailure;
+    const navigateWithinProposal = (destination: WorkspaceAddress) => onNavigate(destination, selected);
+    const reviewRecovery = retryReviewID === undefined ? undefined :
+      <WorkspaceLink address={next} onNavigate={navigateWithinProposal}>Retry review in Overview</WorkspaceLink>;
     const agreement: ProposalAgreementProps = {
       newServiceCode: design.snapshot.new_service_code.map((placement) => ({
         ...placement,
@@ -736,11 +736,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       state: currentDesign ? readiness?.state : undefined,
       reviewID: currentDesign ? readiness?.review_id : undefined,
       reviewStatus: currentDesign ? reviewStatus : undefined,
-      reviewRecovery: !editableFeedback ? undefined : {
-        starting: agentsState.pendingModelAction?.kind === "start" && agentsState.pendingModelAction.role === "skeptic",
-        error: startFailure?.target.kind === "start" && startFailure.target.role === "skeptic" ? startFailure.message : undefined,
-        start: () => void agents.startModelRole("skeptic"),
-      },
       availability: Object.values(waiting).some((requests) => requests.length > 0) ? "unavailable" : proposalAvailability,
       pending: agreementPhase,
       admission: buildRecovery === undefined ? undefined : {
@@ -778,12 +773,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           snapshot={design.snapshot}
           position={address.proposal.design}
           openDecisionKeys={address.proposal.saved ? undefined : questionsToAnswer}
-          onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
+          onNavigate={navigateWithinProposal}
           reviewOpen={reviewOpen}
           onToggleReview={onToggleReview}
           documentEditing={documentEditing}
           documentHistory={historyButton}
-          notice={revisionNotice}
+          notice={reviewRecovery === undefined ? revisionNotice : <>{revisionNotice}{reviewRecovery}</>}
           historical={address.proposal.saved === true && !currentDesign}
           exportAgreed={exportAgreed}
           onQuestion={(position, subject) => companion.openDesignNote(changeID, subject, {
@@ -818,9 +813,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           agreement={!currentDesign || shownVersion.saved ? undefined :
             (closing) => <ProposalAgreement {...agreement} prominent={closing} />}
           agreementDescribesFlow={walk.kind === "flow" && agreementUnfinishedFlows(agreement).some((flow) => flow.key === walk.flowKey)}
+          reviewRecovery={reviewRecovery}
           disabled={proposalDisabled}
           note={revisionNotice}
-          onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
+          onNavigate={navigateWithinProposal}
           feedback={(row, position, branch) => renderProposalFeedback(changeID, requestRevision, row, editableFeedback, proposalAvailability, position, branch)}
         />
       );
@@ -861,13 +857,17 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             snapshot={design.snapshot}
             address={(designPos) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, design: designPos } })}
             flowAddress={(walkPos) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, walk: walkPos } })}
-            onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
+            onNavigate={navigateWithinProposal}
             baseHeadingLevel={3}
             surface="card"
           />
         )}
         privateSources={<BriefSources sources={brief.outcomes?.direction.source_reads} />}
         agreement={agreement}
+        reviewRetry={retryReviewID === undefined ? undefined : {
+          reviewID: retryReviewID, request, onRefresh,
+          availability: subjectError !== null || selected.newerProposal !== undefined ? "unavailable" : actionAvailability,
+        }}
         walkFlows={walkFlows}
         walkAddress={(walkPos) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, walk: walkPos } })}
         designAddress={(designPos) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, design: designPos } })}

@@ -3,6 +3,7 @@ import React, { useLayoutEffect } from "react";
 import { Button, Icon, StageLead, WorkspaceLink, WorkspaceStage, restoreWorkReadingPlace } from "../../ui";
 import { deliveryRowLabel } from "../../domain/adoption";
 import { changeRevisionKey, type WorkspaceAddress } from "../../domain/journey";
+import { hasAvailableSkeptic } from "../../domain/roles";
 import { baselineRepairUnderway, discardedRepairNotice } from "../../domain/test-repair";
 import type { StudioSnapshot, WorkspaceChange, WorkspaceOverview } from "../../types";
 
@@ -186,6 +187,7 @@ export function ProjectHome({
       {workspace.designing.length === 0 ? null : <section className="project-band" aria-label="Requests and designs">
         <h2>Requests and designs</h2>
         <ul className="workspace-rows">{workspace.designing.map((change) => {
+          const reviewFailed = change.retry_review_id !== undefined && !hasAvailableSkeptic(workspace.team.roles);
           const hasQuestion = workspace.waiting.some((item) => item.request.type === "question" && item.request.value.change_id === change.change_id);
           const isReady = workspace.ready_proposals.some((item) => item.change_id === change.change_id);
           const kept = change.deferral;
@@ -194,15 +196,16 @@ export function ProjectHome({
             workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === true;
           const rowState = change.state !== "proposal"
             ? deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration) ?? changeStates[change.state]
-            : hasQuestion ? "Question open" : isReady ? "Review design" : "Design";
+            : reviewFailed ? "Review couldn’t start" : hasQuestion ? "Question open" : isReady ? "Review design" : "Design";
           return (
             <ProjectChangeRow
               key={change.change_id}
               change={change}
-              state={kept === undefined ? rowState : count === 0 ? (isReady ? "Kept for later · Ready to review" : "Kept for later") :
+              state={kept === undefined ? rowState : reviewFailed ? "Kept for later · Review couldn’t start" :
+                count === 0 ? (isReady ? "Kept for later · Ready to review" : "Kept for later") :
                 `Kept for later · ${count} ${count === 1 ? "question" : "questions"}`}
               kept={kept !== undefined}
-              proposalRevision={inOpenBuild || kept !== undefined ? change.request_revision : undefined}
+              proposalRevision={reviewFailed || inOpenBuild || kept !== undefined ? change.request_revision : undefined}
               onNavigate={onNavigate}
             />
           );

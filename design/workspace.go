@@ -13,6 +13,7 @@ var WorkspaceChange = Type("WorkspaceChange", func() {
 		Enum("brief_saved", "reading", "proposal")
 	})
 	Attribute("request_revision", String, "The proposed revision when state is proposal.")
+	Attribute("retry_review_id", ReviewID, "Exact current proposal review whose Skeptic start failed. Open the proposal at request_revision for recovery.")
 	Attribute("deferral", ProposalDeferral, "The owner's choice to review this exact proposed revision later, when saved.")
 	Attribute("delivery", BriefDelivery, "Notification state for a request saved during repository setup.")
 	Attribute("action", BriefAction, "The action the workspace can offer for a saved brief. Absent on a proposal.")

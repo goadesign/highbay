@@ -6469,6 +6469,78 @@ paths:
                             timeout: false
             schemes:
                 - http
+    /studio/changes/{change_id}/reviews/{review_id}/retry:
+        post:
+            tags:
+                - highbay
+            summary: retry_design_review highbay
+            description: Help the owner start the Skeptic again after the current proposal's review could not start. Highbay checks the exact owed review before starting or reconnecting a Skeptic. A response confirms a listener is available. The review remains owed until the Skeptic submits its report.
+            operationId: highbay#retry_design_review
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Change Card holding the current proposal with the failed start.
+                  required: true
+                  type: string
+                - name: review_id
+                  in: path
+                  description: Server-issued identity of the independent review assigned for one publication of a design. The same content can be offered for another review later.
+                  required: true
+                  type: string
+                  pattern: ^review_[a-z2-7]{26}$
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayRetryDesignReviewForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The proposal no longer owes this failed review. Read the current proposal again.'
+                    schema:
+                        $ref: '#/definitions/HighbayRetryDesignReviewConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: A coding-agent setting must be corrected before the Skeptic can start.'
+                    schema:
+                        $ref: '#/definitions/HighbayRetryDesignReviewUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'team_unavailable: Highbay could not read the current review, start the Skeptic, or save the launch result.'
+                    schema:
+                        $ref: '#/definitions/HighbayRetryDesignReviewTeamUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: team_unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
     /studio/diagram/export:
         post:
             tags:
@@ -46397,6 +46469,178 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayRetryDesignReviewConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRetryDesignReviewForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRetryDesignReviewTeamUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRetryDesignReviewUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayRetryRepositoryCheckConflictResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -73762,6 +74006,11 @@ definitions:
                 type: string
                 description: Bound request_revision when subject_kind is proposal or confirmed.
                 example: Exercitationem modi iure qui.
+            retry_review_id:
+                type: string
+                description: Exact current proposal review whose Skeptic start failed. The person can pass it to retry_design_review even while other conditions block Agreement.
+                example: review_zzfyiqx5rzacotkkrchx27jrqz
+                pattern: ^review_[a-z2-7]{26}$
             service_contracts:
                 type: array
                 items:
@@ -77107,6 +77356,7 @@ definitions:
                     - Facilis ea recusandae nihil ut consequatur quam.
                 state: unavailable
             request_revision: Exercitationem modi iure qui.
+            retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
             service_contracts:
                 - agent_tools:
                     - args_schema: Optio quis vel reiciendis sapiente magnam officiis.
@@ -88906,6 +89156,11 @@ definitions:
                 type: string
                 description: The proposed revision when state is proposal.
                 example: Qui incidunt aperiam quasi modi.
+            retry_review_id:
+                type: string
+                description: Exact current proposal review whose Skeptic start failed. Open the proposal at request_revision for recovery.
+                example: review_zzfyiqx5rzacotkkrchx27jrqz
+                pattern: ^review_[a-z2-7]{26}$
             state:
                 type: string
                 description: Current stage of the saved change.
@@ -88938,6 +89193,7 @@ definitions:
                 state: retry
                 strategy: leave_as_is
             request_revision: Qui incidunt aperiam quasi modi.
+            retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
             state: reading
             summary: Nesciunt odit rerum molestias quos temporibus.
         required:
@@ -89337,6 +89593,7 @@ definitions:
                         state: retry
                         strategy: leave_as_is
                       request_revision: Qui incidunt aperiam quasi modi.
+                      retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
                     - action: none
@@ -89357,6 +89614,7 @@ definitions:
                         state: retry
                         strategy: leave_as_is
                       request_revision: Qui incidunt aperiam quasi modi.
+                      retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
             has_current_design:
@@ -89765,6 +90023,7 @@ definitions:
                     state: retry
                     strategy: leave_as_is
                   request_revision: Qui incidunt aperiam quasi modi.
+                  retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                   state: reading
                   summary: Nesciunt odit rerum molestias quos temporibus.
                 - action: none
@@ -89785,6 +90044,7 @@ definitions:
                     state: retry
                     strategy: leave_as_is
                   request_revision: Qui incidunt aperiam quasi modi.
+                  retry_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                   state: reading
                   summary: Nesciunt odit rerum molestias quos temporibus.
             has_current_design: true

@@ -19,7 +19,6 @@ import { ProgramAdoptionReview } from "./program-adoption-review";
 export interface ProposalAgreementProps {
   reviewID?: StudioAgreementReadiness["review_id"];
   reviewStatus?: StudioSnapshot["skeptic_status"];
-  reviewRecovery?: { starting: boolean; error?: string; start: () => void };
   state: StudioAgreementReadiness["state"] | undefined;
   // availability says whether agreement actions can run now; a lasting reason,
   // such as an earlier request Agree waits for, makes them unavailable.
@@ -73,18 +72,15 @@ export function agreementUnfinishedFlows({ state, blocker, coverage }: ProposalA
 // ProposalAgreement keeps related choices together in both the proposal and the walk.
 export function ProposalAgreement(props: ProposalAgreementProps & { prominent: boolean }) {
   const {
-    state, reviewID, reviewStatus, reviewRecovery, prominent, availability, pending, admission, blocker, launchUnavailable, launchChoices, updating, includes, coverage, newServiceCode, waiting,
+    state, reviewID, reviewStatus, prominent, availability, pending, admission, blocker, launchUnavailable, launchChoices, updating, includes, coverage, newServiceCode, waiting,
     holdFirst, onNavigate, onAgree, onHold, onRequestUpdate, walkAction, moreActions, reassurance, request,
   } = props;
   const { flows, changeID, revision, saved, walk } = coverage;
   const ready = state === "ready" && blocker === undefined;
   const reviewing = state === "skeptic_running" && blocker === undefined;
   const reviewNote = reviewing ? (
-    reviewStatus === "running" ? "Review in progress." :
-      reviewStatus === "pending" ? "Review queued." :
-        reviewStatus === "did_not_run" ? "The design review couldn’t start." : undefined
+    reviewStatus === "running" || reviewStatus === "pending" ? "Waiting for the Skeptic." : undefined
   ) : ready && (reviewStatus === "reviewed" || reviewStatus === "same_model_family") ? "Review complete." : undefined;
-  const recovery = reviewing && reviewStatus === "did_not_run" ? reviewRecovery : undefined;
   const [controls, setControls] = useState({ revision, reviewID, reviewing, early: false, expanded: false });
   // A replacement proposal can begin review before the page sees the earlier review end.
   if (controls.revision !== revision || controls.reviewID !== reviewID || controls.reviewing !== reviewing) {
@@ -209,13 +205,6 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
   return <div className="proposal-agreement">
     {earlyOpen ? null : coverageNote}
     {reviewNote === undefined ? null : <p className="proposal-agreement-note" role="status">{reviewNote}</p>}
-    {recovery === undefined ? null : (
-      <>
-        <Button variant="primary" availability={availability} busy={recovery.starting} busyLabel="Retrying review…"
-          onClick={recovery.start}>Retry review</Button>
-        {recovery.error === undefined ? null : <p className="proposal-agreement-note" role="alert">{recovery.error}</p>}
-      </>
-    )}
     {pending === undefined || ready ? null : <p role="status">{pending === "saving" ? "Saving agreement…" : "Adding to build…"}</p>}
     {reassurance === undefined || (!ready && !reviewing) ? null : (
       <p className="proposal-agreement-note">{reassurance}</p>

@@ -4210,6 +4210,9 @@ type GetStudioSnapshotResponseBody struct {
 	DecisionAnswers []*DecisionAnswerStateResponseBody `form:"decision_answers" json:"decision_answers" xml:"decision_answers"`
 	// Skeptic review state for this revision.
 	SkepticStatus string `form:"skeptic_status" json:"skeptic_status" xml:"skeptic_status"`
+	// Exact current proposal review whose Skeptic start failed. The person can
+	// pass it to retry_design_review even while other conditions block Agreement.
+	RetryReviewID *string `form:"retry_review_id,omitempty" json:"retry_review_id,omitempty" xml:"retry_review_id,omitempty"`
 	// Server-owned Skeptic findings.
 	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings" json:"skeptic_findings" xml:"skeptic_findings"`
 	// Finding IDs the Skeptic must recheck on this proposal. Empty when no check
@@ -15894,6 +15897,80 @@ type GetSkepticAssignmentForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// RetryDesignReviewConflictResponseBody is the type of the "highbay" service
+// "retry_design_review" endpoint HTTP response body for the "conflict" error.
+type RetryDesignReviewConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RetryDesignReviewUnprocessableResponseBody is the type of the "highbay"
+// service "retry_design_review" endpoint HTTP response body for the
+// "unprocessable" error.
+type RetryDesignReviewUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RetryDesignReviewTeamUnavailableResponseBody is the type of the "highbay"
+// service "retry_design_review" endpoint HTTP response body for the
+// "team_unavailable" error.
+type RetryDesignReviewTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RetryDesignReviewForbiddenResponseBody is the type of the "highbay" service
+// "retry_design_review" endpoint HTTP response body for the "forbidden" error.
+type RetryDesignReviewForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // SubmitDesignReviewNotFoundResponseBody is the type of the "highbay" service
 // "submit_design_review" endpoint HTTP response body for the "not_found" error.
 type SubmitDesignReviewNotFoundResponseBody struct {
@@ -18889,6 +18966,9 @@ type WorkspaceChangeResponseBody struct {
 	State string `form:"state" json:"state" xml:"state"`
 	// The proposed revision when state is proposal.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// Exact current proposal review whose Skeptic start failed. Open the proposal
+	// at request_revision for recovery.
+	RetryReviewID *string `form:"retry_review_id,omitempty" json:"retry_review_id,omitempty" xml:"retry_review_id,omitempty"`
 	// The owner's choice to review this exact proposed revision later, when saved.
 	Deferral *ProposalDeferralResponseBody `form:"deferral,omitempty" json:"deferral,omitempty" xml:"deferral,omitempty"`
 	// Notification state for a request saved during repository setup.
@@ -49651,6 +49731,10 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 		repositoryDocumentCommit := string(*res.RepositoryDocumentCommit)
 		body.RepositoryDocumentCommit = &repositoryDocumentCommit
 	}
+	if res.RetryReviewID != nil {
+		retryReviewID := string(*res.RetryReviewID)
+		body.RetryReviewID = &retryReviewID
+	}
 	if res.BasedOn != nil {
 		body.BasedOn = make([]*EarlierRequestResponseBody, len(res.BasedOn))
 		for i, val := range res.BasedOn {
@@ -60338,6 +60422,64 @@ func NewGetSkepticAssignmentForbiddenResponseBody(res *goa.ServiceError) *GetSke
 	return body
 }
 
+// NewRetryDesignReviewConflictResponseBody builds the HTTP response body from
+// the result of the "retry_design_review" endpoint of the "highbay" service.
+func NewRetryDesignReviewConflictResponseBody(res *goa.ServiceError) *RetryDesignReviewConflictResponseBody {
+	body := &RetryDesignReviewConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRetryDesignReviewUnprocessableResponseBody builds the HTTP response body
+// from the result of the "retry_design_review" endpoint of the "highbay"
+// service.
+func NewRetryDesignReviewUnprocessableResponseBody(res *goa.ServiceError) *RetryDesignReviewUnprocessableResponseBody {
+	body := &RetryDesignReviewUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRetryDesignReviewTeamUnavailableResponseBody builds the HTTP response
+// body from the result of the "retry_design_review" endpoint of the "highbay"
+// service.
+func NewRetryDesignReviewTeamUnavailableResponseBody(res *goa.ServiceError) *RetryDesignReviewTeamUnavailableResponseBody {
+	body := &RetryDesignReviewTeamUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRetryDesignReviewForbiddenResponseBody builds the HTTP response body from
+// the result of the "retry_design_review" endpoint of the "highbay" service.
+func NewRetryDesignReviewForbiddenResponseBody(res *goa.ServiceError) *RetryDesignReviewForbiddenResponseBody {
+	body := &RetryDesignReviewForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewSubmitDesignReviewNotFoundResponseBody builds the HTTP response body from
 // the result of the "submit_design_review" endpoint of the "highbay" service.
 func NewSubmitDesignReviewNotFoundResponseBody(res *goa.ServiceError) *SubmitDesignReviewNotFoundResponseBody {
@@ -62813,6 +62955,16 @@ func NewExportAgreedDesignViewPayload(body *ExportAgreedDesignViewRequestBody) *
 		ViewKey:         *body.ViewKey,
 		Presentation:    *body.Presentation,
 	}
+
+	return v
+}
+
+// NewRetryDesignReviewPayload builds a highbay service retry_design_review
+// endpoint payload.
+func NewRetryDesignReviewPayload(changeID string, reviewID string) *highbay.RetryDesignReviewPayload {
+	v := &highbay.RetryDesignReviewPayload{}
+	v.ChangeID = changeID
+	v.ReviewID = highbay.ReviewID(reviewID)
 
 	return v
 }

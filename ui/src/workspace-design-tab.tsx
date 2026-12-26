@@ -6,7 +6,7 @@
 import React, { useRef } from "react";
 import { InspectView } from "./features/inspect/inspect-view";
 import type { DocumentEditing } from "./features/inspect/design-document";
-import { ReviewRecordContent } from "./features/proposal/proposal-view";
+import { ReviewRecordContent, reviewRecordSubtitle } from "./features/proposal/review-record";
 import { DetailPane, type AgreedDiagramExport } from "./ui";
 import type { DesignPosition, WorkspaceAddress } from "./domain/journey";
 import type { StudioSnapshot } from "./types";
@@ -74,7 +74,7 @@ export function WorkspaceDesignTab({
       />
       {reviewOpen && position.kind === "architecture" ? (
         <DetailPane place="overlay" title="Independent review" returnTo="the design"
-          sub={snapshot.skeptic_findings.length > 0 ? "Reviewed by the Skeptic" : undefined}
+          sub={reviewRecordSubtitle(snapshot)}
           returnFocusTo={activeTab} onClose={onToggleReview}>
           <ReviewRecordContent snapshot={snapshot} onOpenLinkedQuestion={openReviewDecision} />
         </DetailPane>

@@ -588,6 +588,10 @@ type Client struct {
 	// get_skeptic_assignment endpoint.
 	GetSkepticAssignmentDoer goahttp.Doer
 
+	// RetryDesignReview Doer is the HTTP client used to make requests to the
+	// retry_design_review endpoint.
+	RetryDesignReviewDoer goahttp.Doer
+
 	// SubmitDesignReview Doer is the HTTP client used to make requests to the
 	// submit_design_review endpoint.
 	SubmitDesignReviewDoer goahttp.Doer
@@ -817,6 +821,7 @@ func NewClient(
 		ChangeDesignAnswerDoer:             doer,
 		ExportAgreedDesignViewDoer:         doer,
 		GetSkepticAssignmentDoer:           doer,
+		RetryDesignReviewDoer:              doer,
 		SubmitDesignReviewDoer:             doer,
 		RecordDissentResponseDoer:          doer,
 		SaveDiagramLayoutDoer:              doer,
@@ -4009,6 +4014,25 @@ func (c *Client) GetSkepticAssignment() goa.Endpoint {
 		resp, err := c.GetSkepticAssignmentDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "get_skeptic_assignment", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RetryDesignReview returns an endpoint that makes HTTP requests to the
+// highbay service retry_design_review server.
+func (c *Client) RetryDesignReview() goa.Endpoint {
+	var (
+		decodeResponse = DecodeRetryDesignReviewResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRetryDesignReviewRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RetryDesignReviewDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "retry_design_review", err)
 		}
 		return decodeResponse(resp)
 	}

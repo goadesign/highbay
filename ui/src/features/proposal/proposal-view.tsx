@@ -23,7 +23,7 @@ import type {
   AcceptedDecisionAnswer, AnswerChangeConflict, ChangeCard, DecisionSubmission, DesignUpdate, ProposedRevision, StudioFlow, StudioSnapshot, RevisionOption,
 } from "../../types";
 import type { Outcome } from "../../transport";
-import { savedUpdateAnswers, type DesignNoteDraft, type WorkspaceActionAvailability } from "../../workspace-route";
+import { savedUpdateAnswers, type DesignNoteDraft, type WorkspaceActionAvailability, type WorkspaceRequest } from "../../workspace-route";
 import {
   DecisionImpactRail, DecisionStepper, EarlierDecision, appliedFinalizedPromise, focusQuestionAfterDiscard, nextUnansweredDecisionKey,
   proposalQuestions, type ProposalQuestionItem,
@@ -31,6 +31,8 @@ import {
 import { ProposalAgreement, ProposalDesignChecks, type ProposalAgreementProps } from "./proposal-agreement";
 import { ProposalCarriedAnswers } from "./proposal-carried-answers";
 import { ProposalFlows, ProposalPreview, ProposalWalkLink } from "./proposal-preview";
+import { ProposalReviewRetry } from "./proposal-review-retry";
+import { ReviewRecordContent, reviewRecordSubtitle } from "./review-record";
 import { finishInlineAnswer, proposalAnswerDrafts } from "./proposal-answer-drafts";
 import { AnswerReceipt, ReceiptEditorActions, ReceiptEditorNotice, proposalAnswerReview, receiptChoiceSelected,
   reviewSavedAnswerNotice, savedReceiptChoices, useAnswerEditorFocus, type ReceiptDraftActions } from "./answer-receipt";
@@ -88,6 +90,7 @@ interface ProposalViewProps {
   openCurrent?: OpenDesignAction;
   onOpenAgreed?: () => void;
   agreement: ProposalAgreementProps;
+  reviewRetry?: { reviewID: string; request: WorkspaceRequest; onRefresh: () => Promise<boolean>; availability: WorkspaceActionAvailability };
   walkFlows: StudioFlow[];
   walkAddress: (position: WalkPosition) => WorkspaceAddress;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
@@ -111,107 +114,6 @@ interface ProposalViewProps {
   onSendNote: () => void;
 }
 
-// ReviewRecordContent lists the Skeptic's findings for one proposal snapshot:
-// fixes already rechecked, findings still open, findings the person's answers
-// settled, findings kept as designed, and findings being repaired. It renders
-// in the proposal rail and, over Architecture, in the overlay pane — one
-// content owner for both places. onOpenLinkedQuestion closes the pane and
-// opens the decision that settled a finding.
-export function ReviewRecordContent({ snapshot, onOpenLinkedQuestion }: {
-  snapshot: StudioSnapshot;
-  onOpenLinkedQuestion: (key: string | undefined) => void;
-}) {
-  const findings = snapshot.skeptic_findings;
-  const repairIDs = new Set(snapshot.agreement?.blockers
-    .filter((item) => item.kind === "defect").map((item) => item.target_key));
-  const settledFindings = findings.filter((item) => item.addressed_by_decision_key !== undefined);
-  const fixFindings = findings.filter((item) => item.addressed_by_decision_key === undefined
-    && !repairIDs.has(item.id) && item.rechecks.at(-1)?.outcome === "passed");
-  const repairFindings = findings.filter((item) => repairIDs.has(item.id));
-  const keptFindings = findings.filter((item) => item.addressed_by_decision_key === undefined
-    && !repairIDs.has(item.id) && item.kept_as_designed !== undefined
-    && item.rechecks.at(-1)?.outcome !== "passed");
-  const openFindings = findings.filter((item) => item.addressed_by_decision_key === undefined
-    && !repairIDs.has(item.id) && item.kept_as_designed === undefined
-    && item.rechecks.at(-1)?.outcome !== "passed");
-  const reviewHead = (item: typeof findings[number]) => <>
-    <h3>{item.title}</h3>
-    {renderMessageMarkdown(item.skeptic_view, { softBreak: "space" })}
-  </>;
-  return (
-    <>
-      {findings.length > 0 ? null : (
-        <p className="dp-lead">
-          {snapshot.skeptic_status === "reviewed" || snapshot.skeptic_status === "same_model_family"
-            ? "The Skeptic reviewed this proposal and found no issues."
-            : "The Skeptic hasn’t reported on this proposal yet."}
-        </p>
-      )}
-      {fixFindings.length === 0 ? null : <>
-        <p className="dp-group">
-          {fixFindings.length} review {fixFindings.length === 1 ? "fix" : "fixes"}
-        </p>
-        {fixFindings.map((item) => (
-          <article className="dp-entry" key={item.id}>
-            {reviewHead(item)}
-            {item.rechecks.map((check, index) => (
-              <p className="dp-now" key={index}>
-                <b>{check.outcome === "passed" ? "Now" : "Recheck failed"}</b>
-                {renderMessageMarkdown(check.observation, { softBreak: "space" })}
-              </p>
-            ))}
-            {item.kept_as_designed === undefined ? null : (
-              <p className="dp-note">{renderMessageMarkdown(item.kept_as_designed.reason, { softBreak: "space" })}</p>
-            )}
-          </article>
-        ))}
-      </>}
-      {openFindings.length === 0 ? null : <>
-        <p className="dp-group">Open findings</p>
-        {openFindings.map((item) => (
-          <article className="dp-entry" key={item.id}>{reviewHead(item)}</article>
-        ))}
-      </>}
-      {settledFindings.length === 0 ? null : <>
-        <p className="dp-group">Settled by your answer</p>
-        {settledFindings.map((item) => (
-          <article className="dp-entry" key={item.id}>
-            {reviewHead(item)}
-            {item.kept_as_designed === undefined ? null : (
-              <p className="dp-note">{renderMessageMarkdown(item.kept_as_designed.reason, { softBreak: "space" })}</p>
-            )}
-            <div className="dp-actions">
-              <LinkButton variant="text" onClick={() => onOpenLinkedQuestion(item.addressed_by_decision_key)}>Open the linked question</LinkButton>
-            </div>
-          </article>
-        ))}
-      </>}
-      {keptFindings.length === 0 ? null : <>
-        <p className="dp-group">Kept as designed</p>
-        {keptFindings.map((item) => (
-          <article className="dp-entry" key={item.id}>
-            {reviewHead(item)}
-            <p className="dp-note">{renderMessageMarkdown(item.kept_as_designed?.reason ?? "", { softBreak: "space" })}</p>
-          </article>
-        ))}
-      </>}
-      {repairFindings.length === 0 ? null : <>
-        <p className="dp-group">Being addressed</p>
-        {repairFindings.map((item) => (
-          <article className="dp-entry" key={item.id}>
-            {reviewHead(item)}
-            <p>
-              {snapshot.defects_to_recheck.includes(item.id)
-                ? "Waiting for the Skeptic to recheck the repair."
-                : "The Architect is revising this part of the design."}
-            </p>
-          </article>
-        ))}
-      </>}
-    </>
-  );
-}
-
 // ProposalView presents the owner's evaluated facts and gate on one unified
 // tabbed Design studio without morphing between separate page layouts.
 export function ProposalView({
@@ -219,7 +121,7 @@ export function ProposalView({
   questionsToAnswer, deferred, original, feedback,
   updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
   availability, error, errorDetails, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
-  agreement, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel,
+  agreement, reviewRetry, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel,
   onDecision, reviewOpen, onToggleReview, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
   onCorrect, onDraftNote, onCancelNote, onSendNote,
 }: ProposalViewProps) {
@@ -663,7 +565,7 @@ export function ProposalView({
       return (
         <DetailPane key="review" place="rail" title="Independent review" returnTo={returnTo}
           returnFocusTo={reviewOpener.current ?? undefined}
-          sub={findings.length > 0 ? "Reviewed by the Skeptic" : undefined} onClose={onToggleReview}>
+          sub={reviewRecordSubtitle(snapshot)} onClose={onToggleReview}>
           <ReviewRecordContent snapshot={snapshot} onOpenLinkedQuestion={(key) => { onToggleReview(); onDecision(key); }} />
         </DetailPane>
       );
@@ -749,6 +651,10 @@ export function ProposalView({
   };
 
   const statusNotices = <>
+    {reviewRetry === undefined ? null : (
+      <ProposalReviewRetry key={reviewRetry.reviewID} changeID={changeID} {...reviewRetry}
+        secondary={questionCard !== null || editingAnswer !== undefined} />
+    )}
     {savedReceipt === null ? updateNotice : undefined}
     {openEdit?.keptNewerDraft ? <p className="overview-status" role="status">{proposalAnswerDiscardChanged}</p> : null}
     {snapshot.stale ? <p className="overview-status">Showing the last evaluated design.</p> : null}
@@ -778,7 +684,7 @@ export function ProposalView({
     return (
       <WorkspaceStage layout="split" view="proposal" question>
         <StageLead>
-          <h1 className="highbay-visually-hidden">{revision.summary}</h1>
+          <h1 className="highbay-visually-hidden" tabIndex={-1}>{revision.summary}</h1>
           {statusNotices}
           {savedReceipt}
           {questionCard}
@@ -931,11 +837,15 @@ export function ProposalView({
               <div className="review-summary-title">
                 <h2>Independent review</h2>
                 <Badge variant="warning">
-                  {repairs.length === 1 ? "1 item being addressed" : `${repairs.length} items being addressed`}
+                  {repairs.length === 1 ? "1 finding needs attention" : `${repairs.length} findings need attention`}
                 </Badge>
               </div>
               <p className="overview-status">
-                The independent reviewer noted {repairs.length === 1 ? "one area" : `${repairs.length} areas`} the Architect is refining before agreement opens.
+                {snapshot.defects_to_recheck.length === 0
+                  ? "The Architect needs to address these findings before the Skeptic can recheck them."
+                  : snapshot.defects_to_recheck.length === 1
+                    ? "The Skeptic needs to recheck one repair before you can agree."
+                    : `The Skeptic needs to recheck ${snapshot.defects_to_recheck.length} repairs before you can agree.`}
               </p>
             </section>
           ) : null}

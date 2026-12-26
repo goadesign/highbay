@@ -1953,6 +1953,7 @@ export interface StudioSnapshot {
   repository_document_commit?: string;
   repository_documents?: RepositoryDocumentCatalog;
   request_revision?: string;
+  retry_review_id?: string;
   service_contracts: StudioServiceContract[];
   services_views: StudioModelView[];
   skeptic_findings: SkepticFinding[];
@@ -2594,6 +2595,7 @@ export interface WorkspaceChange {
   deferral?: ProposalDeferral;
   delivery?: BriefDelivery;
   request_revision?: string;
+  retry_review_id?: string;
   state: "brief_saved" | "reading" | "proposal";
   summary: string;
 }
@@ -3000,6 +3002,11 @@ export interface GetStudioSnapshotRequest {
   "request_revision"?: string;
 }
 
+export interface RetryDesignReviewRequest {
+  "change_id": string;
+  "review_id": string;
+}
+
 export type GetStudioSourceIndexRequest = StudioSourceSelection;
 
 export interface GetRepositoryDocumentRequest {
@@ -3184,6 +3191,7 @@ export interface Operations {
   get_model_connection: { request: GetModelConnectionRequest; result: ModelConnection; failure: ServerError };
   configure_model: { request: ConfigureModelRequest; result: ModelConfig; failure: ServerError };
   get_studio_snapshot: { request: GetStudioSnapshotRequest; result: StudioSnapshot; failure: ServerError };
+  retry_design_review: { request: RetryDesignReviewRequest; result: undefined; failure: ServerError };
   get_studio_source_index: { request: GetStudioSourceIndexRequest; result: StudioSourceIndex; failure: ServerError };
   get_repository_document: { request: GetRepositoryDocumentRequest; result: GetRepositoryDocumentResponseBody; failure: ServerError };
   get_revision_repository_document: { request: GetRevisionRepositoryDocumentRequest; result: GetRepositoryDocumentResponseBody; failure: ServerError };
@@ -3732,6 +3740,10 @@ function encodeGetStudioSnapshot(request: GetStudioSnapshotRequest): EncodedRequ
   return { path: "/studio/snapshot" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
+function encodeRetryDesignReview(request: RetryDesignReviewRequest): EncodedRequest {
+  return { path: "/studio/changes/" + encodeURIComponent(String(request.change_id)) + "/reviews/" + encodeURIComponent(String(request.review_id)) + "/retry", body: undefined };
+}
+
 function encodeGetStudioSourceIndex(request: GetStudioSourceIndexRequest): EncodedRequest {
   return { path: "/studio/source-index", body: JSON.stringify(request) };
 }
@@ -4266,6 +4278,10 @@ function decodeGetStudioSnapshotFailure(_status: number, value: unknown): value 
   return isServerError(value);
 }
 
+function decodeRetryDesignReviewFailure(_status: number, value: unknown): value is Operations["retry_design_review"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeGetStudioSourceIndexFailure(_status: number, value: unknown): value is Operations["get_studio_source_index"]["failure"] {
   return isServerError(value);
 }
@@ -4484,6 +4500,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_model_connection: { method: "GET", success: 200, encode: encodeGetModelConnection, decode: isModelConnection, decodeFailure: decodeGetModelConnectionFailure },
   configure_model: { method: "POST", success: 200, encode: encodeConfigureModel, decode: isModelConfig, decodeFailure: decodeConfigureModelFailure },
   get_studio_snapshot: { method: "GET", success: 200, encode: encodeGetStudioSnapshot, decode: isStudioSnapshot, decodeFailure: decodeGetStudioSnapshotFailure },
+  retry_design_review: { method: "POST", success: 204, encode: encodeRetryDesignReview, decode: isNoContent, decodeFailure: decodeRetryDesignReviewFailure },
   get_studio_source_index: { method: "POST", success: 200, encode: encodeGetStudioSourceIndex, decode: isStudioSourceIndex, decodeFailure: decodeGetStudioSourceIndexFailure },
   get_repository_document: { method: "GET", success: 200, encode: encodeGetRepositoryDocument, decode: isGetRepositoryDocumentResponseBody, decodeFailure: decodeGetRepositoryDocumentFailure },
   get_revision_repository_document: { method: "GET", success: 200, encode: encodeGetRevisionRepositoryDocument, decode: isGetRepositoryDocumentResponseBody, decodeFailure: decodeGetRevisionRepositoryDocumentFailure },
@@ -15978,6 +15995,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "request_revision": {
         "type": "string"
       },
+      "retry_review_id": {
+        "type": "string"
+      },
       "service_contracts": {
         "type": "array",
         "items": {
@@ -20227,6 +20247,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "$ref": "#/$defs/BriefDelivery"
       },
       "request_revision": {
+        "type": "string"
+      },
+      "retry_review_id": {
         "type": "string"
       },
       "state": {

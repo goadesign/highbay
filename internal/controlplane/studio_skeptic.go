@@ -695,6 +695,16 @@ func (rev storedRevision) owesSkepticReview() bool {
 	return rev.skepticPass.ReviewID == "" || rev.skepticPass.ReportDigest == ""
 }
 
+// retryReviewID identifies the current attempt the owner can retry. Incomplete
+// designs may also say did_not_run, but only an owed review has an identity.
+func (rev storedRevision) retryReviewID() *genhighbay.ReviewID {
+	if rev.skepticStatus != skepticStatusDidNotRun || !rev.owesSkepticReview() ||
+		rev.skepticPass.ReviewID == "" {
+		return nil
+	}
+	return new(genhighbay.ReviewID(rev.skepticPass.ReviewID))
+}
+
 // newSkepticPass allocates the durable identity of a review before the card publishes it.
 func newSkepticPass(draftSeq uint64) savedSkepticPass {
 	return savedSkepticPass{ReviewID: "review_" + strings.ToLower(rand.Text()), DraftSeq: draftSeq}
@@ -703,10 +713,10 @@ func newSkepticPass(draftSeq uint64) savedSkepticPass {
 // recoverSkepticPasses binds legacy work before the supervisor can advertise it.
 // Older unconfirmed approvals lack proof of the current review inputs, so they
 // owe a new review. Earlier findings and the agreed revision are preserved.
-func (c *ControlPlane) recoverSkepticPasses() (bool, error) {
+func (c *ControlPlane) recoverSkepticPasses() ([]skepticOwedWork, error) {
 	records, _, err := c.cards.scan()
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	records = slices.DeleteFunc(records, func(record storedChangeCard) bool { return record.owner != c.team.Owner })
 	var failures []error
@@ -740,30 +750,25 @@ func (c *ControlPlane) recoverSkepticPasses() (bool, error) {
 	}
 	queue, err := deriveSkepticOwed(records, c.loadSkepticOpenBuild)
 	if slices.ContainsFunc(queue.work, func(work skepticOwedWork) bool { return !work.requiresOpenBuild }) {
-		return true, errors.Join(append(failures, err)...)
+		// Independent reviews can make the Skeptic available. Archived
+		// waivers that depend on an open build have no launch status to save.
+		independent := slices.DeleteFunc(queue.work, func(work skepticOwedWork) bool { return work.requiresOpenBuild })
+		return independent, errors.Join(append(failures, err)...)
 	}
 	if err != nil {
-		return false, errors.Join(append(failures, err)...)
+		return nil, errors.Join(append(failures, err)...)
 	}
 	var observed skepticBuildObservation
 	if queue.build != nil {
 		observed, err = c.observeSkepticBuild(c.serverCtx, c.team.Owner, queue.build)
 		if err != nil {
-			return false, errors.Join(append(failures, err)...)
+			return nil, errors.Join(append(failures, err)...)
 		}
 	}
-	return queue.snapshot(observed).owed != nil, errors.Join(failures...)
-}
-
-// resumeSkepticReview gives an existing owed review a listener after reopening
-// the project. The ordinary assignment supervisor delivers the same saved work.
-func (c *ControlPlane) resumeSkepticReview() {
-	ctx, span := c.tracer("highbay/controlplane").Start(c.serverCtx, "highbay.controlplane.resume_skeptic_review")
-	defer span.End()
-	if err := c.team.Service.EnsureSkeptic(ctx); err != nil && ctx.Err() == nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "resume the Skeptic for saved review work")
+	if queue.snapshot(observed).owed == nil {
+		return nil, errors.Join(failures...)
 	}
+	return queue.work, errors.Join(failures...)
 }
 
 // applySkepticTransition records the review owed for the saved revision.
@@ -843,53 +848,4 @@ func (c *ControlPlane) skepticReviewedStatus(ctx context.Context, owner string) 
 		return skepticStatusSameModelFamily
 	}
 	return skepticStatusReviewed
-}
-
-// triggerSkepticIfReady ensures the project's read-only Skeptic role is started
-// whenever changeID holds a complete 4-layer Studio draft awaiting Skeptic
-// review, advancing skeptic_status from "pending" to "running" when started and
-// to "did_not_run" when launch is unavailable. The review stays owed in both states.
-func (c *ControlPlane) triggerSkepticIfReady(ctx context.Context, owner, changeID string) (*genhighbay.ChangeCard, bool) {
-	if c.team.Service == nil || c.team.Owner != owner {
-		return nil, false
-	}
-	c.mu.RLock()
-	record, exists, err := c.cards.load(changeID)
-	c.mu.RUnlock()
-	if err != nil || !exists || record.owner != owner {
-		return nil, false
-	}
-	latest := record.latest()
-	if latest.skepticStatus != skepticStatusPending || !latest.reviewableForSkeptic() {
-		return nil, false
-	}
-	nextStatus := skepticStatusRunning
-	if err := c.team.Service.EnsureSkeptic(ctx); err != nil {
-		nextStatus = skepticStatusDidNotRun
-	}
-
-	c.mu.Lock()
-	current, exists, err := c.cards.load(changeID)
-	if err != nil || !exists || current.owner != owner {
-		c.mu.Unlock()
-		return nil, false
-	}
-	curLatest := current.latest()
-	if curLatest.skepticPass.ReviewID != latest.skepticPass.ReviewID ||
-		curLatest.skepticStatus != skepticStatusPending {
-		c.mu.Unlock()
-		return nil, false
-	}
-	current.setProposalReview(nextStatus, curLatest.skepticPass)
-	if err := c.cards.save(current); err != nil {
-		c.mu.Unlock()
-		return nil, false
-	}
-	notifyAssignmentsChanged(c.cards.assignmentsChanged)
-	c.mu.Unlock()
-	res, err := c.changeResult(ctx, current)
-	if err != nil {
-		return nil, false
-	}
-	return res, true
 }

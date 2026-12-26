@@ -168,13 +168,6 @@ func buildStudioSnapshotFromEval(
 		res.Diagnostics = append(res.Diagnostics, sysEval.Diagnostics...)
 	}
 	linkSkepticFindingsToDecisions(res.SkepticFindings, authoredDecisions)
-	if subjectKind == "proposal" && (skepticStatus == skepticStatusPending || skepticStatus == skepticStatusRunning) {
-		for _, finding := range res.SkepticFindings {
-			if openDefect(finding) {
-				res.DefectsToRecheck = append(res.DefectsToRecheck, finding.ID)
-			}
-		}
-	}
 	return res
 }
 
@@ -600,6 +593,12 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		&assessment,
 		fallbackDocs,
 	)
+	if subjectKind == "proposal" && isLatest && !historical {
+		res.RetryReviewID = targetRev.retryReviewID()
+		if targetRev.skepticPass.ReviewID != "" && targetRev.owesSkepticReview() {
+			res.DefectsToRecheck = nonNilSlice(openDefectIDs(res.SkepticFindings))
+		}
+	}
 	if !showProgramFiles {
 		res.NewServiceCode = slices.DeleteFunc(res.NewServiceCode, func(placement *genhighbay.ServicePlacement) bool {
 			return placement.AdoptedCommandFileCount != nil

@@ -5230,6 +5230,35 @@ func BuildExportAgreedDesignViewPayload(highbayExportAgreedDesignViewBody *strin
 	return v, nil
 }
 
+// BuildRetryDesignReviewPayload builds the payload for the highbay
+// retry_design_review endpoint from CLI flags.
+func BuildRetryDesignReviewPayload(highbayRetryDesignReviewChangeID *string, highbayRetryDesignReviewReviewID *string) (*highbay.RetryDesignReviewPayload, error) {
+	var err error
+	var changeID string
+	{
+		if highbayRetryDesignReviewChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayRetryDesignReviewChangeID
+	}
+	var reviewID string
+	{
+		if highbayRetryDesignReviewReviewID == nil {
+			return nil, fmt.Errorf("missing required flag --review-id")
+		}
+		reviewID = *highbayRetryDesignReviewReviewID
+		err = goa.MergeErrors(err, goa.ValidatePattern("review_id", reviewID, "^review_[a-z2-7]{26}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.RetryDesignReviewPayload{}
+	v.ChangeID = changeID
+	v.ReviewID = highbay.ReviewID(reviewID)
+
+	return v, nil
+}
+
 // BuildSubmitDesignReviewPayload builds the payload for the highbay
 // submit_design_review endpoint from CLI flags.
 func BuildSubmitDesignReviewPayload(highbaySubmitDesignReviewBody *string, highbaySubmitDesignReviewChangeID *string) (*highbay.SubmitDesignReviewPayload, error) {

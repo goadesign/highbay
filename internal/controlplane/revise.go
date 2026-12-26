@@ -252,7 +252,7 @@ func (c *ControlPlane) ReviseChange(
 	if err != nil {
 		return nil, err
 	}
-	if updated, ok := c.triggerSkepticIfReady(ctx, principal.ID, p.ChangeID); ok {
+	if updated, ok := c.startSkepticReview(ctx, principal.ID, saved.latest().pendingSkepticLaunch()); ok {
 		return updated, nil
 	}
 	return c.changeResult(ctx, saved)

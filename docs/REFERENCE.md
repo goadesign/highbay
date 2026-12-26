@@ -3168,6 +3168,8 @@ After updating an existing project, Highbay starts a new review for a waiting
 proposal whose earlier records cannot establish coverage of its current design.
 An existing Agreement and its findings remain available.
 
+If its Skeptic could not start, the owner can [retry the proposal’s review](#retry_design_review).
+
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | No card has this `change_id`. |
@@ -3602,6 +3604,20 @@ again and a review is still owed.
 saved state after the submission (or unchanged on an exact replay), so the
 Skeptic follows its `next_actions` and does the next owed review or recheck at
 once instead of waiting for a new notice.
+
+#### `retry_design_review`
+
+The project owner sends `POST /studio/changes/{change_id}/reviews/{review_id}/retry`
+using the proposal’s `change_id` and the snapshot’s `retry_review_id`. Highbay
+checks that this exact failed review remains current before making a Skeptic
+available. The `204` response confirms a Skeptic can receive the assignment.
+The review remains owed until Highbay accepts its report.
+
+| Refusal | When |
+| --- | --- |
+| `conflict` (`409`) | The review already finished, was superseded, or started successfully. Reopen the current proposal. |
+| `unprocessable` (`422`) | A coding-agent setting must be corrected. The message names the next step. |
+| `team_unavailable` (`503`) | Highbay could not read the review, start the Skeptic or save the launch result. |
 
 #### `submit_design_review`
 

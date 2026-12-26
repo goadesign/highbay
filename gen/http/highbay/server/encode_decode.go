@@ -16048,6 +16048,107 @@ func EncodeGetSkepticAssignmentError(encoder func(context.Context, http.Response
 	}
 }
 
+// EncodeRetryDesignReviewResponse returns an encoder for responses returned by
+// the highbay retry_design_review endpoint.
+func EncodeRetryDesignReviewResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+}
+
+// DecodeRetryDesignReviewRequest returns a decoder for requests sent to the
+// highbay retry_design_review endpoint.
+func DecodeRetryDesignReviewRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.RetryDesignReviewPayload, error) {
+	return func(r *http.Request) (*highbay.RetryDesignReviewPayload, error) {
+		var payload *highbay.RetryDesignReviewPayload
+		var (
+			changeID string
+			reviewID string
+			err      error
+
+			params = mux.Vars(r)
+		)
+		changeID = params["change_id"]
+		reviewID = params["review_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("review_id", reviewID, "^review_[a-z2-7]{26}$"))
+		if err != nil {
+			return payload, err
+		}
+		payload = NewRetryDesignReviewPayload(changeID, reviewID)
+
+		return payload, nil
+	}
+}
+
+// EncodeRetryDesignReviewError returns an encoder for errors returned by the
+// retry_design_review highbay endpoint.
+func EncodeRetryDesignReviewError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRetryDesignReviewConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRetryDesignReviewUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "team_unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRetryDesignReviewTeamUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRetryDesignReviewForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeSubmitDesignReviewResponse returns an encoder for responses returned
 // by the highbay submit_design_review endpoint.
 func EncodeSubmitDesignReviewResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -21692,6 +21793,10 @@ func marshalHighbayWorkspaceChangeToWorkspaceChangeResponseBody(v *highbay.Works
 		Summary:         v.Summary,
 		State:           v.State,
 		RequestRevision: v.RequestRevision,
+	}
+	if v.RetryReviewID != nil {
+		retryReviewID := string(*v.RetryReviewID)
+		res.RetryReviewID = &retryReviewID
 	}
 	if v.Action != nil {
 		action := string(*v.Action)
