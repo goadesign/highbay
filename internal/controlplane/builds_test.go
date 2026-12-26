@@ -683,6 +683,7 @@ func TestBuildOperationsFollowTheRoleTable(t *testing.T) {
 
 	saveAssignedBuildFixture(t, cp, card)
 	makeBuildFixtureBuilderCopy(t, cp)
+	makeBuildFixtureTesterCopy(t, cp)
 	// callers lists the fixture tokens the contract allows, independently of
 	// the policy table under test.
 	operations := []struct {
