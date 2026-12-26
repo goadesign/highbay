@@ -778,8 +778,7 @@ function openWorkspace(
           project={projectHasChanges || hasCurrentDesign || address.kind === "project-design" || !isUnblockedNewWorkspace(workspace.adoption)
             ? session.project_name : "Highbay"}
           subject={subject} earlierProposalLatest={latestFromEarlierProposal(address, selected)}
-          agreed={agreedSubject}
-          merged={mergedSubject}
+          agreed={agreedSubject} merged={mergedSubject}
           address={address}
           needsYouTray={
             <WorkspaceNeedsYouTray
@@ -800,6 +799,7 @@ function openWorkspace(
           buildAddress={!showBuild ? buildAddress : undefined}
           onPauseBuild={!showBuild ? pauseBuildHandler : undefined}
           pauseBuildDisabled={buildBusy || missingAgreementTitle}
+          pauseBuildPending={!disabled && !missingAgreementTitle && pendingBuild?.operation === "pause_build"}
           pausedBuild={targetProgress?.paused && !showBuild ? buildAddress : undefined}
           disconnected={disconnected}
           onNavigate={navigate}

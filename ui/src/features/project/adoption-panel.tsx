@@ -290,10 +290,11 @@ export function AdoptionPanel({
   );
   const openOutput = canViewOutput ? (
     <Button
+      ref={recoverFocus}
       variant={recovery && !discoverOpening ? "primary" : "secondary"}
       disabled={disabled}
       aria-pressed={outputOpen || undefined}
-      onClick={(event) => openCheckOutput(baseline.op_id, outputPaneTitle, event.currentTarget, checkDetails)}
+      onClick={(event) => openCheckOutput(baseline.op_id, outputPaneTitle, event.currentTarget, checkDetails, headingRef)}
     >
       {outputButtonLabel}
     </Button>
@@ -715,6 +716,7 @@ export function StrategyChoiceSection({
 interface BaselineOutputPaneProps {
   output: BaselineOutputState;
   opener: HTMLButtonElement;
+  fallbackFocus?: React.RefObject<HTMLElement | null>;
   baselineEvidence?: BaselineEvidence;
   disabled: boolean;
   onClose: () => void;
@@ -750,7 +752,7 @@ interface LogReturn {
 // checked source beside Work. Expand opens the full-width sheet for longer
 // evidence and Collapse returns the reader to the side.
 export function BaselineOutputPane({
-  output, opener, baselineEvidence, disabled, onClose, onLoadMore, onLoadFailures, onOpenFailure, onReadFullOutput,
+  output, opener, fallbackFocus, baselineEvidence, disabled, onClose, onLoadMore, onLoadFailures, onOpenFailure, onReadFullOutput,
   onReturnToResults, onReadSource,
 }: BaselineOutputPaneProps) {
   const [expanded, setExpanded] = useState(false);
@@ -875,6 +877,7 @@ export function BaselineOutputPane({
         onCollapse={expanded ? () => setExpanded(false) : undefined}
         onClose={onClose}
         returnFocusTo={opener}
+        fallbackFocusTo={fallbackFocus}
         headingRef={heading}
         back={selection === undefined ? undefined : { onClick: navigateBack, ref: null,
           text: logReturn.current?.test !== undefined ? "Back to test" : details === undefined ? "All failed tests" : "Check details" }}

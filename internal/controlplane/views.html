@@ -2957,16 +2957,22 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font: 600 12.5px/1 var(--font);
     cursor: pointer;
   }
-  .workspace-run-stop:hover:not(:disabled) {
+  .workspace-run-stop:hover:not(:disabled):not([aria-disabled=true]) {
     background: var(--surface-3);
   }
   .workspace-run-stop:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
+  .workspace-run-stop:is(:disabled, [aria-disabled=true]) {
+    cursor: not-allowed;
+  }
   .workspace-run-stop:disabled {
     opacity: .55;
-    cursor: not-allowed;
+  }
+  .workspace-run-stop[aria-disabled=true] {
+    border-inline-start-color: color-mix(in srgb, var(--border) 55%, transparent);
+    color: var(--muted);
   }
   .workspace-run-stop .icon {
     width: 12px;
@@ -48693,13 +48699,14 @@ buildStatusPulse = !1,
 buildAddress,
 onPauseBuild,
 pauseBuildDisabled,
+pauseBuildPending = !1,
 pausedBuild,
 onNavigate,
 onNewChange,
 onSupport,
 onReference
 }) {
-let pendingOption = (0, import_react16.useRef)(void 0), showLocation = address.kind !== "project-design" && (subject !== void 0 || earlierProposalLatest !== void 0);
+let pendingOption = (0, import_react16.useRef)(void 0), pausedBuildLink = (0, import_react16.useRef)(null), recoverPauseFocus = useFocusOnRemoval(pausedBuildLink), showLocation = address.kind !== "project-design" && (subject !== void 0 || earlierProposalLatest !== void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("header", { className: "workspace-bar", children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("nav", { className: "workspace-where", "aria-label": "Current location", children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
@@ -48746,11 +48753,14 @@ className: "workspace-run-pip",
 onPauseBuild === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
 "button",
 {
+ref: recoverPauseFocus,
 className: "workspace-run-stop",
 type: "button",
 "aria-label": "Pause build",
-disabled: pauseBuildDisabled,
-onClick: onPauseBuild,
+disabled: pauseBuildDisabled && !pauseBuildPending,
+"aria-disabled": pauseBuildPending || void 0,
+"aria-busy": pauseBuildPending || void 0,
+onClick: pauseBuildPending ? (event) => event.preventDefault() : onPauseBuild,
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Icon, { name: "pause" }),
 "Pause"
@@ -48758,7 +48768,7 @@ children: [
 }
 )
 ] }) : null,
-pausedBuild === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "workspace-run", children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(WorkspaceLink, { address: pausedBuild, onNavigate, children: "Build paused" }) }),
+pausedBuild === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "workspace-run", children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(WorkspaceLink, { ref: pausedBuildLink, address: pausedBuild, onNavigate, children: "Build paused" }) }),
 /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("nav", { className: "workspace-nav", "aria-label": "Workspace", children: [
 needsYouTray,
 /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
@@ -94888,6 +94898,7 @@ onExpand,
 onCollapse,
 onClose,
 returnFocusTo,
+fallbackFocusTo,
 back,
 headingRef: hostHeading,
 bodyRef,
@@ -94895,7 +94906,9 @@ sourcePositionKey,
 readingHeader,
 children
 }) {
-let asideRef = (0, import_react26.useRef)(null), ownHeading = (0, import_react26.useRef)(null), headingRef = hostHeading ?? ownHeading, openerRef = (0, import_react26.useRef)(null), slotRef = (0, import_react26.useRef)(null), remainingHeading = (0, import_react26.useRef)(void 0), headingID2 = "dp-h-" + import_react26.default.useId().replace(/[^a-zA-Z0-9]/g, ""), sharesRightSlot = place === "side" || place === "overlay", sideFits = (0, import_react26.useSyncExternalStore)(subscribeToUsableWidth, sideFitsBesideStage, () => !0), shown2 = place === "side" && !sideFits ? "sheet" : place, expand = shown2 !== place ? void 0 : onExpand, collapse = place === "sheet" && !sideFits ? void 0 : onCollapse;
+let asideRef = (0, import_react26.useRef)(null), ownHeading = (0, import_react26.useRef)(null), headingRef = hostHeading ?? ownHeading, openerRef = (0, import_react26.useRef)(null), fallbackFocusRef = (0, import_react26.useRef)(fallbackFocusTo);
+fallbackFocusRef.current = fallbackFocusTo;
+let slotRef = (0, import_react26.useRef)(null), remainingHeading = (0, import_react26.useRef)(void 0), headingID2 = "dp-h-" + import_react26.default.useId().replace(/[^a-zA-Z0-9]/g, ""), sharesRightSlot = place === "side" || place === "overlay", sideFits = (0, import_react26.useSyncExternalStore)(subscribeToUsableWidth, sideFitsBesideStage, () => !0), shown2 = place === "side" && !sideFits ? "sheet" : place, expand = shown2 !== place ? void 0 : onExpand, collapse = place === "sheet" && !sideFits ? void 0 : onCollapse;
 return (0, import_react26.useLayoutEffect)(() => {
 if (sourcePositionKey === void 0 || typeof ResizeObserver > "u") return;
 let body = asideRef.current?.querySelector(":scope > .dp-body");
@@ -94925,8 +94938,8 @@ heading?.checkVisibility({ visibilityProperty: !0 }) && heading.focus({ preventS
 return workspace.addEventListener("focusout", returnToReading), () => workspace.removeEventListener("focusout", returnToReading);
 }, []), (0, import_react26.useEffect)(() => (headingRef.current?.focus({ preventScroll: !0 }), () => {
 if (typeof document > "u") return;
-let opener = openerRef.current, fallback = remainingHeading.current, restore = () => restoreDialogReturnFocus(document, null, opener, fallback);
-if (fallback === void 0 && opener?.closest("#highbay-agents[hidden]") != null) {
+let opener = openerRef.current, underlying = remainingHeading.current, fallbackRef = fallbackFocusRef.current, fallback = underlying === void 0 && fallbackRef === void 0 ? void 0 : () => underlying?.() ?? fallbackRef?.current ?? null, restore = () => restoreDialogReturnFocus(document, null, opener, fallback);
+if (underlying === void 0 && opener?.closest("#highbay-agents[hidden]") != null) {
 let previousFocus = document.activeElement;
 window.requestAnimationFrame(() => {
 document.activeElement === previousFocus && restore();
@@ -124391,8 +124404,8 @@ outputRead === controller && (outputRead = void 0);
 function stopReadingOutput() {
 outputRead?.abort(), outputRead = void 0;
 }
-function openOutput(opID, title, opener, details2) {
-host.canAct() && (showEvidence({ kind: "output", output: { ...newOutput(opID, title), details: details2 }, opener }), details2 === void 0 && readOutput(void 0));
+function openOutput(opID, title, opener, details2, fallbackFocus) {
+host.canAct() && (showEvidence({ kind: "output", output: { ...newOutput(opID, title), details: details2 }, opener, fallbackFocus }), details2 === void 0 && readOutput(void 0));
 }
 async function loadBaselineFailures() {
 let output2 = shownOutput(), failures = output2?.failures;
@@ -124410,14 +124423,14 @@ log_status: result.result.log_status ?? failures.page?.log_status,
 failures: [...failures.page?.failures ?? [], ...result.result.failures]
 } : failures.error = result.message, host.render());
 }
-function openBaselineOutput(opID, title, opener, details2) {
+function openBaselineOutput(opID, title, opener, details2, fallbackFocus) {
 if (!host.canAct()) return;
 let output2 = {
 ...newOutput(opID, title),
 details: details2,
 failures: { page: null, loading: !1, error: null }
 };
-showEvidence({ kind: "output", output: output2, opener }), loadBaselineFailures();
+showEvidence({ kind: "output", output: output2, opener, fallbackFocus }), loadBaselineFailures();
 }
 function openBaselineFailure(failure2, readThrough2) {
 return readOutput({ kind: "test", failure: failure2 }, !1, readThrough2) ? (readBaselineSource(), !0) : !1;
@@ -127083,10 +127096,11 @@ finding.files.type === "listed" ? renderFindingFiles(finding.files.value, findin
 ), openOutput = canViewOutput ? /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
 Button,
 {
+ref: recoverFocus,
 variant: recovery && !discoverOpening ? "primary" : "secondary",
 disabled,
 "aria-pressed": outputOpen || void 0,
-onClick: (event) => openCheckOutput(baseline.op_id, outputPaneTitle, event.currentTarget, checkDetails),
+onClick: (event) => openCheckOutput(baseline.op_id, outputPaneTitle, event.currentTarget, checkDetails, headingRef),
 children: outputButtonLabel
 }
 ) : null;
@@ -127508,6 +127522,7 @@ children: [
 function BaselineOutputPane({
 output: output2,
 opener,
+fallbackFocus,
 baselineEvidence,
 disabled,
 onClose,
@@ -127585,6 +127600,7 @@ onExpand: expanded ? void 0 : () => setExpanded(!0),
 onCollapse: expanded ? () => setExpanded(!1) : void 0,
 onClose,
 returnFocusTo: opener,
+fallbackFocusTo: fallbackFocus,
 headingRef: heading,
 back: selection === void 0 ? void 0 : {
 onClick: navigateBack,
@@ -134622,6 +134638,7 @@ BaselineOutputPane,
 {
 output: evidence.output,
 opener: evidence.opener,
+fallbackFocus: evidence.fallbackFocus,
 baselineEvidence: baselineEvidenceForOperation(evidence.output.opID, workspace.adoption, workspace.test_repair),
 disabled,
 onClose: adoption.closeEvidence,
@@ -145762,6 +145779,7 @@ buildStatusPulse: showBuild ? void 0 : barBuild?.pulse,
 buildAddress: showBuild ? void 0 : buildAddress,
 onPauseBuild: showBuild ? void 0 : pauseBuildHandler,
 pauseBuildDisabled: buildBusy || missingAgreementTitle,
+pauseBuildPending: !disabled && !missingAgreementTitle && pendingBuild?.operation === "pause_build",
 pausedBuild: targetProgress?.paused && !showBuild ? buildAddress : void 0,
 disconnected,
 onNavigate: navigate,
