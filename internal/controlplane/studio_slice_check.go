@@ -331,12 +331,12 @@ func (c *ControlPlane) prepareStudioSliceCheckSnapshot(
 		return nil, err
 	}
 	headCommit := strings.TrimSpace(string(tipBytes))
-	changed, _, _, err := testwriter.CheckSliceOwnedPaths(work, ready.repo, prefix, baseCommit, headCommit, location)
+	changed, _, _, err := testwriter.CheckSliceOwnedPaths(work, ready.repo, prefix, baseCommit, headCommit, entryDir, location)
 	if err != nil {
 		return nil, err
 	}
 	if facts.UncommittedCount > 0 {
-		dirty, _, err := testwriter.CheckSliceWorkingTreePaths(work, ready.repo, ready.copyRoot, prefix, baseCommit, location)
+		dirty, _, err := testwriter.CheckSliceWorkingTreePaths(work, ready.repo, ready.copyRoot, prefix, baseCommit, entryDir, location)
 		if err != nil {
 			return nil, err
 		}
@@ -345,7 +345,7 @@ func (c *ControlPlane) prepareStudioSliceCheckSnapshot(
 	packages, refusal, err := studioNestedChanges(goModBytes, baseModules, changed)
 	if err == nil && refusal == "" {
 		for _, name := range changed {
-			if designeval.IsGoaEntrySourcePath(name, entryDir) {
+			if designeval.IsGoaEntryGoFile(name, entryDir) {
 				refusal = fmt.Sprintf("%s is part of the agreed Goa design. Report design changes to the Architect.", name)
 				break
 			}
@@ -438,7 +438,7 @@ func (c *ControlPlane) recordStudioSliceCheck(
 	}
 
 	_, disallowedCommitted, treeDigest, err := testwriter.CheckSliceOwnedPaths(
-		work, ready.repo, prefix, baseCommit, checkedCommit, snap.location,
+		work, ready.repo, prefix, baseCommit, checkedCommit, snap.entryDir, snap.location,
 	)
 	if err != nil {
 		return err
@@ -446,7 +446,7 @@ func (c *ControlPlane) recordStudioSliceCheck(
 	var disallowedDirty []string
 	if !snap.clean || postFacts.UncommittedCount > 0 {
 		_, disallowedDirty, err = testwriter.CheckSliceWorkingTreePaths(
-			work, ready.repo, ready.copyRoot, prefix, baseCommit, snap.location,
+			work, ready.repo, ready.copyRoot, prefix, baseCommit, snap.entryDir, snap.location,
 		)
 		if err != nil {
 			return err

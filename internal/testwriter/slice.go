@@ -19,6 +19,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/importguard"
@@ -163,7 +164,7 @@ func transplantOntoBase(
 // implementation, while authored design, composition and generated files
 // stay under their existing owners.
 func CheckSliceOwnedPaths(
-	ctx context.Context, project, repoPrefix, baseCommit, commit string,
+	ctx context.Context, project, repoPrefix, baseCommit, commit, entryDir string,
 	location importguard.ServiceLocation,
 ) (changed, disallowed []string, treeDigest string, err error) {
 	b, err := requireCommit(ctx, project, baseCommit)
@@ -209,7 +210,8 @@ func CheckSliceOwnedPaths(
 			continue
 		}
 		changed = append(changed, modRel)
-		if dstMode != "000000" && dstMode != "100644" && dstMode != "100755" {
+		if designeval.IsGoaEntryGoFile(modRel, entryDir) ||
+			dstMode != "000000" && dstMode != "100644" && dstMode != "100755" {
 			disallowed = append(disallowed, modRel)
 			continue
 		}
@@ -233,7 +235,7 @@ func CheckSliceOwnedPaths(
 // sorted changed paths and the subset that violates slice ownership or adds
 // a non-regular file type relative to baseCommit for the assigned service.
 func CheckSliceWorkingTreePaths(
-	ctx context.Context, project, copyRoot, repoPrefix, baseCommit string,
+	ctx context.Context, project, copyRoot, repoPrefix, baseCommit, entryDir string,
 	location importguard.ServiceLocation,
 ) (changed, disallowed []string, err error) {
 	b, err := requireCommit(ctx, project, baseCommit)
@@ -269,6 +271,10 @@ func CheckSliceWorkingTreePaths(
 			continue
 		}
 		changed = append(changed, modRel)
+		if designeval.IsGoaEntryGoFile(modRel, entryDir) {
+			disallowed = append(disallowed, modRel)
+			continue
+		}
 		diskPath := filepath.Join(copyRoot, filepath.FromSlash(repoRel))
 		info, statErr := os.Lstat(diskPath)
 		if statErr != nil && !errors.Is(statErr, fs.ErrNotExist) {

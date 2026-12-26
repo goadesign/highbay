@@ -230,8 +230,14 @@ func ReadDesignFilesFromRoot(cleanDir string, root *os.Root, designDir string) (
 // IsGoaEntrySourcePath identifies authored Go source in the selected package.
 // Another package below or beside that directory keeps its own source.
 func IsGoaEntrySourcePath(name, designDir string) bool {
+	return IsGoaEntryGoFile(name, designDir) && snapshotGoFile(name) && !strings.HasSuffix(name, "_gen.go")
+}
+
+// IsGoaEntryGoFile identifies Go files directly in the selected package,
+// including generated and test files that the editable draft excludes.
+func IsGoaEntryGoFile(name, designDir string) bool {
 	return fs.ValidPath(name) && !strings.ContainsRune(name, '\\') &&
-		path.Dir(name) == designDir && snapshotGoFile(name) && !strings.HasSuffix(name, "_gen.go")
+		path.Dir(name) == designDir && strings.HasSuffix(name, ".go")
 }
 
 // ReadRegularFile reads the regular file at slash-separated path rel inside

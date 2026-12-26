@@ -137,7 +137,7 @@ func diffContractClosureEntries(base, cand map[string]committedTreeEntry, entryD
 				return false
 			}
 		}
-		if designeval.IsGoaEntrySourcePath(rel, entryDir) ||
+		if designeval.IsGoaEntryGoFile(rel, entryDir) ||
 			strings.HasPrefix(rel, "design/") ||
 			strings.HasPrefix(rel, "diagram/") ||
 			strings.HasPrefix(rel, "gen/") ||

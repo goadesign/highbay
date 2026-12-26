@@ -963,7 +963,7 @@ func (s checkHelperSpec) validate() error {
 		return fmt.Errorf("check helper timeout %s must be positive", s.CheckTimeout)
 	case s.SliceServiceKey != "" && len(s.StudioImportInventory) == 0:
 		return errors.New("Studio slice check helper requires the base import inventory")
-	case s.SliceServiceKey != "" && s.StudioEntryDir == "":
+	case s.Tool == checkToolProject && s.SliceServiceKey != "" && s.StudioEntryDir == "":
 		return errors.New("Studio slice check helper requires the base Goa entry")
 	case s.SliceServiceKey == "" && len(s.StudioKnownImports) > 0:
 		return errors.New("approved service imports apply only to a Studio slice check")

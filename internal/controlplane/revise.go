@@ -770,7 +770,9 @@ func (c *ControlPlane) proposedRevisionItem(ctx context.Context, record storedCh
 	if err != nil {
 		return nil, fmt.Errorf("change card %q: %w", record.card.ChangeID, err)
 	}
-	changed = slices.DeleteFunc(changed, func(name string) bool { return !validProvenancePath(name) })
+	changed = slices.DeleteFunc(changed, func(name string) bool {
+		return !authoredRevisionPath(name, record.madeFrom, record.proposed.madeFrom)
+	})
 	card := record.proposed.card
 	draftAnswers, pendingAnswers := record.answers.views(card.Ambiguities)
 	out := &genhighbay.ProposedRevision{

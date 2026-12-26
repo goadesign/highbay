@@ -897,10 +897,12 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 	}
 	baseEntries["api/public/entry.go"] = committedTreeEntry{mode: "100644", oid: strings.Repeat("1", 40)}
 	candEntries["api/public/entry.go"] = committedTreeEntry{mode: "100644", oid: strings.Repeat("2", 40)}
+	candEntries["api/public/extra_gen.go"] = committedTreeEntry{mode: "100644", oid: strings.Repeat("3", 40)}
 	candEntries["api/public/helpers/source.go"] = committedTreeEntry{mode: "100644", oid: strings.Repeat("3", 40)}
 	diffs := diffContractClosureEntries(baseEntries, candEntries, "api/public")
 	assert.Equal(t, []string{
 		"api/public/entry.go",
+		"api/public/extra_gen.go",
 		"design/extra_gen.go",
 		"design/hack_test.go",
 		"docs",

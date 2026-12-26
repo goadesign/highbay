@@ -368,7 +368,11 @@ func (c *ControlPlane) transplantAndRecheckSlice(
 		}
 		return transplantedSliceOutcome{finding: msg, conflictPaths: conflict}, nil
 	}
-	changed, disallowed, treeDigest, err := testwriter.CheckSliceOwnedPaths(ctx, repo, prefix, nextBaseCommit, newCommit, location)
+	entryDir, err := draftEntryAt(ctx, repo, prefix, nextBaseCommit)
+	if err != nil {
+		return transplantedSliceOutcome{finding: fmt.Sprintf("Read the agreed Goa package: %v", err)}, nil
+	}
+	changed, disallowed, treeDigest, err := testwriter.CheckSliceOwnedPaths(ctx, repo, prefix, nextBaseCommit, newCommit, entryDir, location)
 	if err != nil {
 		return transplantedSliceOutcome{finding: fmt.Sprintf("Check the transplanted slice's changed paths: %v", err)}, nil
 	}

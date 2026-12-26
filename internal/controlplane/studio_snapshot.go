@@ -526,7 +526,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		return nil, err
 	}
 	var baselineAuthored map[string]string
-	if baseline.evaluation != nil {
+	if baseline.designCommit != "" {
 		baselineAuthored, err = c.cards.readAuthoredDesign(ctx, baseline.designCommit)
 		if err != nil {
 			return nil, err
@@ -634,7 +634,9 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	}
 	populateStudioSnapshotChanges(res, targetRev, baseline.comparedWith, baseline.projectCommit, baseline.evaluation, baselineAuthored)
 	if targetRev.designCommit != "" && (res.ComparedWith != "none" || baseline.comparedWith == "none") {
-		res.EmbeddedDesignChanges, err = c.cards.embeddedChanges(ctx, baseline.designCommit, targetRev.designCommit)
+		res.EmbeddedDesignChanges, err = c.cards.embeddedChanges(
+			ctx, baseline.designCommit, targetRev.designCommit, baselineAuthored, authoredFiles,
+		)
 		if err != nil {
 			return nil, err
 		}

@@ -36,7 +36,7 @@ func (s *cardStore) sameSkepticInputs(ctx context.Context, before, after storedR
 	if len(links) == 0 || !sameReviewEvaluation(withoutReviewLinks(before.systemEval), withoutReviewLinks(after.systemEval)) {
 		return false, nil
 	}
-	return s.sameAuthoredReviewInputs(ctx, before.designCommit, after.designCommit, links)
+	return s.sameAuthoredReviewInputs(ctx, before, after, links)
 }
 
 // sameReviewEvaluation compares the design readers' saved evidence. The three

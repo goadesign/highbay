@@ -238,6 +238,18 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	assert.True(t, requireCheckCompleted(t, repaired).Passed)
 	require.NoError(t, os.Remove(draft))
 
+	// An added Go file in the agreed package fails before the check reads it.
+	const companion = "design/late_gen.go"
+	companionPath := filepath.Join(assign1.WorkingFolder, companion)
+	require.NoError(t, os.WriteFile(companionPath, []byte("invalid Go source\n"), 0o600))
+	refusedDesign, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	assert.False(t, requireCheckCompleted(t, refusedDesign).Passed)
+	preflightOutput, err := cp.ReadCheckOutput(builderCtx, &genhighbay.ReadCheckOutputPayload{OpID: &refusedDesign.OpID})
+	require.NoError(t, err)
+	assert.Contains(t, preflightOutput.Text, companion+" is part of the agreed Goa design")
+	require.NoError(t, os.Remove(companionPath))
+
 	// 1. Disallowed working-tree edit (cmd/alpha/main.go) fails CheckProject!
 	mainPath := filepath.Join(assign1.WorkingFolder, "services", "alpha", "cmd", "alpha", "main.go")
 	origMain, mainReadErr := os.ReadFile(mainPath)

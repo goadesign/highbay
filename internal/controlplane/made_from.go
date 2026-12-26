@@ -558,6 +558,20 @@ func validProvenancePath(file string) bool {
 	return true
 }
 
+// authoredRevisionPath classifies a path from the private revision comparison.
+// Each revision's provenance records the authored files in its extra package.
+func authoredRevisionPath(file string, before, after *madeFromSnapshot) bool {
+	if validProvenancePath(file) {
+		return true
+	}
+	for _, revision := range []*madeFromSnapshot{before, after} {
+		if revision != nil && len(revision.Entries[file]) != 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // validScopedProvenancePath admits existing authored paths and source directly
 // inside the selected entry package. It never admits an adjacent package.
 func validScopedProvenancePath(file, entryDir string) bool {
