@@ -539,17 +539,24 @@ func linksTo(dir, admin string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("read %s: %w", gitFile, err)
 	}
+	return gitFileNames(raw, dir, admin), nil
+}
+
+// gitFileNames reports whether raw, the .git file of the copy at dir, is one
+// "gitdir: " line whose path, absolute or relative to dir as Git reads it,
+// resolves to admin. A path that cannot be resolved does not name admin.
+func gitFileNames(raw []byte, dir, admin string) bool {
 	target, ok := strings.CutPrefix(string(raw), "gitdir: ")
 	// Git drops the line's trailing line breaks, as here, and reads a
 	// relative path from the folder holding the .git file.
 	if target = strings.TrimRight(target, "\r\n"); !ok || target == "" {
-		return false, nil
+		return false
 	}
 	if !filepath.IsAbs(target) {
 		target = filepath.Join(dir, target)
 	}
 	same, err := samePath(target, admin)
-	return err == nil && same, nil
+	return err == nil && same
 }
 
 // branchInUse names the other checkout holding branch. The owner can

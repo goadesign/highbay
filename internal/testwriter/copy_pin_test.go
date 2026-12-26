@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -159,4 +160,56 @@ func TestCopyPinChecksTheFoldersItHolds(t *testing.T) {
 		require.NoError(t, err, "an unpinned copy opens whatever is at its path, as before")
 		assert.NoError(t, root.Close())
 	})
+}
+
+// TestAPinnedCopyWritesItsIndexInTheFolderItHolds takes the index lock and
+// publishes a private index for a pinned copy, which leaves neither behind,
+// and refuses both once a copy of the registration folder is at its path,
+// writing nothing in that copy.
+func TestAPinnedCopyWritesItsIndexInTheFolderItHolds(t *testing.T) {
+	t.Parallel()
+	repo, _ := newProject(t, map[string]string{"README.md": "shop\n"})
+	wc, err := MakeCopy(t.Context(), repo, TestsRole, TestsRole.Branch(1), "HEAD")
+	require.NoError(t, err)
+	pin, err := wc.Pin()
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, pin.Close()) })
+	pinned := pin.Copy()
+
+	err = reserveIndex(pinned, func() error {
+		assert.FileExists(t, filepath.Join(wc.gitDir, "index.lock"))
+		return publishIndex(t.Context(), pinned, true, []string{"read-tree", "HEAD"}, func() error { return nil })
+	})
+	require.NoError(t, err)
+	for _, name := range registrationEntries(t, wc.gitDir) {
+		assert.NotEqual(t, "index.lock", name)
+		assert.False(t, strings.HasPrefix(name, "highbay-index-"), "%s is left behind", name)
+	}
+
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	aside := filepath.Join(parent, "aside")
+	require.NoError(t, os.Rename(wc.gitDir, aside))
+	out, err := exec.CommandContext(t.Context(), "cp", "-Rp", aside, wc.gitDir).CombinedOutput()
+	require.NoError(t, err, "%s", out)
+	before := registrationEntries(t, wc.gitDir)
+	err = reserveIndex(pinned, func() error {
+		t.Error("the index lock was taken in the copy of the registration")
+		return nil
+	})
+	require.ErrorIs(t, err, ErrCopyReplaced)
+	assert.Equal(t, before, registrationEntries(t, wc.gitDir), "nothing is written in the copy")
+}
+
+// registrationEntries lists the names in the registration folder dir, in
+// os.ReadDir's sorted order.
+func registrationEntries(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	return names
 }

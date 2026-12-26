@@ -1,16 +1,20 @@
 // This file holds what lets one operation prove, before each write, that a
 // working copy is still the folder it opened: CopyPin holds the copy's
 // folder and the registration folder Git keeps for it open from Pin until
-// Close.
+// Close. The files Highbay itself writes for a pinned copy, such as the
+// index lock, go through those held folders; Git opens them by path.
 
 package testwriter
 
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"sync"
+
+	"golang.org/x/sys/unix"
 )
 
 type (
@@ -160,6 +164,80 @@ func (w WorkingCopy) checkPin(worktree string) error {
 		return nil
 	}
 	return w.pin.Check()
+}
+
+// registrationFolder returns a handle on the copy's registration folder, and
+// its identity, for one change Highbay makes there itself, such as taking the
+// index lock: for a pinned copy, the folder the pin holds, once its Check
+// passes; otherwise the folder at the registration's path, opened now without
+// following a link. done closes a handle it opened and leaves the pin's open.
+func (w WorkingCopy) registrationFolder() (dir *os.File, folder WorkingCopyFolder, done func() error, err error) {
+	if w.pin == nil {
+		dir, folder, err = openRegistration(w.gitDir)
+		if err != nil {
+			return nil, WorkingCopyFolder{}, nil, err
+		}
+		return dir, folder, dir.Close, nil
+	}
+	if err := w.pin.Check(); err != nil {
+		return nil, WorkingCopyFolder{}, nil, err
+	}
+	folder, err = heldIdentity(w.pin.registration)
+	if err != nil {
+		return nil, WorkingCopyFolder{}, nil, err
+	}
+	return w.pin.registration, folder, func() error { return nil }, nil
+}
+
+// copyFolderIdentity identifies the copy's folder: for a pinned copy, the
+// folder the pin holds, once its Check passes; otherwise the folder at its
+// path, as folderIdentity reads it.
+func (w WorkingCopy) copyFolderIdentity() (WorkingCopyFolder, error) {
+	if w.pin == nil {
+		return folderIdentity(w.dir)
+	}
+	if err := w.pin.Check(); err != nil {
+		return WorkingCopyFolder{}, err
+	}
+	return heldIdentity(w.pin.folder)
+}
+
+// linksBack reports whether the copy's .git file names w.gitDir, as linksTo
+// decides it: for a pinned copy, read through the folder the pin holds,
+// without following a link or waiting on a FIFO; otherwise read at w.dir.
+func (w WorkingCopy) linksBack() (bool, error) {
+	if w.pin == nil {
+		return linksTo(w.dir, w.gitDir)
+	}
+	flags := unix.O_RDONLY | unix.O_NOFOLLOW | unix.O_NONBLOCK | unix.O_CLOEXEC
+	fd, err := unix.Openat(int(w.pin.folder.Fd()), ".git", flags, 0)
+	switch {
+	case errors.Is(err, unix.ENOENT) || errors.Is(err, unix.ELOOP):
+		return false, nil
+	case err != nil:
+		return false, fmt.Errorf("open the working copy's .git: %w", err)
+	}
+	f := os.NewFile(uintptr(fd), ".git")
+	var st unix.Stat_t
+	err = unix.Fstat(fd, &st)
+	var raw []byte
+	regular := err == nil && st.Mode&unix.S_IFMT == unix.S_IFREG && st.Size <= maxGitFileSize
+	if regular {
+		raw, err = io.ReadAll(io.LimitReader(f, maxGitFileSize+1))
+	}
+	if err := errors.Join(err, f.Close()); err != nil {
+		return false, fmt.Errorf("read the working copy's .git: %w", err)
+	}
+	return regular && len(raw) <= maxGitFileSize && gitFileNames(raw, w.dir, w.gitDir), nil
+}
+
+// heldIdentity identifies f, a folder held open.
+func heldIdentity(f *os.File) (WorkingCopyFolder, error) {
+	var st unix.Stat_t
+	if err := unix.Fstat(int(f.Fd()), &st); err != nil {
+		return WorkingCopyFolder{}, &os.PathError{Op: "fstat", Path: f.Name(), Err: err}
+	}
+	return WorkingCopyFolder{Device: uint64(st.Dev), Inode: uint64(st.Ino)}, nil
 }
 
 // heldFolder returns the folder w's pin holds when path is the copy's own
