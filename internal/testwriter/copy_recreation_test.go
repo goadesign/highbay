@@ -1,0 +1,646 @@
+// This file tests recreating a deleted working copy from its registration
+// while an update holds it: what the registration must still show, claiming
+// and publishing the private folder, races at the copy's path and its
+// registration, folders an earlier call did not finish, and cleanup.
+package testwriter
+
+import (
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// recreationFixture is a test writer's copy holding an interrupted update:
+// the update's files are installed but the branch did not move, and the copy
+// holds staged-only work. It records what Git showed before deleteCopy
+// removes the folder from its path.
+type recreationFixture struct {
+	repo   string
+	wc     WorkingCopy
+	update CopyAdvance
+	// pointer is the .git text Git wrote into the copy.
+	pointer string
+	// staged is git ls-files -s in the copy.
+	staged string
+	// mode is the copy folder's permissions as Git created it.
+	mode fs.FileMode
+	// review is InspectCopyAdvance's result for the held update.
+	review CopyAdvanceObservation
+	// aside is where deleteCopy moved the original folder.
+	aside string
+}
+
+// TestRecreateCopyRestoresStagedFiles deletes a copy that holds staged-only
+// work and recreates it: the staged entries, contents, modes and links come
+// back with the .git text Git wrote, with absolute or relative paths, and
+// the held update's review sees the same state it saw before. The
+// registration's index and the repository's objects stay byte for byte as
+// they were. A second call writes nothing, and an edit right after
+// publication is refused by the update's restore like any other edit.
+func TestRecreateCopyRestoresStagedFiles(t *testing.T) {
+	t.Parallel()
+	for _, relative := range []bool{false, true} {
+		name := "absolute paths"
+		if relative {
+			name = "relative paths"
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			f := newRecreationFixture(t, relative)
+			f.deleteCopy(t)
+			index, objects := f.gitState(t)
+
+			state, err := InspectMissingCopy(ctx, f.repo, TestsRole, f.update)
+			require.NoError(t, err)
+			assert.Equal(t, MissingCopyRecreatable, state)
+			recreation, err := ClaimCopyRecreation(ctx, f.repo, TestsRole, f.update)
+			require.NoError(t, err)
+			assert.True(t, strings.HasPrefix(recreation.Stage, stagePrefix))
+			where, err := InspectCopyRecreation(ctx, f.repo, TestsRole, f.update, recreation)
+			require.NoError(t, err)
+			assert.Equal(t, CopyRecreationObservation{
+				State:         CopyRecreationPrivate,
+				PrivateFolder: filepath.Join(f.wc.gitDir, recreation.Stage),
+			}, where)
+			for range 2 {
+				state, err := RecreateCopy(ctx, f.repo, TestsRole, f.update, recreation)
+				require.NoError(t, err)
+				assert.Equal(t, CopyRecreationInstalled, state)
+			}
+			where, err = InspectCopyRecreation(ctx, f.repo, TestsRole, f.update, recreation)
+			require.NoError(t, err)
+			assert.Equal(t, CopyRecreationObservation{State: CopyRecreationInstalled}, where)
+			afterIndex, afterObjects := f.gitState(t)
+			assert.Equal(t, index, afterIndex, "the registration's index is only read")
+			assert.Equal(t, objects, afterObjects, "no object is written")
+
+			dir := f.wc.Dir()
+			pointer, err := os.ReadFile(filepath.Join(dir, ".git"))
+			require.NoError(t, err)
+			assert.Equal(t, f.pointer, string(pointer))
+			assert.Equal(t, f.staged, runGit(t, dir, "ls-files", "-s"))
+			readme, err := os.ReadFile(filepath.Join(dir, "README.md"))
+			require.NoError(t, err)
+			assert.Equal(t, "shop staged\n", string(readme), "the unstaged edit was never staged")
+			script, err := os.Lstat(filepath.Join(dir, "run.sh"))
+			require.NoError(t, err)
+			assert.NotZero(t, script.Mode().Perm()&0o100, "the staged script stays executable")
+			link, err := os.Readlink(filepath.Join(dir, "link"))
+			require.NoError(t, err)
+			assert.Equal(t, "README.md", link)
+			assert.NoFileExists(t, filepath.Join(dir, "notes.txt"), "untracked files were never staged")
+			folder, err := os.Lstat(dir)
+			require.NoError(t, err)
+			assert.Equal(t, f.mode, folder.Mode().Perm())
+			left, err := filepath.Glob(filepath.Join(f.wc.gitDir, stagePrefix+"*"))
+			require.NoError(t, err)
+			assert.Empty(t, left)
+			assert.ErrorIs(t, RemoveCopyRecreation(ctx, f.repo, TestsRole, f.update, recreation), errCopyRecreationPublished)
+
+			f.update.Folder = recreation.Folder
+			wc, found, err := OpenCopy(ctx, f.repo, TestsRole)
+			require.NoError(t, err)
+			require.True(t, found)
+			review, err := wc.InspectCopyAdvance(ctx, f.update)
+			require.NoError(t, err)
+			assert.Equal(t, f.review, review)
+			writeFiles(t, dir, map[string]string{"service.go": "package service\n// edited after publication\n"})
+			review, err = wc.InspectCopyAdvance(ctx, f.update)
+			require.NoError(t, err)
+			assert.NotEqual(t, CopyAdvanceInstalled, review.State)
+			assert.ErrorIs(t, wc.RestoreCopyAdvance(ctx, f.update, review.State), ErrCopyAdvanceChanged)
+			edited, err := os.ReadFile(filepath.Join(dir, "service.go"))
+			require.NoError(t, err)
+			assert.Equal(t, "package service\n// edited after publication\n", string(edited))
+		})
+	}
+}
+
+// TestInspectMissingCopyRefusesWhatItCannotVerify changes one fact the
+// recreation relies on, before or after the deletion, and checks the state
+// that refuses it. A registration on another file system is not covered: a
+// test cannot put one there.
+func TestInspectMissingCopyRefusesWhatItCannotVerify(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		// before changes the live copy; after changes what the deletion left.
+		before, after func(t *testing.T, f recreationFixture)
+		want          MissingCopyState
+	}{
+		{
+			name:  "something at the path",
+			after: func(t *testing.T, f recreationFixture) { require.NoError(t, os.Mkdir(f.wc.Dir(), 0o755)) },
+			want:  MissingCopyPresent,
+		},
+		{
+			name:  "registration pruned",
+			after: func(t *testing.T, f recreationFixture) { runGit(t, f.repo, "worktree", "prune") },
+			want:  MissingCopyRegistrationGone,
+		},
+		{
+			name: "registration replaced under the same name",
+			after: func(t *testing.T, f recreationFixture) {
+				runGit(t, f.repo, "worktree", "prune")
+				runGit(t, f.repo, "worktree", "add", "--quiet", f.wc.Dir(), f.update.Branch)
+				require.NoError(t, os.RemoveAll(f.wc.Dir()))
+			},
+			want: MissingCopyRegistrationChanged,
+		},
+		{
+			name: "copy moved and its registration repaired",
+			after: func(t *testing.T, f recreationFixture) {
+				moved := filepath.Join(filepath.Dir(f.aside), "moved", ".git")
+				require.NoError(t, os.WriteFile(filepath.Join(f.wc.gitDir, "gitdir"), []byte(moved+"\n"), 0o644))
+			},
+			want: MissingCopyRegistrationChanged,
+		},
+		{
+			name: "registration locked",
+			after: func(t *testing.T, f recreationFixture) {
+				require.NoError(t, os.WriteFile(filepath.Join(f.wc.gitDir, "locked"), []byte("on a removable disk"), 0o644))
+			},
+			want: MissingCopyRegistrationLocked,
+		},
+		{
+			name: "index locked",
+			after: func(t *testing.T, f recreationFixture) {
+				require.NoError(t, os.WriteFile(filepath.Join(f.wc.gitDir, "index.lock"), nil, 0o644))
+			},
+			want: MissingCopyIndexLocked,
+		},
+		{
+			name: "branch moved",
+			after: func(t *testing.T, f recreationFixture) {
+				other := runGit(t, f.repo, "commit-tree", "-m", "Elsewhere", "-p", f.update.From, f.update.From+"^{tree}")
+				runGit(t, f.repo, "update-ref", "refs/heads/"+f.update.Branch, other)
+			},
+			want: MissingCopyBranchChanged,
+		},
+		{
+			name: "index missing",
+			after: func(t *testing.T, f recreationFixture) {
+				require.NoError(t, os.Remove(filepath.Join(f.wc.gitDir, "index")))
+			},
+			want: MissingCopyStagedStateUnavailable,
+		},
+		{
+			name:  "index byte changed",
+			after: func(t *testing.T, f recreationFixture) { changeIndex(t, f, func(raw []byte) { raw[len(raw)/2] ^= 1 }) },
+			want:  MissingCopyStagedStateUnavailable,
+		},
+		{
+			name: "index without a checksum",
+			after: func(t *testing.T, f recreationFixture) {
+				changeIndex(t, f, func(raw []byte) { clear(raw[len(raw)-20:]) })
+			},
+			want: MissingCopyStagedStateUnavailable,
+		},
+		{
+			name: "conflicted entry",
+			before: func(t *testing.T, f recreationFixture) {
+				blob := runGit(t, f.wc.Dir(), "rev-parse", ":README.md")
+				var entries strings.Builder
+				for _, stage := range []string{"1", "2", "3"} {
+					entries.WriteString("100644 " + blob + " " + stage + "\tconflict.txt\n")
+				}
+				cmd := exec.Command("git", "-C", f.wc.Dir(), "update-index", "--index-info")
+				cmd.Stdin = strings.NewReader(entries.String())
+				out, err := cmd.CombinedOutput()
+				require.NoError(t, err, string(out))
+			},
+			want: MissingCopyStagedStateUnavailable,
+		},
+		{
+			name: "path only marked to be added",
+			before: func(t *testing.T, f recreationFixture) {
+				writeFiles(t, f.wc.Dir(), map[string]string{"planned.txt": "not staged\n"})
+				runGit(t, f.wc.Dir(), "add", "-N", "planned.txt")
+			},
+			want: MissingCopyStagedStateUnavailable,
+		},
+		{
+			name: "committed path only marked to be added",
+			before: func(t *testing.T, f recreationFixture) {
+				runGit(t, f.wc.Dir(), "rm", "--quiet", "--cached", "service.go")
+				runGit(t, f.wc.Dir(), "add", "-N", "service.go")
+			},
+			want: MissingCopyStagedStateUnavailable,
+		},
+		{
+			// Git's comparison would skip the file, so a wrong one could pass.
+			name: "entry marked assume-unchanged",
+			before: func(t *testing.T, f recreationFixture) {
+				runGit(t, f.wc.Dir(), "update-index", "--assume-unchanged", "README.md")
+			},
+			want: MissingCopyStagedStateUnavailable,
+		},
+		{
+			name: "entry marked skip-worktree",
+			before: func(t *testing.T, f recreationFixture) {
+				runGit(t, f.wc.Dir(), "update-index", "--skip-worktree", "service.go")
+			},
+			want: MissingCopyStagedStateUnavailable,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := newRecreationFixture(t, false)
+			if tc.before != nil {
+				tc.before(t, f)
+			}
+			f.deleteCopy(t)
+			if tc.after != nil {
+				tc.after(t, f)
+			}
+			state, err := InspectMissingCopy(t.Context(), f.repo, TestsRole, f.update)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, state)
+		})
+	}
+}
+
+// TestRecreateCopyLeavesThePathToWhoeverHoldsIt checks the results when the
+// path, its registration or the private folder changes hands: a folder that
+// appears just before the rename wins and stays untouched, and moving it
+// aside lets the same, complete private folder publish without another
+// write; the original coming back keeps its files and lets the private
+// folder be removed; a registration replaced under the recreated copy is
+// refused, and the held update's review reports a different folder; a
+// private folder that disappeared is reported lost.
+func TestRecreateCopyLeavesThePathToWhoeverHoldsIt(t *testing.T) {
+	t.Parallel()
+	t.Run("a replacement wins at publication", func(t *testing.T) {
+		t.Parallel()
+		ctx := t.Context()
+		f := newRecreationFixture(t, false)
+		f.deleteCopy(t)
+		recreation, err := ClaimCopyRecreation(ctx, f.repo, TestsRole, f.update)
+		require.NoError(t, err)
+		var replacement WorkingCopyFolder
+		// An empty folder, which a plain rename would replace.
+		where, err := recreateCopy(ctx, f.repo, TestsRole, f.update, recreation, func() {
+			require.NoError(t, os.Mkdir(f.wc.Dir(), 0o755))
+			replacement, err = folderIdentity(f.wc.Dir())
+			require.NoError(t, err)
+		})
+		require.NoError(t, err)
+		assert.Equal(t, CopyRecreationOccupied, where)
+		kept, err := sameFolder(f.wc.Dir(), replacement)
+		require.NoError(t, err)
+		assert.True(t, kept, "the replacement is untouched")
+		private, err := sameFolder(filepath.Join(f.wc.gitDir, recreation.Stage), recreation.Folder)
+		require.NoError(t, err)
+		assert.True(t, private, "the private folder stays in the registration")
+
+		require.NoError(t, os.Rename(f.wc.Dir(), filepath.Join(t.TempDir(), "replacement")))
+		where, err = RecreateCopy(ctx, f.repo, TestsRole, f.update, recreation)
+		require.NoError(t, err)
+		assert.Equal(t, CopyRecreationInstalled, where)
+	})
+	t.Run("the original comes back", func(t *testing.T) {
+		t.Parallel()
+		ctx := t.Context()
+		f := newRecreationFixture(t, false)
+		f.deleteCopy(t)
+		recreation, err := ClaimCopyRecreation(ctx, f.repo, TestsRole, f.update)
+		require.NoError(t, err)
+		require.NoError(t, os.Rename(f.aside, f.wc.Dir()))
+		where, err := RecreateCopy(ctx, f.repo, TestsRole, f.update, recreation)
+		require.NoError(t, err)
+		assert.Equal(t, CopyRecreationOriginal, where)
+		observed, err := InspectCopyRecreation(ctx, f.repo, TestsRole, f.update, recreation)
+		require.NoError(t, err)
+		assert.Equal(t, CopyRecreationObservation{
+			State:         CopyRecreationOriginal,
+			PrivateFolder: filepath.Join(f.wc.gitDir, recreation.Stage),
+		}, observed)
+		notes, err := os.ReadFile(filepath.Join(f.wc.Dir(), "notes.txt"))
+		require.NoError(t, err)
+		assert.Equal(t, "untracked\n", string(notes), "the original keeps its files")
+
+		require.NoError(t, RemoveCopyRecreation(ctx, f.repo, TestsRole, f.update, recreation))
+		assert.NoDirExists(t, filepath.Join(f.wc.gitDir, recreation.Stage))
+	})
+	t.Run("the private folder is gone", func(t *testing.T) {
+		t.Parallel()
+		ctx := t.Context()
+		f := newRecreationFixture(t, false)
+		f.deleteCopy(t)
+		recreation, err := ClaimCopyRecreation(ctx, f.repo, TestsRole, f.update)
+		require.NoError(t, err)
+		require.NoError(t, os.Remove(filepath.Join(f.wc.gitDir, recreation.Stage)))
+		observed, err := InspectCopyRecreation(ctx, f.repo, TestsRole, f.update, recreation)
+		require.NoError(t, err)
+		assert.Equal(t, CopyRecreationObservation{State: CopyRecreationLost}, observed)
+		where, err := RecreateCopy(ctx, f.repo, TestsRole, f.update, recreation)
+		require.NoError(t, err)
+		assert.Equal(t, CopyRecreationLost, where)
+		assert.NoFileExists(t, f.wc.Dir())
+		require.NoError(t, RemoveCopyRecreation(ctx, f.repo, TestsRole, f.update, recreation))
+
+		outside := recreation
+		outside.Stage = "../" + recreation.Stage
+		_, err = RecreateCopy(ctx, f.repo, TestsRole, f.update, outside)
+		assert.ErrorContains(t, err, "is not one folder Highbay created")
+	})
+	t.Run("a registration replaced after publication", func(t *testing.T) {
+		t.Parallel()
+		ctx := t.Context()
+		f := newRecreationFixture(t, false)
+		f.deleteCopy(t)
+		recreation, err := ClaimCopyRecreation(ctx, f.repo, TestsRole, f.update)
+		require.NoError(t, err)
+		where, err := RecreateCopy(ctx, f.repo, TestsRole, f.update, recreation)
+		require.NoError(t, err)
+		require.Equal(t, CopyRecreationInstalled, where)
+		// The same files under the same name, in another folder.
+		saved := filepath.Join(t.TempDir(), "registration")
+		require.NoError(t, os.Rename(f.wc.gitDir, saved))
+		out, err := exec.Command("cp", "-Rp", saved, f.wc.gitDir).CombinedOutput()
+		require.NoError(t, err, string(out))
+
+		var refusal *MissingCopyError
+		_, err = InspectCopyRecreation(ctx, f.repo, TestsRole, f.update, recreation)
+		require.ErrorAs(t, err, &refusal)
+		assert.Equal(t, MissingCopyRegistrationChanged, refusal.State)
+		_, err = RecreateCopy(ctx, f.repo, TestsRole, f.update, recreation)
+		require.ErrorAs(t, err, &refusal)
+		assert.Equal(t, MissingCopyRegistrationChanged, refusal.State)
+		f.update.Folder = recreation.Folder
+		wc, found, err := OpenCopy(ctx, f.repo, TestsRole)
+		require.NoError(t, err)
+		require.True(t, found)
+		review, err := wc.InspectCopyAdvance(ctx, f.update)
+		require.NoError(t, err)
+		assert.Equal(t, CopyAdvanceDifferentFolder, review.State)
+	})
+}
+
+// TestRecreateCopyKeepsAFolderItDidNotFinish prepares the claimed folder as
+// an earlier call or someone else could have left it. Highbay never writes
+// into a folder that is not empty, so each one refuses publication with
+// ErrCopyRecreationChanged and stays exactly as it was; removal deletes only
+// a folder holding nothing but staged files. A fresh claim then recreates
+// the copy, and the kept folder stays identifiable. A lock that appears
+// after the claim refuses the recreation and any new claim.
+func TestRecreateCopyKeepsAFolderItDidNotFinish(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		// prepare changes the folder after Git wrote every staged file and,
+		// unless it removes it, the .git file.
+		prepare func(t *testing.T, f recreationFixture, stage string)
+		// removable says whether the folder holds only staged files.
+		removable bool
+	}{
+		{
+			name: "a file stopped mid-write",
+			prepare: func(t *testing.T, f recreationFixture, stage string) {
+				require.NoError(t, os.WriteFile(filepath.Join(stage, "service.go"), []byte("package serv"), 0o644))
+			},
+		},
+		{
+			name: "the .git file was never written",
+			prepare: func(t *testing.T, f recreationFixture, stage string) {
+				require.NoError(t, os.Remove(filepath.Join(stage, ".git")))
+			},
+			removable: true,
+		},
+		{
+			name: "a .git file that names another registration",
+			prepare: func(t *testing.T, f recreationFixture, stage string) {
+				require.NoError(t, os.WriteFile(filepath.Join(stage, ".git"), []byte("gitdir: "+f.repo+"\n"), 0o644))
+			},
+		},
+		{
+			name: "someone's file",
+			prepare: func(t *testing.T, f recreationFixture, stage string) {
+				writeFiles(t, stage, map[string]string{"drafts/plan.txt": "someone's plan\n"})
+			},
+		},
+		{
+			// git status reports no empty folder.
+			name: "someone's empty folder",
+			prepare: func(t *testing.T, f recreationFixture, stage string) {
+				require.NoError(t, os.Mkdir(filepath.Join(stage, "empty"), 0o755))
+			},
+		},
+		{
+			name: "an executable bit lost while the repository ignores modes",
+			prepare: func(t *testing.T, f recreationFixture, stage string) {
+				require.NoError(t, os.Chmod(filepath.Join(stage, "run.sh"), 0o644))
+				runGit(t, f.repo, "config", "core.fileMode", "false")
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			f := newRecreationFixture(t, false)
+			f.deleteCopy(t)
+			unfinished, err := ClaimCopyRecreation(ctx, f.repo, TestsRole, f.update)
+			require.NoError(t, err)
+			stage := filepath.Join(f.wc.gitDir, unfinished.Stage)
+			require.NoError(t, os.WriteFile(filepath.Join(stage, ".git"), []byte(f.pointer), 0o666))
+			runGit(t, stage, "--git-dir="+f.wc.gitDir, "--work-tree=.", "checkout-index", "--all")
+			tc.prepare(t, f, stage)
+			before := folderContents(t, stage)
+
+			_, err = RecreateCopy(ctx, f.repo, TestsRole, f.update, unfinished)
+			assert.ErrorIs(t, err, ErrCopyRecreationChanged)
+			assert.Equal(t, before, folderContents(t, stage), "the folder is kept as it was")
+			assert.NoFileExists(t, f.wc.Dir())
+			if tc.removable {
+				require.NoError(t, RemoveCopyRecreation(ctx, f.repo, TestsRole, f.update, unfinished))
+				assert.NoDirExists(t, stage)
+			} else {
+				err := RemoveCopyRecreation(ctx, f.repo, TestsRole, f.update, unfinished)
+				assert.ErrorIs(t, err, ErrCopyRecreationChanged)
+				assert.Equal(t, before, folderContents(t, stage), "removal kept the folder as it was")
+			}
+
+			runGit(t, f.repo, "config", "core.fileMode", "true")
+			retry, err := ClaimCopyRecreation(ctx, f.repo, TestsRole, f.update)
+			require.NoError(t, err)
+			where, err := RecreateCopy(ctx, f.repo, TestsRole, f.update, retry)
+			require.NoError(t, err)
+			assert.Equal(t, CopyRecreationInstalled, where)
+			assert.Equal(t, f.staged, runGit(t, f.wc.Dir(), "ls-files", "-s"))
+			observed, err := InspectCopyRecreation(ctx, f.repo, TestsRole, f.update, unfinished)
+			require.NoError(t, err)
+			want := CopyRecreationObservation{State: CopyRecreationOccupied}
+			if !tc.removable {
+				want.PrivateFolder = stage
+			}
+			assert.Equal(t, want, observed)
+		})
+	}
+	t.Run("a lock after the claim refuses", func(t *testing.T) {
+		t.Parallel()
+		ctx := t.Context()
+		f := newRecreationFixture(t, false)
+		f.deleteCopy(t)
+		recreation, err := ClaimCopyRecreation(ctx, f.repo, TestsRole, f.update)
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(f.wc.gitDir, "index.lock"), nil, 0o644))
+		var refusal *MissingCopyError
+		_, err = RecreateCopy(ctx, f.repo, TestsRole, f.update, recreation)
+		require.ErrorAs(t, err, &refusal)
+		assert.Equal(t, MissingCopyIndexLocked, refusal.State)
+		_, err = ClaimCopyRecreation(ctx, f.repo, TestsRole, f.update)
+		require.ErrorAs(t, err, &refusal)
+		assert.Equal(t, MissingCopyIndexLocked, refusal.State)
+		assert.NoFileExists(t, f.wc.Dir())
+		left, err := filepath.Glob(filepath.Join(f.wc.gitDir, stagePrefix+"*"))
+		require.NoError(t, err)
+		assert.Equal(t, []string{filepath.Join(f.wc.gitDir, recreation.Stage)}, left, "the refused claim made no folder")
+		empty, err := emptyFolder(left[0])
+		require.NoError(t, err)
+		assert.True(t, empty, "nothing was written")
+	})
+}
+
+// TestPrivateFolderErrorNamesNoPath checks that a failed file operation or
+// git command on a private folder keeps why it failed without the folder's
+// path, which only CopyRecreationObservation carries.
+func TestPrivateFolderErrorNamesNoPath(t *testing.T) {
+	t.Parallel()
+	folder := filepath.Join(t.TempDir(), stagePrefix+"gone")
+	_, opened := os.Open(folder)
+	_, ran := git(t.Context(), folder, nil, "status")
+	require.ErrorContains(t, opened, folder)
+	require.ErrorContains(t, ran, folder)
+
+	err := privateFolderError("open", opened)
+	assert.ErrorIs(t, err, fs.ErrNotExist)
+	assert.NotContains(t, err.Error(), folder)
+	err = privateFolderError("compare the staged files with", ran)
+	var exit *exec.ExitError
+	assert.ErrorAs(t, err, &exit)
+	assert.NotContains(t, err.Error(), folder)
+}
+
+// newRecreationFixture makes the test writer's copy of a new project, then
+// installs an update's files without moving the branch and stages work only
+// the copy's index holds: an edit with an unstaged edit on top, a new
+// executable script and a symbolic link, beside an untracked file. With
+// relative, Git records the copy and its registration by relative paths.
+func newRecreationFixture(t *testing.T, relative bool) recreationFixture {
+	t.Helper()
+	ctx := t.Context()
+	repo, _ := newProject(t, map[string]string{"service.go": "package service\n", "README.md": "shop\n"})
+	if relative {
+		runGit(t, repo, "config", "worktree.useRelativePaths", "true")
+	}
+	from := runGit(t, repo, "rev-parse", "HEAD")
+	writeFiles(t, repo, map[string]string{"service.go": "package service\n// next\n"})
+	runGit(t, repo, "commit", "--quiet", "-am", "Advance the service")
+	to := runGit(t, repo, "rev-parse", "HEAD")
+	branch := TestsRole.Branch(1)
+	wc, err := MakeCopy(ctx, repo, TestsRole, branch, from)
+	require.NoError(t, err)
+
+	dir := wc.Dir()
+	runGit(t, dir, "read-tree", "-m", "-u", from, to)
+	writeFiles(t, dir, map[string]string{"README.md": "shop staged\n", "run.sh": "#!/bin/sh\n", "notes.txt": "untracked\n"})
+	require.NoError(t, os.Chmod(filepath.Join(dir, "run.sh"), 0o755))
+	require.NoError(t, os.Symlink("README.md", filepath.Join(dir, "link")))
+	runGit(t, dir, "add", "README.md", "run.sh", "link")
+	writeFiles(t, dir, map[string]string{"README.md": "shop unstaged\n"})
+
+	update, err := wc.NewCopyAdvance(branch, from, to)
+	require.NoError(t, err)
+	review, err := wc.InspectCopyAdvance(ctx, update)
+	require.NoError(t, err)
+	require.Equal(t, CopyAdvanceInstalled, review.State)
+	pointer, err := os.ReadFile(filepath.Join(dir, ".git"))
+	require.NoError(t, err)
+	folder, err := os.Lstat(dir)
+	require.NoError(t, err)
+	return recreationFixture{
+		repo:    repo,
+		wc:      wc,
+		update:  update,
+		pointer: string(pointer),
+		staged:  runGit(t, dir, "ls-files", "-s"),
+		mode:    folder.Mode().Perm(),
+		review:  review,
+	}
+}
+
+// deleteCopy moves the copy's folder out of the project, where nothing in
+// Git can find it; the original copy stays aside for a test that returns it.
+func (f *recreationFixture) deleteCopy(t *testing.T) {
+	t.Helper()
+	f.aside = filepath.Join(t.TempDir(), "aside")
+	require.NoError(t, os.Rename(f.wc.Dir(), f.aside))
+}
+
+// gitState returns the deleted copy's index bytes and the names of the
+// repository's object files.
+func (f recreationFixture) gitState(t *testing.T) ([]byte, []string) {
+	t.Helper()
+	index, err := os.ReadFile(filepath.Join(f.wc.gitDir, "index"))
+	require.NoError(t, err)
+	objects := filepath.Join(runGit(t, f.repo, "rev-parse", "--path-format=absolute", "--git-common-dir"), "objects")
+	var names []string
+	require.NoError(t, filepath.WalkDir(objects, func(name string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			names = append(names, name)
+		}
+		return err
+	}))
+	return index, names
+}
+
+// folderContents lists every entry under dir with its type, permissions and,
+// for a file or link, its content or target.
+func folderContents(t *testing.T, dir string) []string {
+	t.Helper()
+	var entries []string
+	require.NoError(t, filepath.WalkDir(dir, func(name string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		entry := name + " " + info.Mode().String()
+		switch {
+		case info.Mode().IsRegular():
+			raw, err := os.ReadFile(name)
+			if err != nil {
+				return err
+			}
+			entry += " " + string(raw)
+		case info.Mode()&fs.ModeSymlink != 0:
+			target, err := os.Readlink(name)
+			if err != nil {
+				return err
+			}
+			entry += " " + target
+		}
+		entries = append(entries, entry)
+		return nil
+	}))
+	return entries
+}
+
+// changeIndex rewrites the deleted copy's index file through change.
+func changeIndex(t *testing.T, f recreationFixture, change func([]byte)) {
+	t.Helper()
+	path := filepath.Join(f.wc.gitDir, "index")
+	raw, err := os.ReadFile(path)
+	require.NoError(t, err)
+	change(raw)
+	require.NoError(t, os.WriteFile(path, raw, 0o644))
+}

@@ -17,6 +17,14 @@ type (
 	CopyAdvance struct {
 		// Folder identifies the registered directory even after reopening it.
 		Folder WorkingCopyFolder `json:"folder"`
+		// Registration identifies the copy's registration in the project's
+		// repository (<common git folder>/worktrees/<name>), which keeps the
+		// copy's HEAD and index. The update's checks require this
+		// registration as well as Folder, so a registration replaced under
+		// the same name is a different copy. After the folder is deleted,
+		// only this registration still holds its staged files, and
+		// RecreateCopy recreates the copy from it.
+		Registration WorkingCopyFolder `json:"registration"`
 		// Branch is the checked-out local branch whose ref the update moves.
 		Branch string `json:"branch"`
 		// From is the commit the branch must name before the update.
@@ -89,16 +97,34 @@ var (
 	errCopyAdvanceDirty = errors.New("the working copy changed before Git installed the update")
 )
 
+// NewCopyAdvance binds an update of branch from one commit to another to the
+// copy's folder and its registration, as they are now. beginCopyAdvance
+// saves its result before changing files; tests that seed a held update use
+// it too, so they hold the same identities as production.
+func (w WorkingCopy) NewCopyAdvance(branch, from, to string) (CopyAdvance, error) {
+	if err := w.opened(); err != nil {
+		return CopyAdvance{}, err
+	}
+	folder, err := folderIdentity(w.dir)
+	if err != nil {
+		return CopyAdvance{}, err
+	}
+	registration, err := folderIdentity(w.gitDir)
+	if err != nil {
+		return CopyAdvance{}, fmt.Errorf("identify the working copy's registration: %w", err)
+	}
+	return CopyAdvance{Folder: folder, Registration: registration, Branch: branch, From: from, To: to}, nil
+}
+
 // beginCopyAdvance binds the commits to the checkout and saves the update
 // before the caller cleans prepared files or installs the new tree.
 func (w WorkingCopy) beginCopyAdvance(
 	ctx context.Context, branch, from, to string, journal CopyAdvanceJournal,
 ) (CopyAdvance, error) {
-	folder, err := w.workingCopyFolder()
+	update, err := w.NewCopyAdvance(branch, from, to)
 	if err != nil {
 		return CopyAdvance{}, err
 	}
-	update := CopyAdvance{Folder: folder, Branch: branch, From: from, To: to}
 	if err := journal.Save(ctx, update); err != nil {
 		return CopyAdvance{}, err
 	}
@@ -110,11 +136,11 @@ func (w WorkingCopy) beginCopyAdvance(
 func (w WorkingCopy) InspectCopyAdvance(
 	ctx context.Context, update CopyAdvance,
 ) (CopyAdvanceObservation, error) {
-	folder, err := w.workingCopyFolder()
+	current, err := w.NewCopyAdvance(update.Branch, update.From, update.To)
 	if err != nil {
 		return CopyAdvanceObservation{}, err
 	}
-	if folder != update.Folder {
+	if current != update {
 		return CopyAdvanceObservation{State: CopyAdvanceDifferentFolder}, nil
 	}
 	branch, facts, err := w.readFacts(ctx)
@@ -207,8 +233,8 @@ func (w WorkingCopy) inspectCopyWithoutDelta(
 // FinishCopyAdvance moves only the recorded branch ref. Its caller authorizes
 // it only for the current assignment after inspecting the installed checkout.
 func (w WorkingCopy) FinishCopyAdvance(ctx context.Context, update CopyAdvance) error {
-	folder, err := w.workingCopyFolder()
-	if err != nil || folder != update.Folder {
+	current, err := w.NewCopyAdvance(update.Branch, update.From, update.To)
+	if err != nil || current != update {
 		return errors.Join(errHeadMoved, err)
 	}
 	branch, err := w.git(ctx, w.dir, nil, "symbolic-ref", "--quiet", "HEAD")
@@ -299,8 +325,8 @@ func copyAdvancePaths(out string) []string {
 func (w WorkingCopy) installCopyAdvance(
 	ctx context.Context, update CopyAdvance, journal CopyAdvanceJournal, afterFiles func(),
 ) error {
-	folder, err := w.workingCopyFolder()
-	if err != nil || folder != update.Folder {
+	current, err := w.NewCopyAdvance(update.Branch, update.From, update.To)
+	if err != nil || current != update {
 		return errors.Join(ErrCopyAdvanceInterrupted, err)
 	}
 	if err := w.refuseIgnoredAdvance(ctx, update.From, update.To); err != nil {

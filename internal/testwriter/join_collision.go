@@ -84,7 +84,7 @@ func (w WorkingCopy) SliceJoinConflicts(ctx context.Context, branch, base string
 func (w WorkingCopy) IgnoredAdvancePaths(
 	ctx context.Context, head, result string, folder WorkingCopyFolder,
 ) (paths []string, current bool, err error) {
-	observed, err := w.workingCopyFolder()
+	observed, err := folderIdentity(w.dir)
 	if err != nil || observed != folder {
 		return nil, false, err
 	}
@@ -315,18 +315,19 @@ func (w WorkingCopy) refuseIgnoredAdvance(ctx context.Context, head, result stri
 	if err != nil || len(paths) == 0 {
 		return err
 	}
-	folder, err := w.workingCopyFolder()
+	folder, err := folderIdentity(w.dir)
 	if err != nil {
 		return err
 	}
 	return &IgnoredAdvanceCollision{Head: head, Result: result, Folder: folder, PathCount: len(paths)}
 }
 
-// workingCopyFolder identifies the directory without following a replacement
-// symbolic link at the registered checkout path.
-func (w WorkingCopy) workingCopyFolder() (WorkingCopyFolder, error) {
+// folderIdentity identifies the directory at path without following a
+// symbolic link there, such as one replacing a registered checkout. Anything
+// other than a directory is ErrFolderInUse.
+func folderIdentity(path string) (WorkingCopyFolder, error) {
 	var info unix.Stat_t
-	if err := unix.Lstat(w.dir, &info); err != nil {
+	if err := unix.Lstat(path, &info); err != nil {
 		return WorkingCopyFolder{}, err
 	}
 	if info.Mode&unix.S_IFMT != unix.S_IFDIR {
