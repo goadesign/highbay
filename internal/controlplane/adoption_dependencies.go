@@ -358,7 +358,7 @@ func (c *ControlPlane) finishAdoptionDependencyCheck(
 	case found.State == "unresolved":
 		check.State = "failed"
 		check.Message = "Highbay couldn’t load this commit’s Go dependencies. " +
-			"Check that Go can load them on the machine running Highbay, then retry on this commit."
+			"Check that Go can load them on the machine running Highbay."
 	case found.State == "update":
 		check.State, check.Block = "update", found.Block
 	default:

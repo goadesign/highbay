@@ -102,7 +102,7 @@ func TestSavedDependencyCheckResumesOnlyWhenItsGoCommandsStopped(t *testing.T) {
 		assert.NotEqual(t, s.pending.OpID, resumed.OpID, "the request starts the check afresh")
 		assert.Equal(t, "failed", resumed.State, "the controlled Go cannot list the module graph")
 		assert.Equal(t, "Highbay couldn’t load this commit’s Go dependencies. "+
-			"Check that Go can load them on the machine running Highbay, then retry on this commit.",
+			"Check that Go can load them on the machine running Highbay.",
 			resumed.Message)
 	})
 	t.Run("a helper still holds the folder of another commit", func(t *testing.T) {
@@ -669,6 +669,9 @@ func TestLoadAdoptionValidatesSavedChecks(t *testing.T) {
 			s.Dependencies.State, s.Dependencies.StartedAt = "cleanup_failed", time.Time{}
 		}, "dependency check has no start time"},
 		{"missing update details", func(s *savedAdoption) { s.Dependencies.State = "update" }, "invalid saved dependency update"},
+		{"unreadable manifest without guidance", func(s *savedAdoption) {
+			s.Dependencies.State = "unreadable_manifest"
+		}, "saved unreadable manifest has no guidance"},
 		{"invalid current baseline operation", func(s *savedAdoption) { s.Baseline.OpID = "incomplete" }, "saved baseline has an invalid operation ID"},
 		{"invalid previous baseline state", func(s *savedAdoption) { s.PreviousBaseline.State = "unknown" }, "invalid saved baseline"},
 		{"missing running baseline start time", func(s *savedAdoption) { s.Baseline.State = "running" }, "saved baseline has no start time"},
