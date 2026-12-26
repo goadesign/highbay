@@ -9,7 +9,14 @@ import {
   Button, DetailPane, FileReviewPager, FileReviewRows, FileReviewVersions, ModalDialog, useFocusOnRemoval,
 } from "./ui";
 import { openBuildExitRequest } from "./workspace-build-agreements";
-import type { WorkspaceRequest } from "./workspace-route";
+import type { WorkspaceActionAvailability, WorkspaceRequest } from "./workspace-route";
+
+// OpenBuildExit pairs the direct Set aside action for the open build's first
+// request with its current workspace action availability.
+export interface OpenBuildExit {
+  availability: WorkspaceActionAvailability;
+  open: () => void;
+}
 
 interface CopyUpdateActions {
   disabled: boolean;
@@ -31,29 +38,29 @@ const copyUpdateActions: Partial<Record<WorkingCopyUpdateReview["status"], {
 const retryCopyLabel = "Try again with a new copy";
 
 export function WorkspaceCopyUpdates({
-  workspace, updates = workspace.working_copy_updates, withinDetail, onEndOpenBuild, ...actions
+  workspace, updates = workspace.working_copy_updates, withinDetail, endOpenBuild, ...actions
 }: CopyUpdateActions & {
   workspace: WorkspaceOverview;
   updates?: WorkingCopyUpdate[];
   withinDetail?: boolean;
-  onEndOpenBuild?: () => void;
+  endOpenBuild?: OpenBuildExit;
 }) {
   const target = workspace.open_build?.target_progress;
   const buildState = `${workspace.open_build?.started_at ?? ""} ${target?.target.id ?? ""} ${target?.paused ?? false} ${target?.setup.progress.state ?? ""}`;
   const exitRequest = openBuildExitRequest(workspace);
   return updates.map((update) => (
     <CopyUpdateNotice key={update.id} update={update} buildState={buildState} exitRequest={exitRequest}
-      onEndOpenBuild={onEndOpenBuild} withinDetail={withinDetail} {...actions} />
+      endOpenBuild={endOpenBuild} withinDetail={withinDetail} {...actions} />
   ));
 }
 
 function CopyUpdateNotice({
-  update, buildState, exitRequest, onEndOpenBuild, withinDetail, disabled, request, onRefresh,
+  update, buildState, exitRequest, endOpenBuild, withinDetail, disabled, request, onRefresh,
 }: CopyUpdateActions & {
   update: WorkingCopyUpdate;
   buildState: string;
   exitRequest: { title: string; hasDependents: boolean } | undefined;
-  onEndOpenBuild?: () => void;
+  endOpenBuild?: OpenBuildExit;
   withinDetail?: boolean;
 }) {
   const [opened, setOpened] = useState(false);
@@ -85,7 +92,7 @@ function CopyUpdateNotice({
         </Button>
       </div>
       {opened ? <CopyUpdateReview update={update} buildState={buildState} exitRequest={exitRequest}
-        onEndOpenBuild={onEndOpenBuild} withinDetail={withinDetail} roleName={roleName}
+        endOpenBuild={endOpenBuild} roleName={roleName}
         disabled={disabled} request={request} returnFocusTo={opener} onClose={() => setOpened(false)}
         onResolved={() => { setOpened(false); onRefresh(); }} /> : null}
     </section>
@@ -93,13 +100,12 @@ function CopyUpdateNotice({
 }
 
 function CopyUpdateReview({
-  update, buildState, exitRequest, onEndOpenBuild, withinDetail, roleName, disabled, request, returnFocusTo, onClose, onResolved,
+  update, buildState, exitRequest, endOpenBuild, roleName, disabled, request, returnFocusTo, onClose, onResolved,
 }: Omit<CopyUpdateActions, "onRefresh"> & {
     update: WorkingCopyUpdate;
     buildState: string;
     exitRequest: { title: string; hasDependents: boolean } | undefined;
-    onEndOpenBuild?: () => void;
-    withinDetail?: boolean;
+    endOpenBuild?: OpenBuildExit;
     roleName: string;
     returnFocusTo: React.RefObject<HTMLButtonElement | null>;
     onClose: () => void;
@@ -126,7 +132,7 @@ function CopyUpdateReview({
   const previousPreparation = review?.previous_preparation;
   const previousFolder = previousPreparation?.folder;
   const canRetryRecreation = action?.resolution === "recreate" && previousPreparation !== undefined;
-  const canEndBuildDirect = review?.status === "registration_gone" && exitRequest !== undefined && onEndOpenBuild !== undefined;
+  const canEndBuildDirect = review?.status === "registration_gone" && exitRequest !== undefined && endOpenBuild !== undefined;
   const recreationOpen = confirmRecreation !== undefined && action?.resolution === "recreate" &&
     confirmRecreation.previous?.id === previousPreparation?.id;
   const releaseDeletedOpen = confirmReleaseDeleted && action?.resolution === "release_deleted";
@@ -207,10 +213,7 @@ function CopyUpdateReview({
           {review === undefined
             ? error === undefined ? <p role="status">Checking the working copy…</p> : null
             : <>
-              <p id={effectID}>{copyUpdateEffect(review.status, exitRequest, update.branch, {
-                directExit: canEndBuildDirect,
-                withinDetail: Boolean(withinDetail),
-              })}</p>
+              <p id={effectID}>{copyUpdateEffect(review.status, exitRequest, update.branch, canEndBuildDirect)}</p>
               {previousPreparation === undefined ? null : previousFolder === undefined
                 ? <p>Highbay couldn’t find the folder from the last unverified attempt.</p>
                 : <p>Files from the last unverified attempt stay at:<br />
@@ -220,7 +223,11 @@ function CopyUpdateReview({
           <div className="adoption-actions">
             {canEndBuildDirect ? (
               <>
-                <Button variant="primary" disabled={disabled} aria-describedby={effectID} onClick={onEndOpenBuild}>
+                <Button variant="primary"
+                  disabled={endOpenBuild.availability === "unavailable"}
+                  aria-disabled={endOpenBuild.availability === "reconnecting" || undefined}
+                  aria-describedby={effectID}
+                  onClick={endOpenBuild.availability === "available" ? endOpenBuild.open : undefined}>
                   Set aside…
                 </Button>
                 <Button variant="secondary" disabled={disabled} busy={busy} onClick={checkAgain}>Check again</Button>
@@ -340,7 +347,7 @@ function copyUpdateEffect(
   status: WorkingCopyUpdateReview["status"],
   exitRequest: { title: string; hasDependents: boolean } | undefined,
   branch: string,
-  options: { directExit: boolean; withinDetail: boolean },
+  directExit: boolean,
 ): string {
   switch (status) {
     case "ready_to_finish":
@@ -362,15 +369,11 @@ function copyUpdateEffect(
     case "copy_replaced":
       return "A file or folder is now at this path without a matching Git working copy. Check its contents and save any files you want to keep elsewhere, then move it aside and check again.";
     case "registration_gone": {
-      if (exitRequest === undefined) {
+      if (!directExit || exitRequest === undefined) {
         return "This folder and its Git staging state are gone while an open build is using it. End the open build first. When the build ends, reopen Review working copy.";
       }
       const dependents = exitRequest.hasDependents ? " Dependent requests return for review." : "";
-      if (options.directExit) {
-        return `This folder and its Git staging state are gone while an open build is using it. Set “${exitRequest.title}” aside to end the build.${dependents} When the build ends, reopen Review working copy.`;
-      }
-      const menu = options.withinDetail ? "In this build" : "In the build";
-      return `This folder and its Git staging state are gone while an open build is using it. Under “${menu}”, open the actions menu for “${exitRequest.title}” and choose Set aside.${dependents} When the build ends, reopen Review working copy.`;
+      return `This folder and its Git staging state are gone while an open build is using it. Set “${exitRequest.title}” aside to end the build.${dependents} When the build ends, reopen Review working copy.`;
     }
     case "registration_changed":
       return "Git links this path to a different working copy, or links the original copy to another folder. If you moved the original folder with its Git setup, return it here, then check again.";

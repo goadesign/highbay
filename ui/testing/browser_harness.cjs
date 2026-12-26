@@ -3222,9 +3222,38 @@ async function runDeletedCopyReleaseScenario(dt, input) {
     });
     assert.equal(response.status, 204, key);
   };
-  const tapKey = async (key, windowsVirtualKeyCode) => {
+  const gateRequest = async (key, action, reply) => {
+    const response = await fetch(input.origin + "/__test/" + action, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, ...reply }),
+    });
+    if (!response.ok) throw new Error("The deleted-copy fixture could not " + action + " " + key);
+  };
+  const overview = "GET /workspace/overview";
+  const unavailable = { status: 503, body: {
+    name: "unavailable", id: "fixture", message: "Temporarily unavailable.", temporary: true, timeout: false, fault: false,
+  } };
+  const reconnecting = `document.querySelector('.recovery-banner')?.textContent.includes('Reconnecting to the Highbay server')`;
+  const beginBuildReconnect = async () => {
+    await gateRequest(overview, "hold");
+    await gateRequest("GET /change-updates", "reply", unavailable);
+    await wait(reconnecting, "The failed change feed did not put the workspace into reconnect");
+  };
+  const finishBuildReconnect = async () => {
+    await gateRequest(overview, "wait-held");
+    await gateRequest(overview, "release");
+    await wait(`!(${reconnecting})`, "The fresh overview did not restore the workspace");
+  };
+  const returnToBuildTab = async () => {
+    const other = await openTab(dt);
+    try {
+      await wait("document.visibilityState === 'hidden'", "The Build tab did not become hidden");
+    } finally {
+      await closeTab(dt, tab, other);
+    }
+  };
+  const tapKey = async (key, windowsVirtualKeyCode, code = key) => {
     for (const type of ["keyDown", "keyUp"]) {
-      await tab.dt.send("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode }, tab.sessionId);
+      await tab.dt.send("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode }, tab.sessionId);
     }
   };
   const viewports = BRIEF_VIEWPORTS.filter(([, , label]) => label !== "tablet" && label !== "small-phone");
@@ -3263,12 +3292,16 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   await wait(`document.activeElement === (${openFile})`, "Back did not return focus to the affected file row");
 
   // Step 2: Open existing Set aside confirmation directly from the blocked review;
-  // verify Cancel on desktop and Escape on phone return focus to Set aside… inside
-  // the exact open review pane, then confirm Set aside to end the build and land on Work.
+  // capture the dialog after its entry animation, verify Cancel on desktop and
+  // Escape on phone return focus to Set aside… inside the exact open review pane,
+  // verify reconnect keeps the button node/focus/copy with aria-disabled and lets
+  // Escape dismiss Set aside back to Set aside… before reopening and confirming.
   await evaluate(tab, `(${endBuildDirect}).focus()`);
   await pressEnter(tab);
-  await wait(`Boolean(${confirmSetAside}) && Boolean(${cancelSetAside}) && (${setAsideDialog})?.textContent.includes(${JSON.stringify(firstTitle)})`,
-    "Direct Set aside action did not open the existing confirmation dialog for the first request");
+  await wait(`Boolean(${confirmSetAside}) && Boolean(${cancelSetAside}) && (${setAsideDialog})?.textContent.includes(${JSON.stringify(firstTitle)})
+    && (${setAsideDialog}).getAnimations({ subtree: true }).every(a => a.playState !== 'running')`,
+  "Direct Set aside action did not open the existing confirmation dialog for the first request");
+  await capture("deleted-copy-set-aside-dialog", confirmSetAside);
   await evaluate(tab, `(${cancelSetAside}).focus()`);
   await pressEnter(tab);
   await wait(`!(${setAsideDialog}) && Boolean(document.querySelector(".dp")) && document.activeElement === (${endBuildDirect})`,
@@ -3284,10 +3317,65 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   await wait(`!(${setAsideDialog}) && Boolean(document.querySelector(".dp")) && document.activeElement === (${endBuildDirect})`,
     "Escape from Set aside on phone did not return focus to Set aside… inside the review");
   await setViewport(tab, 1440, 900);
-  await evaluate(tab, `(${endBuildDirect}).focus()`);
+
+  // Reconnect while Set aside… is focused: preserve exact node, focus, visual
+  // muted contrast, and direct copy with aria-disabled="true" and no action.
+  const idleEndBuildBg = await evaluate(tab, `(() => {
+    const button = (${endBuildDirect});
+    window.highbayEndBuildDirect = button;
+    return getComputedStyle(button).backgroundColor;
+  })()`);
+  await beginBuildReconnect();
+  await wait(`(() => {
+    const button = (${endBuildDirect});
+    return button && button === window.highbayEndBuildDirect && document.activeElement === button &&
+      !button.disabled && button.getAttribute("aria-disabled") === "true" && button.matches(":focus-visible") &&
+      (${paneCondition})?.textContent.includes(${JSON.stringify(`Set “${firstTitle}” aside to end the build.`)}) &&
+      !(${paneCondition})?.textContent.includes("Under ");
+  })()`, "Set aside… lost its node, focus, aria-disabled, or wording during reconnect");
+  const reconnectingEndBuildStyle = await evaluate(tab, `(() => {
+    const style = getComputedStyle(${endBuildDirect});
+    return { opacity: style.opacity, backgroundColor: style.backgroundColor, cursor: style.cursor };
+  })()`);
+  if (reconnectingEndBuildStyle.opacity !== "1" || reconnectingEndBuildStyle.backgroundColor === idleEndBuildBg ||
+      reconnectingEndBuildStyle.cursor !== "not-allowed") {
+    throw new Error("Reconnecting Set aside… faded or kept its active fill: " + JSON.stringify({
+      idleBackground: idleEndBuildBg, reconnectingEndBuildStyle,
+    }));
+  }
+  await pressEnter(tab);
+  await evaluate(tab, `(${endBuildDirect}).click(), true`);
+  if (await evaluate(tab, `Boolean(${setAsideDialog})`) ||
+      !await evaluate(tab, `document.activeElement === window.highbayEndBuildDirect`)) {
+    throw new Error("Reconnecting Set aside… opened the dialog or lost focus");
+  }
+  await returnToBuildTab();
+  await finishBuildReconnect();
+  await wait(`document.activeElement === window.highbayEndBuildDirect && !window.highbayEndBuildDirect.hasAttribute("aria-disabled")`,
+    "Fresh overview did not restore the focused Set aside… action");
+
+  // Open Set aside, reconnect, press Escape back to the focused Set aside…
+  // control inside the review, recover, then reopen and confirm.
   await pressEnter(tab);
   await wait(`Boolean(${confirmSetAside}) && !(${setAsideDialog}).inert`,
-    "Reopening Set aside did not open its confirmation dialog");
+    "Pressing Enter on restored Set aside… did not open its confirmation dialog");
+  await beginBuildReconnect();
+  await wait(`(${confirmSetAside})?.getAttribute("aria-disabled") === "true" && !(${confirmSetAside})?.disabled`,
+    "Set aside confirmation did not enter aria-disabled reconnect state");
+  await tapKey("Escape", 27);
+  await wait(`!(${setAsideDialog}) && Boolean(document.querySelector(".dp")) &&
+    document.activeElement === window.highbayEndBuildDirect &&
+    !window.highbayEndBuildDirect.disabled &&
+    window.highbayEndBuildDirect.getAttribute("aria-disabled") === "true" &&
+    window.highbayEndBuildDirect.matches(":focus-visible")`,
+  "Escape from Set aside during reconnect did not return focus to the aria-disabled Set aside… button");
+  await returnToBuildTab();
+  await finishBuildReconnect();
+  await wait(`document.activeElement === window.highbayEndBuildDirect && !window.highbayEndBuildDirect.hasAttribute("aria-disabled")`,
+    "Fresh overview after Escape did not restore the focused Set aside… button");
+  await pressEnter(tab);
+  await wait(`Boolean(${confirmSetAside}) && !(${setAsideDialog}).inert`,
+    "Reopening Set aside after reconnect did not open its confirmation dialog");
   await evaluate(tab, `(${confirmSetAside}).click()`);
   await wait(`!(${setAsideDialog}) && (Boolean(${review}) || Boolean(${openProject}))`,
     "Ending the build via Set aside did not return to Work or show Open project");

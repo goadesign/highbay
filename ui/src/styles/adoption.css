@@ -166,6 +166,16 @@
   gap: var(--s2);
 }
 
+.adoption-actions > .ui-button[data-primary-action="true"][aria-disabled="true"]:not(:disabled, [aria-busy="true"]) {
+  background-color: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--muted);
+  cursor: not-allowed;
+  box-shadow: none;
+  opacity: 1;
+  transform: none;
+}
+
 .adoption-card[data-optional-tests] {
   margin-block-start: 0;
   padding: var(--s3) var(--s4);

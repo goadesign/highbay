@@ -229,9 +229,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       onNavigate={onNavigate} />;
   }
 
-  const firstSetAside = workspace.open_build?.target_progress?.phase === "verification_unreadable" || buildBusy
+  const firstSetAside = workspace.open_build?.target_progress?.phase === "verification_unreadable"
     ? undefined : included[0]?.setAside;
-  const onEndOpenBuild = firstSetAside === undefined ? undefined : () => onSelectSetAside(firstSetAside);
+  const endOpenBuild = firstSetAside === undefined ? undefined : {
+    availability: agreementAvailability,
+    open: () => onSelectSetAside(firstSetAside),
+  };
 
   if (address.kind === "project") {
     const hasBuild = heading !== undefined || waitingAgreements.length > 0 || preparingAgreements.length > 0 || missingAgreementTitle;
@@ -279,7 +282,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onNavigate={onNavigate}
         build={<>
           <WorkspaceCopyUpdates workspace={workspace} disabled={disabled}
-            onEndOpenBuild={onEndOpenBuild} request={request} onRefresh={onRefresh} />
+            endOpenBuild={endOpenBuild} request={request} onRefresh={onRefresh} />
           {workspace.tester_check_recovery === undefined || heading !== undefined ? null :
             <WorkspaceTesterCheck check={workspace.tester_check_recovery} adoption={adoption} disabled={disabled} />}
           {build}
@@ -317,7 +320,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         serviceTitles={serviceTitles}
         singleServiceKey={singleServiceKey}
         onPauseBuild={onPauseBuild}
-        onEndOpenBuild={onEndOpenBuild}
+        endOpenBuild={endOpenBuild}
         onNavigate={onNavigate}
         onRefresh={onRefresh}
         adoption={adoption} request={request}

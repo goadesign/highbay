@@ -24,7 +24,7 @@ import type {
 } from "./workspace-route";
 import { WorkspaceLink, WorkspaceStage } from "./ui";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
-import { WorkspaceCopyUpdates } from "./workspace-copy-updates";
+import { WorkspaceCopyUpdates, type OpenBuildExit } from "./workspace-copy-updates";
 
 export interface WorkspaceBuildStageProps {
   workspace: WorkspaceOverview;
@@ -52,7 +52,7 @@ export interface WorkspaceBuildStageProps {
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   onPauseBuild?: () => void;
-  onEndOpenBuild?: () => void;
+  endOpenBuild?: OpenBuildExit;
   onNavigate: (address: WorkspaceAddress) => void;
   onRefresh: () => void;
   adoption: AdoptionController;
@@ -65,7 +65,7 @@ export function WorkspaceBuildStage({
   missingAgreementTitle, agreementRow,
   included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
   buildError, subjectError, buildAvailability, buildRunAction, disconnected, agents,
-  serviceTitles, singleServiceKey, onPauseBuild, onEndOpenBuild, onNavigate, onRefresh, adoption, request, onUpdateBuild,
+  serviceTitles, singleServiceKey, onPauseBuild, endOpenBuild, onNavigate, onRefresh, adoption, request, onUpdateBuild,
 }: WorkspaceBuildStageProps) {
   const team = workspace.team;
   const openBuild = workspace.open_build;
@@ -92,7 +92,7 @@ export function WorkspaceBuildStage({
   const checkNotice = checkAnswer === null ? undefined : <CheckNotice message={checkAnswer} adoption={adoption} />;
   const copyUpdates = (updates: WorkspaceOverview["working_copy_updates"], withinDetail = false) =>
     updates.length === 0 ? undefined : <WorkspaceCopyUpdates workspace={workspace} updates={updates}
-      withinDetail={withinDetail} disabled={disconnected} onEndOpenBuild={onEndOpenBuild}
+      withinDetail={withinDetail} disabled={disconnected} endOpenBuild={endOpenBuild}
       request={request} onRefresh={onRefresh} />;
   const combinedNotice = (updates: WorkspaceOverview["working_copy_updates"]) =>
     checkNotice === undefined ? copyUpdates(updates) : <>{copyUpdates(updates)}{checkNotice}</>;
