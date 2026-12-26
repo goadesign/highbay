@@ -6055,6 +6055,21 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       assert.ok(runningCardHeading !== null, "running check renders the repository card heading");
       assert.equal(doc.activeElement === runningCardHeading && doc.activeElement !== briefHeading(), true,
         "auto-closing output pane after lost opener returns focus to the owning repository card heading");
+
+      // WorkspaceAdoptionCards forwards AdoptionPanel's card heading ref into openAffectedFiles.
+      const listedFinding = {
+        code: "unmarked_generated_files", severity: "warning",
+        title: "Unmarked generated files", detail: "Generated Go files lack markers.",
+        files: { type: "listed", value: { selection: "warn-gen", total: 2, preview: [{ path: "gen/a.go", regular: true }] } },
+      };
+      await show({ ...passed, repository: { ...passed.repository, findings: [listedFinding] } }, undefined);
+      await press("Review affected paths");
+      assert.equal(controller.state.evidence?.kind, "affected_files", "finding link opens affected files evidence");
+      assert.equal(
+        controller.state.evidence?.selection.fallbackFocus?.current === doc.querySelector(".adoption-card h2[data-check-destination]"),
+        true,
+        "WorkspaceAdoptionCards wires AdoptionPanel's heading ref as AffectedFilesPane fallbackFocus",
+      );
     } finally {
       await React.act(() => root.unmount());
       window.close();
@@ -7243,12 +7258,14 @@ test("a migration ready to plan offers Request migration plan once on Discover a
     assert.equal(filesButton === undefined, false, "the review opener");
     await React.act(() => filesButton.click());
     assert.equal(opened.length, 1);
-    const [{ opener, ...selection }] = opened;
+    const [{ opener, fallbackFocus, ...selection }] = opened;
     // The selection comes from the page's module context, so compare its fields as values.
     assert.deepEqual(Object.keys(selection), ["kind", "opID", "commit", "opening"]);
     assert.deepEqual([selection.kind, selection.opID, selection.commit, selection.opening.kind],
       ["imports", "b".repeat(32), startCommit, "list"]);
     assert.equal(opener === filesButton, true, "focus returns to the opener");
+    assert.equal(fallbackFocus?.current === window.document.querySelector(".repair-card h2"), true,
+      "migration affected-files opener passes its card heading ref as fallbackFocus");
 
     // While its reply is pending, the pressed action keeps focus as a busy
     // button and a press sends nothing more (Enter and Space press it the
@@ -19760,37 +19777,50 @@ test("Project channel and live workspace rows preserve reading and focus", async
         const paneBundle = paneMod.exports;
         paneBundle.reportAgentsDocked(true);
         const fallbackRef = { current: null };
-        const renderPanes = ({ showOpener, showUnderlying, showTop }) => React.act(() => {
-          root.render(React.createElement("div", null,
-            React.createElement("h2", { id: "card-fallback", tabIndex: -1, ref: (el) => { fallbackRef.current = el; } }, "Card heading"),
+        const renderPanes = ({
+          showOpener, disableOpener = false, showCard = true, showUnderlying, showTop, fallbackSelector,
+        }) => React.act(() => {
+          root.render(React.createElement("main", null,
+            React.createElement("h1", { id: "stage-fallback", tabIndex: -1, "data-check-destination": "" }, "Stage destination"),
+            showCard ? React.createElement("h2", { id: "card-fallback", tabIndex: -1, "data-check-destination": "",
+              ref: (el) => { fallbackRef.current = el; } }, "Card heading") : null,
             React.createElement("button", { id: "outside-control" }, "Outside"),
-            showOpener ? React.createElement("button", { id: "top-opener" }, "Open top") : null,
+            showOpener ? React.createElement("button", { id: "top-opener", disabled: disableOpener }, "Open top") : null,
             showUnderlying ? React.createElement(paneBundle.DetailPane, {
               place: "side", title: "Underlying detail", returnTo: "work", onClose: () => {},
             }, React.createElement("p", null, "Underlying")) : null,
             showTop ? React.createElement(paneBundle.DetailPane, {
               place: "side", title: "Top detail", returnTo: "work", onClose: () => {},
-              fallbackFocusTo: fallbackRef,
+              fallbackFocusTo: fallbackRef, fallbackFocusSelector: fallbackSelector,
             }, React.createElement("p", null, "Top")) : null,
           ));
         });
-        for (const { description, showOpener, showUnderlying, moveFocus, expected } of [
+        for (const { description, showOpener, disableOpener, showCard = true, showUnderlying, fallbackSelector, moveFocus, expected } of [
           { description: "connected opener takes priority", showOpener: true, showUnderlying: true,
             expected: "#top-opener" },
-          { description: "underlying pane takes priority over the fallback", showOpener: false, showUnderlying: true,
+          { description: "underlying pane takes priority over fallbackFocusTo and fallbackFocusSelector",
+            showOpener: true, disableOpener: true, showUnderlying: true, fallbackSelector: "[data-check-destination]",
             expected: ".dp h2" },
+          { description: "disabled opener falls back to card heading over earlier stage destination",
+            showOpener: true, disableOpener: true, showUnderlying: false, fallbackSelector: "[data-check-destination]",
+            expected: "#card-fallback" },
           { description: "card heading is used when both earlier targets disappear", showOpener: false,
             showUnderlying: false, expected: "#card-fallback" },
+          { description: "missing card heading falls back to fallbackFocusSelector inside main",
+            showOpener: false, showCard: false, showUnderlying: false, fallbackSelector: "[data-check-destination]",
+            expected: "#stage-fallback" },
+          { description: "pane without fallbackFocusSelector ignores stage destination when card heading is absent",
+            showOpener: false, showCard: false, showUnderlying: false, expected: "body" },
           { description: "closing leaves focus moved outside the pane", showOpener: false, showUnderlying: false,
-            moveFocus: "#outside-control", expected: "#outside-control" },
+            fallbackSelector: "[data-check-destination]", moveFocus: "#outside-control", expected: "#outside-control" },
         ]) {
-          renderPanes({ showOpener: true, showUnderlying, showTop: false });
+          renderPanes({ showOpener: true, showCard: true, showUnderlying, showTop: false, fallbackSelector });
           React.act(() => host.querySelector("#top-opener").focus());
-          renderPanes({ showOpener: true, showUnderlying, showTop: true });
+          renderPanes({ showOpener: true, showCard: true, showUnderlying, showTop: true, fallbackSelector });
           if (moveFocus !== undefined) React.act(() => host.querySelector(moveFocus).focus());
-          renderPanes({ showOpener, showUnderlying, showTop: true });
-          renderPanes({ showOpener, showUnderlying, showTop: false });
-          const destination = host.querySelector(expected);
+          renderPanes({ showOpener, disableOpener, showCard, showUnderlying, showTop: true, fallbackSelector });
+          renderPanes({ showOpener, disableOpener, showCard, showUnderlying, showTop: false, fallbackSelector });
+          const destination = expected === "body" ? dom.window.document.body : host.querySelector(expected);
           assert.ok(destination !== null, description);
           assert.equal(dom.window.document.activeElement === destination, true, description);
         }
@@ -24778,19 +24808,20 @@ test("Check again on a blocked commit says so once its own read still finds the 
     const root = createRoot(dom.window.document.getElementById("root"));
     // Each Check again read stays open until the test settles it.
     const reads = [];
+    let blockerFallback;
     // Each workspace read returns a new adoption object, as a refresh does.
-    const read = (commit = "1".repeat(40)) => ({
+    const read = (commit = "1".repeat(40), files = noFindingFiles) => ({
       repository: {
         class: "go", source: "committed_tree", commit, dirty: false, module_path: "example.com/orders",
         main_packages: [],
-        findings: [{ code: "go_work_present", severity: "blocker", title: "Go workspace files", detail: "Found go.work.", files: noFindingFiles }],
+        findings: [{ code: "go_work_present", severity: "blocker", title: "Go workspace files", detail: "Found go.work.", files }],
       },
       next_action: "resolve_findings",
     });
     const show = (adoption) => ReactDOM.flushSync(() => root.render(React.createElement(panelModule.exports.AdoptionPanel, {
       adoption, disabled: false, startingBaseline: false, baselineError: null,
       onRunBaseline: () => {}, onOpenOutput: () => {}, onOpenBaselineOutput: () => {}, onStartRepair: () => {},
-      renderFindingFiles: () => null,
+      renderFindingFiles: (_files, _title, fallbackFocus) => { blockerFallback = fallbackFocus; return null; },
       onRefresh: () => new Promise((resolve) => { reads.push(resolve); }),
     })));
     // settle answers one read and waits for React to apply the panel's update.
@@ -24828,6 +24859,11 @@ test("Check again on a blocked commit says so once its own read still finds the 
     assert.equal(button().textContent, "Check again");
     assert.equal(status(), "", "a check whose read was not shown says nothing");
 
+    // RepositoryBlockers receives AdoptionPanel's bound heading ref through renderFindingFiles.
+    show(read("1".repeat(40), { type: "listed", value: { selection: "block-work", total: 1, preview: [{ path: "go.work", regular: true }] } }));
+    assert.equal(blockerFallback?.current === dom.window.document.querySelector(".adoption-blockers h1[data-check-destination]"),
+      true, "RepositoryBlockers forwards its heading ref via AdoptionPanel's renderFindingFiles binding");
+
     ReactDOM.flushSync(() => root.unmount());
   } finally {
     Object.assign(globalThis, previous);
@@ -24863,11 +24899,24 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
     let failNext = true;
     let rechecked = false;
     const onClose = () => root.render(null);
+    const main = document.createElement("main");
+    const stageHeading = document.createElement("h1");
+    stageHeading.tabIndex = -1;
+    stageHeading.setAttribute("data-check-destination", "");
+    stageHeading.textContent = "Stage destination";
+    const cardHeading = document.createElement("h2");
+    cardHeading.tabIndex = -1;
+    cardHeading.setAttribute("data-check-destination", "");
+    cardHeading.textContent = "Card heading";
     const opener = document.createElement("button");
-    document.body.append(opener);
+    main.append(stageHeading, cardHeading, opener);
+    document.body.append(main);
     opener.focus();
     const props = {
-      selection: { kind: "finding", selection: "warn-gen", title: "Unmarked generated files", opening: { kind: "list" }, opener },
+      selection: {
+        kind: "finding", selection: "warn-gen", title: "Unmarked generated files",
+        opening: { kind: "list" }, opener, fallbackFocus: { current: cardHeading },
+      },
       actionAvailability: "available", onClose, onRecheck: () => { rechecked = true; },
       request: async (operation, payload) => {
         requests.push({ operation, ...payload });
@@ -24980,6 +25029,48 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
     await React.act(async () => document.querySelector('button[aria-label="Back to affected paths"]').click());
     assert.deepEqual(pagePaths(), [], "a stale file read invalidates its parent list");
     assert.equal(document.activeElement === button("Check again"), true, "Back focuses the recovery action for the replaced list");
+
+    // Closing AffectedFilesPane while reconnect disables its opener focuses cardHeading over stageHeading,
+    // clears the previous search draft on reopen, falls back to stageHeading without fallbackFocus, and preserves moved focus.
+    await React.act(async () => root.render(null));
+    opener.focus();
+    await React.act(async () => root.render(React.createElement(view.exports.AffectedFilesPane, { ...props, key: "reconnect-esc" })));
+    const reconnectInput = document.querySelector('input[aria-label="Find a path"]');
+    reconnectInput.attachEvent = () => {};
+    reconnectInput.detachEvent = () => {};
+    await React.act(() => {
+      reconnectInput.focus();
+      setValue.call(reconnectInput, "stale-draft");
+      reconnectInput.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    });
+    opener.disabled = true;
+    await React.act(async () => root.render(React.createElement(view.exports.AffectedFilesPane, {
+      ...props, key: "reconnect-esc", actionAvailability: "reconnecting",
+    })));
+    await React.act(async () => {
+      document.querySelector(".dp h2").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    });
+    assert.equal(document.activeElement === cardHeading && document.activeElement !== stageHeading, true,
+      "Escape during reconnect focuses fallbackFocus heading over earlier stage destination");
+    opener.disabled = false;
+    await React.act(async () => root.render(React.createElement(view.exports.AffectedFilesPane, { ...props, key: "reopen-clean" })));
+    assert.equal(document.querySelector('input[aria-label="Find a path"]').value, "",
+      "reopening AffectedFilesPane after Escape clears the previous search draft");
+
+    const embeddedOpener = document.createElement("button");
+    main.append(embeddedOpener);
+    embeddedOpener.focus();
+    await React.act(async () => root.render(null));
+    await React.act(async () => root.render(React.createElement(view.exports.AffectedFilesPane, {
+      ...props, key: "stage-fallback",
+      selection: { kind: "finding", selection: "warn-gen", title: "Embedded review", opening: { kind: "list" }, opener: embeddedOpener },
+    })));
+    embeddedOpener.remove();
+    await React.act(async () => {
+      document.querySelector(".dp h2").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    });
+    assert.equal(document.activeElement === stageHeading, true,
+      "closing after an embedded opener unmounts falls back to the surviving stage [data-check-destination]");
   } finally {
     await React.act(async () => root.unmount());
     Object.assign(globalThis, previous);
@@ -25932,6 +26023,99 @@ test("ignored collision paths group siblings, page up front, and return focus fr
     await React.act(async () => tail().querySelector("button").click());
     assert.equal(document.activeElement.textContent, "Reopen current paths");
     assert.equal(scrolled.at(-1), "Reopen current paths");
+  } finally {
+    await React.act(async () => root.unmount());
+    dom.window.close();
+    Object.assign(globalThis, previous);
+  }
+});
+
+test("QuickMessagePopover keeps suggestion chips and Cancel reply usable while reconnecting", async () => {
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/features/agents/quick-message.tsx")],
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+  });
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { JSDOM } = uiRequire("jsdom");
+  const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", {
+    url: "http://localhost/views", pretendToBeVisual: true,
+  });
+  const rafs = [];
+  dom.window.requestAnimationFrame = (cb) => { rafs.push(cb); return rafs.length; };
+  dom.window.HTMLTextAreaElement.prototype.attachEvent = () => {};
+  dom.window.HTMLTextAreaElement.prototype.detachEvent = () => {};
+  const runtime = {
+    window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true,
+    HTMLElement: dom.window.HTMLElement, HTMLFormElement: dom.window.HTMLFormElement,
+    DocumentFragment: dom.window.DocumentFragment, Element: dom.window.Element, Node: dom.window.Node,
+    getComputedStyle: dom.window.getComputedStyle,
+  };
+  const previous = Object.fromEntries(Object.keys(runtime).map((name) => [name, globalThis[name]]));
+  Object.assign(globalThis, runtime);
+  const view = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: view, exports: view.exports, require: (id) => (
+      id === "@goadesign/model-viewer" ? { ModelViewer: () => null }
+        : id === "@xterm/xterm" ? { Terminal: class {} }
+          : id === "@xterm/addon-fit" ? { FitAddon: class {} } : uiRequire(id)
+    ), console, URL, URLSearchParams, Intl, TextEncoder, ...runtime,
+  });
+  const document = dom.window.document;
+  const root = createRoot(document.getElementById("root"));
+  const roles = [{ role: "guide", handle: "guide-1", state: "waiting", availability: "running", has_terminal: false, terminal_managed: false }];
+  const replyTarget = { seq: 7, sender: "guide-1", sender_role: "guide", text: "Keep the existing route?", sent_at: "2026-12-26T00:00:00Z", mentions: [] };
+  const wordsCalls = [];
+  let cancelCalls = 0;
+  let sendCalls = 0;
+  const show = (overrides) => React.act(async () => root.render(React.createElement(view.exports.QuickMessagePopover, {
+    open: true, stage: "design", roles, working: new Set(), words: "", recipient: { to: "team" },
+    busy: false, actionAvailability: "reconnecting", error: null,
+    onClose: () => {}, onWords: (text) => wordsCalls.push(text), onRecipient: () => {},
+    onSend: () => { sendCalls += 1; }, onOpenChannel: () => {}, ...overrides,
+  })));
+  const chips = () => Array.from(document.querySelectorAll(".quick-message-chips button"));
+  const cancelBtn = () => Array.from(document.querySelectorAll(".channel-reply-draft button")).find((el) => el.textContent.trim() === "Cancel reply");
+  const textarea = () => document.querySelector('textarea[aria-label="Quick message"]');
+  const notifySelect = () => document.querySelector('button[aria-label="Notify agent"]');
+  const sendBtn = () => document.querySelector('button[type="submit"]');
+  try {
+    // Reconnecting (!busy): local draft controls stay usable with 0 sends; Notify agent and Send stay disabled.
+    await show({ actionAvailability: "reconnecting", busy: false, words: "" });
+    assert.deepEqual([chips().every((b) => !b.disabled), notifySelect().disabled, sendBtn().disabled, textarea().disabled],
+      [true, true, true, false], "reconnecting keeps suggestion chips and editor usable while locking send controls");
+    await React.act(async () => { chips()[0].click(); });
+    await React.act(async () => { while (rafs.length > 0) rafs.shift()(0); });
+    assert.equal(wordsCalls.length === 1 && sendCalls === 0 && document.activeElement === textarea(), true,
+      "suggestion chip fills draft and focuses editor with zero sends");
+
+    await show({ actionAvailability: "reconnecting", busy: false, words: wordsCalls[0] });
+    const enter = new dom.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    const shiftEnter = new dom.window.KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true, cancelable: true });
+    const imeEnter = new dom.window.KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true });
+    await React.act(async () => { textarea().dispatchEvent(enter); textarea().dispatchEvent(shiftEnter); textarea().dispatchEvent(imeEnter); });
+    assert.deepEqual([sendCalls, enter.defaultPrevented, shiftEnter.defaultPrevented, imeEnter.defaultPrevented],
+      [0, true, false, false], "Enter never sends while reconnecting and Shift+Enter / IME stay untouched");
+
+    const reply = { message: replyTarget, onRead: () => {}, cancel: () => { cancelCalls += 1; } };
+    await show({ actionAvailability: "reconnecting", busy: false, words: "Draft", reply });
+    assert.deepEqual([cancelBtn().disabled, notifySelect().disabled, sendBtn().disabled], [false, true, true],
+      "Cancel reply stays enabled during reconnecting while send controls stay disabled");
+    await React.act(async () => { cancelBtn().click(); });
+    assert.equal(cancelCalls === 1 && sendCalls === 0 && document.activeElement === textarea(), true,
+      "Cancel reply clears reply target and focuses editor with zero sends");
+
+    // Busy (sending) and hard unavailable still disable both suggestion chips and Cancel reply.
+    await show({ actionAvailability: "available", busy: true, words: "" });
+    assert.equal(chips().every((b) => b.disabled) && textarea().readOnly && !textarea().disabled, true, "busy disables chips and keeps editor readOnly");
+    await show({ actionAvailability: "available", busy: true, words: "Sending", reply });
+    assert.equal(cancelBtn().disabled, true, "busy disables Cancel reply");
+    await show({ actionAvailability: "unavailable", busy: false, words: "" });
+    assert.equal(chips().every((b) => b.disabled) && textarea().disabled, true, "unavailable disables chips and editor");
+    await show({ actionAvailability: "unavailable", busy: false, words: "Draft", reply });
+    assert.equal(cancelBtn().disabled, true, "unavailable disables Cancel reply");
   } finally {
     await React.act(async () => root.unmount());
     dom.window.close();

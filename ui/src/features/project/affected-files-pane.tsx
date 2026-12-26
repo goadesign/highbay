@@ -12,9 +12,12 @@ import { ServiceImportSource } from "./service-import-files";
 export type AffectedFileOpening = { kind: "list" } | { kind: "file"; path: string };
 
 // AffectedFilesSelection holds the exact finding or baseline check that the opener named.
+// opener and fallbackFocus are DOM focus destinations used when the pane closes
+// and are excluded from affectedFilesKey.
 export type AffectedFilesSelection = {
   opening: AffectedFileOpening;
   opener: HTMLButtonElement;
+  fallbackFocus?: React.RefObject<HTMLElement | null>;
 } & (
   | { kind: "finding"; selection: string; title: string }
   | { kind: "imports"; opID: string; commit: string }
@@ -127,7 +130,8 @@ export function AffectedFilesPane({ selection, request, actionAvailability, onCl
     : displayFilePath(file)}
     returnTo={file === undefined || direct ? "Discover"
       : selection.kind === "finding" ? "affected paths" : "affected files"}
-    returnFocusTo={selection.opener} bodyRef={body} sourcePositionKey={file} onClose={onClose}
+    returnFocusTo={selection.opener} fallbackFocusTo={selection.fallbackFocus}
+    fallbackFocusSelector="[data-check-destination]" bodyRef={body} sourcePositionKey={file} onClose={onClose}
     back={file === undefined || direct ? undefined : { ref: back, onClick: () => setFile(undefined) }}>
     {direct ? null : <div className="file-review-list" hidden={file !== undefined} aria-busy={loading}>
       {stale ? null : <>

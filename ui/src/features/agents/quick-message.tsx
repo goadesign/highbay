@@ -313,6 +313,7 @@ export function QuickMessagePopover({
   const tester = roles.find((role) => role.role === "test_writer");
   const suggestions = contextualQuickPrompts(stage, working.size > 0);
   const disabled = actionAvailability !== "available";
+  const draftDisabled = busy || actionAvailability === "unavailable";
   const canSend = !busy && !disabled && words.trim() !== "";
 
   useEffect(() => {
@@ -380,7 +381,7 @@ export function QuickMessagePopover({
             <Button
               key={chip.label}
               variant="ghost"
-              disabled={busy || disabled}
+              disabled={draftDisabled}
               onClick={() => {
                 onWords(chip.text);
                 window.requestAnimationFrame(() => {
@@ -409,7 +410,7 @@ export function QuickMessagePopover({
       >
         {reply === undefined ? null : (
           <ChannelReplyDraft message={reply.message} onRead={reply.onRead} serviceTitles={serviceTitles}
-            singleServiceKey={singleServiceKey} disabled={busy || disabled} onCancel={() => {
+            singleServiceKey={singleServiceKey} disabled={draftDisabled} onCancel={() => {
               reply.cancel();
               inputRef.current?.focus({ preventScroll: true });
             }} />
