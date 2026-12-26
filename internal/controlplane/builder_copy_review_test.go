@@ -382,7 +382,10 @@ func TestBuilderCopyReviewChecksIgnoredFilesAtTheAssignedTip(t *testing.T) {
 	_, err = cp.CheckBuildWorkingCopy(user, recheck)
 	assertRefused(t, err, "conflict")
 	assert.ErrorContains(t, err, "Resume the build")
+	// The saved pause already determines the reason the Builder receives.
+	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 	waiting, err := cp.GetBuilderAssignment(builder)
+	cp.assignmentWait, cp.assignmentPoll = 0, 0
 	require.NoError(t, err)
 	worker, ok := waiting.Work.AsWaiting()
 	require.True(t, ok)
