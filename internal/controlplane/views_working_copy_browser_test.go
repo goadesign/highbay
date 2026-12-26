@@ -82,12 +82,13 @@ func TestViewsPageShowsWorkingCopyFilesInARealBrowser(t *testing.T) {
 		})
 	})
 	// new-build replaces the open build with a new numbered build: its start
-	// time and target change.
+	// time and target change, and the new build starts active.
 	ps.act("new-build", func() {
 		fixture.mu.Lock()
 		defer fixture.mu.Unlock()
 		journey.startedAt = time.Unix(2, 0).UTC().Format(time.RFC3339)
 		journey.nextTarget(fixture, fixture.progress.Target.Agreements)
+		fixture.progress.Paused = false
 	})
 	devtools, stop := startMilestoneBrowser(t)
 	defer stop()
