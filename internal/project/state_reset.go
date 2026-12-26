@@ -75,12 +75,10 @@ type (
 	stateCheckout struct {
 		// path is the checkout's top folder.
 		path string
-		// main is the repository's main working tree, where git worktree
-		// remove runs.
-		main string
 		// gitDir is the checkout's per-worktree Git administration folder.
 		gitDir string
-		// commonDir is the repository's shared Git administration folder.
+		// commonDir is the repository's shared Git administration folder,
+		// passed explicitly to git --git-dir during removal.
 		commonDir string
 	}
 
@@ -93,13 +91,12 @@ type (
 	}
 
 	// pinnedCheckout holds the live directory handles for one confirmed
-	// checkout: its folder, its worktree admin dir, its repository common
-	// Git dir, and (for non-bare repos) its main working tree dir.
+	// checkout: its folder, its worktree admin dir, and its repository's
+	// shared Git administration directory.
 	pinnedCheckout struct {
 		checkout  pinnedDir
 		gitDir    pinnedDir
 		commonDir pinnedDir
-		mainDir   *pinnedDir
 	}
 
 	// checkoutRefusal is why removing the checkout dir would lose work, and
@@ -289,9 +286,9 @@ func firstStateCheckoutDir(cardsDir string) (string, error) {
 }
 
 // pinStateCheckout opens the checkout directory before running Git, inspects
-// it once via inspectStateCheckout, pins the worktree admin, common Git, and
-// non-bare main working tree directories resolved by Git, and confirms the
-// live checkout path still points to the directory opened before inspection.
+// it once via inspectStateCheckout, pins the worktree admin and shared Git
+// directories resolved by Git, and confirms the live checkout path still
+// points to the directory opened before inspection.
 func pinStateCheckout(ctx context.Context, dir string) (pinnedCheckout, error) {
 	unconfirmed := func() error {
 		return &checkoutRefusal{
@@ -316,19 +313,10 @@ func pinStateCheckout(ctx context.Context, dir string) (pinnedCheckout, error) {
 	if err != nil {
 		return pinnedCheckout{}, errors.Join(unconfirmed(), checkoutPin.close(), gitDirPin.close())
 	}
-	var mainDirPin *pinnedDir
-	if checkout.main != checkout.commonDir {
-		pin, err := openPinnedDir(checkout.main)
-		if err != nil {
-			return pinnedCheckout{}, errors.Join(unconfirmed(), checkoutPin.close(), gitDirPin.close(), commonDirPin.close())
-		}
-		mainDirPin = &pin
-	}
 	pinned := pinnedCheckout{
 		checkout:  checkoutPin,
 		gitDir:    gitDirPin,
 		commonDir: commonDirPin,
-		mainDir:   mainDirPin,
 	}
 	if !pinned.matches(checkout) {
 		return pinnedCheckout{}, errors.Join(unconfirmed(), pinned.close())
@@ -362,7 +350,7 @@ func sameResetScope(a, b ResetScope) bool {
 }
 
 // samePinnedCheckouts reports whether two live reset inventories pinned the
-// exact same checkout, worktree admin, common Git, and main directories.
+// exact same checkout, worktree admin, and shared Git directories.
 func samePinnedCheckouts(a, b []pinnedCheckout) bool {
 	if len(a) != len(b) {
 		return false
@@ -409,7 +397,7 @@ func inspectStateCheckout(ctx context.Context, dir string) (stateCheckout, error
 	switch removal.Loss {
 	case controlplane.WorktreeLosesNothing:
 		return stateCheckout{
-			path: dir, main: removal.Main, gitDir: removal.GitDir, commonDir: removal.CommonDir,
+			path: dir, gitDir: removal.GitDir, commonDir: removal.CommonDir,
 		}, nil
 	case controlplane.WorktreeLocked:
 		return refuse("is locked in its repository", "Once nothing uses it, unlock it with git worktree unlock")
@@ -434,14 +422,17 @@ func inspectStateCheckout(ctx context.Context, dir string) (stateCheckout, error
 	}
 }
 
-// removeStateCheckout removes one checkout through its repository. Without
-// --force, Git checks it again just before it deletes it and refuses
-// uncommitted or untracked files, which the setting makes it see whatever the
-// repository's own setting says. Neither check is one step with the deletion:
-// a file written after Git's check is deleted, and so is an ignored file
-// written after the reset's own check.
+// removeStateCheckout removes one checkout through its confirmed shared Git
+// administration directory (--git-dir) without -C repository discovery, so
+// bare repositories work even under safe.bareRepository=explicit and nested
+// repositories elsewhere cannot be discovered. Without --force, Git checks
+// the checkout again just before it deletes it and refuses uncommitted or
+// untracked files (including untracked nested repositories), which the setting
+// makes it see whatever the repository's own setting says. Neither check is
+// one step with the deletion: a file written after Git's check is deleted,
+// and so is an ignored file written after the reset's own check.
 func removeStateCheckout(ctx context.Context, checkout stateCheckout) error {
-	cmd := exec.CommandContext(ctx, "git", "-C", checkout.main, "-c", "core.hooksPath=/dev/null",
+	cmd := exec.CommandContext(ctx, "git", "--git-dir", checkout.commonDir, "-c", "core.hooksPath=/dev/null",
 		"-c", "status.showUntrackedFiles=all", "worktree", "remove", "--", checkout.path)
 	cmd.Env = gitread.Environment()
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -606,19 +597,10 @@ func (d *pinnedDir) matches(target string) bool {
 	return err == nil && current.IsDir() && os.SameFile(d.info, current)
 }
 
-// mainPath returns the main working tree path bound to p.
-func (p *pinnedCheckout) mainPath() string {
-	if p.mainDir != nil {
-		return p.mainDir.path
-	}
-	return p.commonDir.path
-}
-
 // checkoutInfo returns the path metadata captured when p was pinned.
 func (p *pinnedCheckout) checkoutInfo() stateCheckout {
 	return stateCheckout{
 		path:      p.checkout.path,
-		main:      p.mainPath(),
 		gitDir:    p.gitDir.path,
 		commonDir: p.commonDir.path,
 	}
@@ -626,29 +608,24 @@ func (p *pinnedCheckout) checkoutInfo() stateCheckout {
 
 // close releases every open handle owned by p.
 func (p *pinnedCheckout) close() error {
-	return errors.Join(p.checkout.close(), p.gitDir.close(), p.commonDir.close(), p.mainDir.close())
+	return errors.Join(p.checkout.close(), p.gitDir.close(), p.commonDir.close())
 }
 
 // sameAs reports whether p and other pinned the exact same live directories.
 func (p *pinnedCheckout) sameAs(other pinnedCheckout) bool {
 	return p.checkout.sameAs(&other.checkout) &&
 		p.gitDir.sameAs(&other.gitDir) &&
-		p.commonDir.sameAs(&other.commonDir) &&
-		p.mainDir.sameAs(other.mainDir)
+		p.commonDir.sameAs(&other.commonDir)
 }
 
 // matches reports whether fresh names the exact same checkout and repository
 // directories pinned in p and each live path still resolves to p's held open
 // directory identity.
 func (p *pinnedCheckout) matches(fresh stateCheckout) bool {
-	if p.checkout.path != fresh.path || p.gitDir.path != fresh.gitDir ||
-		p.commonDir.path != fresh.commonDir || p.mainPath() != fresh.main {
+	if p.checkout.path != fresh.path || p.gitDir.path != fresh.gitDir || p.commonDir.path != fresh.commonDir {
 		return false
 	}
-	if !p.checkout.matches(fresh.path) || !p.gitDir.matches(fresh.gitDir) || !p.commonDir.matches(fresh.commonDir) {
-		return false
-	}
-	return p.mainDir == nil || p.mainDir.matches(fresh.main)
+	return p.checkout.matches(fresh.path) && p.gitDir.matches(fresh.gitDir) && p.commonDir.matches(fresh.commonDir)
 }
 
 // Error states the refusal for a reset that has removed nothing yet.

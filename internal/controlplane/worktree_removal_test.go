@@ -43,7 +43,7 @@ func TestUncheckedFilesIncludeAListingTooLongToRead(t *testing.T) {
 }
 
 // TestInspectWorktreeRemovalReturnsExactDirsWithSpaces checks that
-// InspectWorktreeRemoval returns Main, GitDir, and CommonDir without splitting
+// InspectWorktreeRemoval returns GitDir and CommonDir without splitting
 // paths on ordinary whitespace.
 func TestInspectWorktreeRemovalReturnsExactDirsWithSpaces(t *testing.T) {
 	t.Parallel()
@@ -62,7 +62,6 @@ func TestInspectWorktreeRemovalReturnsExactDirsWithSpaces(t *testing.T) {
 	removal, err := InspectWorktreeRemoval(t.Context(), worktree)
 	require.NoError(t, err)
 	assert.Equal(t, WorktreeLosesNothing, removal.Loss)
-	assert.Equal(t, repo, removal.Main)
 	assert.Equal(t, filepath.Join(repo, ".git"), removal.CommonDir)
 	assert.Equal(t, filepath.Join(repo, ".git", "worktrees"), filepath.Dir(removal.GitDir))
 }

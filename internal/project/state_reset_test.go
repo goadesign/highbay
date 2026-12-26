@@ -98,11 +98,23 @@ func TestResetRemovesOnlyThisProjectsState(t *testing.T) {
 }
 
 // TestResetPreservesLinkedProjectRootsMonoreposAndSpacedPaths checks that
-// pinning live directory identity preserves valid projects whose repository's
-// main working tree lives outside the project directory (linked Git worktree
-// root or monorepo subdirectory) as well as paths containing spaces, while
-// refusing nil, zero-value, and closed ResetPlans.
+// pinning live directory identity and removing checkouts via explicit
+// --git-dir preserves valid projects whose repository's main working tree
+// lives outside the project directory (linked Git worktree root, bare
+// repository, separate-git-dir repository, or monorepo subdirectory), even
+// under safe.bareRepository=explicit and with spaces in paths or unrelated
+// nested repositories in the repository folder, while refusing nil,
+// zero-value, and closed ResetPlans.
 func TestResetPreservesLinkedProjectRootsMonoreposAndSpacedPaths(t *testing.T) {
+	xdg := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(xdg, "git"), 0o700))
+	require.NoError(t, os.WriteFile(
+		filepath.Join(xdg, "git", "config"),
+		[]byte("[safe]\n\tbareRepository = explicit\n"),
+		0o600,
+	))
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+
 	cases := []struct {
 		name string
 		// setup creates the project workspace directory and returns both the
@@ -124,9 +136,22 @@ func TestResetPreservesLinkedProjectRootsMonoreposAndSpacedPaths(t *testing.T) {
 				seed := resetTestRepository(t, filepath.Join(base, "seed repo"))
 				bareRepo := filepath.Join(base, "bare main.git")
 				resetTestGit(t, base, "clone", "--quiet", "--bare", seed, bareRepo)
+				// An unrelated nested repo inside the bare dir must not affect --git-dir removal.
+				resetTestRepository(t, filepath.Join(bareRepo, "nested-unrelated"))
 				linkedRoot := filepath.Join(base, "bare linked project")
 				resetTestGit(t, bareRepo, "worktree", "add", "--quiet", "-b", "feature/bare", linkedRoot, "HEAD")
 				return linkedRoot, linkedRoot
+			},
+		},
+		{
+			name: "repository with separate git dir",
+			setup: func(t *testing.T, base string) (string, string) {
+				workTree := filepath.Join(base, "separate worktree")
+				gitDir := filepath.Join(base, "separate git dir.git")
+				require.NoError(t, os.MkdirAll(workTree, 0o700))
+				resetTestGit(t, workTree, "init", "--quiet", "--initial-branch=main", "--separate-git-dir", gitDir)
+				resetTestCommit(t, workTree, "service.txt")
+				return workTree, workTree
 			},
 		},
 		{
@@ -195,6 +220,11 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 		{name: "an untracked file in a checkout", refusal: "has uncommitted or untracked files; nothing was removed. Commit or remove them, then run highbay reset again",
 			prepare: func(t *testing.T, _ *State, checkout string) {
 				require.NoError(t, os.WriteFile(filepath.Join(checkout, "notes.txt"), []byte("draft"), 0o600))
+			}},
+		{name: "an untracked nested repository inside a checkout", kept: filepath.Join("nested-repo", "service.txt"),
+			refusal: "has uncommitted or untracked files; nothing was removed. Commit or remove them, then run highbay reset again",
+			prepare: func(t *testing.T, _ *State, checkout string) {
+				resetTestRepository(t, filepath.Join(checkout, "nested-repo"))
 			}},
 		{name: "an ignored file added after confirmation", inspected: true, kept: ".env",
 			refusal: "has files Git ignores, such as .env, that removing it would delete; nothing was removed. " +
