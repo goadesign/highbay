@@ -1,7 +1,8 @@
 // This file checks the owner's recovery actions for a saved update that
 // predates proof of the Git registration: deliberate restoration from current
 // staging, actionable reconciliation states, explicit confirmation for earlier
-// stopped attempts, and metadata-only release.
+// stopped attempts, and metadata-only release. It also checks what build
+// setup says about a missing copy, with and without a review to offer.
 package controlplane
 
 import (
@@ -435,6 +436,58 @@ func TestBuildSetupKeepsStagedWorkInAMissingCopy(t *testing.T) {
 	subject, ok := overview.WorkingCopyUpdates[0].Subject.AsMissingSetupCopy()
 	require.True(t, ok)
 	assert.Equal(t, "offered", subject.State)
+}
+
+// TestBuildSetupNamesWhyAMissingCopyHasNoReview verifies that when Highbay
+// cannot inspect the Git registration a missing copy left, the first setup
+// and a later target's setup both keep the refusal's step and add the
+// inspection's error, and neither offers a review.
+func TestBuildSetupNamesWhyAMissingCopyHasNoReview(t *testing.T) {
+	cp := newBuildControlPlane(t, Options{})
+	ctx := asCaller("alice@example.com", CallerUser)
+	card := buildableChange(t, cp, "chg")
+	build := numberedTargetFixture(t, cp, card, 1)
+	base := writeAssignmentInventoryFixture(t, cp, build.Base, shopInventoryFixture)
+	build.BaseCommits[0], build.Targets[0].BaseCommit = base, base
+	build.TargetSetup = buildTargetSetup{State: "stopped", Step: "prepare_workers", Reason: "Setup was interrupted."}
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &build})
+
+	workspace := cp.currentWorkspaceDir()
+	role := testwriter.TestsRole
+	copy, err := testwriter.MakeCopy(t.Context(), workspace, role, role.Branch(build.Number), base)
+	require.NoError(t, err)
+	// A folder in place of the registration's index fails the inspection's
+	// read of it, while MakeCopy still finds the registration.
+	admin := productionBuildGit(t, copy.Dir(), "rev-parse", "--path-format=absolute", "--git-dir")
+	index := filepath.Join(admin, "index")
+	require.NoError(t, os.Remove(index))
+	require.NoError(t, os.Mkdir(index, 0o700))
+	require.NoError(t, os.Rename(copy.Dir(), filepath.Join(t.TempDir(), "moved-tester")))
+	const step = "return it there before choosing Retry build setup"
+	const cause = "so it offers no review: read the working copy's index"
+
+	result, err := cp.FinishBuildSetup(ctx, &genhighbay.FinishBuildSetupPayload{
+		TargetID: genhighbay.BuildTargetID(build.Targets[0].ID),
+	})
+	require.NoError(t, err)
+	stopped, ok := result.Setup.Progress.AsStopped()
+	require.True(t, ok)
+	assert.Equal(t, "prepare_workers", stopped.Step)
+	assert.Contains(t, stopped.Reason, step)
+	assert.Contains(t, stopped.Reason, cause)
+	overview, err := cp.GetWorkspace(ctx)
+	require.NoError(t, err)
+	assert.Empty(t, overview.WorkingCopyUpdates)
+
+	release, err := cp.holdTargetCopies(t.Context())
+	require.NoError(t, err)
+	_, err = cp.preparePublishedTargetFolders(ctx, build, nil, workspace, "", base)
+	release()
+	require.ErrorIs(t, err, testwriter.ErrFolderInUse)
+	assert.ErrorContains(t, err, step)
+	assert.ErrorContains(t, err, cause)
+	var failure *setupCopyFailure
+	assert.NotErrorAs(t, err, &failure)
 }
 
 // newLegacyReportCopy prepares the older comparison against real commits and

@@ -271,7 +271,9 @@ func (c *ControlPlane) requireWorkingCopyAvailable(slot int) error {
 // prepareWorkingCopy prepares a worker checkout. When the slot has no hold and
 // MakeCopy refuses because the folder is missing while a Git registration
 // survives, it wraps the registration in setupCopyFailure so build setup saves
-// a reviewable offer instead of trapping the owner.
+// a reviewable offer instead of trapping the owner. When Highbay cannot
+// inspect what Git keeps for the path, the refusal keeps its step and adds
+// the inspection's error, which says why build setup offers no review.
 func (c *ControlPlane) prepareWorkingCopy(
 	ctx context.Context, workspace, branch, base string, role testwriter.Role, slot int, serviceKey string,
 ) (testwriter.WorkingCopy, error) {
@@ -286,7 +288,11 @@ func (c *ControlPlane) prepareWorkingCopy(
 		copy, err := testwriter.MakeCopy(ctx, workspace, role, branch, base)
 		if errors.Is(err, testwriter.ErrFolderInUse) {
 			missing, inspectErr := testwriter.InspectMissingCopy(ctx, workspace, role)
-			if inspectErr == nil && missing.Registration.Inode != 0 &&
+			if inspectErr != nil {
+				return testwriter.WorkingCopy{}, fmt.Errorf(
+					"%w Highbay could not inspect what Git keeps for this path, so it offers no review: %w", err, inspectErr)
+			}
+			if missing.Registration.Inode != 0 &&
 				missing.State != testwriter.MissingCopyPresent &&
 				missing.State != testwriter.MissingCopyRegistrationGone {
 				key := serviceKey

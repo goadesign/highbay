@@ -1,6 +1,7 @@
 // This file exercises missing-copy setup recovery, auto-release guards,
 // replacement refusal, guidance-only registration location, and active Tester
-// check guards through real Git checkouts.
+// check guards through real Git checkouts, and the reconciliation reasons a
+// changed copy maps to.
 package controlplane
 
 import (
@@ -669,4 +670,13 @@ func TestPresentCopyStagedInspectionAndStaleRefusal(t *testing.T) {
 	require.NotNil(t, unstagedOnly.SetupSource)
 	assert.False(t, unstagedOnly.SetupSource.StagedEdits)
 	assert.Empty(t, unstagedOnly.SetupSource.Files)
+}
+
+// TestReconciliationRefusesAChangeWithoutAReason verifies that a changed copy
+// without one of InspectCurrentCopy's reasons is an error, never a review
+// that claims changed files.
+func TestReconciliationRefusesAChangeWithoutAReason(t *testing.T) {
+	rec, err := reconciliationFromCurrentCopy(testwriter.CurrentCopyObservation{State: testwriter.CurrentCopyChanged})
+	assert.ErrorContains(t, err, "a change without a known reason (0)")
+	assert.Nil(t, rec)
 }
