@@ -4998,26 +4998,31 @@ The project owner calls
 from **Check again** in Build. The identifiers name the target and
 review returned by the workspace. Highbay preserves the copy and returns
 current `BuildTargetProgress`. The saved review shows ordinary changes that
-need review and counts the ignored files that the assigned branch would
-replace. Open the owner-only path list to locate those files. Each
-check uses the assigned branch's current tip if the branch exists. When
-both conditions clear, the review leaves Build and Needs you and the Builder
-receives a new assignment notice. A replaced target returns `target_changed`
+need review and counts ignored files the switch or update would replace.
+Open the owner-only path list to locate those files. A switch check uses the
+assigned branch's current tip when it exists. An update check uses the exact
+checkout and proposed replay from the saved review. When the obstruction
+clears, the review leaves Build and Needs you. Highbay reissues the assignment
+or resumes checking the Tester's already submitted report. A replaced target returns `target_changed`
 (`409`). A busy copy or paused build returns `conflict` (`409`). If Git has
 an unfinished operation or an index lock, the response identifies it and Build
-keeps the last completed review. A failed Git read or record write returns
+keeps the last completed review. If the checkout or proposed update has changed,
+the check returns `conflict` and lets Highbay retry with a fresh check before
+writing. A failed Git read or record write returns
 `unavailable` (`503`).
 
 #### `list_build_ignored_collision_paths`
 
 The project owner calls
 `GET /build/target/{target_id}/working-copy-reviews/{review_id}/ignored-paths`
-to locate ignored files that currently block a Builder's branch switch.
+to locate ignored files that currently block a Builder's branch switch or
+the advance of an assigned Builder or Tester branch.
 The list is available for an open review while the build is paused. The
 result contains escaped paths relative to the working copy folder and the
 current count. When present, send `next_cursor` as `cursor` for the next
 page. If the live list changes, the continuation returns `conflict`
-(`409`). Open the list again from its first page. A closed review returns
+(`409`). Open the list again from its first page. If the saved update no
+longer matches the current checkout, use **Check again**. A closed review returns
 `not_found` (`404`). Reading these names grants no access to file contents
 and leaves the saved review and assignment untouched.
 

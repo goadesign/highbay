@@ -165,6 +165,8 @@ type (
 		WorkerSlots []savedBuilderWorkerSlot `json:"worker_slots,omitempty"`
 		// CopyReviews holds owner requests, or resumed notices awaiting a Builder read.
 		CopyReviews []builderCopyReview `json:"copy_reviews,omitempty"`
+		// TesterCopyReview holds the current target's single Tester copy review.
+		TesterCopyReview *workingCopyReview `json:"tester_copy_review,omitempty"`
 		// Slices holds the ordered service-slice queue and verification proofs for a Studio build.
 		Slices []sliceAssignment `json:"slices,omitempty"`
 		// AssembledCommit is the combined candidate commit on refs/heads/highbay/build-<n>
@@ -667,7 +669,7 @@ func validateProjectBuilds(state projectBuilds) error {
 	if err := validateStoredCoverageShape(*state.Current); err != nil {
 		return err
 	}
-	if err := state.Current.validateBuilderCopyReviews(); err != nil {
+	if err := state.Current.validateCopyReviews(); err != nil {
 		return err
 	}
 	if attempt := state.Current.MergeAttempt; attempt != nil {
@@ -756,6 +758,7 @@ func (s *cardStore) commitProjectBuilds(ctx context.Context, state projectBuilds
 			_, current := saved.copyReviewByID(string(review.Evidence.ID))
 			return !current
 		})
+		saved.TesterCopyReview = saved.testerCopyReview()
 		state.Current = &saved
 	}
 	data, err := json.Marshal(state)

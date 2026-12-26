@@ -1299,6 +1299,14 @@ retains the staged arrangement. See [diagram layout operations](REFERENCE.md#sav
 
 `internal/testwriter` owns the Builders' and the Tester's working copies—linked Git working copies of the project at `.highbay-build` (or `.highbay-build-1` to `.highbay-build-4`) on slice branches and `.highbay-tests` on `highbay/tests-<n>`—joining each to its branch on the first assignment read, checking build-branch lineage, and preparing, checking and recording accepted tests as a commit on `highbay/tests-<n>`. On a Studio build, `highbay/tests-<n>` starts at `highbay/base-<n>-g0`.
 
+Before advancing an assigned Builder or Tester branch, `internal/testwriter`
+replays its commits onto the new base in Git's object store. It checks the
+files the resulting commit would replace in the current checkout before it
+cleans prepared tests or changes the working files, index, or branch. The
+control plane saves a working copy review for the project owner when ignored
+files block the update. It holds an already submitted Tester report until the
+owner rechecks the copy, then resumes that report through the report checker.
+
 The evaluation module's generated code belongs to the Tester's preparation and
 report check, not to the build start. When the Tester first reads its
 assignment, and again at each report, `Checker.Prepare` and `Checker.Check` in

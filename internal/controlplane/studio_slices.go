@@ -176,6 +176,18 @@ func (c *ControlPlane) rebaseActiveSliceCopy(
 	}
 	outcome, _, facts, err := wc.RebaseSliceOntoBase(ctx, role, sliceBranch, targetBase, location.Implementation, priorBases)
 	if err != nil {
+		var collision *testwriter.IgnoredAdvanceCollision
+		if errors.As(err, &collision) {
+			review := ignoredAdvanceReview(role, sliceBranch, targetBase, collision)
+			recorded, saveErr := c.startBuilderCopyReview(ctx, saved, sl.WorkerSlot, review)
+			if saveErr != nil {
+				return saveErr
+			}
+			if !recorded {
+				return builderAssignmentChanged()
+			}
+			return genhighbay.MakeWorkingCopyBusy(collision)
+		}
 		return err
 	}
 	baseBranch := testwriter.BaseBranch(saved.Number, targetGen)
