@@ -77,8 +77,9 @@ type (
 		// gitDir is the administrative folder the project's repository keeps
 		// for this linked working copy (<common git folder>/worktrees/<name>),
 		// found from the project's side. Every git command on the copy names
-		// it, so the copy's own .git, which its author can rewrite, is never
-		// read.
+		// it, so Git never follows the copy's own .git, which its author can
+		// rewrite; linkedCopy reads that file only to check that it names
+		// this folder.
 		gitDir string
 	}
 )
@@ -88,6 +89,9 @@ const (
 	// Its ".highbay" prefix makes the project's own checks (check_project) skip
 	// it, and the local exclude entry keeps it out of the project's git status.
 	Folder = ".highbay-tests"
+	// maxGitFileSize bounds the .git file linksTo reads. Git writes one
+	// "gitdir: " line naming a path, far shorter than this.
+	maxGitFileSize = 64 << 10
 )
 
 var (
@@ -139,7 +143,9 @@ func CheckIdentity(ctx context.Context, projectDir string) error {
 // without creating anything or writing info/exclude. A project in no git
 // working tree is refused with ErrNotRepository, one whose repository has no
 // commit with ErrNoCommit, and one whose <role.Folder> entry exists and is not
-// a linked working copy of the project's repository with ErrFolderInUse.
+// a linked working copy of the project's repository, or whose .git does not
+// link it back to the registration Git keeps for that path, with
+// ErrFolderInUse.
 func OpenCopy(ctx context.Context, projectDir string, role Role) (WorkingCopy, bool, error) {
 	project, rel, err := resolveProject(ctx, projectDir)
 	if err != nil {
@@ -156,7 +162,7 @@ func OpenCopy(ctx context.Context, projectDir string, role Role) (WorkingCopy, b
 	case !info.IsDir():
 		return WorkingCopy{}, false, folderInUse(role, shquote.Quote(dir)+" is not a folder")
 	}
-	if wc.gitDir, err = registeredCopy(ctx, project, dir, role); err != nil {
+	if wc.gitDir, err = linkedCopy(ctx, project, dir, role); err != nil {
 		return WorkingCopy{}, false, err
 	}
 	return wc, true, nil
@@ -165,8 +171,9 @@ func OpenCopy(ctx context.Context, projectDir string, role Role) (WorkingCopy, b
 // InspectCopy inspects the role's linked working copy of the project in
 // projectDir at <project>/<role.Folder> without creating a folder or branch or
 // writing info/exclude. When <project>/<role.Folder> exists, it verifies that
-// the folder is a linked working copy of the project's repository and returns
-// it with true, nil (or ErrFolderInUse when it is not). When
+// the folder is a linked working copy of the project's repository, linked back
+// to the registration Git keeps for that path, and returns it with true, nil
+// (or ErrFolderInUse when it is not). When
 // <project>/<role.Folder> does not exist, it checks that no other working copy
 // of the repository holds branch (returning ErrBranchInUse when one does) and
 // returns WorkingCopy{}, false, nil.
@@ -183,7 +190,7 @@ func InspectCopy(ctx context.Context, projectDir string, role Role,
 	case err == nil && !info.IsDir():
 		return WorkingCopy{}, false, folderInUse(role, shquote.Quote(dir)+" is not a folder")
 	case err == nil:
-		if wc.gitDir, err = registeredCopy(ctx, project, dir, role); err != nil {
+		if wc.gitDir, err = linkedCopy(ctx, project, dir, role); err != nil {
 			return WorkingCopy{}, false, err
 		}
 		return wc, true, nil
@@ -214,7 +221,8 @@ func InspectCopy(ctx context.Context, projectDir string, role Role,
 //
 // A project in no git working tree is refused with ErrNotRepository, one whose
 // repository has no commit with ErrNoCommit, one whose <role.Folder> entry is
-// not a linked working copy of the repository with ErrFolderInUse, and one
+// not a linked working copy of the repository, or whose .git does not link it
+// back to the registration Git keeps for that path, with ErrFolderInUse, and one
 // where another working copy holds branch when the copy must be created with
 // ErrBranchInUse; nothing is created in these cases.
 func MakeCopy(ctx context.Context, projectDir string, role Role, branch, base string) (WorkingCopy, error) {
@@ -229,7 +237,7 @@ func MakeCopy(ctx context.Context, projectDir string, role Role, branch, base st
 	case err == nil && !info.IsDir():
 		return WorkingCopy{}, folderInUse(role, shquote.Quote(dir)+" is not a folder")
 	case err == nil:
-		if wc.gitDir, err = registeredCopy(ctx, project, dir, role); err != nil {
+		if wc.gitDir, err = linkedCopy(ctx, project, dir, role); err != nil {
 			return WorkingCopy{}, err
 		}
 		if err := excludeFolders(ctx, project, role); err != nil {
@@ -385,11 +393,49 @@ func excludeFolders(ctx context.Context, project string, extra Role) error {
 	return nil
 }
 
+// linkedCopy returns the administrative folder registeredCopy finds for the
+// folder at dir, once dir's own .git file links back to that same folder.
+// Git's registration names a path, not a folder: after the copy is moved away
+// with the file system, any folder put at that path matches it, and Highbay,
+// which runs Git with that registration as the git folder and dir as the
+// working tree, would treat what is there as the copy. So an empty folder,
+// the person's own files, a repository of its own, or another linked copy's
+// checkout is refused with ErrFolderInUse and left as it is. The refusal
+// does not end with folderInUse's plain step: the registration still holds
+// the copy's index, and making the copy again with the path empty drops that
+// registration, so it asks for the moved copy back and says what trying again
+// without it loses. The link shows that a checkout of the registration is at
+// dir now; it says nothing about whether that folder is the one Highbay
+// created.
+func linkedCopy(ctx context.Context, project, dir string, role Role) (string, error) {
+	admin, err := registeredCopy(ctx, project, dir, role)
+	if err != nil {
+		return "", err
+	}
+	linked, err := linksTo(dir, admin)
+	if err != nil {
+		return "", err
+	}
+	if !linked {
+		return "", roleError{
+			sentinel: ErrFolderInUse,
+			msg: fmt.Sprintf("the project's %s entry is not Highbay's working copy (%s does not link back to "+
+				"the working copy the project's repository registers there). The repository still keeps that "+
+				"copy's registration, with its staged changes, for this path; trying again with the path empty "+
+				"starts the copy over from its branch without them. Move this folder out of the project and put "+
+				"the working copy you moved back in its place, then try again",
+				role.Folder, shquote.Quote(dir)),
+		}
+	}
+	return admin, nil
+}
+
 // registeredCopy returns the administrative folder the project's repository
 // keeps for a linked working copy at dir, and ErrFolderInUse when it keeps
 // none. It reads only the project's repository: the folder under its common
 // git folder's worktrees/ whose gitdir file names dir/.git. The copy's own
-// .git is never read, and the copy may be on any branch or detached commit.
+// .git is never read, and the copy may be on any branch or detached commit:
+// code opening a folder that is present checks its link with linkedCopy.
 func registeredCopy(ctx context.Context, project, dir string, role Role) (string, error) {
 	common, err := git(ctx, project, nil, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
@@ -429,6 +475,40 @@ func registeredCopy(ctx context.Context, project, dir string, role Role) (string
 		return "", fmt.Errorf("the project's repository registers %s as %d linked working copies: %s",
 			dir, len(found), strings.Join(found, ", "))
 	}
+}
+
+// linksTo reports whether dir/.git is the file Git writes in a linked working
+// copy, naming admin: a regular file (not a folder or a link) holding one
+// "gitdir: " line whose path, absolute or relative to dir as Git reads it,
+// resolves to admin. A file larger than maxGitFileSize is not one, and is not
+// read. Only a failure to inspect or read dir/.git is an error; a path the
+// line names that cannot be resolved does not name admin.
+func linksTo(dir, admin string) (bool, error) {
+	gitFile := filepath.Join(dir, ".git")
+	info, err := os.Lstat(gitFile)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return false, nil
+	case err != nil:
+		return false, fmt.Errorf("inspect %s: %w", gitFile, err)
+	case !info.Mode().IsRegular() || info.Size() > maxGitFileSize:
+		return false, nil
+	}
+	raw, err := os.ReadFile(gitFile)
+	if err != nil {
+		return false, fmt.Errorf("read %s: %w", gitFile, err)
+	}
+	target, ok := strings.CutPrefix(string(raw), "gitdir: ")
+	// Git drops the line's trailing line breaks, as here, and reads a
+	// relative path from the folder holding the .git file.
+	if target = strings.TrimRight(target, "\r\n"); !ok || target == "" {
+		return false, nil
+	}
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(dir, target)
+	}
+	same, err := samePath(target, admin)
+	return err == nil && same, nil
 }
 
 // branchInUse returns the refusal for c, another working copy that holds

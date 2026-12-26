@@ -368,6 +368,153 @@ func TestMakeCopyRecreatesADeletedCopy(t *testing.T) {
 	assert.Empty(t, ranHooks(t, markers))
 }
 
+// TestOpeningACopyChecksItsFolderLinksBack moves the copy's folder away with
+// the file system, so Git's registration still names the copy's path, and puts
+// a folder there. OpenCopy, InspectCopy and MakeCopy refuse every folder whose
+// .git file does not link back to that registration and leave the project and
+// the moved copy as they were. The original moved back opens, also when Git
+// moved it and when its registration links by relative paths, and so does a
+// copy of it: the link shows a checkout of the registration is there, not
+// which folder it is.
+func TestOpeningACopyChecksItsFolderLinksBack(t *testing.T) {
+	t.Parallel()
+	branch := TestsRole.Branch(1)
+	cases := []struct {
+		name string
+		// relative sets worktree.useRelativePaths before the copy is made.
+		relative bool
+		// occupy puts a folder at dir, the copy's path, while the copy is at
+		// moved.
+		occupy func(t *testing.T, repo, dir, moved string)
+		// opens is set when the folder put there is a checkout of the copy's
+		// registration.
+		opens bool
+	}{
+		{
+			name:   "an empty folder",
+			occupy: func(t *testing.T, _, dir, _ string) { require.NoError(t, os.Mkdir(dir, 0o750)) },
+		},
+		{
+			name: "the person's own files",
+			occupy: func(t *testing.T, _, dir, _ string) {
+				writeFiles(t, dir, map[string]string{"notes.txt": "mine\n"})
+			},
+		},
+		{
+			name: "a repository of its own",
+			occupy: func(t *testing.T, _, dir, _ string) {
+				require.NoError(t, os.Mkdir(dir, 0o750))
+				runGit(t, dir, "init", "--quiet")
+			},
+		},
+		{
+			name: "another linked copy's checkout",
+			occupy: func(t *testing.T, repo, dir, _ string) {
+				other := filepath.Join(filepath.Dir(dir), "other")
+				runGit(t, repo, "worktree", "add", "--quiet", "-b", "other", other)
+				require.NoError(t, os.Rename(other, dir))
+			},
+		},
+		{
+			name: "a folder whose .git is a link to the copy's .git file",
+			occupy: func(t *testing.T, _, dir, moved string) {
+				require.NoError(t, os.Mkdir(dir, 0o750))
+				require.NoError(t, os.Symlink(filepath.Join(moved, ".git"), filepath.Join(dir, ".git")))
+			},
+		},
+		{
+			name: "a .git file too large to be read, naming the registration",
+			occupy: func(t *testing.T, _, dir, moved string) {
+				link, err := os.ReadFile(filepath.Join(moved, ".git"))
+				require.NoError(t, err)
+				writeFiles(t, dir, map[string]string{".git": string(link) + strings.Repeat("\n", maxGitFileSize)})
+			},
+		},
+		{
+			name: "the copy moved back",
+			occupy: func(t *testing.T, _, dir, moved string) {
+				require.NoError(t, os.Rename(moved, dir))
+			},
+			opens: true,
+		},
+		{
+			name:     "the copy moved back, linked by relative paths",
+			relative: true,
+			occupy: func(t *testing.T, _, dir, moved string) {
+				require.NoError(t, os.Rename(moved, dir))
+			},
+			opens: true,
+		},
+		{
+			name: "the copy moved back by git worktree move",
+			occupy: func(t *testing.T, repo, dir, moved string) {
+				runGit(t, repo, "worktree", "repair", moved)
+				runGit(t, repo, "worktree", "move", moved, dir)
+			},
+			opens: true,
+		},
+		{
+			name: "a copy of the copy, with its .git file",
+			occupy: func(t *testing.T, _, dir, moved string) {
+				out, err := exec.CommandContext(t.Context(), "cp", "-Rp", moved, dir).CombinedOutput()
+				require.NoError(t, err, "%s", out)
+			},
+			opens: true,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			repo, _ := newProject(t, map[string]string{"README.md": "shop\n"})
+			if tc.relative {
+				runGit(t, repo, "config", "worktree.useRelativePaths", "true")
+			}
+			wc, err := MakeCopy(t.Context(), repo, TestsRole, branch, "HEAD")
+			require.NoError(t, err)
+			parent, err := filepath.EvalSymlinks(t.TempDir())
+			require.NoError(t, err)
+			moved := filepath.Join(parent, "moved")
+			require.NoError(t, os.Rename(wc.Dir(), moved))
+			tc.occupy(t, repo, wc.Dir(), moved)
+
+			if tc.opens {
+				opened, ok, err := OpenCopy(t.Context(), repo, TestsRole)
+				require.NoError(t, err)
+				assert.True(t, ok)
+				assert.Equal(t, wc, opened)
+				inspected, ok, err := InspectCopy(t.Context(), repo, TestsRole, branch)
+				require.NoError(t, err)
+				assert.True(t, ok)
+				assert.Equal(t, wc, inspected)
+				made, err := MakeCopy(t.Context(), repo, TestsRole, branch, "HEAD")
+				require.NoError(t, err)
+				assert.Equal(t, wc, made)
+				return
+			}
+			before, movedBefore := folderState(t, repo), folderState(t, moved)
+			refused := func(err error) {
+				t.Helper()
+				require.ErrorIs(t, err, ErrFolderInUse)
+				assert.ErrorContains(t, err, shquote.Quote(wc.Dir())+
+					" does not link back to the working copy the project's repository registers there")
+				assert.ErrorContains(t, err, "trying again with the path empty starts the copy over from its branch "+
+					"without them. Move this folder out of the project and put the working copy you moved back in "+
+					"its place, then try again", "the step returns the copy before anything drops its registration")
+			}
+			_, ok, err := OpenCopy(t.Context(), repo, TestsRole)
+			refused(err)
+			assert.False(t, ok)
+			_, ok, err = InspectCopy(t.Context(), repo, TestsRole, branch)
+			refused(err)
+			assert.False(t, ok)
+			_, err = MakeCopy(t.Context(), repo, TestsRole, branch, "HEAD")
+			refused(err)
+			assert.Equal(t, before, folderState(t, repo), "the project and what is at the copy's path are as they were")
+			assert.Equal(t, movedBefore, folderState(t, moved), "the moved copy is as it was")
+		})
+	}
+}
+
 // TestOpenCopyAndMakeCopyForBothRoles verifies that OpenCopy returns false, nil
 // without effects when a role's folder is absent, MakeCopy creates both
 // BuilderRole (.highbay-build on highbay/build-1) and TestsRole (.highbay-tests on
