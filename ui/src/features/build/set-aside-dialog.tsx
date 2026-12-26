@@ -37,7 +37,8 @@ export type SetAsideOutcome =
 // SetAsideDialog explains whether the build continues and invokes the exact
 // action shown. rows are the requests the latest workspace read shows with
 // their Set aside actions; when none still offers the selection's action and
-// consequence, the dialog says that option is gone and offers only Close.
+// consequence, the dialog says that option is no longer available and offers
+// only Close.
 // After the press it stays open until the action settles, so no click meant
 // for the page lands there meanwhile: Set aside keeps focus and reads busy,
 // and Close, Escape or a press outside only stop waiting, they cancel nothing.
@@ -45,6 +46,7 @@ export type SetAsideOutcome =
 // reply still offers the same action. A lost reply offers only Close and says
 // where to check: the press may still land, so nothing here can keep the
 // request or send it again; a new confirmation starts from the request's row.
+// Once only Close is left, the heading names what happened instead of asking.
 export function SetAsideDialog({ selection, rows, availability, onClose }: {
   selection: SetAsideSelection | undefined;
   rows: readonly { setAside?: SetAsideSelection }[];
@@ -75,7 +77,9 @@ export function SetAsideDialog({ selection, rows, availability, onClose }: {
   const keep = pending || closeOnly ? undefined
     : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build";
   const notice = problem === undefined ? undefined : problem.kind === "refused" ? problem.message
-    : "Highbay couldn’t confirm whether this request was set aside.";
+    : "The change may still go through. Before trying again, open the project and check whether this request appears under ‘Set aside’.";
+  const title = !closeOnly ? "Set this request aside?" : unconfirmed ? "No confirmation received"
+    : problem?.kind === "refused" ? "Request not set aside" : "This option is no longer available";
   // When an outcome removes the focused Set aside, the dialog's Close takes
   // its focus.
   useLayoutEffect(() => {
@@ -100,11 +104,11 @@ export function SetAsideDialog({ selection, rows, availability, onClose }: {
     if (outcome.kind === "set_aside") close();
     else setAttempt(outcome.kind === "not_sent" ? undefined : { selection: pressed, outcome });
   };
-  // The heading stays one short question; the request is named once, as the
-  // dialog's description, so it is announced with the dialog when focus
-  // lands on Close.
+  // The heading stays one short question or outcome; the request is named
+  // once, as the dialog's description, so it is announced with the dialog
+  // when focus lands on Close.
   const dialog = <ModalDialog id="build-set-aside" open={selection !== undefined}
-    title="Set this request aside?" description={selection?.title}
+    title={title} description={selection?.title}
     onClose={close} returnFocusTo={setAsideFocusTarget}
     footer={closeOnly ? undefined : <div className="build-confirm-actions">
       {keep === undefined ? null : <Button variant="primary" onClick={close}>{keep}</Button>}
@@ -113,11 +117,11 @@ export function SetAsideDialog({ selection, rows, availability, onClose }: {
     </div>}>
     {selection === undefined ? null : <>
       {notice === undefined ? null : <p role="alert">{notice}</p>}
-      {closeOnly ? <p>{unconfirmed ? "The change may still go through. Check Set aside in Work before trying again."
-        : offered ? "Close this dialog and review the request again."
-        : "This option is no longer available. Close this dialog and review the request again."}</p>
+      {closeOnly ? (unconfirmed ? null : <p>{problem?.kind === "refused" && !offered
+        ? "This option is no longer available. Close this dialog and review the request again."
+        : "Close this dialog and review the request again."}</p>)
         : selection.kind === "waiting" ? <>
-        <p>You can resume this request from Set aside in Work.</p>
+        <p>You can resume this request under ‘Set aside’ on the project page.</p>
         {selection.holdsApproval ? <p>If you merge this build, it will leave out this fix.</p> : null}
       </> : selection.endsBuild ? <p>
         This ends the build. Existing project files and Git commits stay in place.

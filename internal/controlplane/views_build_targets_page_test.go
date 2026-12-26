@@ -457,7 +457,7 @@ expect(page.sent("POST", route).length === 0, "dismissing the confirmation chang
 await openConfirmation(page, input.olderTitle);
 expect(!page.text(dialog).includes("approval"), "the unrelated request claimed to control approval");
 await control(origin, "act", {key: "set-aside-in-another-tab"});
-await until(() => page.text(dialog).includes("This option is no longer available.") && !button(page, "Set aside", dialog),
+await until(() => page.text(dialog).includes("This option is no longer available") && !button(page, "Set aside", dialog),
   "the old confirmation still offered to change a placement that moved");
 button(page, "Close", dialog).click();
 await control(origin, "act", {key: "restore-in-another-tab"});

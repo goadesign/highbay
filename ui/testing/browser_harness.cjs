@@ -2982,7 +2982,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
   const dialogButtons = `Array.from((${setAsideOpen})?.querySelectorAll('button') ?? [], (button) => button.textContent.trim()).join('|')`;
   const dialogAlert = `((${setAsideOpen})?.querySelector('[role="alert"]')?.textContent ?? '')`;
   const dialogChanged = `Boolean((${setAsideOpen})?.textContent.includes('This option is no longer available. Close this dialog and review the request again.'))`;
-  const dialogUnsure = `Boolean((${setAsideOpen})?.textContent.includes('The change may still go through. Check Set aside in Work before trying again.'))`;
+  const dialogHeading = `((${setAsideOpen})?.querySelector('h2')?.textContent ?? '')`;
   const setAsidePosts = () => tab.requests.filter(({ method, url }) =>
     method === "POST" && new URL(url).pathname === "/build/set-aside").length;
   const fixtureControl = async (action, body, what) => {
@@ -3015,7 +3015,8 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await fixtureControl("act", { key: "next-target" }, "give the fixture's build its next target");
   await pressEnter(tab);
   await wait(`${dialogButtons} === 'Close' && document.activeElement?.id === 'build-set-aside-close' && ${dialogChanged} &&
-    ![${JSON.stringify(refusedMessage)}, ''].includes(${dialogAlert}) && ${included("Hold refunds for returns")}`,
+    ${dialogHeading} === 'Request not set aside' && ![${JSON.stringify(refusedMessage)}, ''].includes(${dialogAlert}) &&
+    ${included("Hold refunds for returns")}`,
     "A Set aside refused after another change did not leave only Close, focused, with the refusal");
   await tapKey("Escape", 27);
   await wait(`!(${dialogOpen}) && document.activeElement === document.querySelector("main h1")
@@ -3057,8 +3058,8 @@ async function runWorkingCopyReviewScenario(dt, input) {
   // The read after the lost reply still shows the request in the build, but
   // the request may still arrive, so the confirmation claims nothing, says
   // where to check and leaves only Close, which takes Set aside's focus.
-  const unconfirmed = "Highbay couldn’t confirm whether this request was set aside.";
-  await wait(`${dialogAlert} === ${JSON.stringify(unconfirmed)} && ${dialogButtons} === 'Close' && ${dialogUnsure} &&
+  const unconfirmed = "The change may still go through. Before trying again, open the project and check whether this request appears under ‘Set aside’.";
+  await wait(`${dialogAlert} === ${JSON.stringify(unconfirmed)} && ${dialogButtons} === 'Close' && ${dialogHeading} === 'No confirmation received' &&
     !${dialogChanged} && document.activeElement?.id === 'build-set-aside-close' && location.search === '?view=build' &&
     ${included("Hold refunds for returns")}`,
     "A lost Set aside reply did not leave only Close, focused, with the uncertain notice and where to check");
@@ -3070,7 +3071,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await fixtureControl("reply", { key: "GET /change-updates", status: 200, body: { version: "set-aside-landed" } },
     "publish the late Set aside");
   await wait(`!(${included("Hold refunds for returns")}) && ${dialogButtons} === 'Close' &&
-    ${dialogAlert} === ${JSON.stringify(unconfirmed)} && ${dialogUnsure}`,
+    ${dialogAlert} === ${JSON.stringify(unconfirmed)} && ${dialogHeading} === 'No confirmation received'`,
     "A Set aside that landed after the read did not keep only Close with the uncertain notice");
   await tapKey("Escape", 27);
   await wait(`!(${dialogOpen})`, "Escape did not close the unconfirmed request's confirmation");

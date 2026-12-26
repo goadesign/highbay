@@ -130319,7 +130319,7 @@ var import_jsx_runtime72 = __toESM(require_jsx_runtime());
 function SetAsideDialog({ selection, rows, availability, onClose }) {
 let [attempt, setAttempt] = (0, import_react49.useState)(), shown2 = (0, import_react49.useRef)(selection);
 shown2.current = selection;
-let waitingOn = (0, import_react49.useRef)(void 0), own2 = attempt !== void 0 && attempt.selection === selection ? attempt : void 0, pending = own2 !== void 0 && own2.outcome === void 0, problem = own2?.outcome?.kind === "refused" || own2?.outcome?.kind === "unconfirmed" ? own2.outcome : void 0, offered = selection !== void 0 && rows.some(({ setAside: setAside2 }) => setAside2 !== void 0 && sameSetAside(setAside2, selection)), unconfirmed = problem?.kind === "unconfirmed", closeOnly = selection !== void 0 && !pending && (unconfirmed || !offered || problem?.kind === "refused" && !problem.reread), keep = pending || closeOnly ? void 0 : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build", notice = problem === void 0 ? void 0 : problem.kind === "refused" ? problem.message : "Highbay couldn\u2019t confirm whether this request was set aside.";
+let waitingOn = (0, import_react49.useRef)(void 0), own2 = attempt !== void 0 && attempt.selection === selection ? attempt : void 0, pending = own2 !== void 0 && own2.outcome === void 0, problem = own2?.outcome?.kind === "refused" || own2?.outcome?.kind === "unconfirmed" ? own2.outcome : void 0, offered = selection !== void 0 && rows.some(({ setAside: setAside2 }) => setAside2 !== void 0 && sameSetAside(setAside2, selection)), unconfirmed = problem?.kind === "unconfirmed", closeOnly = selection !== void 0 && !pending && (unconfirmed || !offered || problem?.kind === "refused" && !problem.reread), keep = pending || closeOnly ? void 0 : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build", notice = problem === void 0 ? void 0 : problem.kind === "refused" ? problem.message : "The change may still go through. Before trying again, open the project and check whether this request appears under \u2018Set aside\u2019.", title = closeOnly ? unconfirmed ? "No confirmation received" : problem?.kind === "refused" ? "Request not set aside" : "This option is no longer available" : "Set this request aside?";
 (0, import_react49.useLayoutEffect)(() => {
 closeOnly && focusLeftPage() && document.getElementById("build-set-aside-close")?.focus();
 }, [closeOnly]), (0, import_react49.useEffect)(() => {
@@ -130338,7 +130338,7 @@ ModalDialog,
 {
 id: "build-set-aside",
 open: selection !== void 0,
-title: "Set this request aside?",
+title,
 description: selection?.title,
 onClose: close,
 returnFocusTo: setAsideFocusTarget,
@@ -130358,8 +130358,8 @@ children: "Set aside"
 ] }),
 children: selection === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(import_jsx_runtime72.Fragment, { children: [
 notice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { role: "alert", children: notice }),
-closeOnly ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { children: unconfirmed ? "The change may still go through. Check Set aside in Work before trying again." : offered ? "Close this dialog and review the request again." : "This option is no longer available. Close this dialog and review the request again." }) : selection.kind === "waiting" ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(import_jsx_runtime72.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { children: "You can resume this request from Set aside in Work." }),
+closeOnly ? unconfirmed ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { children: problem?.kind === "refused" && !offered ? "This option is no longer available. Close this dialog and review the request again." : "Close this dialog and review the request again." }) : selection.kind === "waiting" ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(import_jsx_runtime72.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { children: "You can resume this request under \u2018Set aside\u2019 on the project page." }),
 selection.holdsApproval ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { children: "If you merge this build, it will leave out this fix." }) : null
 ] }) : selection.endsBuild ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("p", { children: [
 "This ends the build. Existing project files and Git commits stay in place.",
