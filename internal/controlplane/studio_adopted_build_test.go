@@ -51,6 +51,9 @@ const shopInventoryFixture = `{"shop":{"service_package":"gen/shop","composition
 
 const adoptedCommand = "services/alpha-api/cmd/run/main.go"
 
+// adoptedFixtureModule is the original module path in the shared Studio fixture.
+const adoptedFixtureModule = "example.com/studiobuild"
+
 // adoptedDependencies is a project-owned file with its original generation header.
 const adoptedDependencies = "services/alpha-api/dependencies_gen.go"
 
@@ -265,7 +268,7 @@ func main() { var _ ledger.Service = impl.Service{} }
 		} {
 			moved = commitStudioDeletion(t, repo, moved, removed.branch, removed.file)
 		}
-		_, _, err = cp.synthesizeBuildTargetBase(t.Context(), revision, testSourceStarterLayout,
+		_, _, err = cp.synthesizeBuildTargetBase(t.Context(), revision, testSourceWrittenSuite,
 			repo, "", buildTarget{ProjectCommit: moved}, 1, 1, buildFile{})
 		require.ErrorContains(t, err, "missing agreed code")
 		assert.ErrorContains(t, err, "ledger")
@@ -275,7 +278,7 @@ func main() { var _ ledger.Service = impl.Service{} }
 
 // adoptedStudioBuildProject commits a C4 design and its existing application
 // before the Architect proposes a change. Verification already has a suite.
-func adoptedStudioBuildProject(t *testing.T, configure ...func(*Options)) (
+func adoptedStudioBuildProject(t *testing.T, modulePath string, configure ...func(*Options)) (
 	string, *ControlPlane, map[string]string, map[string]string, string,
 ) {
 	t.Helper()
@@ -306,7 +309,10 @@ var ServiceDef`, 1)
 
 	sums, err := os.ReadFile(filepath.Join(repo, "go.sum"))
 	require.NoError(t, err)
-	manifests := map[string]string{"go.mod": module, "go.sum": string(sums)}
+	manifests := map[string]string{
+		"go.mod": strings.ReplaceAll(module, adoptedFixtureModule, modulePath),
+		"go.sum": string(sums),
+	}
 
 	baseline := maps.Clone(files)
 	baseline["gen/alpha/assets/labels"] = "project labels\n"
@@ -331,6 +337,13 @@ import "example.com/studiobuild/gen/beta"
 
 type Service = beta.Service
 `
+	for name, source := range files {
+		files[name] = strings.ReplaceAll(source, adoptedFixtureModule, modulePath)
+	}
+	for name, source := range baseline {
+		baseline[name] = strings.ReplaceAll(source, adoptedFixtureModule, modulePath)
+	}
+	baseline["go.mod"] = manifests["go.mod"]
 	for name, content := range baseline {
 		full := filepath.Join(repo, filepath.FromSlash(name))
 		require.NoError(t, os.MkdirAll(filepath.Dir(full), 0o700))
@@ -362,7 +375,8 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	runtimeVersion, err := testmodule.AdoptedSuiteRuntimeVersion(filepath.Join("..", ".."))
 	require.NoError(t, err)
 
-	repo, cp, files, _, _ := adoptedStudioBuildProject(t, func(opts *Options) {
+	const modulePath = "example.com/my-service"
+	repo, cp, files, _, _ := adoptedStudioBuildProject(t, modulePath, func(opts *Options) {
 		opts.CheckHelper = checkGo.checkHelper(t)
 		opts.Verification = nil
 		opts.ObserveWorkspace = ObserveLocalWorkspace
@@ -405,7 +419,7 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	require.NoError(t, err)
 	seedModule, err := os.ReadFile(filepath.Join(draft.DraftFolder, "eval", "go.mod"))
 	require.NoError(t, err)
-	assert.Contains(t, string(seedModule), "module example.com/studiobuild/eval")
+	assert.Contains(t, string(seedModule), "module "+modulePath+"/eval")
 	assert.Contains(t, string(seedModule), "github.com/goadesign/highbay "+runtimeVersion)
 	assert.NoDirExists(t, filepath.Join(repo, "eval"))
 	assert.Equal(t, base, productionBuildGit(t, repo, "rev-parse", "HEAD"))
@@ -482,7 +496,7 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	resolved, err := cp.cards.readDraftSuiteCommit(t.Context(), loadChange(t, cp, agreed.ChangeID).designCommit)
 	require.NoError(t, err)
 	assert.Equal(t, resolved["eval/go.mod"], string(published))
-	assert.Contains(t, string(published), "module example.com/studiobuild/eval")
+	assert.Contains(t, string(published), "module "+modulePath+"/eval")
 	assert.Contains(t, string(published), "github.com/goadesign/highbay "+runtimeVersion)
 	assert.NoDirExists(t, filepath.Join(repo, "eval"))
 
@@ -509,6 +523,16 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	assigned, ok := after.Work.AsAssigned()
 	require.True(t, ok, "Tester got %s after proposing startup: %v", after.Work.Kind(), mustOpenBuildFile(t, cp).TestWriter.Findings)
 	assert.FileExists(t, filepath.Join(assigned.Assignment.WorkingFolder, "eval", "design", "story_tests.go"))
+	const command = "./gen/cmd/highbay-evals"
+	commandFile := path.Join("eval", command, "main.go")
+	assert.FileExists(t, filepath.Join(assigned.Assignment.WorkingFolder, filepath.FromSlash(commandFile)))
+	productionBuildGit(t, assigned.Assignment.WorkingFolder, "add", "-f", "--", commandFile)
+	productionBuildGit(t, assigned.Assignment.WorkingFolder, "commit", "-m", "Record the generated suite command")
+	testsCommit := productionBuildGit(t, assigned.Assignment.WorkingFolder, "rev-parse", "HEAD")
+	plan, err := cp.writtenTestPlanAt(t.Context(), startup.SourceCommit, testsCommit, startup.SourceCommit, testWriterActs)
+	require.NoError(t, err)
+	assert.Equal(t, command, plan.SuiteCommand)
+	assert.Equal(t, "./services/alpha-api/cmd/run", plan.Binaries["alpha"])
 }
 
 // Build saves one bounded reason even when several services need a decision.
@@ -527,7 +551,7 @@ func TestBuildLocationError(t *testing.T) {
 // TestBuildAdoptedServiceKeepsExistingMain runs real contract generation and
 // Build. Verification is configured so this test stops at Builder delivery.
 func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
-	repo, cp, files, manifests, project := adoptedStudioBuildProject(t)
+	repo, cp, files, manifests, project := adoptedStudioBuildProject(t, adoptedFixtureModule)
 	files["docs/design/alpha.md"] += "\nReport an accepted ping in the service dashboard.\n"
 	const model = "diagram/model/model.go"
 	files[model] = strings.Replace(files[model], `Key("alpha")`, `Key("alpha")
@@ -733,7 +757,7 @@ func (Service) Ping(_ context.Context, text string) (string, error) { return tex
 // TestBuildAdoptedProjectAddsNewService follows a hand-committed contract
 // through Refresh, Agreement, and a project-owned Builder command.
 func TestBuildAdoptedProjectAddsNewService(t *testing.T) {
-	repo, cp, baseline, _, _ := adoptedStudioBuildProject(t)
+	repo, cp, baseline, _, _ := adoptedStudioBuildProject(t, adoptedFixtureModule)
 	files := buildMinimalStudioDesign([]string{"alpha", "beta", "gamma"})
 	delete(files, "services/alpha/design/design.go")
 	files["services/alpha-api/design/design.go"] = baseline["services/alpha-api/design/design.go"]
@@ -873,7 +897,7 @@ func main() { var _ contracts.Service = gamma.Service{} }
 // baseline and the authored design recovered after baseline evaluation fails.
 func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 
-	repo, cp, files, manifests, project := adoptedStudioBuildProject(t)
+	repo, cp, files, manifests, project := adoptedStudioBuildProject(t, adoptedFixtureModule)
 	evaluated, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{
 		Authored: files, Manifests: manifests,
 	})

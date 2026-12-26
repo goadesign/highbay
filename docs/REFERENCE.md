@@ -1012,9 +1012,15 @@ only refreshes the mocks of external clients.
 **The system's test module.** `eval/` is a separate Go module whose path ends
 in `/eval`. Highbay's Tester preparation and report check (see
 [builds and assignments](#builds-and-assignments)) generate it against the
-build's base commit: they write the Story table `eval/design/story_tests.go`
-and `eval/gen/`, including `eval/gen/topology/cluster_gen.go` and the
-evaluator program `eval/gen/cmd/<system>-evals/main.go`.
+build's base commit. They write the Story table `eval/design/story_tests.go`,
+the topology in `eval/gen/topology/cluster_gen.go`, and the evaluator program
+in `eval/gen/cmd/`.
+
+When the last element of the system's module path is a valid starter service
+name, Highbay uses it for the evaluator command. For `example.com/shop`, the
+command is `./gen/cmd/shop-evals` inside `eval/`. For a module such as
+`example.com/my-service`, the command is `./gen/cmd/highbay-evals`. The
+evaluator starts the programs declared in the build's design.
 
 The evaluator declares the `scripted-model` profile when the system runs
 a Goa-AI agent with scripted replies. Systems with no such agent declare
@@ -1156,7 +1162,7 @@ func main() {
 }
 ```
 
-A system's generated evaluator, `eval/gen/cmd/<system>-evals/main.go`, uses
+A system's [generated evaluator](#system-test-module) uses
 `Setup` instead of `Suite`: it starts the generated topology harness
 (`gentopology.New`), which starts the infrastructure the design needs and an
 isolated copy of the services per scenario, and passes it to the test
@@ -4628,7 +4634,7 @@ building continues if the caller disconnects.
 | `not_found` (`404`), `forbidden` (`403`) | The change does not exist or belongs to another owner. Take `change_id` from the Builder's assignments. |
 | `conflict` (`409`) | The change is not confirmed, the commit is not in the repository, or the project folder was replaced. Without stored verification settings, a candidate that changes hand-written files of the test module or shares no history with the accepted tests is also refused. Follow the named user or builder step; after restoring and committing the test module, retry the intended verification or live-target start. |
 | `no_build` (`409`), `tests_not_accepted` (`409`) | Without stored settings, the current revision has no build or its tests are not accepted. The message names who acts. For `tests_not_accepted`, the Builder continues its assigned work or waits for Highbay; `start_live_target` requires accepted tests, and Highbay starts verification automatically when the build is ready. |
-| `no_test_layout` (`409`) | The required starter test layout is missing; follow the same layout step as verification. |
+| `no_test_layout` (`409`) | The required Highbay test module is missing. Follow the same layout step as verification. |
 | `live_target_failed` (`422`) | Building or starting failed. For written tests, fix the candidate's startup or tell the user so the Tester can correct and report its acceptance package. If the earlier target's processes could not be confirmed stopped, stop and start Highbay before another start. |
 | `live_target_unavailable` (`501`) | The server is stopping, or a written-tests project has no model set. Start Highbay again if it is stopping. For a missing model, run `highbay` from a shell with the provider's API key or set a running gateway with [`configure_model`](#configure_model), then retry. |
 
@@ -4826,7 +4832,7 @@ Which tests run depends on the project:
 
 | The project has | Tests that run |
 | --- | --- |
-| No stored verification settings | The tests Highbay accepted for the user's build of this revision, at their tests commit (`get_build` shows `tests.state == "accepted"`). The run builds the application's programs from `candidate_commit` and the test program `eval/gen/cmd/<system>-evals` from the tests commit, both read from Git, never from working files; `<system>` is the last element of the root module path. In a system, the build's base commit lists the program packages in `gen/highbay_imports.json`, and each must exist in the candidate. Services without a command have no binary in this list. Both commits need `go.mod` and `eval/go.mod` for `<module>/eval`, and the tests commit the generated test program. |
+| No stored verification settings | The tests Highbay accepted for the user's build of this revision, at their tests commit (`get_build` shows `tests.state == "accepted"`). The run builds the application's programs from `candidate_commit` and the [evaluator command](#system-test-module) from the tests commit. It reads both from Git. The build's base commit lists the program packages in `gen/highbay_imports.json`, and each must exist in the candidate. Services without a command have no binary in this list. Both commits need `go.mod` and `eval/go.mod` for `<module>/eval`, and the tests commit the generated evaluator command. |
 | Stored verification settings | The evaluator the settings name, at their `suite_commit`, starting the binaries the settings name. The change's open, undropped build of the agreed revision is still required for the Builder's working copy and branch. |
 
 For an explicit call, read `assembled_commit` in the
@@ -5629,8 +5635,7 @@ the suite command after the build starts. [Build controls](#build-controls).
 module's Story table, `eval/design/story_tests.go`, which declares one scenario
 per finished flow of the saved Story, and generates `eval/gen/` against the
 base commit `g0`, including `eval/gen/topology/cluster_gen.go` and the
-evaluator program `eval/gen/cmd/<system>-evals/main.go` (see
-[the system's test module](#system-test-module)). For example, a finished
+[evaluator command](#system-test-module). For example, a finished
 flow `auto_triage_and_rollback` requires scenario `auto_triage_and_rollback`
 and the hook method `AutoTriageAndRollback`; a flow key such as
 `rollback-requires-approval` gives scenario `rollback_requires_approval` and
@@ -5781,8 +5786,7 @@ against the build's saved Story:
    in progress and that only files inside the test module changed since the
    commit the tests branch started from (`g0` for a system), regenerates the
    generated folder in a private snapshot, downloads the module's
-   dependencies, builds the test program `./gen/cmd/<system>-evals` (10
-   minutes), and lists its
+   dependencies, builds the [evaluator command](#system-test-module) (10 minutes), and lists its
    scenarios (60 seconds). The build and the listing run as ordinary
    processes with your file and network access, each in its own process
    group that the check stops; a process that starts its own session leaves

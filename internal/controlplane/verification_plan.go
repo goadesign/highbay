@@ -1,7 +1,7 @@
 // This file decides which tests judge a change at a revision and what a
 // verification run builds and runs: testsChoice chooses the tests' commit and
 // source, verificationPlan builds the run's configuration from that choice,
-// and starterPlanAt turns a commit's test layout into a plan that live copies
+// and writtenTestPlanAt turns a commit's test layout into a plan that live copies
 // use too.
 package controlplane
 
@@ -18,6 +18,7 @@ import (
 	goa "goa.design/goa/v3/pkg"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
@@ -81,19 +82,19 @@ type (
 	// the builder for the candidate, the test writer for accepted tests.
 	layoutActor string
 
-	// refusalReason is why starterPlanAt refuses: refusedReplacedFolder,
+	// refusalReason is why writtenTestPlanAt refuses: refusedReplacedFolder,
 	// refusedNoRepository, refusedUnknownCommit, refusedMissingTests,
 	// refusedNoLayout, refusedTestModuleChanged or refusedNoCommonBase.
 	refusalReason int
 
-	// layoutRefusal is starterPlanAt's refusal: the project folder was
+	// layoutRefusal is writtenTestPlanAt's refusal: the project folder was
 	// replaced or is not in a git repository, the repository does not hold
 	// the candidate commit or the accepted tests' commit, a commit lacks
 	// the test layout, the candidate commit has no common history with the
 	// accepted tests' commit, or the candidate commit changed hand-written
 	// files in the test module. Each caller maps it to its own declared error.
 	layoutRefusal struct {
-		// reason is why starterPlanAt refused.
+		// reason is why writtenTestPlanAt refused.
 		reason refusalReason
 		// folder is the project folder, for refusedReplacedFolder and
 		// refusedNoRepository.
@@ -232,7 +233,7 @@ func (r testsNotAccepted) Error() string {
 //   - Otherwise the change's build must be at revision and its tests
 //     accepted. The candidate's programs come from candidateCommit's layout,
 //     the tests from the accepted commit's, and the test command is that
-//     commit's generated entry point (scaffold.Layout.GeneratedSuiteCommand).
+//     commit's generated evaluator command.
 //
 // The returned Plan carries the candidate commit, the revision and its test
 // source; the caller adds the run's work folder. It refuses with
@@ -433,7 +434,7 @@ func (c *ControlPlane) verificationPlanForTests(
 		cfg.Plan.CandidateCommit, cfg.Plan.RequestRevision = candidateCommit, revision
 		return cfg, nil
 	case writtenTestVerification:
-		plan, err := c.starterPlanAt(ctx, candidateCommit, testsCommit, studioBaseCommit, testWriterActs)
+		plan, err := c.writtenTestPlanAt(ctx, candidateCommit, testsCommit, studioBaseCommit, testWriterActs)
 		var refusal *layoutRefusal
 		switch {
 		case errors.As(err, &refusal) && (refusal.reason == refusedUnknownCommit ||
@@ -504,13 +505,12 @@ func (c *ControlPlane) testsChoice(
 	}
 }
 
-// starterPlanAt reads, with git and never from the working tree, the test
-// layout `highbay init` makes at two commits of the repository holding the
-// bound workspace, and returns the plan that builds candidateCommit's
-// programs and runs testsCommit's generated entry point, written by agents
-// (verify.TestsWritten, the one place written tests are marked).
-// Verification and live targets pass the accepted tests' commit. A project folder that is no longer the directory
-// this control plane bound or is outside any git repository, a commit the
+// writtenTestPlanAt reads test manifests from two commits in the repository
+// holding the bound workspace. It returns a plan that builds candidateCommit's
+// programs and runs the evaluator from testsCommit. Verification and live
+// targets pass the accepted tests' commit.
+//
+// A replaced project folder or one outside any Git repository, a commit the
 // repository does not hold, a commit lacking the layout, a candidate commit
 // that shares no history with testsCommit, or a candidate commit that changes
 // hand-written files in the test module since merge-base(testsCommit,
@@ -518,7 +518,9 @@ func (c *ControlPlane) testsChoice(
 // the builder for the folder, candidateCommit, and the test-module guard,
 // testsActor for testsCommit. New guarantees a bound workspace whenever this
 // runs.
-func (c *ControlPlane) starterPlanAt(ctx context.Context, candidateCommit, testsCommit, studioBaseCommit string, testsActor layoutActor) (verify.Plan, error) {
+func (c *ControlPlane) writtenTestPlanAt(
+	ctx context.Context, candidateCommit, testsCommit, studioBaseCommit string, testsActor layoutActor,
+) (verify.Plan, error) {
 	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
 	_, root, err := openModuleRootWithIdentity(wsDir, wsDev, wsIno)
 	if err != nil {
@@ -570,7 +572,7 @@ func (c *ControlPlane) starterPlanAt(ctx context.Context, candidateCommit, tests
 	if err != nil {
 		return verify.Plan{}, err
 	}
-	entry, err := starterSuiteCommandAt(ctx, repoRoot, testsCommit, candidateModule, testsActor)
+	entry, err := committedSuiteCommandAt(ctx, repoRoot, testsCommit, candidateModule, testsActor)
 	if err != nil {
 		return verify.Plan{}, err
 	}
@@ -621,7 +623,7 @@ func writtenCandidateLayoutAt(
 	ctx context.Context, repo, prefix, candidate, base string,
 ) (map[string]string, error) {
 	module := path.Clean("./" + prefix)
-	if _, err := starterLayoutAt(ctx, repo, candidate, module, path.Join(module, scaffold.SuiteDir), builderActs); err != nil {
+	if _, err := suiteCommandAt(ctx, repo, candidate, module, builderActs); err != nil {
 		return nil, err
 	}
 	binaries, err := studioServiceBinariesAt(ctx, repo, prefix, base)
@@ -636,42 +638,46 @@ func writtenCandidateLayoutAt(
 	return binaries, nil
 }
 
-// starterSuiteCommandAt finds the project suite's committed generated
+// committedSuiteCommandAt finds the project suite's committed generated
 // command. Both Build setup and verification use the same layout check.
-func starterSuiteCommandAt(ctx context.Context, repo, commit, serviceModule string, testsActor layoutActor) (string, error) {
-	testModule := path.Join(serviceModule, scaffold.SuiteDir)
-	layout, err := starterLayoutAt(ctx, repo, commit, serviceModule, testModule, testsActor)
+func committedSuiteCommandAt(
+	ctx context.Context, repo, commit, projectModule string, testsActor layoutActor,
+) (string, error) {
+	entry, err := suiteCommandAt(ctx, repo, commit, projectModule, testsActor)
 	if err != nil {
 		return "", err
 	}
-	entry := layout.GeneratedSuiteCommand()
-	if err := requireLayoutTree(ctx, repo, commit, path.Join(testModule, entry), testsActor); err != nil {
+	if err := requireLayoutTree(ctx, repo, commit, path.Join(projectModule, scaffold.SuiteDir, entry), testsActor); err != nil {
 		return "", err
 	}
 	return entry, nil
 }
 
-// starterLayoutAt reads the service module's and the test module's go.mod at
-// commit and returns the layout scaffold.StarterLayout derives from them,
-// refusing with a *layoutRefusal, for actor, a commit without either file or
-// whose files StarterLayout refuses.
-func starterLayoutAt(ctx context.Context, repoRoot, commit, serviceModule, testModule string, actor layoutActor) (scaffold.Layout, error) {
+// suiteCommandAt reads both go.mod files at commit and returns the generated
+// evaluator package relative to eval/. It does not require that package to
+// exist yet. Missing or mismatched manifests produce a *layoutRefusal for actor.
+func suiteCommandAt(
+	ctx context.Context, repoRoot, commit, projectModule string, actor layoutActor,
+) (string, error) {
 	var goMods [2][]byte
-	for i, file := range []string{path.Join(serviceModule, "go.mod"), path.Join(testModule, "go.mod")} {
+	for i, file := range []string{
+		path.Join(projectModule, "go.mod"),
+		path.Join(projectModule, scaffold.SuiteDir, "go.mod"),
+	} {
 		content, found, err := readGitBlob(ctx, repoRoot, commit, file)
 		if err != nil {
-			return scaffold.Layout{}, err
+			return "", err
 		}
 		if !found {
-			return scaffold.Layout{}, &layoutRefusal{reason: refusedNoLayout, commit: commit, actor: actor, missing: "it has no regular file " + file}
+			return "", &layoutRefusal{reason: refusedNoLayout, commit: commit, actor: actor, missing: "it has no regular file " + file}
 		}
 		goMods[i] = content
 	}
-	layout, err := scaffold.StarterLayout(goMods[0], goMods[1])
+	command, err := designeval.SuiteCommandFromManifests(goMods[0], goMods[1])
 	if err != nil {
-		return scaffold.Layout{}, &layoutRefusal{reason: refusedNoLayout, commit: commit, actor: actor, missing: err.Error()}
+		return "", &layoutRefusal{reason: refusedNoLayout, commit: commit, actor: actor, missing: err.Error()}
 	}
-	return layout, nil
+	return command, nil
 }
 
 // requireLayoutTree refuses with a *layoutRefusal, for actor, a commit
@@ -701,7 +707,7 @@ func (writtenTestVerification) isVerifier() {}
 // runsDir) when opts.WrittenTestRuns is, and no verification otherwise. New
 // has already refused both together. The stored evaluator's plan is marked
 // here, once, as the operator's (verify.TestsEvaluator), for every run and
-// live copy; starterPlanAt marks every plan of written tests.
+// live copy; writtenTestPlanAt marks every plan of written tests.
 func newVerifier(opts Options, runsDir string) (verifier, error) {
 	switch {
 	case opts.Verification != nil:

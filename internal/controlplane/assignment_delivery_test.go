@@ -10,7 +10,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
-	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -115,7 +114,7 @@ func TestTesterLeavesDuringPreparation(t *testing.T) {
 		<-releasePrepare
 		return errors.New("the generator stopped unexpectedly")
 	}
-	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+	cp.buildCopyFactory = func(context.Context, string) (buildCopy, error) {
 		return copy, nil
 	}
 	live, cancel := context.WithCancel(agreedTestWriter)

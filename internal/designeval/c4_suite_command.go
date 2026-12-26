@@ -3,7 +3,6 @@
 package designeval
 
 import (
-	"fmt"
 	"path"
 	"strings"
 
@@ -88,11 +87,10 @@ type c4SuiteCommandData struct {
 
 // c4SuiteCommandFile creates a command in the evaluator module rather than
 // importing the candidate module's service implementations.
-func c4SuiteCommandFile(genpkg, name string, hasAgents, liveOptions bool) (*codegen.File, error) {
-	system, ok := TestModuleService(path.Dir(genpkg))
-	if !ok {
-		return nil, fmt.Errorf("the C4 evaluation module path must end in /eval, got %q", path.Dir(genpkg))
-	}
+func c4SuiteCommandFile(genpkg, name string, hasAgents, liveOptions bool) *codegen.File {
+	// Suite generation has already matched the module at <parent>/eval to
+	// the agreed parent. Its gen package is one level below that module.
+	parentModule := path.Dir(path.Dir(genpkg))
 	imports := []*codegen.ImportSpec{
 		codegen.SimpleImport("context"),
 		codegen.SimpleImport("errors"),
@@ -116,13 +114,13 @@ func c4SuiteCommandFile(genpkg, name string, hasAgents, liveOptions bool) (*code
 		source += liveProviderSource
 	}
 	return &codegen.File{
-		Path: path.Join(strings.TrimPrefix(SuiteCommandPackage(system), "./"), "main.go"),
+		Path: path.Join(strings.TrimPrefix(SuiteCommandPackage(parentModule), "./"), "main.go"),
 		SectionTemplates: []*codegen.SectionTemplate{
-			codegen.Header("Evaluator for the "+system+" system", "main", imports),
+			codegen.Header("Evaluator for the "+path.Base(parentModule)+" system", "main", imports),
 			{
 				Name: "c4-suite-command", Source: source,
 				Data: c4SuiteCommandData{Environment: environment, Agents: hasAgents, LiveOptions: liveOptions},
 			},
 		},
-	}, nil
+	}
 }
