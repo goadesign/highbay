@@ -46,8 +46,10 @@ type recreationFixture struct {
 // folder in the common Git folder, and Restore publishes it once. The staged
 // entries, contents, modes and links come back with the .git text Git
 // wrote, with absolute or relative paths; the registration's index and the
-// repository's objects stay byte for byte as they were; and the held
-// update's review sees the same state it saw before the deletion.
+// repository's objects stay byte for byte as they were; the owner reviews
+// the same staged changes in the restored copy as before the restoration;
+// and the held update's review sees the same state it saw before the
+// deletion.
 func TestRestoreCopyRestoresStagedFiles(t *testing.T) {
 	t.Parallel()
 	for _, relative := range []bool{false, true} {
@@ -68,6 +70,12 @@ func TestRestoreCopyRestoresStagedFiles(t *testing.T) {
 				State: MissingCopyRecreatable, Registration: f.update.Registration,
 				RegistrationID: f.update.RegistrationID, Source: f.source(t),
 			}, missing)
+			var reviewed []StagedCopyChange
+			require.NoError(t, VisitCopyStagedChanges(ctx, f.repo, TestsRole, missing.Source,
+				func(change StagedCopyChange) bool {
+					reviewed = append(reviewed, change)
+					return true
+				}))
 			r, err := ClaimCopyRestoration(ctx, f.repo, TestsRole, missing)
 			require.NoError(t, err)
 			p := r.Record()
@@ -126,6 +134,19 @@ func TestRestoreCopyRestoresStagedFiles(t *testing.T) {
 				State: CurrentCopyChanged, Branch: f.update.Branch, Tip: f.update.From,
 				Reason: CopyChangeFiles, ExamplePath: "README.md",
 			}, current, "the staged edits show as changes")
+			staged, err := InspectCurrentCopyStaged(ctx, f.repo, TestsRole)
+			require.NoError(t, err)
+			assert.Equal(t, StagedCopyObservation{
+				State: StagedCopyReadable, Registration: p.Registration, RegistrationID: p.RegistrationID, Source: p.Source,
+			}, staged, "the restored copy's staged changes are the ones restored")
+			var restored []StagedCopyChange
+			require.NoError(t, VisitCurrentCopyStagedChanges(ctx, f.repo, TestsRole, staged,
+				func(change StagedCopyChange) bool {
+					restored = append(restored, change)
+					return true
+				}))
+			assert.Equal(t, reviewed, restored, "the owner reviews the same staged changes after the restoration")
+			assert.Len(t, restored, 4)
 			f.update.Folder = p.Folder
 			wc, found, err := OpenCopy(ctx, f.repo, TestsRole)
 			require.NoError(t, err)

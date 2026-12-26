@@ -4,7 +4,9 @@
 // HEAD and index, and keeps the index's verified entries. It then writes the
 // staged files into the private folder without replacing anything there and
 // compares every entry of the folder with the index. The registration's
-// index and the repository's objects are only read.
+// index and the repository's objects are only read. The same reads of a
+// registration's locks, HEAD, index and staged changes serve the review of
+// a present copy's staged changes in copy_current_staged.go.
 package testwriter
 
 import (
@@ -31,8 +33,10 @@ import (
 )
 
 type (
-	// missingCopy is what Highbay read about one deleted copy.
-	missingCopy struct {
+	// copyRegistration is what Highbay read about one copy's registration:
+	// the deleted copy a restoration copies, or the present copy whose staged
+	// changes the owner reviews.
+	copyRegistration struct {
 		// dir is the copy's path, <project>/<role.Folder>, and folder is its
 		// name, role.Folder.
 		dir, folder string
@@ -113,7 +117,7 @@ func (a *absentPaths) Read(p []byte) (int, error) {
 // inspectMissingCopy reads what InspectMissingCopy reports and, when the copy
 // can be restored, the registration and its verified index.
 func inspectMissingCopy(ctx context.Context, projectDir string,
-	role Role) (MissingCopyObservation, missingCopy, error) {
+	role Role) (MissingCopyObservation, copyRegistration, error) {
 	c, err := locateMissingCopy(ctx, projectDir, role)
 	if err != nil {
 		return MissingCopyObservation{}, c, err
@@ -148,19 +152,19 @@ func inspectMissingCopy(ctx context.Context, projectDir string,
 // locateMissingCopy resolves the project folder, the role's copy path in it,
 // <project>/<role.Folder>, as OpenCopy does, and the repository's common Git
 // folder with its links resolved.
-func locateMissingCopy(ctx context.Context, projectDir string, role Role) (missingCopy, error) {
+func locateMissingCopy(ctx context.Context, projectDir string, role Role) (copyRegistration, error) {
 	project, _, err := resolveProject(ctx, projectDir)
 	if err != nil {
-		return missingCopy{}, err
+		return copyRegistration{}, err
 	}
 	common, err := git(ctx, project, nil, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
-		return missingCopy{}, err
+		return copyRegistration{}, err
 	}
 	if common, err = abspath.Eval(common); err != nil {
-		return missingCopy{}, fmt.Errorf("resolve the repository's Git folder: %w", err)
+		return copyRegistration{}, fmt.Errorf("resolve the repository's Git folder: %w", err)
 	}
-	return missingCopy{
+	return copyRegistration{
 		dir: filepath.Join(project, role.Folder), folder: role.Folder, role: role, project: project, common: common,
 	}, nil
 }
@@ -245,7 +249,7 @@ func indexChecksum(raw []byte, format string) ([]byte, bool) {
 // inspectRegistration checks the found registration's location and locks,
 // then its HEAD and index, reading only those and the repository's objects,
 // and sets c.source when the copy can be restored.
-func (c *missingCopy) inspectRegistration(ctx context.Context) (MissingCopyState, error) {
+func (c *copyRegistration) inspectRegistration(ctx context.Context) (MissingCopyState, error) {
 	// The private folder is made in the common Git folder and renamed to the
 	// copy's path, so both must be on the project folder's file system.
 	project, err := folderIdentity(c.project)
@@ -259,45 +263,103 @@ func (c *missingCopy) inspectRegistration(ctx context.Context) (MissingCopyState
 	if common.Device != project.Device {
 		return MissingCopyUnsupportedLocation, nil
 	}
-	for _, lock := range []struct {
-		name  string
-		state MissingCopyState
-	}{
-		{"locked", MissingCopyRegistrationLocked},
-		{"index.lock", MissingCopyIndexLocked},
-	} {
-		_, err := os.Lstat(filepath.Join(c.registration, lock.name))
-		if err == nil {
-			return lock.state, nil
-		}
-		if !errors.Is(err, fs.ErrNotExist) {
-			return 0, fmt.Errorf("inspect %s in the working copy's registration: %w", lock.name, err)
-		}
-	}
-	branch, head, found, err := c.readHead(ctx)
-	if err != nil {
+	locked, indexLocked, err := c.locks()
+	switch {
+	case err != nil:
 		return 0, err
+	case locked:
+		return MissingCopyRegistrationLocked, nil
+	case indexLocked:
+		return MissingCopyIndexLocked, nil
 	}
-	if !found {
+	readable, err := c.readSource(ctx)
+	switch {
+	case err != nil:
+		return 0, err
+	case !readable:
 		return MissingCopyStagedStateUnavailable, nil
 	}
-	state, err := c.inspectIndex(ctx)
-	if err != nil || state != MissingCopyRecreatable {
-		return state, err
+	return MissingCopyRecreatable, nil
+}
+
+// locks reports the registration's locks: locked when git worktree lock
+// holds it, and indexLocked while Git writes its index (index.lock).
+func (c *copyRegistration) locks() (locked, indexLocked bool, err error) {
+	present := func(name string) (bool, error) {
+		_, err := os.Lstat(filepath.Join(c.registration, name))
+		switch {
+		case err == nil:
+			return true, nil
+		case errors.Is(err, fs.ErrNotExist):
+			return false, nil
+		}
+		return false, fmt.Errorf("inspect %s in the working copy's registration: %w", name, err)
+	}
+	if locked, err = present("locked"); err != nil {
+		return false, false, err
+	}
+	indexLocked, err = present("index.lock")
+	return locked, indexLocked, err
+}
+
+// readSource reads the registration's HEAD and index, and sets c.source when
+// HEAD names a commit and inspectIndex can check every entry of the index;
+// otherwise it reports false. It reads only those and the repository's
+// objects.
+func (c *copyRegistration) readSource(ctx context.Context) (bool, error) {
+	branch, head, found, err := c.readHead(ctx)
+	if err != nil || !found {
+		return false, err
+	}
+	if verified, err := c.inspectIndex(ctx); err != nil || !verified {
+		return false, err
 	}
 	_, err = c.query(ctx, "diff-index", "--cached", "--quiet", head, "--")
 	edits := exitCode(err) == 1
 	if err != nil && !edits {
-		return 0, err
+		return false, err
 	}
 	c.source = CopySource{Branch: branch, Head: head, Index: hex.EncodeToString(c.index), StagedEdits: edits}
-	return MissingCopyRecreatable, nil
+	return true, nil
+}
+
+// listStagedChanges passes visit each change git diff-index --cached lists
+// between head and the registration's index, in Git's path order, until
+// visit returns false. It writes nothing; the caller checks that the index
+// is the one it means before and after.
+func (c copyRegistration) listStagedChanges(ctx context.Context, head string,
+	visit func(StagedCopyChange) bool) error {
+	// With -z, each change prints its modes, IDs and status, then its path.
+	var meta string
+	err := gitEntries(ctx, c.registration, nil, func(entry string) error {
+		if meta == "" {
+			meta = entry
+			return nil
+		}
+		change, err := parseStagedChange(meta, entry)
+		meta = ""
+		switch {
+		case err != nil:
+			return err
+		case !visit(change):
+			return errStopVisit
+		}
+		return nil
+	}, append(c.repo(), "diff-index", "--cached", "--raw", "-z", "--no-renames", head, "--")...)
+	switch {
+	case errors.Is(err, errStopVisit):
+	case err != nil:
+		return err
+	case meta != "":
+		return errors.New("git diff-index ended its listing inside a change")
+	}
+	return nil
 }
 
 // readHead returns the local branch the registration's HEAD names, "" when
 // it names none, and the commit it names; found is false when HEAD names no
 // commit.
-func (c *missingCopy) readHead(ctx context.Context) (string, string, bool, error) {
+func (c *copyRegistration) readHead(ctx context.Context) (string, string, bool, error) {
 	var branch string
 	ref, err := c.query(ctx, "symbolic-ref", "--quiet", "HEAD")
 	switch {
@@ -322,7 +384,7 @@ func (c *missingCopy) readHead(ctx context.Context) (string, string, bool, error
 
 // sameSource reports whether the registration's HEAD and index are still
 // c.source's, reading them again by path.
-func (c *missingCopy) sameSource(ctx context.Context) (bool, error) {
+func (c *copyRegistration) sameSource(ctx context.Context) (bool, error) {
 	branch, head, found, err := c.readHead(ctx)
 	if err != nil || !found || branch != c.source.Branch || head != c.source.Head {
 		return false, err
@@ -339,24 +401,25 @@ func (c *missingCopy) sameSource(ctx context.Context) (bool, error) {
 }
 
 // inspectIndex verifies the registration's index and reads its entries. It
-// refuses an index Git's file comparison cannot fully check: one without a
-// matching checksum, or with an entry that is conflicted, marked
-// assume-unchanged or skip-worktree, or only marked to be added.
-func (c *missingCopy) inspectIndex(ctx context.Context) (MissingCopyState, error) {
+// reports false for an index Git's file comparison cannot fully check: a
+// missing one, one without a matching checksum, or one with an entry that
+// is conflicted, marked assume-unchanged or skip-worktree, or only marked to
+// be added.
+func (c *copyRegistration) inspectIndex(ctx context.Context) (bool, error) {
 	raw, err := os.ReadFile(filepath.Join(c.registration, "index"))
 	if errors.Is(err, fs.ErrNotExist) {
-		return MissingCopyStagedStateUnavailable, nil
+		return false, nil
 	}
 	if err != nil {
-		return 0, fmt.Errorf("read the working copy's index: %w", err)
+		return false, fmt.Errorf("read the working copy's index: %w", err)
 	}
 	format, err := c.query(ctx, "rev-parse", "--show-object-format")
 	if err != nil {
-		return 0, err
+		return false, err
 	}
 	checksum, verified := indexChecksum(raw, format)
 	if !verified {
-		return MissingCopyStagedStateUnavailable, nil
+		return false, nil
 	}
 	// Every entry is kept for the folder's comparison. H marks an entry Git
 	// compares with its file, at stage 0 when not conflicted.
@@ -369,10 +432,10 @@ func (c *missingCopy) inspectIndex(ctx context.Context) (MissingCopyState, error
 		return nil
 	})
 	if errors.Is(err, errUncomparedEntry) {
-		return MissingCopyStagedStateUnavailable, nil
+		return false, nil
 	}
 	if err != nil {
-		return 0, err
+		return false, err
 	}
 	// A path only marked to be added (git add -N) has no staged content, yet
 	// it is listed as an ordinary entry of an empty file. Diffed against
@@ -390,24 +453,24 @@ func (c *missingCopy) inspectIndex(ctx context.Context) (MissingCopyState, error
 	}
 	withMarked, err := added("--ita-visible-in-index")
 	if err != nil {
-		return 0, err
+		return false, err
 	}
 	withoutMarked, err := added("--ita-invisible-in-index")
 	if err != nil {
-		return 0, err
+		return false, err
 	}
 	if !bytes.Equal(withMarked, withoutMarked) {
-		return MissingCopyStagedStateUnavailable, nil
+		return false, nil
 	}
 	c.format, c.index, c.staged = format, checksum, staged
-	return MissingCopyRecreatable, nil
+	return true, nil
 }
 
 // writeMissing writes the .git file and each staged file that the private
 // folder stage lacks. It replaces nothing: the .git file is only created,
 // and Git writes only the staged paths absent from the folder, so anything
 // that appears meanwhile stays as it is and the comparison refuses it.
-func (c missingCopy) writeMissing(ctx context.Context, stage string) error {
+func (c copyRegistration) writeMissing(ctx context.Context, stage string) error {
 	pointer, err := c.pointer()
 	if err != nil {
 		return err
@@ -432,7 +495,7 @@ func (c missingCopy) writeMissing(ctx context.Context, stage string) error {
 // no path where something exists: a path that appeared after the caller
 // found it absent fails the call and stays as it is. Without -u, the index
 // is only read.
-func (c missingCopy) checkout(ctx context.Context, stage string, paths io.Reader) error {
+func (c copyRegistration) checkout(ctx context.Context, stage string, paths io.Reader) error {
 	wc := WorkingCopy{dir: c.dir, gitDir: c.registration}
 	args := append(wc.repo(stage), "checkout-index", "--stdin", "-z")
 	cmd, stderr := gitCommand(ctx, stage, nil, args)
@@ -449,7 +512,7 @@ func (c missingCopy) checkout(ctx context.Context, stage string, paths io.Reader
 // finds each staged file there with its staged content, mode and type. Any
 // difference is ErrCopyRecreationChanged. It writes nothing: git status
 // reads the registration's index without refreshing it.
-func (c missingCopy) verifyStage(ctx context.Context, stage string) error {
+func (c copyRegistration) verifyStage(ctx context.Context, stage string) error {
 	pointer, err := c.pointer()
 	if err != nil {
 		return err
@@ -537,7 +600,7 @@ func (c missingCopy) verifyStage(ctx context.Context, stage string) error {
 // pointer returns the .git file text Git writes for the copy at c.dir: the
 // registration's path, relative to the copy when the registration records
 // the copy by a relative path.
-func (c missingCopy) pointer() (string, error) {
+func (c copyRegistration) pointer() (string, error) {
 	recorded, err := os.ReadFile(filepath.Join(c.registration, "gitdir"))
 	if err != nil {
 		return "", fmt.Errorf("read the working copy's registration: %w", err)
@@ -556,12 +619,12 @@ func (c missingCopy) pointer() (string, error) {
 
 // query runs a git command that reads only the registration's HEAD, index
 // and objects, never a working copy's files: the copy is gone.
-func (c missingCopy) query(ctx context.Context, args ...string) (string, error) {
+func (c copyRegistration) query(ctx context.Context, args ...string) (string, error) {
 	return git(ctx, c.registration, nil, append(c.repo(), args...)...)
 }
 
 // repo returns the arguments that make git run on the registration alone,
 // as query does, for a listing read through gitEntries.
-func (c missingCopy) repo() []string {
+func (c copyRegistration) repo() []string {
 	return []string{"--git-dir=" + c.registration}
 }

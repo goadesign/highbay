@@ -113,7 +113,7 @@ type (
 	CopyRestoration struct {
 		// c is what the claim read about the missing copy: its path, its
 		// registration and the verified index entries.
-		c missingCopy
+		c copyRegistration
 		// record is what Record returns.
 		record CopyPreparation
 		// project, common, registration, index and stage are the held files.
@@ -219,12 +219,13 @@ const (
 const preparationPrefix = "highbay-preparation-"
 
 var (
-	// ErrCopySourceChanged means the deleted copy is not the one reviewed or
-	// claimed: its registration has other device and inode numbers or
-	// another ID, its index or the commit or branch its HEAD names changed,
-	// or a held folder left its path. Nothing is published; the owner
-	// reviews what is there today and asks for a new restoration.
-	ErrCopySourceChanged = errors.New("the deleted working copy's staged state changed since it was reviewed")
+	// ErrCopySourceChanged means the copy's registration or staged state is
+	// not the one reviewed or claimed: the registration has other device and
+	// inode numbers or another ID, its index or the commit or branch its HEAD
+	// names changed, or a held folder left its path. A restoration publishes
+	// nothing, and a listing of a present copy's staged changes is not
+	// complete; the owner reviews what is there today.
+	ErrCopySourceChanged = errors.New("the working copy's staged state changed since it was reviewed")
 	// ErrCopyRecreationChanged means the private folder holds something
 	// other than the staged files and Git's .git text: an entry that is not
 	// staged, or a file, link or .git file whose content, mode or type
@@ -278,29 +279,8 @@ func VisitCopyStagedChanges(ctx context.Context, projectDir string, role Role, s
 	case observed.Source != source:
 		return ErrCopySourceChanged
 	}
-	// With -z, each change prints its modes, IDs and status, then its path.
-	var meta string
-	err = gitEntries(ctx, c.registration, nil, func(entry string) error {
-		if meta == "" {
-			meta = entry
-			return nil
-		}
-		change, err := parseStagedChange(meta, entry)
-		meta = ""
-		switch {
-		case err != nil:
-			return err
-		case !visit(change):
-			return errStopVisit
-		}
-		return nil
-	}, append(c.repo(), "diff-index", "--cached", "--raw", "-z", "--no-renames", source.Head, "--")...)
-	switch {
-	case errors.Is(err, errStopVisit):
-	case err != nil:
+	if err := c.listStagedChanges(ctx, source.Head, visit); err != nil {
 		return err
-	case meta != "":
-		return errors.New("git diff-index ended its listing inside a change")
 	}
 	same, err := c.sameSource(ctx)
 	if err != nil {
