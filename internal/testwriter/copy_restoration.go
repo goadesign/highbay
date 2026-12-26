@@ -34,9 +34,10 @@ import (
 type (
 	// CopySource is the staged state a restoration copies: the branch and
 	// commit the registration's HEAD names and its exact index. The owner
-	// reviews one source; claiming and publishing require today's source to
-	// equal it, so a restoration never copies a state nobody reviewed. The
-	// saved CopyPreparation keeps it after it stops being current.
+	// reviews one source with its registration; claiming requires today's
+	// observation to equal the reviewed one, and publishing today's source
+	// to equal it, so a restoration never copies a state nobody reviewed.
+	// The saved CopyPreparation keeps it after it stops being current.
 	CopySource struct {
 		// Branch is the local branch HEAD names, as Git stores its name
 		// without refs/heads/, or "" when HEAD names no local branch, as when
@@ -53,8 +54,8 @@ type (
 	}
 
 	// MissingCopyObservation is what InspectMissingCopy found for a role's
-	// path. It is comparable, so a caller can require two observations to
-	// be equal.
+	// path. It is comparable: ClaimCopyRestoration requires today's
+	// observation to equal the one the owner reviewed.
 	MissingCopyObservation struct {
 		// State says whether the copy can be restored, or what prevents it.
 		State MissingCopyState
@@ -218,11 +219,11 @@ const (
 const preparationPrefix = "highbay-preparation-"
 
 var (
-	// ErrCopySourceChanged means today's staged state of the deleted copy is
-	// not the one given: its registration, the registration's ID, its index
-	// or the commit or branch its HEAD names changed, or a held folder left
-	// its path. Nothing is published; the owner reviews today's source and
-	// asks for a new restoration.
+	// ErrCopySourceChanged means the deleted copy is not the one reviewed or
+	// claimed: its registration has other device and inode numbers or
+	// another ID, its index or the commit or branch its HEAD names changed,
+	// or a held folder left its path. Nothing is published; the owner
+	// reviews what is there today and asks for a new restoration.
 	ErrCopySourceChanged = errors.New("the deleted working copy's staged state changed since it was reviewed")
 	// ErrCopyRecreationChanged means the private folder holds something
 	// other than the staged files and Git's .git text: an entry that is not
@@ -312,31 +313,38 @@ func VisitCopyStagedChanges(ctx context.Context, projectDir string, role Role, s
 }
 
 // ClaimCopyRestoration starts restoring the role's deleted working copy from
-// reviewed, the source the owner reviewed. It requires today's source to be
-// reviewed and the path to be empty, opens the project folder, the common
-// Git folder, the registration and its index, and checks again that they
-// are what it inspected. It then creates one new, empty private folder with
-// a random name in the common Git folder and opens it. Like Git's own copies,
-// the folder's permissions follow the process's umask.
+// reviewed, the observation the owner reviewed. Before it opens or creates
+// anything, it inspects the copy again and requires the path to be empty and
+// today's observation to equal reviewed: the same registration device and
+// inode numbers and ID, and the same source. A replacement registration
+// with the same staged files therefore conflicts, though one that took the
+// reviewed registration's numbers cannot be told from it. It then opens the
+// project folder, the common Git folder, the registration and its index,
+// and checks that they are what it inspected; from then on, the held files
+// pin them. Last, it creates one new, empty private folder with a random
+// name in the common Git folder and opens it. The folder is readable and
+// writable by its owner alone (0700, which the umask can only narrow), so
+// nobody else who can reach the repository's Git folder can read partly
+// written files or write into it, and the restored copy keeps that mode.
 //
 // It writes nothing else: no registration ID, nothing in the registration,
 // and never into an existing folder. The caller saves Record() with the hold
 // before calling Restore, and calls Close when the operation ends. It
 // refuses with a *MissingCopyError when the copy cannot be restored, and
-// with ErrCopySourceChanged when today's source is not reviewed.
+// with ErrCopySourceChanged when today's observation is not reviewed.
 func ClaimCopyRestoration(ctx context.Context, projectDir string, role Role,
-	reviewed CopySource) (*CopyRestoration, error) {
+	reviewed MissingCopyObservation) (*CopyRestoration, error) {
 	observed, c, err := inspectMissingCopy(ctx, projectDir, role)
 	switch {
 	case err != nil:
 		return nil, err
 	case observed.State != MissingCopyRecreatable:
 		return nil, &MissingCopyError{State: observed.State}
-	case observed.Source != reviewed:
+	case observed != reviewed:
 		return nil, ErrCopySourceChanged
 	}
 	r := &CopyRestoration{c: c, record: CopyPreparation{
-		Source: reviewed, Registration: observed.Registration, RegistrationID: observed.RegistrationID,
+		Source: reviewed.Source, Registration: reviewed.Registration, RegistrationID: reviewed.RegistrationID,
 	}}
 	if err := r.hold(); err != nil {
 		return nil, errors.Join(err, r.Close())
@@ -717,11 +725,12 @@ func (r *CopyRestoration) hold() error {
 	return nil
 }
 
-// makeStage creates the private folder, empty, with a new random name in the
-// held common Git folder, opens it and records its name and identity.
+// makeStage creates the private folder, empty and for its owner alone, with
+// a new random name in the held common Git folder, opens it and records its
+// name and identity.
 func (r *CopyRestoration) makeStage() error {
 	name := preparationPrefix + strings.ToLower(rand.Text())
-	if err := unix.Mkdirat(int(r.common.Fd()), name, 0o777); err != nil {
+	if err := unix.Mkdirat(int(r.common.Fd()), name, 0o700); err != nil {
 		return privateFolderError("create", err)
 	}
 	fd, err := unix.Openat(int(r.common.Fd()), name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)

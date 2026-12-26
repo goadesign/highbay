@@ -34,8 +34,6 @@ type recreationFixture struct {
 	pointer string
 	// staged is git ls-files -s in the copy.
 	staged string
-	// mode is the copy folder's permissions as Git created it.
-	mode fs.FileMode
 	// review is InspectCopyAdvance's result for the held update.
 	review CopyAdvanceObservation
 	// aside is where deleteCopy moved the original folder.
@@ -70,10 +68,13 @@ func TestRestoreCopyRestoresStagedFiles(t *testing.T) {
 				State: MissingCopyRecreatable, Registration: f.update.Registration,
 				RegistrationID: f.update.RegistrationID, Source: f.source(t),
 			}, missing)
-			r, err := ClaimCopyRestoration(ctx, f.repo, TestsRole, missing.Source)
+			r, err := ClaimCopyRestoration(ctx, f.repo, TestsRole, missing)
 			require.NoError(t, err)
 			p := r.Record()
 			assert.True(t, strings.HasPrefix(p.Stage, preparationPrefix))
+			private, err := os.Lstat(filepath.Join(f.common(t), p.Stage))
+			require.NoError(t, err)
+			assert.Equal(t, fs.FileMode(0o700), private.Mode().Perm(), "only the owner can read or write the folder")
 			assert.Equal(t, CopyPreparation{
 				Source: missing.Source, Registration: missing.Registration,
 				RegistrationID: missing.RegistrationID, Stage: p.Stage, Folder: p.Folder,
@@ -117,7 +118,7 @@ func TestRestoreCopyRestoresStagedFiles(t *testing.T) {
 			assert.NoFileExists(t, filepath.Join(dir, "notes.txt"), "untracked files were never staged")
 			folder, err := os.Lstat(dir)
 			require.NoError(t, err)
-			assert.Equal(t, f.mode, folder.Mode().Perm())
+			assert.Equal(t, fs.FileMode(0o700), folder.Mode().Perm(), "the restored copy keeps the folder's mode")
 
 			current, err := InspectCurrentCopy(ctx, f.repo, TestsRole)
 			require.NoError(t, err)
@@ -262,7 +263,8 @@ func TestInspectMissingCopyRefusesWhatItCannotVerify(t *testing.T) {
 				tc.before(t, &f)
 			}
 			f.deleteCopy(t)
-			reviewed := f.source(t)
+			reviewed, err := InspectMissingCopy(ctx, f.repo, TestsRole)
+			require.NoError(t, err)
 			if tc.after != nil {
 				tc.after(t, &f)
 			}
@@ -275,7 +277,8 @@ func TestInspectMissingCopyRefusesWhatItCannotVerify(t *testing.T) {
 			_, err = ClaimCopyRestoration(ctx, f.repo, TestsRole, reviewed)
 			require.ErrorAs(t, err, &refusal)
 			assert.Equal(t, tc.want, refusal.State)
-			err = VisitCopyStagedChanges(ctx, f.repo, TestsRole, reviewed, func(StagedCopyChange) bool { return true })
+			err = VisitCopyStagedChanges(ctx, f.repo, TestsRole, reviewed.Source,
+				func(StagedCopyChange) bool { return true })
 			require.ErrorAs(t, err, &refusal)
 			assert.Equal(t, tc.want, refusal.State)
 			left, err := filepath.Glob(filepath.Join(f.common(t), preparationPrefix+"*"))
@@ -378,7 +381,7 @@ func TestRestoreCopyFromTodaysSource(t *testing.T) {
 			} else {
 				assert.Empty(t, missing.RegistrationID, "Git's new registration has no ID")
 			}
-			r, err := ClaimCopyRestoration(ctx, f.repo, TestsRole, missing.Source)
+			r, err := ClaimCopyRestoration(ctx, f.repo, TestsRole, missing)
 			require.NoError(t, err)
 			state, err := r.Restore(ctx, publishWithRename)
 			require.NoError(t, err)
@@ -640,7 +643,7 @@ func TestCopyReadersStreamALargeIndex(t *testing.T) {
 			return true
 		}))
 		assert.Equal(t, len(large)+4, listed, "the large folder beside the fixture's own four changes")
-		r, err := ClaimCopyRestoration(ctx, f.repo, TestsRole, missing.Source)
+		r, err := ClaimCopyRestoration(ctx, f.repo, TestsRole, missing)
 		require.NoError(t, err)
 		state, err := r.Restore(ctx, publishWithRename)
 		require.NoError(t, err)
@@ -690,15 +693,12 @@ func newRecreationFixture(t *testing.T, relative bool, files map[string]string) 
 	require.Equal(t, CopyAdvanceInstalled, review.State)
 	pointer, err := os.ReadFile(filepath.Join(dir, ".git"))
 	require.NoError(t, err)
-	folder, err := os.Lstat(dir)
-	require.NoError(t, err)
 	return recreationFixture{
 		repo:    repo,
 		wc:      wc,
 		update:  update,
 		pointer: string(pointer),
 		staged:  runGit(t, dir, "ls-files", "-s"),
-		mode:    folder.Mode().Perm(),
 		review:  review,
 	}
 }

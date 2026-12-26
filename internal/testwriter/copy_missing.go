@@ -43,10 +43,8 @@ type (
 		// common is the repository's common Git folder, links resolved,
 		// where private folders are made.
 		common string
-		// registration is the registration folder that names dir, and
-		// registrationFolder identifies it, once found.
-		registration       string
-		registrationFolder WorkingCopyFolder
+		// registration is the registration folder that names dir, once found.
+		registration string
 		// format is the repository's object format, sha1 or sha256.
 		format string
 		// index is the checksum that ends the registration's index, staged
@@ -136,7 +134,7 @@ func inspectMissingCopy(ctx context.Context, projectDir string,
 	if err != nil {
 		return MissingCopyObservation{}, c, fmt.Errorf("identify the working copy's registration: %w", err)
 	}
-	c.registration, c.registrationFolder = registration, folder
+	c.registration = registration
 	observed := MissingCopyObservation{Registration: folder, RegistrationID: id}
 	if observed.State, err = c.inspectRegistration(ctx); err != nil {
 		return MissingCopyObservation{}, c, err

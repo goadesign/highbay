@@ -159,22 +159,45 @@ func TestRestoreCopyLeavesThePathToWhoeverHoldsIt(t *testing.T) {
 // checks that Restore refuses with the change's error and moves nothing: the
 // private folder stays private, empty when the change came before any
 // write, and nothing is at the copy's path. A review that is stale when the
-// owner asks refuses the claim itself, which then makes no folder.
+// owner asks, even for a registration replaced by one with the same staged
+// files, refuses the claim itself, which then makes no folder.
 func TestRestoreCopyRefusesWhatChangedSinceTheClaim(t *testing.T) {
 	t.Parallel()
-	t.Run("a stale review", func(t *testing.T) {
-		t.Parallel()
-		ctx := t.Context()
-		f := newRecreationFixture(t, false, nil)
-		f.deleteCopy(t)
-		reviewed := f.source(t)
-		stageFile(t, f, "late.txt")
-		_, err := ClaimCopyRestoration(ctx, f.repo, TestsRole, reviewed)
-		assert.ErrorIs(t, err, ErrCopySourceChanged)
-		left, err := filepath.Glob(filepath.Join(f.common(t), preparationPrefix+"*"))
-		require.NoError(t, err)
-		assert.Empty(t, left, "a refused claim makes no folder")
-	})
+	for _, stale := range []struct {
+		name   string
+		change func(t *testing.T, f recreationFixture)
+	}{
+		{
+			name:   "a file staged after the review",
+			change: func(t *testing.T, f recreationFixture) { stageFile(t, f, "late.txt") },
+		},
+		{name: "the registration replaced with the same files after the review", change: replaceRegistration},
+		{
+			name: "the registration's ID removed after the review",
+			change: func(t *testing.T, f recreationFixture) {
+				require.NoError(t, os.Remove(filepath.Join(f.wc.gitDir, registrationIDFile)))
+			},
+		},
+	} {
+		t.Run(stale.name, func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			f := newRecreationFixture(t, false, nil)
+			f.deleteCopy(t)
+			reviewed, err := InspectMissingCopy(ctx, f.repo, TestsRole)
+			require.NoError(t, err)
+			stale.change(t, f)
+			index, _ := f.gitState(t)
+			_, err = ClaimCopyRestoration(ctx, f.repo, TestsRole, reviewed)
+			assert.ErrorIs(t, err, ErrCopySourceChanged)
+			left, err := filepath.Glob(filepath.Join(f.common(t), preparationPrefix+"*"))
+			require.NoError(t, err)
+			assert.Empty(t, left, "a refused claim makes no folder")
+			assert.NoFileExists(t, f.wc.Dir())
+			after, _ := f.gitState(t)
+			assert.Equal(t, index, after, "the registration's index is only read")
+		})
+	}
 	for _, tc := range []struct {
 		name string
 		// change runs after the claim, or once Git wrote the private folder
@@ -611,7 +634,7 @@ func claimRestoration(t *testing.T, f recreationFixture) *CopyRestoration {
 	missing, err := InspectMissingCopy(t.Context(), f.repo, TestsRole)
 	require.NoError(t, err)
 	require.Equal(t, MissingCopyRecreatable, missing.State)
-	r, err := ClaimCopyRestoration(t.Context(), f.repo, TestsRole, missing.Source)
+	r, err := ClaimCopyRestoration(t.Context(), f.repo, TestsRole, missing)
 	require.NoError(t, err)
 	return r
 }
