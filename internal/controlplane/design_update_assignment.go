@@ -347,7 +347,7 @@ func (s *cardStore) stageDesignUpdateInputs(
 		return "", err
 	}
 	defer func() { retErr = errors.Join(retErr, root.Close()) }()
-	authored, manifests := splitAuthoredAndManifests(files)
+	authored, manifests := splitAuthoredAndManifests(files, "design")
 	if sourceCommit != "" && len(authored) > 0 {
 		original, err := s.readAuthoredDesign(ctx, sourceCommit)
 		if err != nil {

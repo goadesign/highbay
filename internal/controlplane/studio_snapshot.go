@@ -317,7 +317,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		repositoryDocs = c.studioRepositoryDocuments(ctx, repo, prefix, commit)
 	}
 
-	authored, err := committedDesignAt(ctx, wsDir, repo, prefix, commit)
+	authored, entryDir, err := committedDesignAt(ctx, wsDir, repo, prefix, commit)
 	if err != nil {
 		res := buildStudioSnapshotFromEval(
 			"repository_head", nil, storyRefreshStateFailed, false,
@@ -355,7 +355,9 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		if hasMod && hasSum {
 			manifests := map[string]string{"go.mod": string(goModBytes), "go.sum": string(goSumBytes)}
 			evaluation, cancel := context.WithTimeout(ctx, defaultStoryRefreshTimeout)
-			sysEval, err = c.evaluateSystemAt(evaluation, repo, prefix, commit, "", authored, manifests, nil)
+			sysEval, err = c.evaluateSystemAt(evaluation, repo, prefix, commit, "", designeval.SystemSnapshot{
+				Authored: authored, Manifests: manifests, EntryDir: entryDir,
+			})
 			timedOut := errors.Is(evaluation.Err(), context.DeadlineExceeded) && ctx.Err() == nil
 			cancel()
 			if err == nil && !timedOut {

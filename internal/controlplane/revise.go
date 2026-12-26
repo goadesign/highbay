@@ -119,7 +119,7 @@ func (c *ControlPlane) ReviseChange(
 		}
 		prepared = snapshot.prepared
 		if prepared.commit == "" {
-			prepared, err = c.cards.prepareDesignCommit(ctx, snapshot.files)
+			prepared, err = c.cards.prepareDesignCommit(ctx, snapshot.files, snapshot.entryDir)
 			if err != nil {
 				return nil, err
 			}
@@ -248,7 +248,7 @@ func (c *ControlPlane) ReviseChange(
 			return nil, err
 		}
 	}
-	saved, err := c.saveRevision(ctx, span, principal, p, next, snapshot.files, prepared, preparedBaseline, updateResult)
+	saved, err := c.saveRevision(ctx, span, principal, p, next, snapshot, prepared, preparedBaseline, updateResult)
 	if err != nil {
 		return nil, err
 	}
@@ -367,7 +367,7 @@ func (c *ControlPlane) saveRevision(
 	principal Principal,
 	p *genhighbay.ReviseChangePayload,
 	next storedRevision,
-	files map[string]string,
+	snapshot refreshedSnapshot,
 	prepared, preparedBaseline preparedDesignCommit,
 	updateResult *checkedDesignUpdate,
 ) (storedChangeCard, error) {
@@ -432,8 +432,7 @@ func (c *ControlPlane) saveRevision(
 		next.card.Stories = storySummaryItemsOrNil(next.stories)
 		next.card.BasedOn = revisionReferences(changeRevisions(latest.card.BasedOn))
 	} else {
-		authored, _ := splitAuthoredAndManifests(files)
-		snapshot := refreshedSnapshot{systemEval: next.systemEval, madeFrom: next.madeFrom}
+		authored, _ := splitAuthoredAndManifests(snapshot.files, snapshot.entryDir)
 		if err := c.checkRevisedProposalBrief(principal.ID, p.ChangeID, next.card.BasedOn, snapshot, authored); err != nil {
 			return storedChangeCard{}, err
 		}
@@ -457,7 +456,6 @@ func (c *ControlPlane) saveRevision(
 		if preparedBaseline != (preparedDesignCommit{}) {
 			next.baselineDesignCommit = preparedBaseline.commit
 		}
-		snapshot := refreshedSnapshot{files: files, madeFrom: next.madeFrom}
 		if updateResult != nil {
 			snapshot.assignment = updateResult.Refresh
 		}

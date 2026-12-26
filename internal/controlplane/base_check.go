@@ -48,7 +48,7 @@ func checkDesignBase(ctx context.Context, dir, commit string, saved *madeFromSna
 		}
 	}
 	if base := saved.projectCommit(); base != "" && commit != "" && base != commit {
-		baseline, err := committedDesignAt(ctx, dir, history.repo, history.prefix, base)
+		baseline, _, err := committedDesignAt(ctx, dir, history.repo, history.prefix, base)
 		if err != nil {
 			return err
 		}
@@ -83,7 +83,7 @@ func readDesignHistory(
 		return h, err
 	}
 	h.repo, h.prefix = repo, prefix
-	h.design, err = committedDesignAt(ctx, dir, repo, prefix, head)
+	h.design, _, err = committedDesignAt(ctx, dir, repo, prefix, head)
 	if err != nil {
 		return h, err
 	}

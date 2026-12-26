@@ -5,6 +5,7 @@
 package designeval
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -140,6 +141,9 @@ type (
 		Authored  map[string]string
 		Manifests map[string]string
 		Source    ModuleSource
+		// EntryDir names the selected Goa package relative to the module.
+		// A conventional system snapshot uses design/.
+		EntryDir string
 		// Embedded holds the authored assets if they come from a draft or an
 		// agreed tree instead of the commit supplying replacement packages.
 		Embedded ModuleSource
@@ -399,7 +403,8 @@ func (e *Evaluator) EvaluateSystem(
 	var res evaluatedDesign
 	var deps map[string]string
 	if err := e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
-		res, deps, err = evaluateWithMatrix(ctx, module, workDir, e.buildCacheDir, true, snapshot.Progress)
+		entryDir := cmp.Or(snapshot.EntryDir, repoclass.StandardDesignDir)
+		res, deps, err = evaluateWithMatrix(ctx, module, workDir, e.buildCacheDir, entryDir, true, snapshot.Progress)
 		return err
 	}); err != nil {
 		return nil, err
@@ -448,7 +453,8 @@ func (e *Evaluator) ResolveSystemDesignDependencies(
 		return evaluateProgram(loaded, true)
 	}
 	execution := programExecution{
-		designDir: repoclass.StandardDesignDir, requireSystemMatrix: true, progress: snapshot.Progress,
+		designDir:           cmp.Or(snapshot.EntryDir, repoclass.StandardDesignDir),
+		requireSystemMatrix: true, progress: snapshot.Progress,
 	}
 	var deps map[string]string
 	err = e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
@@ -474,7 +480,7 @@ func systemEvaluationInputs(
 	combined := make(map[string]string, len(authored)+len(manifests))
 	maps.Copy(combined, manifests)
 	for _, file := range slices.Sorted(maps.Keys(authored)) {
-		if !IsAuthoredDesignPath(file) {
+		if !IsAuthoredDesignPath(file) && !IsGoaEntrySourcePath(file, snapshot.EntryDir) {
 			return ModuleSnapshot{}, nil, fmt.Errorf("file %q is outside the authored system design", file)
 		}
 		if strings.HasSuffix(file, ".go") {

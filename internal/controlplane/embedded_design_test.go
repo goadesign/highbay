@@ -40,8 +40,9 @@ var assets embed.FS
 	productionBuildGit(t, project, "commit", "-m", "Author a design asset")
 	cp := newControlPlane(t, Options{WorkspaceDir: project})
 	ws, dev, ino := cp.currentWorkspaceTarget()
-	_, original, first, err := cp.readDraftSnapshot(t.Context(), ws, dev, ino)
+	snapshot, err := cp.readDraftSnapshot(t.Context(), ws, dev, ino)
 	require.NoError(t, err)
+	original, first := snapshot.saved, snapshot.prepared
 	require.NotEmpty(t, first.commit)
 	draft := filepath.Join(project, draftFolderName)
 	assert.NoFileExists(t, filepath.Join(draft, "design/prompt/unrelated.txt"))
@@ -52,8 +53,9 @@ var assets embed.FS
 	writeWorkspaceFiles(t, draft, map[string]string{
 		extra: "Include follow-up actions.\n", settings: "policy:\n  summary: on\n", binary: "\x00\xfe",
 	})
-	_, _, second, err := cp.readDraftSnapshot(t.Context(), ws, dev, ino)
+	snapshot, err = cp.readDraftSnapshot(t.Context(), ws, dev, ino)
 	require.NoError(t, err)
+	second := snapshot.prepared
 	assert.NotEqual(t, first.tree, second.tree)
 	changed, err := cp.cards.changedDesignPaths(t.Context(), first.commit, second.commit)
 	require.NoError(t, err)

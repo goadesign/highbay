@@ -37,12 +37,21 @@ var ErrNoGoaDesignEntry = errors.New("no Goa design package found")
 // Discovery requires one API package, or one service package when there is no
 // API package. No source is executed.
 func GoaDesignEntry(files map[string]string) (string, error) {
-	names := slices.Sorted(maps.Keys(files))
-	read := func(name string) (string, error) {
+	return GoaDesignEntryFromPaths(slices.Sorted(maps.Keys(files)), func(name string) (string, error) {
 		return files[name], nil
+	})
+}
+
+// GoaDesignEntryFromPaths selects from the regular files belonging to one
+// captured module. The caller supplies sorted paths and reads their bytes from
+// the same source, which lets a Git tree walk and its blob reader be reused.
+func GoaDesignEntryFromPaths(names []string, read func(string) (string, error)) (string, error) {
+	conventional, err := hasConventionalGoaEntry(names, read)
+	if err != nil {
+		return "", err
 	}
-	if conventional, err := hasConventionalGoaEntry(names, read); conventional || err != nil {
-		return StandardDesignDir, err
+	if conventional {
+		return StandardDesignDir, nil
 	}
 	return discoverGoaDesignEntry(names, read)
 }

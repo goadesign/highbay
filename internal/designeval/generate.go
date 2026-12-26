@@ -46,7 +46,7 @@ func (e *Evaluator) GenerateLocatedProject(
 // HasC4ServiceDesign reports whether finding service and client destinations
 // may require a package graph from the project.
 func (snapshot ModuleSnapshot) HasC4ServiceDesign() bool {
-	patterns := authoredDesignPatterns(snapshot.Files, ".")
+	patterns := authoredDesignPatterns(snapshot.Files, ".", repoclass.StandardDesignDir)
 	return slices.Contains(patterns, "./diagram/...") &&
 		slices.ContainsFunc(patterns, func(pattern string) bool {
 			return strings.HasPrefix(pattern, "./services/")
@@ -138,7 +138,7 @@ func generate(
 	workDir, buildCacheDir string, resolveProtobuf func(context.Context) (string, error),
 ) (map[string][]byte, error) {
 	var out map[string][]byte
-	patterns := authoredDesignPatterns(snapshot.Files, ".")
+	patterns := authoredDesignPatterns(snapshot.Files, ".", repoclass.StandardDesignDir)
 	studioDiagram := slices.Contains(patterns, "./diagram/...")
 	studioServices := slices.ContainsFunc(patterns, func(pattern string) bool {
 		return strings.HasPrefix(pattern, "./services/")

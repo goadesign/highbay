@@ -99,7 +99,7 @@ func TestCommittedServicePackagesKeepThePublishedBytes(t *testing.T) {
 	// The new design replaces Orders. The pinned publication still tells
 	// Highbay who owns the repository's command.
 	contracts := map[string]string{"refunds": "example.com/orders/gen/refunds"}
-	project, err := cp.readCommittedServicePackages(t.Context(), repo, "", commit,
+	project, err := cp.readCommittedServicePackages(t.Context(), repo, "", commit, "design",
 		&designeval.SystemEvaluation{ServicePackages: contracts})
 	require.NoError(t, err)
 	assert.True(t, project.Managed["orders"])
@@ -210,7 +210,7 @@ func main() { var _ ledger.Service = impl.Service{} }
 		Authored: authored, Manifests: manifests,
 	})
 	require.NoError(t, err)
-	require.NoError(t, cp.resolveProposalServices(t.Context(), repo, "", commit, evaluated))
+	require.NoError(t, cp.resolveProposalServices(t.Context(), repo, "", commit, "design", evaluated))
 	want := importguard.ServiceLocation{
 		Composition: importguard.ProjectComposition, Implementation: implementation, Command: worker,
 	}
@@ -239,7 +239,7 @@ func main() { var _ ledger.Service = impl.Service{} }
 		})
 		unresolved := *evaluated
 		unresolved.Diagnostics = slices.Clone(evaluated.Diagnostics)
-		require.NoError(t, cp.resolveProposalServices(t.Context(), repo, "", generatedOnly, &unresolved))
+		require.NoError(t, cp.resolveProposalServices(t.Context(), repo, "", generatedOnly, "design", &unresolved))
 		assert.NotContains(t, unresolved.ServiceLocations, "reports")
 		assert.Contains(t, unresolved.ServiceLocations, "ledger")
 		assert.True(t, slices.ContainsFunc(unresolved.Diagnostics, func(diagnostic *genhighbay.StudioDesignDiagnostic) bool {
@@ -251,7 +251,7 @@ func main() { var _ ledger.Service = impl.Service{} }
 	t.Run("Build rejects replacing existing services with new code", func(t *testing.T) {
 		saved := maps.Clone(authored)
 		maps.Copy(saved, manifests)
-		design, err := cp.cards.prepareDesignCommit(t.Context(), saved)
+		design, err := cp.cards.prepareDesignCommit(t.Context(), saved, "design")
 		require.NoError(t, err)
 		revision := storedRevision{
 			designCommit: design.commit,
@@ -580,7 +580,7 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 		})
 		unresolved := *evaluated
 		unresolved.Diagnostics = slices.Clone(evaluated.Diagnostics)
-		err := cp.resolveProposalServices(t.Context(), repo, "", ambiguous, &unresolved)
+		err := cp.resolveProposalServices(t.Context(), repo, "", ambiguous, "design", &unresolved)
 		require.NoError(t, err)
 		assert.NotContains(t, unresolved.ServiceLocations, "alpha")
 		diagnostics := studioPersonDiagnostics(unresolved.Diagnostics, nil, unfinishedFlowKeysOf(&unresolved))
@@ -606,7 +606,7 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.NotEqual(t, designeval.OutcomeFailed, resolved.Outcome, "%+v", resolved.Diagnostics)
-		err = cp.resolveProposalServices(t.Context(), repo, "", ambiguous, resolved)
+		err = cp.resolveProposalServices(t.Context(), repo, "", ambiguous, "design", resolved)
 		require.NoError(t, err)
 		assert.Equal(t, second, resolved.ServiceLocations["alpha"].Command)
 		readiness = computeAgreementFromWorkflow(storedRevision{}, flowWorkflowOf(resolved),
@@ -626,7 +626,7 @@ func (Service) Ping(_ context.Context, text string) (string, error) { return tex
 		})
 		unresolved := *evaluated
 		unresolved.Diagnostics = slices.Clone(evaluated.Diagnostics)
-		err := cp.resolveProposalServices(t.Context(), repo, "", indirect, &unresolved)
+		err := cp.resolveProposalServices(t.Context(), repo, "", indirect, "design", &unresolved)
 		require.NoError(t, err)
 		assert.NotContains(t, unresolved.ServiceLocations, "alpha")
 
@@ -639,13 +639,13 @@ func (Service) Ping(_ context.Context, text string) (string, error) { return tex
 		})
 		require.NoError(t, err)
 		require.NotEqual(t, designeval.OutcomeFailed, resolved.Outcome, "%+v", resolved.Diagnostics)
-		err = cp.resolveProposalServices(t.Context(), repo, "", indirect, resolved)
+		err = cp.resolveProposalServices(t.Context(), repo, "", indirect, "design", resolved)
 		require.NoError(t, err)
 		assert.Equal(t, importguard.ServiceLocation{
 			Composition: importguard.ProjectComposition, Implementation: implementation, Command: "services/alpha-api/cmd/run",
 		}, resolved.ServiceLocations["alpha"])
 	})
-	err = cp.resolveProposalServices(t.Context(), repo, "", project, evaluated)
+	err = cp.resolveProposalServices(t.Context(), repo, "", project, "design", evaluated)
 	require.NoError(t, err)
 	require.Contains(t, evaluated.ServiceLocations, "alpha")
 	require.Contains(t, evaluated.ServiceLocations, "beta")
@@ -919,7 +919,7 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 			commit := commitStudioMutation(t, repo, project, scenario.branch, mutations)
 			unresolved := *evaluated
 			unresolved.Diagnostics = slices.Clone(evaluated.Diagnostics)
-			err := cp.resolveProposalServices(t.Context(), repo, "", commit, &unresolved)
+			err := cp.resolveProposalServices(t.Context(), repo, "", commit, "design", &unresolved)
 			require.NoError(t, err)
 			assert.NotContains(t, unresolved.ServiceLocations, "beta")
 			diagnostics := studioPersonDiagnostics(unresolved.Diagnostics, nil, unfinishedFlowKeysOf(&unresolved))

@@ -41,9 +41,9 @@ const designRepoName = "designs.git"
 // prepareDesignCommit writes the exact evaluated files to the design store.
 // The resulting objects are private to this account and have no project branch.
 func (s *cardStore) prepareDesignCommit(
-	ctx context.Context, files map[string]string,
+	ctx context.Context, files map[string]string, entryDir string,
 ) (_ preparedDesignCommit, retErr error) {
-	return s.prepareDesignTree(ctx, files, "design", embeddedDesignInputs{})
+	return s.prepareDesignTree(ctx, files, entryDir, embeddedDesignInputs{})
 }
 
 // prepareDesignTree writes authored Go and documents plus any exact assets.

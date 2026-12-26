@@ -193,7 +193,7 @@ func writeDraftSuiteToBuild(stage *os.Root, files map[string]string) error {
 // design and embedded files that the Story refresh evaluated.
 func (c *ControlPlane) resolveDraftSuiteAt(
 	ctx context.Context, repo, prefix, commit string, prepared preparedDesignCommit,
-	authored, manifests map[string]string,
+	authored, manifests map[string]string, entryDir string,
 ) (_ preparedDesignCommit, retErr error) {
 	files, err := c.cards.readDraftSuiteCommit(ctx, prepared.commit)
 	if err != nil || len(files) == 0 {
@@ -207,7 +207,7 @@ func (c *ControlPlane) resolveDraftSuiteAt(
 		suiteFiles[strings.TrimPrefix(name, scaffold.SuiteDir+"/")] = content
 	}
 	resolved, err := c.evaluator.ResolveSuiteManifests(ctx, designeval.SystemSnapshot{
-		Authored: authored, Manifests: manifests, Source: source, Embedded: embedded,
+		Authored: authored, Manifests: manifests, Source: source, Embedded: embedded, EntryDir: entryDir,
 	}, suiteFiles)
 	if err != nil {
 		return preparedDesignCommit{}, err
@@ -218,9 +218,9 @@ func (c *ControlPlane) resolveDraftSuiteAt(
 	for name, content := range resolved {
 		treeFiles[path.Join(scaffold.SuiteDir, name)] = content
 	}
-	paths, err := designeval.EmbeddedDesignPaths(ctx, authored, embedded, "design")
+	paths, err := designeval.EmbeddedDesignPaths(ctx, authored, embedded, entryDir)
 	if err != nil {
 		return preparedDesignCommit{}, err
 	}
-	return c.cards.prepareDesignTree(ctx, treeFiles, "design", embeddedDesignInputs{names: paths, source: embedded})
+	return c.cards.prepareDesignTree(ctx, treeFiles, entryDir, embeddedDesignInputs{names: paths, source: embedded})
 }

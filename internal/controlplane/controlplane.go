@@ -1100,12 +1100,12 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	}
 	design := snapshot.prepared
 	if p.StoryRefreshOpID != nil && design.commit == "" {
-		design, err = c.cards.prepareDesignCommit(ctx, snapshot.files)
+		design, err = c.cards.prepareDesignCommit(ctx, snapshot.files, snapshot.entryDir)
 		if err != nil {
 			return nil, err
 		}
 	}
-	authored, _ := splitAuthoredAndManifests(snapshot.files)
+	authored, _ := splitAuthoredAndManifests(snapshot.files, snapshot.entryDir)
 
 	var baselineCommit string
 	var baselineDesign preparedDesignCommit

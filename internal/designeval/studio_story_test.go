@@ -16,8 +16,9 @@ func TestEvaluateSystemPopulatesEnclosingStoryNames(t *testing.T) {
 		t.Skip("runs the Go toolchain; the full suite covers it")
 	}
 
+	const entryDir = "api/public"
 	authored := map[string]string{
-		"design/design.go": `package design
+		entryDir + "/design.go": `package public
 
 import (
 	_ "example.com/library/v2/design/stories"
@@ -130,7 +131,9 @@ var _ = Story("Member loans", func() {
 	manifests := testmodule.FixtureManifests(t, "../testmodule/testdata/studio-build-design")
 	manifests = testmodule.Replace(t, manifests, "go.mod", "module example.com/studiobuild\n", "module example.com/library/v2\n")
 
-	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: authored, Manifests: manifests})
+	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{
+		Authored: authored, Manifests: manifests, EntryDir: entryDir,
+	})
 	require.NoError(t, err)
 	for _, d := range sysEval.Diagnostics {
 		t.Errorf("%s: %s", d.Code, d.Message)
@@ -186,7 +189,9 @@ var _ = Story("   ", func() {
 	})
 })
 `
-		_, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: badAuthored, Manifests: manifests})
+		_, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{
+			Authored: badAuthored, Manifests: manifests, EntryDir: entryDir,
+		})
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "Story name must not be empty")
 	})

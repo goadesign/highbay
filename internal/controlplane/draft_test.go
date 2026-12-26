@@ -182,7 +182,7 @@ func TestDraftRefusesUnownedStagingAndLinkedFolders(t *testing.T) {
 			require.NoError(t, os.Symlink(outside, filepath.Join(project, name)))
 			cp := newControlPlane(t, Options{WorkspaceDir: project})
 			ws, dev, ino := cp.currentWorkspaceTarget()
-			_, _, _, err := cp.readDraftSnapshot(context.Background(), ws, dev, ino)
+			_, err := cp.readDraftSnapshot(context.Background(), ws, dev, ino)
 			require.Error(t, err)
 			kept, err := os.ReadFile(filepath.Join(outside, "keep"))
 			require.NoError(t, err)
@@ -195,7 +195,7 @@ func TestDraftRefusesUnownedStagingAndLinkedFolders(t *testing.T) {
 		writeWorkspaceFiles(t, filepath.Join(project, draftStagingName), map[string]string{"keep": "user work"})
 		cp := newControlPlane(t, Options{WorkspaceDir: project})
 		ws, dev, ino := cp.currentWorkspaceTarget()
-		_, _, _, err := cp.readDraftSnapshot(context.Background(), ws, dev, ino)
+		_, err := cp.readDraftSnapshot(context.Background(), ws, dev, ino)
 		require.ErrorContains(t, err, "unowned")
 		kept, err := os.ReadFile(filepath.Join(project, draftStagingName, "keep"))
 		require.NoError(t, err)
@@ -275,7 +275,7 @@ func TestDraftRevalidatesAfterUnlockedGit(t *testing.T) {
 					return
 				}
 				ws, dev, ino := cp.currentWorkspaceTarget()
-				_, _, _, err := cp.readDraftSnapshot(ctx, ws, dev, ino)
+				_, err := cp.readDraftSnapshot(ctx, ws, dev, ino)
 				result <- outcome{err: err}
 			}()
 			var early *outcome
@@ -411,8 +411,10 @@ var _ = API("orders", func() { Title(policy) })
 	start := strings.TrimSpace(productionBuildGit(t, project, "rev-parse", "HEAD"))
 	cp := newControlPlane(t, Options{WorkspaceDir: project})
 	ws, dev, ino := cp.currentWorkspaceTarget()
-	got, original, prepared, err := cp.readDraftSnapshot(t.Context(), ws, dev, ino)
+	first, err := cp.readDraftSnapshot(t.Context(), ws, dev, ino)
 	require.NoError(t, err)
+	assert.Equal(t, "api/public", first.entryDir)
+	got, original, prepared := first.files, first.saved, first.prepared
 	assert.Equal(t, start, original.Start.ProjectCommit)
 	assert.NotEmpty(t, original.Start.FolderVersions[entry])
 	assert.NotEmpty(t, original.Embedded[asset])
@@ -429,21 +431,20 @@ var _ = API("orders", func() { Title(policy) })
 	writeWorkspaceFiles(t, project, map[string]string{other: source})
 	productionBuildGit(t, project, "add", entry, other)
 	productionBuildGit(t, project, "commit", "-m", "Move the Go package")
-	reopened, saved, same, err := cp.readDraftSnapshot(t.Context(), ws, dev, ino)
+	reopened, err := cp.readDraftSnapshot(t.Context(), ws, dev, ino)
 	require.NoError(t, err)
-	assert.Equal(t, got, reopened)
-	assert.Equal(t, original, saved)
-	assert.Equal(t, prepared, same)
+	assert.Equal(t, first, reopened)
 	_, err = cp.UpdateDraft(asCaller("alice@example.com", CallerGuide))
 	require.ErrorContains(t, err, "committed Goa design entry changed")
 	assert.NoFileExists(t, filepath.Join(project, draftFolderName, other))
 
+	saved := reopened.saved
 	saved.Start.FolderVersions = map[string]string{other: original.Start.FolderVersions[entry]}
 	saved.Entries, saved.Taken, saved.Embedded = nil, nil, nil
 	require.NoError(t, cp.cards.saveMadeFrom(saved))
 	marker := filepath.Join(project, draftFolderName, ".gitignore")
 	require.NoError(t, os.Remove(marker))
-	_, _, _, err = cp.readDraftSnapshot(t.Context(), ws, dev, ino)
+	_, err = cp.readDraftSnapshot(t.Context(), ws, dev, ino)
 	require.ErrorContains(t, err, "no longer matches the original project commit")
 	assert.NoFileExists(t, marker)
 }
@@ -811,7 +812,7 @@ func TestDroppedUnmarkedDraftIsRemovedBeforeTheListWrite(t *testing.T) {
 			blockedWrite := filepath.Join(cp.cards.dir, madeFromStagingFile)
 			require.NoError(t, os.Mkdir(blockedWrite, 0o700))
 			ws, dev, ino := cp.currentWorkspaceTarget()
-			_, _, _, err := cp.readDraftSnapshot(context.Background(), ws, dev, ino)
+			_, err := cp.readDraftSnapshot(context.Background(), ws, dev, ino)
 			require.Error(t, err)
 			_, err = os.Stat(filepath.Join(project, draftFolderName))
 			assert.ErrorIs(t, err, os.ErrNotExist, "the old dropped folder must already be gone")
@@ -831,10 +832,10 @@ func TestDroppedUnmarkedDraftIsRemovedBeforeTheListWrite(t *testing.T) {
 func readDraftForTest(t *testing.T, cp *ControlPlane) (map[string]string, madeFromSnapshot) {
 	t.Helper()
 	ws, dev, ino := cp.currentWorkspaceTarget()
-	files, saved, _, err := cp.readDraftSnapshot(context.Background(), ws, dev, ino)
+	snapshot, err := cp.readDraftSnapshot(context.Background(), ws, dev, ino)
 	require.NoError(t, err)
-	require.NoError(t, designeval.ValidateUTF8Snapshot(files))
-	return files, madeFromSnapshot{Start: saved.Start, Entries: saved.Entries}
+	require.NoError(t, designeval.ValidateUTF8Snapshot(snapshot.files))
+	return snapshot.files, madeFromSnapshot{Start: snapshot.saved.Start, Entries: snapshot.saved.Entries}
 }
 
 // saveDraftSourceCardFixture supplies an explicit legacy design for draft/card

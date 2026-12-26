@@ -213,7 +213,7 @@ func TestProposalProgramsReviewLaterCommit(t *testing.T) {
 				"alpha": {Implementation: "services/alpha", Command: command},
 			},
 		}
-		require.NoError(t, cp.resolveProposalServices(t.Context(), repo, "", string(commit), eval))
+		require.NoError(t, cp.resolveProposalServices(t.Context(), repo, "", string(commit), "design", eval))
 		return eval
 	}
 	original := saveProgramProposalFixture(t, cp, "chg-original-program", originalCommit, selection,

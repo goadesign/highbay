@@ -179,7 +179,7 @@ func TestMigrationSpecificationFollowsSavedIntent(t *testing.T) {
 	skeptic := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "skeptic", Kind: CallerSkeptic})
 	seed := func(tag string, authored map[string]string) string {
 		t.Helper()
-		input, manifests := splitAuthoredAndManifests(authored)
+		input, manifests := splitAuthoredAndManifests(authored, "design")
 		eval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: input, Manifests: manifests})
 		require.NoError(t, err)
 		return seedStudioAuthoredRefreshOp(t, cp, studioOwner, strings.Repeat(tag, 32), tag, eval, authored)

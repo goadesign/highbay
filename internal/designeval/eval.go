@@ -498,7 +498,7 @@ func readSources(stateDir string) (_ map[string][]byte, err error) {
 func evaluate(
 	ctx context.Context, snapshot ModuleSnapshot, workDir, buildCacheDir string,
 ) (Result, error) {
-	res, _, err := evaluateWithMatrix(ctx, snapshot, workDir, buildCacheDir, false, nil)
+	res, _, err := evaluateWithMatrix(ctx, snapshot, workDir, buildCacheDir, repoclass.StandardDesignDir, false, nil)
 	return res.Result, err
 }
 
@@ -506,8 +506,8 @@ func evaluate(
 // Studio minimum module matrix and generator API probe before compilation.
 // progress, when set, receives each SystemStep the program enters.
 func evaluateWithMatrix(
-	ctx context.Context, snapshot ModuleSnapshot, workDir, buildCacheDir string, requireSystemMatrix bool,
-	progress func(SystemStep),
+	ctx context.Context, snapshot ModuleSnapshot, workDir, buildCacheDir, entryDir string,
+	requireSystemMatrix bool, progress func(SystemStep),
 ) (evaluatedDesign, map[string]string, error) {
 	var res evaluatedDesign
 	deps, err := runProgram(ctx, snapshot, workDir, buildCacheDir,
@@ -515,7 +515,7 @@ func evaluateWithMatrix(
 			return evaluateProgram(loaded, requireSystemMatrix)
 		},
 		programExecution{
-			designDir:           repoclass.StandardDesignDir,
+			designDir:           entryDir,
 			requireSystemMatrix: requireSystemMatrix,
 			args: func(stateDir string) []string {
 				return []string{"-out", filepath.Join(stateDir, "evaluated.json")}
@@ -577,13 +577,10 @@ func withPreparedHarness(
 		}
 		input.suiteParent = parent.Module.Mod.Path
 		input.agreedDeps = execution.suiteBase.DesignDeps
-		input.contractPatterns = authoredDesignPatterns(execution.suiteBase.Files, input.suiteParent)
+		input.contractPatterns = authoredDesignPatterns(execution.suiteBase.Files, input.suiteParent, repoclass.StandardDesignDir)
 		input.moduleDir = filepath.Join("target", gomod.TestModuleDir)
 	} else {
-		input.contractPatterns = authoredDesignPatterns(files, ".")
-		if input.designDir != repoclass.StandardDesignDir {
-			input.contractPatterns = append(input.contractPatterns, designPackagePattern(input.designDir))
-		}
+		input.contractPatterns = authoredDesignPatterns(files, ".", input.designDir)
 	}
 	target, err := validateModuleSnapshot(files, parent, input.designDir)
 	if err != nil {
@@ -634,7 +631,7 @@ func withPreparedHarness(
 			return nil, err
 		}
 		packageStage, err = stagePackageInputs(ctx, baseDir, parent, execution.suiteBase.Source,
-			execution.suiteBase.Files, authoredDesignPatterns(execution.suiteBase.Files, "."))
+			execution.suiteBase.Files, authoredDesignPatterns(execution.suiteBase.Files, ".", repoclass.StandardDesignDir))
 		if err != nil {
 			return nil, err
 		}

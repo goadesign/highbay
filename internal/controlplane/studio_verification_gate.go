@@ -324,7 +324,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 
 	// 2. Verify authored files match the agreed design and baseCommit,
 	// and verify full ContractFilesClosure + authored design raw byte/mode parity.
-	actualCanonical, err := committedDesignAt(work, workspace, repo, prefix, candidateCommit)
+	actualCanonical, _, err := committedDesignAt(work, workspace, repo, prefix, candidateCommit)
 	if err != nil {
 		var syntax scanner.ErrorList
 		var source *committedDesignCanonicalError
@@ -431,10 +431,10 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 	// 5. Verify DesignDeps identity against the candidate under GOWORK=off.
 	compileCtx, compileCancel := context.WithTimeout(gateCtx, studioGateCompileTimeout)
 	defer compileCancel()
-	evalRes, evalErr := c.evaluateSystemAt(compileCtx, repo, prefix, candidateCommit, "", expected, map[string]string{
-		"go.mod": string(goModBytes),
-		"go.sum": string(goSumBytes),
-	}, nil)
+	evalRes, evalErr := c.evaluateSystemAt(compileCtx, repo, prefix, candidateCommit, "", designeval.SystemSnapshot{
+		Authored: expected, EntryDir: "design",
+		Manifests: map[string]string{"go.mod": string(goModBytes), "go.sum": string(goSumBytes)},
+	})
 	if evalErr != nil {
 		return studioDependencyVerificationError(
 			compileCtx, c.serverCtx.Err() != nil, candidateCommit, evalErr,

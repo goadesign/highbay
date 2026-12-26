@@ -37,16 +37,16 @@ type (
 )
 
 // UnpublishedDesignOnly checks whether the commit has a service inventory or
-// application declarations in the project module. paths records which entries
-// are regular files. open reads a regular file from the same commit.
+// application declarations outside the selected Goa entry. paths records which
+// entries are regular files. open reads a regular file from the same commit.
 func UnpublishedDesignOnly(
-	paths map[string]bool, open func(string) (io.ReadCloser, error),
+	paths map[string]bool, entryDir string, open func(string) (io.ReadCloser, error),
 ) (bool, error) {
 	if _, published := paths[importguard.InventoryPath]; published {
 		return false, nil
 	}
 	for name, regular := range paths {
-		if !isApplicationGoPath(name) {
+		if path.Dir(name) == entryDir || !isApplicationGoPath(name) {
 			continue
 		}
 		dir := path.Dir(name)

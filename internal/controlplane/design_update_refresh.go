@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 // designUpdateRefreshTarget identifies the assignment selected by the caller.
@@ -118,12 +119,12 @@ func (c *ControlPlane) requireChangedDesignRequestSource(
 // the evaluator admission rechecks its identity.
 func (c *ControlPlane) readAssignedStorySnapshot(
 	ctx context.Context, key storyRefreshKey,
-) (map[string]string, madeFromRecord, preparedDesignCommit, *os.Root, error) {
+) (storySourceSnapshot, *os.Root, error) {
 	c.mu.RLock()
 	source, basis, _, err := c.assignedStorySource(key.owner, key.update)
 	c.mu.RUnlock()
 	if err != nil {
-		return nil, madeFromRecord{}, preparedDesignCommit{}, nil, err
+		return storySourceSnapshot{}, nil, err
 	}
 	list := madeFromRecord{
 		Write: basis.Start.Write, Start: basis.Start, ProjectCommit: basis.ProjectCommit,
@@ -134,11 +135,22 @@ func (c *ControlPlane) readAssignedStorySnapshot(
 			list.Write = max(list.Write, version.Entered)
 		}
 	}
-	files, prepared, err := c.cards.readStorySource(ctx, source.Name(), source, "design")
-	if err != nil {
-		return nil, madeFromRecord{}, preparedDesignCommit{}, nil, errors.Join(err, source.Close())
+	entryDir := repoclass.StandardDesignDir
+	if commit := basis.Start.ProjectCommit; commit != "" {
+		repo, prefix, _, err := currentProjectCommit(ctx, key.workspaceDir)
+		if err != nil {
+			return storySourceSnapshot{}, nil, errors.Join(err, source.Close())
+		}
+		entryDir, err = draftEntryAt(ctx, repo, prefix, commit)
+		if err != nil {
+			return storySourceSnapshot{}, nil, errors.Join(err, source.Close())
+		}
 	}
-	return files, list, prepared, source, nil
+	files, prepared, err := c.cards.readStorySource(ctx, source.Name(), source, entryDir)
+	if err != nil {
+		return storySourceSnapshot{}, nil, errors.Join(err, source.Close())
+	}
+	return storySourceSnapshot{files: files, saved: list, prepared: prepared, entryDir: entryDir}, source, nil
 }
 
 // assignedStoryOrder rejects a retired or replaced source and keeps the

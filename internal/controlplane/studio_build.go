@@ -484,7 +484,7 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 	if err != nil {
 		return "", nil, fmt.Errorf("read the agreed design: %w", err)
 	}
-	authored, manifests := splitAuthoredAndManifests(agreedFiles)
+	authored, manifests := splitAuthoredAndManifests(agreedFiles, "design")
 	agreedAssets := gitread.NewModuleSource(ctx, filepath.Join(c.cards.dir, designRepoName), "", revision.designCommit)
 	defer func() { resultErr = errors.Join(resultErr, agreedAssets.Close()) }()
 	stageDir, err := os.MkdirTemp(c.cards.dir, "studio-base-*")
@@ -629,7 +629,7 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		if checkLocations {
 			// Verify the agreed locations when the project moved. Agreements
 			// saved before locations were recorded use the same lookup.
-			project, err := c.readCommittedServicePackages(ctx, repo, prefix, projectCommit, combined)
+			project, err := c.readCommittedServicePackages(ctx, repo, prefix, projectCommit, "design", combined)
 			if err != nil {
 				return "", nil, err
 			}

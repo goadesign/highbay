@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -34,6 +33,15 @@ type committedDesignCanonicalError struct {
 	cause error
 }
 
+// storySourceSnapshot binds the authored input and embedded bytes to the
+// project commit whose Goa entry the draft or assignment opened.
+type storySourceSnapshot struct {
+	files    map[string]string
+	saved    madeFromRecord
+	prepared preparedDesignCommit
+	entryDir string
+}
+
 const (
 	// draftFolderName is the guide's module, outside the project's Git files.
 	draftFolderName = ".highbay-draft"
@@ -57,7 +65,7 @@ func (e *committedDesignCanonicalError) Unwrap() error { return e.cause }
 // through the same materialization and lock owner used by UpdateDraft.
 func (c *ControlPlane) readDraftSnapshot(
 	ctx context.Context, wsDir string, wsDev, wsIno uint64,
-) (files map[string]string, saved madeFromRecord, prepared preparedDesignCommit, err error) {
+) (snapshot storySourceSnapshot, err error) {
 	err = c.withDraftSnapshot(ctx, wsDir, wsDev, wsIno, func(project, draft *os.Root, list madeFromRecord, entryDir string) error {
 		if err := c.applyDraftRequest(ctx, project, draft, &list, entryDir, nil); err != nil {
 			return err
@@ -65,12 +73,12 @@ func (c *ControlPlane) readDraftSnapshot(
 		if list.Request != nil {
 			return genhighbay.MakeConflict(errors.New("call update_draft to correct the saved Design change request before refreshing the draft"))
 		}
-		saved = list
+		snapshot.saved, snapshot.entryDir = list, entryDir
 		var readErr error
-		files, prepared, readErr = c.cards.readStorySource(ctx, filepath.Join(wsDir, draftFolderName), draft, entryDir)
+		snapshot.files, snapshot.prepared, readErr = c.cards.readStorySource(ctx, filepath.Join(wsDir, draftFolderName), draft, entryDir)
 		return readErr
 	})
-	return files, saved, prepared, err
+	return snapshot, err
 }
 
 // readStorySource captures the authored files and pins embedded inputs and
@@ -687,9 +695,13 @@ func committedDraftDesign(ctx context.Context, dir string) (string, string, map[
 func draftEntryAt(ctx context.Context, repo, prefix, commit string) (_ string, retErr error) {
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
-	source := gitread.NewModuleSource(ctx, repo, prefix, commit)
-	defer func() { retErr = errors.Join(retErr, source.Close()) }()
-	return projectGoaEntry(ctx, source)
+	entries, err := listCommittedDesignEntries(ctx, repo, prefix, commit)
+	if err != nil {
+		return "", err
+	}
+	blobs := gitread.NewBlobReader(ctx, repo)
+	defer func() { retErr = errors.Join(retErr, blobs.Close()) }()
+	return committedGoaEntry(entries, blobs, nil)
 }
 
 // currentProjectCommit reads HEAD without interpreting any project file. An
@@ -719,15 +731,15 @@ func currentProjectCommit(ctx context.Context, dir string) (string, string, stri
 }
 
 // committedDesignAt applies the canonical design walk to any immutable commit.
-func committedDesignAt(ctx context.Context, dir, repo, prefix, commit string) (map[string]string, error) {
-	files, err := committedDesignFiles(ctx, repo, prefix, commit)
+func committedDesignAt(ctx context.Context, dir, repo, prefix, commit string) (map[string]string, string, error) {
+	files, entryDir, err := committedDesignInputs(ctx, repo, prefix, commit)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if err := canonicalizeCommittedDesign(dir, files); err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return files, nil
+	return files, entryDir, nil
 }
 
 // canonicalizeCommittedDesign checks the bytes before they enter a draft.
@@ -754,80 +766,116 @@ func committedDesignFiles(ctx context.Context, repo, prefix, commit string) (map
 // inputs. Repositories with no Goa design retain the conventional source walk.
 func committedDesignInputs(
 	ctx context.Context, repo, prefix, commit string,
-) (_ map[string]string, _ string, retErr error) {
-	source := gitread.NewModuleSource(ctx, repo, prefix, commit)
-	defer func() { retErr = errors.Join(retErr, source.Close()) }()
-	entryDir, err := projectGoaEntry(ctx, source)
+) (design map[string]string, entryDir string, retErr error) {
+	entries, err := listCommittedDesignEntries(ctx, repo, prefix, commit)
 	if err != nil {
-		return nil, "", fmt.Errorf("select the Goa entry at commit %s: %w", commit, err)
+		return nil, "", fmt.Errorf("list committed design files at commit %s: %w", commit, err)
 	}
-	files, err := committedConventionalDesignFiles(ctx, repo, prefix, commit)
+	selected, err := conventionalCommittedDesignPaths(entries)
 	if err != nil {
 		return nil, "", err
 	}
-	if entryDir != repoclass.StandardDesignDir {
-		entries, err := source.ReadDir(entryDir)
-		if err != nil {
-			return nil, "", err
+	blobs := gitread.NewBlobReader(ctx, repo)
+	defer func() {
+		retErr = errors.Join(retErr, blobs.Close())
+		if retErr != nil {
+			design, entryDir = nil, ""
+			if err := ctx.Err(); err != nil {
+				retErr = fmt.Errorf("read %d committed design files at commit %s: %w", len(selected), commit, err)
+			}
 		}
-		for _, entry := range entries {
-			name := path.Join(entryDir, entry.Name)
+	}()
+	design = make(map[string]string, len(selected))
+	for _, name := range selected {
+		raw, err := readGitBlobByID(blobs, entries[name].oid)
+		if err != nil {
+			return nil, "", fmt.Errorf("read committed design file %q at commit %s: %w", name, commit, err)
+		}
+		design[name] = string(raw)
+	}
+	entryDir, err = committedGoaEntry(entries, blobs, design)
+	if err != nil {
+		return nil, "", fmt.Errorf("select the Goa entry at commit %s: %w", commit, err)
+	}
+	if entryDir != repoclass.StandardDesignDir {
+		for _, name := range slices.Sorted(maps.Keys(entries)) {
 			if !designeval.IsGoaEntrySourcePath(name, entryDir) {
 				continue
 			}
-			if !entry.Type.IsRegular() {
+			entry := entries[name]
+			if !entry.regular() {
 				return nil, "", fmt.Errorf("committed design %s %w", name, errCommittedDesignNotRegular)
 			}
-			reader, err := source.OpenFile(name)
-			if err != nil {
-				return nil, "", err
+			if _, read := design[name]; read {
+				continue
 			}
-			raw, err := io.ReadAll(reader)
-			if err := errors.Join(err, reader.Close()); err != nil {
+			raw, err := readGitBlobByID(blobs, entry.oid)
+			if err != nil {
 				return nil, "", fmt.Errorf("read committed design %s: %w", name, err)
 			}
-			files[name] = string(raw)
+			design[name] = string(raw)
 		}
 	}
-	return files, entryDir, nil
+	return design, entryDir, nil
 }
 
-// projectGoaEntry keeps the conventional draft layout for projects that
-// have not authored a Goa design yet.
-func projectGoaEntry(ctx context.Context, source *gitread.ModuleSource) (string, error) {
-	entryDir, err := repoclass.GoaDesignEntryFromSource(ctx, source)
+// listCommittedDesignEntries keeps the metadata needed to identify the entry
+// and existing authored trees. Application files outside those trees supply
+// only Go package names and module boundaries.
+func listCommittedDesignEntries(
+	ctx context.Context, repo, prefix, commit string,
+) (map[string]committedTreeEntry, error) {
+	directory := strings.TrimSuffix(prefix, "/")
+	if directory == "." {
+		directory = ""
+	}
+	entries := make(map[string]committedTreeEntry)
+	err := gitread.WalkTree(ctx, repo, commit, directory, func(entry gitread.TreeEntry) {
+		name := entry.Path
+		if conventionalCommittedDesignPath(name) || strings.HasSuffix(name, ".go") || path.Base(name) == "go.mod" {
+			entries[name] = committedTreeEntry{mode: entry.Mode, oid: entry.ObjectID}
+		}
+	})
+	return entries, err
+}
+
+// committedGoaEntry selects the Goa package with one Git tree and blob reader.
+// Authored text already read by the caller can supply the same file here.
+func committedGoaEntry(
+	entries map[string]committedTreeEntry, blobs *gitread.BlobReader, design map[string]string,
+) (string, error) {
+	var names []string
+	for name, file := range entries {
+		if file.regular() && strings.HasSuffix(name, ".go") && !insideCommittedSubmodule(name, entries) {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	entryDir, err := repoclass.GoaDesignEntryFromPaths(names, func(name string) (string, error) {
+		if text, read := design[name]; read {
+			return text, nil
+		}
+		raw, err := readGitBlobByID(blobs, entries[name].oid)
+		return string(raw), err
+	})
 	if errors.Is(err, repoclass.ErrNoGoaDesignEntry) {
 		return repoclass.StandardDesignDir, nil
 	}
 	return entryDir, err
 }
 
-// committedConventionalDesignFiles reads the design tree, service designs,
-// diagram, and documents for source views and historical version matching.
-func committedConventionalDesignFiles(
-	ctx context.Context, repo, prefix, commit string,
-) (design map[string]string, retErr error) {
-	out, err := runGitRead(
-		ctx, repo, "ls-tree", "-r", "-z", commit, "--",
-		prefix+"design", prefix+"diagram", prefix+"docs/design", prefix+"services",
-	)
-	if err != nil {
-		return nil, fmt.Errorf("list committed design files at commit %s: %w", commit, err)
-	}
-	entries, err := parseCommittedTreeEntries(out, prefix)
-	if err != nil {
-		return nil, err
-	}
+// conventionalCommittedDesignPaths admits regular files from the four authored
+// trees and preserves the link refusals at their boundaries.
+func conventionalCommittedDesignPaths(entries map[string]committedTreeEntry) ([]string, error) {
 	var selected []string
 	for _, file := range slices.Sorted(maps.Keys(entries)) {
-		parts := strings.Split(file, "/")
-		if parts[0] == "services" && (len(parts) < 4 || parts[2] != "design") {
+		if !conventionalCommittedDesignPath(file) || insideCommittedSubmodule(file, entries) {
 			continue
 		}
+		parts := strings.Split(file, "/")
 		skip := false
 		for i := 1; i < len(parts)-1; i++ {
-			folder := strings.Join(parts[:i+1], "/")
-			if _, nested := entries[folder+"/go.mod"]; nested || strings.HasPrefix(parts[i], ".") ||
+			if strings.HasPrefix(parts[i], ".") ||
 				parts[i] == "vendor" || parts[i] == "testdata" {
 				skip = true
 				break
@@ -848,23 +896,31 @@ func committedConventionalDesignFiles(
 		}
 	}
 
-	blobs := gitread.NewBlobReader(ctx, repo)
-	defer func() {
-		retErr = errors.Join(retErr, blobs.Close())
-		if retErr != nil {
-			design = nil
-			if err := ctx.Err(); err != nil {
-				retErr = fmt.Errorf("read %d committed design files at commit %s: %w", len(selected), commit, err)
-			}
-		}
-	}()
-	design = make(map[string]string, len(selected))
-	for _, file := range selected {
-		text, err := readGitBlobByID(blobs, entries[file].oid)
-		if err != nil {
-			return nil, fmt.Errorf("read committed design file %q at commit %s: %w", file, commit, err)
-		}
-		design[file] = string(text)
+	return selected, nil
+}
+
+// conventionalCommittedDesignPath includes the directory entries where the
+// authored walk must detect links and submodules as well as its source files.
+func conventionalCommittedDesignPath(name string) bool {
+	parts := strings.Split(name, "/")
+	switch parts[0] {
+	case "design", "diagram":
+		return true
+	case "docs":
+		return len(parts) >= 2 && parts[1] == "design"
+	case "services":
+		return len(parts) >= 4 && parts[2] == "design"
+	default:
+		return false
 	}
-	return design, nil
+}
+
+// insideCommittedSubmodule excludes another Go module below the bound module.
+func insideCommittedSubmodule(name string, entries map[string]committedTreeEntry) bool {
+	for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
+		if _, found := entries[path.Join(dir, "go.mod")]; found {
+			return true
+		}
+	}
+	return false
 }

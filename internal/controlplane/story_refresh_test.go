@@ -292,7 +292,7 @@ func TestStoryRefreshDoesNotSuggestRegenerationForUnreadableCommit(t *testing.T)
 	require.NoError(t, initCommittedFixtureGit(repo))
 	cp := newControlPlane(t, Options{WorkspaceDir: repo})
 	commit := strings.Repeat("f", 40)
-	_, err := cp.readCommittedServicePackages(t.Context(), repo, "", commit, &designeval.SystemEvaluation{})
+	_, err := cp.readCommittedServicePackages(t.Context(), repo, "", commit, "design", &designeval.SystemEvaluation{})
 	require.Error(t, err)
 
 	diagnostic, _ := storyRefreshDiagnostic(err, "resolving service locations", time.Minute, false)

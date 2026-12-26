@@ -629,7 +629,7 @@ func (c *ControlPlane) checkDesignUpdateResult(
 	if err != nil {
 		return nil, err
 	}
-	after, _ := splitAuthoredAndManifests(snapshot.files)
+	after, _ := splitAuthoredAndManifests(snapshot.files, snapshot.entryDir)
 	changes := computeStudioChanges(prior.systemEval, snapshot.systemEval,
 		studioDesignDocsFromAuthored(before, prior.systemEval), studioDesignDocsFromAuthored(after, snapshot.systemEval))
 	applied := genhighbay.DesignUpdateStateBranchApplied{Changes: nonNilSlice(changes)}
