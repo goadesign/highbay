@@ -31,6 +31,16 @@ type (
 		UpdateVersion string
 	}
 
+	// ModuleManifestParseError locates a parse failure in the main go.mod
+	// supplied to InspectModuleFloors. The original diagnostic remains available
+	// to Go callers. The line alone is suitable for a repository finding.
+	ModuleManifestParseError struct {
+		// Line is the one-based line of the reported parse failure.
+		Line int
+		// cause is the original diagnostic, which can quote input.
+		cause error
+	}
+
 	// moduleUpgradeError reports that a target module resolves an older
 	// generator/DSL module than 4-layer System Studio requires, or replaces
 	// goa.design/goa/v3 with a tree lacking generator.RegisterPluginLast / Plan.
@@ -123,6 +133,14 @@ func (e *Evaluator) InspectModuleFloors(
 	}
 	mod, err := parseSnapshotModule(manifests, nil)
 	if err != nil {
+		var parsed modfile.ErrorList
+		if errors.As(err, &parsed) {
+			for _, diagnostic := range parsed {
+				if diagnostic.Pos.Line > 0 {
+					return nil, &ModuleManifestParseError{Line: diagnostic.Pos.Line, cause: err}
+				}
+			}
+		}
 		return nil, err
 	}
 	evalMod, err := evaluatorGoMod()
@@ -162,6 +180,12 @@ func (e *Evaluator) InspectModuleFloors(
 	})
 	return blocks, err
 }
+
+// Error keeps the parser diagnostic for callers that already handle it.
+func (e *ModuleManifestParseError) Error() string { return e.cause.Error() }
+
+// Unwrap preserves the original parse failure.
+func (e *ModuleManifestParseError) Unwrap() error { return e.cause }
 
 // declaredModuleFloorPaths selects the compatibility modules this manifest
 // actually requires. A transitive module alone does not impose a floor.

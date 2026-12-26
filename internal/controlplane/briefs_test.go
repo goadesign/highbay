@@ -536,8 +536,8 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 	assert.Equal(t, locator, private.Outcomes.Direction.SourceReads[0].Locator)
 }
 
-// TestBeginChangeReusesUnproposedBrief confirms that only the first proposal moves a
-// request out of Designing and repeating the request afterwards starts a new change.
+// TestBeginChangeReusesUnproposedBrief checks that the first proposal lists the
+// request as a Change Card. Beginning again with the same words then saves a new request.
 func TestBeginChangeReusesUnproposedBrief(t *testing.T) {
 	t.Parallel()
 	cp := newControlPlane(t, Options{})

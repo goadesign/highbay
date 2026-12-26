@@ -1,4 +1,4 @@
-// This file opens only the files the current workspace inspection names.
+// This file opens only the files a current repository finding names.
 package controlplane
 
 import (
@@ -126,7 +126,8 @@ func (c *ControlPlane) GetRepositoryFindingFile(
 }
 
 // currentRepositoryFinding reauthorizes the selection against the current
-// adoption workspace and its live inspection. The caller holds workspaceMu.
+// adoption workspace, its live inspection and the saved dependency check.
+// The caller holds workspaceMu.
 func (c *ControlPlane) currentRepositoryFinding(
 	ctx context.Context, selection genhighbay.RepositoryFindingFileSelection,
 ) (repoclass.Inspection, adoptionTarget, repoclass.ReadinessFinding, error) {
@@ -148,9 +149,31 @@ func (c *ControlPlane) currentRepositoryFinding(
 				return insp, target, finding, nil
 			}
 		}
+		c.mu.RLock()
+		defer c.mu.RUnlock()
+		saved, err := c.reviewedAdoption()
+		if err != nil {
+			return repoclass.Inspection{}, adoptionTarget{}, repoclass.ReadinessFinding{},
+				repositoryFindingReadUnavailable(ctx, "Highbay could not check the current repository findings")
+		}
+		_, manifest := c.designReadiness(insp, target, saved, c.activeAdoptionBaseline)
+		if manifest != nil && len(manifest.Paths) > 0 && repositoryFindingSelection(insp, target, *manifest) == selection {
+			return insp, target, *manifest, nil
+		}
 	}
 	return repoclass.Inspection{}, adoptionTarget{}, repoclass.ReadinessFinding{},
 		genhighbay.MakeConflict(errors.New("the repository finding changed; select Check again"))
+}
+
+// repositoryFindingOverview presents the same finding that authorizes its
+// files, including a bounded preview the owner can open from Discover.
+func repositoryFindingOverview(
+	insp repoclass.Inspection, target adoptionTarget, finding repoclass.ReadinessFinding,
+) *genhighbay.RepositoryFinding {
+	return &genhighbay.RepositoryFinding{
+		Code: string(finding.Code), Severity: string(finding.Severity),
+		Title: finding.Title, Detail: finding.Detail, Files: repositoryFindingFileSummary(insp, target, finding),
+	}
 }
 
 // repositoryFindingFileSummary exposes a fixed-size preview and no file

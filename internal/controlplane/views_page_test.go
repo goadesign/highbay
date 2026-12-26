@@ -1406,7 +1406,7 @@ expect(second.text(".brief-original").includes("Track parcels") && !second.$(".b
   "the Architect read changed the submitted words");
 
 second.$(".workspace-where a").click();
-await until(() => second.text(".workspace-rows").includes("Being drafted"), "the project did not show the same brief as Designing");
+await until(() => second.text(".workspace-rows").includes("Being drafted"), "the project did not show the same brief as Being drafted");
 const next = await until(() => second.$("textarea[name=brief]"), "the project did not offer another change");
 second.type(next, "Notify the warehouse when a parcel arrives.");
 const nextPicker = second.$("[data-brief-form] input[type=file]");

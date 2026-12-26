@@ -96,6 +96,16 @@ func TestCheckHelperStream(t *testing.T) {
 			chunks: []string{`{"progress":{"step":"modules","packages":{"finished":0,"failed":0}}}` + "\n", result},
 			err:    "carries package counts",
 		},
+		{
+			name: "an unreadable manifest without a line", tool: checkToolModuleFloors,
+			chunks: []string{`{"module_floors":{"state":"unreadable_manifest"}}` + "\n"},
+			err:    "the dependency check reported an invalid manifest line",
+		},
+		{
+			name: "a dependency pass with a manifest line", tool: checkToolModuleFloors,
+			chunks: []string{`{"module_floors":{"state":"passed","manifest_line":6}}` + "\n"},
+			err:    "the dependency check reported an invalid manifest line",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var observed []checkHelperProgress

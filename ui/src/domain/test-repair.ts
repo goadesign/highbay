@@ -413,7 +413,7 @@ export function repairHeadingForBrief(repair: TestRepair): string {
   }
 }
 
-// repairRowLabel returns the Designing-band row status for a queued saved brief
+// repairRowLabel returns the row status shown in Requests and designs for a queued saved brief
 // while an isolated baseline repair is active.
 export function repairRowLabel(repair: TestRepair | undefined): string | undefined {
   if (!isActiveTestRepair(repair)) return undefined;

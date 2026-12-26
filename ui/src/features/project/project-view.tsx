@@ -183,8 +183,8 @@ export function ProjectHome({
         </section>
       )}
       <UnreadableChanges changes={workspace.unreadable} onNavigate={onNavigate} onRetry={onRetry} />
-      {workspace.designing.length === 0 ? null : <section className="project-band" aria-label="Designing">
-        <h2>Designing</h2>
+      {workspace.designing.length === 0 ? null : <section className="project-band" aria-label="Requests and designs">
+        <h2>Requests and designs</h2>
         <ul className="workspace-rows">{workspace.designing.map((change) => {
           const hasQuestion = workspace.waiting.some((item) => item.request.type === "question" && item.request.value.change_id === change.change_id);
           const isReady = workspace.ready_proposals.some((item) => item.change_id === change.change_id);
