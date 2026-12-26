@@ -630,13 +630,15 @@ summary:focus-visible {
   background: var(--surface);
 }
 
-/* Keep the finished paint in the top layer while the native dialog releases focus. */
+/* Keep the finished paint in the top layer while the native dialog releases focus.
+   Center dialogs fade without a transform so <dialog> never becomes a transient
+   position:fixed containing block for portaled Radix menus opened mid-transition,
+   and their triggers never shift underneath an open menu. */
 @supports (overlay: auto) and (transition-behavior: allow-discrete) {
   .highbay-modal {
     opacity: 0;
     transition:
       opacity var(--dialog-motion-duration) var(--ease-standard),
-      transform var(--dialog-motion-duration) var(--ease-standard),
       display var(--dialog-motion-duration) allow-discrete,
       overlay var(--dialog-motion-duration) allow-discrete;
   }
@@ -649,10 +651,6 @@ summary:focus-visible {
   .highbay-modal[data-variant="sheet"] { --dialog-motion-duration: var(--dur-panel); }
   .highbay-modal[data-variant="sheet"][data-closing] { --dialog-motion-duration: var(--dur-panel-exit); }
   .highbay-modal[data-closing]::backdrop { pointer-events: none; }
-
-  .highbay-modal[data-variant="center"]:not([open]) {
-    transform: translateY(var(--motion-y-sm)) scale(var(--motion-scale-in));
-  }
 
   .highbay-modal[open] { opacity: 1; }
 
@@ -679,9 +677,6 @@ summary:focus-visible {
   @starting-style {
     .highbay-modal[open],
     .highbay-modal[open]::backdrop { opacity: 0; }
-    .highbay-modal[data-variant="center"][open] {
-      transform: translateY(var(--motion-y-sm)) scale(var(--motion-scale-in));
-    }
     .highbay-modal[data-variant="sheet"][open] .highbay-modal-surface {
       transform: translateX(100%);
     }

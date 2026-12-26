@@ -623,9 +623,13 @@ Run `highbay reset` in the project folder to permanently remove the work Highbay
 saved for that project. The command takes no arguments. It previews the full
 project path and what it will remove, stop, and keep. Confirm in an interactive
 terminal by entering the exact folder name. If the prompt says `Type the folder
-name "shop" to confirm`, enter `shop`. Without an exact answer, the project is
-untouched. Run `highbay` in the same folder after a successful reset to start a
-new project with a new Project channel. Earlier messages stay in Chorus.
+name "shop" to confirm`, enter `shop`. Stopping the project server or its
+managed agents and removing the saved project work require that exact
+confirmation. The preview may finish removing verified temporary files from
+idle checks. After a successful reset, run `highbay` from the original project
+folder to start again. Startup looks for a saved project in that folder and
+its parents, so it can reopen a parent project. Earlier Project channel
+messages stay in Chorus.
 
 The reset removes the project's saved changes, designs, builds, verification
 results, questions, settings, attachments, and agent credentials. It removes
@@ -658,9 +662,16 @@ the unreadable record; it never appears under `Leaves:`. A separate `Warning:`
 block states that Highbay could not check for open working-copy reviews or
 earlier restoration attempt folders, that any saved reviews in that record will
 be lost permanently, and to check working copies, `git worktree list`, and the
-repository's Git directory for work to keep before confirming. If the previewed
-reviews, attempt folders, or check lists change before the reset starts,
-Highbay removes nothing; run the command again to review them.
+repository's Git directory for work to keep before confirming.
+
+Before stopping live work, Highbay checks that the saved working-copy reviews
+and earlier restoration attempts still match the preview. If they changed, run
+`highbay reset` again to review them. Highbay checks the full scope again before
+removing saved state. If a check refuses the reset after Highbay stops live
+work, the refusal names the confirmed stops and what to do next. If removal
+hasn't begun, the refusal confirms that the saved project and its checkouts
+stay in place. Run `highbay` to reopen the project when the refusal offers that
+step. Follow the refusal's instructions before retrying `highbay reset`.
 
 Use an existing project folder or an ordinary subfolder. Highbay refuses the
 command from a working folder it keeps for an agent. It also refuses to remove
@@ -685,11 +696,17 @@ verification run or project check to finish. If Highbay names a leftover live
 target folder, confirm its service has stopped before removing that folder and
 retrying. Highbay checks each private working tree again before removing it. If
 Highbay finds new work, a replacement at the same path, or a new private
-working tree, it stops, lists any working trees already removed, and keeps the
-project so you can review the changes before trying again. If Highbay reports
-that the project was reset but file removal was interrupted,
-[`highbay down`](#highbay-down) finishes the removal when you are ready to stop
-all local projects.
+working tree, it keeps the project so you can review the changes before trying
+again. If the reset stops after removing working trees, it lists the removals
+Git confirmed. If Highbay could not confirm whether its saved state was moved,
+run `highbay reset` from the original project folder to see the preview. Check
+the full path: the preview may find a parent project. Press Ctrl+C at the
+prompt without entering the folder name. If the preview does not name the
+original folder, cleanup is still unconfirmed. If Highbay reports that the
+project was reset but file removal was interrupted, wait until you are ready
+to stop all local Highbay projects and possibly shared Chorus and Herdr Core
+services. Then run [`highbay down`](#highbay-down) to finish removing the
+project's saved files.
 
 <a id="hbay-status"></a>
 ### `highbay status`

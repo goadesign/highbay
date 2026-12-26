@@ -184,12 +184,14 @@ func dialHerdrForProjectStop(ctx context.Context) (herdrDownClient, error) {
 // terminals and records confirmed ends after the project server releases the
 // card store. The caller holds the start lock. admit sees the project's
 // terminals in the listing that drives the stops, finished ones included, and
-// an error from it stops before any is removed.
+// an error from it stops before any is removed. A refusal or terminal record
+// removal error is returned on its own only if the other shutdown steps succeed.
 func stopProjectAgents(
 	ctx context.Context, state *project.State,
 	dial func(context.Context) (herdrDownClient, error),
 	admit func(agents []hc.Terminal) error,
 ) (ended []hc.Terminal, err error) {
+	var refusal error
 	idle, err := controlplane.WithIdleCardStore(state.CardsDir(), func() (err error) {
 		var confirmed []hc.Terminal
 		defer func() { err = errors.Join(err, state.RecordStoppedManagedTerminals(confirmed)) }()
@@ -209,7 +211,8 @@ func stopProjectAgents(
 		}
 		agents := projectAgentTerminals(terminals, state.Record.ID)
 		if err := admit(agents); err != nil {
-			return err
+			refusal = err
+			return nil
 		}
 		for _, term := range agents {
 			stopped, err := removeHighbayTerminal(ctx, client, term)
@@ -219,6 +222,11 @@ func stopProjectAgents(
 			if stopped || err == nil {
 				confirmed = append(confirmed, term)
 			}
+			var removal *terminalCleanupError
+			if errors.As(err, &removal) {
+				refusal = err
+				return nil
+			}
 			if err != nil {
 				return err
 			}
@@ -226,10 +234,10 @@ func stopProjectAgents(
 		return nil
 	})
 	if err != nil {
-		return ended, err
+		return ended, errors.Join(refusal, err)
 	}
 	if !idle {
 		return ended, errors.New("project restarted during shutdown")
 	}
-	return ended, nil
+	return ended, refusal
 }

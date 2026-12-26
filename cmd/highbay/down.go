@@ -27,6 +27,10 @@ import (
 )
 
 type (
+	// terminalCleanupError means the program is no longer live but removing
+	// its terminal record failed.
+	terminalCleanupError struct{ cause error }
+
 	// herdrDownClient is the narrow subset of internal/hc.Client used by
 	// `highbay down` to list, end, and remove local Highbay terminals over a
 	// single framed connection.
@@ -192,6 +196,12 @@ func cleanStoppedProjectTerminals(
 	return nil
 }
 
+// Error reports the failure to remove the terminal record.
+func (e *terminalCleanupError) Error() string { return e.cause.Error() }
+
+// Unwrap preserves the Herdr error for operator diagnostics.
+func (e *terminalCleanupError) Unwrap() error { return e.cause }
+
 // removeHighbayTerminal ends a live terminal before removing its record.
 // It reports whether this call ended the program.
 func removeHighbayTerminal(ctx context.Context, client herdrDownClient, term hc.Terminal) (bool, error) {
@@ -208,7 +218,7 @@ func removeHighbayTerminal(ctx context.Context, client herdrDownClient, term hc.
 	rmCtx, cancelRm := context.WithTimeout(ctx, companionProbeTimeout)
 	defer cancelRm()
 	if err := client.Remove(rmCtx, term.Address); err != nil && !errors.Is(err, hc.ErrNotFound) {
-		return ended, fmt.Errorf("remove Highbay terminal %s: %w", term.Address, err)
+		return ended, &terminalCleanupError{cause: fmt.Errorf("remove Highbay terminal %s: %w", term.Address, err)}
 	}
 	return ended, nil
 }

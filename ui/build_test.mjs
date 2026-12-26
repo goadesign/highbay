@@ -1508,7 +1508,7 @@ test("terminal OSC 52 decoder accepts UTF-8 writes, rejects read queries, and re
     platform: "node",
     format: "cjs",
     write: false,
-    external: ["react", "@xterm/xterm", "@xterm/addon-fit"],
+    external: ["react", "react-dom", "@xterm/xterm", "@xterm/addon-fit"],
   });
   const module = { exports: {} };
   vm.runInNewContext(bundle.outputFiles[0].text, {
@@ -1574,7 +1574,7 @@ test("markdown renderer supports CommonMark/GFM blocks, safe inline italics, sym
     platform: "node",
     format: "cjs",
     write: false,
-    external: ["react", "react/jsx-runtime"],
+    external: ["react", "react/jsx-runtime", "react-dom"],
   });
   const module = { exports: {} };
   vm.runInNewContext(bundle.outputFiles[0].text, {
@@ -2944,7 +2944,6 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       URLSearchParams,
       TextEncoder,
       TextDecoder,
-      document: { activeElement: null },
       HTMLElement: class {},
       require: (id) => {
         if (id === "react") return React;
@@ -4370,7 +4369,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       URLSearchParams,
       TextEncoder,
       TextDecoder,
-      document: { activeElement: null },
       HTMLElement: class {},
       require: (id) => {
         if (id === "react") return React;
@@ -10101,17 +10099,17 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     return localRequire(id);
   };
   const module = { exports: {} };
-  vm.runInNewContext(built.outputFiles[0].text, {
+  const sandbox = {
     module,
     exports: module.exports,
     require: testRequire,
     window,
-    document: { activeElement: null },
     console,
     URL,
     URLSearchParams,
     Intl,
-  });
+  };
+  vm.runInNewContext(built.outputFiles[0].text, sandbox);
   const {
     DesignDiagram, TerminalPane, ProposalView, ContractsView, AnswerReceipt, receiptChoiceSelected, nextUnansweredDecisionKey, agreementBlockerPersonText,
     WorkspaceStageBody, createAdoptionController, computeCenteredZoomLayout, computeDiagramFit, createReviewOpenState,
@@ -10741,12 +10739,17 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.deepEqual(movedDraft.attempt, attemptedAnswer);
   assert.deepEqual(movedDraft.previous, conflict.current_answer);
   assert.equal(draftValues.has(secondAttempt.key), false);
-  draftValues.set(secondAttempt.key, otherDraft);
-  discardRefusedAnswer.props.onClick();
-  assert.equal(draftValues.get(secondAttempt.key), otherDraft, "discarding the displayed attempt leaves a newer draft alone");
-  draftValues.set(secondAttempt.key, refusedDraft);
-  discardRefusedAnswer.props.onClick();
-  assert.equal(draftValues.has(secondAttempt.key), false, "discard removes the exact displayed attempt");
+  sandbox.document = { activeElement: null };
+  try {
+    draftValues.set(secondAttempt.key, otherDraft);
+    discardRefusedAnswer.props.onClick();
+    assert.equal(draftValues.get(secondAttempt.key), otherDraft, "discarding the displayed attempt leaves a newer draft alone");
+    draftValues.set(secondAttempt.key, refusedDraft);
+    discardRefusedAnswer.props.onClick();
+    assert.equal(draftValues.has(secondAttempt.key), false, "discard removes the exact displayed attempt");
+  } finally {
+    delete sandbox.document;
+  }
   assert.equal(visited.length, 1, "discard does not open the saved answer");
 
   // 3c. WorkspaceStageBody routes afterAnswer to the next unanswered decision when present, and back to overview when undefined.
@@ -13737,7 +13740,10 @@ test("earlier correction recovery reads drafts on demand and shows one at a time
     assert.equal(listed, beforeRender, "a rerender does not scan storage keys");
 
     React.act(() => host.querySelector("button").click());
-    const dialog = host.querySelector("dialog[open]");
+    const dialog = document.querySelector("dialog[open]");
+    assert.ok(dialog !== null, "opening draft recovery shows its dialog");
+    assert.ok(dialog.parentElement === document.body, "ModalDialog portals to document.body outside page containers");
+    assert.ok(host.querySelector("dialog") === null, "page containers never retain the modal dialog element");
     assert.equal(dialog.querySelector("blockquote").textContent, drafts[0]);
     assert.equal(dialog.querySelectorAll("blockquote").length, 1);
     const copyButton = dialog.querySelector('button[aria-label="Copy draft"]');
@@ -13752,6 +13758,19 @@ test("earlier correction recovery reads drafts on demand and shows one at a time
 
     const picker = dialog.querySelector('[role="combobox"]');
     picker.focus();
+    React.act(() => picker.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    await React.act(() => nextTurn());
+    assert.ok(dialog.querySelector("[data-radix-popper-content-wrapper]") !== null,
+      "Radix Select portals inside the portaled modal dialog");
+    const menuCancel = new window.Event("cancel", { cancelable: true });
+    React.act(() => dialog.dispatchEvent(menuCancel));
+    assert.equal(menuCancel.defaultPrevented, true, "Escape while a Radix menu is open cancels dialog dismissal");
+    assert.ok(document.querySelector("dialog[open]") === dialog, "dialog stays open while its Select menu handles Escape");
+    React.act(() => document.activeElement.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    await React.act(() => nextTurn());
+    assert.ok(dialog.querySelector("[data-radix-popper-content-wrapper]") === null, "Escape closes the Select menu");
+    assert.ok(document.querySelector("dialog[open]") === dialog, "closing the Select menu with Escape keeps the dialog open");
+    assert.ok(document.activeElement === picker, "closing the Select menu returns focus to its trigger");
     React.act(() => picker.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
     await React.act(() => nextTurn());
     const choices = [...document.querySelectorAll('[role="option"]')];
@@ -13772,7 +13791,7 @@ test("earlier correction recovery reads drafts on demand and shows one at a time
     assert.equal(copyStatus(), "Clipboard unavailable. Select and copy the draft text.");
     assert.equal(dialog.querySelector("blockquote").textContent, drafts[14], "the entire draft stays available after refusal");
     React.act(() => dialog.querySelector('button[aria-label="Close Earlier correction drafts"]').click());
-    assert.ok(host.querySelector("dialog[open]") === null, "closing draft recovery dismisses its open dialog");
+    assert.ok(document.querySelector("dialog[open]") === null, "closing draft recovery dismisses its open dialog");
     assert.equal(localStorage.length, 15, "closing recovery keeps every saved draft");
   } finally {
     React.act(() => root.unmount());
@@ -16304,24 +16323,47 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     dom.window.document.body.append(openerBtn, fallbackBtn);
 
     const root = createRoot(container);
-    // 1. Direct unmount while open restores focus to the connected opener.
+    // 1. Direct unmount while open restores focus to the connected opener, and
+    // mounting inside <main> portals the <dialog> to document.body so page
+    // heading/visibility rules cannot leak into it and live updates keep focus.
     openerBtn.focus();
     assert.ok(dom.window.document.activeElement === openerBtn, "the connected opener receives focus");
-    ReactDOM.flushSync(() => {
-      root.render(React.createElement(DomModalDialog, {
-        id: "unmount-opener-dialog",
-        open: true,
-        title: "Keep in build",
-        onClose: () => {},
-      }, React.createElement("button", { id: "inside-action" }, "Confirm")));
+    const renderInMain = (open, activityTick) => ReactDOM.flushSync(() => {
+      root.render(React.createElement("main", { className: "workspace-main" },
+        React.createElement("p", { id: "live-activity" }, `Activity ${activityTick}`),
+        React.createElement(DomModalDialog, {
+          id: "unmount-opener-dialog",
+          open,
+          title: "Keep in build",
+          onClose: () => {},
+        }, React.createElement("button", { id: "inside-action" }, "Confirm")),
+      ));
     });
+    renderInMain(true, 1);
+    const mountedDialog = dom.window.document.getElementById("unmount-opener-dialog");
+    assert.ok(mountedDialog !== null, "mounted ModalDialog renders in document");
+    assert.ok(mountedDialog.parentElement === dom.window.document.body,
+      "ModalDialog portals directly to document.body outside <main>");
+    assert.ok(container.querySelector("dialog") === null, "<main> contains no modal <dialog>");
+    assert.ok(container.querySelector("h2") === null, "<main> h2 queries cannot match modal titles");
     const insideAction = dom.window.document.getElementById("inside-action");
     assert.ok(insideAction !== null, "mounted ModalDialog renders its children");
     insideAction.focus();
     assert.ok(dom.window.document.activeElement === insideAction, "focus moves to the action in the open dialog");
+    renderInMain(true, 2);
+    assert.equal(dom.window.document.getElementById("live-activity").textContent, "Activity 2");
+    assert.ok(dom.window.document.activeElement === insideAction,
+      "live activity rerenders preserve focus inside the open portaled dialog");
+    renderInMain(false, 3);
+    assert.ok(dom.window.document.activeElement === openerBtn,
+      "closing an open ModalDialog returns focus to its opener");
+    renderInMain(true, 4);
+    dom.window.document.getElementById("inside-action").focus();
     ReactDOM.flushSync(() => {
       root.render(null);
     });
+    assert.ok(dom.window.document.getElementById("unmount-opener-dialog") === null,
+      "unmounting removes the portaled dialog from document.body");
     assert.ok(dom.window.document.activeElement === openerBtn,
       "unmounting an open ModalDialog returns focus to its opener");
 
@@ -16466,7 +16508,7 @@ test("early agreement closes when the review finishes or its assignment changes"
     coverage: { flows, affectedFlowKeys: new Set(flows.map(({ key }) => key)), changeID: "alerts", revision },
     onNavigate: () => {}, onAgree: () => assert.fail("review transitions must never agree to a proposal"),
   })));
-  const dialog = () => host.querySelector("dialog[open]");
+  const dialog = () => document.querySelector("dialog[open]");
   const openEarly = (action) => {
     const opener = [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree without review");
     assert.ok(opener, "the active review offers early agreement");
@@ -16479,7 +16521,7 @@ test("early agreement closes when the review finishes or its assignment changes"
   };
   const assertClosed = () => {
     assert.ok(dialog() === null, "closing early agreement dismisses its dialog");
-    const coverage = host.querySelectorAll(".proposal-agreement-coverage");
+    const coverage = document.querySelectorAll(".proposal-agreement-coverage");
     assert.equal(coverage.length, 1, "a closed dialog leaves only the inline coverage note and its IDs");
     assert.equal(coverage[0].querySelector("[aria-expanded]").getAttribute("aria-expanded"), "false");
   };
@@ -20288,7 +20330,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
         assert.ok(pane !== null, `${place} pane renders beside the work`);
         assert.equal(pane.style.left, place === "rail" ? "320px" : "",
           "only the rail pane takes its horizontal position from the host column");
-        assert.ok(host.querySelector("dialog") === null, `${place} pane is not a modal dialog`);
+        assert.ok(dom.window.document.querySelector("dialog") === null, `${place} pane is not a modal dialog`);
         const heading = pane.querySelector("h2");
         assert.ok(dom.window.document.activeElement === heading,
           `${place} pane opening moves focus to its heading`);
@@ -20333,7 +20375,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
             loader: "ts",
           },
           bundle: true, platform: "node", format: "cjs", write: false,
-          external: ["react", "react/jsx-runtime", "lucide-react"],
+          external: ["react", "react/jsx-runtime", "react-dom", "lucide-react"],
         });
         const paneMod = { exports: {} };
         vm.runInNewContext(built.outputFiles[0].text, {
@@ -23448,7 +23490,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
   };
   Object.assign(globalThis, domGlobals);
 
-  const bundleInDom = (entry) => {
+  const bundleInDom = (entry, globals = {}) => {
     const built = buildSync({
       entryPoints: [path.join(dirname, entry)],
       bundle: true,
@@ -23471,6 +23513,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       clearTimeout,
       navigator: { platform: "MacIntel" },
       ...domGlobals,
+      ...globals,
       require(name) {
         if (name === "react") return React;
         if (name === "react/jsx-runtime") return jsxRuntime;
@@ -23490,7 +23533,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     const attentionMod = bundleInDom("src/ui/attention.tsx");
     const channelMod = bundleInDom("src/features/agents/project-channel.tsx");
     const overlaysMod = bundleInDom("src/workspace-overlays.tsx");
-    const inspectMod = bundleInDom("src/features/inspect/inspect-view.tsx");
+    const inspectMod = bundleInDom("src/features/inspect/inspect-view.tsx", { document: undefined });
 
     // 1. Unknown ?view=needs-you falls back to Project Home with no legacy redirect helper.
     assert.deepEqual({ ...journeyMod.addressFromURL("?view=needs-you") }, { kind: "project" });
@@ -24331,7 +24374,7 @@ function bundleForTest(entry, globals = {}) {
   const bundle = buildSync({
     entryPoints: [path.join(dirname, entry)],
     bundle: true, platform: "node", format: "cjs", write: false,
-    external: ["react", "react/jsx-runtime"],
+    external: ["react", "react/jsx-runtime", "react-dom"],
   });
   const module = { exports: {} };
   const uiRequireLocal = createRequire(path.join(dirname, "package.json"));
