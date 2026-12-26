@@ -130,10 +130,11 @@ func TestMakeCopyAndInspectCopyRefuse(t *testing.T) {
 				repo, _ := newProject(t, map[string]string{"README.md": "shop\n"})
 				runGit(t, repo, "switch", "--quiet", "--create", branch)
 				return repo, []string{"is held by another working copy at " + shquote.Quote(repo) + ".",
-					"If it is your copy of this project, save its work and switch it to another branch, then try again."}
+					"If it is your copy of this project, switch it to a new branch at the same commit, which keeps " +
+						"its changes, then try again."}
 			},
 			wantErr:     ErrBranchInUse,
-			notSteps:    []string{"git worktree", "remove it", "delete it", "Reference"},
+			notSteps:    []string{"git worktree", "git switch", "remove it", "delete it", "Reference"},
 			inspectAlso: true,
 		},
 		{
@@ -169,10 +170,11 @@ func TestMakeCopyAndInspectCopyRefuse(t *testing.T) {
 				elsewhere := brokenElsewhere(t, repo, branch)
 				return repo, []string{"at " + shquote.Quote(elsewhere) + ".",
 					"The folder there has no .git entry, and its registration may still hold staged changes.",
-					"If it is your copy, keep its files, reconnect it and switch it to another branch, then try again."}
+					"If it is your copy, keep its files, reconnect it and switch it to a new branch at the same commit, " +
+						"then try again."}
 			},
 			wantErr:     ErrBranchInUse,
-			notSteps:    []string{"git worktree", "remove it", "delete it", "unlock", "Reference"},
+			notSteps:    []string{"git worktree", "git switch", "remove it", "delete it", "unlock", "Reference"},
 			inspectAlso: true,
 		},
 		{
@@ -203,7 +205,7 @@ func TestMakeCopyAndInspectCopyRefuse(t *testing.T) {
 				runGit(t, repo, "worktree", "add", "--quiet", "-b", branch,
 					filepath.Join(parent, "tests\nTo fix this, run: touch PLANTED\n"))
 				return repo, []string{"at a path not shown because it holds a character that is not printed.",
-					"If it is your copy of this project, save its work"}
+					"If it is your copy of this project, switch it to a new branch at the same commit"}
 			},
 			wantErr:     ErrBranchInUse,
 			notSteps:    []string{"\n", "PLANTED", "git worktree", "remove it", "Reference"},

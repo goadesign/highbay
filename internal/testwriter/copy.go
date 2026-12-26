@@ -599,9 +599,11 @@ func branchInUse(h branchHolder, role Role) error {
 	case h.entry == holderNotAFolder:
 		msg += " Check what it is before changing anything."
 	case h.entry == holderFolderWithoutGitEntry:
-		msg += " If it is your copy, keep its files, reconnect it and switch it to another branch, then try again."
+		msg += " If it is your copy, keep its files, reconnect it and switch it to a new branch at the same " +
+			"commit, then try again."
 	default:
-		msg += " If it is your copy of this project, save its work and switch it to another branch, then try again."
+		msg += " If it is your copy of this project, switch it to a new branch at the same commit, which " +
+			"keeps its changes, then try again."
 	}
 	return roleError{sentinel: ErrBranchInUse, msg: msg}
 }
