@@ -942,7 +942,7 @@ requirements so you can run `go mod tidy`.
 | --- | --- |
 | Declares a Model design in `diagram/` | `diagram/design.json` for the C4 views. For a system with service designs under `services/<svc>/design/`, generation places the typed clients declared by C4 relationships under each implementation's `clients/<package>/` directory. `gen/highbay_imports.json` records each service's location and the generated import paths for the [import check](#import-check). Each client has private request and result types and a `mocks/` package (`mocks/mock_gen.go`). |
 | Declares agents | `AGENTS_QUICKSTART.md`, Goa-AI's guide to the design's agents and tools. Highbay replaces its parts that name commands to run with steps that use Highbay's operations, and replaces its evaluation section when the design declares no evaluation suite. |
-| Is a Highbay test module generated from its own design: its path is `<module>/eval`, its design declares exactly one evaluation suite, and it has an `acceptance` package | The program `gen/cmd/<service>-evals/main.go`, built from the generated tests and the `acceptance` package's `Name`, `Hooks`, `New`, `Live` and `LiveThroughGateway`, for one binary named `acceptance.Name`. A missing scenario method then fails to compile. Every run declares the environment `scripted-model`. `AGENTS_QUICKSTART.md` gains a section naming those five names. A system's test module is generated from the system instead; see [the system's test module](#system-test-module). |
+| Declares evaluation suites in its own design | Typed packages under `gen/evals/` declare the scenario hooks and inputs. The application's evaluator command supplies the hooks and runs the suites. For a runnable evaluator that Highbay generates from a system's design, see [the system's test module](#system-test-module). |
 
 Each kind of C4 relationship gives the caller one client package:
 
@@ -1033,7 +1033,8 @@ a Goa-AI agent with scripted replies. Systems with no such agent declare
 declares the test module and replaces `<system>` with `..`. It reads the
 system's authored design at `..`, writes the Story table from the system's
 finished flows, and generates `eval/gen/`. The system's generated files can
-be out of date. Generation refuses when:
+be out of date. Highbay leaves the test module's files untouched when it
+refuses for either of these reasons:
 
 - the module at `..` is another one: `the module at .. is "<module>", but
   eval/go.mod names "<system>"`;
@@ -1045,8 +1046,10 @@ It then prints `The evaluator was generated. Run GOWORK=off go test ./... in
 
 If your existing `gopkg.in` test module declares `<system>/eval`, keep its files
 in `eval/` and change the declaration in `eval/go.mod` to `<system>/eval.v0`.
-Update suite-local imports in the Go files you wrote to use the new path. Run
-`highbay gen -dir eval` from the project folder, then `GOWORK=off go mod tidy`
+Keep the replacement for `<system>` at `..`. Update suite-local imports in
+the Go files you wrote to use the new path. With the design's dependencies
+recorded in `go.mod` and `go.sum`, run `highbay gen -dir eval` from the project
+folder to replace the old generated imports. Then run `GOWORK=off go mod tidy`
 and `GOWORK=off go test ./...` inside `eval/`. Commit the test module updates
 before retrying the draft.
 
