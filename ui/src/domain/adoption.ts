@@ -1,7 +1,7 @@
 // Pure presentation helpers for first-use existing-repository Discover state.
 import type {
   BaselineCheck, BaselineTestFailure, BaselineTestFailurePage, BaselineTestSource, BriefDelivery, RepositoryFinding, RepositoryInspection, RepositoryMigration,
-  RunningRepositoryCheck, ServiceImportReview, TestRepair, WorkspaceAdoption,
+  RunningRepositoryCheck, ServiceImportReview, StartRepositoryBriefRequestBody, StartSavedRepositoryBriefRequestBody, TestRepair, WorkspaceAdoption,
   WorkspaceChange,
 } from "../types";
 import type { Failure } from "../transport";
@@ -20,6 +20,10 @@ export type AdoptionBadgeVariant = "default" | "accent" | "success" | "warning" 
 export type AdoptionService = NonNullable<BriefDelivery["service"]>;
 
 export type AdoptionStrategy = NonNullable<BriefDelivery["strategy"]>;
+
+export type BriefProgress = StartRepositoryBriefRequestBody["progress"];
+
+export type SavedBriefProgress = StartSavedRepositoryBriefRequestBody["progress"];
 
 export type BoundaryChoice = Extract<AdoptionStrategy, "leave_as_is" | "migrate_first">;
 
@@ -105,6 +109,16 @@ export type OpenCheckOutput = (
   title: string,
   opener: HTMLButtonElement,
   details?: CheckDetails,
+  fallbackFocus?: FocusTargetRef,
+) => void;
+
+// OpenBaselineTestFailure opens one reported failed test's saved output and
+// checked source directly inside the baseline output pane.
+export type OpenBaselineTestFailure = (
+  opID: string,
+  title: string,
+  failure: BaselineTestFailure,
+  opener: HTMLButtonElement,
   fallbackFocus?: FocusTargetRef,
 ) => void;
 
@@ -346,6 +360,11 @@ export function designStartNotice(
   switch (adoption?.next_action) {
     case "run_baseline":
       return "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits.";
+    case "wait_for_baseline":
+      return adoption.baseline?.state === "stopping" ? undefined
+        : migration && adoption.repository.class !== "go"
+          ? "Migration waits until the running tests pass."
+          : "Design waits until the running tests pass.";
     case "prepare_service_imports":
     case "retry_service_imports": {
       const design = commit === undefined ? "the committed Goa design" : `the Goa design on commit ${commit}`;
@@ -760,6 +779,25 @@ export function repositoryCheckWaitDetail(wait: NonNullable<WorkspaceAdoption["r
   return `Highbay needs to finish ${work} at commit ${shortCommit(commit)} before you can ${action}.`;
 }
 
+// failedBaselineCopy states why existing failures matter and what can proceed
+// now without repeating commit hashes or implying manual-only recovery.
+export function failedBaselineCopy(
+  adoption: WorkspaceAdoption,
+  options?: { migrationHeld?: boolean; otherCommit?: boolean; planActionShown?: boolean },
+): string {
+  const target = adoption.repository.branch ?? "this commit";
+  if (options?.migrationHeld === true) {
+    return `These tests already fail on ${target}. Migration waits until they pass.`;
+  }
+  if (options?.otherCommit === true) {
+    return `These tests already fail on ${target}. Design waits until they pass.`;
+  }
+  if (options?.planActionShown === true) {
+    return `These tests already fail on ${target}.`;
+  }
+  return `These tests already fail on ${target}. You can plan now. Design waits until they pass.`;
+}
+
 // baselineSummary explains the latest baseline check, keeping earlier-commit
 // evidence distinct from the current commit and setup failures distinct from test failures.
 // An available check with no previous result needs only its action.
@@ -877,7 +915,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
         badgeLabel: "Tests failed",
         heading: "Baseline tests",
         detail: adoption.next_action === "fix_tests"
-          ? `Checked commit ${checkedShort}. Rerun the tests locally. Commit your fix to test it here.`
+          ? failedBaselineCopy(adoption)
           : `Checked commit ${checkedShort}.`,
         stale: false,
       };
@@ -924,6 +962,9 @@ export function deliveryRowLabel(
   // The Architect may already be reading; only the owner's Continue moves it on.
   if (change.action === "continue") return "Ready to continue";
   const setupHeading = repositorySetupHeading(adoption);
+  if (change.state === "recheck" && setupHeading === undefined) {
+    return change.action === "retry" ? "Needs retry" : "Recheck plan";
+  }
   if (change.state === "reading" && setupHeading === undefined) return "Being drafted";
   if (change.delivery === undefined) return repairRowLabel(testRepair) ?? setupHeading ?? "Starting the Architect";
   if (change.action === "retry") return "Needs retry";
@@ -931,6 +972,8 @@ export function deliveryRowLabel(
     return repairRowLabel(testRepair) ?? setupHeading ?? "Waiting for baseline";
   }
   switch (change.delivery.state) {
+    case "saved":
+      return "Saved";
     case "sending":
       return "Sending to Architect";
     case "sent":

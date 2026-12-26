@@ -98,6 +98,19 @@ export function designChecked(snapshot: StudioSnapshot): boolean {
     snapshot.refresh_state === "succeeded_with_diagnostics";
 }
 
+// uncheckedDesignText is what an empty Current design tab says while its
+// design is unchecked. Before a project has its own design, Highbay runs
+// the committed design only on a commit the person started a request or a
+// migration on (awaiting_start). The tab names that step without naming a
+// button, since someone with no saved request has none yet, and promises
+// nothing the design may not contain. Otherwise it says what waits for the
+// check.
+export function uncheckedDesignText(snapshot: StudioSnapshot, waiting: string): string {
+  return snapshot.refresh_state === "awaiting_start"
+    ? "Highbay checks this design once you start a request or a migration on this commit."
+    : waiting;
+}
+
 // serviceTitle names one service in a snapshot by its key, or undefined
 // when the snapshot declares no such service.
 function serviceTitle(snapshot: StudioSnapshot, key: string): string | undefined {

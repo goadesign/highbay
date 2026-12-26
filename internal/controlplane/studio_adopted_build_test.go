@@ -3,6 +3,7 @@
 package controlplane
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -376,17 +377,32 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	require.NoError(t, err)
 
 	const modulePath = "example.com/my-service"
+	type afterInspectionKey struct{}
 	repo, cp, files, _, _ := adoptedStudioBuildProject(t, modulePath, func(opts *Options) {
 		opts.CheckHelper = checkGo.checkHelper(t)
 		opts.Verification = nil
-		opts.ObserveWorkspace = ObserveLocalWorkspace
+		opts.ObserveWorkspace = func(ctx context.Context, dir string) (WorkspaceObservation, error) {
+			observation, err := ObserveLocalWorkspace(ctx, dir)
+			if edit, ok := ctx.Value(afterInspectionKey{}).(func()); err == nil && ok {
+				edit()
+			}
+			return observation, err
+		}
 		opts.HighbayVersion = runtimeVersion
 	})
 	const entryDir = "api/public"
 	const entry = entryDir + "/design.go"
+	const assetSource = entryDir + "/asset.go"
+	const assetFile = entryDir + "/limits.txt"
+	const approvedAsset = "Approved refund limits.\n"
 	require.NoError(t, os.MkdirAll(filepath.Join(repo, entryDir), 0o700))
 	productionBuildGit(t, repo, "mv", "--", "design/design.go", entry)
 	productionBuildGit(t, repo, "rm", "-r", "--", "eval")
+	writeWorkspaceFiles(t, repo, map[string]string{
+		assetSource: "package design\n\nimport _ \"embed\"\n\n//go:embed limits.txt\nvar refundLimits string\n",
+		assetFile:   approvedAsset,
+	})
+	productionBuildGit(t, repo, "add", "--", assetSource, assetFile)
 	productionBuildGit(t, repo, "commit", "-m", "Keep the public API without a test module")
 	base := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	branch := productionBuildGit(t, repo, "symbolic-ref", "--short", "HEAD")
@@ -395,10 +411,12 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	tester := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "tester", Kind: CallerTestWriter})
 
 	brief, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "7d6baf82-52cf-433c-afe4-3ccc7c0562e5",
 		Brief:         "Describe where the service reports accepted pings.",
 		Attachments:   []*genhighbay.TeamMessageAttachment{},
 		Commit:        genhighbay.RepositoryCommit(base),
+		Strategy:      new(genhighbay.RepositoryStrategy("adopt_with_request")),
 	})
 	require.NoError(t, err)
 	require.EventuallyWithT(t, func(probe *assert.CollectT) {
@@ -417,7 +435,7 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	productionBuildGit(t, repo, "mv", "--", entry, movedDir+"/design.go")
 	productionBuildGit(t, repo, "commit", "-m", "Move the API after Start")
 	_, err = cp.RefreshStory(guide)
-	require.Error(t, err)
+	assertRefusalSays(t, err, "unprocessable", "finish repository setup in Discover")
 	assert.NoDirExists(t, filepath.Join(repo, draftFolderName))
 	productionBuildGit(t, repo, "switch", branch)
 
@@ -431,9 +449,35 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	require.NoError(t, os.Remove(filepath.Join(repo, occupied)))
 	require.NoError(t, os.Remove(filepath.Join(repo, "eval")))
 
-	draft, err := cp.UpdateDraft(guide)
+	// Working-copy changes made after readiness is read cannot enter the draft.
+	approvedGo, err := os.ReadFile(filepath.Join(repo, entry))
 	require.NoError(t, err)
-	assert.FileExists(t, filepath.Join(draft.DraftFolder, entry))
+	approvedMod, err := os.ReadFile(filepath.Join(repo, "go.mod"))
+	require.NoError(t, err)
+	editedAfterInspection := false
+	capture := context.WithValue(guide, afterInspectionKey{}, func() {
+		editedAfterInspection = true
+		writeWorkspaceFiles(t, repo, map[string]string{
+			entry:     string(approvedGo) + "\nconst workingCopyOnly = true\n",
+			"go.mod":  string(approvedMod) + "\n// Local dependency changes\n",
+			assetFile: "Uncommitted refund limits.\n",
+		})
+	})
+	draft, err := cp.UpdateDraft(capture)
+	require.NoError(t, err)
+	require.True(t, editedAfterInspection, "the working files changed after Discover read the checkout")
+	draftGo, err := os.ReadFile(filepath.Join(draft.DraftFolder, entry))
+	require.NoError(t, err)
+	require.NotContains(t, string(draftGo), "workingCopyOnly")
+	draftMod, err := os.ReadFile(filepath.Join(draft.DraftFolder, "go.mod"))
+	require.NoError(t, err)
+	require.Equal(t, approvedMod, draftMod)
+	draftAsset, err := os.ReadFile(filepath.Join(draft.DraftFolder, assetFile))
+	require.NoError(t, err)
+	require.Equal(t, approvedAsset, string(draftAsset))
+	writeWorkspaceFiles(t, repo, map[string]string{
+		entry: string(approvedGo), "go.mod": string(approvedMod), assetFile: approvedAsset,
+	})
 	assert.NoFileExists(t, filepath.Join(draft.DraftFolder, "services/alpha-api/service.go"))
 	seedModule, err := os.ReadFile(filepath.Join(draft.DraftFolder, "eval", "go.mod"))
 	require.NoError(t, err)
@@ -514,6 +558,10 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	_, found, err := readGitBlob(t.Context(), repo, startup.SourceCommit, entry)
 	require.NoError(t, err)
 	assert.True(t, found, "the Build base includes the selected Goa entry")
+	asset, found, err := readGitBlob(t.Context(), repo, startup.SourceCommit, assetFile)
+	require.NoError(t, err)
+	assert.True(t, found)
+	assert.Equal(t, approvedAsset, string(asset))
 	published, found, err := readGitBlob(t.Context(), repo, startup.SourceCommit, "eval/go.mod")
 	require.NoError(t, err)
 	require.True(t, found)

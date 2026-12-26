@@ -8,14 +8,14 @@ import type {
 } from "../../types";
 import {
   baselineAwaitsCleanup, baselineRecovery, baselineSummary, baselineTestsPurpose, canRunFirstBaseline, dependencyCheckFailure, designStartNotice,
-  findingBadge, hasServiceCheck, isGoRepositoryClass,
+  failedBaselineCopy, findingBadge, hasServiceCheck, isGoRepositoryClass,
   heldDesign, repositoryBlockers, repositoryCheckWaitDetail, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, restartableCheck,
   retryableBaselineCleanup, runningCheckFor, setupHeadingNamesBaseline, shortCommit, stopHoldsDesign, stoppableCheck,
-  type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineOutputState,
-  type BoundaryChoice, type BoundaryReview, type OpenCheckOutput, type OpenRequestCheck, type StartState,
+  type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineFailureList, type BaselineOutputState,
+  type BoundaryChoice, type BoundaryReview, type OpenBaselineTestFailure, type OpenCheckOutput, type OpenRequestCheck, type StartState,
 } from "../../domain/adoption";
 import { displayFilePath } from "../../domain/file-paths";
-import { BaselineTestFailures, CodeIdentifier, revealFailureRow } from "./baseline-test-failures";
+import { BaselineTestFailures, CodeIdentifier, FailedBaselinePreview, revealFailureRow } from "./baseline-test-failures";
 import { BaselineTestSourceView, type BaselineSourcePosition } from "./baseline-test-source";
 import { CheckOutputLog } from "./check-output-log";
 import type { AffectedFilesSelection } from "./affected-files-pane";
@@ -47,13 +47,17 @@ interface AdoptionPanelProps {
   repairError?: string | null;
   primaryBaselineAction?: boolean;
   discoverOpening?: boolean;
+  composerReady?: boolean;
+  migrationHeld?: boolean;
+  planActionShown?: boolean;
+  failedPreview?: BaselineFailureList;
   // importReviewEvidence replaces the separate baseline summary for the result the owner is reviewing.
   importReviewEvidence?: React.ReactNode;
   showBoundaryReviewBadge?: boolean;
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
   requestSaved?: boolean;
-  baselineContinuesRequest?: boolean;
+  baselineRunNote?: string;
   hasUnsavedRequest?: boolean;
   serviceCheckAction?: ServiceCheckActionState;
   outputOpen?: boolean;
@@ -73,6 +77,9 @@ interface AdoptionPanelProps {
   onStartRepair?: (commit: string) => void;
   onOpenOutput: OpenCheckOutput;
   onOpenBaselineOutput?: OpenCheckOutput;
+  onEnsureFailedPreview?: (opID: string) => void;
+  onRetryFailedPreview?: (opID: string) => void;
+  onOpenFailedTest?: OpenBaselineTestFailure;
   // onRefresh reads the workspace again, which scans the repository again. It
   // resolves true once that read, or a later read of the same page that
   // replaced it, is shown.
@@ -129,12 +136,16 @@ export function AdoptionPanel({
   repairError = null,
   primaryBaselineAction = false,
   discoverOpening = false,
+  composerReady = false,
+  migrationHeld = false,
+  planActionShown = false,
+  failedPreview,
   importReviewEvidence,
   showBoundaryReviewBadge = true,
   hideServiceNotice = false,
   strategyChoiceShown = false,
   requestSaved = false,
-  baselineContinuesRequest = false,
+  baselineRunNote,
   hasUnsavedRequest = false,
   serviceCheckAction,
   outputOpen = false,
@@ -147,6 +158,9 @@ export function AdoptionPanel({
   onStartRepair,
   onOpenOutput,
   onOpenBaselineOutput,
+  onEnsureFailedPreview,
+  onRetryFailedPreview,
+  onOpenFailedTest,
   onRefresh,
   renderFindingFiles,
 }: AdoptionPanelProps) {
@@ -158,6 +172,7 @@ export function AdoptionPanel({
   const recoverFocus = useFocusOnRemoval(headingRef, "[data-check-destination]");
   const serviceNoticeID = useId();
   const baselineNoticeID = useId();
+  const rerunNoticeID = useId();
   const baselineHeadingID = useId();
   const { repository, baseline, next_action: next } = adoption;
   if (repository.dependency_floor_block !== undefined) {
@@ -209,9 +224,6 @@ export function AdoptionPanel({
   const baselineChangeError = startingBaseline || baselineError !== null ? null : checkChange?.error ?? null;
   const optionalOpeningTest = discoverOpening && canRunFirstBaseline(adoption);
   const firstCommitTest = !discoverOpening && canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction;
-  const continuesRequest = baselineContinuesRequest
-    ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
-    : undefined;
   // Tests stopping or stopped on this commit hold anything started there. Each
   // view of Discover's opening says so beside the step it offers.
   const baselineHeld = restartBaseline !== undefined || (!summary?.stale && baseline?.state === "stopping");
@@ -222,7 +234,7 @@ export function AdoptionPanel({
   const runningCheck = summary === undefined ? undefined : runningCheckFor(adoption, baseline?.op_id);
   const currentRun = runningCheck !== undefined && adoption.repository_check_wait === undefined && !summary?.stale;
   const baselineDetail = firstCommitTest ? undefined : canRunBaseline
-    ? [summary?.detail, incompleteCheck ? undefined : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ")
+    ? [summary?.detail, baselineRunNote ?? (incompleteCheck ? undefined : "Runs your tests locally.")].filter(Boolean).join(" ")
     : baselineHeld ? discoverOpening ? undefined : heldDesign("baseline", openRequest)
     : stopBaseline === undefined ? summary?.detail : [summary?.detail, stopHoldsDesign("baseline")].filter(Boolean).join(" ");
   const baselineButtonLabel = startingBaseline
@@ -258,13 +270,14 @@ export function AdoptionPanel({
         ? "View check details"
         : "View check output";
   const rerunnable = failedCheck || (cleanupHeld && next !== "wait_for_repository_check") ? baseline : undefined;
+  const failedRerunCommit = failedCheck && rerunnable !== undefined ? shortCommit(rerunnable.commit) ?? rerunnable.commit : undefined;
   const retryCleanup = checkControls?.onRetryCleanup;
   const cleanupOpID = retryableBaselineCleanup(adoption);
   const recovery = failedCheck && canStartRepair;
   const repairHelp = recovery && onStartRepair !== undefined
     ? "Prepare a fix starts a repair on a separate branch and runs the original tests. You review the changes before merging."
     : undefined;
-  const compactRecovery = inFeatureBrief && recovery;
+  const compactRecovery = inFeatureBrief && failedCheck;
   const outputPaneTitle = failedTests ? "Baseline tests failed"
     : baselineOnlyOutput ? "Baseline test output" : checkDetails?.title ?? "Baseline check output";
   const quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info");
@@ -298,7 +311,7 @@ export function AdoptionPanel({
   const openOutput = canViewOutput ? (
     <Button
       ref={recoverFocus}
-      variant={recovery && !discoverOpening ? "primary" : "secondary"}
+      variant={failedCheck && !composerReady ? "primary" : "secondary"}
       disabled={disabled}
       aria-pressed={outputOpen || undefined}
       onClick={(event) => openCheckOutput(baseline.op_id, outputPaneTitle, event.currentTarget, checkDetails, headingRef)}
@@ -391,9 +404,9 @@ export function AdoptionPanel({
         <div className="adoption-baseline" data-recovery={compactRecovery || undefined}>
           {compactRecovery ? (
             <p ref={setHeading} id={baselineNoticeID} className="adoption-baseline-copy" tabIndex={-1}>
-              {baseline === undefined ? null : <>Checked commit <code>{shortCommit(baseline.commit)}</code>.{" "}</>}
-              {requestSaved ? "Your request is saved. " : null}
-              Rerun the tests locally. Commit your fix to test it here. {continuesRequest ?? "Tests must pass before design can continue."}
+              {openRequest === "other_commit" && baseline !== undefined ? <>Checked commit <code>{shortCommit(baseline.commit)}</code>.{" "}</> : null}
+              {failedBaselineCopy(adoption, { migrationHeld, otherCommit: openRequest === "other_commit", planActionShown })}
+              {adoption.repository_check_wait === undefined ? null : ` ${repositoryCheckWaitDetail(adoption.repository_check_wait)}`}
             </p>
           ) : (
             <>
@@ -411,6 +424,8 @@ export function AdoptionPanel({
               )}
               {runningCheck === undefined && baselineDetail === undefined ? null : (
                 <RunningCheckNotice running={runningCheck} id={baselineNoticeID}
+                  focusCheck="baseline" runningOpID={stopBaseline?.opID ?? runningCheck?.op_id}
+                  takeRestartedNoticeFocus={checkControls?.takeRestartedNoticeFocus}
                   purpose={currentRun ? baselineTestsPurpose : undefined}
                   outdated={runningCheck === undefined ? (
                     <>
@@ -418,7 +433,7 @@ export function AdoptionPanel({
                       {optionalOpeningTest ? "Run now to spot existing failures, or let Highbay check when you start." : diagnosticExcerpt === undefined ? baselineDetail : (
                         <>
                           <code className="check-diagnostic-excerpt">{diagnosticExcerpt}</code>
-                          {canRunBaseline && continuesRequest !== undefined ? ` ${continuesRequest}` : null}
+                          {canRunBaseline && baselineRunNote !== undefined ? ` ${baselineRunNote}` : null}
                         </>
                       )}
                     </>
@@ -427,12 +442,26 @@ export function AdoptionPanel({
               )}
             </>
           )}
+          {failedCheck && baseline !== undefined && baseline.op_id !== "" && onOpenFailedTest !== undefined ? (
+            <FailedBaselinePreview
+              opID={baseline.op_id}
+              preview={failedPreview}
+              modulePath={repository.module_path ?? baseline.module_path}
+              disabled={disabled}
+              onEnsure={onEnsureFailedPreview}
+              onRetry={onRetryFailedPreview}
+              onOpenTest={(failure, opener) => onOpenFailedTest(baseline.op_id, outputPaneTitle, failure, opener, headingRef)}
+            />
+          ) : null}
           {baselineError === null ? null : <p className="workspace-error" role="alert">{baselineError}</p>}
           {baselineChangeError === null ? null : (
             <p className="workspace-error" role="alert">{baselineChangeError}</p>
           )}
           {canStartRepair && repairError !== null ? <p className="workspace-error" role="alert">{repairError}</p> : null}
           {repairHelp === undefined ? null : <p className="adoption-baseline-copy">{repairHelp}</p>}
+          {failedRerunCommit === undefined ? null : <p id={rerunNoticeID} className="adoption-baseline-copy">
+            Runs tests locally on commit <code>{failedRerunCommit}</code>. Commit your fix to test it.
+          </p>}
           <div className="adoption-actions">
             {recovery ? openOutput : null}
             {canStartRepair && currentCommit !== undefined && onStartRepair !== undefined ? (
@@ -467,15 +496,10 @@ export function AdoptionPanel({
               </Button>
             )}
             {rerunnable === undefined ? null : (
-              <Button
-                variant={next === "rerun_baseline" ? "primary" : "secondary"}
+              <Button variant={next === "rerun_baseline" ? "primary" : "secondary"}
                 disabled={disabled || startingBaseline || startingRepair || retryingCleanup}
-                aria-describedby={baselineNoticeID}
-                onClick={(event) => {
-                  if (cleanupHeld) focusBaselineNotice(event);
-                  onRerunBaseline(rerunnable.op_id);
-                }}
-              >
+                aria-describedby={failedRerunCommit === undefined ? baselineNoticeID : rerunNoticeID}
+                onClick={(event) => { if (cleanupHeld) focusBaselineNotice(event); onRerunBaseline(rerunnable.op_id); }}>
                 {startingBaseline ? "Starting check…" : cleanupHeld ? "Run a fresh check" : "Rerun tests"}
               </Button>
             )}
@@ -635,7 +659,7 @@ export function ServiceChoiceSection({
     <div className="adoption-service" data-embedded={embedded || undefined} role="region" aria-label="Service target">
       <div className="adoption-service-head">
         {omitHeading ? null : <strong>Choose what Highbay should design</strong>}
-        <p>Highbay couldn’t identify a server or worker in this module.</p>
+        <p>Which program should Highbay use?</p>
       </div>
       <PillSwitch
         label="Adoption target"

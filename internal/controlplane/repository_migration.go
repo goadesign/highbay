@@ -138,11 +138,7 @@ func (c *ControlPlane) admitRepositoryStrategy(
 	if delivery.Strategy == nil || *delivery.Strategy != "migrate_first" {
 		return nil
 	}
-	starts, err := c.migrationAuthorizations()
-	if err != nil {
-		return err
-	}
-	if active, err := activeMigration(starts); err != nil {
+	if active, err := c.loadActiveMigration(); err != nil {
 		return err
 	} else if active.binding != nil {
 		return genhighbay.MakeConflict(errors.New("this project already has a saved migration; open it in Discover"))
@@ -338,6 +334,13 @@ func (c *ControlPlane) reviewRerunMigration(
 		delivery.State, delivery.Resume, delivery.DesignTarget = prior.State, prior.Resume, prior.DesignTarget
 	} else {
 		feature.ArchitectReadAt = nil
+		feature.noteScopeChanged()
+	}
+	if delivery.Migration == nil && !c.startedOn(delivery, target) {
+		// A feature that now starts without a migration, on a Golden Path
+		// commit or left as it is, is authorized on this checkout, as any
+		// Start is.
+		delivery.DesignTarget = &target
 	}
 	if feature.OriginalSubmission == nil && feature.SubmissionKey != feature.ChangeID {
 		feature.OriginalSubmission = &briefSubmissionScope{Scope: &prior.briefRepositoryScope}
@@ -396,8 +399,11 @@ func (c *ControlPlane) prepareMigrationRestart(
 	}
 	if resolved {
 		// Nothing is left to migrate: the same request starts on this commit,
-		// and its original submission keeps the migrate-first choice.
+		// and its original submission keeps the migrate-first choice. The
+		// person's Start authorizes its design on the checkout the restart
+		// point just matched with this passing baseline.
 		delivery.Strategy, delivery.Migration = nil, nil
+		delivery.DesignTarget = &saved.BaselineTarget
 		return nil, nil
 	}
 	delivery.Migration = migration.restartedAt(saved.BaselineTarget)
@@ -428,11 +434,11 @@ func (c *ControlPlane) leaveHeldMigration(
 	if migration.Notice == "sending" {
 		return genhighbay.MakeConflict(errors.New("Highbay is notifying the Architect of this migration; reopen the request in Discover"))
 	}
-	adoption, err := c.repositoryBriefAdoption(ctx, delivery, importCheck)
+	reading, err := c.repositoryBriefAdoption(ctx, delivery, importCheck)
 	if err != nil {
 		return err
 	}
-	if migrationBlocker(adoption.ServiceImports) == nil {
+	if migrationBlocker(reading.adoption.ServiceImports) == nil {
 		return genhighbay.MakeConflict(errors.New("this commit's review allows the migration; reopen the request in Discover"))
 	}
 	return nil

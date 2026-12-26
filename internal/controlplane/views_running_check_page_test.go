@@ -270,6 +270,7 @@ func TestViewsPageShowsDependencyCheckContact(t *testing.T) {
 			s.cp.changesWait = 400 * time.Millisecond
 			require.Equal(t, s.pending.OpID, s.slot())
 			brief, err := s.cp.StartRepositoryBrief(s.user, &genhighbay.StartRepositoryBriefPayload{
+				Progress:      "start",
 				SubmissionKey: "270aa14a-9cb2-47ed-9f70-e0e5e9cf5456",
 				Commit:        s.target.Commit, Strategy: &tc.strategy, Brief: "Add an order lookup.",
 				Attachments: []*genhighbay.TeamMessageAttachment{},

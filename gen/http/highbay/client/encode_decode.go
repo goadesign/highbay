@@ -28231,7 +28231,7 @@ func unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(v *WorkspaceCh
 	res := &highbay.WorkspaceChange{
 		ChangeID:        *v.ChangeID,
 		Summary:         *v.Summary,
-		State:           *v.State,
+		State:           highbay.ChangeStage(*v.State),
 		RequestRevision: v.RequestRevision,
 	}
 	if v.Action != nil {
@@ -28267,6 +28267,7 @@ func unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(v *BriefDeliveryRe
 	res := &highbay.BriefDelivery{
 		KeptServiceImports: v.KeptServiceImports,
 		State:              *v.State,
+		Planning:           *v.Planning,
 		Commit:             highbay.RepositoryCommit(*v.Commit),
 	}
 	if v.Strategy != nil {
@@ -30344,6 +30345,10 @@ func unmarshalBriefOutcomesResponseBodyToHighbayBriefOutcomes(v *BriefOutcomesRe
 	res := &highbay.BriefOutcomes{
 		Revision: *v.Revision,
 	}
+	if v.PlannedCommit != nil {
+		plannedCommit := highbay.RepositoryCommit(*v.PlannedCommit)
+		res.PlannedCommit = &plannedCommit
+	}
 	res.Direction = unmarshalBriefDesignDirectionResponseBodyToHighbayBriefDesignDirection(v.Direction)
 
 	return res
@@ -30641,6 +30646,7 @@ func unmarshalSubmittedBriefResponseBodyToHighbaySubmittedBrief(v *SubmittedBrie
 		Brief:           *v.Brief,
 		SubmittedAt:     *v.SubmittedAt,
 		ArchitectReadAt: v.ArchitectReadAt,
+		State:           highbay.ChangeStage(*v.State),
 		Action:          highbay.BriefAction(*v.Action),
 	}
 	res.Attachments = make([]*highbay.BriefAttachmentInfo, len(v.Attachments))
@@ -30726,6 +30732,15 @@ func unmarshalBriefNextActionOutcomeResponseBodyToHighbayBriefNextActionOutcome(
 		u := res.Action
 		u.SetInitializeProject((*highbay.InitializeProject)(obj))
 		res.Action = u
+	case "start_request":
+		actual, _ := v.Action.AsStartRequest()
+		var obj *highbay.StartRequest
+		if actual != nil {
+			obj = unmarshalStartRequestResponseBodyToHighbayStartRequest(actual)
+		}
+		u := res.Action
+		u.SetStartRequest((*highbay.StartRequest)(obj))
+		res.Action = u
 	case "workspace":
 		actual, _ := v.Action.AsWorkspace()
 		var obj *highbay.BriefWorkspaceAction
@@ -30737,21 +30752,30 @@ func unmarshalBriefNextActionOutcomeResponseBodyToHighbayBriefNextActionOutcome(
 		res.Action = u
 	case "record_outcomes":
 		actual, _ := v.Action.AsRecordOutcomes()
-		var obj *highbay.BriefChecksInProgress
+		var obj *highbay.BriefCommitChecks
 		if actual != nil {
-			obj = unmarshalBriefChecksInProgressResponseBodyToHighbayBriefChecksInProgress(actual)
+			obj = unmarshalBriefCommitChecksResponseBodyToHighbayBriefCommitChecks(actual)
 		}
 		u := res.Action
-		u.SetRecordOutcomes((*highbay.BriefChecksInProgress)(obj))
+		u.SetRecordOutcomes((*highbay.BriefCommitChecks)(obj))
 		res.Action = u
 	case "wait_for_checks":
 		actual, _ := v.Action.AsWaitForChecks()
-		var obj *highbay.BriefChecksInProgress
+		var obj *highbay.BriefCommitChecks
 		if actual != nil {
-			obj = unmarshalBriefChecksInProgressResponseBodyToHighbayBriefChecksInProgress(actual)
+			obj = unmarshalBriefCommitChecksResponseBodyToHighbayBriefCommitChecks(actual)
 		}
 		u := res.Action
-		u.SetWaitForChecks((*highbay.BriefChecksInProgress)(obj))
+		u.SetWaitForChecks((*highbay.BriefCommitChecks)(obj))
+		res.Action = u
+	case "recheck_outcomes":
+		actual, _ := v.Action.AsRecheckOutcomes()
+		var obj *highbay.OutcomesRecheck
+		if actual != nil {
+			obj = unmarshalOutcomesRecheckResponseBodyToHighbayOutcomesRecheck(actual)
+		}
+		u := res.Action
+		u.SetRecheckOutcomes((*highbay.OutcomesRecheck)(obj))
 		res.Action = u
 	case "address_correction":
 		actual, _ := v.Action.AsAddressCorrection()
@@ -30826,6 +30850,14 @@ func unmarshalInitializeProjectResponseBodyToHighbayInitializeProject(v *Initial
 	return res
 }
 
+// unmarshalStartRequestResponseBodyToHighbayStartRequest builds a value of
+// type *highbay.StartRequest from a value of type *StartRequestResponseBody.
+func unmarshalStartRequestResponseBodyToHighbayStartRequest(v *StartRequestResponseBody) *highbay.StartRequest {
+	res := &highbay.StartRequest{}
+
+	return res
+}
+
 // unmarshalBriefWorkspaceActionResponseBodyToHighbayBriefWorkspaceAction
 // builds a value of type *highbay.BriefWorkspaceAction from a value of type
 // *BriefWorkspaceActionResponseBody.
@@ -30837,11 +30869,71 @@ func unmarshalBriefWorkspaceActionResponseBodyToHighbayBriefWorkspaceAction(v *B
 	return res
 }
 
-// unmarshalBriefChecksInProgressResponseBodyToHighbayBriefChecksInProgress
-// builds a value of type *highbay.BriefChecksInProgress from a value of type
-// *BriefChecksInProgressResponseBody.
-func unmarshalBriefChecksInProgressResponseBodyToHighbayBriefChecksInProgress(v *BriefChecksInProgressResponseBody) *highbay.BriefChecksInProgress {
-	res := &highbay.BriefChecksInProgress{
+// unmarshalBriefCommitChecksResponseBodyToHighbayBriefCommitChecks builds a
+// value of type *highbay.BriefCommitChecks from a value of type
+// *BriefCommitChecksResponseBody.
+func unmarshalBriefCommitChecksResponseBodyToHighbayBriefCommitChecks(v *BriefCommitChecksResponseBody) *highbay.BriefCommitChecks {
+	res := &highbay.BriefCommitChecks{
+		Commit: highbay.RepositoryCommit(*v.Commit),
+	}
+	switch string(v.State.Kind()) {
+	case "running":
+		actual, _ := v.State.AsRunning()
+		var obj *highbay.RunningChecks
+		if actual != nil {
+			obj = unmarshalRunningChecksResponseBodyToHighbayRunningChecks(actual)
+		}
+		u := res.State
+		u.SetRunning((*highbay.RunningChecks)(obj))
+		res.State = u
+	case "tests_failed":
+		actual, _ := v.State.AsTestsFailed()
+		var obj *highbay.FailedBaseline
+		if actual != nil {
+			obj = unmarshalFailedBaselineResponseBodyToHighbayFailedBaseline(actual)
+		}
+		u := res.State
+		u.SetTestsFailed((*highbay.FailedBaseline)(obj))
+		res.State = u
+	}
+
+	return res
+}
+
+// unmarshalRunningChecksResponseBodyToHighbayRunningChecks builds a value of
+// type *highbay.RunningChecks from a value of type *RunningChecksResponseBody.
+func unmarshalRunningChecksResponseBodyToHighbayRunningChecks(v *RunningChecksResponseBody) *highbay.RunningChecks {
+	res := &highbay.RunningChecks{}
+
+	return res
+}
+
+// unmarshalFailedBaselineResponseBodyToHighbayFailedBaseline builds a value of
+// type *highbay.FailedBaseline from a value of type
+// *FailedBaselineResponseBody.
+func unmarshalFailedBaselineResponseBodyToHighbayFailedBaseline(v *FailedBaselineResponseBody) *highbay.FailedBaseline {
+	res := &highbay.FailedBaseline{
+		OpID:         *v.OpID,
+		FailureCount: *v.FailureCount,
+		Capture:      *v.Capture,
+	}
+	res.Failures = make([]*highbay.BaselineTestFailure, len(v.Failures))
+	for i, val := range v.Failures {
+		if val == nil {
+			res.Failures[i] = nil
+			continue
+		}
+		res.Failures[i] = unmarshalBaselineTestFailureResponseBodyToHighbayBaselineTestFailure(val)
+	}
+
+	return res
+}
+
+// unmarshalOutcomesRecheckResponseBodyToHighbayOutcomesRecheck builds a value
+// of type *highbay.OutcomesRecheck from a value of type
+// *OutcomesRecheckResponseBody.
+func unmarshalOutcomesRecheckResponseBodyToHighbayOutcomesRecheck(v *OutcomesRecheckResponseBody) *highbay.OutcomesRecheck {
+	res := &highbay.OutcomesRecheck{
 		Commit: highbay.RepositoryCommit(*v.Commit),
 	}
 

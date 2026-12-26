@@ -777,7 +777,7 @@ func seedEvaluatedStoryRefreshOp(
 	digest := hex.EncodeToString(sum[:])
 
 	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
-	_, _, committed, err := committedDraftDesign(t.Context(), wsDir)
+	_, _, committed, err := (draftWorkspace{directory: wsDir}).committedDesign(t.Context())
 	require.NoError(t, err)
 
 	canonicalCommitted := make(map[string]string, len(committed))

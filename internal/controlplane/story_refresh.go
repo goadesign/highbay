@@ -157,6 +157,10 @@ const (
 	storyRefreshStateSucceeded = "succeeded"
 	// storyRefreshStateFailed reports that Story evaluation failed or timed out.
 	storyRefreshStateFailed = "failed"
+	// designAwaitsStart reports that the repository-head design was not run:
+	// at first use no saved request's Start covers the checkout
+	// (startCoversCheckout).
+	designAwaitsStart = "awaiting_start"
 
 	// studioRefreshError identifies a design check that could not finish.
 	studioRefreshError = "refresh_error"
@@ -188,10 +192,11 @@ func (c *ControlPlane) refreshStory(
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
-	if err := c.requireAdoptionReady(ctx); err != nil {
-		return nil, err
+	workspace, gateErr := c.currentDraftWorkspace(ctx)
+	if gateErr != nil {
+		return nil, gateErr
 	}
-	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
+	wsDir, wsDev, wsIno := workspace.directory, workspace.device, workspace.inode
 	key := storyRefreshKey{
 		owner:        principal.ID,
 		workspaceDir: wsDir,
@@ -218,7 +223,7 @@ func (c *ControlPlane) refreshStory(
 	var assignedSource os.FileInfo
 	var err error
 	if update.updateID == "" {
-		capture, err = c.readDraftSnapshot(ctx, wsDir, wsDev, wsIno)
+		capture, err = c.readDraftSnapshot(ctx, workspace)
 	} else {
 		var source *os.Root
 		capture, source, err = c.readAssignedStorySnapshot(ctx, key)

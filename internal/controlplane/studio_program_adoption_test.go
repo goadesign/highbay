@@ -372,6 +372,7 @@ func TestSelectedProgramReachesBuilderAssignment(t *testing.T) {
 	start := func(key, directory string) *genhighbay.SubmittedBrief {
 		t.Helper()
 		brief, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+			Progress:      "start",
 			SubmissionKey: key, Brief: "Add a service that returns the supplied ping.",
 			Attachments: []*genhighbay.TeamMessageAttachment{}, Commit: commit,
 			Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),

@@ -178,8 +178,11 @@ func designReviewMethods() {
 
 // studioRefreshState declares the same refresh state for full and focused design reads.
 func studioRefreshState() {
-	Attribute("refresh_state", String, "Latest system design evaluation state.", func() {
-		Enum("none", "running", "succeeded", "succeeded_with_diagnostics", "failed")
+	Attribute("refresh_state", String, "Latest system design evaluation state. awaiting_start means Highbay "+
+		"has not run the repository's committed design because no request is started on this commit yet: "+
+		"before a project has its own Highbay design, Highbay runs design code only on a commit the person "+
+		"started a request or a migration on. The source files and documents are still returned.", func() {
+		Enum("none", "running", "succeeded", "succeeded_with_diagnostics", "failed", "awaiting_start")
 	})
 }
 

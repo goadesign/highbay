@@ -4271,6 +4271,7 @@ paths:
                             - brief
                             - attachments
                             - submitted_at
+                            - state
                             - action
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -4351,6 +4352,7 @@ paths:
                             - brief
                             - attachments
                             - submitted_at
+                            - state
                             - action
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -4644,6 +4646,7 @@ paths:
                             - change_id
                             - brief
                             - attachments
+                            - revision
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -5272,7 +5275,7 @@ paths:
                     description: |-
                         drafted_before_drop: A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.
 
-                        conflict: A Change Card already exists, or a brief correction is open or the analysis does not use the current outcomes revision.
+                        conflict: A Change Card already exists; the person saved the request or asked only for a plan, and has not started design; a brief correction is open; the direction must be recorded again on the request's commit; or the analysis does not use the brief's current revision.
                     schema:
                         $ref: '#/definitions/HighbayProposeChangeDraftedBeforeDropResponseBody'
                     examples:
@@ -8905,7 +8908,7 @@ paths:
             tags:
                 - highbay
             summary: start_repository_brief highbay
-            description: Save the owner's request for the observed commit and schedule its repository checks. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. The Architect waits for the tests, checks and any required review. Repeating the submission key with the same words, files, commit, and choices returns the saved brief.
+            description: Save the owner's request for the observed commit, and plan or start it as progress says. Starting design schedules the repository checks and authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory; the Architect waits for the tests, checks and any required review. Repeating the submission key with the same words, files, commit, choices and progress returns the saved brief as it stands and starts no work.
             operationId: highbay#start_repository_brief
             parameters:
                 - name: start_repository_brief_request_body
@@ -8917,6 +8920,7 @@ paths:
                         - submission_key
                         - brief
                         - attachments
+                        - progress
                         - commit
             responses:
                 "202":
@@ -8928,6 +8932,7 @@ paths:
                             - brief
                             - attachments
                             - submitted_at
+                            - state
                             - action
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -8942,7 +8947,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: The observed commit has changed or the submission key already saved different input.'
+                    description: 'conflict: The observed commit has changed, the submission key already saved different input, or plan was chosen after this commit''s tests stopped failing.'
                     schema:
                         $ref: '#/definitions/HighbayStartRepositoryBriefConflictResponseBody'
                     examples:
@@ -8987,7 +8992,7 @@ paths:
             tags:
                 - highbay
             summary: start_saved_repository_brief highbay
-            description: Start design for a saved request, retry a failed dependency or service check, or choose a different commit before the first proposal. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.
+            description: Start or plan a saved request as progress says, retry a failed dependency or service check, or choose a different commit before the first proposal. Plan tells the Architect to record the scope and outcomes on the current commit while its tests fail and runs nothing; a request already started keeps that start. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.
             operationId: highbay#start_saved_repository_brief
             parameters:
                 - name: change_id
@@ -9002,6 +9007,7 @@ paths:
                   schema:
                     $ref: '#/definitions/HighbayStartSavedRepositoryBriefRequestBody'
                     required:
+                        - progress
                         - commit
             responses:
                 "202":
@@ -9013,6 +9019,7 @@ paths:
                             - brief
                             - attachments
                             - submitted_at
+                            - state
                             - action
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -9039,7 +9046,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: The commit changed, a different scope is already in use on this commit, a notification is underway, or the request already has a proposal.'
+                    description: 'conflict: The commit changed, a different scope is already in use on this commit, a notification is underway, the request already has a proposal, or plan was chosen after this commit''s tests stopped failing.'
                     schema:
                         $ref: '#/definitions/HighbayStartSavedRepositoryBriefConflictResponseBody'
                     examples:
@@ -11610,7 +11617,7 @@ paths:
             tags:
                 - highbay
             summary: update_draft highbay
-            description: 'The Architect updates its draft before drafting a new change or after the project folder changes. Highbay first brings in the exact before-and-after edits of a saved Design change request whose proposal is still current. It preserves independent draft edits and reports conflicts. It then updates files changed in the project folder. Under the draft''s lock Highbay compares each design file''s draft and live versions over a recorded base. The history base is the latest recorded version present in the project''s committed history since the draft''s start, or the starting folder version when that history supplies none. The comparison base is whichever of that history base and the outside version the draft last took was recorded later; with no previous take, it is the history base. A live version equal to the comparison base brings nothing. If the project''s committed history gained a recorded version since the last take, Highbay takes and reports the live version without merging it. Otherwise an outside change is taken when the draft did not change that file, merged with git merge-file when both changed it, and listed to correct when both changed the same lines or one side removed what the other changed. A draft file Go cannot parse, and a module the project''s go.mod requires at another version or with another replace directive than the draft''s, are listed to correct; Highbay does not merge go.mod. Each listed file names the folder that holds it: the guide corrects a file of its draft, while a design file or go.mod of the project folder that cannot be parsed is the user''s to correct there and the guide never edits it. When the relevant proposal, draft or project changes during preparation, call update_draft again. Highbay resumes any file write it recorded before the interruption. Highbay records an interrupted update so a later call can finish it without merging its result again; if the guide changed the file in between, the file is listed to correct. An uncommitted revert to an older version may bring nothing; when a build reports design_changed_outside for an uncommitted design change, the user commits the change in the project folder, then asks the guide to call update_draft, refresh_story and revise_change. Otherwise call refresh_story after this update. Takes no input.'
+            description: 'The Architect updates its draft before drafting a new change or after the project folder changes. Highbay first brings in the exact before-and-after edits of a saved Design change request whose proposal is still current. It preserves independent draft edits and reports conflicts. It then brings in changes from the project. Before the first proposal, the project inputs come from the commit the person started. In an established workspace they come from the project folder. Highbay compares each draft file with its project version over a recorded base. The history base is the latest recorded version present in the project''s committed history since the draft''s start, or the starting folder version when that history supplies none. The comparison base is whichever of that history base and the outside version the draft last took was recorded later; with no previous take, it is the history base. A project version equal to the comparison base brings nothing. If the project''s committed history gained a recorded version since the last take, Highbay takes and reports the project version without merging it. Otherwise an outside change is taken when the draft did not change that file, merged with git merge-file when both changed it, and listed to correct when both changed the same lines or one side removed what the other changed. A draft file Go cannot parse, and a module the project''s go.mod requires at another version or with another replace directive than the draft''s, are listed to correct; Highbay does not merge go.mod. Each listed file names the folder that holds it: the guide corrects a file of its draft, while a design file or go.mod of the project folder that cannot be parsed is the user''s to correct there and the guide never edits it. When the relevant proposal, draft or project changes during preparation, call update_draft again. Highbay resumes any file write it recorded before the interruption. Highbay records an interrupted update so a later call can finish it without merging its result again; if the guide changed the file in between, the file is listed to correct. An uncommitted revert to an older version may bring nothing; when a build reports design_changed_outside for an uncommitted design change, the user commits the change in the project folder, then asks the guide to call update_draft, refresh_story and revise_change. Otherwise call refresh_story after this update. Takes no input.'
             operationId: highbay#update_draft
             responses:
                 "200":
@@ -13255,6 +13262,12 @@ definitions:
                 $ref: '#/definitions/RepositoryDocumentWindow'
             repository_scope:
                 $ref: '#/definitions/RepositoryScope'
+            revision:
+                type: integer
+                description: Pass as previous_revision to record_brief_outcomes and as outcomes_revision to propose_change. It changes whenever the direction or its corrections change, and whenever the request's repository scope changes, such as a start on another commit.
+                example: 5685151637092010268
+                format: int64
+                minimum: 0
         description: The submitted words and files for one change, available to its project's Architect and Skeptic.
         example:
             adoption:
@@ -13415,6 +13428,7 @@ definitions:
                           observed: al5
                           read_at: "1978-02-20T04:06:01Z"
                     system_scope: foo
+                planned_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 revision: 9195167714726826265
             repository_documents:
                 catalog:
@@ -13436,10 +13450,12 @@ definitions:
                     type: new_service
                     value: {}
                 strategy: leave_as_is
+            revision: 5685151637092010268
         required:
             - change_id
             - brief
             - attachments
+            - revision
     ArchitectBriefFile:
         title: ArchitectBriefFile
         type: object
@@ -14373,20 +14389,53 @@ definitions:
             - name
             - media_type
             - size_bytes
-    BriefChecksInProgress:
-        title: BriefChecksInProgress
+    BriefCommitChecks:
+        title: BriefCommitChecks
         type: object
         properties:
             commit:
                 type: string
-                description: The exact commit Highbay is checking for this brief.
+                description: The request's commit these checks test.
                 example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-        description: The submitted brief's repository checks are running against this commit.
+            state:
+                type: object
+                description: Where the checks of this commit stand.
+                example:
+                    type: running
+                    value: {}
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - running
+                        value:
+                            $ref: '#/definitions/RunningChecks'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - tests_failed
+                        value:
+                            $ref: '#/definitions/FailedBaseline'
+                      required:
+                        - type
+                        - value
+        description: Highbay's first-use checks of the submitted request's own commit. Drafting waits until they pass; meanwhile the Architect records the scope and outcomes and answers corrections.
         example:
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            state:
+                type: running
+                value: {}
         required:
             - commit
+            - state
     BriefCorrection:
         title: BriefCorrection
         type: object
@@ -14612,6 +14661,10 @@ definitions:
                 example: 1619895748437353163
                 format: int64
                 minimum: 1
+            planning:
+                type: boolean
+                description: 'True when the person allowed only the Architect''s planning on this commit while its tests fail: Highbay runs no check or design for the request, and design waits for the person''s start. False for a saved or started request, including a started request whose Architect was told to plan while its tests fail.'
+                example: true
             service:
                 type: object
                 description: Adopt an existing process or add a new service.
@@ -14644,9 +14697,10 @@ definitions:
                         - value
             state:
                 type: string
-                description: Notification progress. Retry means the server could not confirm delivery.
-                example: retry
+                description: 'Notification progress. Saved means the person saved the request with these choices without planning or starting it: nothing runs and the Architect is not told. Queued waits for the request''s checks. Retry means the server could not confirm delivery.'
+                example: sending
                 enum:
+                    - saved
                     - queued
                     - sending
                     - sent
@@ -14663,14 +14717,16 @@ definitions:
         example:
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             kept_service_imports: 1619895748437353163
+            planning: true
             service:
                 type: existing
                 value:
                     package_dir: lp
-            state: retry
+            state: sending
             strategy: leave_as_is
         required:
             - state
+            - planning
             - commit
     BriefDesignDirection:
         title: BriefDesignDirection
@@ -14740,6 +14796,11 @@ definitions:
                 $ref: '#/definitions/BriefDesignDirection'
             next_action:
                 $ref: '#/definitions/BriefNextActionOutcome'
+            planned_commit:
+                type: string
+                description: The request's commit when the Architect recorded this direction. Absent when Highbay holds no commit for it. On a request with a commit, design waits until the direction is recorded on that commit.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             revision:
                 type: integer
                 description: Version to use when replacing this direction.
@@ -14771,6 +14832,7 @@ definitions:
                     value:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 actor: highbay
+            planned_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             revision: 6964558644416825037
         required:
             - next_action
@@ -14967,6 +15029,17 @@ definitions:
                         type:
                             type: string
                             enum:
+                                - start_request
+                        value:
+                            $ref: '#/definitions/StartRequest'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
                                 - workspace
                         value:
                             $ref: '#/definitions/BriefWorkspaceAction'
@@ -14980,7 +15053,7 @@ definitions:
                             enum:
                                 - record_outcomes
                         value:
-                            $ref: '#/definitions/BriefChecksInProgress'
+                            $ref: '#/definitions/BriefCommitChecks'
                       required:
                         - type
                         - value
@@ -14991,7 +15064,18 @@ definitions:
                             enum:
                                 - wait_for_checks
                         value:
-                            $ref: '#/definitions/BriefChecksInProgress'
+                            $ref: '#/definitions/BriefCommitChecks'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - recheck_outcomes
+                        value:
+                            $ref: '#/definitions/OutcomesRecheck'
                       required:
                         - type
                         - value
@@ -15061,6 +15145,11 @@ definitions:
         properties:
             direction:
                 $ref: '#/definitions/BriefDesignDirection'
+            planned_commit:
+                type: string
+                description: The request's commit when the Architect recorded this direction. Absent when Highbay holds no commit for it. On a request with a commit, design waits until the direction is recorded on that commit.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             revision:
                 type: integer
                 description: Version to use when replacing this direction.
@@ -15086,6 +15175,7 @@ definitions:
                       observed: al5
                       read_at: "1978-02-20T04:06:01Z"
                 system_scope: foo
+            planned_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             revision: 9195167714726826265
         required:
             - revision
@@ -20915,11 +21005,12 @@ definitions:
                       delivery:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         kept_service_imports: 1619895748437353163
+                        planning: true
                         service:
                             type: existing
                             value:
                                 package_dir: lp
-                        state: retry
+                        state: sending
                         strategy: leave_as_is
                       submitted_at: "1983-04-13T03:00:13Z"
                       summary: Et cupiditate.
@@ -20928,11 +21019,12 @@ definitions:
                       delivery:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         kept_service_imports: 1619895748437353163
+                        planning: true
                         service:
                             type: existing
                             value:
                                 package_dir: lp
-                        state: retry
+                        state: sending
                         strategy: leave_as_is
                       submitted_at: "1983-04-13T03:00:13Z"
                       summary: Et cupiditate.
@@ -21082,11 +21174,12 @@ definitions:
                   delivery:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     kept_service_imports: 1619895748437353163
+                    planning: true
                     service:
                         type: existing
                         value:
                             package_dir: lp
-                    state: retry
+                    state: sending
                     strategy: leave_as_is
                   submitted_at: "1983-04-13T03:00:13Z"
                   summary: Et cupiditate.
@@ -21095,11 +21188,12 @@ definitions:
                   delivery:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     kept_service_imports: 1619895748437353163
+                    planning: true
                     service:
                         type: existing
                         value:
                             package_dir: lp
-                    state: retry
+                    state: sending
                     strategy: leave_as_is
                   submitted_at: "1983-04-13T03:00:13Z"
                   summary: Et cupiditate.
@@ -23566,11 +23660,12 @@ definitions:
             delivery:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 kept_service_imports: 1619895748437353163
+                planning: true
                 service:
                     type: existing
                     value:
                         package_dir: lp
-                state: retry
+                state: sending
                 strategy: leave_as_is
             submitted_at: "1983-04-13T03:00:13Z"
             summary: Et cupiditate.
@@ -24384,6 +24479,65 @@ definitions:
             package_dir: lp
         required:
             - package_dir
+    FailedBaseline:
+        title: FailedBaseline
+        type: object
+        properties:
+            capture:
+                type: string
+                description: Whether the check recorded every named failure, only some, or none. A partial or unavailable record never means fewer tests failed.
+                example: partial
+                enum:
+                    - complete
+                    - partial
+                    - unavailable
+            failure_count:
+                type: integer
+                description: How many named failures the check recorded, including any not listed in failures.
+                example: 483863377317136652
+                format: int64
+                minimum: 0
+            failures:
+                type: array
+                items:
+                    $ref: '#/definitions/BaselineTestFailure'
+                description: The first named failures, in the order Go reported them. Empty when Go named no failed test, for example when a package did not build.
+                example:
+                    - output_cursor: Harum autem consectetur non unde aut ullam.
+                      package: o
+                      test: w
+                    - output_cursor: Harum autem consectetur non unde aut ullam.
+                      package: o
+                      test: w
+                    - output_cursor: Harum autem consectetur non unde aut ullam.
+                      package: o
+                      test: w
+                maxItems: 10
+            op_id:
+                type: string
+                description: Operation ID of the failed baseline. Pass it to read_check_output to read the test output.
+                example: 103359ee045a464e72c39f0e225d3b66
+                pattern: ^[0-9a-f]{32}$
+        description: The baseline check whose tests failed on the request's commit. The person decides how to fix the tests; the Architect can read the check's output meanwhile.
+        example:
+            capture: partial
+            failure_count: 483863377317136652
+            failures:
+                - output_cursor: Harum autem consectetur non unde aut ullam.
+                  package: o
+                  test: w
+                - output_cursor: Harum autem consectetur non unde aut ullam.
+                  package: o
+                  test: w
+                - output_cursor: Harum autem consectetur non unde aut ullam.
+                  package: o
+                  test: w
+            op_id: 103359ee045a464e72c39f0e225d3b66
+        required:
+            - op_id
+            - failures
+            - failure_count
+            - capture
     FileChangeDetail:
         title: FileChangeDetail
         type: object
@@ -25673,7 +25827,7 @@ definitions:
                       read_at: "1978-02-20T04:06:01Z"
             previous_revision:
                 type: integer
-                description: The current direction revision, from outcomes.revision in get_brief or revision in the last direction write result.
+                description: 'The current direction revision: revision from get_brief, or revision from the last direction write result.'
                 example: 4780171527966715666
                 format: int64
                 minimum: 1
@@ -42587,7 +42741,7 @@ definitions:
                 $ref: '#/definitions/BriefDesignDirection'
             previous_revision:
                 type: integer
-                description: The revision of the direction and corrections from get_brief, or zero before the first report.
+                description: The revision from get_brief, or from the last direction write result.
                 example: 4759307349403075018
                 format: int64
                 minimum: 0
@@ -49407,6 +49561,14 @@ definitions:
                 description: Passing baseline shown in the service import review. Required for a choice after rerunning a failed baseline.
                 example: b13ddd47d77f06657c33d1184eecc60c
                 pattern: ^[0-9a-f]{32}$
+            progress:
+                type: string
+                description: The button the person chose. There is no default.
+                example: save
+                enum:
+                    - save
+                    - plan
+                    - start
             service:
                 type: object
                 description: Adopt an existing process or add a new service.
@@ -49471,6 +49633,7 @@ definitions:
             brief: "\U0004BB0D"
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             import_check_op_id: b13ddd47d77f06657c33d1184eecc60c
+            progress: save
             service:
                 type: existing
                 value:
@@ -49486,6 +49649,7 @@ definitions:
             - submission_key
             - brief
             - attachments
+            - progress
             - commit
     HighbayStartRepositoryBriefTeamUnavailableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
@@ -49996,6 +50160,13 @@ definitions:
                 description: Passing baseline shown in the service import review. Required for a choice after rerunning a failed baseline.
                 example: 89c14c1b9f09e03c4f09a131955facba
                 pattern: ^[0-9a-f]{32}$
+            progress:
+                type: string
+                description: The button the person chose. There is no default.
+                example: start
+                enum:
+                    - plan
+                    - start
             service:
                 type: object
                 description: Adopt an existing process or add a new service.
@@ -50037,12 +50208,14 @@ definitions:
         example:
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             import_check_op_id: 89c14c1b9f09e03c4f09a131955facba
+            progress: start
             service:
                 type: existing
                 value:
                     package_dir: lp
             strategy: leave_as_is
         required:
+            - progress
             - commit
     HighbayStartSavedRepositoryBriefUnavailableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
@@ -56468,6 +56641,20 @@ definitions:
                 state: no_saved_brief
                 value:
                     change_id: Optio consequuntur.
+    OutcomesRecheck:
+        title: OutcomesRecheck
+        type: object
+        properties:
+            commit:
+                type: string
+                description: The request's current commit, which the outcomes must be recorded on.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+        description: The saved scope and outcomes were recorded on another commit, or without one. Read the request at this commit and record the scope and outcomes again with record_brief_outcomes; the same words confirm them. Design waits until then.
+        example:
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+        required:
+            - commit
     OutsideServiceDesignPackages:
         title: OutsideServiceDesignPackages
         type: object
@@ -59088,7 +59275,7 @@ definitions:
                 example: Omnis nesciunt vero aut.
             outcomes_revision:
                 type: integer
-                description: Revision of the scope, outcomes and corrections the Architect used in the analysis. Use the saved direction revision from the brief or the result that saved it. Send zero for a brief without saved direction.
+                description: 'The brief revision the Architect used in the analysis: revision from get_brief, or revision from the result that last saved the direction.'
                 example: 2853325375914214508
                 format: int64
                 minimum: 0
@@ -62895,6 +63082,11 @@ definitions:
             - state
             - attention
             - assignment
+    RunningChecks:
+        title: RunningChecks
+        type: object
+        description: Highbay is running a first-use check of the request's commit. It notifies the Architect when drafting can start.
+        example: {}
     RunningRepositoryCheck:
         title: RunningRepositoryCheck
         type: object
@@ -64861,6 +65053,11 @@ definitions:
         required:
             - change_id
             - candidate_commit
+    StartRequest:
+        title: StartRequest
+        type: object
+        description: The person starts this saved request in Highbay with Start designing, or with Plan change while its commit's tests fail. Highbay then tells the Architect on the same change_id; the Architect drafts nothing for it before that.
+        example: {}
     StartedBuild:
         title: StartedBuild
         type: object
@@ -73743,14 +73940,15 @@ definitions:
                       unbounded: true
             refresh_state:
                 type: string
-                description: Latest system design evaluation state.
-                example: succeeded_with_diagnostics
+                description: 'Latest system design evaluation state. awaiting_start means Highbay has not run the repository''s committed design because no request is started on this commit yet: before a project has its own Highbay design, Highbay runs design code only on a commit the person started a request or a migration on. The source files and documents are still returned.'
+                example: none
                 enum:
                     - none
                     - running
                     - succeeded
                     - succeeded_with_diagnostics
                     - failed
+                    - awaiting_start
             repository_document_commit:
                 type: string
                 description: The owned saved design's repository baseline to check when opening linked Markdown. Omitted for Current design and a saved design without a committed baseline.
@@ -77098,7 +77296,7 @@ definitions:
                       name: "011"
                       type_key: p
                   unbounded: true
-            refresh_state: succeeded_with_diagnostics
+            refresh_state: none
             repository_document_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             repository_documents:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -78878,9 +79076,10 @@ definitions:
             action:
                 type: string
                 description: The action the workspace can offer for this request now.
-                example: none
+                example: start
                 enum:
                     - start
+                    - plan
                     - continue
                     - retry
                     - none
@@ -78921,6 +79120,15 @@ definitions:
                 $ref: '#/definitions/BriefFeedback'
             outcomes:
                 $ref: '#/definitions/BriefOutcomes'
+            state:
+                type: string
+                description: Where the change stands, the same value its Work row shows.
+                example: proposal
+                enum:
+                    - brief_saved
+                    - reading
+                    - recheck
+                    - proposal
             submitted_at:
                 type: string
                 description: When Highbay first committed the brief.
@@ -78928,7 +79136,7 @@ definitions:
                 format: date-time
         description: The saved words and file metadata the workspace shows when a person reopens a brief.
         example:
-            action: none
+            action: start
             architect_read_at: "1990-08-12T23:23:18Z"
             attachments:
                 - media_type: Beatae omnis suscipit sapiente qui itaque.
@@ -78948,11 +79156,12 @@ definitions:
             delivery:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 kept_service_imports: 1619895748437353163
+                planning: true
                 service:
                     type: existing
                     value:
                         package_dir: lp
-                state: retry
+                state: sending
                 strategy: leave_as_is
             feedback:
                 corrections:
@@ -79026,13 +79235,16 @@ definitions:
                           observed: al5
                           read_at: "1978-02-20T04:06:01Z"
                     system_scope: foo
+                planned_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 revision: 9195167714726826265
+            state: proposal
             submitted_at: "1987-11-01T16:24:02Z"
         required:
             - change_id
             - brief
             - attachments
             - submitted_at
+            - state
             - action
     TeamConversation:
         title: TeamConversation
@@ -88888,9 +89100,10 @@ definitions:
             action:
                 type: string
                 description: The action the workspace can offer for a saved brief. Absent on a proposal.
-                example: none
+                example: start
                 enum:
                     - start
+                    - plan
                     - continue
                     - retry
                     - none
@@ -88909,10 +89122,11 @@ definitions:
             state:
                 type: string
                 description: Current stage of the saved change.
-                example: reading
+                example: proposal
                 enum:
                     - brief_saved
                     - reading
+                    - recheck
                     - proposal
             summary:
                 type: string
@@ -88920,7 +89134,7 @@ definitions:
                 example: Nesciunt odit rerum molestias quos temporibus.
         description: One saved change as seen from the project workspace.
         example:
-            action: none
+            action: start
             change_id: Amet vitae.
             deferral:
                 question_keys:
@@ -88931,14 +89145,15 @@ definitions:
             delivery:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 kept_service_imports: 1619895748437353163
+                planning: true
                 service:
                     type: existing
                     value:
                         package_dir: lp
-                state: retry
+                state: sending
                 strategy: leave_as_is
             request_revision: Qui incidunt aperiam quasi modi.
-            state: reading
+            state: proposal
             summary: Nesciunt odit rerum molestias quos temporibus.
         required:
             - change_id
@@ -89319,7 +89534,7 @@ definitions:
                     $ref: '#/definitions/WorkspaceChange'
                 description: Accepted briefs and changes being designed or reviewed, newest original brief submission first, with ties by change ID.
                 example:
-                    - action: none
+                    - action: start
                       change_id: Amet vitae.
                       deferral:
                         question_keys:
@@ -89330,16 +89545,17 @@ definitions:
                       delivery:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         kept_service_imports: 1619895748437353163
+                        planning: true
                         service:
                             type: existing
                             value:
                                 package_dir: lp
-                        state: retry
+                        state: sending
                         strategy: leave_as_is
                       request_revision: Qui incidunt aperiam quasi modi.
-                      state: reading
+                      state: proposal
                       summary: Nesciunt odit rerum molestias quos temporibus.
-                    - action: none
+                    - action: start
                       change_id: Amet vitae.
                       deferral:
                         question_keys:
@@ -89350,14 +89566,15 @@ definitions:
                       delivery:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         kept_service_imports: 1619895748437353163
+                        planning: true
                         service:
                             type: existing
                             value:
                                 package_dir: lp
-                        state: retry
+                        state: sending
                         strategy: leave_as_is
                       request_revision: Qui incidunt aperiam quasi modi.
-                      state: reading
+                      state: proposal
                       summary: Nesciunt odit rerum molestias quos temporibus.
             has_current_design:
                 type: boolean
@@ -89747,7 +89964,7 @@ definitions:
                 layout_version: Magnam qui libero.
                 verified: true
             designing:
-                - action: none
+                - action: start
                   change_id: Amet vitae.
                   deferral:
                     question_keys:
@@ -89758,16 +89975,17 @@ definitions:
                   delivery:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     kept_service_imports: 1619895748437353163
+                    planning: true
                     service:
                         type: existing
                         value:
                             package_dir: lp
-                    state: retry
+                    state: sending
                     strategy: leave_as_is
                   request_revision: Qui incidunt aperiam quasi modi.
-                  state: reading
+                  state: proposal
                   summary: Nesciunt odit rerum molestias quos temporibus.
-                - action: none
+                - action: start
                   change_id: Amet vitae.
                   deferral:
                     question_keys:
@@ -89778,14 +89996,15 @@ definitions:
                   delivery:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     kept_service_imports: 1619895748437353163
+                    planning: true
                     service:
                         type: existing
                         value:
                             package_dir: lp
-                    state: retry
+                    state: sending
                     strategy: leave_as_is
                   request_revision: Qui incidunt aperiam quasi modi.
-                  state: reading
+                  state: proposal
                   summary: Nesciunt odit rerum molestias quos temporibus.
             has_current_design: true
             initializing_phase: Suscipit odit dicta repellendus laborum.

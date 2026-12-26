@@ -567,7 +567,7 @@ func (f *draftUpdateFixture) stop(after bool) {
 	require.NoError(f.t, err)
 	project, err := readDraftUpdateFiles(f.dir, projectRoot, "design")
 	require.NoError(f.t, err)
-	updates, err := f.cp.planDraftUpdates(f.t.Context(), f.dir, f.head(), list, draft, project, "design", &genhighbay.DraftUpdateResult{})
+	updates, _, err := f.cp.planDraftUpdates(f.t.Context(), f.dir, f.head(), list, draft, project, "design", nil, &genhighbay.DraftUpdateResult{})
 	require.NoError(f.t, err)
 	require.NotEmpty(f.t, updates)
 	u := updates[0]

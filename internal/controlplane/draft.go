@@ -64,9 +64,15 @@ func (e *committedDesignCanonicalError) Unwrap() error { return e.cause }
 // readDraftSnapshot reads the evaluator's canonical snapshot and its provenance
 // through the same materialization and lock owner used by UpdateDraft.
 func (c *ControlPlane) readDraftSnapshot(
-	ctx context.Context, wsDir string, wsDev, wsIno uint64,
+	ctx context.Context, workspace draftWorkspace,
 ) (snapshot storySourceSnapshot, err error) {
-	err = c.withDraftSnapshot(ctx, wsDir, wsDev, wsIno, func(project, draft *os.Root, list madeFromRecord, entryDir string) error {
+	err = c.withDraftSnapshot(ctx, workspace, func(project, draft *os.Root, list madeFromRecord, entryDir string) error {
+		if drafted := list.snapshot().projectCommit(); workspace.started != "" && drafted != workspace.started {
+			return genhighbay.MakeConflict(fmt.Errorf(
+				"the draft was made from commit %s, but design started on commit %s: call update_draft to bring "+
+					"the draft to this commit, then call refresh_story again", drafted, workspace.started,
+			))
+		}
 		if err := c.applyDraftRequest(ctx, project, draft, &list, entryDir, nil); err != nil {
 			return err
 		}
@@ -75,7 +81,8 @@ func (c *ControlPlane) readDraftSnapshot(
 		}
 		snapshot.saved, snapshot.entryDir = list, entryDir
 		var readErr error
-		snapshot.files, snapshot.prepared, readErr = c.cards.readStorySource(ctx, filepath.Join(wsDir, draftFolderName), draft, entryDir)
+		dir := filepath.Join(workspace.directory, draftFolderName)
+		snapshot.files, snapshot.prepared, readErr = c.cards.readStorySource(ctx, dir, draft, entryDir)
 		return readErr
 	})
 	return snapshot, err
@@ -115,9 +122,10 @@ func (s *cardStore) readStorySource(
 // lock. Its consumer may read malformed Go text without weakening refresh's
 // canonical validation. Git queries release draftMu and revalidate before effects.
 func (c *ControlPlane) withDraftSnapshot(
-	ctx context.Context, wsDir string, wsDev, wsIno uint64,
+	ctx context.Context, workspace draftWorkspace,
 	use func(project, draft *os.Root, list madeFromRecord, entryDir string) error,
 ) (retErr error) {
+	wsDir, wsDev, wsIno := workspace.directory, workspace.device, workspace.inode
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	if c.serverCtx.Err() != nil {
@@ -203,20 +211,19 @@ func (c *ControlPlane) withDraftSnapshot(
 				return err
 			}
 		}
-		var commit string
+		var revision draftProjectRevision
 		var committed map[string]string
 		{
 			// Repository commands run outside draftMu. A concurrent refresh or
 			// Drop wins rather than being overwritten by this prepared read.
 			c.draftMu.Unlock()
 			if fromProject {
-				commit, entryDir, committed, err = committedDraftDesign(ctx, wsDir)
+				revision, entryDir, committed, err = workspace.committedDesign(ctx)
 			} else {
-				var repo, prefix string
-				repo, prefix, commit, err = currentProjectCommit(ctx, wsDir)
+				revision, err = workspace.projectRevision(ctx)
 				start := list.Start.ProjectCommit
 				if err == nil && start != "" {
-					entryDir, err = draftEntryAt(ctx, repo, prefix, start)
+					entryDir, err = draftEntryAt(ctx, revision.repo, revision.prefix, start)
 				}
 			}
 			c.draftMu.Lock()
@@ -261,8 +268,13 @@ func (c *ControlPlane) withDraftSnapshot(
 			}
 		}
 		if remake {
-			if err := c.makeDraft(ctx, wsDir, project, &list, restoredDesign, restoredHistory, restoredCommit, fromProject, commit, committed,
-				entryDir, draftInfo, markerMissing); err != nil {
+			var approved *gitread.ModuleSource
+			if workspace.started != "" {
+				approved = gitread.NewModuleSource(ctx, revision.repo, revision.prefix, revision.commit)
+				defer func() { retErr = errors.Join(retErr, approved.Close()) }()
+			}
+			if err := c.makeDraft(ctx, wsDir, project, &list, restoredDesign, restoredHistory, restoredCommit, fromProject,
+				revision.commit, committed, approved, entryDir, draftInfo, markerMissing); err != nil {
 				return draftCreationError(err)
 			}
 		}
@@ -296,7 +308,7 @@ func draftCreationError(err error) error {
 func (c *ControlPlane) makeDraft(
 	ctx context.Context, wsDir string, project *os.Root, list *madeFromRecord,
 	design map[string]string, restored *madeFromSnapshot, restoredCommit string, fromProject bool,
-	commit string, committed map[string]string, entryDir string,
+	commit string, committed map[string]string, approved *gitread.ModuleSource, entryDir string,
 	draftInfo fs.FileInfo, markerMissing bool,
 ) (retErr error) {
 	var err error
@@ -308,7 +320,16 @@ func (c *ControlPlane) makeDraft(
 	}
 	var files map[string]string
 	usingProject := design == nil
-	if usingProject {
+	switch {
+	case approved != nil:
+		files, err = readStartedDraftManifests(approved)
+		if err != nil {
+			return err
+		}
+		if usingProject {
+			design = committed
+		}
+	case usingProject:
 		files, err = designversion.ReadDraft(wsDir, project, entryDir)
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
@@ -317,7 +338,7 @@ func (c *ControlPlane) makeDraft(
 			return err
 		}
 		design = draftDesignFiles(files, entryDir)
-	} else {
+	default:
 		files = map[string]string{}
 		for _, file := range []string{"go.mod", "go.sum"} {
 			data, readErr := designeval.ReadRegularFile(project, file, maxLayoutFileBytes)
@@ -383,10 +404,13 @@ func (c *ControlPlane) makeDraft(
 		}
 	}
 	assetSource := designeval.SourceFromRoot(project)
-	if restoredCommit != "" {
+	switch {
+	case restoredCommit != "":
 		source := gitread.NewModuleSource(ctx, filepath.Join(c.cards.dir, designRepoName), "", restoredCommit)
 		defer func() { retErr = errors.Join(retErr, source.Close()) }()
 		assetSource = source
+	case approved != nil:
+		assetSource = approved
 	}
 	if err := writeDesignAssets(ctx, stage, design, assetSource, entryDir); err != nil {
 		return errors.Join(err, stage.Close())
@@ -672,23 +696,6 @@ func removeOwnedDraft(project *os.Root, name string) error {
 		return fmt.Errorf("refuse replacing unowned folder %s: %w", name, err)
 	}
 	return project.RemoveAll(name)
-}
-
-// committedDraftDesign reads S with bounded, read-only Git queries. The design
-// walk's hidden/vendor/testdata/nested-module exclusions apply before parsing;
-// links on a walked path are refused, as they are by ReadDraft.
-func committedDraftDesign(ctx context.Context, dir string) (string, string, map[string]string, error) {
-	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
-	defer cancel()
-	repo, prefix, commit, err := currentProjectCommit(ctx, dir)
-	if err != nil || commit == "" {
-		return commit, repoclass.StandardDesignDir, nil, err
-	}
-	design, entryDir, err := committedDesignInputs(ctx, repo, prefix, commit)
-	if err != nil {
-		return commit, "", nil, err
-	}
-	return commit, entryDir, design, canonicalizeCommittedDesign(dir, design)
 }
 
 // draftEntryAt reopens the same selection from the draft's starting commit.

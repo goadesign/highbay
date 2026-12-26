@@ -59,8 +59,11 @@ func (c *ControlPlane) finishPriorDraftRequest(ctx context.Context) error {
 	if err != nil || list.Request == nil {
 		return err
 	}
-	dir, dev, ino := c.currentWorkspaceTarget()
-	return c.withDraftSnapshot(ctx, dir, dev, ino, func(project, draft *os.Root, current madeFromRecord, entryDir string) error {
+	workspace, err := c.currentDraftWorkspace(ctx)
+	if err != nil {
+		return err
+	}
+	return c.withDraftSnapshot(ctx, workspace, func(project, draft *os.Root, current madeFromRecord, entryDir string) error {
 		if err := c.applyDraftRequest(ctx, project, draft, &current, entryDir, nil); err != nil {
 			return err
 		}

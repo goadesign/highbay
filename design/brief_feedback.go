@@ -134,7 +134,7 @@ func briefFeedbackMethods() {
 		Description("Answer the next pending correction in the brief revision the Architect read. Highbay applies the response to that correction and adds any newly consulted private sources while keeping the rest of the direction. The result returns the saved direction and who acts next.")
 		Payload(func() {
 			Attribute("change_id", String, "The saved brief for which Highbay assigned the correction.", func() { MinLength(1) })
-			Attribute("previous_revision", Int64, "The current direction revision, from outcomes.revision in get_brief or revision in the last direction write result.", func() { Minimum(1) })
+			Attribute("previous_revision", Int64, "The current direction revision: revision from get_brief, or revision from the last direction write result.", func() { Minimum(1) })
 			OneOf("response", "The Architect's answer to the selected correction.", func() {
 				TypeName("BriefCorrectionResponse")
 				Attribute("reword", BriefWordingEdit)

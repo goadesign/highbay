@@ -518,6 +518,7 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	designing := make([]*genhighbay.DesigningChange, 0, len(briefs.pending))
 	deliveries := make(map[string]*briefDelivery)
+	deliveryResults := make(map[string]*genhighbay.BriefDelivery, len(briefs.pending))
 	briefOutcomes := make(map[string]briefDirectionVersion)
 	for _, brief := range briefs.pending {
 		designing = append(designing, &genhighbay.DesigningChange{
@@ -527,6 +528,7 @@ func (c *ControlPlane) readProjectChanges(
 		if brief.Delivery != nil {
 			deliveries[brief.ChangeID] = brief.Delivery
 		}
+		deliveryResults[brief.ChangeID] = brief.deliveryResult()
 		if brief.Outcomes != nil {
 			briefOutcomes[brief.ChangeID] = briefDirectionVersion{
 				Revision:        brief.Outcomes.Revision,
@@ -717,7 +719,7 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	sum := sha256.Sum256(raw)
 	for _, pending := range designing {
-		pending.Delivery = deliveries[pending.ChangeID].result()
+		pending.Delivery = deliveryResults[pending.ChangeID]
 	}
 	state.list.Version = hex.EncodeToString(sum[:])
 	return state, nil

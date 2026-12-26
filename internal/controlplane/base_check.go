@@ -21,6 +21,8 @@ type designHistory struct {
 	start madeFromStart
 	// design is the head's design, even when head belongs to Start's history.
 	design map[string]string
+	// entryDir is the Goa package selected from that same head.
+	entryDir string
 	// repo and prefix identify the files in the observed project module.
 	repo   string
 	prefix string
@@ -83,7 +85,7 @@ func readDesignHistory(
 		return h, err
 	}
 	h.repo, h.prefix = repo, prefix
-	h.design, _, err = committedDesignAt(ctx, dir, repo, prefix, head)
+	h.design, h.entryDir, err = committedDesignAt(ctx, dir, repo, prefix, head)
 	if err != nil {
 		return h, err
 	}

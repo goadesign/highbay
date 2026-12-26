@@ -18,6 +18,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
+	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/repoclass"
 	"go.opentelemetry.io/otel/codes"
 	"golang.org/x/mod/modfile"
@@ -43,21 +44,23 @@ const (
 	correctInProject = "project_folder"
 )
 
-// UpdateDraft brings the project folder's changes into the draft, preserving
-// merge conflicts for the guide. Evaluation remains a separate refresh action.
+// UpdateDraft brings outside changes into the draft, preserving conflicts for
+// the guide. During first use, the person's Start supplies the project commit.
+// Evaluation remains a separate refresh action.
 func (c *ControlPlane) UpdateDraft(ctx context.Context) (*genhighbay.DraftUpdateResult, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
-	if err := c.requireAdoptionReady(ctx); err != nil {
+	workspace, err := c.currentDraftWorkspace(ctx)
+	if err != nil {
 		return nil, err
 	}
-	wsDir, dev, ino := c.currentWorkspaceTarget()
+	wsDir, dev, ino := workspace.directory, workspace.device, workspace.inode
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.update_draft")
 	defer span.End()
 	result := &genhighbay.DraftUpdateResult{DraftFolder: filepath.Join(wsDir, draftFolderName), Taken: []string{}, Merged: []string{}, ToCorrect: []*genhighbay.DraftCorrection{}}
-	err := c.withDraftSnapshot(ctx, wsDir, dev, ino, func(project, draft *os.Root, list madeFromRecord, entryDir string) error {
+	err = c.withDraftSnapshot(ctx, workspace, func(project, draft *os.Root, list madeFromRecord, entryDir string) (retErr error) {
 		if err := c.applyDraftRequest(ctx, project, draft, &list, entryDir, result); err != nil {
 			return err
 		}
@@ -68,9 +71,12 @@ func (c *ControlPlane) UpdateDraft(ctx context.Context) (*genhighbay.DraftUpdate
 		if err != nil {
 			return err
 		}
-		projectFiles, err := readUpdateFolder(correctInProject, wsDir, project, entryDir)
-		if err != nil {
-			return err
+		var projectFiles map[string]string
+		if workspace.started == "" {
+			projectFiles, err = readUpdateFolder(correctInProject, wsDir, project, entryDir)
+			if err != nil {
+				return err
+			}
 		}
 		info, err := draft.Stat(".")
 		if err != nil {
@@ -83,22 +89,19 @@ func (c *ControlPlane) UpdateDraft(ctx context.Context) (*genhighbay.DraftUpdate
 		// Git and merge-file never run under either state lock. Captured Go
 		// text is rechecked together with the list before the first effect.
 		c.draftMu.Unlock()
-		repo, prefix, head, readErr := currentProjectCommit(ctx, wsDir)
-		if readErr == nil && head != "" && head != list.snapshot().projectCommit() {
-			currentEntry, err := draftEntryAt(ctx, repo, prefix, head)
-			readErr = err
-			if err == nil && currentEntry != entryDir {
-				readErr = genhighbay.MakeConflict(fmt.Errorf(
-					"the committed Goa design entry changed from %q to %q. Return to the commit this draft was created from to continue editing it",
-					entryDir, currentEntry,
-				))
-			}
+		revision, readErr := workspace.projectRevision(ctx)
+		head := revision.commit
+		var approved *gitread.ModuleSource
+		if readErr == nil && workspace.started != "" {
+			approved = gitread.NewModuleSource(ctx, revision.repo, revision.prefix, head)
+			defer func() { retErr = errors.Join(retErr, approved.Close()) }()
 		}
 		var updates []draftFileUpdate
 		if readErr == nil {
-			updates, readErr = c.planDraftUpdates(ctx, wsDir, head, list, draftFiles, projectFiles, entryDir, result)
+			updates, projectFiles, readErr = c.planDraftUpdates(ctx, wsDir, head, list,
+				draftFiles, projectFiles, entryDir, approved, result)
 		}
-		if readErr == nil {
+		if readErr == nil && workspace.started == "" {
 			_, _, after, err := currentProjectCommit(ctx, wsDir)
 			readErr = err
 			if err == nil && after != head {
@@ -133,11 +136,16 @@ func (c *ControlPlane) UpdateDraft(ctx context.Context) (*genhighbay.DraftUpdate
 		if err != nil {
 			return err
 		}
-		nowProject, err := readUpdateFolder(correctInProject, wsDir, project, entryDir)
-		if err != nil {
-			return err
+		nowProject := projectFiles
+		var projectChanged bool
+		if approved == nil {
+			nowProject, err = readUpdateFolder(correctInProject, wsDir, project, entryDir)
+			if err != nil {
+				return err
+			}
+			projectChanged = !maps.Equal(nowProject, projectFiles)
 		}
-		if !found || !same || !reflect.DeepEqual(current, list) || !maps.Equal(nowDraft, draftFiles) || !maps.Equal(nowProject, projectFiles) {
+		if !found || !same || !reflect.DeepEqual(current, list) || !maps.Equal(nowDraft, draftFiles) || projectChanged {
 			return genhighbay.MakeConflict(errors.New("The draft, project files or design provenance changed while preparing the update; call update_draft again."))
 		}
 		for _, update := range updates {
@@ -148,7 +156,7 @@ func (c *ControlPlane) UpdateDraft(ctx context.Context) (*genhighbay.DraftUpdate
 				setUpdateText(nowDraft, update.pending.File, update.text, update.pending.Result)
 			}
 		}
-		embeddedChanged, err := updateDraftEmbedded(ctx, project, draft, nowProject, nowDraft, &list, entryDir, result)
+		embeddedChanged, err := updateDraftEmbedded(ctx, project, draft, approved, nowProject, nowDraft, &list, entryDir, result)
 		if err != nil {
 			return err
 		}
@@ -186,8 +194,8 @@ func (c *ControlPlane) UpdateDraft(ctx context.Context) (*genhighbay.DraftUpdate
 // planDraftUpdates performs immutable reads and single merges outside the lock.
 func (c *ControlPlane) planDraftUpdates(
 	ctx context.Context, dir, head string, original madeFromRecord, draft, project map[string]string,
-	entryDir string, result *genhighbay.DraftUpdateResult,
-) ([]draftFileUpdate, error) {
+	entryDir string, approved *gitread.ModuleSource, result *genhighbay.DraftUpdateResult,
+) ([]draftFileUpdate, map[string]string, error) {
 	list := cloneDraftRecord(original)
 	design := maps.Clone(draft)
 	var updates []draftFileUpdate
@@ -199,19 +207,19 @@ func (c *ControlPlane) planDraftUpdates(
 		if version == pending.Before && version != pending.Result {
 			outside, _, err := c.cards.loadDesignVersionForPath(file, pending.OutsideVersion)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			oldHistory, err := readDesignHistory(ctx, dir, pending.ProjectCommit,
 				madeFromSnapshot{Start: list.Start, Entries: list.Entries}, list.Taken)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			prepared, problem, err := c.mergeDraftFile(ctx, file, design, outside, pending.OutsideVersion, pending.ProjectCommit, list, oldHistory)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			if prepared == nil || prepared.pending.Result != pending.Result {
-				return nil, errors.New("interrupted draft write no longer reproduces its saved result")
+				return nil, nil, errors.New("interrupted draft write no longer reproduces its saved result")
 			}
 			update = *prepared
 			if problem != "" {
@@ -230,7 +238,21 @@ func (c *ControlPlane) planDraftUpdates(
 	}
 	history, err := readDesignHistory(ctx, dir, head, madeFromSnapshot{Start: list.Start, Entries: list.Entries}, list.Taken)
 	if err != nil {
-		return nil, committedDesignRefusal(head, err)
+		return nil, nil, committedDesignRefusal(head, err)
+	}
+	if head != "" && head != list.snapshot().projectCommit() && history.entryDir != entryDir {
+		return nil, nil, genhighbay.MakeConflict(fmt.Errorf(
+			"the committed Goa design entry changed from %q to %q. Return to the commit this draft was created from to continue editing it",
+			entryDir, history.entryDir,
+		))
+	}
+	projectModule := project["go.mod"]
+	if approved != nil {
+		project = history.design
+		projectModule, err = readStartedDraftManifest(approved, "go.mod")
+		if err != nil {
+			return nil, nil, genhighbay.MakeUnprocessable(err)
+		}
 	}
 	for _, file := range designPaths(list.Entries, draftDesignFiles(design, entryDir), draftDesignFiles(project, entryDir)) {
 		if skip[file] {
@@ -261,7 +283,7 @@ func (c *ControlPlane) planDraftUpdates(
 		}
 		update, problem, err := c.mergeDraftFile(ctx, file, design, outside, outsideVersion, head, list, history)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if problem != "" {
 			addDraftCorrection(result, correctInDraft, file, problem)
@@ -282,8 +304,8 @@ func (c *ControlPlane) planDraftUpdates(
 			result.Merged = append(result.Merged, file)
 		}
 	}
-	compareDraftModules(project["go.mod"], draft["go.mod"], result)
-	return updates, nil
+	compareDraftModules(projectModule, draft["go.mod"], result)
+	return updates, project, nil
 }
 
 // mergeDraftFile chooses one base and never merges a possibly incorporated edit twice.

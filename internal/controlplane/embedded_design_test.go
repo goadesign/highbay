@@ -117,7 +117,7 @@ var assets embed.FS
 	productionBuildGit(t, project, "commit", "-m", "Author a design asset")
 	cp := newControlPlane(t, Options{WorkspaceDir: project})
 	ws, dev, ino := cp.currentWorkspaceTarget()
-	snapshot, err := cp.readDraftSnapshot(t.Context(), ws, dev, ino)
+	snapshot, err := cp.readDraftSnapshot(t.Context(), draftWorkspace{directory: ws, device: dev, inode: ino})
 	require.NoError(t, err)
 	original, first := snapshot.saved, snapshot.prepared
 	require.NotEmpty(t, first.commit)
@@ -130,7 +130,7 @@ var assets embed.FS
 	writeWorkspaceFiles(t, draft, map[string]string{
 		extra: "Include follow-up actions.\n", settings: "policy:\n  summary: on\n", binary: "\x00\xfe",
 	})
-	snapshot, err = cp.readDraftSnapshot(t.Context(), ws, dev, ino)
+	snapshot, err = cp.readDraftSnapshot(t.Context(), draftWorkspace{directory: ws, device: dev, inode: ino})
 	require.NoError(t, err)
 	second := snapshot.prepared
 	assert.NotEqual(t, first.tree, second.tree)

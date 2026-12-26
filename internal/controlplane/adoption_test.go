@@ -392,6 +392,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	assert.Contains(t, review.Adoption.ServiceImports.Groups[0].Detail, "example.com/backend/shared")
 	require.ErrorContains(t, reopened.SendBriefToArchitect(user, input), "finish repository setup")
 	choice := &genhighbay.StartSavedRepositoryBriefPayload{
+		Progress: "start",
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		ChangeID: brief.ChangeID, Commit: current,
 		Service: genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}),
@@ -413,6 +414,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 
 	// Another tab must not replace the decision for this same checked commit.
 	another := &genhighbay.StartRepositoryBriefPayload{
+		Progress:      "start",
 		SubmissionKey: "ae122284-039d-4a4e-ab01-8a30d386c318", Commit: current,
 		Brief: "Add an inventory report.", Service: choice.Service,
 		Strategy: new(genhighbay.RepositoryStrategy("migrate_first")),

@@ -22,6 +22,68 @@ import (
 	"github.com/goadesign/highbay/internal/repoclass"
 )
 
+// Prepare writes the required tests for stories into the working copy on
+// branch at base: it first verifies that the copy has branch checked out with
+// no Git operation in progress, then renders the copy's
+// suite module's Story table (designeval.StoryTestsPath) from stories, runs
+// the design evaluator's generator on the module with it (comparing any
+// dependency failure against base), and writes the table and replaces the
+// module's gen/ folder (and its AGENTS_QUICKSTART.md) with the result. The
+// table is a source file of the module's design, so the test writer's own
+// regeneration of the module keeps the required tests. It returns the required
+// scenarios, one per finished flow, named as designeval.StoryScenarios names
+// them. The project folder is not touched: the module is opened one real
+// folder at a time from the project folder through the copy, and a symbolic
+// link on the way is refused, naming it, before anything is read or written.
+//
+// A failure the copy's author can fix is an *AuthorError carrying the finding
+// Check would give, worded relative to the copy (including FindingWorkingCopy
+// when the copy is off branch or has a Git operation in progress); a symbolic
+// link on the way also wraps ErrLinkedFolder. Any
+// other error is a failure the author cannot fix. Two are marked so a caller
+// can say what failed: ErrGeneration, when the generator failed (the context
+// ended, or it failed while preparing its own files), and ErrWriteGenerated,
+// when the generated folder could not be written. A third is ErrDependencies: generation failed while loading the
+// module's dependencies, and they cannot be downloaded where Highbay runs for a
+// cause outside the author's changes since base (loadFailure). A staging
+// folder that an interrupted publication left in the module is removed and
+// never a failure (publish).
+func (c *Checker) Prepare(
+	ctx context.Context, wc WorkingCopy, s Suite, branch, base string, stories []designeval.StorySummary,
+) (_ []designeval.StoryScenario, retErr error) {
+	if err := errors.Join(wc.opened(), s.validate()); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(branch) == "" {
+		return nil, errors.New("prepare: the build's tests branch is empty")
+	}
+	baseCommit, err := wc.requireCommit(ctx, base)
+	if err != nil {
+		return nil, err
+	}
+	rawBranch, facts, err := wc.readFacts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if facts.Detached || rawBranch != branch || facts.Operation != "none" {
+		return nil, &AuthorError{Finding: workingCopyFinding(branch, facts)}
+	}
+	rel, err := filepath.Rel(wc.dir, wc.project)
+	if err != nil {
+		return nil, err
+	}
+	projectRel := filepath.ToSlash(rel)
+	modulePath := path.Join(projectRel, s.Module)
+	closure, err := readBaseContractClosure(ctx, wc, baseCommit, projectRel, s.DesignDeps)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrGeneration, err)
+	}
+	source := gitread.NewModuleSource(ctx, wc.gitDir, projectRel, baseCommit)
+	defer func() { retErr = errors.Join(retErr, source.Close()) }()
+	closure.Source = source
+	return c.generate(ctx, wc, baseCommit, filepath.Dir(wc.dir), filepath.Base(wc.dir), modulePath, s, closure, stories)
+}
+
 // readBaseContractClosure selects the Goa package and reads the agreed system
 // manifests and contract files from the same Git commit. One tree walk and
 // one blob reader provide both selection and contents.

@@ -451,6 +451,22 @@ That operation's directory still owns its output and source evidence. A
 passing rerun binds any import choice to the new operation. Queued requests use
 the same delivery rule as the first run.
 
+Repository requests carry an explicit `BriefProgress` (`save`, `plan`, or
+`start`). `save` retains the owner's choices in `OriginalSubmission` without a
+`Delivery`, so no check runs and no agent is notified until the owner plans or
+starts the request from its page. `plan` is governed by a single rule shared by
+`briefNextAction` and admission (`canPlan`): only while the checked-out
+commit's latest baseline is `tests_failed` and the request does not migrate
+first. It either creates a planning delivery (`Planning: true`, `DesignTarget:
+nil`, running no check or committed design code and owing no readiness notice
+when tests pass) or, for a request already started on that commit whose notice
+is still `queued`, sends the first notice early while keeping `Planning: false`.
+Every scope replacement advances the brief's `ScopeRevision` / `revision`, and
+one shared stage derivation (`changeStage` / `needsRecheck`) drives `recheck`
+across `get_workspace`, `read_submitted_brief`, `get_brief`, and
+`propose_change` whenever a direction recorded on another commit, or without
+one, moves to the request's current commit.
+
 The card store owns migration authorization. A migration accepted with a
 feature shares the feature's brief manifest and the atomic write that commits
 its words and attachment files. A standalone start saves just the authorization

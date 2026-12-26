@@ -22,9 +22,8 @@ import (
 type ProposeChangeRequestBody struct {
 	// Server-issued identifier of the submitted brief this proposal addresses.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// Revision of the scope, outcomes and corrections the Architect used in the
-	// analysis. Use the saved direction revision from the brief or the result that
-	// saved it. Send zero for a brief without saved direction.
+	// The brief revision the Architect used in the analysis: revision from
+	// get_brief, or revision from the result that last saved the direction.
 	OutcomesRevision *int64 `form:"outcomes_revision,omitempty" json:"outcomes_revision,omitempty" xml:"outcomes_revision,omitempty"`
 	// op_id of a succeeded refresh_story operation whose evaluated draft this card
 	// adopts: its design, Stories, architecture, go.mod and made-from list.
@@ -461,6 +460,8 @@ type StartRepositoryBriefRequestBody struct {
 	// Passing baseline shown in the service import review. Required for a choice
 	// after rerunning a failed baseline.
 	ImportCheckOpID *string `form:"import_check_op_id,omitempty" json:"import_check_op_id,omitempty" xml:"import_check_op_id,omitempty"`
+	// The button the person chose. There is no default.
+	Progress *string `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
 	// service_imports.migration is available. Omit after review of this commit.
 	// Without a review choose adopt_with_request or migrate_first outside Golden
@@ -478,6 +479,8 @@ type StartSavedRepositoryBriefRequestBody struct {
 	// Passing baseline shown in the service import review. Required for a choice
 	// after rerunning a failed baseline.
 	ImportCheckOpID *string `form:"import_check_op_id,omitempty" json:"import_check_op_id,omitempty" xml:"import_check_op_id,omitempty"`
+	// The button the person chose. There is no default.
+	Progress *string `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
 	// service_imports.migration is available. Omit after review of this commit.
 	// Without a review choose adopt_with_request or migrate_first outside Golden
@@ -506,8 +509,7 @@ type BeginChangeRequestBody struct {
 // RecordBriefOutcomesRequestBody is the type of the "highbay" service
 // "record_brief_outcomes" endpoint HTTP request body.
 type RecordBriefOutcomesRequestBody struct {
-	// The revision of the direction and corrections from get_brief, or zero before
-	// the first report.
+	// The revision from get_brief, or from the last direction write result.
 	PreviousRevision *int64 `form:"previous_revision,omitempty" json:"previous_revision,omitempty" xml:"previous_revision,omitempty"`
 	// The complete replacement scope and outcomes.
 	Direction *BriefDesignDirectionRequestBody `form:"direction,omitempty" json:"direction,omitempty" xml:"direction,omitempty"`
@@ -523,8 +525,8 @@ type RecordBriefSourceReadsRequestBody struct {
 // AddressBriefCorrectionRequestBody is the type of the "highbay" service
 // "address_brief_correction" endpoint HTTP request body.
 type AddressBriefCorrectionRequestBody struct {
-	// The current direction revision, from outcomes.revision in get_brief or
-	// revision in the last direction write result.
+	// The current direction revision: revision from get_brief, or revision from
+	// the last direction write result.
 	PreviousRevision *int64 `form:"previous_revision,omitempty" json:"previous_revision,omitempty" xml:"previous_revision,omitempty"`
 	// The Architect's answer to the selected correction.
 	Response *BriefCorrectionResponseRequestBody `form:"response,omitempty" json:"response,omitempty" xml:"response,omitempty"`
@@ -2631,6 +2633,8 @@ type SubmitBriefResponseBody struct {
 	// When the Architect first opened the brief at its current scope. Absent until
 	// that read succeeds.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
+	// Where the change stands, the same value its Work row shows.
+	State string `form:"state" json:"state" xml:"state"`
 	// The Architect's saved direction, once it has reported what the proposed
 	// design should deliver.
 	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
@@ -2658,6 +2662,8 @@ type StartRepositoryBriefResponseBody struct {
 	// When the Architect first opened the brief at its current scope. Absent until
 	// that read succeeds.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
+	// Where the change stands, the same value its Work row shows.
+	State string `form:"state" json:"state" xml:"state"`
 	// The Architect's saved direction, once it has reported what the proposed
 	// design should deliver.
 	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
@@ -2685,6 +2691,8 @@ type StartSavedRepositoryBriefResponseBody struct {
 	// When the Architect first opened the brief at its current scope. Absent until
 	// that read succeeds.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
+	// Where the change stands, the same value its Work row shows.
+	State string `form:"state" json:"state" xml:"state"`
 	// The Architect's saved direction, once it has reported what the proposed
 	// design should deliver.
 	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
@@ -2719,6 +2727,8 @@ type ReadSubmittedBriefResponseBody struct {
 	// When the Architect first opened the brief at its current scope. Absent until
 	// that read succeeds.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
+	// Where the change stands, the same value its Work row shows.
+	State string `form:"state" json:"state" xml:"state"`
 	// The Architect's saved direction, once it has reported what the proposed
 	// design should deliver.
 	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
@@ -2739,8 +2749,9 @@ type BeginChangeResponseBody struct {
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Current setup and next action for a first-use repository.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
-	// Who acts next for this new change's repository setup and the exact step,
-	// derived from the adoption before any scope is saved.
+	// Who acts next on this change and the exact step, derived like get_brief's: a
+	// repository setup step, the person's start of this same saved request, or the
+	// Architect's own step.
 	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
 }
 
@@ -2770,6 +2781,11 @@ type GetBriefResponseBody struct {
 	RepositoryDocuments *RepositoryDocumentWindowResponseBody `form:"repository_documents,omitempty" json:"repository_documents,omitempty" xml:"repository_documents,omitempty"`
 	// The saved design direction, returned to the Architect after they report it.
 	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
+	// Pass as previous_revision to record_brief_outcomes and as outcomes_revision
+	// to propose_change. It changes whenever the direction or its corrections
+	// change, and whenever the request's repository scope changes, such as a start
+	// on another commit.
+	Revision int64 `form:"revision" json:"revision" xml:"revision"`
 }
 
 // RecordBriefOutcomesResponseBody is the type of the "highbay" service
@@ -2781,6 +2797,10 @@ type RecordBriefOutcomesResponseBody struct {
 	Revision int64 `form:"revision" json:"revision" xml:"revision"`
 	// The system's scope and the outcomes the Architect plans to cover.
 	Direction *BriefDesignDirectionResponseBody `form:"direction" json:"direction" xml:"direction"`
+	// The request's commit when the Architect recorded this direction. Absent when
+	// Highbay holds no commit for it. On a request with a commit, design waits
+	// until the direction is recorded on that commit.
+	PlannedCommit *string `form:"planned_commit,omitempty" json:"planned_commit,omitempty" xml:"planned_commit,omitempty"`
 }
 
 // RecordBriefSourceReadsResponseBody is the type of the "highbay" service
@@ -2800,6 +2820,10 @@ type AddressBriefCorrectionResponseBody struct {
 	Revision int64 `form:"revision" json:"revision" xml:"revision"`
 	// The system's scope and the outcomes the Architect plans to cover.
 	Direction *BriefDesignDirectionResponseBody `form:"direction" json:"direction" xml:"direction"`
+	// The request's commit when the Architect recorded this direction. Absent when
+	// Highbay holds no commit for it. On a request with a commit, design waits
+	// until the direction is recorded on that commit.
+	PlannedCommit *string `form:"planned_commit,omitempty" json:"planned_commit,omitempty" xml:"planned_commit,omitempty"`
 }
 
 // SubmitBriefCorrectionResponseBody is the type of the "highbay" service
@@ -2925,8 +2949,9 @@ type BeginMigrationChangeResponseBody struct {
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Current setup and next action for a first-use repository.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
-	// Who acts next for this new change's repository setup and the exact step,
-	// derived from the adoption before any scope is saved.
+	// Who acts next on this change and the exact step, derived like get_brief's: a
+	// repository setup step, the person's start of this same saved request, or the
+	// Architect's own step.
 	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
 }
 
@@ -4172,7 +4197,11 @@ type GetStudioSnapshotResponseBody struct {
 	// Selected module versions that prevent Current design from being evaluated at
 	// head_commit.
 	DependencyFloorBlock *DependencyFloorBlockResponseBody `form:"dependency_floor_block,omitempty" json:"dependency_floor_block,omitempty" xml:"dependency_floor_block,omitempty"`
-	// Latest system design evaluation state.
+	// Latest system design evaluation state. awaiting_start means Highbay has not
+	// run the repository's committed design because no request is started on this
+	// commit yet: before a project has its own Highbay design, Highbay runs design
+	// code only on a commit the person started a request or a migration on. The
+	// source files and documents are still returned.
 	RefreshState string `form:"refresh_state" json:"refresh_state" xml:"refresh_state"`
 	// True when the latest draft evaluation failed and the canvas retains the last
 	// valid twin.
@@ -18909,8 +18938,17 @@ type BriefDeliveryResponseBody struct {
 	// Number of existing service boundary exceptions the owner chose to keep at
 	// the starting commit. Present only for leave_as_is.
 	KeptServiceImports *int `form:"kept_service_imports,omitempty" json:"kept_service_imports,omitempty" xml:"kept_service_imports,omitempty"`
-	// Notification progress. Retry means the server could not confirm delivery.
+	// Notification progress. Saved means the person saved the request with these
+	// choices without planning or starting it: nothing runs and the Architect is
+	// not told. Queued waits for the request's checks. Retry means the server
+	// could not confirm delivery.
 	State string `form:"state" json:"state" xml:"state"`
+	// True when the person allowed only the Architect's planning on this commit
+	// while its tests fail: Highbay runs no check or design for the request, and
+	// design waits for the person's start. False for a saved or started request,
+	// including a started request whose Architect was told to plan while its tests
+	// fail.
+	Planning bool `form:"planning" json:"planning" xml:"planning"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
 	// service_imports.migration is available. Omit after review of this commit.
 	// Without a review choose adopt_with_request or migrate_first outside Golden
@@ -20229,6 +20267,10 @@ type BriefOutcomesResponseBody struct {
 	Revision int64 `form:"revision" json:"revision" xml:"revision"`
 	// The system's scope and the outcomes the Architect plans to cover.
 	Direction *BriefDesignDirectionResponseBody `form:"direction" json:"direction" xml:"direction"`
+	// The request's commit when the Architect recorded this direction. Absent when
+	// Highbay holds no commit for it. On a request with a commit, design waits
+	// until the direction is recorded on that commit.
+	PlannedCommit *string `form:"planned_commit,omitempty" json:"planned_commit,omitempty" xml:"planned_commit,omitempty"`
 }
 
 // BriefDesignDirectionResponseBody is used to define fields on response body
@@ -20349,6 +20391,8 @@ type SubmittedBriefResponseBody struct {
 	// When the Architect first opened the brief at its current scope. Absent until
 	// that read succeeds.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
+	// Where the change stands, the same value its Work row shows.
+	State string `form:"state" json:"state" xml:"state"`
 	// The Architect's saved direction, once it has reported what the proposed
 	// design should deliver.
 	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
@@ -20407,6 +20451,10 @@ type ReadyToDraftResponseBody struct {
 type InitializeProjectResponseBody struct {
 }
 
+// StartRequestResponseBody is used to define fields on response body types.
+type StartRequestResponseBody struct {
+}
+
 // BriefWorkspaceActionResponseBody is used to define fields on response body
 // types.
 type BriefWorkspaceActionResponseBody struct {
@@ -20414,10 +20462,38 @@ type BriefWorkspaceActionResponseBody struct {
 	Action string `form:"action" json:"action" xml:"action"`
 }
 
-// BriefChecksInProgressResponseBody is used to define fields on response body
+// BriefCommitChecksResponseBody is used to define fields on response body
 // types.
-type BriefChecksInProgressResponseBody struct {
-	// The exact commit Highbay is checking for this brief.
+type BriefCommitChecksResponseBody struct {
+	// The request's commit these checks test.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Where the checks of this commit stand.
+	State BriefCommitCheckStateResponseBody `form:"state" json:"state" xml:"state"`
+}
+
+// RunningChecksResponseBody is used to define fields on response body types.
+type RunningChecksResponseBody struct {
+}
+
+// FailedBaselineResponseBody is used to define fields on response body types.
+type FailedBaselineResponseBody struct {
+	// Operation ID of the failed baseline. Pass it to read_check_output to read
+	// the test output.
+	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
+	// The first named failures, in the order Go reported them. Empty when Go named
+	// no failed test, for example when a package did not build.
+	Failures []*BaselineTestFailureResponseBody `form:"failures" json:"failures" xml:"failures"`
+	// How many named failures the check recorded, including any not listed in
+	// failures.
+	FailureCount int `form:"failure_count" json:"failure_count" xml:"failure_count"`
+	// Whether the check recorded every named failure, only some, or none. A
+	// partial or unavailable record never means fewer tests failed.
+	Capture string `form:"capture" json:"capture" xml:"capture"`
+}
+
+// OutcomesRecheckResponseBody is used to define fields on response body types.
+type OutcomesRecheckResponseBody struct {
+	// The request's current commit, which the outcomes must be recorded on.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
 }
 
@@ -25089,6 +25165,164 @@ func (u *BoundaryMigrationResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// BriefCommitCheckStateResponseBody holds exactly one of its branch values.
+type BriefCommitCheckStateResponseBody struct {
+	kind        BriefCommitCheckStateResponseBodyKind
+	running     *RunningChecksResponseBody
+	testsFailed *FailedBaselineResponseBody
+}
+
+// BriefCommitCheckStateResponseBodyKind records which BriefCommitCheckStateResponseBody branch is selected.
+type BriefCommitCheckStateResponseBodyKind string
+
+const (
+	// BriefCommitCheckStateResponseBodyKindRunning identifies the running branch.
+	BriefCommitCheckStateResponseBodyKindRunning BriefCommitCheckStateResponseBodyKind = "running"
+	// BriefCommitCheckStateResponseBodyKindTestsFailed identifies the tests_failed branch.
+	BriefCommitCheckStateResponseBodyKindTestsFailed BriefCommitCheckStateResponseBodyKind = "tests_failed"
+)
+
+// Kind returns the selected branch.
+func (u BriefCommitCheckStateResponseBody) Kind() BriefCommitCheckStateResponseBodyKind {
+	return u.kind
+}
+
+// NewBriefCommitCheckStateResponseBodyRunning constructs BriefCommitCheckStateResponseBody with the running branch set.
+func NewBriefCommitCheckStateResponseBodyRunning(v *RunningChecksResponseBody) BriefCommitCheckStateResponseBody {
+	return BriefCommitCheckStateResponseBody{
+		kind:    BriefCommitCheckStateResponseBodyKindRunning,
+		running: v,
+	}
+}
+
+// AsRunning returns the value when the running branch is selected.
+func (u BriefCommitCheckStateResponseBody) AsRunning() (_ *RunningChecksResponseBody, ok bool) {
+	if u.kind != BriefCommitCheckStateResponseBodyKindRunning {
+		return
+	}
+	return u.running, true
+}
+
+// SetRunning selects the running branch and stores v.
+func (u *BriefCommitCheckStateResponseBody) SetRunning(v *RunningChecksResponseBody) {
+	*u = BriefCommitCheckStateResponseBody{
+		kind:    BriefCommitCheckStateResponseBodyKindRunning,
+		running: v,
+	}
+}
+
+// NewBriefCommitCheckStateResponseBodyTestsFailed constructs BriefCommitCheckStateResponseBody with the tests_failed branch set.
+func NewBriefCommitCheckStateResponseBodyTestsFailed(v *FailedBaselineResponseBody) BriefCommitCheckStateResponseBody {
+	return BriefCommitCheckStateResponseBody{
+		kind:        BriefCommitCheckStateResponseBodyKindTestsFailed,
+		testsFailed: v,
+	}
+}
+
+// AsTestsFailed returns the value when the tests_failed branch is selected.
+func (u BriefCommitCheckStateResponseBody) AsTestsFailed() (_ *FailedBaselineResponseBody, ok bool) {
+	if u.kind != BriefCommitCheckStateResponseBodyKindTestsFailed {
+		return
+	}
+	return u.testsFailed, true
+}
+
+// SetTestsFailed selects the tests_failed branch and stores v.
+func (u *BriefCommitCheckStateResponseBody) SetTestsFailed(v *FailedBaselineResponseBody) {
+	*u = BriefCommitCheckStateResponseBody{
+		kind:        BriefCommitCheckStateResponseBodyKindTestsFailed,
+		testsFailed: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u BriefCommitCheckStateResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u BriefCommitCheckStateResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(BriefCommitCheckStateResponseBodyKindRunning),
+			string(BriefCommitCheckStateResponseBodyKindTestsFailed),
+		})
+	case BriefCommitCheckStateResponseBodyKindRunning:
+		if u.running == nil {
+			return nil, goa.MissingFieldError("value", "BriefCommitCheckStateResponseBody")
+		}
+		return u.running, nil
+	case BriefCommitCheckStateResponseBodyKindTestsFailed:
+		if u.testsFailed == nil {
+			return nil, goa.MissingFieldError("value", "BriefCommitCheckStateResponseBody")
+		}
+		return u.testsFailed, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(BriefCommitCheckStateResponseBodyKindRunning),
+			string(BriefCommitCheckStateResponseBodyKindTestsFailed),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u BriefCommitCheckStateResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *BriefCommitCheckStateResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "BriefCommitCheckStateResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(BriefCommitCheckStateResponseBodyKindRunning):
+		var v *RunningChecksResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRunning(v)
+	case string(BriefCommitCheckStateResponseBodyKindTestsFailed):
+		var v *FailedBaselineResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetTestsFailed(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "BriefCommitCheckStateResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(BriefCommitCheckStateResponseBodyKindRunning),
+			string(BriefCommitCheckStateResponseBodyKindTestsFailed),
+		})
+	}
+	return nil
+}
+
 // BriefCorrectionDispositionResponseBody holds exactly one of its branch values.
 type BriefCorrectionDispositionResponseBody struct {
 	kind                   BriefCorrectionDispositionResponseBodyKind
@@ -26016,9 +26250,11 @@ type BriefNextActionResponseBody struct {
 	continueDesign          *ContinueDesignResponseBody
 	readyToDraft            *ReadyToDraftResponseBody
 	initializeProject       *InitializeProjectResponseBody
+	startRequest            *StartRequestResponseBody
 	workspace               *BriefWorkspaceActionResponseBody
-	recordOutcomes          *BriefChecksInProgressResponseBody
-	waitForChecks           *BriefChecksInProgressResponseBody
+	recordOutcomes          *BriefCommitChecksResponseBody
+	waitForChecks           *BriefCommitChecksResponseBody
+	recheckOutcomes         *OutcomesRecheckResponseBody
 	addressCorrection       *BriefCorrectionResponseBody
 	clarifyCorrection       *BriefCorrectionResponseBody
 }
@@ -26037,12 +26273,16 @@ const (
 	BriefNextActionResponseBodyKindReadyToDraft BriefNextActionResponseBodyKind = "ready_to_draft"
 	// BriefNextActionResponseBodyKindInitializeProject identifies the initialize_project branch.
 	BriefNextActionResponseBodyKindInitializeProject BriefNextActionResponseBodyKind = "initialize_project"
+	// BriefNextActionResponseBodyKindStartRequest identifies the start_request branch.
+	BriefNextActionResponseBodyKindStartRequest BriefNextActionResponseBodyKind = "start_request"
 	// BriefNextActionResponseBodyKindWorkspace identifies the workspace branch.
 	BriefNextActionResponseBodyKindWorkspace BriefNextActionResponseBodyKind = "workspace"
 	// BriefNextActionResponseBodyKindRecordOutcomes identifies the record_outcomes branch.
 	BriefNextActionResponseBodyKindRecordOutcomes BriefNextActionResponseBodyKind = "record_outcomes"
 	// BriefNextActionResponseBodyKindWaitForChecks identifies the wait_for_checks branch.
 	BriefNextActionResponseBodyKindWaitForChecks BriefNextActionResponseBodyKind = "wait_for_checks"
+	// BriefNextActionResponseBodyKindRecheckOutcomes identifies the recheck_outcomes branch.
+	BriefNextActionResponseBodyKindRecheckOutcomes BriefNextActionResponseBodyKind = "recheck_outcomes"
 	// BriefNextActionResponseBodyKindAddressCorrection identifies the address_correction branch.
 	BriefNextActionResponseBodyKindAddressCorrection BriefNextActionResponseBodyKind = "address_correction"
 	// BriefNextActionResponseBodyKindClarifyCorrection identifies the clarify_correction branch.
@@ -26174,6 +26414,30 @@ func (u *BriefNextActionResponseBody) SetInitializeProject(v *InitializeProjectR
 	}
 }
 
+// NewBriefNextActionResponseBodyStartRequest constructs BriefNextActionResponseBody with the start_request branch set.
+func NewBriefNextActionResponseBodyStartRequest(v *StartRequestResponseBody) BriefNextActionResponseBody {
+	return BriefNextActionResponseBody{
+		kind:         BriefNextActionResponseBodyKindStartRequest,
+		startRequest: v,
+	}
+}
+
+// AsStartRequest returns the value when the start_request branch is selected.
+func (u BriefNextActionResponseBody) AsStartRequest() (_ *StartRequestResponseBody, ok bool) {
+	if u.kind != BriefNextActionResponseBodyKindStartRequest {
+		return
+	}
+	return u.startRequest, true
+}
+
+// SetStartRequest selects the start_request branch and stores v.
+func (u *BriefNextActionResponseBody) SetStartRequest(v *StartRequestResponseBody) {
+	*u = BriefNextActionResponseBody{
+		kind:         BriefNextActionResponseBodyKindStartRequest,
+		startRequest: v,
+	}
+}
+
 // NewBriefNextActionResponseBodyWorkspace constructs BriefNextActionResponseBody with the workspace branch set.
 func NewBriefNextActionResponseBodyWorkspace(v *BriefWorkspaceActionResponseBody) BriefNextActionResponseBody {
 	return BriefNextActionResponseBody{
@@ -26199,7 +26463,7 @@ func (u *BriefNextActionResponseBody) SetWorkspace(v *BriefWorkspaceActionRespon
 }
 
 // NewBriefNextActionResponseBodyRecordOutcomes constructs BriefNextActionResponseBody with the record_outcomes branch set.
-func NewBriefNextActionResponseBodyRecordOutcomes(v *BriefChecksInProgressResponseBody) BriefNextActionResponseBody {
+func NewBriefNextActionResponseBodyRecordOutcomes(v *BriefCommitChecksResponseBody) BriefNextActionResponseBody {
 	return BriefNextActionResponseBody{
 		kind:           BriefNextActionResponseBodyKindRecordOutcomes,
 		recordOutcomes: v,
@@ -26207,7 +26471,7 @@ func NewBriefNextActionResponseBodyRecordOutcomes(v *BriefChecksInProgressRespon
 }
 
 // AsRecordOutcomes returns the value when the record_outcomes branch is selected.
-func (u BriefNextActionResponseBody) AsRecordOutcomes() (_ *BriefChecksInProgressResponseBody, ok bool) {
+func (u BriefNextActionResponseBody) AsRecordOutcomes() (_ *BriefCommitChecksResponseBody, ok bool) {
 	if u.kind != BriefNextActionResponseBodyKindRecordOutcomes {
 		return
 	}
@@ -26215,7 +26479,7 @@ func (u BriefNextActionResponseBody) AsRecordOutcomes() (_ *BriefChecksInProgres
 }
 
 // SetRecordOutcomes selects the record_outcomes branch and stores v.
-func (u *BriefNextActionResponseBody) SetRecordOutcomes(v *BriefChecksInProgressResponseBody) {
+func (u *BriefNextActionResponseBody) SetRecordOutcomes(v *BriefCommitChecksResponseBody) {
 	*u = BriefNextActionResponseBody{
 		kind:           BriefNextActionResponseBodyKindRecordOutcomes,
 		recordOutcomes: v,
@@ -26223,7 +26487,7 @@ func (u *BriefNextActionResponseBody) SetRecordOutcomes(v *BriefChecksInProgress
 }
 
 // NewBriefNextActionResponseBodyWaitForChecks constructs BriefNextActionResponseBody with the wait_for_checks branch set.
-func NewBriefNextActionResponseBodyWaitForChecks(v *BriefChecksInProgressResponseBody) BriefNextActionResponseBody {
+func NewBriefNextActionResponseBodyWaitForChecks(v *BriefCommitChecksResponseBody) BriefNextActionResponseBody {
 	return BriefNextActionResponseBody{
 		kind:          BriefNextActionResponseBodyKindWaitForChecks,
 		waitForChecks: v,
@@ -26231,7 +26495,7 @@ func NewBriefNextActionResponseBodyWaitForChecks(v *BriefChecksInProgressRespons
 }
 
 // AsWaitForChecks returns the value when the wait_for_checks branch is selected.
-func (u BriefNextActionResponseBody) AsWaitForChecks() (_ *BriefChecksInProgressResponseBody, ok bool) {
+func (u BriefNextActionResponseBody) AsWaitForChecks() (_ *BriefCommitChecksResponseBody, ok bool) {
 	if u.kind != BriefNextActionResponseBodyKindWaitForChecks {
 		return
 	}
@@ -26239,10 +26503,34 @@ func (u BriefNextActionResponseBody) AsWaitForChecks() (_ *BriefChecksInProgress
 }
 
 // SetWaitForChecks selects the wait_for_checks branch and stores v.
-func (u *BriefNextActionResponseBody) SetWaitForChecks(v *BriefChecksInProgressResponseBody) {
+func (u *BriefNextActionResponseBody) SetWaitForChecks(v *BriefCommitChecksResponseBody) {
 	*u = BriefNextActionResponseBody{
 		kind:          BriefNextActionResponseBodyKindWaitForChecks,
 		waitForChecks: v,
+	}
+}
+
+// NewBriefNextActionResponseBodyRecheckOutcomes constructs BriefNextActionResponseBody with the recheck_outcomes branch set.
+func NewBriefNextActionResponseBodyRecheckOutcomes(v *OutcomesRecheckResponseBody) BriefNextActionResponseBody {
+	return BriefNextActionResponseBody{
+		kind:            BriefNextActionResponseBodyKindRecheckOutcomes,
+		recheckOutcomes: v,
+	}
+}
+
+// AsRecheckOutcomes returns the value when the recheck_outcomes branch is selected.
+func (u BriefNextActionResponseBody) AsRecheckOutcomes() (_ *OutcomesRecheckResponseBody, ok bool) {
+	if u.kind != BriefNextActionResponseBodyKindRecheckOutcomes {
+		return
+	}
+	return u.recheckOutcomes, true
+}
+
+// SetRecheckOutcomes selects the recheck_outcomes branch and stores v.
+func (u *BriefNextActionResponseBody) SetRecheckOutcomes(v *OutcomesRecheckResponseBody) {
+	*u = BriefNextActionResponseBody{
+		kind:            BriefNextActionResponseBodyKindRecheckOutcomes,
+		recheckOutcomes: v,
 	}
 }
 
@@ -26311,9 +26599,11 @@ func (u BriefNextActionResponseBody) Value() (any, error) {
 			string(BriefNextActionResponseBodyKindContinueDesign),
 			string(BriefNextActionResponseBodyKindReadyToDraft),
 			string(BriefNextActionResponseBodyKindInitializeProject),
+			string(BriefNextActionResponseBodyKindStartRequest),
 			string(BriefNextActionResponseBodyKindWorkspace),
 			string(BriefNextActionResponseBodyKindRecordOutcomes),
 			string(BriefNextActionResponseBodyKindWaitForChecks),
+			string(BriefNextActionResponseBodyKindRecheckOutcomes),
 			string(BriefNextActionResponseBodyKindAddressCorrection),
 			string(BriefNextActionResponseBodyKindClarifyCorrection),
 		})
@@ -26342,6 +26632,11 @@ func (u BriefNextActionResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BriefNextActionResponseBody")
 		}
 		return u.initializeProject, nil
+	case BriefNextActionResponseBodyKindStartRequest:
+		if u.startRequest == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextActionResponseBody")
+		}
+		return u.startRequest, nil
 	case BriefNextActionResponseBodyKindWorkspace:
 		if u.workspace == nil {
 			return nil, goa.MissingFieldError("value", "BriefNextActionResponseBody")
@@ -26357,6 +26652,11 @@ func (u BriefNextActionResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BriefNextActionResponseBody")
 		}
 		return u.waitForChecks, nil
+	case BriefNextActionResponseBodyKindRecheckOutcomes:
+		if u.recheckOutcomes == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextActionResponseBody")
+		}
+		return u.recheckOutcomes, nil
 	case BriefNextActionResponseBodyKindAddressCorrection:
 		if u.addressCorrection == nil {
 			return nil, goa.MissingFieldError("value", "BriefNextActionResponseBody")
@@ -26374,9 +26674,11 @@ func (u BriefNextActionResponseBody) Value() (any, error) {
 			string(BriefNextActionResponseBodyKindContinueDesign),
 			string(BriefNextActionResponseBodyKindReadyToDraft),
 			string(BriefNextActionResponseBodyKindInitializeProject),
+			string(BriefNextActionResponseBodyKindStartRequest),
 			string(BriefNextActionResponseBodyKindWorkspace),
 			string(BriefNextActionResponseBodyKindRecordOutcomes),
 			string(BriefNextActionResponseBodyKindWaitForChecks),
+			string(BriefNextActionResponseBodyKindRecheckOutcomes),
 			string(BriefNextActionResponseBodyKindAddressCorrection),
 			string(BriefNextActionResponseBodyKindClarifyCorrection),
 		})
@@ -26444,6 +26746,12 @@ func (u *BriefNextActionResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetInitializeProject(v)
+	case string(BriefNextActionResponseBodyKindStartRequest):
+		var v *StartRequestResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStartRequest(v)
 	case string(BriefNextActionResponseBodyKindWorkspace):
 		var v *BriefWorkspaceActionResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -26451,17 +26759,23 @@ func (u *BriefNextActionResponseBody) UnmarshalJSON(data []byte) error {
 		}
 		u.SetWorkspace(v)
 	case string(BriefNextActionResponseBodyKindRecordOutcomes):
-		var v *BriefChecksInProgressResponseBody
+		var v *BriefCommitChecksResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetRecordOutcomes(v)
 	case string(BriefNextActionResponseBodyKindWaitForChecks):
-		var v *BriefChecksInProgressResponseBody
+		var v *BriefCommitChecksResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetWaitForChecks(v)
+	case string(BriefNextActionResponseBodyKindRecheckOutcomes):
+		var v *OutcomesRecheckResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRecheckOutcomes(v)
 	case string(BriefNextActionResponseBodyKindAddressCorrection):
 		var v *BriefCorrectionResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -26484,9 +26798,11 @@ func (u *BriefNextActionResponseBody) UnmarshalJSON(data []byte) error {
 			string(BriefNextActionResponseBodyKindContinueDesign),
 			string(BriefNextActionResponseBodyKindReadyToDraft),
 			string(BriefNextActionResponseBodyKindInitializeProject),
+			string(BriefNextActionResponseBodyKindStartRequest),
 			string(BriefNextActionResponseBodyKindWorkspace),
 			string(BriefNextActionResponseBodyKindRecordOutcomes),
 			string(BriefNextActionResponseBodyKindWaitForChecks),
+			string(BriefNextActionResponseBodyKindRecheckOutcomes),
 			string(BriefNextActionResponseBodyKindAddressCorrection),
 			string(BriefNextActionResponseBodyKindClarifyCorrection),
 		})
@@ -46734,6 +47050,7 @@ func NewSubmitBriefResponseBody(res *highbay.SubmittedBrief) *SubmitBriefRespons
 		Brief:           res.Brief,
 		SubmittedAt:     res.SubmittedAt,
 		ArchitectReadAt: res.ArchitectReadAt,
+		State:           string(res.State),
 		Action:          string(res.Action),
 	}
 	if res.Attachments != nil {
@@ -46768,6 +47085,7 @@ func NewStartRepositoryBriefResponseBody(res *highbay.SubmittedBrief) *StartRepo
 		Brief:           res.Brief,
 		SubmittedAt:     res.SubmittedAt,
 		ArchitectReadAt: res.ArchitectReadAt,
+		State:           string(res.State),
 		Action:          string(res.Action),
 	}
 	if res.Attachments != nil {
@@ -46803,6 +47121,7 @@ func NewStartSavedRepositoryBriefResponseBody(res *highbay.SubmittedBrief) *Star
 		Brief:           res.Brief,
 		SubmittedAt:     res.SubmittedAt,
 		ArchitectReadAt: res.ArchitectReadAt,
+		State:           string(res.State),
 		Action:          string(res.Action),
 	}
 	if res.Attachments != nil {
@@ -46866,6 +47185,7 @@ func NewReadSubmittedBriefResponseBody(res *highbay.SubmittedBrief) *ReadSubmitt
 		Brief:           res.Brief,
 		SubmittedAt:     res.SubmittedAt,
 		ArchitectReadAt: res.ArchitectReadAt,
+		State:           string(res.State),
 		Action:          string(res.Action),
 	}
 	if res.Attachments != nil {
@@ -46913,6 +47233,7 @@ func NewGetBriefResponseBody(res *highbay.ArchitectBrief) *GetBriefResponseBody 
 	body := &GetBriefResponseBody{
 		ChangeID: res.ChangeID,
 		Brief:    res.Brief,
+		Revision: res.Revision,
 	}
 	if res.Attachments != nil {
 		body.Attachments = make([]*ArchitectBriefFileResponseBody, len(res.Attachments))
@@ -46950,6 +47271,10 @@ func NewRecordBriefOutcomesResponseBody(res *highbay.BriefDirectionStatus) *Reco
 	body := &RecordBriefOutcomesResponseBody{
 		Revision: res.Revision,
 	}
+	if res.PlannedCommit != nil {
+		plannedCommit := string(*res.PlannedCommit)
+		body.PlannedCommit = &plannedCommit
+	}
 	if res.NextAction != nil {
 		body.NextAction = marshalHighbayBriefNextActionOutcomeToBriefNextActionOutcomeResponseBody(res.NextAction)
 	}
@@ -46973,6 +47298,10 @@ func NewRecordBriefSourceReadsResponseBody(res *highbay.RecordBriefSourceReadsRe
 func NewAddressBriefCorrectionResponseBody(res *highbay.BriefDirectionStatus) *AddressBriefCorrectionResponseBody {
 	body := &AddressBriefCorrectionResponseBody{
 		Revision: res.Revision,
+	}
+	if res.PlannedCommit != nil {
+		plannedCommit := string(*res.PlannedCommit)
+		body.PlannedCommit = &plannedCommit
 	}
 	if res.NextAction != nil {
 		body.NextAction = marshalHighbayBriefNextActionOutcomeToBriefNextActionOutcomeResponseBody(res.NextAction)
@@ -61928,6 +62257,7 @@ func NewStartRepositoryBriefPayload(body *StartRepositoryBriefRequestBody) *high
 		SubmissionKey:   *body.SubmissionKey,
 		Brief:           *body.Brief,
 		ImportCheckOpID: body.ImportCheckOpID,
+		Progress:        highbay.BriefProgress(*body.Progress),
 		Commit:          highbay.RepositoryCommit(*body.Commit),
 	}
 	if body.Strategy != nil {
@@ -61979,6 +62309,7 @@ func NewStartRepositoryBriefPayload(body *StartRepositoryBriefRequestBody) *high
 func NewStartSavedRepositoryBriefPayload(body *StartSavedRepositoryBriefRequestBody, changeID string) *highbay.StartSavedRepositoryBriefPayload {
 	v := &highbay.StartSavedRepositoryBriefPayload{
 		ImportCheckOpID: body.ImportCheckOpID,
+		Progress:        highbay.BriefProgress(*body.Progress),
 		Commit:          highbay.RepositoryCommit(*body.Commit),
 	}
 	if body.Strategy != nil {
@@ -63787,6 +64118,9 @@ func ValidateStartRepositoryBriefRequestBody(body *StartRepositoryBriefRequestBo
 	if body.Attachments == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
 	}
+	if body.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
 	if body.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
@@ -63819,6 +64153,11 @@ func ValidateStartRepositoryBriefRequestBody(body *StartRepositoryBriefRequestBo
 	if body.ImportCheckOpID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.import_check_op_id", *body.ImportCheckOpID, "^[0-9a-f]{32}$"))
 	}
+	if body.Progress != nil {
+		if !(*body.Progress == "save" || *body.Progress == "plan" || *body.Progress == "start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.progress", *body.Progress, []any{"save", "plan", "start"}))
+		}
+	}
 	if body.Strategy != nil {
 		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first" || *body.Strategy == "leave_as_is") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
@@ -63850,11 +64189,19 @@ func ValidateStartRepositoryBriefRequestBody(body *StartRepositoryBriefRequestBo
 // ValidateStartSavedRepositoryBriefRequestBody runs the validations defined on
 // StartSavedRepositoryBriefRequestBody
 func ValidateStartSavedRepositoryBriefRequestBody(body *StartSavedRepositoryBriefRequestBody) (err error) {
+	if body.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
 	if body.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
 	if body.ImportCheckOpID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.import_check_op_id", *body.ImportCheckOpID, "^[0-9a-f]{32}$"))
+	}
+	if body.Progress != nil {
+		if !(*body.Progress == "plan" || *body.Progress == "start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.progress", *body.Progress, []any{"plan", "start"}))
+		}
 	}
 	if body.Strategy != nil {
 		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first" || *body.Strategy == "leave_as_is") {
