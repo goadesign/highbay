@@ -380,8 +380,7 @@ export function BuildCopyReview({
       {instructions === "" ? null : <p>{instructions}{paused ? "" : " Then check again to resume."}</p>}
       {paused ? <p id={resumeHintID}>Resume the build before checking again.</p> : null}
       <div className="workspace-actions">
-        <Button variant={paused ? "secondary" : "primary"} busy={paused || busy || checking}
-          aria-busy={checking || undefined}
+        <Button variant={paused ? "secondary" : "primary"} busy={checking} aria-disabled={paused || busy || undefined}
           aria-describedby={paused ? resumeHintID : undefined} aria-label={checkLabel} data-copy-review-check=""
           onClick={() => {
             setCheckAttempt((attempt) => attempt + 1);

@@ -942,7 +942,7 @@ function openWorkspace(
             buildToPause = undefined;
             render();
           }}
-          verdictSetAside={verdictSetAside}
+          verdictSetAside={verdictSetAside} included={included}
           onCloseVerdictSetAside={() => { verdictSetAside = undefined; render(); }}
           card={card} selected={selected} mergedDesign={mergedDesign} session={session} workspace={workspace} working={working} changes={changes}
           buildStatus={heading} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey} settledWorkerHandles={settledWorkers}

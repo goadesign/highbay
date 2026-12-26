@@ -7,6 +7,7 @@ import React, { useLayoutEffect, useRef } from "react";
 import { DropdownItem, DropdownMenu } from "./dropdown";
 import { useFocusOnRemoval } from "./focus-on-removal";
 import { Icon } from "./icon";
+import { actionControl } from "./primitives";
 import { workspaceURL, type WorkspaceAddress } from "../domain/journey";
 import type { BuildRunActionState } from "../workspace-route";
 
@@ -95,10 +96,12 @@ export function WorkspaceBar({
               className="workspace-run-stop"
               type="button"
               aria-label="Pause build"
-              disabled={pauseBuild.state === "unavailable" || pauseBuild.state === "resuming"}
-              aria-disabled={pausing || pauseBuild.state === "reconnecting" || undefined}
-              aria-busy={pausing || undefined}
-              onClick={pauseBuild.state === "available" ? pauseBuild.run : undefined}
+              {...actionControl({
+                availability: pauseBuild.state === "pausing" ? undefined
+                  : pauseBuild.state === "resuming" ? "unavailable" : pauseBuild.state,
+                busy: pausing,
+                onClick: pauseBuild.run,
+              })}
             ><Icon name="pause" />Pause</button>
           )}
         </span>

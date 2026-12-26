@@ -1120,6 +1120,7 @@ test("the workspace architecture check rejects broken imports, controls, and sty
     'const payload = { "agreements": [] };',
     'const agreements = payload["agreements"];',
     'export const Other = () => <p data-field="agreements">Review after agreement</p>;',
+    'export const Lasting = () => <Button availability={availability} disabled={availability === "unavailable" || empty} />;',
   ].join("\n"));
   const check = () => checkWorkspaceArchitecture(root, "");
   assert.doesNotThrow(check);
@@ -1153,6 +1154,8 @@ test("the workspace architecture check rejects broken imports, controls, and sty
     [feature, 'const view = <ul aria-label="Waiting agreements" />;', /use "request" for the person's work/],
     [feature, 'const title = "Agreement title unavailable";', /use "request" for the person's work/],
     [feature, 'const view = <Button>New change</Button>;', /use "request" for the person's work/],
+    [feature, 'const view = <Button aria-disabled={state === "reconnecting" || undefined} />;', /pass availability to Button/],
+    [feature, 'const view = <Button onClick={availability === "available" ? run : undefined} />;', /pass availability to Button/],
     ["src/styles/invalid.css", ".unused {}", /No workspace element uses \.unused/],
     [feature, 'document.getElementById("highbay-checkpoint-view");', /use a highbay-workspace- ID/],
     ["src/styles/invalid.css", "#highbay-checkpoint-view {}", /use a highbay-workspace- ID/],
@@ -7318,15 +7321,6 @@ test("a migration ready to plan offers Request migration plan once on Discover a
     assert.equal(window.document.activeElement === elsewhere, true, "focus the owner moved stays");
     elsewhere.remove();
 
-    // A busy submit button submits nothing.
-    const { Button } = bundleChannelModule("src/ui/primitives.tsx", new Map(), runtime);
-    const submitted = [];
-    await React.act(() => root.render(React.createElement("form", {
-      onSubmit: (event) => { event.preventDefault(); submitted.push("submit"); },
-    }, React.createElement(Button, { type: "submit", busy: true }, "Send"))));
-    await React.act(() => buttonNamed("Send").click());
-    assert.deepEqual(submitted, []);
-
     // The boundary choice the owner pressed stays busy while its Start waits;
     // the other choice waits, and the reply settles both.
     const { ServiceBoundaryReview } = bundleChannelModule("src/features/project/adoption-panel.tsx", new Map(), runtime);
@@ -7358,6 +7352,223 @@ test("a migration ready to plan offers Request migration plan once on Discover a
     window.close();
   }
   assert.deepEqual(continued, [["change-migration", startCommit], ["change-feature", startCommit]]);
+});
+
+test("Button keeps the person's place: a reconnect or their own request ignores every press, and only a lasting reason disables", async () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
+  const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
+    queueMicrotask };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const root = createRoot(window.document.getElementById("root"));
+  try {
+    const { Button } = bundleChannelModule("src/ui/primitives.tsx", new Map(), runtime);
+    const events = [];
+    // A submit button in a form: a press that gets through both presses and
+    // submits, as Enter in a field does through the form's default button.
+    const render = (props) => React.act(() => root.render(React.createElement("form", {
+      onSubmit: (event) => { event.preventDefault(); events.push("submit"); },
+    }, React.createElement(Button, { type: "submit", onClick: () => events.push("press"), ...props }, "Send"))));
+    const button = () => window.document.querySelector("button");
+    const observed = [];
+    const expected = [];
+    for (const availability of ["available", "reconnecting", "unavailable"]) {
+      for (const busy of [false, true]) {
+        // A caller's own aria-disabled: absent, false, or a local reason such as a paused build.
+        for (const local of [undefined, false, true]) {
+          await render({});
+          const control = button();
+          control.focus();
+          events.length = 0;
+          await render({ availability, busy, "aria-disabled": local });
+          await React.act(() => button().click());
+          observed.push([availability, busy, local, button() === control, button().disabled,
+            button().getAttribute("aria-disabled"), button().getAttribute("aria-busy"), events.join(",")]);
+          const lasting = availability === "unavailable" && !busy;
+          const inert = busy || availability === "reconnecting" || local === true;
+          expected.push([availability, busy, local, true, lasting,
+            inert ? "true" : local === false ? "false" : null, busy ? "true" : null, lasting || inert ? "" : "press,submit"]);
+        }
+      }
+    }
+    assert.deepEqual(observed, expected,
+      "reconnecting or the person's own request keeps the same focusable button announced unavailable; neither presses nor submits");
+
+    // The fresh read that ends a reconnect makes the same button act once.
+    await render({ availability: "reconnecting" });
+    const held = button();
+    events.length = 0;
+    await render({ availability: "available" });
+    await React.act(() => held.click());
+    assert.deepEqual([button() === held, events], [true, ["press", "submit"]]);
+  } finally {
+    await React.act(() => root.unmount());
+    Object.assign(globalThis, previous);
+    window.close();
+  }
+});
+
+test("Set aside asks one fixed question about the request it names once, and a changed request offers only Close", async () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
+  const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
+    queueMicrotask };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const root = createRoot(window.document.getElementById("root"));
+  try {
+    const { SetAsideDialog } = bundleChannelModule("src/features/build/build-view.tsx", new Map(), runtime);
+    const title = "Refunds up to $50 are instant.";
+    const confirmed = [];
+    const included = (fields = {}) => ({ kind: "included", id: "chg-refunds@2", title, targetID: "target-1",
+      endsBuild: true, hasDependentChanges: false, confirm: () => confirmed.push("set aside"), ...fields });
+    const row = (setAside) => ({ id: "chg-refunds@2", title, address: { kind: "project" }, setAside });
+    const render = (rows) => React.act(() => root.render(React.createElement(SetAsideDialog, {
+      selection: included(), rows, availability: "available", onClose() {},
+    })));
+    const dialog = () => window.document.getElementById("build-set-aside");
+    const shown = () => {
+      const description = window.document.getElementById(dialog().getAttribute("aria-describedby"));
+      return [dialog().querySelector("h2").textContent, description?.textContent, dialog().textContent.split(title).length - 1,
+        dialog().textContent.includes("This request changed."),
+        Array.from(dialog().querySelectorAll("button"), (button) => button.textContent.trim())];
+    };
+    await render([row(included())]);
+    assert.deepEqual(shown(), ["Set this request aside?", title, 1, false, ["Close", "Cancel", "Set aside"]],
+      "the heading stays short and the request is named once, as the dialog's description");
+    // A later read that changes what Set aside would do, or where, leaves only Close.
+    for (const [reason, rows] of [
+      ["a new build target replaced the one shown", [row(included({ targetID: "target-2" }))]],
+      ["a later request now depends on it", [row(included({ hasDependentChanges: true }))]],
+      ["it no longer starts the build", [row(included({ endsBuild: false }))]],
+      ["it now waits instead", [row({ kind: "waiting", id: "chg-refunds@2", title, holdsApproval: false,
+        blocksOrder: false, confirm() {} })]],
+      ["it left the build", []],
+    ]) {
+      await render(rows);
+      assert.deepEqual([reason, ...shown()], [reason, "Set this request aside?", title, 1, true, ["Close", "Close"]]);
+    }
+    assert.deepEqual(confirmed, []);
+  } finally {
+    await React.act(() => root.unmount());
+    Object.assign(globalThis, previous);
+    window.close();
+  }
+});
+
+test("Work's build band keeps Start build and Set aside through a reconnect and sends nothing until a fresh read", async () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
+  const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
+    queueMicrotask };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const root = createRoot(window.document.getElementById("root"));
+  try {
+    const { ProjectBuildBand } = bundleChannelModule("src/features/build/build-view.tsx", new Map(), runtime);
+    const sent = [];
+    const title = "Hold refunds for returns";
+    const setAside = { kind: "waiting", id: "chg-hold@1", title, holdsApproval: false, blocksOrder: true,
+      confirm: () => sent.push("set aside") };
+    const row = { id: "chg-hold@1", title, address: { kind: "project" }, setAside };
+    const render = (availability) => React.act(() => root.render(React.createElement(ProjectBuildBand, {
+      waiting: [row], preparing: [], onNavigate() {}, availability, onStart: () => sent.push("start"),
+    })));
+    const button = (label, scope = window.document) => Array.from(scope.querySelectorAll("button"))
+      .find((item) => item.textContent.trim() === label);
+    const state = (control) => [control.isConnected, window.document.activeElement === control, control.disabled,
+      control.getAttribute("aria-disabled")];
+    await render("available");
+    const start = button("Start build");
+    start.focus();
+    await render("reconnecting");
+    await React.act(() => start.click());
+    assert.deepEqual(state(start), [true, true, false, "true"], "Start build keeps focus while the workspace reconnects");
+    // Opening the confirmation sends nothing, so it stays open to the person;
+    // its Set aside waits for the fresh read.
+    const open = window.document.querySelector(`[aria-label="Set aside ${title}"]`);
+    assert.equal(open.disabled, false, "the row's Set aside stays while reconnecting");
+    await React.act(() => open.click());
+    const dialog = window.document.getElementById("build-set-aside");
+    const confirm = button("Set aside", dialog);
+    confirm.focus();
+    await React.act(() => confirm.click());
+    assert.deepEqual([sent, ...state(confirm)], [[], true, true, false, "true"]);
+    await render("available");
+    await React.act(() => confirm.click());
+    await React.act(() => start.click());
+    assert.deepEqual(sent, ["set aside", "start"], "each action runs once after the fresh read");
+    await render("unavailable");
+    assert.deepEqual([start.disabled, window.document.querySelector(`[aria-label="Set aside ${title}"]`).disabled], [true, true],
+      "a lasting reason disables both natively");
+  } finally {
+    await React.act(() => root.unmount());
+    Object.assign(globalThis, previous);
+    window.close();
+  }
+});
+
+test("a change request or correction keeps Send focused through a reconnect, and an outstanding send is busy", async () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
+  const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
+    queueMicrotask };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const root = createRoot(window.document.getElementById("root"));
+  // React can load before jsdom and select its legacy focus event shim; jsdom has no scrolling.
+  window.HTMLElement.prototype.attachEvent = () => {};
+  window.HTMLElement.prototype.detachEvent = () => {};
+  window.HTMLElement.prototype.scrollIntoView = () => {};
+  try {
+    const { RowRequest } = bundleChannelModule("src/ui/design-review.tsx", new Map(), runtime);
+    const sent = [];
+    const render = (props) => React.act(() => root.render(React.createElement(RowRequest, {
+      words: "Refund in two days.", intent: "correction", saving: false, availability: "available", error: null,
+      onWords() {}, onCancel() {}, onSend: () => sent.push("send"), ...props,
+    })));
+    await render({});
+    const save = window.document.querySelector("button[type=submit]");
+    const field = window.document.querySelector("textarea");
+    save.focus();
+    for (const [props, label, busy] of [
+      [{ availability: "reconnecting" }, "Save correction", null],
+      [{ availability: "reconnecting", saving: true }, "Saving…", "true"],
+      [{ intent: "request", saving: true }, "Sending…", "true"],
+    ]) {
+      await render(props);
+      // A press, Enter's implicit submit and Command+Enter in the field send nothing.
+      await React.act(() => save.click());
+      await React.act(() => save.form.requestSubmit());
+      field.focus();
+      await React.act(() => field.dispatchEvent(new window.KeyboardEvent("keydown", {
+        key: "Enter", metaKey: true, bubbles: true, cancelable: true,
+      })));
+      save.focus();
+      assert.deepEqual([sent, save.textContent, save.disabled, save.getAttribute("aria-disabled"), save.getAttribute("aria-busy")],
+        [[], label, false, "true", busy], label);
+    }
+    await render({});
+    await React.act(() => save.form.requestSubmit());
+    assert.deepEqual(sent, ["send"], "after the fresh read, one submit sends");
+  } finally {
+    await React.act(() => root.unmount());
+    Object.assign(globalThis, previous);
+    window.close();
+  }
 });
 
 test("saved request actions keep focus during reconnect and recover after a reread removes an action", async () => {
@@ -9778,14 +9989,14 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     designUpdates: [],
     questionsToAnswer: new Set(["q1", "q2"]),
     original: React.createElement("p", null, "Request"),
-    disabled: false,
+    availability: "available",
     error: null,
     draft: { choice: "custom", words: "Yes" },
     activeNote: null,
     sendingNote: false,
     onDraft: () => {},
     agreement: {
-      state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
+      state: "blocked", prominent: false, availability: "unavailable", launchUnavailable: false,
       updating: false, includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, onNavigate: () => {}, onAgree: () => {},
       coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-1", revision: "rev-1" },
     },
@@ -11882,13 +12093,13 @@ test("the proposal editor settles only the observed draft when a write is refuse
         }
         try {
           const props = {
-            draftScope: "project", showEarlierDrafts: true, changeID: "change", draft: { choice: "", words: "" },
+            draftScope: "project", showEarlierDrafts: true, changeID: "change", draft: { choice: "", words: "" }, availability: "available",
             revision: { summary: "Dispatch notices", status: "needs_confirmation", request_revision: "current",
               earlier_answer_reviews: [], question_carries: [], ambiguities: [] },
             snapshot: { decisions: [{ key: "when", prompt, assessment: openDecisionAssessment, options: [] }], decision_answers: [],
               decision_removals: [], flows: [], skeptic_findings: [], diagnostics: [], changes: [] },
             designUpdates: [], questionsToAnswer: new Set(["when"]), activeNote: null,
-            agreement: { state: "blocked", prominent: false, disabled: true, updating: false,
+            agreement: { state: "blocked", prominent: false, availability: "unavailable", updating: false,
               includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
               coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "change", revision: "current" } },
             walkFlows: [], overviewAddress: route,
@@ -12670,7 +12881,7 @@ test("adopted programs share one files pane that pages, opens a file, and return
     };
     const noop = () => {};
     const agreement = {
-      state: "ready", prominent: false, disabled: false, launchUnavailable: false, launchChoices: null, updating: false,
+      state: "ready", prominent: false, availability: "available", launchUnavailable: false, launchChoices: null, updating: false,
       includes: [], holdFirst: false, onNavigate: noop, onAgree: noop, request,
       coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-ping", revision: "rev-2" },
       waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
@@ -13537,7 +13748,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   }
   assert.ok(!stepperHtml.includes("-audience"), "a saved Story Decision answer describes no Project channel audience");
   const askHtml = renderToStaticMarkup(React.createElement(RowRequest, {
-    words: "", intent: "ask", saving: false, disabled: false, error: null, onWords() {}, onCancel() {}, onSend() {},
+    words: "", intent: "ask", saving: false, availability: "available", error: null, onWords() {}, onCancel() {}, onSend() {},
   }));
   assert.ok(askHtml.includes("Notify Architect and anyone you @mention. Everyone in Project channel can read your message.") &&
     describesWithAudience(askHtml, askHtml.match(/<textarea[^>]*>/)?.[0] ?? ""),
@@ -13602,7 +13813,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     sendingNote: false,
     onDraft: () => {},
     agreement: {
-      state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
+      state: "blocked", prominent: false, availability: "unavailable", launchUnavailable: false,
       updating: false, includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, onNavigate: () => {}, onAgree: () => {},
       coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-1", revision: "rev-1" },
     },
@@ -15924,7 +16135,7 @@ test("early agreement closes when the review finishes or its assignment changes"
     { key: "escalate", title: "Escalate an alert", complete: false, examples: [] },
   ];
   const render = ({ state, revision, reviewID, reviewStatus, reviewRecovery, updating = false }) => React.act(() => root.render(React.createElement(ProposalAgreement, {
-    state, reviewID, reviewStatus, reviewRecovery, prominent: true, disabled: false, launchUnavailable: false, updating,
+    state, reviewID, reviewStatus, reviewRecovery, prominent: true, availability: "available", launchUnavailable: false, updating,
     includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, holdFirst: false,
     coverage: { flows, affectedFlowKeys: new Set(flows.map(({ key }) => key)), changeID: "alerts", revision },
     onNavigate: () => {}, onAgree: () => assert.fail("review transitions must never agree to a proposal"),
@@ -15971,6 +16182,31 @@ test("early agreement closes when the review finishes or its assignment changes"
     assert.equal(start.getAttribute("data-primary-action"), "true");
     React.act(() => start.click());
     assert.equal(startCount, 1);
+
+    // Agree keeps the person's place through a reconnect and while their own
+    // agreement saves, which also makes build actions unavailable.
+    const agreed = [];
+    const agreeing = (overrides = {}) => React.act(() => root.render(React.createElement(ProposalAgreement, {
+      state: "ready", prominent: true, availability: "available", launchUnavailable: false, updating: false, includes: [],
+      newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
+      holdFirst: false, coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "alerts", revision: "revision-four" },
+      onNavigate: () => {}, onAgree: () => agreed.push("agree"), ...overrides,
+    })));
+    agreeing();
+    const agree = [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree and build");
+    agree.focus();
+    for (const [overrides, label, busy] of [
+      [{ availability: "reconnecting" }, "Agree and build", null],
+      [{ availability: "unavailable", pending: "saving" }, "Saving agreement…", "true"],
+    ]) {
+      agreeing(overrides);
+      React.act(() => agree.click());
+      assert.deepEqual([agree.isConnected, agree.textContent, document.activeElement === agree, agree.disabled,
+        agree.getAttribute("aria-disabled"), agree.getAttribute("aria-busy")], [true, label, true, false, "true", busy], label);
+    }
+    agreeing();
+    React.act(() => agree.click());
+    assert.deepEqual(agreed, ["agree"], "only the press after the fresh read agrees, once");
   } finally {
     React.act(() => root.unmount());
     window.close();
@@ -16088,7 +16324,7 @@ test("earlier requests say what Agree needs and what a failed design read builds
   const { included, ...blocked } = states;
   const none = { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] };
   const render = (waiting, editable = true) => React.act(() => root.render(React.createElement(ProposalAgreement, {
-    state: "ready", prominent: true, disabled: true, launchUnavailable: false, updating: false,
+    state: "ready", prominent: true, availability: "unavailable", launchUnavailable: false, updating: false,
     includes: included, newServiceCode: [], waiting, holdFirst: false,
     coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "returns", revision: "returns-1" },
     onNavigate: (address) => opened.push(address), onAgree: () => assert.fail("Agree waits for the earlier requests"),

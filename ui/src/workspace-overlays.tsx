@@ -1,6 +1,8 @@
 // Global notices, modal dialogs, and the docked Agents room rendered across /views.
 import React, { useEffect, useLayoutEffect, useRef } from "react";
-import { PauseBuildDialog, SetAsideDialog, type PausableBuild, type SetAsideSelection } from "./features/build/build-view";
+import {
+  PauseBuildDialog, SetAsideDialog, type BuildAgreementRow, type PausableBuild, type SetAsideSelection,
+} from "./features/build/build-view";
 import { BaselineOutputPane } from "./features/project/adoption-panel";
 import { CleanupStoryReportDialog } from "./features/project/migration-panel";
 import { RepairFilePane } from "./features/project/repair-file-pane";
@@ -149,6 +151,9 @@ export interface WorkspaceOverlaysProps {
   buildToPause: PausableBuild | undefined;
   onClosePauseBuild: () => void;
   verdictSetAside: SetAsideSelection | undefined;
+  // included lists the requests in the active build as the latest read shows
+  // them, so the verdict's Set aside confirmation can tell a changed request.
+  included: readonly BuildAgreementRow[];
   onCloseVerdictSetAside: () => void;
   card: ChangeCard | undefined;
   selected: SelectedChangeContent | null;
@@ -240,7 +245,7 @@ export function announceProposalUpdate(previous: SelectedChangeContent | null, n
 export function WorkspaceOverlays({
   address, displayedChangeID, backgroundWork, stageAgents, showAgents, agentsAttention, agentsWorking, stage, disconnected = false, answerHandoff, proposalArrival,
   actionAvailability, buildAvailability, buildToPause,
-  onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
+  onClosePauseBuild, verdictSetAside, included, onCloseVerdictSetAside,
   card, selected, mergedDesign, session, workspace, working, changes, buildStatus,
   serviceTitles, singleServiceKey, settledWorkerHandles, adoption, request, agents, companion, onNavigate, onRender,
 }: WorkspaceOverlaysProps) {
@@ -456,7 +461,8 @@ export function WorkspaceOverlays({
         onClose={adoption.closeCleanupStoryReport}
         onRetry={adoption.retryCleanupStoryReport}
       />
-      <SetAsideDialog selection={verdictSetAside} availability={buildAvailability} onClose={onCloseVerdictSetAside} />
+      <SetAsideDialog selection={verdictSetAside} rows={included} availability={buildAvailability}
+        onClose={onCloseVerdictSetAside} />
       <CopyRecoveryDialog
         id="highbay-workspace-editable-file"
         title="Copy file path"

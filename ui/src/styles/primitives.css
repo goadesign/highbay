@@ -692,6 +692,11 @@ summary:focus-visible {
   padding: 1rem 1.25rem;
   border-block-end: 1px solid var(--border);
 }
+/* A long title or description wraps beside Close instead of widening the dialog. */
+.highbay-modal-header > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
 .highbay-modal-title {
   font-size: 1.05rem;
   font-weight: 650;

@@ -1,5 +1,7 @@
 // Browser features share these primitives, page frames, and domain displays.
-export { Alert, Badge, Button, Checkbox, FileInput, LinkButton, Textarea, TextInput } from "./primitives";
+export {
+  Alert, Badge, Button, Checkbox, FileInput, LinkButton, Textarea, TextInput, type ActionAvailability,
+} from "./primitives";
 export { CopyRecoveryDialog, canFocusCopyRecovery, writeClipboardText } from "./clipboard-recovery";
 export { Select, type SelectOption } from "./select";
 export { useOpenListOrder } from "./open-list-order";

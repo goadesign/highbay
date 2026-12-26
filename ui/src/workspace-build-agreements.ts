@@ -113,7 +113,7 @@ export function buildWorkspaceAgreementLists(
       return {
         ...row,
         setAside: missingAgreementTitle ? undefined : {
-          kind: "included", title: row.title, endsBuild: index === 0,
+          kind: "included", id: row.id, title: row.title, targetID: activeTarget.id, endsBuild: index === 0,
           hasDependentChanges: index < activeTarget.agreements.length - 1,
           confirm: () => onSetAside({ agreement, from: { kind: "current_target", target_id: activeTarget.id } }),
         },

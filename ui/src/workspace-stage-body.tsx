@@ -206,9 +206,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const agentsState = agents.state;
   const companionState = companion.state;
   function renderProposalFeedback(changeID: string, revision: string, row: CorrectionRow,
-    editable: boolean, blocked: boolean, position?: WalkPosition, branch?: string): React.ReactNode {
+    editable: boolean, availability: WorkspaceActionAvailability, position?: WalkPosition, branch?: string): React.ReactNode {
     return <WorkspaceProposalFeedback changeID={changeID} revision={revision} row={row} editable={editable}
-      blocked={blocked} position={position} branch={branch} draftScope={draftScope} team={team}
+      availability={availability} position={position} branch={branch} draftScope={draftScope} team={team}
       agents={agents} companion={companion} />;
   }
   const openBuild = workspace.open_build;
@@ -252,7 +252,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       </>
     );
     const setAside = setAsideAgreements.length === 0 ? null : (
-      <ProjectSetAside agreements={setAsideAgreements} onNavigate={onNavigate} busy={buildBusy || missingAgreementTitle} />
+      <ProjectSetAside agreements={setAsideAgreements} onNavigate={onNavigate} availability={agreementAvailability} />
     );
     const mergeChecks = workspace.checkable_merges.map((merge) => ({
       id: merge.id,
@@ -466,7 +466,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           if (index < 0) return;
           onSelectVerdictSetAside({
             kind: "included",
+            id: changeRevisionKey(agreement),
             title: agreement.summary,
+            targetID: target.id,
             endsBuild: index === 0,
             hasDependentChanges: index < target.agreements.length - 1,
             confirm: () => onUpdateBuild({
@@ -538,7 +540,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         overviewAddress={{ kind: "change", id: address.id, proposal: earlierProposal ? { revision, saved: true } : undefined }}
         position={walk} flows={earlierProposal ? proposalWalkFlows(earlierDesign, walk) : earlierDesign.flows} snapshot={earlierDesign}
         disabled exportAgreed={exportAgreed} onNavigate={(next) => onNavigate(next, selected)}
-        feedback={(row, position, branch) => renderProposalFeedback(address.id, revision, row, false, true, position, branch)} />;
+        feedback={(row, position, branch) => renderProposalFeedback(address.id, revision, row, false, "unavailable", position, branch)} />;
     }
     const newerRevision = successor?.request_revision ?? card?.request_revision;
     if (earlierProposal && isProposalOverview(address.proposal)) {
@@ -591,8 +593,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const walk = address.proposal?.walk;
     const walkFlowKeys = new Set(design.snapshot.proposal_flow_keys);
     const walkFlows = design.snapshot.flows.filter((flow) => walkFlowKeys.has(flow.key));
-    const proposalDisabled = disabled || proposalPending || buildBusy || subjectError !== null ||
-      selected.newerProposal !== undefined || address.proposal?.saved === true;
+    // A failed reread, a newer proposal or a saved agreement is a lasting
+    // reason no action on the proposal shown can run.
+    const proposalAvailability = subjectError !== null || selected.newerProposal !== undefined ||
+      address.proposal?.saved === true ? "unavailable" : buildAvailability;
+    const proposalDisabled = proposalAvailability !== "available";
     const currentDesign = requestRevision === (savedCard?.proposed_revision?.request_revision ?? savedCard?.request_revision);
     const editableFeedback = currentDesign && !shownVersion.saved && design.snapshot.subject_kind === "proposal";
     const readyProposal = workspace.ready_proposals.some((proposal) =>
@@ -732,12 +737,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         error: startFailure?.target.kind === "start" && startFailure.target.role === "skeptic" ? startFailure.message : undefined,
         start: () => void agents.startModelRole("skeptic"),
       },
-      disabled: proposalDisabled || Object.values(waiting).some((requests) => requests.length > 0),
+      availability: Object.values(waiting).some((requests) => requests.length > 0) ? "unavailable" : proposalAvailability,
       pending: agreementPhase,
       admission: buildRecovery === undefined ? undefined : {
         ...buildRecovery,
         onRetry: retry === undefined ? undefined : () => onUpdateBuild({ operation: "add_to_build", payload: retry }),
-        busy: buildBusy,
+        availability: buildAvailability,
         onAskArchitect: buildRecovery.message === undefined ? undefined : () => agents.askArchitect(),
       },
       blocker: currentDesign && updateBlocker !== undefined
@@ -812,7 +817,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           disabled={proposalDisabled}
           note={revisionNotice}
           onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
-          feedback={(row, position, branch) => renderProposalFeedback(changeID, requestRevision, row, editableFeedback, proposalDisabled, position, branch)}
+          feedback={(row, position, branch) => renderProposalFeedback(changeID, requestRevision, row, editableFeedback, proposalAvailability, position, branch)}
         />
       );
     }
@@ -865,7 +870,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         overviewAddress={next}
         onNavigate={(nextAddress, comparisonRevision) => onNavigate(nextAddress, selected, { comparisonRevision })}
         onOpenChannel={askAboutPendingAnswer}
-        disabled={proposalDisabled}
+        availability={proposalAvailability}
         error={subjectNotice?.message ?? proposalError} errorDetails={subjectNotice?.details}
         draft={questionDraft}
         activeNote={companionState.designNote}
@@ -915,7 +920,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             replacingBuild ? buildAddress : { kind: "change", id: changeID, proposal: { revision: savedCard.request_revision } },
           )}
         feedback={renderProposalFeedback(changeID, requestRevision, { subject: design.revision.summary, target: ["scope"] },
-          editableFeedback, proposalDisabled)}
+          editableFeedback, proposalAvailability)}
         onCorrect={({ subject, target }) => companion.openDesignNote(changeID, subject, {
           kind: "proposal_feedback", mode: "request", revision: requestRevision, target,
         })}

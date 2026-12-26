@@ -2809,6 +2809,27 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await wait(`!document.querySelector('.dp') && document.activeElement === (${browse})`,
     "Closing files after the next target did not return to Review files");
 
+  const tapKey = async (key, windowsVirtualKeyCode, code = key) => {
+    for (const type of ["keyDown", "keyUp"]) {
+      await tab.dt.send("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode }, tab.sessionId);
+    }
+  };
+  const overview = "GET /workspace/overview";
+  const unavailable = { status: 503, body: {
+    name: "unavailable", id: "fixture", message: "Temporarily unavailable.", temporary: true, timeout: false, fault: false,
+  } };
+  const reconnecting = `document.querySelector('.recovery-banner')?.textContent.includes('Reconnecting to the Highbay server')`;
+  const beginBuildReconnect = async () => {
+    await gateRequest(overview, "hold");
+    await gateRequest("GET /change-updates", "reply", unavailable);
+    await wait(reconnecting, "The failed change feed did not put the workspace into reconnect");
+  };
+  const finishBuildReconnect = async () => {
+    await gateRequest(overview, "wait-held");
+    await gateRequest(overview, "release");
+    await wait(`!(${reconnecting})`, "The fresh overview did not restore the workspace");
+  };
+
   // With the service's files open, the owner adds a ready change from Build.
   // The added change becomes the build's design source and the page moves
   // from the change's address to the Build address; the files and the
@@ -2835,9 +2856,31 @@ async function runWorkingCopyReviewScenario(dt, input) {
   if (!ready.ok) throw new Error("Could not publish the fixture's ready change");
   const add = `Array.from(document.querySelectorAll('main button')).find(button => button.textContent.trim() === 'Add to this build now')`;
   await wait(`Boolean(${add})`, "Build did not offer the ready change");
-  await evaluate(tab, `(${add}).click()`);
+  // A reconnect while Add is focused keeps the person's place, and no
+  // press reaches the server until a fresh read restores the workspace.
+  const additions = () => tab.requests.filter(({ method, url }) =>
+    method === "POST" && new URL(url).pathname === "/build/target").length;
+  const additionsBefore = additions();
+  await evaluate(tab, `window.highbayAddOpener = (${add}), window.highbayAddOpener.focus(), true`);
+  await beginBuildReconnect();
+  await wait(`(() => {
+    const button = (${add});
+    return button === window.highbayAddOpener && document.activeElement === button && !button.disabled &&
+      button.getAttribute('aria-disabled') === 'true' && button.matches(':focus-visible');
+  })()`, "Add to this build now lost focus during reconnect");
+  await pressEnter(tab);
+  await tapKey(" ", 32, "Space");
+  await evaluate(tab, `(${add}).click(), true`);
+  if (additions() !== additionsBefore || !await evaluate(tab, `document.activeElement === window.highbayAddOpener`)) {
+    throw new Error("Add to this build now acted or lost focus before the overview returned");
+  }
+  await finishBuildReconnect();
+  await wait(`document.activeElement === window.highbayAddOpener && !window.highbayAddOpener.hasAttribute('aria-disabled')`,
+    "The fresh overview did not restore Add to this build now in place");
+  await pressEnter(tab);
   await wait(`location.search === '?view=build' && ${included("Hold refunds for returns")}`,
     "Add did not move the page to the Build address with both changes");
+  if (additions() !== additionsBefore + 1) throw new Error("Add to this build now did not send exactly one addition");
   await wait(`Boolean(document.querySelector('.dp')) && ${earlierFiles} && ${shipmentsSelected}`,
     "Adding a change closed the service's files or its selected row");
 
@@ -2846,26 +2889,6 @@ async function runWorkingCopyReviewScenario(dt, input) {
   const actions = `document.querySelector('[aria-label="Actions for Hold refunds for returns"]')`;
   const dialogOpen = `Boolean(document.querySelector('#build-set-aside[open]'))`;
   const confirmSetAside = `Array.from(document.querySelectorAll('#build-set-aside[open] button')).find(button => button.textContent.trim() === 'Set aside')`;
-  const tapKey = async (key, windowsVirtualKeyCode, code = key) => {
-    for (const type of ["keyDown", "keyUp"]) {
-      await tab.dt.send("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode }, tab.sessionId);
-    }
-  };
-  const overview = "GET /workspace/overview";
-  const unavailable = { status: 503, body: {
-    name: "unavailable", id: "fixture", message: "Temporarily unavailable.", temporary: true, timeout: false, fault: false,
-  } };
-  const reconnecting = `document.querySelector('.recovery-banner')?.textContent.includes('Reconnecting to the Highbay server')`;
-  const beginBuildReconnect = async () => {
-    await gateRequest(overview, "hold");
-    await gateRequest("GET /change-updates", "reply", unavailable);
-    await wait(reconnecting, "The failed change feed did not put the workspace into reconnect");
-  };
-  const finishBuildReconnect = async () => {
-    await gateRequest(overview, "wait-held");
-    await gateRequest(overview, "release");
-    await wait(`!(${reconnecting})`, "The fresh overview did not restore the workspace");
-  };
   // Returning to the tab starts the fresh read without waiting for the
   // background retry. Use this only after checking focus while offline.
   const returnToBuildTab = async () => {
