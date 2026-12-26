@@ -1,6 +1,9 @@
 // Agreement always refers to the proposal the person is reading.
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
-import { Alert, Button, DesignCheckLocation, DetailPane, Ledger, LedgerRow, LinkButton, ModalDialog, WorkspaceLink, type DocumentEdits } from "../../ui";
+import {
+  Alert, Button, DesignCheckLocation, DetailPane, ExternalBranchRecoveryLink, Ledger, LedgerRow, LinkButton, ModalDialog,
+  WorkspaceLink, type DocumentEdits,
+} from "../../ui";
 import { designCheckLines } from "../../domain/design-path";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import type { EarlierRequestLink, EarlierRequestStates } from "../../domain/earlier-requests";
@@ -22,6 +25,7 @@ export interface ProposalAgreementProps {
   pending?: "saving" | "adding";
   admission?: {
     message?: string;
+    externalBranchRecovery?: boolean;
     busy: boolean;
     retrying?: boolean;
     link: WorkspaceAddress;
@@ -182,7 +186,11 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
   const alternateAgreement = preferHold ? agree : hold;
   const walkFirst = !prominent && !preferHold;
   if (admission !== undefined) return <div className="proposal-agreement" ref={feedback} tabIndex={-1}>
-    <Alert role="status"><p>Your agreement is saved.</p>{admission.message === undefined ? null : <p>{admission.message}</p>}</Alert>
+    <Alert role="status">
+      <p>Your agreement is saved.</p>
+      {admission.message === undefined ? null : <p>{admission.message}</p>}
+      {admission.externalBranchRecovery ? <p><ExternalBranchRecoveryLink /></p> : null}
+    </Alert>
     <div className="workspace-actions">
       {admission.onRetry === undefined ? <WorkspaceLink address={admission.link} onNavigate={onNavigate} variant="primary">
         {admission.label}

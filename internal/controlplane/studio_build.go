@@ -420,7 +420,13 @@ func (c *ControlPlane) agreedDesignMatchesCommit(
 // branch conflict checks without synthesizing a base commit. Whenever the
 // cardinality rule (studioWorkerCount) guarantees a single sequential Builder
 // (slot 0), it checks slot 0 up front; parallel slots 1..N depend on which
-// services changed and are inspected in prepareTransitionFolders instead.
+// services changed and are inspected in preparePublishedTargetFolders instead.
+//
+// When a role folder is missing while a Git registration still survives for
+// that path, testwriter.InspectCopy intentionally returns (zero, false, nil)
+// rather than failing pre-save: StartBuild saves the build so prepare_workers
+// runs prepareWorkingCopy, records a stopped setup CopyOffer, and lets the
+// project owner inspect staged files or deliberately restore from the browser.
 func inspectInitialBuildCopies(
 	ctx context.Context, workspace string, source testSource, number, serviceCount, maxBuilders int,
 ) error {

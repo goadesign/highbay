@@ -18,9 +18,11 @@ const authorsAttributes = "* filter=authors\n"
 // TestSnapshotAndRecordUseTheProjectsRepository rewrites the copy's .git as
 // its author could, to a repository whose configuration defines the filter the
 // copy's attributes name, and snapshots and records the copy as Check and
-// Record do. The filter never runs, the copy is still opened, and the commit
-// holds exactly the bytes of the snapshot the check compiles. An attributes
-// file naming a filter no configuration defines runs nothing either.
+// Record do. The filter never runs, and the commit holds exactly the bytes of
+// the snapshot the check compiles. Opening the copy again refuses it once its
+// .git no longer links back to its registration: from its path alone, it could
+// be any folder. An attributes file naming a filter no configuration defines
+// runs nothing either, and that copy opens again.
 func TestSnapshotAndRecordUseTheProjectsRepository(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -28,9 +30,16 @@ func TestSnapshotAndRecordUseTheProjectsRepository(t *testing.T) {
 		// rewrite changes the copy at dir as its author could; a filter that
 		// runs writes marker.
 		rewrite func(t *testing.T, dir, marker string)
+		// unlinked is set when rewrite leaves a .git that names another
+		// repository.
+		unlinked bool
 	}{
-		{name: "the copy's .git replaced by the author's repository", rewrite: replaceCopysGit},
-		{name: "the copy's .git file pointed at a repository inside the copy", rewrite: pointCopysGitInside},
+		{name: "the copy's .git replaced by the author's repository", rewrite: replaceCopysGit, unlinked: true},
+		{
+			name:     "the copy's .git file pointed at a repository inside the copy",
+			rewrite:  pointCopysGitInside,
+			unlinked: true,
+		},
 		{
 			name:    "an attributes file naming a filter no configuration defines",
 			rewrite: func(*testing.T, string, string) {},
@@ -64,9 +73,14 @@ func TestSnapshotAndRecordUseTheProjectsRepository(t *testing.T) {
 				"the commit holds exactly the files the check compiles")
 			assert.Contains(t, commitFiles(t, repo, commit), "eval/refund_test.txt")
 			again, ok, err := OpenCopy(t.Context(), repo, TestsRole)
-			require.NoError(t, err, "the copy is found through the project's repository")
-			require.True(t, ok)
-			assert.Equal(t, wc, again)
+			if tc.unlinked {
+				require.ErrorIs(t, err, ErrFolderInUse, "a copy whose .git names another repository is not opened again")
+				assert.False(t, ok)
+			} else {
+				require.NoError(t, err, "the copy is found through the project's repository")
+				require.True(t, ok)
+				assert.Equal(t, wc, again)
+			}
 			assert.Empty(t, ranHooks(t, markers))
 		})
 	}

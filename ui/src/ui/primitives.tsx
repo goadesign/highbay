@@ -82,3 +82,18 @@ export function TextInput({ type = "text", ...props }: Omit<React.ComponentProps
 export function Checkbox(props: Omit<React.ComponentPropsWithRef<"input">, "className" | "type">) {
   return <input className="ui-checkbox" type="checkbox" {...props} />;
 }
+
+const externalBranchRecoveryURL =
+  "https://github.com/goadesign/highbay/blob/main/docs/REFERENCE.md#external-branch-recovery";
+
+// ExternalBranchRecoveryLink opens the Reference section explaining how to free
+// a reserved build branch held by an external working copy (starting with the
+// locked and unknown-owner stop condition).
+export function ExternalBranchRecoveryLink() {
+  return (
+    <a className="adoption-policies" href={externalBranchRecoveryURL}
+      target="_blank" rel="noopener noreferrer">
+      How to free the branch
+    </a>
+  );
+}
